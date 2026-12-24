@@ -47,38 +47,6 @@ it.each([false, true])("closes a published partial Errand at the observed captur
   expect(await repo.read(projectInbox)).toEqual(after);
 }, ERRAND_TIMEOUT_MS);
 
-it("retains a stale ID removal, removes only its refreshed version, and replays as absent", async () => {
-  const repo = await errandRepository();
-  const personalPath = join(repo.root, ".arc", "user", "test-user", "INBOX.USER.md");
-  const empty = await repo.read(personalInbox);
-  const keeper = capture("Keep this", "abcdef12");
-  await repo.put(personalInbox, `# User Inbox\n\n## Errand\n\n${capture("Remove this")}\n${keeper}`, empty.version);
-  const original = await repo.read(personalInbox);
-  const listed = await listCapture(repo, "personal");
-  await repo.put(personalInbox, original.content.replace("Capture prose for Remove this.", "Changed after listing."), original.version);
-  const edited = await repo.read(personalInbox);
-  await listCapture(repo, "personal");
-  const editedBytes = await readFile(personalPath, "utf8");
-  expect(parseStampedFile(editedBytes).content).toBe(edited.content);
-  const remove = (version: string) => runArc(["user", "inbox-remove", "--id", listed.id, "--expected-version", version], repo.root);
-  expect(resultJson(await remove(listed.version))).toMatchObject({ status: "ok", result: { disposition: "retained" } });
-  expect(await repo.read(personalInbox)).toEqual(edited);
-  expect(await readFile(personalPath, "utf8")).toBe(editedBytes);
-
-  const current = await listCapture(repo, "personal");
-  expect(current.version).not.toBe(listed.version);
-  expect(resultJson(await remove(current.version))).toMatchObject({ status: "ok", result: { disposition: "removed" } });
-  const after = await repo.read(personalInbox);
-  expect(after.content).toContain(keeper.trim());
-  expect(after.content).not.toContain(listed.id);
-  const afterBytes = await readFile(personalPath, "utf8");
-  expect(parseStampedFile(afterBytes).content).toBe(after.content);
-  expect(resultJson(await remove(current.version))).toMatchObject({ status: "ok", result: { disposition: "absent" } });
-  expect(await repo.read(personalInbox)).toEqual(after);
-  expect(await readFile(personalPath, "utf8")).toBe(afterBytes);
-  expect(await repo.git(["rev-parse", "HEAD"])).toBe(repo.base);
-}, ERRAND_TIMEOUT_MS);
-
 it("keeps a full Errand's description and a later same-ID capture when unchanged code closes", async () => {
   const repo = await errandRepository();
   const slug = "later-capture";

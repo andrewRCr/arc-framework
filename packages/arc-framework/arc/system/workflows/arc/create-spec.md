@@ -102,12 +102,12 @@ its edits are saved. After a successful save, inspect `arc status --json`. Requi
 outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from each
 aside copy before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line.
 Then repeat the check, save, and status check. Only then remove each routed source: remove a personal capture with
-`arc user inbox-remove`, taking its `--id` and `--expected-version` from its listed row, or rewrite it in place at its
-listed version when its outcome is itself a capture, refreshing the listing and settling the current entry if that
-version changed. For an inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify that its
-listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved entry has
-already left the list. Re-run both listings, and continue only once the personal listing reports `clear` and the inbound
-list's pending count is zero.
+`arc entry remove <id> --from personal`, taking the ID and `--expected-version` from its listed row and `--as` and
+`--reason` from its outcome, or rewrite it in place at its listed version when its outcome is itself a capture,
+refreshing the listing and settling the current entry if that version changed. For an inbound entry the pass settled in
+place, whether folded, rejected, or dismissed, verify that its listed ID and version still match, delete that row from
+the inbound list, and save with `arc save`; a moved entry has already left the list. Re-run both listings, and continue
+only once the personal listing reports `clear` and the inbound list's pending count is zero.
 
 ## Conduct discovery (spec-crystallization, depth-relative)
 

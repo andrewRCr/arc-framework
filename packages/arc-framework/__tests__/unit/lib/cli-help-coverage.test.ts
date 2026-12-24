@@ -18,7 +18,7 @@ const namespaces: Readonly<Record<string, readonly (readonly [string, readonly s
   ],
   user: [
     ["Prepare an identity:", ["add"]],
-    ["Maintain references and inbox:", ["reconcile-references", "inbox-remove"]],
+    ["Maintain references:", ["reconcile-references"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
@@ -83,7 +83,7 @@ describe("help inventory", () => {
     expect(section).toMatch(/^ {2}store\s+Manage ARC state stored in Git refs/mu);
   });
 
-  it.each(["user inbox-remove", "errand open", "errand link"])("omits title-file options from %s", (path) => {
+  it.each(["entry remove", "errand open", "errand link"])("omits title-file options from %s", (path) => {
     const command = scan.commands.find((entry) => entry.path === path);
     expect(command).toBeDefined();
     expect(command?.options.filter((option) => /--inbox-(title|entry)-file/u.test(option.flags))).toEqual([]);

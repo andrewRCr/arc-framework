@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { InboxResultSchema } from "../../../src/lib/inbox/types.js";
+import { entryRemoveStep } from "../../../src/lib/store/pre-flip-steps.js";
 import { git } from "../../e2e/helpers.js";
 import { useInRepoStore } from "../../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../../helpers/store/seed-store.js";
@@ -22,7 +23,7 @@ it("saves capture dispositions and folds before removing their sources", async (
   const fold = gate.indexOf("fold");
   const save = gate.indexOf("arc save", notes);
   const status = gate.indexOf("arc status --json", save);
-  const remove = gate.indexOf("arc user inbox-remove");
+  const remove = gate.indexOf("arc entry remove");
 
   expect(notes).toBeGreaterThanOrEqual(0);
   expect(fold).toBeGreaterThanOrEqual(0);
@@ -86,10 +87,10 @@ it.each(["retained aside edit", "rendered conflict"] as const)("retains the sour
   expect((await stored()).content).not.toContain(disposition);
 
   const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
-  const beforeRemove = preconditions(workflow).split("arc user inbox-remove")[0] ?? "";
+  const beforeRemove = preconditions(workflow).split("arc entry remove")[0] ?? "";
   const remove = async (): Promise<void> => {
     if (await workflowSaveBlocked(h, beforeRemove, [path])) return;
-    const result = await h.run(["user", "inbox-remove", "--id", id, "--expected-version", version]);
+    const result = await h.run(["entry", "remove", id, "--from", "personal", "--expected-version", version, "--as", "declined", "--reason", "The survey already covers this"]);
     expect(result.exitCode, result.output).toBe(0);
   };
   await remove();
@@ -126,16 +127,14 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
   expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
 
   const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
-  const gate = preconditions(workflow).split("arc user inbox-remove")[0] ?? "";
+  const gate = preconditions(workflow).split("arc entry remove")[0] ?? "";
   if (/`arc save` refuses,[^.]*\b(?:surface|report)\b[^.]*\bcondition\b[^.]*\bremedy\b[^.]*\bcontinue\b/iu.test(gate)) {
     await git(h.repo, ["add", "--", notes]);
     await git(h.repo, ["commit", "-m", "Record capture disposition"]);
   }
   expect(await git(h.repo, ["show", `HEAD:${notes}`])).toContain(disposition);
-  const removed = await h.run(["user", "inbox-remove", "--id", "12345678", "--expected-version", "v1:1234567890abcdef"]);
+  const removed = await h.run(["entry", "remove", "12345678", "--from", "personal", "--expected-version", "v1:1234567890abcdef", "--as", "declined", "--reason", "The survey already covers this"]);
   expect(removed.exitCode, removed.output).toBe(1);
-  expect(removed.stderr.trim()).toBe(
-    "ID removal requires stateOffBranch. Inbox removal is unsupported on the in-repo storage backend.",
-  );
+  expect(removed.stderr).toContain(entryRemoveStep());
   expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
 }, LIFECYCLE_TIMEOUT_MS);

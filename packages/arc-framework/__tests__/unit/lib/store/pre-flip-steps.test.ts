@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adversarialRecordStep, cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, entryRemoveStep, errandQueueStep,
-  handoffWriteStep, handoverStep, inboxListStep, inboxRemoveByIdStep, projectionSaveStep, releaseCloseStep,
+  handoffWriteStep, handoverStep, inboxListStep, projectionSaveStep, releaseCloseStep,
   resumeParkedStep, routeStep, taskMarkStep,
 } from "../../../../src/lib/store/pre-flip-steps.js";
 
@@ -85,10 +85,9 @@ describe("pre-flip steps", () => {
       + " check, and the consumption fact");
   });
 
-  it("names the in-repo steps for resume and handover and refuses inbox removal", () => {
+  it("names the in-repo steps for resume and handover", () => {
     expect(resumeParkedStep("example")).toBe("Resume the parked design unit with arc resume example, which restores its"
       + " preserved branch.");
     expect(handoverStep()).toBe("Edit Owner in the design unit's meta and commit the edit.");
-    expect(inboxRemoveByIdStep()).toBe("Inbox removal is unsupported on the in-repo storage backend.");
   });
 });

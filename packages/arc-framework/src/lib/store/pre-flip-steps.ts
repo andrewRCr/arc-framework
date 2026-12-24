@@ -151,10 +151,3 @@ export function resumeParkedStep(name: string): string {
 export function handoverStep(): string {
   return "Edit Owner in the design unit's meta and commit the edit.";
 }
-
-/** Explain the in-repo backend's inbox removal limitation.
- * @returns The pre-flip step.
- */
-export function inboxRemoveByIdStep(): string {
-  return "Inbox removal is unsupported on the in-repo storage backend.";
-}

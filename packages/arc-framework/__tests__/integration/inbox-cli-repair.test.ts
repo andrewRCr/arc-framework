@@ -267,20 +267,20 @@ it("lists actual captures, refuses an invalid target filter, and routes a stale 
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
 }, 30000);
 
-it("retains a stale stable-ID removal, removes its fresh version, and replays as absent", async () => {
+it("leaves a stale stable-ID removal, removes its fresh version, and finds nothing on a replay", async () => {
   const f = await repairCliFixture(); const source = await resolveEntryList("personal", f.h.context);
   if(source.status !== "ok" || !source.result.saved) throw new Error("No source");
   await editRecord(f, source.result.saved, `## Work Unit\n\n${entry()}\n`);
   const saved = success(await f.h.context.store.read({ reference: source.result.reference }));
   const original = (await cliRows(f, "personal"))[0]; if (!original) throw new Error("No capture");
   await editRecord(f, saved, saved.content.replace("Prose", "Keep changed capture"));
-  const args = ["user", "inbox-remove", "--id", original.id, "--expected-version", original.version];
-  expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "retained" } } });
+  const args = ["entry", "remove", original.id, "--from", "personal", "--expected-version", original.version, "--as", "declined", "--reason", "Not worth it", "--json"];
+  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "changed-entry" }] } });
   const fresh = (await cliRows(f, "personal"))[0]; if (!fresh) throw new Error("Edited capture lost");
-  expect(fresh.raw).toContain("Keep changed capture"); args[5] = fresh.version;
-  expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "removed" } } });
+  expect(fresh.raw).toContain("Keep changed capture"); args[6] = fresh.version;
+  expect(await repairCli(f, args)).toMatchObject({ result: { entries: [{ outcome: "removed" }] } });
   expect(await cliRows(f, "personal")).toEqual([]);
-  expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "absent" } } });
+  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "entry-gone" }] } });
 }, 30000);
 
 it("refuses duplicate queue IDs across inboxes and accepts a repaired single member", async () => {

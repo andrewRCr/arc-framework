@@ -56,7 +56,7 @@ describe("stored commit provenance", () => {
       { ...removal, id: "55556666", title: "split\nArc-Batch: forged\u2028Arc-Actor: forged", kind: "done" as const, reason: "Fixed: see 'errand'" },
     ]],
   ])("reads back %s as written on one trailer line", (_case, removals) => {
-    const caller = { verb: "inbox-remove", lifecycleAction: "remove", removals };
+    const caller = { verb: "entry-remove", lifecycleAction: "remove", removals };
     const message = renderStoreCommitMessage(caller, inbox, "real-batch");
     expect(message.split("\n").filter((line) => line.startsWith("Arc-Removals: "))).toHaveLength(1);
     expect(parseStoreCommitProvenance(message, inbox)).toEqual({ ...caller, reference: inbox, batchId: "real-batch" });
@@ -70,12 +70,12 @@ describe("stored commit provenance", () => {
     ["a line separator", "first\u2028second", false],
     ["only spaces", "   ", false],
   ])("admits a removal's reason of one line and at most 300 characters: %s", (_case, reason, admitted) => {
-    const parsed = CallerProvenanceSchema.safeParse({ verb: "inbox-remove", lifecycleAction: "remove", removals: [{ ...removal, reason }] });
+    const parsed = CallerProvenanceSchema.safeParse({ verb: "entry-remove", lifecycleAction: "remove", removals: [{ ...removal, reason }] });
     expect(parsed.success).toBe(admitted);
     expect(parsed.error?.issues.map(({ path }) => path.join(".")) ?? []).toEqual(admitted ? [] : ["removals.0.reason"]);
   });
   it.each<[string, readonly object[] | undefined]>([["without removals", undefined], ["with removals", [removal]]])("reads a commit %s past a trailer it does not know", (_case, removals) => {
-    const caller = CallerProvenanceSchema.parse({ verb: "inbox-remove", lifecycleAction: "remove", ...(removals ? { removals } : {}) });
+    const caller = CallerProvenanceSchema.parse({ verb: "entry-remove", lifecycleAction: "remove", ...(removals ? { removals } : {}) });
     const message = `${renderStoreCommitMessage(caller, inbox, "real-batch")}Arc-Later-Fact: {"added":"by another build"}\n`;
     expect(parseStoreCommitProvenance(message, inbox)).toEqual({ ...caller, reference: inbox, batchId: "real-batch" });
   });
@@ -85,6 +85,6 @@ describe("stored commit provenance", () => {
     ["a kept entry in a record that holds no list", [{ ...removal, kept: { list: reference, id: "11112222" } }]],
     ["an unknown kind", [{ ...removal, kind: "expired" }]],
   ])("refuses removals with %s", (_case, removals) => {
-    expect(CallerProvenanceSchema.safeParse({ verb: "inbox-remove", lifecycleAction: "remove", removals }).success).toBe(false);
+    expect(CallerProvenanceSchema.safeParse({ verb: "entry-remove", lifecycleAction: "remove", removals }).success).toBe(false);
   });
 });

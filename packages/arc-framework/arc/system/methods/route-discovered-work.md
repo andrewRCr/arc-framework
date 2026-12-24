@@ -213,11 +213,15 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   decision before moving anything for that entry. `already-home` is a completed route. If a refusal names a newer
   version, re-list the source and reconsider the route before retrying.
 - **Removal:** a moved entry has already left its list. Remove a dismissed, folded, or minted personal capture with
-  `arc user inbox-remove --id <id> --expected-version <version>`. The dispositions `removed` and `absent` both
-  complete the removal. On `retained`, re-list the personal capture and compare its current content with any fold or
-  mint already applied, then seek a disposition for the remaining work. Remove an entry from the project inbox, or
-  from an inbound list whose design unit you own, by deleting it from the list's file, then save with `arc save`. To
-  remove one from another person's backlog stub, move it into your personal inbox and remove it there.
+  `arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`. The kind is `declined`
+  for a dismissal and `folded` for a fold or a mint, or `duplicate` or `done` when that is why it goes. The reason says
+  why, or where the content went, in one line of at most 300 characters. When another entry covers the capture, also
+  name that one with `--kept <list>:<id> --kept-version <version>`. The outcome `removed` completes the removal, and so
+  does an `entry-gone` that names no new home. On `changed-entry`, re-list the personal capture and compare its current
+  content with any fold or mint already applied, then seek a disposition for the remaining work. Remove an entry from
+  the project inbox, or from an inbound list whose design unit you own, by deleting it from the list's file, then save
+  with `arc save`. To remove one from another person's backlog stub, move it into your personal inbox and remove it
+  there.
 - **Dispositions table:** no other record keeps an owner's-pass disposition, so give every entry a row.
 - **Drain writes:** each is a store write from any checkout, with no branch or pull request. The store's history
   records what moved where, with a routing receipt for each move into or out of an inbox, never the target's draft. A

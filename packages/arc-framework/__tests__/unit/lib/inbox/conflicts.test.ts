@@ -4,7 +4,7 @@ import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
-import { removeInboxEntry } from "../../../../src/lib/inbox/removal.js";
+import { removeEntries } from "../../../../src/lib/inbox/remove.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
 import { prepareErrandReturn } from "../../../../src/lib/inbox/errand-return.js";
 import { removePartialOrigin } from "../../../../src/lib/inbox/partial-origin.js";
@@ -48,6 +48,15 @@ async function resolve(h: Harness, reference: StoreRecord["reference"]) {
   success(await h.context.store.write({ action: "put", reference, expected: current.version, content: current.content,
     resolves: current.conflicts, provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
 }
+/** remove one personal entry at a version, giving a refusal in the shape the other services give theirs */
+async function remove(h: Harness, { id, version }: { id: string; version: string }) {
+  const result = await removeEntries([{ id, from: "personal", expectedVersion: version, as: "declined", reason: "Not worth it" }], h.context);
+  if (result.state === "refused") throw new Error(result.reason);
+  const [settled] = result.entries;
+  if (settled?.outcome !== "left") return { status: "ok" as const };
+  const { code, reason: condition, remedy } = settled;
+  return { status: "refused" as const, refusal: { code, condition, remedy } };
+}
 function expectConflict(result: unknown, disputed: StoreRecord) {
   expect(result).toMatchObject({ status: "refused", refusal: { code: "entry-conflicted", remedy: { text: expect.stringMatching(/resolve.*retry/isu) } } });
   for (const reference of disputed.conflicts) expect(JSON.stringify(result)).toContain(JSON.stringify(reference).replaceAll('"', '\\"'));
@@ -71,11 +80,10 @@ it.each([false, true])("checks conflicts before removal or absence, selectedAbse
   let disputed = await dispute(h, saved); if (absent) disputed = await hideSelected(h, disputed);
   const before = success(await h.context.store.version());
   const current = absent ? row : await first(h, "personal");
-  const input = { list: "personal" as const, id: current.id, expectedVersion: current.version };
-  expectConflict(await removeInboxEntry(input, h.context), disputed);
+  expectConflict(await remove(h, current), disputed);
   expect(success(await h.context.store.version())).toBe(before);
   await resolve(h, saved.reference);
-  expect(await removeInboxEntry(input, h.context)).toMatchObject({ result: { disposition: absent ? "absent" : "removed" } });
+  expect(await remove(h, current)).toMatchObject(absent ? { refusal: { code: "entry-gone" } } : { status: "ok" });
 });
 it("refuses a disputed missing source before receipt-backed already-home", async () => {
   const h = createInboxHarness(); await h.inbox("personal"); await h.inbox("project", "");
@@ -161,29 +169,6 @@ it.each([false, true])("checks legacy partial-origin retention and absence, sele
   await resolve(h, saved.reference);
   expect(await removePartialOrigin(binding, h.context, () => "mismatched")).toMatchObject({ result: { disposition: absent ? "absent" : "retained" } });
 });
-it("refuses a conflict introduced during removal before claiming its result", async () => {
-  const h = createInboxHarness(), saved = await h.inbox("personal"), row = await first(h, "personal");
-  const write = h.context.store.write.bind(h.context.store);
-  const state: { disputed?: StoreRecord } = {};
-  h.context.store.write = async (input) => {
-    const result = await write(input);
-    if (input.provenance.verb === "inbox-remove") {
-      for (const side of ["Local", "Incoming"]) success(await write({ action: "put", reference: saved.reference,
-        expected: saved.version, content: saved.content.replace("Concern", `${side} concern`),
-        provenance: { verb: "edit", lifecycleAction: "edit" } }));
-      state.disputed = success(await h.context.store.read({ reference: saved.reference }));
-      expect(state.disputed.conflicts.length).toBeGreaterThan(0);
-    }
-    return result;
-  };
-  const result = await removeInboxEntry({ list: "personal", id: row.id, expectedVersion: row.version }, h.context);
-  const disputed = state.disputed; if (disputed === undefined) throw new Error("Missing race");
-  expectConflict(result, disputed);
-  await resolve(h, saved.reference);
-  const selected = await first(h, "personal");
-  h.context.store.write = write;
-  expect(await removeInboxEntry({ list: "personal", id: selected.id, expectedVersion: selected.version }, h.context)).toMatchObject({ result: { disposition: "removed" } });
-});
 it("checks a fresh survivor citation ID against disputed destination absence", async () => {
   const h = createInboxHarness(); await h.inbox("personal");
   const target = await h.workUnit("other", "someone-else", "active", `${entry("12345678", "Held")}\n\n${entry("87654321")}`);
@@ -216,7 +201,7 @@ it.each(["remove", "insert", "adopt", "return", "partial"] as const)("keeps conf
   expect(await h.context.store.read({ reference: saved.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   for (const reference of disputed.conflicts) expect(await h.context.store.read({ reference })).toMatchObject({ status: "ok" });
   const perform = async () => {
-    if (operation === "remove") return removeInboxEntry({ list: "personal", id: row.id, expectedVersion: row.version }, h.context);
+    if (operation === "remove") return remove(h, row);
     if (operation === "insert") return routeEntry({ to: "personal", section: "Errand", content: entry() }, h.context);
     if (operation === "adopt") return prepareErrandAdoption({ slug: target!.reference.owner.name, from: "personal:12345678" }, h.context);
     if (operation === "return") return prepareErrandReturn(selector, h.context);
@@ -261,8 +246,8 @@ it.each(["unreadable", "missed", "diagnostic"] as const)("withholds absence on %
       : { status: "complete", records: [], missed: condition === "missed", diagnostics: condition === "diagnostic"
         ? [{ kind: "unreadable", key: "bad-conflict", condition: "Conflict ref is unreadable.", remedy: { text: "Restore bad-conflict, then retry." } }] : [] } };
   };
-  const input = { list: "personal" as const, id: "12345678", expectedVersion: "v1:0000000000000000" };
-  expect(await removeInboxEntry(input, h.context)).toMatchObject({ status: "refused", refusal: { condition: expect.stringMatching(/conflict.*(?:read|incomplete)/isu) } });
+  const input = { id: "12345678", version: "v1:0000000000000000" };
+  expect(await remove(h, input)).toMatchObject({ status: "refused", refusal: { condition: expect.stringMatching(/conflict.*(?:read|incomplete)/isu) } });
   h.context.store.list = list;
-  expect(await removeInboxEntry(input, h.context)).toMatchObject({ status: "ok", result: { disposition: "absent" } });
+  expect(await remove(h, input)).toMatchObject({ refusal: { code: "entry-gone" } });
 });

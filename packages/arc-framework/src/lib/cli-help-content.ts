@@ -29,7 +29,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
   ],
   user: [
     ["Prepare an identity:", ["add"]],
-    ["Maintain references and inbox:", ["reconcile-references", "inbox-remove"]],
+    ["Maintain references:", ["reconcile-references"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
@@ -227,12 +227,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "An ID is unique only within one list, so one ID can return several entries.\n"
         + "An entry deleted by hand in its file has no recorded reason. "
         + "Ended design units whose history is not in this clone are named beside the results."],
-    ],
-  },
-  "user inbox-remove": {
-    summary: COMMAND_SUMMARIES["user inbox-remove"],
-    examples: [
-      ["arc user inbox-remove --id <id> --expected-version <version>", "Remove a ref-store entry using arc inbox personal's ID and version"],
     ],
   },
   "review resolve": {

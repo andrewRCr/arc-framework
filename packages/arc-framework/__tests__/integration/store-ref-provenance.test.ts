@@ -103,7 +103,7 @@ describe.each(["files", "reftable"] as const)("ref commit provenance (%s)", (for
       title: `Entry ${index}: "整理する"`, kind: "declined" as const, reason: "x".repeat(300), removedBy: "andrew" }));
     // past Windows' 32,767 characters for a whole command line and Linux's 128 KiB for one argument
     expect(JSON.stringify(removals).length).toBeGreaterThan(128 * 1024);
-    const caller = { verb: "inbox-remove", lifecycleAction: "remove", removals };
+    const caller = { verb: "entry-remove", lifecycleAction: "remove", removals };
     const result = await f.store.write({ action: "put", reference: counter, expected: null, content: "{}", provenance: caller });
     if (result.status !== "ok") throw new Error("No committed removal");
     const history = await f.store.history({ reference: counter });

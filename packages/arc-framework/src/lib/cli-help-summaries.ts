@@ -143,7 +143,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "diff": "Compare installed and latest framework files",
   "user": "Manage personal ARC records",
   "user add": "Prepare the identity's inbox and working memory",
-  "user inbox-remove": "Remove a personal inbox entry by ID and version",
   "user reconcile-references": "Inspect or repair managed user references",
   "schema": "Discover registered ARC contracts",
   "schema list": "List registered contract identities and metadata",

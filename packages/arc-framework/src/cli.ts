@@ -77,7 +77,6 @@ import type {
 import type { DecomposeOptions } from "./handlers/decompose.js";
 import type { AttestOptions } from "./handlers/lifecycle-delivery-review.js";
 import type {
-  UserInboxRemoveOptions,
   UserReconcileReferencesOptions,
 } from "./handlers/user.js";
 import type { ConfigStatusCliOptions, ConfigValidateCliOptions } from "./handlers/config.js";
@@ -1352,18 +1351,6 @@ userCmd
     {},
     async (context, identity: string) => {
       await (await import("./handlers/user.js")).handleUserAdd(identity, context);
-    },
-  ));
-
-userCmd
-  .command("inbox-remove")
-  .option("--id <id>", "Entry ID from arc inbox personal")
-  .option("--expected-version <version>", "Exact entry version observed when listing")
-  .description("Remove a personal inbox entry by ID and exact version from arc inbox personal")
-  .action(withInteractionContext(
-    {},
-    async (context, opts: UserInboxRemoveOptions) => {
-      await (await import("./handlers/user.js")).handleUserInboxRemove(opts, context);
     },
   ));
 

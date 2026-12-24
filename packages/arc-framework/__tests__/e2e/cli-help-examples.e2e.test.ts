@@ -22,14 +22,6 @@ const pages = [
 ];
 
 describe("workflow help examples", () => {
-  it("shows ID and version inputs for inbox removal", async () => {
-    const result = await runCli(["user", "inbox-remove", "--help"]);
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).not.toContain("Arguments:");
-    const help = result.stdout.replace(/\s+/gu, " ");
-    expect(help).toMatch(/arc user inbox-remove --id \S+ --expected-version \S+/u);
-  });
-
   it.each(pages)("documents $path examples and assumptions", async ({ path, examples, notes }) => {
     const result = await runCli([...path, "--help"]);
     expect(result.exitCode).toBe(0);

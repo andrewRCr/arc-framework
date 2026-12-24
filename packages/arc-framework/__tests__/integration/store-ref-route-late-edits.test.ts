@@ -4,13 +4,13 @@ import { judgeCameBack } from "../../src/lib/inbox/came-back.js";
 import { prepareErrandAdoption } from "../../src/lib/inbox/errand-adoption.js";
 import { resolveEntryList } from "../../src/lib/inbox/lists.js";
 import { resolveQueueExecutionOffer } from "../../src/lib/inbox/offer.js";
-import { removeInboxEntry } from "../../src/lib/inbox/removal.js";
 import { routeEntry } from "../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../src/lib/inbox/types.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
+import { removeListed } from "../helpers/entry-removal.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { seedQueue, setQueue } from "../helpers/inbox-queue.js";
 import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
@@ -127,7 +127,7 @@ describe("an entry that came back, moved to any other place", () => {
     const row = await listedEntry(h.context, "personal", one);
     const added = await routeEntry({ to: "project", content: row.raw }, h.context);
     expect(added).toMatchObject({ state: "routed" });
-    expect(await removeInboxEntry({ list: "personal", id: one, expectedVersion: row.version }, h.context)).toMatchObject({ result: { disposition: "removed" } });
+    expect(await removeListed(h.context, "personal", one)).toMatchObject({ entries: [{ outcome: "removed" }] });
     expect([await titled(h.context, "project"), await titled(h.context, next)]).toEqual([["original", "edited"], ["original"]]);
   });
 

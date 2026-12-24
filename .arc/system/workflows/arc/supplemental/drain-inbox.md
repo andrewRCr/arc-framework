@@ -141,7 +141,7 @@ unclear pair, flip an Errand between execute-now and defer, or retain an entry.
 
 Carry out each confirmed concern's outcome through the method's binding, with each entry's ID and version from its
 listing. A move settles its source through `arc route`. For dismissals, folds, and mints, verify the binding's removal
-result after the outcome's writes land. A `retained` removal result leaves a capture pending for another decision. Just
+result after the outcome's writes land. A capture the removal leaves (`left`) stays pending for another decision. Just
 before each concern's first write, read `arc locus --json` again: a capture a partial Errand now holds stays with that
 Errand, so skip its write and report it as in flight.
 
@@ -168,7 +168,8 @@ Resume from the remaining listed parts after the remedy completes the move or ma
 - **Survivor** — follow the binding's survivor check and carry to `survivor.home` through the move form. If the
   carry would narrow the work already routed, take the source and home back to the confirmation interlock.
   `arc route` leaves a queued personal entry where it is (`entry-queued`), so take a queued survivor off the queue, by
-  the queue set in § 5, before you carry it. The same goes for any queued capture whose confirmed route is a move.
+  the queue set in § 5, before you carry it. The same goes for any queued capture whose confirmed route is a move or
+  a removal.
 - **Existing-stub home** — a gate-confirmed `fold` or `hold` into a backlog stub. The drain folds only a trivially
   additive, on-topic note into the stub's draft, saved with `arc save`; otherwise it moves the entry into the stub's
   inbound list with its `_Shapes:_`. The owner folds or dispositions every inbound entry before the draft is ready,

@@ -5,19 +5,14 @@
  */
 
 import { openDefaultStore } from "./lifecycle-shared.js";
-import { handleStoreInboxRemove } from "./user-inbox-remove-store.js";
 import { runLegacyStoreUserReferenceReconcile } from "./user-reference-legacy-store.js";
 import { resolvePersonalPaths } from "../lib/personal-paths.js";
 import { runStoreUserReferenceReconcileCommand } from "./user-reference-store.js";
 import type { StoreRefusal } from "../lib/store/refusal.js";
 
 
-import type { InboxHandlerPorts } from "./inbox-runtime.js";
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
-import { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
-
-export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 
 import { runUserAdd } from "../commands/user.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
@@ -187,26 +182,9 @@ export async function handleUserAdd(
   p.outro("Done.");
 }
 
-/** Remove a personal inbox entry by ID and version on the ref store. */
-export async function handleUserInboxRemove(
-  opts: UserInboxRemoveOptions,
-  context?: InteractionContext,
-  ports: InboxHandlerPorts = {},
-): Promise<void> {
-  await handleStoreInboxRemove(opts, context, ports);
-}
-
 /** Registry contributions owned by schema-bearing user commands. */
 export const userCommandInputRegistrations = [
   { commandPath: "user add", schema: UserAddInputSchema, schemaFields: { "operand.identity": "identity" } },
-  {
-    commandPath: "user inbox-remove",
-    schema: UserInboxRemoveInputSchema,
-    schemaFields: {
-      "option.id": "id",
-      "option.expected-version": "expectedVersion",
-    },
-  },
 ] as const satisfies readonly CommandInputRegistration[];
 
 /** Command-owned policy that syntax cannot express for user-state acquisition. */

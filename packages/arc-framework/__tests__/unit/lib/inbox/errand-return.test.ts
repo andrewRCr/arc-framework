@@ -9,7 +9,7 @@ import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/sto
 import { writeRoutingReceipt } from "../../../../src/lib/store/kinds/routing-receipt.js";
 import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
-import { removeInboxEntry } from "../../../../src/lib/inbox/removal.js";
+import { removeListed } from "../../../helpers/entry-removal.js";
 
 it("returns the project capture with its date and leaves it ordinary, and replay writes nothing",async()=>{
  const h=createInboxHarness();await h.inbox("project");const target=await h.errand();
@@ -88,7 +88,7 @@ it("gives an unrelated collision a fresh-identity repair instead of promising su
  const listed=await listInbox({list:"personal"},h.context);if(listed.state==="refused"||!listed.entries[0])throw new Error("No colliding capture");
  const row=listed.entries[0];
  expect(await routeEntry({to:"personal",section:"Errand",content:row.raw},h.context)).toMatchObject({state:"routed"});
- expect(await removeInboxEntry({list:"personal",id:row.id,expectedVersion:row.version},h.context)).toMatchObject({result:{disposition:"removed"}});
+ expect(await removeListed(h.context,"personal",row.id)).toMatchObject({entries:[{outcome:"removed"}]});
  const returned=await prepareErrandReturn(target.reference.owner.name,h.context);if(returned.status!=="ok")throw new Error(returned.refusal.condition);
  success(await h.context.store.batch({writes:returned.result.writes,provenance:{verb:"errand-abandon",lifecycleAction:"abandon"}}));
  const after=await listInbox({list:"personal"},h.context);if(after.state==="refused")throw new Error(after.reason);

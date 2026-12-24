@@ -6,11 +6,13 @@ import type { EntryName } from "./left-entry.js";
 import { resolveEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { findNamedEntry } from "./named-entry.js";
-import { leaveHiding, removalRecord, type EntryRemoval } from "./removal.js";
+import { leaveHiding, removalRecord } from "./removal.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
+/** what became of a closing Errand's entry, with its version now when it stays */
+export interface EntryRemoval { disposition: "removed" | "retained" | "absent"; foundVersion?: string }
 /** remove the entry a closing partial Errand worked on, using its original source basis and retaining unmatched legacy
  * captures. the removal is recorded as done, by that Errand.
  * @param binding - the Errand's name and its exact authority origin; legacy digest comes from the selected marker

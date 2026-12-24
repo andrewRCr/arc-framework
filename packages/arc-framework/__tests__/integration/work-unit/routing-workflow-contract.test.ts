@@ -5,13 +5,15 @@ import { describe, expect, it } from "vitest";
 import { listInbox } from "../../../src/lib/inbox/listing.js";
 import { resolveQueueExecutionOffer } from "../../../src/lib/inbox/offer.js";
 import { listErrandQueue } from "../../../src/lib/inbox/queue.js";
-import { removeInboxEntry } from "../../../src/lib/inbox/removal.js";
+import { withoutEntry } from "../../../src/lib/inbox/entry-text.js";
 import { routeEntry } from "../../../src/lib/inbox/route.js";
 import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
 import { readProjectionEditRights } from "../../../src/lib/store/projection/rights.js";
+import { removeListed } from "../../helpers/entry-removal.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { personal, seedQueue, setQueue } from "../../helpers/inbox-queue.js";
+import { saveList } from "../../helpers/inbox-route.js";
 import { softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
 import { success } from "../../helpers/store/suite-tools.js";
 
@@ -49,11 +51,11 @@ describe("routing workflow contract", () => {
   it("settles activation captures by their actual source and rechecks both lists", async () => {
     const workflow = await shipped("system/workflows/arc/design-unit-lifecycle/activate-design-unit.md");
     const gate = section(workflow, "### 1) Pre-condition gate", "### 2)");
-    const removalInstructions = gate.split(/(?<=[.!?])\s+/u).filter(sentence => sentence.includes("`arc user inbox-remove"));
+    const removalInstructions = gate.split(/(?<=[.!?])\s+/u).filter(sentence => sentence.includes("`arc entry remove"));
 
     expect(removalInstructions).toHaveLength(1);
     expect(removalInstructions[0], "Identify the personal source and remove its listed version")
-      .toMatch(/\bpersonal\b[^.`]*`arc user inbox-remove --id <id> --expected-version <version>`/iu);
+      .toMatch(/\bpersonal\b[^.`]*`arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`/iu);
     expect(gate).toMatch(/\binbound\b[^.]*\b(?:delete|remove)\b[^.]*\barc save\b/iu);
     expect(gate).toMatch(/\bmov(?:e|ed)\b[^.]*\b(?:already|skip)\b/iu);
     expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
@@ -133,7 +135,7 @@ describe("routing workflow contract", () => {
 
     expect(binding).toContain("`arc route <id> --from <list> --expected-version <version> --to <destination>`");
     expect(binding).toMatch(softWrappedProse("`arc route --to <destination>`, with the entry on standard input"));
-    expect(binding).toContain("`arc user inbox-remove --id <id> --expected-version <version>`");
+    expect(binding).toContain("`arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`");
     expect(binding).toMatch(softWrappedProse("a moved entry has already left its list"));
     expect(binding).toMatch(softWrappedProse("A `hold` into a started design unit is an entry like any other"));
     expect(binding).toMatch(softWrappedProse("no other record keeps an owner's-pass disposition, so give every entry a row"));
@@ -221,11 +223,16 @@ describe("routing workflow contract", () => {
       /\b(?:difference|mismatch|differs|changed)\b[^.]*\bOwner\b[^.]*\b(?:decision|approval)\b/iu);
   });
 
-  it("treats a retained removal as pending and checks it against the work already saved", async () => {
+  it.each(["create-spec.md", "design-unit-lifecycle/verify-design-unit.md"])("removes a settled personal capture by its listed row and its outcome in %s", async (path) => {
+    const workflow = await shipped(`system/workflows/arc/${path}`);
+    expect(workflow).toMatch(softWrappedPattern(/remove\s+(?:a|each\s+routed)\s+personal\s+capture\s+with\s+`arc entry remove <id> --from personal[^`]*`,\s+taking\s+the\s+ID\s+and\s+[^.]*from\s+its\s+listed\s+row[^.]*reason[^.]*from\s+its\s+outcome/iu));
+  });
+
+  it("treats a removal that was refused as pending and checks it against the work already saved", async () => {
     const removal = section(await shipped(method), "- **Removal:**", "- **Dispositions table:**");
 
-    expect.soft(removal).toMatch(/`removed`\s+and\s+`absent`[^.]*\bcomplete\b/iu);
-    expect.soft(removal).toMatch(/`retained`[^.]*\bre-?list\b[^.]*\bcompar\w+\b[^.]*\balready\b/iu);
+    expect.soft(removal).toMatch(/`removed`\s+completes\s+the\s+removal[^.]*`entry-gone`/iu);
+    expect.soft(removal).toMatch(/`changed-entry`[^.]*\bre-?list\b[^.]*\bcompar\w+\b[^.]*\balready\b/iu);
   });
 
   it("drains the personal inbox as store writes with no grooming pull request", async () => {
@@ -371,8 +378,9 @@ describe("routing workflow contract", () => {
     const others = members.filter(({ id }) => id !== moved.id);
     expect(await setQueue(h.context, others)).toMatchObject({ state: "set" });
     expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed", destination: { list: "project" } });
-    expect(await removeInboxEntry({ list: "personal", id: removed.id, expectedVersion: removed.version }, h.context))
-      .toMatchObject({ status: "ok", result: { disposition: "removed" } });
+    expect(await removeListed(h.context, "personal", removed.id), "a removal leaves it too").toMatchObject({ entries: [{ outcome: "left", code: "entry-queued" }] });
+    // a person can still delete a queued entry from the list's own file
+    await saveList(h.context.store, h.fixture.reference("personal/inbox"), content => withoutEntry(content, "personal/inbox", removed.id));
     expect(await rows(h, "personal")).toMatchObject([{ id: kept.id }]);
     expect(await rows(h, "project")).toMatchObject([{ id: moved.id }]);
     expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: others });
@@ -502,8 +510,7 @@ describe("routing workflow contract", () => {
       /\b(?:narrow|drop|discard)\w*\b[^.]*\b(?:work|concern)\w*\b/iu);
 
     for (const part of [narrowed, other]) {
-      expect(await removeInboxEntry({ list: "personal", id: part.id, expectedVersion: part.version }, h.context))
-        .toMatchObject({ status: "ok", result: { disposition: "removed" } });
+      expect(await removeListed(h.context, "personal", part.id)).toMatchObject({ entries: [{ outcome: "removed" }] });
     }
     expect(await rows(h, "personal")).toEqual([]);
     expect(await rows(h, to)).toMatchObject([{ id: original.id, title: "Two concerns", raw: expect.stringContaining(whole) }]);

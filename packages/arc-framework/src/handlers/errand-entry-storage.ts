@@ -1,9 +1,8 @@
 /** Capability-selected entry plans keep lifecycle handlers focused on their runtime operation. */
 import { legacyInboxEntryDigest } from "../lib/store/legacy-inbox-origin.js";
-import { removePartialOrigin } from "../lib/inbox/partial-origin.js";
+import { removePartialOrigin, type EntryRemoval } from "../lib/inbox/partial-origin.js";
 import { selectQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { readQueueState } from "../lib/inbox/queue-storage.js";
-import type { EntryRemoval } from "../lib/inbox/removal.js";
 import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { bindStoreSyncPort } from "../lib/store/operational-sync.js";
 import { consumePull, writePullNotices } from "../lib/store/pull-consumption.js";

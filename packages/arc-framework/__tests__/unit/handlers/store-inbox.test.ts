@@ -15,8 +15,7 @@ import { InboxResultSchema } from "../../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../../src/lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../../../src/lib/inbox/queue.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-assertion.js";
-import { errandQueueStep, inboxListStep, inboxRemoveByIdStep, routeStep } from "../../../src/lib/store/pre-flip-steps.js";
-import { handleStoreInboxRemove } from "../../../src/handlers/user-inbox-remove-store.js";
+import { errandQueueStep, inboxListStep, routeStep } from "../../../src/lib/store/pre-flip-steps.js";
 
 function sink() {
   let stdout = "", stderr = "", exit = -1;
@@ -133,19 +132,4 @@ it("shows a person each open conflict of the queue below its members, and in JSO
     content: conflicted.content.replace(`\`${rank}1\``, "`bad rank`"), provenance: testProvenance }));
   await handleErrandQueue({}, undefined, { ...ports, output: damaged.output });
   expect(damaged.value()).toMatchObject({ exit: 1, stdout: "", stderr: expect.stringMatching(new RegExp(`^Error \\[record-malformed\\]: .*\\nConflict ${listed.conflicts[0]?.id ?? "none"} is about 11111111\\.`, "u")) });
-});
-it("removes a listed entry by ID and exact version",async()=>{
- const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output};
- await handleInbox("personal",{json:true},undefined,ports);const result=JSON.parse(listed.value().stdout) as {entries:{id:string;version:string}[]};const row=result.entries[0];if(!row)throw new Error("No row");
- const {handleUserInboxRemove}=await import("../../../src/handlers/user.js");const removed=sink();
- await handleUserInboxRemove({id:row.id,expectedVersion:row.version},undefined,{...ports,output:removed.output});
- expect(JSON.parse(removed.value().stdout)).toMatchObject({status:"ok",result:{disposition:"removed"}});
-});
-
-it("refuses ID removal before the flip, naming the title removal command", async () => {
-  const out = sink(), store: Store = Object.create(createInboxHarness().context.store) as Store;
-  Object.defineProperty(store, "capabilities", { value: { stateOffBranch: false } });
-  expect(await handleStoreInboxRemove({ id: "12345678", expectedVersion: "v1:1234567890abcdef" }, undefined,
-    { store, cwd: "/repo", output: out.output })).toBe(true);
-  expect(out.value()).toMatchObject({ stderr: `ID removal requires stateOffBranch. ${inboxRemoveByIdStep()}\n`, exit: 1 });
 });

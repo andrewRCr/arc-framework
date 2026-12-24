@@ -71,7 +71,9 @@ resolve-by-hand line. Then repeat the check, save, and status check before remov
 On retry, verify the saved disposition and its edits for that exact source list, ID, and version. Use the same
 acceptance checks before removing the source, and the same save steps for any missing edits.
 
-- For a personal capture, use `arc user inbox-remove --id <id> --expected-version <version>` with the listed values.
+- For a personal capture, use
+  `arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>` with the listed
+  values and the kind and reason of its saved disposition.
 - For an inbound entry, verify its listed ID and version still match, delete that row from the owner's list, and
   persist the edit with `arc save`.
 - A moved entry has already left its source list. When the outcome rewrites a capture in place, make that edit at
@@ -190,9 +192,10 @@ See [Work Organization Strategy § Branching][work-org-branching] for the work b
 
 If planning already incorporated entries from your inbox or the project inbox into this design unit's spec or task list,
 finalize that absorption now. Remove only the source entries that were incorporated: yours with
-`arc user inbox-remove --id <id> --expected-version <version>`, taking both from `arc inbox personal`, and the project
-inbox's by editing its list, then saving it with `arc save`. Do not drain or reroute unrelated personal captures here
-— housekeep between design units remains the broad inbox drain.
+`arc entry remove <id> --from personal --expected-version <version> --as folded --reason <text>`, taking the ID and
+version from `arc inbox personal` and naming this design unit in the reason, and the project inbox's by editing its
+list, then saving it with `arc save`. Do not drain or reroute unrelated personal captures here — housekeep between
+design units remains the broad inbox drain.
 
 See [DEV-RULES.ARC § Discovered Work Routing][dev-rules-discovered-routing] for the capture-routing table.
 
