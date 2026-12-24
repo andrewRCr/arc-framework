@@ -127,6 +127,12 @@ it("shows a person each open conflict of the queue below its members, and in JSO
   await handleErrandQueue({}, undefined, { ...ports, output: text.output });
   expect(text.value()).toEqual({ exit: 0, stderr: "", stdout: `personal:11111111 One\npersonal:22222222 Two\nConflict ${listed.conflicts[0]?.id ?? ""} is about 11111111. `
     + `The queue shows personal:11111111 One, rank ${rank}1. The other version is personal:11111111 One, rank ${rank}2.\n` });
+
+  const conflicted = success(await h.context.store.read({ reference: queue.reference })), damaged = sink();
+  success(await h.context.store.write({ action: "put", reference: queue.reference, expected: conflicted.version,
+    content: conflicted.content.replace(`\`${rank}1\``, "`bad rank`"), provenance: testProvenance }));
+  await handleErrandQueue({}, undefined, { ...ports, output: damaged.output });
+  expect(damaged.value()).toMatchObject({ exit: 1, stdout: "", stderr: expect.stringMatching(new RegExp(`^Error \\[record-malformed\\]: .*\\nConflict ${listed.conflicts[0]?.id ?? "none"} is about 11111111\\.`, "u")) });
 });
 it("removes a listed entry by ID and exact version",async()=>{
  const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output};

@@ -602,7 +602,7 @@
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
-      "pristine_hash": "5e627956ae9d160f12def1e8a766e137030cf6763a2fa19751b8a687b7e5b4be"
+      "pristine_hash": "b5c915e1370a3808d362303a95d0403f301ae538157733e5239043f8e4bc237d"
     },
     "system/workflows/arc/supplemental/integrate-external-content.md": {
       "classification": "Framework",

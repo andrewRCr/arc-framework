@@ -49,9 +49,9 @@ or refuses with a `foundVersion` other than the one the confirmed repair was rea
 queue, so bring it back to the Owner instead of writing. Otherwise pass that unchanged `foundVersion` as the repair's
 `expectedVersion`, and give every member its entry's listed `version` as its own `expectedVersion`.
 
-Each of the `conflicts` in a queue listing keeps two versions of one change, made in two clones. Put it in the routing
-plan with both versions, since no queue set lands until it is settled. Repair one that cannot be read by the remedy it
-gives.
+Each of the `conflicts` in a queue listing, or in the refusal of a malformed one, keeps two versions of one change, made
+in two clones. Put it in the routing plan with both versions, since no queue set or repair lands until it is settled.
+Repair one that cannot be read by the remedy it gives.
 
 A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
 already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
@@ -219,8 +219,9 @@ its own `expectedVersion`; a member already in the queue needs none:
   {"inbox":"personal","id":"<new-id>","expectedVersion":"<new-entry-version>"}]}
 ```
 
-When the listing shows `conflicts`, set the members as the Owner settled them and add `"settles":["<conflict-id>"]` with
-the `id` of every one. A `queue-conflicted` refusal lists those the set did not name; bring them to the Owner.
+When the listing or a malformed queue's refusal shows `conflicts`, set the members as the Owner settled them and add
+`"settles":["<conflict-id>"]` with the `id` of every one. A `queue-conflicted` refusal lists those the set did not name;
+bring them to the Owner.
 
 An `entries-refused` refusal changes nothing and names in `left` each entry that could not join, with its remedy. Bring
 one whose text changed back to the Owner before queuing it at the version found.

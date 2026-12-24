@@ -5,7 +5,7 @@ import { RemedySchema } from "../store/refusal.js";
 import { errandQueueStep } from "../store/pre-flip-steps.js";
 import type { LeftEntry } from "./decision.js";
 import { QueueConflictSchema, readQueueConflicts } from "./queue-conflicts.js";
-import { readQueueState } from "./queue-storage.js";
+import { readQueueRecord } from "./queue-storage.js";
 import { replaceQueue, REBUILD_QUEUE, type JoiningReference } from "./queue-set.js";
 import { failure } from "./refusals.js";
 import { InboxWarningSchema, type InboxContext, type InboxRefusal } from "./types.js";
@@ -57,15 +57,15 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
 }
 /** list the queue in rank order, with every open conflict, without changing its document
  * @param context - identity-bound store
- * @returns complete queue or refusal
+ * @returns complete queue or refusal; a damaged queue's refusal lists its conflicts too, for the repair to name
  */
 export async function listErrandQueue(context: InboxContext): Promise<ErrandQueueResult> {
   if (!context.store.capabilities.stateOffBranch) return unavailable("read");
-  const state = await readQueueState(context);
-  if (state.status === "refused") return refused(state.refusal);
-  const { members, saved } = state.result;
-  return { schemaVersion: 1, mode: "errand-queue", state: "listed", members: members.map(publicMember), version: saved?.version ?? null,
-    conflicts: await readQueueConflicts(saved, context) };
+  const read = await readQueueRecord(context);
+  if (read.status === "refused") return refused(read.refusal);
+  const { members, saved } = read.result, conflicts = await readQueueConflicts(saved, context);
+  if (members.status === "refused") return refused({ ...members.refusal, ...(conflicts.length === 0 ? {} : { conflicts }) });
+  return { schemaVersion: 1, mode: "errand-queue", state: "listed", members: members.result.map(publicMember), version: saved?.version ?? null, conflicts };
 }
 
 /** name every entry that cannot join. a queue is one order, so one of them stops the whole set. */

@@ -46,7 +46,8 @@ export async function readQueueState(context: InboxContext): Promise<InboxOutcom
 }
 
 const REPAIR = "Read the queue with `arc errand queue --json`, then replace it with `arc errand queue set`, passing that refusal's `foundVersion` as `expectedVersion`. "
-  + "No member of a damaged queue counts as already there, so give each one its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`.";
+  + "No member of a damaged queue counts as already there, so give each one its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`. "
+  + "If the refusal lists `conflicts`, name every one's `id` in `settles`.";
 
 /** read the members a queue's text holds, in rank order
  * @param content - the whole document
