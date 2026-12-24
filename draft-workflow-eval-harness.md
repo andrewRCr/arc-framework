@@ -585,7 +585,12 @@ sign-in. Our own scripts supply what it lacks:
   voids in a row. A check that returns no answer voids its trial, and a void found at scoring counts toward that stop.
 
 Anything else the first trials' scripts do is held to the same test before it moves into the repository: where the
-runner ships it, the runner's is used, and a script that stays says what the runner lacks.
+runner ships it, the runner's is used, and a script that stays says what the runner lacks. Read against the runner at
+0.12.20, three things those scripts did are the runner's own: versions that differ in the prompt or the settings, which
+are its experiment variants, with a version that has its own starting repository as a task of its own; repeats; and
+grading a finished run again. The runner also ships a judge with no tools, so the judge above keeps only what that one
+lacks, the check of its quotes. The runner has no stop or budget that spans a batch, no check of what its simulated
+person said, and no comparison of a finished run with an earlier one, so those stay ours.
 
 If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
