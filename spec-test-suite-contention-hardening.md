@@ -254,8 +254,9 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
   disable comment (§ 4).
 - **The table.** A checked-in data file beside the module holds each class's Linux value, each platform's factor, the
   hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the ordered pairs (1.6, A7), the
-  reviewed inputs each with the source revision its change was made against (8.6), and the derivation record: each run
-  ID and attempt read with its platform, and the source revision the table was derived at.
+  reviewed inputs each with the source revision its change was made against (8.6), each declaration they concern named
+  by a reference that survives a line shift (8.6, A8), and the derivation record: each run ID and attempt read with its
+  platform, the locating run (8.5, A8), and the source revision the table was derived at.
 - **The lift.** The class function is the one place a lift applies: under a lift it returns ten times its value, capped
   by the lift cap. Only the lifted run's throwaway branch switches the lift on (§ 7); `main` carries no lift switch.
   Until the first derivation, `nestedRunLimit` applies the cap again after its Windows ×3, so no lifted limit exceeds
@@ -443,9 +444,10 @@ It recomputes each factor and raises it when the percentile rises. It leaves hel
 from the registering source as it stands (8.5); and one set of factors under which every class it writes covers its
 samples with the margin, apart from a declaration too slow for the ceiling, which takes the highest class the ceiling
 allows (1.7, A6), and every floor, the ceiling and every ordered pair (1.6, A7) hold, in whole milliseconds (1.1).
-Whatever it cannot make consistent it leaves unwritten and lists for the session. The store conformance rows, which
-carry no location, are expected on that list at every run, at one session read for the shared declarations they reach;
-other listed items are expected rarely, each costing a read.
+Whatever it cannot make consistent it leaves unwritten and lists for the session. Rows that carry no location and that
+no wrapper maps (8.5, A8), the store conformance cases' and those `registerDeliveryPositionSuite` and
+`registerCandidateLineageSuite` register, are expected on that list at every run, at one session read for each family's
+shared declarations; other listed items are expected rarely, each costing a read.
 
 **8.3 The first derivation** reads `main`'s nightlies in the window, the branch-head dispatches (§ 5), a whole-suite
 dispatch at the head it edits (8.5) and the lifted run, the last three by run ID. It replaces the interim classes and
@@ -480,23 +482,33 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
 - rows it could not map (8.5).
 
 **8.5 Mapping a case to its declaration.** A row maps only to a declaration the registering source, as it stands at the
-head the script reads, establishes uniquely (8.2). Through its `location` (§ 5) it maps to the class argument at that
-call; for a call to a wrapper on the wrapper list, to the wrapper's declaration; for a call that declares no limit, to
-the nearest enclosing suite's limit, which applies to every case inside it, as the 120 s `describe` limit in
+head the script reads, establishes uniquely (8.2). Each row maps through one locating run (A8), whose row of the same
+file and full name gives the location the mapping reads: for the first derivation the whole-suite dispatch of
+`full-portability.yml` at the head it edits, after the branch's last base merge, and for a later derivation the newest
+night read. A row's own location from any other run is never read, so a sample from an older run reaches the call its
+case is registered at now. Through that location a row maps to the class argument at that call; for a call to a wrapper
+on the wrapper list, to the wrapper's declaration; for a call that declares no limit, to the nearest enclosing suite's
+limit, which applies to every case inside it, as the 120 s `describe` limit in
 `__tests__/integration/review-fan-out-lifecycle.test.ts` does, and only without one to its project's default, adding an
 explicit class at the call when the case needs more. A suite limit is a declaration that registers many cases (1.3). A
-helper that registers cases under more than one limit, as `registerStoreConformanceSuite` does, is not on the wrapper
-list, and a call to it is not recognized. A row from a run without locations matches a located row by file and full
-name. A row with no location, a row whose file or wrapper source changed since the run that located it, and a row whose
-call the script does not recognize are listed for the session instead of edited. The first derivation takes its
-locations from a whole-suite dispatch of `full-portability.yml` at the head it edits, after the branch's last base
-merge, so the list stays small; the script rewrites the class at each declaration, upward only outside the first
-derivation, to the highest any of its rows needs.
+row the locating run holds with no location maps through a wrapper on the wrapper list only when its file's one
+registration is a single call to that wrapper and the wrapper registers every case under its one declaration, as
+`registerProjectionBurstSuite` does in the two projection-burst files (A8). A helper that registers cases under more
+than one limit, as `registerStoreConformanceSuite`, `registerDeliveryPositionSuite` and `registerCandidateLineageSuite`
+do, is not on the wrapper list, and a call to it is not recognized. Listed for the session instead of edited: a row
+whose file and full name the locating run lacks, holds at more than one location, or holds with no location that a
+wrapper maps; a row whose file, wrapper source or binding file changed between the locating run's head and the source
+the script reads; and a row whose call the script does not recognize. A renamed case starts a new history (§ 6). The
+script rewrites the class at each declaration, upward only outside the first derivation, to the highest any of its rows
+needs.
 
 **8.6 Reproducibility.** Helper classes, the hook class, the floors, the ordered pairs (A7) and evidenced moves are
-reviewed inputs: the script never derives them. The table records each with the source revision the change that set it
-was made against, since a change cannot name its own commit, beside the runs read, the settings and the source revision.
-A replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case
+reviewed inputs: the script never derives them. The table names the declaration each concerns by a reference that
+survives a line shift: a named constant by its file and binding, an unnamed call by its file and the full names of the
+cases it registers (A8). A reference that does not resolve to exactly one declaration in the source the script reads
+stops the change it guards, which is listed. The table records each with the source revision the change that set it was
+made against, since a change cannot name its own commit, beside the runs read, the settings and the source revision. A
+replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case
 classes and factors: given the prior table, the reviewed inputs, that revision and those runs, the script reproduces its
 raises and its lists while the runs' report artifacts are kept (`retention-days: 90` in
 `/.github/actions/full-portability-shard/action.yml`). Edits a session made for rows the script listed (8.5) and its
@@ -841,6 +853,10 @@ This change lands when:
     ceiling.
 14. **Ordered limits stay in order** (A7): the table records every ordered pair, and in the derived table each pair's
     effective values keep their order on every platform its test runs.
+15. **Each row maps through one locating run** (A8): the mapping's tests map a row through its locating run's row of the
+    same file and full name, list a row that run lacks, holds at more than one location, or holds with no location no
+    wrapper maps, and map a one-limit wrapper's unlocated rows; and a table reference that resolves to no declaration or
+    to more than one stops the change it guards.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -881,3 +897,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 8.2 ¶2. _Trigger:_ 5.1 door. _Work:_ 5.1.R2. _Revalidated:_ pending → 5.6.
 - **A7** — 2026-12-24 — spec-depth: two limits a test needs in a set order form an ordered pair the fit keeps.
   _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.R2. _Revalidated:_ pending → 5.6.
+- **A8** — 2026-12-24 — design: one run locates every row, a one-limit wrapper maps unlocated rows, and the table
+  names declarations durably. _Supersedes:_ § 8.5 ¶1. _Trigger:_ 5.2 door. _Work:_ 5.2.R. _Revalidated:_ pending → 5.6.
