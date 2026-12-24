@@ -391,3 +391,25 @@
 
 - _Captured during:_ `cutover-flip` recovery before Task 2.2.
 
+### `[ ]` **Tell the reader when a recovery ran on an old or rebuilt seed**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `ebf85fbc`
+
+- _Observation, the page leaves two things out:_ when the seed's store version can't be resolved, the recovery audit
+  rebuilds its baseline, so part of the drift check compares the present with itself (`resolveRecoveryStateBasis`).
+  Only `--json` says so. The page never says how old the seed is either.
+
+- _Observation, a failed seed write is silent on Claude Code:_ if both writes fail, nothing records it and the audit
+  reads the last seed, however old (`pre-compact-seed.mjs`, `session-start-compact.mjs`). It then passes on a weaker
+  check, or stops on drift that isn't real. Commit 84395edabc records seeds 13 to 49 minutes old stopping a recovery.
+  The comment in `pre-compact-seed.mjs` that recovery will surface seed failures is untrue there.
+
+- _Observation, Codex's `hooks.json`:_ the PostToolUse and UserPromptSubmit entries lack the `|| exit 0` the other two
+  have, and nothing in the CLI checks that the hooks fire once wired.
+
+- _Approach:_ print the seed's age and a rebuilt baseline on the page, and leave a mark when a write fails, so the
+  audit can say the seed predates this compaction. Settle it with `1e04b42f` and `f2bcdd36`, which change the same
+  files.
+
+- _Captured during:_ a read-through of session start and recovery on 2026-12-23. Read in the code, not reproduced.
