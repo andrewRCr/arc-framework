@@ -399,3 +399,21 @@
   names the reversal; a start compares only the terms whose change suspends, so the pass ceiling is left out with the
   merge's conditions; a checkpoint's commit goes by its own rule, as its push does; a promotion's answer may leave the
   correction to the design unit; at `design-delegated` each spec of the unit is a term.
+- **Fix check, round 2,** over the spec at `4c49040b045676c4618fe6c11191b66f6a3b4519444ccc2db90d55b94a038ea5`, with
+  `main` at `74a6dc28ca`: 6 findings by an independent reader, graded by the reader as 2 critical and 4 major, and
+  verified as 3 major and 3 minor. None was refuted. Critical and major findings with a shared cause counted once: 2.
+  The reading is sustained non-convergence: `owed-answers` has drawn findings in five looks and `no-grant-path` in
+  three. Nothing from it is in the spec yet. Proposed, as cuts and not repairs:
+    - F2, F3 and F4 (`owed-answers`): a reversal is direction, like any answer, and nothing is owed after it. The next
+      ask leads with what was done about it. The merge's approval at its exact head, the end of a merge given ahead at
+      any stop, the close with nothing changed and the promotion's own stop cover what the tracked result did. The
+      option to leave a correction to the design unit is withdrawn.
+    - F1 (`no-grant-path`): an Errand whose grant ended takes its missed change gate at the next act, and that answer
+      covers what the change gate covers today, whichever side of publication the review is on. A merge keeps its own
+      ask.
+    - F5: round 1's F8 repair is withdrawn. A push of the Errand's own branch is no act and has no entry.
+    - F6: not fixed. Whether the commit command lands without the push command is open in `interlock-release-refinement`
+      (`35dda44c`), and this spec's contract is both.
+    - The alternative is the method's re-entry: return to discovery over those two sections and start a fresh loop.
+- **Look files, round 2:** prompt `d78052e6c59abcc7ea710a903bdf8f87e41fee298b12be94c3116aae5d8d0f9e.md`, report
+  `ea6b9287f5f1f6a76145f7710261af30dabed51ae66ea21c490ce34a28457363.md`.
