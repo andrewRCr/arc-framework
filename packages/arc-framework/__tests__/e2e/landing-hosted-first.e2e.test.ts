@@ -7,8 +7,8 @@ import type { LandingDriver, Printed } from "../helpers/landing-driver.js";
 import { commitsErrandFix, errandPath, errandPull, errandRepository, errandRoutingFacts, fullErrand, type ErrandFixture,
   type ErrandSession, type LaneProgress } from "../helpers/landing-errand.js";
 import { follow, suppliedValues } from "../helpers/landing-reads.js";
-import { branch, changedPath, commitsFix, mergeAtCheckpoint, passReviewed, publicationAsk, publicationOf, publish, reads, readsAt, singleton, slug,
-  type Fixture } from "../helpers/landing-singleton.js";
+import { branch, changedPath, commitsFix, mergeAtCheckpoint, openSingleton, passReviewed, publicationAsk, publicationOf, publish, reads, readsAt,
+  singleton, slug, type Fixture } from "../helpers/landing-singleton.js";
 
 // the cases took 2 to 21 s on Linux runners; hosted Windows runs landings like these about six times slower
 const testTimeout = 240_000;
@@ -137,24 +137,6 @@ it("opens an Errand's pull request with a request whose scope names its target, 
   const { resolved } = await openErrand(f, d, { scopeSelection: { mode: "whole-target", target } });
   expect(resolved.continuation).toMatchObject({ stdin: { target: { ...target, pullRequest: errandPull }, launch: { scope: "whole-target" } } });
 }, testTimeout);
-
-/** launch, publish and open the pull request, then request the read its status names */
-async function openSingleton(f: Fixture, d: LandingDriver, choice: object) {
-  // the session enters with its lane judgment, which names the hosted source where the Owner chose it
-  await writeFile(join(f.cwd, ".git", "lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target", ...choice } }));
-  const pending = await d.enter(f.prePublication);
-  expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
-    policy: { state: "awaiting-change-request", nextAction: "open-change-request" } });
-  const values = reads(f, d, []);
-  const launched = await d.next(pending, await values(pending)) ?? {};
-  expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { owedCodeRead: { sources: expect.arrayContaining(["codex-pr"]) } } } });
-  const published = await publish(d, await publicationAsk(f, d, pending));
-  const opened = await follow(d, published, { values, before: async result => result.state === "open" ? "stop" : undefined });
-  const status = await d.next(opened) ?? {};
-  expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
-    action: { provider: "codex-pr" } });
-  return { values, opened, requested: await d.enter(["review", "hosted", "request", "-"], status.action) };
-}
 
 it.each([
   ["listed first", hostedFirst, {}],

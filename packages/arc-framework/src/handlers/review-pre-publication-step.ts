@@ -32,21 +32,28 @@ export interface UnitLaunches {
   some: boolean;
   /** whether a launch stands at this head */
   atHead: boolean;
-  /** whether publication waits on the unit's first launch, which no code read would otherwise bring */
+  /** whether publication waits on a launch no code read would bring first: the unit's own, or a published head's for a held pass */
   owed: boolean;
   /** whether the project configures a local reader */
   readsLocally: boolean;
 }
 
-/** read whether the unit has launched, whether publication waits on its first launch, and whether it can read locally */
+/**
+ * read whether the unit has launched, whether publication waits on a launch, and whether it can read locally.
+ *
+ * once published, a held pass the pull request runs is requested under a launch at the head, which carries the author's marks.
+ */
 export async function readUnitLaunches(input: { cwd: string; store: Store; owner: OwnerIdentity },
-  at: { repositoryId: string; headSha: string; published: boolean }): Promise<UnitLaunches> {
+  at: { repositoryId: string; headSha: string; published: boolean; closure: ReviewClosure }): Promise<UnitLaunches> {
   const [launches, { settings }] = await Promise.all([listLiveReviewLaunches(input.store, input.owner), readConfigSettings(input.cwd)]);
   const own = launches.map(({ value }) => value).filter(launch => launch.repositoryId === at.repositoryId);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  return { some: own.length > 0, owed: sources.length === 0 && own.length === 0 && !at.published,
-    readsLocally: sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction === "local-prepare"),
-    atHead: own.some(({ binding }) => (binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha) === at.headSha) };
+  const atHead = own.some(({ binding }) => (binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha) === at.headSha);
+  const { owedOnPullRequest } = at.closure;
+  const holds = owedOnPullRequest !== undefined && "decisionKey" in owedOnPullRequest;
+  return { some: own.length > 0, atHead,
+    owed: at.published ? holds && !atHead : sources.length === 0 && own.length === 0,
+    readsLocally: sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction === "local-prepare") };
 }
 
 /** the lane positions at which the head waits on a launch and not on an answer, a result or an Owner's decision */

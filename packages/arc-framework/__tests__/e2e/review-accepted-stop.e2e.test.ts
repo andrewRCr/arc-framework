@@ -515,6 +515,16 @@ it.each(cancelledCases)("lets a cancelled %s look switch source and settle under
   });
 }, scenarioTimeout);
 
+/** the latest decision that holds the Owner's additional pass for the change, by the key a launch and a stop name it */
+async function heldPassKey(fixture: Fixture) {
+  const listed = await createReviewDecisionPort(fixture.store, fixture.workItem).list();
+  if (listed.status !== "complete") throw new Error(JSON.stringify(listed));
+  const holds = listed.records.flatMap(({ value: { choice }, reference }) => choice.kind === "held-additional-pass"
+    ? [{ key: reference.key, generation: choice.generation }] : []);
+  return holds.sort((a, b) => b.generation - a.generation)[0]?.key;
+}
+
+/** approve the look's fix with the pass past the ceiling, and record the fix at its head */
 async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnType<typeof prepareRead>>, fixedValue: string) {
   const attested = await attestRead(fixture.review, prepared, "approved-fix-finding", "change.ts");
   const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
@@ -533,24 +543,22 @@ async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnTyp
   const approved = printedRespond(readResult(await fixture.respond(withReviewReport({
     ...request, policyRequest: { ...policyRequest, ceilingOverride },
   })), 0));
-  if (approved.state !== "ready-to-fix" || approved.payload.conditionalPassAuthorizationId === undefined) {
-    throw new Error(JSON.stringify(approved));
-  }
-  const { conditionalPassAuthorizationId } = approved.payload;
+  expect(approved).toMatchObject({ state: "ready-to-fix" });
   await writeFile(join(fixture.cwd, "change.ts"), fixedValue);
   await fixture.git("commit", "-am", "Apply the approved fix");
   const head = await fixture.git("rev-parse", "HEAD");
   await fixture.reportHead(head);
   const checkResult = readResult(await fixture.run(["check", "new-head", "--from", prepared.target.headSha, "--json"]), 0);
   const performed = readResult(await fixture.respond(withReviewReport({
-    ...request, policyRequest: { ...policyRequest, ceilingOverride: { ...ceilingOverride, conditionalPassAuthorizationId } },
-    verifiedFix: { checkResult },
+    schemaVersion: 1, source, dispositions: request.dispositions, policyRequest, verifiedFix: { checkResult },
   })), 0);
   expect(performed.state).toMatch(/^(singleton|errand)-advanced$/u);
-  return { head, ceilingOverride: { ...passes, conditionalPassAuthorizationId } };
+  const { dispositionSetId, findings } = proposed.payload.proposal.dispositionSet;
+  return { head, nextPass: passes.nextPass, heldPass: await heldPassKey(fixture), dispositionSetId,
+    findingIds: findings.map(finding => finding.findingId) };
 }
 
-it.each(["singleton", "errand"] as const)("takes an accepted stop after both approved-fix dispatches are cancelled on the %s", async vehicle => {
+it.each(["singleton", "errand"] as const)("owes the pass an approval took on the %s through its cancelled dispatches, until a stop names it", async vehicle => {
   const fixture = await hostedCheckout(undefined, 1, vehicle, "delegated-agent", undefined, true);
   const launch = async (head: string) => ({ ...await fixture.launchInput(head),
     ...(vehicle === "singleton" ? { criteriaReaderUnavailable: true } : {}) });
@@ -558,8 +566,9 @@ it.each(["singleton", "errand"] as const)("takes an accepted stop after both app
   const first = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(fixture.headSha),
     coverageAdmission }, "complete");
   const fixed = await approveLocalFixPass(fixture, first, "export const value = false;\n");
-  const input = { launch: await launch(fixed.head), coverageAdmission,
-    policyJudgment: { ceilingOverride: fixed.ceilingOverride } };
+  expect(fixed.heldPass).toBeDefined();
+  // the request names no grant, since the change holds the pass
+  const input = { launch: await launch(fixed.head), coverageAdmission };
   const dispatch = async (retryOfLaunchId?: string) => {
     const { payload } = readResult(await fixture.prepareLocal({ ...input, retryOfLaunchId }), 0);
     expect(payload.target.headSha).toBe(fixed.head);
@@ -567,16 +576,16 @@ it.each(["singleton", "errand"] as const)("takes an accepted stop after both app
     expect(cancelled).toMatchObject({ state: "cancelled", payload: { outcome: "recorded", sourceRelease: "released" } });
     const last = (await fixture.launches()).at(-1)?.value;
     if (last === undefined) throw new Error("Expected a cancelled launch");
+    expect(last.codeRead).toMatchObject({ logicalPass: fixed.nextPass, heldPass: fixed.heldPass });
+    expect(readResult(await resolve(fixture, fixed.head), 0)).toMatchObject({ closure: { blockers: expect.arrayContaining([
+      expect.objectContaining({ kind: "additional-pass-owed", headSha: fixed.head, decisionKey: fixed.heldPass })]) } });
     return last;
   };
   const original = await dispatch();
   const replacement = await dispatch(original.id);
-  expect(replacement.codeRead).toMatchObject({ logicalPass: fixed.ceilingOverride.nextPass, retryGeneration: 1 });
-  const refused = await fixture.prepareLocal({ ...input, retryOfLaunchId: replacement.id });
-  expect.soft(readResult(refused, 1)).toMatchObject({ error: { message: expect.stringMatching(
-    /approval's one replacement was also cancelled.*Owner-accepted stop at this head.*arc review stop.*new head.*arc review respond.*launch a fresh review/i,
-  ) } });
-  const stop = await accept(fixture);
+  expect(replacement.codeRead).toMatchObject({ retryGeneration: 1 });
+  const { dispositionSetId, findingIds } = fixed;
+  const stop = await accept(fixture, { fixes: [{ kind: "code", dispositionSetId, findingIds }], withdrawals: [], heldPass: fixed.heldPass });
   expect(stop.decision.subject.headSha).toBe(fixed.head);
   expect(readResult(await resolve(fixture, fixed.head), 0)).toMatchObject({
     state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } }, closure: { blockers: [] },
@@ -591,14 +600,14 @@ it.each(["singleton", "errand"] as const)("takes an accepted stop after both app
     const freshLook = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(head), coverageAdmission,
       policyJudgment: { additionalPassAuthorization: { headSha: head, completedPasses: progress.completedPasses,
         nextPass: progress.next, basis: { kind: "accepted-stop", decisionKey: stop.reference.key } } } }, "complete");
+    const chosen = await heldPassKey(fixture);
     const fresh = await approveLocalFixPass(fixture, freshLook, "export const value = false;\n");
-    expect(fresh.ceilingOverride.conditionalPassAuthorizationId).not.toBe(fixed.ceilingOverride.conditionalPassAuthorizationId);
-    const review = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(fresh.head),
-      coverageAdmission, policyJudgment: { ceilingOverride: fresh.ceilingOverride } }, "complete");
+    expect(new Set([fixed.heldPass, chosen, fresh.heldPass]).size).toBe(3);
+    const review = await prepareRead(fixture.review, { ...localPrepareRequest(), launch: await launch(fresh.head), coverageAdmission }, "complete");
     await attestRead(fixture.review, review, "fresh-approved-pass");
-    expect((await fixture.outcomes.read(review.operationId))?.value).toMatchObject({
-      outcome: "clean", retryGeneration: 0, admittedBy: fresh.ceilingOverride.conditionalPassAuthorizationId,
-    });
+    expect((await fixture.outcomes.read(review.operationId))?.value).toMatchObject({ outcome: "clean", retryGeneration: 0 });
+    expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: fresh.heldPass });
+    expect(readResult(await resolve(fixture, fresh.head), 0)).toMatchObject({ closure: { blockers: [] } });
   }
 }, doubleCancelTimeout);
 

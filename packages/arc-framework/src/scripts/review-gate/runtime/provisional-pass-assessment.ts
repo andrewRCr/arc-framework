@@ -22,7 +22,8 @@ export interface ProvisionalStandardPassFacts {
   readonly fixReader?: LaterReviewSource;
   /** whether a fix approved here follows publication: a pull request shows the reviewed head, or the design unit is published */
   readonly published?: boolean;
-
+  /** whether the Owner took another complete pass before this look's ask, and it is still owed */
+  readonly passHeld?: true;
   readonly standardReviewOff: boolean;
 }
 
@@ -154,7 +155,7 @@ function laneOffer({ result, standardFacts }: Parameters<typeof projectProvision
       || (chainAdequate && result.kind === "attested-local"
         && (result.admission.correctionScope?.requiredFindings.length ?? 0) > 0),
     atCeiling, requiredHostedRead: hasFix && fixReader?.kind === "hosted",
-    refusedCompletion: result.kind === "hosted" ? result.refusedCompletion : undefined,
+    refusedCompletion: result.kind === "hosted" ? result.refusedCompletion : undefined, passHeld: standardFacts.passHeld,
   });
 }
 

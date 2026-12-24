@@ -7,6 +7,7 @@
  * @module
  */
 import { z } from "zod";
+import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { createRepositoryReviewResultReader } from "../hosts/local/review-result-reader-composition.js";
 import { RespondEnvelopeSchema } from "../core/review-command-envelope.js";
@@ -56,12 +57,15 @@ async function composeLaneRequest(input: ReviewInvocationInput, binding: Approva
     ...(unavailable ? { localCodeReaderUnavailable: true } : {}) });
 }
 
-/** the pass the Owner may grant with the approval: one past the ceiling, where the ask offers it and a fix would use it */
+/** the pass the Owner may grant with the approval: one past the ceiling, where a fix would use it and none is owed already */
 async function offeredCeiling(input: ReviewInvocationInput, payload: OfferPayload): Promise<OfferedLaneRequest["ceiling"]> {
   if (payload.provisionalPassAssessment.laneOffer?.completePass?.ceilingOverrideRequired !== true
     || !payload.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix")) return undefined;
   const { completedPasses, finalAttempt } = payload.approvalPolicyBinding;
-  const launched = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.(finalAttempt.reviewOperationId);
+  const { store, workItem: owner, projectId, family } = createReviewCompositionContext(input);
+  if (family.mode === "stored" && owner !== undefined
+    && await readHeldAdditionalPass({ store, owner, repositoryId: await projectId() }) !== undefined) return undefined;
+  const launched = await family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.(finalAttempt.reviewOperationId);
   return { exhaustedPassCount: completedPasses, nextPass: launched?.next ?? completedPasses + 1 };
 }
 

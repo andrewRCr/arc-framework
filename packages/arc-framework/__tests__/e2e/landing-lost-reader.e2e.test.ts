@@ -177,3 +177,30 @@ it("keeps an unpublished design unit's hosted pass beside the stop, through the 
   expect(await d.enter(f.prePublication)).toMatchObject({ state: "act-ready", nextAction: "publish",
     landingReads: { code: { state: "owed-on-pull-request", sources: ["codex-pr"] } } });
 }, testTimeout);
+
+it("sends the pass past the ceiling that an Errand's approval took to its pull request when the local reader is lost, asking nothing", async () => {
+  const f = await fullErrand({ sources, ceiling: 1 });
+  const d = f.session();
+  await d.approveChange("fix: land the fix");
+  const values = suppliedValues(d, { local: ["findings"], severity: "major", takesPassPastCeiling: true, path: errandPath,
+    routingFacts: errandRoutingFacts, launch: () => d.launch([], { purpose: "follow-up" }) });
+  const commit = commitsErrandFix(f, d);
+  const release = await follow(d, await d.lane(), { values, before: async (result) => {
+    await commit(result);
+    return result.state === "ready-to-fix" ? "stop" : undefined;
+  } });
+  const fixHead = await f.head();
+  // the Owner took a complete pass, which the hosted source runs as well, so the lost reader returns nothing to the Owner
+  const advanced = await submitWithoutReader(d, release, values);
+  const opened = await follow(d, advanced, { values, before: async result => result.state === "open" ? "stop" : undefined });
+  expect(opened, JSON.stringify(d.arms)).toMatchObject({ state: "open" });
+  const verdict = await follow(d, await d.act("merge", { completedPasses: 1, attempts: [] }, lost), { values, before: async (result) => {
+    if (result.state === "requested") await f.reviewer.deliver(fixHead);
+    return undefined;
+  } }) as unknown as { attempt: LaneProgress["attempts"][number] };
+  expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
+  const ask = await d.act("merge", { completedPasses: 2, attempts: [verdict.attempt] }, lost);
+  expect(ask, JSON.stringify(ask)).toMatchObject({ state: "act-ready", nextAction: "request-approval", closure: { blockers: [] } });
+  expect(d.asks.map(entry => entry.kind)).toEqual(["disposition"]);
+  expect(await f.reviewer.requests()).toBe(1);
+}, testTimeout);

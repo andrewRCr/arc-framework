@@ -124,6 +124,7 @@ import type { IncrementalPredecessorApplicability } from
   "../policy/incremental-coverage-basis.js";
 import { stageSingletonPublicationResponse } from "./singleton-publication-response.js";
 import { usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
+import { answeredPassHoldReader, readPassHeldBefore } from "./approved-held-pass.js";
 import { requireCandidateReviewVehicle } from "./singleton-publication.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 
@@ -553,7 +554,7 @@ async function provisionalReaderFacts(context: RespondPolicyContext, facts: {
       && result.admission.lineage.vehicleKind === "singleton" });
   const hasPullRequest = target.pullRequest !== null;
   const singleton = responseSingleton(input, result);
-  return { completePassSources, fixReader: selectLaterReviewSource({ sources: completePassSources, hasPullRequest }),
+  return { ...await readPassHeldBefore(input, result), completePassSources, fixReader: selectLaterReviewSource({ sources: completePassSources, hasPullRequest }),
     published: hasPullRequest || (singleton !== undefined && await isDesignUnitPublished(input, singleton)) };
 }
 
@@ -663,6 +664,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
       return { workUnit: workItem.name, uid: workItem.uid, headSha: result.target.headSha };
     },
     usesLaunchedAuthority: result => usesLaunchedReviewAuthority(input, result.admission.lineage),
+    readAnsweredPassHold: answeredPassHoldReader(input, prepare.operationStore.nativeFacts),
     readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
     ...responseLaunchReaders(input, family),

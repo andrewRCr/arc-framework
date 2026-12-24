@@ -83,6 +83,8 @@ export const ReviewLaneOfferSchema = z.strictObject({
 export function projectReviewLaneOffer(input: {
   critical: number; major: number; sources: readonly string[]; localFixRead: boolean; retrigger: string;
   atCeiling: boolean; requiredHostedRead: boolean; refusedCompletion?: true;
+  /** whether the Owner already took another complete pass that is still owed, so no further grant is asked for it */
+  passHeld?: true;
 }): z.infer<typeof ReviewLaneOfferSchema> | undefined {
   const { critical, major, sources } = input;
   const material = critical + major > 0;
@@ -90,7 +92,7 @@ export function projectReviewLaneOffer(input: {
     || (material && (input.retrigger === "full-final" || input.atCeiling));
   if (!complete && !material) return undefined;
   return { critical, major,
-    completePass: complete && sources.length > 0 ? { sources: [...sources], ceilingOverrideRequired: input.atCeiling } : null,
+    completePass: complete && sources.length > 0 ? { sources: [...sources], ceilingOverrideRequired: input.atCeiling && input.passHeld !== true } : null,
     acceptedStop: complete, closeOnLocalFixReads: material && input.retrigger === "incremental" && input.localFixRead };
 }
 

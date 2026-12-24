@@ -66,7 +66,12 @@ export function heldPassRequests(choice: HeldPassChoice, key: string | undefined
     }] as const]));
 }
 
-/** check a stored ending against its exact launched request and durable confirmation */
+/**
+ * check a stored ending against its exact launched request and durable confirmation.
+ *
+ * only a whole read concludes the held pass. The look a choice follows may be any concluded one, and a hosted completion
+ * refused as a starting point is a concluded look whose ask can take the pass.
+ */
 export function launchedPassConclusion(choice: HeldPassChoice, requests: ReturnType<typeof heldPassRequests>,
   outcome: ReviewOutcome, decisions: readonly ReviewDecision[], completeOnly: boolean): boolean {
   const id = reviewOutcomeLaunchRequestId(outcome);
@@ -75,7 +80,10 @@ export function launchedPassConclusion(choice: HeldPassChoice, requests: ReturnT
     || outcome.lane !== "standard" || outcome.lineage.kind === "delivery-member"
     || (outcome.outcome !== "clean" && outcome.outcome !== "findings")) return false;
   if (completeOnly && (outcome.requestedCoverage !== "complete" || outcome.effectiveCoverage !== "complete")) return false;
-  if (request.kind === "hosted") return outcome.hosted?.sealedResult?.completion?.kind === "starting-point";
+  if (request.kind === "hosted") {
+    const completion = outcome.hosted?.sealedResult?.completion?.kind;
+    return completion === "starting-point" || (!completeOnly && completion === "refused-completion");
+  }
   const outcomeKey = reviewOutcomeKey(outcome);
   return outcome.local?.receipt !== undefined && decisions.some(({ choice: confirmation }) =>
     confirmation.kind === "local-result-confirmed" && confirmation.outcomeKey === outcomeKey && confirmation.requestId === id);

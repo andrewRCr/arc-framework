@@ -162,18 +162,20 @@ export function selectReviewSources(request: SourceSelectionRequest): ReviewSour
   const configured = request.configuredSources ?? ordered;
   const admissible = request.nextPassContext?.completePassSources;
   const selection = admissible === undefined ? ordered : ordered.filter(source => admissible.includes(source));
-  if (request.heldAdditionalPass !== true && request.nextPassContext?.laterRead !== undefined) {
+  // a held pass reads the whole change where it can run, so no rule for a fix's or a difference's read picks its source
+  const later = request.heldAdditionalPass === true ? undefined : request.nextPassContext;
+  if (later?.laterRead !== undefined) {
     return laterReviewSelection(request, configured, request.laterReadSource ?? forced);
   }
-  if (request.nextPassContext?.incremental?.basis === "delta-check") {
+  if (later?.incremental?.basis === "delta-check") {
     return selectDeltaReviewSources(configured, forced);
   }
-  if (request.nextPassContext?.convergence === "unconverged") {
+  if (later?.convergence === "unconverged") {
     return selectMaterialFixReviewSources(configured, selection, forced);
   }
   // A chosen fix check after a converged look runs locally, whatever the configured rank of the complete pass beside it.
   if (request.chosenCoverage === "incremental"
-    && request.nextPassContext?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
+    && later?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
     return forced === undefined || forced === "delegated-agent" ? { sources: ["delegated-agent"], refusal: null }
       : { sources: [], refusal: HOSTED_FIX_CHECK_DIAGNOSTIC };
   }

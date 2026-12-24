@@ -268,8 +268,7 @@ async function resolveInvocationHold(change: HoldCheckout, input: NativeExtraPas
     }
     return state;
   }
-  return withRepositoryReviewOperationLock(change.exec, change.cwd, `review-held-pass/${change.ownerUid}`, 10_000,
-    () => recordInvocationHeldPass(change, input, request), change.reads);
+  return withHoldLock(change, () => recordInvocationHeldPass(change, input, request));
 }
 
 type HoldCheckout = ReviewInvocationInput & Required<Pick<ReviewInvocationInput, "store">> & {
@@ -277,7 +276,6 @@ type HoldCheckout = ReviewInvocationInput & Required<Pick<ReviewInvocationInput,
 };
 
 async function recordInvocationHeldPass(change: HoldCheckout, input: NativeExtraPassInput, request: HoldRequest) {
-  const { owner, repositoryId, vehicle } = change;
   const { outstanding, latest } = await readHeldPassState(change, input.facts.decisions);
   if (outstanding !== undefined || (latest !== undefined && sameAdditionalPassBasis(latest.value.choice.basis, request.basis))) {
     return { outstanding, latest };
@@ -292,16 +290,51 @@ async function recordInvocationHeldPass(change: HoldCheckout, input: NativeExtra
   if (!sameAdditionalPassBasis(basis, standingBasis)) {
     refuseExtraPass("The additional pass does not follow the latest standing producer or accepted stop for this change.");
   }
-  const actor = await observeHoldAuthor(change, headSha);
-  const recorded = await input.facts.decisions.create(ReviewDecisionSchema.parse({ schemaVersion: 1, lane: "standard",
+  return createHeldPass(change, input.facts, { basis, latest, headSha, completedPasses: input.completedPasses, actor: await observeHoldAuthor(change, headSha) });
+}
+
+type HeldPassState = Awaited<ReturnType<typeof readHeldPassState>>;
+
+async function createHeldPass(change: HoldCheckout, facts: NativeExtraPassInput["facts"], choice: { basis: HeldAdditionalPassBasis;
+  latest: HeldPassState["latest"]; headSha: string; completedPasses: number; actor: string }): Promise<HeldPassState> {
+  const { owner, repositoryId, vehicle } = change;
+  const { basis, latest, headSha, completedPasses, actor } = choice;
+  const recorded = await facts.decisions.create(ReviewDecisionSchema.parse({ schemaVersion: 1, lane: "standard",
     subject: { lineage: { kind: "head-bound", vehicleKind: vehicle, vehicleIdentity: change.ownerUid, headSha },
       headSha, subjectDigest: null },
     choice: { kind: "held-additional-pass", owner, repositoryId, vehicle, generation: (latest?.value.choice.generation ?? 0) + 1,
-      completedPasses: input.completedPasses, basis },
+      completedPasses, basis },
     decidedBy: actor, decidedAt: new Date().toISOString(), basis: null }));
-  const state = await readHeldPassState(change, input.facts.decisions);
+  const state = await readHeldPassState(change, facts.decisions);
   if (state.latest?.reference.key !== recorded.reference.key) refuseExtraPass("The additional pass changed while recording the choice.");
   return state;
+}
+
+/**
+ * the record of a complete pass the Owner takes in a look's own ask, which holds it for the change.
+ *
+ * the look the ask answers is what the choice follows, a hosted completion that gave no starting point included. An answer
+ * given again keeps the pass it took, held or already spent.
+ *
+ * @returns nothing for a change that holds no pass, as a stack member's
+ */
+export async function answeredPassHold(invocation: ReviewInvocationInput, input: NativeExtraPassInput & { actor: string }, producerId: string):
+Promise<(() => Promise<void>) | undefined> {
+  const basis = { kind: "producer" as const, producerId };
+  const { policyTarget, completedPasses, nextLogicalPass, subject: { headSha }, facts, actor } = input;
+  if (headSha === null) return undefined;
+  const change = await heldPassCheckout(invocation, { ...input, additionalPassAuthorization: { target: policyTarget, lane: "standard", basis,
+    completedPasses, nextPass: nextLogicalPass ?? completedPasses + 1 } });
+  return change === undefined ? undefined : () => withHoldLock(change, async () => {
+    const taken = (await readExtraPassDecisions(input)).some(({ choice }) => choice.kind === "held-additional-pass"
+      && sameAdditionalPassBasis(choice.basis, basis));
+    const { outstanding, latest } = await readHeldPassState(change, facts.decisions);
+    if (!taken && outstanding === undefined) await createHeldPass(change, facts, { basis, latest, headSha, completedPasses, actor });
+  });
+}
+
+function withHoldLock<T>(change: HoldCheckout, record: () => Promise<T>): Promise<T> {
+  return withRepositoryReviewOperationLock(change.exec, change.cwd, `review-held-pass/${change.ownerUid}`, 10_000, record, change.reads);
 }
 
 async function observeHoldAuthor(change: HoldCheckout, headSha: string): Promise<string> {

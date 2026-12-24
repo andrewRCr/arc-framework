@@ -378,7 +378,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "cbe0364f39e461db990b8be9543977065c1f3dee5a362b66a19af0bac3231340"
+      "pristine_hash": "6112d6f9f13d0e47b5ef45a942e60058fac4fef27f8465f4fe48505868ed61aa"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -438,7 +438,7 @@
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
-      "pristine_hash": "cb0c77e5c2c1b195bcf205b008394912d122c660872a3d2a5f41fb9b50289d44"
+      "pristine_hash": "bbb6e0d525368e369b0c0cf0495bb09fef3097fa157023a8739ffa44106edef8"
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",

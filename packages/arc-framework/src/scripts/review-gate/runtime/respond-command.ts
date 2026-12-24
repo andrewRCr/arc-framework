@@ -136,6 +136,7 @@ import type { LanePolicyConfig } from "../policy/lane-policy-config.js";
 import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolved-settings.js";
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
 import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound } from "../core/review-fix-round.js";
+import { settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
 import { stampFixRound } from "../core/review-fix-round-release.js";
 import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
   from "./respond-fix-round.js";
@@ -385,6 +386,7 @@ export interface RespondCommandDependencies {
   withOperationLock<T>(operationId: string, action: () => Promise<T>): Promise<T>;
   resultReader: ReviewResultReader;
   usesLaunchedAuthority?(result: ReviewResult): Promise<boolean>;
+  readAnsweredPassHold?: ReadAnsweredPassHold;
   readLaunchedPassProgress?(result: ReviewResult): Promise<LaunchedReviewPassProgress | undefined>;
   readLaunchConclusion?(result: ReviewResult): Promise<"unlaunched" | "unconfirmed" | "concluded">;
   readProposalCriteriaLaunch?: (result: ReviewResult) => Promise<string | undefined>;
@@ -2959,7 +2961,6 @@ async function respondToResolvedReviewCommand(
       deliveryMemberFixTarget, recordedFix, dispositionReportText, dependencies, launched,
     );
   }
-  return settleNewApprovedResponse(
-    request, source, dispositions, dispositionReportText, unchangedCandidateLineage, dependencies,
-  );
+  return settleHoldingPass(request, source.result, dependencies.readAnsweredPassHold, approval => settleNewApprovedResponse(
+    approval, source, dispositions, dispositionReportText, unchangedCandidateLineage, dependencies));
 }

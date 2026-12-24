@@ -142,7 +142,7 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
   if (returned.status === "refused") return returned;
   const { closure } = returned;
   const blocker = closure.blockers[0];
-  const launches = await readUnitLaunches(input, { repositoryId, headSha, published });
+  const launches = await readUnitLaunches(input, { repositoryId, headSha, published, closure });
   const open = { closure, call: callRemedies(input, saved, { closure, launches }) };
   if (blocker !== undefined && carriesReadiness) return refusal(workUnit, blocker.remedy, open);
   const choosesPass = choosesAdditionalPass(input.judgment, headSha, closure);

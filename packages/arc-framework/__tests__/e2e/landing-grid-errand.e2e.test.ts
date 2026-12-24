@@ -66,7 +66,7 @@ it("lands a clean full Errand with two asks, its change gate and its merge, and 
   await expectNoCriteria(f, ask);
 }, testTimeout);
 
-it("carries the pass past the ceiling that the Owner takes in the printed reply into the fix's hosted read", async () => {
+it("requests the pass past the ceiling that the Owner takes in the printed reply at the fix's head, with no grant to carry", async () => {
   const f = await fullErrand({ sources: ["codex-pr"], ceiling: 1 });
   const d = f.session();
   await d.approveChange("fix: land the fix");
@@ -83,7 +83,8 @@ it("carries the pass past the ceiling that the Owner takes in the printed reply 
     }
     // the recorded fix names its own request at the head the session pushes
     if (result.state === "errand-advanced") {
-      expect(result.continuation, JSON.stringify(result)).toMatchObject({ stdin: { provider: "codex-pr", ceilingOverride: { exhaustedPassCount: 1, nextPass: 2 } } });
+      expect(result.continuation, JSON.stringify(result)).toMatchObject({ stdin: { provider: "codex-pr", coverage: "complete" } });
+      expect(result.continuation?.stdin).not.toHaveProperty("ceilingOverride");
       await d.push(f.branch);
     }
     return commit(result);

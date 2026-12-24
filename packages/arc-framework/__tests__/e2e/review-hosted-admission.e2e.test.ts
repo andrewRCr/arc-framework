@@ -1054,6 +1054,14 @@ async function completeAfterOlderFailure(fixture: Awaited<ReturnType<typeof host
   return { request, finished: HostedAwaitPrintedResultSchema.parse(JSON.parse(done.stdout)) };
 }
 
+/** a proposal that fixes each finding a hosted completion reported, at the finding's own grade */
+function fixEveryFinding(findings: readonly { findingId: string; severity: string }[]) {
+  return { severityGatingPolicy: { minorGating: "record-only" }, findings: findings.map(finding => ({ findingId: finding.findingId,
+    sourceVerification: "verified", verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "fix",
+    title: "Correct the default", issue: "The default changes the public result.", rationale: "The source shows the new default.",
+    recommendation: "Restore the public default.", openQuestions: [] })) };
+}
+
 it("offers the Errand's next logical pass at the one-pass ceiling after a refusal", async () => {
   const fixture = await hostedCheckout(undefined, 1);
   await completeAfterOlderFailure(fixture, { baseAfterReceipt: "other-base" });
@@ -1106,6 +1114,56 @@ it.each(["singleton", "errand"] as const)("carries a refused hosted completion a
   const resumed = readResult(await fixture.respond(request), 0);
   expect(resumed).toEqual(first);
 }, laneBarTimeout);
+
+it.each(["singleton", "errand"] as const)("owes the pass the Owner takes in the ask of a refused hosted completion at the fix's head on the %s", async vehicle => {
+  const fixture = await hostedCheckout(undefined, 1, vehicle);
+  const { finished } = await completeAfterOlderFailure(fixture, { finding: true, baseAfterReceipt: "other-base" });
+  if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
+  await fixture.retargetToMain();
+  const source = { kind: "hosted" as const, attemptRef: finished.responseSourceRef };
+  const offered = printedRespond(readResult(await fixture.respond(withReviewReport({ schemaVersion: 1, source,
+    proposal: fixEveryFinding(finished.findings) })), 0));
+  if (offered.state !== "awaiting-approval") throw new Error(JSON.stringify(offered));
+  const passes = { exhaustedPassCount: 1, nextPass: 3 };
+  const policyRequest = { ...await responsePolicyRequest(fixture.cwd, source), completedPasses: 1 };
+  const approval = withReviewReport({ schemaVersion: 1, source,
+    dispositions: approveDispositionState({ proposed: offered.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
+    policyRequest: { ...policyRequest, ceilingOverride: { target: policyRequest.target, lane: "standard", ...passes } },
+    conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } });
+  // the refused completion is a look of its own, so the pass follows it, and the same answer given again takes no other
+  for (const answer of ["given", "given again"]) {
+    expect(readResult(await fixture.respond(approval), 0), answer).toMatchObject({ state: "ready-to-fix" });
+    expect(await createReviewDecisionPort(fixture.store, fixture.workItem).list(), answer).toMatchObject({ status: "complete",
+      records: [{ value: { choice: { kind: "held-additional-pass", completedPasses: 1,
+        basis: { kind: "producer", producerId: offered.payload.operationId } } } }] });
+  }
+  await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
+  await fixture.git("commit", "-am", "Apply the approved fix");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const resolved = JSON.parse((await fixture.resolve({ schemaVersion: 1, lane: "standard", target: { ...fixture.action.target, headSha },
+    standardReview: policyRequest.standardReview, completedPasses: 1, attempts: [] })).stdout);
+  expect(resolved, JSON.stringify(resolved)).toMatchObject({ state: "closure-open", closure: { blockers: expect.arrayContaining([
+    expect.objectContaining({ kind: "additional-pass-owed", headSha, producerId: offered.payload.operationId })]) } });
+}, laneBarTimeout);
+
+it("asks for no further grant in the ask of a look that leaves the Owner's additional pass still owed", async () => {
+  const fixture = await hostedCheckout(undefined, 1);
+  const prior = await seedConcludedLocalRead(fixture);
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput(), additionalPassAuthorization: {
+    target: fixture.action.target, lane: "standard", precedingProducerId: prior.attemptId, completedPasses: 1, nextPass: 2,
+  } }));
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
+  const finished = HostedAwaitPrintedResultSchema.parse(readResult(await fixture.awaitReview(request.action), 0));
+  if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
+  await fixture.retargetToMain();
+  const ask = readResult(await fixture.respond(withReviewReport({ schemaVersion: 1,
+    source: { kind: "hosted", attemptRef: finished.responseSourceRef }, proposal: fixEveryFinding(finished.findings) })), 0);
+  expect(ask).toMatchObject({ state: "awaiting-approval", payload: { provisionalPassAssessment: { ceilingPassCount: 2, configuredMaxPasses: 1,
+    laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: false }, acceptedStop: true } } } });
+  const supplied = (ask.continuation as { supply: { path: string[] }[] }).supply.map(({ path }) => path.join("."));
+  expect(supplied).toContain("reply.approval");
+  expect(supplied).not.toContain("reply.policyRequest.ceilingOverride");
+}, testTimeout);
 
 it("resolves the hosted result with the complete-pass budget and separate admission identity", async () => {
   const fixture = await hostedCheckout();

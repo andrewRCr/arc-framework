@@ -85,6 +85,12 @@ function resolveAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
     correction: "Resolve the lane at the fix head", argv: RESOLVE_ARGV, stdin: entry });
 }
 
+/** an Errand's push, which brings a held pass to the pull request that runs it */
+function pushAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
+  return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and the pass the Owner took runs on the pull request.`,
+    correction: "Resolve the push that opens it", argv: RESOLVE_ARGV, stdin: { ...entry, errandAct: "push" } });
+}
+
 /**
  * the launch that writes a round no code read follows, asking for the marks only where they are owed.
  *
@@ -152,14 +158,17 @@ Promise<unknown> {
   const entry = StandardReviewPolicyCommandRequestSchema.parse({ ...fixHeadEntry(policyRequest as Entry, fixHeadSha), ...readerMember(unavailable) });
   // a refusal at the fix head is the resolve command's to name with its remedy, so the response names that command
   const resolved = await resolve(entry).then(raw => continueAfterResolve(entry, raw), () => undefined);
-  const laterRead = LaterReadSchema.safeParse(resolved).data?.laterRead.kind;
+  const closed = ClosedAtFixSchema.safeParse(resolved);
+  // a pass the Owner already took is run by the reader its hold names, and is no choice to return to the Owner
+  const held = closed.data?.closure.blockers.find(blocker => blocker.kind === "additional-pass-owed");
+  const laterRead = held === undefined ? LaterReadSchema.safeParse(resolved).data?.laterRead.kind : held.laterRead?.kind;
   const singleton = state === "singleton-advanced" || state === "singleton-current";
   const launches = singleton && (laterRead === "hosted" || (laterRead === "accepted-stop" && (await judgment.configured()).hosted));
+  const pushes = !singleton && held?.laterRead?.kind === "hosted" && entry.target.pullRequest === null;
   const next = launches ? { continuation: launchAtFixHead(fixRound, fixHeadSha, unavailable) }
-    : await nextLook(entry, resolved, fixRound, fixHeadSha, judgment);
-  const closed = ClosedAtFixSchema.safeParse(resolved);
+    : pushes ? { continuation: pushAtFixHead(entry, fixHeadSha) } : await nextLook(entry, resolved, fixRound, fixHeadSha, judgment);
   const hosted = laterRead === "hosted" || launches;
-  const returns = hosted && closed.success && closed.data.closure.blockers.some(blocker => blocker.kind === "code-fix-read-owed")
+  const returns = held === undefined && hosted && closed.success && closed.data.closure.blockers.some(blocker => blocker.kind === "code-fix-read-owed")
     && await replacesReader(laterRead === "hosted" ? "hosted" : "accepted-stop", fixRound, judgment);
   return { ...performed.data, ...(returns ? returnToOwner(closed.data.closure, next.continuation, fixRound) : next) } satisfies object;
 }

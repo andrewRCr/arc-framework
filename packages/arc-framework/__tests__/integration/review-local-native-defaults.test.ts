@@ -595,7 +595,7 @@ it("reports one completed pass in the response to findings on logical pass two",
   } });
 }, 60_000);
 
-it("captures an approved fix at count one for the allocator's next pass three", async () => {
+it("holds the pass an approved fix takes at count one, for the allocator's next pass three", async () => {
   const { h, owner, outcomes, response, source, prepared, invoke } = await launchedFindingsProposal();
   if (response.state !== "awaiting-approval" || prepared.state !== "ready") throw new Error("Expected a proposal");
   const { proposal } = response.payload;
@@ -613,13 +613,14 @@ it("captures an approved fix at count one for the allocator's next pass three", 
       exhaustedPassCount: 1, nextPass: 3 } },
     conditionalNextPassAuthorization: { authorizedBy: "andrew", exhaustedPassCount: 1, nextPass: 3 },
   }));
-  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { conditionalPassAuthorizationId: expect.any(String),
+  expect(approved).toMatchObject({ state: "ready-to-fix", payload: {
     policy: { state: "findings", payload: { pass: 2, completedPasses: 1 } } } });
+  expect(approved).not.toHaveProperty("payload.conditionalPassAuthorizationId");
   const { family } = createReviewCompositionContext({ ...h.native, workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected native decisions");
   expect(await family.ports.decisions.list()).toMatchObject({ status: "complete",
-    records: expect.arrayContaining([expect.objectContaining({ value: expect.objectContaining({ choice: { kind: "extra-pass",
-      passCount: 1, precondition: expect.objectContaining({ producerId: outcome.attemptId, exhaustedPassCount: 1 }) } }) })]) });
+    records: expect.arrayContaining([expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({
+      kind: "held-additional-pass", completedPasses: 1, basis: { kind: "producer", producerId: outcome.attemptId } }) }) })]) });
 }, 60_000);
 
 it("accepts an exact sparse-pass ceiling reference in the response", async () => {

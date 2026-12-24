@@ -584,7 +584,10 @@ it("performs the unchanged Errand approval after removing growth before the fix 
   } }] });
 }, scenarioTimeout);
 
-it("performs the wider Errand successor without inheriting the original conditional pass", async () => {
+it.each([
+  ["reads its fixes alone where the original took no pass past the ceiling", false],
+  ["still owes the pass past the ceiling that the original took", true],
+] as const)("performs the wider Errand successor, which %s", async (_owed, takesPass) => {
   const f = await errand(false, undefined, undefined, false, 1);
   const first = await prepareRead(f.review, { ...reviewRequest,
     launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] },
@@ -611,11 +614,22 @@ it("performs the wider Errand successor without inheriting the original conditio
   const original = await propose(false);
   const policyRequest = await responsePolicyRequest(f.cwd, source);
   const passes = { exhaustedPassCount: 1, nextPass: 2 };
-  const granted = await respond({ dispositions: original,
+  const granted = await respond({ dispositions: original, ...(takesPass ? {
     policyRequest: { ...policyRequest, ceilingOverride: { target: policyRequest.target, lane: "standard", ...passes } },
     conditionalNextPassAuthorization: { authorizedBy: identity, ...passes },
-  });
-  expect(granted).toMatchObject({ state: "ready-to-fix", payload: { conditionalPassAuthorizationId: expect.any(String) } });
+  } : { policyRequest }) });
+  // the change holds the pass, so the approval carries no grant bound to its fix
+  const grants = async () => {
+    const decisions = await f.decisions();
+    if (decisions.status !== "complete") throw new Error(JSON.stringify(decisions));
+    return decisions.records.map(({ value: { choice } }) => choice)
+      .filter(({ kind }) => kind === "extra-pass" || kind === "held-additional-pass");
+  };
+  const pass = takesPass ? [expect.objectContaining({ kind: "held-additional-pass", completedPasses: 1,
+    basis: { kind: "producer", producerId: first.operationId } })] : [];
+  expect(granted).toMatchObject({ state: "ready-to-fix" });
+  expect(granted.payload).not.toHaveProperty("conditionalPassAuthorizationId");
+  expect(await grants()).toEqual(pass);
   if (granted.state !== "ready-to-fix") throw new Error(JSON.stringify(granted));
 
   await writeFile(join(f.cwd, reviewedPath), "export const value = false;\n");
@@ -642,14 +656,9 @@ it("performs the wider Errand successor without inheriting the original conditio
   expect(performed?.value).toMatchObject({ performance: { originatingHeadSha: f.head, producedHeadSha: head },
     responsePolicyRequest: policyRequest });
   expect(performed?.value.responsePolicyRequest).not.toHaveProperty("ceilingOverride");
-  const refused = await f.review(["local", "prepare"], { ...reviewRequest, coverageAdmission: { requestedCoverage: "complete" },
-    policyJudgment: { ceilingOverride: { ...passes, conditionalPassAuthorizationId: granted.payload.conditionalPassAuthorizationId } },
-  });
-  expect(readResult(refused, 1)).toMatchObject({ error: {
-    message: expect.stringMatching(/superseded.*current approved response.*retry/iu),
-  } });
-  const read = await prepareRead(f.review, reviewRequest, "incremental");
-  expect(read.reviewerPayload).toMatchObject({ correctionScope: { requiredFindings: repairs.map(({ findingId, path }) => ({
+  expect(await grants()).toEqual(pass);
+  const read = await prepareRead(f.review, reviewRequest, takesPass ? "complete" : "incremental");
+  if (!takesPass) expect(read.reviewerPayload).toMatchObject({ correctionScope: { requiredFindings: repairs.map(({ findingId, path }) => ({
     producerId: first.operationId, findingId, locus: `${path}:1`,
   })) } });
   await attestRead(f.review, read, "errand-wider-fix-read");

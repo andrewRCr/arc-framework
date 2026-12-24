@@ -19,7 +19,7 @@ import { makeMetaFixture } from "./meta-fixture.js";
 import { installReviewScenarioHost } from "./review-closure-e2e.js";
 import { installOpeningHost } from "./review-continuation-walk.js";
 import { installHostedReviewer } from "./landing-hosted.js";
-import { installPassReviewer, suppliedValues, type ReadScript } from "./landing-reads.js";
+import { follow, installPassReviewer, suppliedValues, type ReadScript } from "./landing-reads.js";
 import { makeGitExec } from "./integration.js";
 import { localPrepareRequest } from "./review-protocol.js";
 import { seedProjectIdentity } from "./store/seed-store.js";
@@ -225,8 +225,29 @@ export async function publicationOf(f: Fixture) {
   return { headSha, ownerUid, sources: reservation?.sources, terms: reservation?.obligation };
 }
 
+/** what a case's Owner and author judge at its reads */
+type Judgment = Pick<ReadScript, "localCodeReaderUnavailable" | "severity" | "takesPassPastCeiling">;
+
 /** the read's values: the evaluator returns each local result in turn, and each launch carries the author's marks */
-export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[], judgment: Pick<ReadScript, "localCodeReaderUnavailable" | "severity"> = {}) {
+export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[], judgment: Judgment = {}) {
   return suppliedValues(d, { ...judgment, local, path: changedPath, routingFacts: f.routingFacts,
     launch: () => d.launch(marks, { purpose: "follow-up" }) });
+}
+
+/** launch, publish and open the pull request of a unit whose first read is a hosted one, then request the read its status names */
+export async function openSingleton(f: Fixture, d: LandingDriver, choice: object, judgment: Judgment = {}) {
+  // the session enters with its lane judgment, which names the hosted source where the Owner chose it
+  await writeFile(join(f.cwd, ".git", "lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target", ...choice } }));
+  const pending = await d.enter(f.prePublication);
+  expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
+    policy: { state: "awaiting-change-request", nextAction: "open-change-request" } });
+  const values = reads(f, d, [], judgment);
+  const launched = await d.next(pending, await values(pending)) ?? {};
+  expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { owedCodeRead: { sources: expect.arrayContaining(["codex-pr"]) } } } });
+  const published = await publish(d, await publicationAsk(f, d, pending));
+  const opened = await follow(d, published, { values, before: async result => result.state === "open" ? "stop" : undefined });
+  const status = await d.next(opened) ?? {};
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
+    action: { provider: "codex-pr" } });
+  return { values, opened, requested: await d.enter(["review", "hosted", "request", "-"], status.action) };
 }

@@ -312,9 +312,9 @@ not advice, and the recommendation grants no pass authority.
 
 Render the exact consequence and any supplied `terminusAction.offer.interactionText`, then stop. Only explicit
 approval of that consequence admits its one complete pass. Re-enter the caller's same target/lane or status scope with
-the returned consequence serialized unchanged; use only a lane admission that caller supports. Retain
-`conditionalPassAuthorizationId` and its returned `payload.policyRequest` unchanged through performance and rerouting;
-never reconstruct the identity. Fix and delta checks neither spend nor inherit complete-pass authority.
+the returned consequence serialized unchanged; use only a lane admission that caller supports. With a delivery plan,
+keep `conditionalPassAuthorizationId` and its returned `payload.policyRequest` unchanged through performance and
+rerouting. Fix and delta checks neither spend nor inherit complete-pass authority.
 
 ### Findings round
 

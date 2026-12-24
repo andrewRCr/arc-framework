@@ -56,6 +56,10 @@ verification. A design unit without one and an Errand carry no verification scop
 what the fix's content needs. Past-tense finding actions are settlement evidence, not approval state. The planner does
 not choose a provider, compose a provider command, or infer authority from host state.
 
+Another complete pass that the approval takes past the ceiling is held for the change on a design unit without a delivery
+plan and on an Errand. Later steps and sessions read it from the store, so nothing is carried, and only its conclusion or
+a stop that names it ends it. The next two paragraphs are for a delivery plan.
+
 When the response captures a conditional next pass, its envelope returns `conditionalPassAuthorizationId` and the same
 identity inside `payload.policyRequest.ceilingOverride`. Retain that policy request unchanged through response
 performance and target rerouting. At the named next-pass admission, a hosted request carries that ceiling override as
@@ -94,8 +98,9 @@ repair Git-common state directly.
    the canonical successor proposal and report for fresh human approval.
 2. **Approval call:** resubmit that same `source` and `supersedes` with the `policyRequest` the printed step carries,
    or with a delivery plan the lane's own, and supply the exact freshly approved successor as `dispositions` and its
-   advisory fix `tags` again. If another conditional complete pass is approved, supply its fresh
-   `conditionalNextPassAuthorization`; predecessor authority never transfers implicitly.
+   advisory fix `tags` again. With a delivery plan, a conditional complete pass approved again needs its fresh
+   `conditionalNextPassAuthorization`, since predecessor authority never transfers implicitly. Elsewhere a pass already
+   held stays owed.
 
 On success, consume `payload.supersession` as the transition receipt. `status: published | replayed` distinguishes a
 new successor from idempotent re-entry; `successorDispositionSetId` is the new current set. For hosted findings,
