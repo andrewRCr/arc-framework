@@ -2264,5 +2264,7 @@ through its amendment route.
   _Supersedes:_ none. _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ pending → 7.6.
 - **A10** — 2026-12-22 — design: a required check counts each row the host lists for it, less any a newer run replaced.
   _Supersedes:_ D1.2, The host's checks. _Trigger:_ door. _Work:_ 2.R2. _Revalidated:_ pending → 7.6.
+- **A11** — 2026-12-24 — task: a landing's printed steps run on every vehicle and source setting, after a fix included.
+  _Supersedes:_ none. _Trigger:_ 6.6.b must-stop. _Work:_ 6.6.R. _Revalidated:_ pending → 7.6.
 
 ---
