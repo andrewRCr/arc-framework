@@ -653,16 +653,17 @@ scoring code. Superpowers' harness is close in purpose, but states no license. I
 sign-in. A runner built from scratch would repeat what these already do. These were read once, when the runner was
 chosen, and no edition was recorded; each is read again, with its edition named, before the first ADR cites it.
 
-**Isolation, the boundary:** a trial writes only its own work directory and its own session records, reads nothing under
-a home but the sign-in and the pinned tools, and holds no credential but the sign-in. So it has no GitHub access, no
-other repository and none of the person's own instructions. Paths outside the homes stay readable, and the network stays
-open, because the model call needs it. Each trial, and each call to the person and the judge, runs inside a sandbox that
-keeps this boundary (bubblewrap, so Linux only for now), and a batch does not start where the sandbox is missing.
-Connectors tied to the account, such as mail and calendar, come with the sign-in rather than the home, so a setting
-switches them off. The agent is approved for a named list of tools. The coding tool still offers others, and a call to
-one is refused only because nobody answers its permission prompt, so the tools that act on the account or on other
-sessions (scheduling, remote triggers, messages between sessions) are removed by name. Every trial's record is read for
-the calls each session made, and a call to a connector or to a tool outside the list voids the trial.
+**Isolation, the boundary:** a trial writes only its own work directory, its own session records and the sign-in, which
+the coding tool refreshes, reads nothing under a home but the sign-in and the pinned tools, and holds no credential but
+the sign-in. So it has no GitHub access, no other repository and none of the person's own instructions. Paths outside
+the homes stay readable, and the network stays open, because the model call needs it. Each trial, and each call to the
+person and the judge, runs inside a sandbox that keeps this boundary (bubblewrap, so Linux only for now), and a batch
+does not start where the sandbox is missing. Connectors tied to the account, such as mail and calendar, come with the
+sign-in rather than the home, so a setting switches them off. The agent is approved for a named list of tools. The
+coding tool still offers others, and a call to one is refused only because nobody answers its permission prompt, so the
+tools that act on the account or on other sessions (scheduling, remote triggers, messages between sessions) are removed
+by name. Every trial's record is read for the calls each session made, and a call to a connector or to a tool outside
+the list voids the trial.
 
 **What the first trials ran with** is wider than that boundary in one place. The sandbox showed the file system
 read-only, put an empty directory in place of every home, cleared the environment, and mounted the work directory, the
