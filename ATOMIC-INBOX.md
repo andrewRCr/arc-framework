@@ -4197,3 +4197,21 @@
 
 - _Captured during:_ a read-through of the Errand commands. Read in the code on 2026-12-23, not reproduced: reproduce
   it before fixing.
+
+### `[ ]` **Decide who may archive or abandon another person's design unit**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `c738df4a`
+
+- _Kind:_ Decide
+- _Area:_ Design-unit lifecycle
+
+- _Observation:_ anyone with write access can archive or abandon another person's design unit with no warning, while
+  an Errand refuses. No ADR or spec was found that decides it.
+
+- _Approach:_ a strong default with an override fits here: refuse unless the person confirms that they are acting on
+  someone else's unit, naming the owner, and record who ended it. It matters once a second person uses a project;
+  `stalled-work-handover` covers the case where the owner is gone.
+
+- _Captured during:_ a read-through of how work ends on two machines. Read in the code on 2026-12-23, not reproduced:
+  reproduce it before fixing.
