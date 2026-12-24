@@ -436,7 +436,7 @@ review.
           else from `Created`. `due` goes by the dates alone, so an entry set apart can be due.
         - `entry-readings.ts` is now the one reader of open work, for waits, the offer, the triage and the view.
 
-    - `[ ]` **4.3.b The printed view**
+    - `[x]` **4.3.b The printed view**
         - `inbox-project-text.ts` prints it. A due entry is in full once, under its status, and has one line under "Due
           for review", so that many due together do not double the view. An area or kind must match exactly.
 
