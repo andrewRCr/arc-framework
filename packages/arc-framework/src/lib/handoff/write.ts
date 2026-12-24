@@ -4,6 +4,7 @@ import type { Store } from "../store/contract.js";
 import type { GitExec } from "../git/exec.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "../store/operational-sync.js";
 import { HandoffWriteRequestSchema, type HandoffWriteServiceResult } from "./write-schema.js";
+import { sameOwner } from "../store/identity.js";
 import { resolveCurrentWorkUnit, type CurrentWorkUnitResolution } from "../store/current-work-unit.js";
 import { describeEndedUnit } from "./ended-unit.js";
 import { pullBeforeHandoff } from "./pull-first.js";
@@ -34,6 +35,10 @@ export async function runHandoffWrite(input: { cwd: string; request: unknown; st
   if (pulled.status === "refused") return pulled;
   const current = await resolveCurrentWorkUnit({ cwd: input.cwd, store });
   if (current.status !== "resolved") return await unresolvedUnit(input, current);
+  const [started, landing] = [before.status === "resolved" ? before.candidate.reference.owner : undefined, current.candidate.reference.owner];
+  if (started !== undefined && !sameOwner(started, landing)) return refused("no-current-work-unit",
+    `This checkout changed from design unit ${started.name} to ${landing.name} while the remote was read. Nothing was written.`,
+    "Check which design unit this checkout should hold with arc locus, then run arc handoff write again for that one.");
   if (handedOffElsewhere(before, current)) return refused("newer-handoff",
     `The pull brought in a newer handoff for design unit ${current.candidate.reference.owner.name}, which this one would replace. Nothing was written.`,
     "Read the newer handoff with arc view meta, carry over what still holds, and run arc handoff write again.");

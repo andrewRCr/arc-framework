@@ -1,4 +1,5 @@
 /** a handoff in one clone meets a design unit that ended, or was handed off, in another */
+import { readFile, writeFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 
 import { git, runArcWithStdin } from "./helpers.js";
@@ -79,6 +80,15 @@ it("hands off offline, and the clash it leaves names the commands that clear it 
   expectLifecycleResult(await h.run(["start", "third", "--new"], clone), 0, /third/u);
   await sync(h, held);
   expect(await readLifecycleMeta(h.repo, "design")).toMatchObject({ placement: { kind: "completed" }, conflicts: [] });
+
+  const shown = await h.run(["view", "meta", "--for", "design", "--path"], clone);
+  const file = shown.output.split("\n").find((line) => line.trim().endsWith("meta-design.md"))?.trim();
+  if (file === undefined) throw new Error(`No archived meta file in: ${shown.output}`);
+  expectLifecycleResult(await h.run(["edit", file], clone), 0, /meta-design/u);
+  await writeFile(file, `${await readFile(file, "utf8")}\nLate notes, kept in the archive.\n`);
+  expectLifecycleResult(await h.run(["save"], clone), 0, /[0-9a-f]{40}/u);
+  expect(await readLifecycleMeta(clone, "design")).toMatchObject({ placement: { kind: "completed" }, conflicts: [],
+    content: expect.stringContaining("Late notes, kept in the archive.") });
 }, LIFECYCLE_TIMEOUT_MS);
 
 it("names the commands that settle a clash between two handoffs of a live unit", async () => {
@@ -97,6 +107,7 @@ it("names the commands that settle a clash between two handoffs of a live unit",
   const blocked = await h.run(["start", "other", "--new"]);
   expect(blocked.exitCode, blocked.output).toBe(1);
   expect(blocked.output).not.toContain("--discard");
+  expect(blocked.output).toContain("In the unit's own checkout, edit its meta file");
   expectLifecycleResult(await h.run(quoted(blocked.output, /arc (status --conflicts [\w/-]+)/u), held), 0, /Notes from the first clone\./u);
   expectLifecycleResult(await h.run(quoted(blocked.output, /arc (save --resolve [\w/-]+)/u), held), 0, /resolved/u);
   await sync(h, held);

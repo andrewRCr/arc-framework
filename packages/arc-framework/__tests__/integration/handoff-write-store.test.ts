@@ -25,6 +25,7 @@ import { handleHandoffWrite } from "../../src/handlers/handoff-write.js";
 import { HandoffWriteResultSchema } from "../../src/lib/handoff/write-schema.js";
 import type { StoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { StoreRefusalError } from "../../src/lib/store/refusal-error.js";
+import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import type { Store } from "../../src/lib/store/contract.js";
 const selected = vi.hoisted(() => ({ store: undefined as Store | undefined }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
@@ -284,6 +285,30 @@ it("takes in an archive made in another clone and refuses the handoff without to
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toMatchObject({ content: archived.content, placement: archived.placement, conflicts: [] });
   // the second attempt finds the end already here, with nothing left to pull
   expect(await runHandoffWrite({ ...h, request })).toMatchObject(refusal);
+});
+it("names an archived unit by its ID for teardown once another clone has reused its name", async () => {
+  const { h, other } = await publishedPair();
+  expect(await runArchive({ executor: storeOnlyTransition(other, h.cwd), fs: { readdir: async () => [] }, clock: () => new Date(2026, 9, 14) },
+    { name: "subject", prUrl: "https://github.com/example/project/pull/12" })).toMatchObject({ status: "archived" });
+  const reused = lifecycleSuccess(await other.write({ action: "put", expected: null, placement: { kind: "active" }, content: h.meta.content,
+    reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "subject" })),
+    provenance: { verb: "start", lifecycleAction: "create" } }));
+  const { uid } = boundWorkUnitSubject(h.meta);
+  expect(boundWorkUnitSubject(reused).uid).not.toBe(uid);
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { code: "no-current-work-unit",
+    condition: expect.stringContaining("subject is archived"), remedy: { text: expect.stringMatching(new RegExp(`arc teardown ${uid}\\.$`, "u")) } } });
+});
+it("writes to neither unit when the checkout changes hands during the pull", async () => {
+  const h = await fixture();
+  const next = await h.seedMeta("successor");
+  const sync = createStoreSyncPort({ pull: async () => {
+    await writeWorktreeMarker(h.cwd, { createdFor: boundWorkUnitSubject(next), spawningIdentity: "test-user", spawnedByArc: false, createdAt: "2026-10-16T00:00:00Z" });
+    return PullResultSchema.parse({ status: "noop" });
+  } });
+  const before = lifecycleSuccess(await h.store.version());
+  expect(await runHandoffWrite({ ...h, request, sync })).toMatchObject({ status: "refused", refusal: { code: "no-current-work-unit",
+    condition: expect.stringMatching(/from design unit subject to successor.*Nothing was written/u) } });
+  expect(lifecycleSuccess(await h.store.version())).toBe(before);
 });
 it("refuses once when the pull brings a newer handoff, then replaces it on the retry", async () => {
   const { h, other } = await publishedPair();

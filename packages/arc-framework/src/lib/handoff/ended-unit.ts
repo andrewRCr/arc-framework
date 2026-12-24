@@ -4,6 +4,7 @@ import { readTerminalWorkUnitLineage } from "../locus/store-terminal-work-unit.j
 import type { Store } from "../store/contract.js";
 import { parseLineageRecord } from "../store/kinds/lineage/parser.js";
 import { workUnitCheckoutClaim } from "../store/work-unit-claim.js";
+import { teardownOperand } from "../work-unit/store-retirement-evidence.js";
 
 const KEEP = "Keep anything the next session needs in a capture or in working memory.";
 
@@ -22,7 +23,7 @@ export async function describeEndedUnit(input: { cwd: string; store: Store }): P
     const read = await input.store.read({ reference: held.result.reference });
     return read.status !== "ok" || read.result.placement?.kind !== "completed" ? null : {
       condition: `Design unit ${name} is archived, so it takes no handoff. Nothing was written.`,
-      remedy: `${KEEP} While its pull request is open, finish the handoff without this write. After it merges, remove this checkout with arc teardown ${name}.`,
+      remedy: `${KEEP} While its pull request is open, finish the handoff without this write. After it merges, remove this checkout with arc teardown ${await teardownOperand(input.store, read.result.reference.owner)}.`,
     };
   }
   if (held.refusal.code !== "not-found") return null;
