@@ -212,6 +212,11 @@ create-spec time the spec hasn't been approved yet.
 **On pass — cite the section by name** · `[invariant]`. Not "checked, passes" — "checked against § 2 Architecture
 Components — passes".
 
+## Rerun on amendment
+
+When an amendment changes the spec's scope or technical choices, in this workflow or a later stage, rerun both alignment
+checks above over the amended spec before saving it.
+
 ## Write and save the spec
 
 Select the template for the resolved form (and subtype) from the spec template family, and generate the spec

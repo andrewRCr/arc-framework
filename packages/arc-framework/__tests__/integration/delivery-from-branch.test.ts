@@ -253,8 +253,8 @@ describe("branch-derived delivery facts", () => {
   });
 
   it("preserves arbitrary rename endpoints in cumulative contribution shape", async () => {
-    const previousPath = "old\nname.txt";
-    const nextPath = "new\nname.txt";
+    const previousPath = process.platform === "win32" ? "old [name].txt" : "old\nname.txt";
+    const nextPath = process.platform === "win32" ? "new [name].txt" : "new\nname.txt";
     await commitFile(repository, previousPath, "rename me\n", "add hostile path");
     await git(repository, ["mv", previousPath, nextPath]);
     await git(repository, ["-c", "core.hooksPath=/dev/null", "commit", "-m", "rename hostile path"]);
