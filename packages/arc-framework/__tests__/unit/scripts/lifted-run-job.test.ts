@@ -1,9 +1,9 @@
 /** the lifted-limit launcher: the argument list it builds from a plan, and each plan it refuses before starting anything */
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { childExitCode, launch, type JobCommand } from "../../../src/scripts/lifted-run-job.js";
+import { childExitCode, launch, scriptEnvironment, type JobCommand } from "../../../src/scripts/lifted-run-job.js";
 
 const packageRoot = resolve(import.meta.dirname, "../../..");
 const spine = "__tests__/e2e/publication-spine.e2e.test.ts";
@@ -65,6 +65,7 @@ describe("lifted-limit launcher", () => {
       cwd: packageRoot,
       args: ["--import", "tsx", "src/scripts/run-local-test-tier.ts", "full", "--shard=1/1", "-t", pattern, spine, other,
         "--includeTaskLocation", "--reporter=default", "--reporter=json", "--outputFile=full-portability-report.json"],
+      env: scriptEnvironment(process.env, packageRoot),
     }]);
     const passed = started[0]?.args[6];
     expect(passed).toBe(pattern);
@@ -109,6 +110,32 @@ describe("lifted-limit launcher", () => {
     expect(childExitCode(0)).toBe(0);
     expect(childExitCode(3)).toBe(3);
     expect(childExitCode(null)).toBe(1);
+  });
+});
+
+describe("the job's environment", () => {
+  const root = resolve("/work/repo/packages/arc-framework");
+
+  it("puts each node_modules/.bin from the package root up ahead of PATH, as npm run does for test:full", () => {
+    const env = scriptEnvironment({ PATH: "existing", OTHER: "kept" }, root);
+    const entries = env.PATH?.split(delimiter) ?? [];
+    expect(entries.slice(0, 3)).toEqual([root, dirname(root), dirname(dirname(root))]
+      .map(directory => join(directory, "node_modules", ".bin")));
+    expect(entries.at(-1)).toBe("existing");
+    expect(env.OTHER).toBe("kept");
+  });
+
+  it("keeps PATH's own name, so Windows' Path gains no second variable", () => {
+    const env = scriptEnvironment({ Path: "existing" }, root);
+    expect(Object.keys(env)).toEqual(["Path"]);
+    expect(env.Path?.startsWith(join(root, "node_modules", ".bin") + delimiter)).toBe(true);
+    expect(env.Path?.endsWith(`${delimiter}existing`)).toBe(true);
+  });
+
+  it("starts with only the bin directories when there is no PATH", () => {
+    const env = scriptEnvironment({}, root);
+    expect(env.PATH?.split(delimiter)[0]).toBe(join(root, "node_modules", ".bin"));
+    expect(env.PATH?.endsWith(delimiter)).toBe(false);
   });
 });
 

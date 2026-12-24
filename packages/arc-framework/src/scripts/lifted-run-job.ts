@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { isMainModule } from "../lib/main-module.mjs";
 
@@ -30,11 +30,12 @@ const planSchema = z.object({
 });
 const vitestPackage = z.object({ bin: z.object({ vitest: z.string() }) });
 
-/** what a planned job starts: a program, its argument list and the directory it starts in */
+/** what a planned job starts: a program, its argument list, the directory it starts in and its environment */
 export interface JobCommand {
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd: string;
+  readonly env: NodeJS.ProcessEnv;
 }
 
 /** whether the launcher runs a job's cases or only lists them */
@@ -101,16 +102,35 @@ function vitestCli(): string {
 }
 
 /**
+ * the environment npm run gives a package script: every node_modules/.bin from the package root up to the file system
+ * root ahead of PATH, so a case or a hook that finds `arc` on PATH finds it as the nightly's shards do
+ * @param env - the launcher's own environment
+ * @param root - the package root the job starts in
+ * @returns a copy of env whose PATH, under the name it already has, starts with those directories
+ */
+export function scriptEnvironment(env: NodeJS.ProcessEnv, root: string): NodeJS.ProcessEnv {
+  const bins: string[] = [];
+  for (let directory = root; ; directory = dirname(directory)) {
+    bins.push(join(directory, "node_modules", ".bin"));
+    if (dirname(directory) === directory) break;
+  }
+  // Windows names it Path, and a second key of another case would leave which one the child reads to Node
+  const key = Object.keys(env).find(name => name.toUpperCase() === "PATH") ?? "PATH";
+  const current = env[key];
+  return { ...env, [key]: [...bins, ...current === undefined || current === "" ? [] : [current]].join(delimiter) };
+}
+
+/**
  * build the command for a job's arguments: test:full's tier script with the run flags, or vitest list
  * @param testFullArguments - the job's arguments from the plan
  * @param mode - run the cases, or list the ones the arguments select
- * @returns the program, its argument list and the package root to start it in
+ * @returns the program, its argument list, the package root to start it in and npm run's environment for it
  */
 export function jobCommand(testFullArguments: readonly string[], mode: JobMode): JobCommand {
   const args = mode === "list"
     ? [vitestCli(), "list", ...testFullArguments]
     : ["--import", "tsx", TIER_SCRIPT, "full", ...testFullArguments, ...RUN_FLAGS];
-  return { command: process.execPath, args, cwd: packageRoot };
+  return { command: process.execPath, args, cwd: packageRoot, env: scriptEnvironment(process.env, packageRoot) };
 }
 
 /**
@@ -122,10 +142,10 @@ export function childExitCode(code: number | null): number {
   return code ?? 1;
 }
 
-function startChild({ command, args, cwd }: JobCommand): Promise<number> {
+function startChild({ command, args, cwd, env }: JobCommand): Promise<number> {
   return new Promise(settle => {
     // an argument list with no shell, so quotes and non-ASCII characters in a name reach Vitest unchanged
-    const child = spawn(command, args, { cwd, stdio: "inherit", shell: false });
+    const child = spawn(command, args, { cwd, env, stdio: "inherit", shell: false });
     child.once("error", error => {
       process.stderr.write(`Cannot start ${command}: ${error.message}\n`);
       settle(1);
