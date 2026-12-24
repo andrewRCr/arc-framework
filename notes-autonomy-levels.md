@@ -85,3 +85,24 @@
   `6588faae995f99a2c32d70a55b121bd17e63c8b6b66b423a049494c04fabec8a.md` and report
   `736bc64caed56879e5d7a5f77d1bb6f5561364f8150a917d17f87738d6fcc25d.md`; round 1's prompt
   `5943017f2ae74685954b060e8a6961628176d43ce6f3f3826d7e74ae20176c07.md`.
+
+### Spec, fresh loop, pass 1 of 3 (2026-12-24)
+
+- **Reviewed:** the spec at `dc8d12546eed3b65fc31f36f817e09133521de4edfa7bdf7dd43b5ac7d6fbb2e`, with `main` at
+  `f8579a057f`, by one independent reader. 22 findings, graded by the reader as 5 critical, 16 major and 1 minor, and
+  verified as 3 critical, 13 major and 6 minor. None was refuted. Critical and major findings with a shared cause
+  counted once: 11. Nothing from it is in the spec yet.
+- **Proposed as one rule (F4, F12, F13; `no-grant-path`):** with no grant in force, an act goes ahead only on an
+  approval the person gave for that act. A suspended, conflicted or unreadable grant holds every act until it is
+  resumed, replaced or ended, and ending it always works.
+- **Proposed as one rule (F5, F8, F17; `owed-answers`, third look):** a reversed decision stays owed until its
+  correction is logged. An answered question takes no second answer, and a promotion's ask settles what is owed first.
+- **Proposed as stated limits (F6, F7; `cross-clone-authority`, eighth look):** one left Errand resumed in two clones,
+  and a review still running when an Errand is left.
+- **Proposed as single corrections:** F2, F9, F10, F11, F14, F15, F16, F18, F19, F21 and F22. F19 (`storage-cost`,
+  eighth look) states the two file names as an accepted exception.
+- **Proposed as not fixed:** F1, already decided in the last loop; F3, a chance of about 1 in 86 million at 50 unsynced
+  entries, and entry IDs are fixed at eight characters by the list format; F20, since `errand-<uid>.json` is named the
+  same way and no work or archive ref holds either name.
+- **Look files:** prompt `d4459d1f897a4dde26e67485664e2670186b34f2b963aacb709b327e64d2b982.md`, report
+  `54dc6d7d48041bd2969640e3b8dcfc074adc170414655f3057c2305dd8592847.md`.
