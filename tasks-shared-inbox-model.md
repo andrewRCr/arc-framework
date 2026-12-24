@@ -415,7 +415,7 @@ review.
 - _Goal:_ An entry in the project inbox says in its first sentence what goes wrong and for whom, and its labels put it
   with related work.
 
-    - `[ ]` **4.2.a Read the opening sentence**
+    - `[x]` **4.2.a Read the opening sentence**
         - `openingSentence` in `opening.ts`. A sentence ends at `.`, `!` or `?` before a space, unless the next word starts
           in lower case. No command calls it before the project inbox view does.
 
