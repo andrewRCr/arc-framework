@@ -48,9 +48,10 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
   so, since the routing it was to refine goes. Its grant items are folded into `autonomy-levels`, the check that a
   person approved before a commit stays with it (`9473b395`), and its other entries and its old draft's sections are
   placed (`draft-interlock-release-refinement.md`, § The earlier sections, placed). It runs after
-  `review-orchestration-right-sizing`, at a first size of 6 to 10 of the person's hours that no plan holds yet; whether
-  it fits before the first public release is decided when the plan is next reviewed. The record that supersedes ADR-017
-  and ADR-018 is written with its build.
+  `review-orchestration-right-sizing`, at a first size of 6 to 10 of the person's hours that no plan holds yet. Its
+  always-on commit command lands before the first public release, the condition on which `autonomy-levels`' part 1 lands
+  ahead of it; whether the rest does is decided when the plan is next reviewed. The record that supersedes ADR-017 and
+  ADR-018 is written with its build.
 - **The delegation doctrine no longer precedes part 2.** `execution-delegation-doctrine`'s draft orders itself before
   `unit-scoped-review`'s planning, for the orchestration that unit once held. Levels say when the person looks and the
   doctrine says who executes, so part 2 depends on part 1 alone; orchestration and relays are the doctrine's.
