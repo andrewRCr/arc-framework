@@ -462,44 +462,20 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.2's audit, 2026-12-24, and § Amendment A8
 
-    - A name at the call resolves through its bindings to the class call that sets it, in whatever file: the
-      store-lifecycle E2E cases' `LIFECYCLE_TIMEOUT_MS` comes from `store-lifecycle-fixture.ts`. That file joins the
-      check that the source is unchanged since the locating run, which reads each run's head commit; the run reader does
-      not keep it today (`notes-test-suite-contention-hardening.md` § Task 5.1's audit, 2026-12-24).
-    - Build `test-first` (one behavior at a time):
-        - each mapping rule of § 8.5, the wrapper list and the nearest enclosing suite's limit included
-        - a name resolved through an import to another file's declaration
-        - a name that does not resolve to one place, a changed binding file, and each case § 8.5 lists, listed instead
-          of edited
-        - a binding that also sets a hook's, suite's or helper's limit, as `TIMING_TIMEOUT_MS` in
-          `store-ref-projection-timing.test.ts` does, listed instead of edited
-        - a declaration with a use whose rows are listed takes no lowering, and the listing names it
-        - before writing, the source and the table reread, and any write they no longer support withheld and listed;
-          expected rarely, at a comparison and a refit each
-        - a declaration's class rewritten to the highest any of its rows needs, upward only outside the first
-          derivation
-
     - `[ ]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
-        - Build `test-first` (one behavior at a time):
-            - § 8.5: each row mapped through its file's and full name's row in the one locating run, the run the session
-              names (the whole-suite dispatch at the head for the first derivation, a dispatch at the head before this
-              change lands on `main`) or else the newest night read, that run named in the output for the table to
-              record; a row's own location from another run never read
-            - a row the locating run lacks, holds in rows that do not share one location (a located and an unlocated
-              namesake included), or holds only with no location no wrapper maps, listed, every declaration its rows
-              could reach kept from lowering; a row whose file, wrapper source or binding file changed since the
-              locating run's head, listed
-            - before writing, the head checked against the one read and the package's test tree and Vitest config
-              against that head, a new file included; any difference withholds every write and is listed, expected
-              rarely, at a rerun each
-            - an unlocated row mapped through a wrapper-list entry only in a file whose one registration is a single
-              call to that wrapper, which registers every case under its one declaration, as the projection-burst files'
-              calls do; the delivery-position and candidate-lineage suites' rows listed
-            - § 8.6: each declaration a floor, a pair or another reviewed input concerns named by its file and binding,
-              or for an unnamed call by its file and its cases' full names, a hook's, a helper's or a test body's limit
-              with neither refused as a reference until it has a named binding; after a line shift the reference still
-              resolves, and one that resolves to no declaration or to more than one stops the change it guards and is
-              listed
+        - Rows map through one locating run, the one the session names or else the newest night read, whose head the
+          output carries for the table to record; a name that run lacks, holds at more than one location or leaves
+          unlocated outside a one-call wrapper file is listed, and every declaration its rows could reach takes no
+          lowering. A reference names a declaration by its binding or by its cases' full names and resolves to one, none
+          or several; a hook's, a helper's or a default's limit is refused as a reference.
+
+- _Outcome:_ The mapping is library code under `src/lib/time-limit-derivation/`. `indexTestSources` finds every case,
+  suite, hook and wrapper registration under the tests and resolves its limit through bindings, imports, the enclosing
+  suite and the project default to the class call that sets it; `mapRows` maps each row to one declaration or lists it,
+  with a check that every row has exactly one outcome; `planSourceEdits` turns a raise plan into edits at those calls,
+  returning every class they add, and `writeSourceEdits` writes them only while the head, the tests and the Vitest
+  config are those the index read. Fixtures the installed Vitest collects pin each registration form's location. The
+  script does not call the mapping yet.
 
 ### `[ ]` **5.3 Record the derivation in the table and replay it — § 2, § 8.6**
 
