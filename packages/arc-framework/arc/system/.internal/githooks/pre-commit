@@ -69,10 +69,12 @@ staged_files=$(git -c core.quotepath=false diff --cached --name-only --diff-filt
 added_lines() ( # <paths, one per line> [<commit to compare with, HEAD by default>]
     [ -n "$1" ] || exit 0
     set -o pipefail  # one failed read would hide every file, so it must fail the caller
-    # a project's text conversion can fail, as when its program is not installed; the stored text is read then
-    for conversion in --textconv --no-textconv; do
-        lines=$(git -c core.quotepath=false diff --cached -U0 --no-renames --no-color --no-ext-diff "$conversion" \
-            --submodule=short --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMRT ${2+"$2"} | LC_ALL=C awk '
+    listed="$1"
+    commit="${2:-}"
+    read_added() { # <--textconv | --no-textconv> [<path>]
+        git -c core.quotepath=false diff --cached -U0 --no-renames --no-color --no-ext-diff "$1" \
+            --submodule=short --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMRT ${commit:+"$commit"} \
+            -- ${2+":(top,literal)$2"} | LC_ALL=C awk '
             function count(range, parts) { return split(range, parts, ",") > 1 ? parts[2] : 1 }
             NR == FNR { listed[$0]; next }
             removed > 0 || added > 0 {
@@ -88,10 +90,21 @@ added_lines() ( # <paths, one per line> [<commit to compare with, HEAD by defaul
                 path = substr($0, 7); sub(/\t$/, "", path); number = 0
                 if (path in listed) print path "\t" (++number) "\t" $0
             }
-        ' <(printf '%s\n' "$1") -) && { printf '%s\n' "$lines"; exit 0; }
-    done
-    echo "Error: could not read the staged changes; stage the files again and retry" >&2
-    exit 1
+        ' <(printf '%s\n' "$listed") -
+    }
+    if lines=$(read_added --textconv 2>/dev/null); then
+        printf '%s\n' "$lines"
+        exit 0
+    fi
+    # a project's text conversion can fail, as when its program is not installed, and that fails the whole read; each
+    # file is then read on its own, and only one whose conversion fails is read as stored
+    while IFS= read -r file; do
+        lines=$(read_added --textconv "$file" 2>/dev/null) || lines=$(read_added --no-textconv "$file") || {
+            echo "Error: could not read the staged changes; stage the files again and retry" >&2
+            exit 1
+        }
+        [ -z "$lines" ] || printf '%s\n' "$lines"
+    done <<< "$listed"
 )
 
 # keep the added lines of the listed files
@@ -143,9 +156,10 @@ fi
 # ============================================================================
 # CHECK[large-files]: Large file check (prevent accidental commits)
 # ============================================================================
-# each staged file's stored object and path; a submodule stores none
+# each staged file's stored object, and its path after a colon, which keeps Git from trimming a leading space; a submodule
+# stores none
 staged_blobs=$(git -c core.quotepath=false diff --cached --raw --no-abbrev --diff-filter=ACMR | \
-    awk -F'\t' '{ split($1, entry, " "); if (entry[2] != "160000") print entry[4] " " $NF }')
+    awk -F'\t' '{ split($1, entry, " "); if (entry[2] != "160000") print entry[4] " :" $NF }')
 large_files=$(printf '%s\n' "$staged_blobs" | \
     git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | \
     awk '$1 == "blob" && $2 > 1048576' | while read -r _ size file; do  # 1MB
@@ -154,7 +168,7 @@ large_files=$(printf '%s\n' "$staged_blobs" | \
     else
         human_size="$((size / 1024 / 1024))MiB"
     fi
-    echo "$file ($human_size)"
+    echo "${file#:} ($human_size)"
 done)
 
 if [ -n "$large_files" ]; then
@@ -195,10 +209,10 @@ conflict_markers=$(set -o pipefail
     LC_ALL=C awk -v boundary="$boundary " '
         NR == FNR { if ($0 != "") unread[substr($0, index($0, " ") + 1)]; next }
         index($0, boundary) == 1 { file = substr($0, length(boundary) + 1); found = 0; delete unread[file]; next }
-        !found && /^(<<<<<<<|=======|>>>>>>>)/ { print file; found = 1 }
+        !found && /^(<<<<<<<|=======|>>>>>>>)/ { print substr(file, 2); found = 1 }
         END {
             for (file in unread) {
-                print "Error: could not read staged file " file "; stage it again and retry" > "/dev/stderr"
+                print "Error: could not read staged file " substr(file, 2) "; stage it again and retry" > "/dev/stderr"
                 failed = 1
             }
             exit failed + 0
@@ -232,7 +246,7 @@ code_files=$(printf '%s\n' "$staged_files" | grep -v "^\.arc/" | grep -v "^packa
 code_lines=$(added_lines "$code_files")
 debug_candidates=$(printf '%s\n' "$code_files" | grep -vE "$debug_test_patterns" || true)
 debug_lines=$(printf '%s\n' "$code_lines" | grep -aF "$(printf '%s\n' "${debug_patterns[@]}")" | \
-    lines_of "$debug_candidates")
+    lines_of "$debug_candidates" || true)
 
 for pattern in "${debug_patterns[@]}"; do
     [ -n "$debug_lines" ] || break

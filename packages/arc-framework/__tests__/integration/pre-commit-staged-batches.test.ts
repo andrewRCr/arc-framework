@@ -73,9 +73,10 @@ describe("pre-commit over many staged files", () => {
     const { root, path } = await repository();
     const counted = await countingPath(root, path);
     await stage(root, sourceFiles(2));
-    const traced = await runHook(root, counted.path, { GIT_TRACE: "1" });
+    const trace = join(root, ".git/trace.log");
+    const traced = await runHook(root, counted.path, { GIT_TRACE: trace });
     expect(traced.exitCode, traced.stdout).toBe(0);
-    expect(traced.stderr.match(/built-in: git diff --cached -U0/g)).toHaveLength(1);
+    expect((await readFile(trace, "utf8")).match(/built-in: git diff --cached -U0/g)).toHaveLength(1);
     const few = await counted.started();
     await stage(root, sourceFiles(20));
     expect(await runHook(root, counted.path)).toMatchObject({ exitCode: 0 });
@@ -152,18 +153,52 @@ describe("pre-commit over many staged files", () => {
     expect(result.stdout).toContain("Merge conflict markers found in:\n   link\n");
   });
 
-  it("checks converted text, and the stored text when the conversion fails", async () => {
+  /** a repository whose .enc files show a planning reference only once converted */
+  async function withConversion(): Promise<{ root: string; path: string }> {
+    const made = await repository();
+    await execa("git", ["config", "diff.shown.textconv", `sed s/HIDDEN/${planned.replace(" ", "\\ ")}/`], { cwd: made.root });
+    await stage(made.root, { ".gitattributes": "*.enc diff=shown\n*.dat diff=missing\n", "src/source.enc": "// HIDDEN\n" });
+    return made;
+  }
+
+  it("checks converted text", async () => {
+    const { root, path } = await withConversion();
+    const result = await runHook(root, path);
+    expect(result.exitCode, result.stdout).toBe(1);
+    expect(result.stdout).toContain(`src/source.enc:\n     2:+// ${planned}`);
+  });
+
+  it("reads as stored only a file whose own conversion fails", async () => {
+    const { root, path } = await withConversion();
+    await execa("git", ["config", "diff.missing.textconv", "no-such-program"], { cwd: root });
+    await stage(root, { "src/[a].dat": `// ${planned} stored\n`, "src/a.dat": `// ${planned} once\n` });
+    const result = await runHook(root, path);
+    expect(result.exitCode, result.stdout).toBe(1);
+    expect(result.stdout).toContain(`src/source.enc:\n     2:+// ${planned}`);
+    expect(result.stdout).toContain(`src/[a].dat:\n     2:+// ${planned} stored`);
+    expect(result.stdout.match(/ once$/gm), "a name's brackets are not a pattern").toHaveLength(1);
+  });
+
+  it("accepts a file whose name starts with a space", async () => {
     const { root, path } = await repository();
-    await execa("git", ["config", "diff.shown.textconv", `sed s/HIDDEN/${planned.replace(" ", "\\ ")}/`], { cwd: root });
-    await stage(root, { ".gitattributes": "*.enc diff=shown\n", "src/source.enc": "// HIDDEN\n", "src/plain.ts": `// ${planned}\n` });
-    const converted = await runHook(root, path);
-    expect(converted.exitCode, converted.stdout).toBe(1);
-    expect(converted.stdout).toContain(`src/source.enc:\n     2:+// ${planned}`);
-    await execa("git", ["config", "diff.shown.textconv", "no-such-program"], { cwd: root });
-    const stored = await runHook(root, path);
-    expect(stored.exitCode, stored.stdout).toBe(1);
-    expect(stored.stdout).toContain("src/plain.ts:");
-    expect(stored.stdout).not.toContain("src/source.enc:");
+    await stage(root, { " notes.txt": "plain\n" });
+    expect(await runHook(root, path)).toMatchObject({ exitCode: 0 });
+  });
+
+  it("names a file whose name starts with a space when it has a finding", async () => {
+    const { root, path } = await repository();
+    await stage(root, { " notes.txt": "<<<<<<< ours\n", " large.txt": "x".repeat(1_100_000) });
+    const result = await runHook(root, path);
+    expect(result.exitCode, result.stdout).toBe(1);
+    expect(result.stdout).toContain("Merge conflict markers found in:\n    notes.txt\n");
+    expect(result.stdout).toContain("\n    large.txt (");
+  });
+
+  // one file that the line searches cover, and one that they leave out
+  it.each(["src/plain.ts", "plain.md"])("passes a clean %s when the shell exports pipefail", async (clean) => {
+    const { root, path } = await repository();
+    await stage(root, { [clean]: "plain\n" });
+    expect(await runHook(root, path, { SHELLOPTS: "pipefail" })).toMatchObject({ exitCode: 0 });
   });
 
   it("checks a file that replaces an incoming symlink during a merge", async () => {
