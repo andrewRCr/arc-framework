@@ -40,8 +40,8 @@ The first unit's results decide what this one tests first.
   what a second pass is worth, and whether to stop after one, are decided here. Cases can come from the rounds and
   passes that unit's three pull requests recorded.
 - **The handoff removal test:** a handoff with one item taken out, scored on the session's next action and not on its
-  opening report. The first unit shows only that the six items its one prepared handoff held reached the opening
-  report, so no handoff item can be cut on its evidence.
+  opening report. The first unit shows only that the opening report carried what its scorer checked of one prepared
+  handoff, so no handoff item can be cut on its evidence.
 - **Growth toward CI,** and with it a run on an API key. The key is read from a file and goes only to the trial's own
   processes, never to a shell profile, result, log or Git, and each result records which credential was used. Such a run
   is capped in dollars, with the person and the judge included. How the cap counts is this unit's to design, and two
