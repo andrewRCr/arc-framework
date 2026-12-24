@@ -1135,18 +1135,18 @@ under 39,000 bytes.
 - _Goal:_ Each review method says what the design says and leaves to the CLI what it carries, so the text that
   remains is judgment.
 
-    - `[ ]` **7.3.a The code-review family**
+    - `[x]` **7.3.a The code-review family**
         - `code-review` § Following a printed step is the one procedure for running what a result names, and § Stop line
           the one place for the accepted stop; the workflows link both. A read the comparison orders is sized,
           partitioned and aggregated by its two trees and every conflicted path. `assess-evidence-applicability` serves
           only a private delivery plan.
 
-    - `[ ]` **7.3.b The review model and its rounds**
+    - `[x]` **7.3.b The review model and its rounds**
         - `review-model` holds the lane's bar, a fix's read, the recurrence stop and reading a planning review's counts
           by origin; `review-triage` § One ask for a look holds the combined ask. `review-response` gives the four
           answers to a fix that grows, and `init-design-unit`'s promotion path says what stops an Errand's promotion.
 
-    - `[ ]` **7.3.c The criteria read**
+    - `[x]` **7.3.c The criteria read**
         - `validate-criteria` § The walk a launch binds holds the short walk, its order with the sizing, and when to
           walk again. No scenario had shown the marks written again after a clean bounded criteria read: the singleton
           grid now does, through to the merge ask.
