@@ -265,6 +265,13 @@
   build sets and tests; and the three code-review shares that the last loop's cut had missed.
 - **Repeats stay with the batch script.** This takes back part of what shaping said the runner replaces: the runner
   cannot give each repeat its own sandbox and its own check against the cap.
+- **Corrections made while grounding the fixes:** § Runner says the runner has no option that runs one variant of an
+  experiment alone, so each version is an experiment of one variant; without that sentence the fix of F5 left a batch
+  free to put several versions in one invocation. The Decisions table's tactical row names the batch script's controls
+  and its loop over repeats.
+- **The new rule of F3, weighed for proportion:** it adds one condition to a reset the listing already had, and no
+  record or step of its own. Keeping a listing across such a change would mean grading the last result's records again
+  under the new files, a step added to a listing that decides nothing.
 - **Where the review stands:** the count by cause has not fallen in four looks. One cause was at its third and fourth
   look after approved repairs, the batch script's controls, and five findings asked again where a scenario's rules are
   settled. Both are settled at the cause in this set. A fix check of these fixes follows. No second complete pass
