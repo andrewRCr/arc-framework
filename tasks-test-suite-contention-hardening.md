@@ -390,13 +390,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Every case and suite hook the lifted run left unresolved reaches whoever fixes hangs at the routing stage then
   in force, with a known-failures entry that names it.
 
-    - The stage in force (§ 10): the known-failures change's per-file Errand queue, or, once its verification Errand
-      has closed, a personal § Errand capture carrying the case, its runs and logs, and its passing durations against
-      its limit.
-    - Each entry in `portability-known-failures.json` carries as `text` a part of its time-limit message that stays the
-      same from run to run, and as `cause` the capture's ID, or `per-file` while a queued Errand holds it.
-    - A case whose full name its file repeats cannot be listed, since the check turns a duplicate name red: it stops
-      for a decision, its capture kept.
+- _Outcome:_ The run's one suspected hang, `markdown-file-lint.test.ts`'s file-level `beforeAll`, enters
+  `portability-known-failures.json` as a Windows `file` entry (`cause` `per-file`, `text` `Hook timed out in`) and went
+  to the per-file queue with both lifted runs, its 26 hidden cases and its suspected cause. No case ended unresolved at
+  the cap, and neither assertion failure needed routing; `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
 ## **Phase 5:** The derivation script and the first derivation
 
