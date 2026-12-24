@@ -562,7 +562,8 @@ describe("delivery terminal recovery", () => {
     });
   });
 
-  it("surfaces repository-state access denial while persisting a terminal rebind", async () => {
+  // Windows does not deny writes to a directory with this POSIX mode
+  it.skipIf(process.platform === "win32")("surfaces repository-state access denial while persisting a terminal rebind", async () => {
     const { fixture, request } = await installTerminalRebindFixture();
     const stateDirectory = dirname(fixture.statePath);
     await chmod(stateDirectory, 0o555);
