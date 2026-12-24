@@ -364,7 +364,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - an edit brought the entry back to its inbox meanwhile: the Errand keeps its entry, and the message gives both
           reasons. It says to put the first right and open the Errand again by its name alone
 
-### `[ ]` **3.6 The triage read — D1.8**
+### `[x]` **3.6 The triage read — D1.8**
 
 - _Goal:_ A triage plans from one read that says what it needs about each entry, the queue and the units that entries
   name.
@@ -375,7 +375,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - A damaged queue stops no triage: it comes back refused, and no entry is then called queued. A home whose record
           cannot be read keeps its entry apart as `unknown`, where the plain listing refuses.
 
-    - `[ ]` **3.6.b The units that entries name**
+    - `[x]` **3.6.b The units that entries name**
         - `readNamedUnits` in `named-units.ts` covers every well-formed entry, queued and set-apart ones too. A cohort
           and a partial Errand have no owner on record, so theirs is `null`.
 
