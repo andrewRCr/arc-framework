@@ -1162,7 +1162,7 @@ under 39,000 bytes.
         - `storage.track_design_docs` is `none` in the shipped settings and in this repository's. The manifest's hash
           for the settings file is kept by hand: no script records it and no check catches a stale one.
 
-### `[ ]` **7.5 The throughline ADR and the ADR-029 and ADR-034 amendments**
+### `[x]` **7.5 The throughline ADR and the ADR-029 and ADR-034 amendments**
 
 - _Goal:_ The new ADR records the throughline and the decisions the design lists for it, and the two amendments record
   how the agent's and the human's authority is exercised under it, each delivered with the change that completes the
@@ -1170,11 +1170,11 @@ under 39,000 bytes.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - `[ ]` **7.5.a The throughline ADR**
+    - `[x]` **7.5.a The throughline ADR**
         - ADR-051, Land Changes Through One Head-Bound Sequence. It is `Proposed`; the change that completes this unit
           accepts it.
 
-    - `[ ]` **7.5.b The amendments**
+    - `[x]` **7.5.b The amendments**
         - ADR-029 and ADR-034 each carry a dated amendment pointing to ADR-051.
 
 ### `[ ]` **7.R The verification text names each check by what the session did — D2.3 (A8)**
