@@ -67,144 +67,76 @@ with the reasons, what was set aside and what each gives up. Where the draft sta
   runner's `egress.py`. It is untried under Docker. The filter is the runner's own `egress_proxy.py` outside a sandbox
   with no network, reached over a socket by two forwarders. What the sandbox no longer gives a trial is the person's
   sign-in, so a trial runs only where a token has been made for it.
+- **A listing skips the release in which a scenario's own files change (a narrowing).** A release run is read against
+  the last result only when the scenario's own files, the harness scripts among them, have not changed since. What is
+  lost: that one release's listing, each time. It returns at the next release, read against the new result. Keeping a
+  listing across such a change was set aside: it would mean grading the last result's records again under the new files,
+  a step added to a listing that decides nothing.
+- **A rerun after such a change is kept, under one rule:** a rerun's two sides differ in the ARC build and in nothing
+  else, and with no listing it reports counts only. Dropping it was set aside: in a release that changes a scenario's
+  files or the harness scripts, a regression in that scenario would be neither listed nor shown, and would pass into the
+  new baseline.
+- **The slip check is made as each trial ends.** That keeps the stop on a run of slips, and moves one call that already
+  existed. The lighter alternative, a void found at scoring stopping only reruns, would have cut that stop.
+- **The batch script's controls are decided by what each protects, and their exact terms are the spec's.** Three
+  wordings that stated the mechanics each failed a review: they promised what the script cannot observe, or named
+  settings in place of the property. The exact terms are requirements for the spec, each with a test, and the cases
+  reviews found are listed below (§ Starting text for the scenarios' rules). What this gives up: those terms are
+  reviewed at the spec's review and not at the draft's. No control and no behavior is dropped.
+- **The unit of a measure taken from records is fixed in a file of its own,** reviewed before the count, as a scenario's
+  mark is and for the same reason.
 
 ## Draft review
 
-### Loop 3, pass 1 of 2
+### Loop 4, pass 1 of 2
 
-- **Reviewed:** `draft-workflow-eval-harness.md` as it stood after shaping, with the trial boundary settled by
-  rehearsal, against draft readiness, proportionality, the design audit and source grounding, with two of the project's
-  grading rules stated in the prompt. One independent reviewer on a disposable clone, given the drafts, the rubric
-  methods, the trial records and scripts, the two rehearsals' scripts and logs, the runner's source, and the two ended
-  loops' findings as labelled context. It loaded no session files.
+- **Reviewed:** `draft-workflow-eval-harness.md` after the shaping that ended the third loop, with
+  `draft-workflow-eval-coverage.md`, against draft readiness, proportionality, the design audit and source grounding,
+  with the same two grading rules. One independent reviewer on a disposable clone, given the drafts, the rubric methods,
+  the evidence the earlier passes had, this file's record of the first trials and its starting text for the scenarios'
+  rules, and the three ended loops' findings as labelled context. It loaded no session files.
 - **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
-  `bc065b0cea22685f031682bf423ef74af521efb7e8cc0c7df03d25f30d312fd1.md`, report
-  `50e55e6cfc34279c79600382464088b25424fc59a698bd2864a4c2fa85e806b9.md`.
-- **Result:** not ready. 21 findings, none refuted. Verified 1 critical, 12 major and 8 minor, against the reviewer's 4
-  critical, 13 major and 4 minor. Counted by cause, the critical and major findings come from seven causes, against ten,
-  seven and seven at the three earlier looks.
-- **Approved:** 21 fixes, one of them new design (F3). Two causes are settled at the cause and not site by site: where a
-  scenario's rules live, and how the draft describes the batch script's controls.
+  `27f6482607cd33dbf40125c54014c85034f939887c1b0443cfd3e828ad7559c9.md`, report
+  `f95be83527eecfcaa4de271dbf47ab89e83be8b155a838c16c5687bb7f8405df.md`.
+- **Result:** not ready. 14 findings, none refuted. Verified 6 major and 8 minor, against the reviewer's 1 critical, 9
+  major and 4 minor. Counted by cause, the major findings come from four causes, against ten, seven and seven at the
+  earlier complete passes.
+- **Approved:** 10 fixes, one of them new design (F2), and 4 rejects.
 
-| Finding | Verified                  | Cause               | Origin                                             | Account                                                                                                                                                                                                                                                                                                                         |
-| ------- | ------------------------- | ------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major (reported critical) | `rules-as-files`    | a change approved between the loops                | One passage in § Pass marks and rules says that neither the draft nor the spec states a scenario's mark or rule, or the unit of a measure from records, that each is a task of the build closed by review before the scenario's first run, and what that gives up. One point joins the list below for the spec scenario's file. |
-| F2      | major (reported critical) | `regression-rule`   | a change approved between the loops, new design    | A rerun trial counts when it ran the build of its commit, whatever text that build loaded.                                                                                                                                                                                                                                      |
-| F3      | major (reported critical) | `regression-rule`   | a change approved between the loops, new design    | New design. A release run is read against the last result only when the scenario's own files have not changed since, a change to them resets that scenario, and a rerun scores both sides with the files as they now stand. The rule joins the list of a scenario's own files.                                                  |
-| F4      | major                     |                     | a change approved between the loops                | The limit that every repeat agrees governs a scenario's result, and a comparison of ten trials a side is read by its own table.                                                                                                                                                                                                 |
-| F5      | critical                  | `controls-in-prose` | a change approved between the loops                | Each trial is one invocation of the runner, with one version and one repeat, in its own sandbox and admitted by the cap. Repeats stay with the batch script, and the runner's variants and second grading stay the runner's.                                                                                                    |
-| F6      | minor (reported major)    | `controls-in-prose` | the draft as first reviewed                        | The count holds every trial's use, an interrupted or void trial's included. The case joins the build's test cases below.                                                                                                                                                                                                        |
-| F7      | minor (reported major)    | `controls-in-prose` | a fix of loop 2's pass                             | The validity checks are stated by what they guarantee, and the number of voids and their order leave the draft for the build to set and test.                                                                                                                                                                                   |
-| F8      | major                     | `controls-in-prose` | a fix of pass 1                                    | The slip check reads each of the agent's messages as the person received it.                                                                                                                                                                                                                                                    |
-| F9      | major                     | `rules-as-files`    | the draft as first reviewed                        | Answered by the passage under F1. One point joins the list below for the setting scenario's file.                                                                                                                                                                                                                               |
-| F10     | major                     |                     | a fix of round 1                                   | A dropped item is a fault in the opening report only where session start's rule asks the report to carry it, and the scenario's files say which items count.                                                                                                                                                                    |
-| F11     | major                     | `rules-as-files`    | a fix of round 1                                   | Answered by the passage under F1. The starting text below already reads cases one by one.                                                                                                                                                                                                                                       |
-| F12     | major                     |                     | a fix of pass 1                                    | The plan's key is audited by the same rule before the next plan-review batch, each entry traced to the pass or round that accepted it and measured against the spec as approved.                                                                                                                                                |
-| F13     | major                     | `rules-as-files`    | a change approved between pass 1 and its fix check | Answered by the passage under F1, which names the measures from records. Two points join the list below.                                                                                                                                                                                                                        |
-| F14     | major                     | `rules-as-files`    | the draft as first reviewed                        | Answered by the passage under F1. The list below already holds the fault.                                                                                                                                                                                                                                                       |
-| F15     | major                     |                     | a change approved between the loops                | A second entry in `unit-scoped-review`'s inbound list, `d6e93e73`, carries the second moved run's pass mark as first asked, and the draft cites it.                                                                                                                                                                             |
-| F16     | minor (reported major)    |                     | the draft as first reviewed                        | The Decisions table gains a row for the spec scenario's measure, `none`, as an experimental choice.                                                                                                                                                                                                                             |
-| F17     | minor (reported major)    | `results-in-draft`  | a fix of loop 2's pass                             | The map is said to cover five of the files a building session loads, and a loaded passage with no row counts as untested.                                                                                                                                                                                                       |
-| F18     | minor                     | `results-in-draft`  | a fix of round 1                                   | The three code-review shares that loop 2's cut had missed leave the draft.                                                                                                                                                                                                                                                      |
-| F19     | minor                     | `results-in-draft`  | the draft as first reviewed                        | The price multiples name `manual`, with the `on-workflow` pair beside them.                                                                                                                                                                                                                                                     |
-| F20     | minor                     | `results-in-draft`  | a change approved before this loop                 | The first rehearsal is said to have run with the empty folder and the token, and the second with the network filter added.                                                                                                                                                                                                      |
-| F21     | minor                     | `results-in-draft`  | the draft as first reviewed                        | § First results says its conclusions give counts and means, and that the spreads are computed from the kept records at publication.                                                                                                                                                                                             |
+| Finding | Verified                  | Cause                 | Origin                                           | Account                                                                                                                                                             |
+| ------- | ------------------------- | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major (reported critical) | `marks-with-scenario` | the shaping after the second loop                | Rejected, left to the build: the spec scenario's mark is its own file, fixed at the person's review before any trial counts, and the case is on the list below.     |
+| F2      | major                     |                       | the draft as first reviewed                      | New design. An eighth scenario: a task list written from the practice project's settled spec, beside a plain agent's plan, with its mark and rule as its own files. |
+| F3      | major                     | `regression-rule`     | the shaping after the second loop                | A listing names the two results it compared, and a rerun runs their two commits. Which runs count as a scenario's last result is listed below for the spec.         |
+| F4      | major                     | `marks-with-scenario` | the shaping after the second loop                | Rejected, left to the build: the review scenarios' rule is their own file, and the list below already names both gaps.                                              |
+| F5      | major                     | `marks-with-scenario` | a fix of the third loop's pass                   | Rejected, left to the build: each measure's unit is fixed in its own file. The list below gains the proposal the inbound entry made for comprehension stops.        |
+| F6      | minor (reported major)    | `controls-in-prose`   | a fix of the third loop's first fix check        | An ending that carries a correction, or an approval the agent was waiting for, voids the trial. The case is listed below.                                           |
+| F7      | major                     | `controls-in-prose`   | the trial boundary written after the second loop | A call that read what its scenario hides from the agent voids the trial, and each record is read for it, as the first trials' were. The case is listed below.       |
+| F8      | minor (reported major)    | `controls-in-prose`   | the shaping that ended the third loop            | Rejected, left to the spec: the controls' exact terms are its requirements. The case below gains the number of voids and the restart.                               |
+| F9      | minor (reported major)    |                       | a fix of the third loop's pass                   | A full text that fails its gate with the three trials disagreeing is a lead. The screen's missing reading stays on the list below.                                  |
+| F10     | minor (reported major)    |                       | the draft as first reviewed                      | The source of review cases and their keys' rule is covered by the harness ADR, in a row of its own.                                                                 |
+| F11     | minor                     |                       | the shaping that ended the third loop            | The count is cut from both drafts: the pass shows only that the opening report carried what its scorer checked of one prepared handoff.                             |
+| F12     | minor                     |                       | the draft as first reviewed                      | The sentence on faults that all six reviews missed is cut, and the review keys' account below keeps the lead with its numbers.                                      |
+| F13     | minor                     |                       | the trial boundary written after the second loop | The container mode is described as it was tried, with its network limited to the model's hosts. The claim about its image is cut.                                   |
+| F14     | minor                     |                       | the draft as first reviewed                      | The runner's judge's share of tokens is cut: no kept record holds its trials.                                                                                       |
 
-- **A narrowing this pass:** a scenario's regression listing is not made across a change to its own files, the harness
-  scripts among them. What is lost: one release's listing each time. It returns at the next release, read against the
-  new result, and the side-by-side rerun can still be chosen.
-- **Text cut, and no behavior:** the number of voids that stops a batch and the order they are counted in, which the
-  build sets and tests; and the three code-review shares that the last loop's cut had missed.
-- **Repeats stay with the batch script.** This takes back part of what shaping said the runner replaces: the runner
-  cannot give each repeat its own sandbox and its own check against the cap.
-- **Corrections made while grounding the fixes:** § Runner says the runner has no option that runs one variant of an
-  experiment alone, so each version is an experiment of one variant; without that sentence the fix of F5 left a batch
-  free to put several versions in one invocation. The Decisions table's tactical row names the batch script's controls
-  and its loop over repeats.
-- **The new rule of F3, weighed for proportion:** it adds one condition to a reset the listing already had, and no
-  record or step of its own. Keeping a listing across such a change would mean grading the last result's records again
-  under the new files, a step added to a listing that decides nothing.
-- **Where the review stands:** the count by cause has not fallen in four looks. One cause was at its third and fourth
-  look after approved repairs, the batch script's controls, and five findings asked again where a scenario's rules are
-  settled. Both are settled at the cause in this set. A fix check of these fixes follows. No second complete pass
-  follows it unless it finds a critical or major fault in the two cause passages or in the new rule of F3.
-
-### Loop 3, fix check, round 1 since pass 1
-
-- **Reviewed:** the change from the versions pass 1 read to the draft and this file as its fixes left them.
-  `draft-workflow-eval-coverage.md` was unchanged. The four fix-check axes, with the same two grading rules. One
-  independent reviewer on a disposable clone, given both versions of each file, the account of the fixes and the same
-  evidence. It loaded no session files.
-- **Look files,** in the same folder: prompt `aaeda052d270b2559e656e2fa176d49bd2dfb5a0341dfd5b8d343a7fd46fca59.md`,
-  report `9693a031fb22898b460ca86a6d896327798002e9620b0f26b59541ecf41edb50.md`.
-- **Result:** the fixes did not hold. 10 findings, none refuted. Verified 7 major and 3 minor, against the reviewer's 8
-  and 2. The major ones come from three causes: the regression rule, the batch script's controls, and when a mark or key
-  is fixed.
-- **Approved:** 10 fixes, one of them new design (F4).
-
-| Finding | Verified               | Cause               | Origin                                                           | Account                                                                                                                                                                                                                                                                                                                 |
-| ------- | ---------------------- | ------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major                  | `regression-rule`   | this pass's fix of F3                                            | A scenario's own files are those the repository holds for it, defined in § Cost and used in § Baselines and § Regression, and rebuilding its prepared repository changes none of them. A rerun scores both sides with those files as they stand at the commit under test and records two commits for the previous side. |
-| F2      | major                  | `regression-rule`   | this pass's fix of F2, on a change approved between the loops    | The rerun has its own reading in § Regression, by the comparison's bar, with no gate and nothing said about a passage. It is no longer read by the comparison's rules with an exception.                                                                                                                                |
-| F3      | major                  | `controls-in-prose` | this pass's fix of F5 and the correction made while grounding it | An invocation runs exactly one trial: the batch script builds each to resolve to one and voids whole any whose record shows more. The sentences naming one version, one repeat and one variant are gone.                                                                                                                |
-| F4      | major                  | `controls-in-prose` | this pass's fix of F7                                            | New design. The slip check is made as each trial ends, before another is admitted, so a run of void trials, in the order trials end, stops the batch. The judge runs afterwards, and a run of no-answers from it stops the scoring. § Cost and the method's line on the cap say the same.                               |
-| F5      | minor (reported major) | `controls-in-prose` | this pass's fix of F6                                            | The count holds every use the sessions' records show. A call cut off before its use was written is a stated limit, bounded by the calls in flight, and the cap is set with room for it.                                                                                                                                 |
-| F6      | major                  | `controls-in-prose` | this pass's fix of F8                                            | The slip check reads only what the record shows the person was given and answered, and not a last message the dialog ended on before the person was asked.                                                                                                                                                              |
-| F7      | major                  | `freeze-deadline`   | this pass's fix of F1                                            | One deadline in § Pass marks and rules for every mark, rule, scorer and key: fixed by a reviewed commit before the first trial that counts toward a result under it. A rehearsal's trials are leads that never join a result. The other statements of the deadline follow it.                                           |
-| F8      | major                  | `freeze-deadline`   | a fix of the first loop's pass, beside this pass's fix of F12    | The code keys are frozen before the next review batch runs, as the plan's key is, and the starting text below says the same.                                                                                                                                                                                            |
-| F9      | minor                  |                     | this pass's fix of F10                                           | `draft-workflow-eval-coverage.md` says the first unit shows only that the items session start's rule asks its report to carry reach the report.                                                                                                                                                                         |
-| F10     | minor                  |                     | this pass's fix of F19                                           | The first trials' record below names `manual` for the short-session multiples and gives the `on-workflow` pair.                                                                                                                                                                                                         |
-
-- **Where the slip check runs (F4), a choice:** as each trial ends. It keeps the stop on a run of slips that the second
-  loop's pass asked for, and moves one call that already exists. Weighed for proportion: no call, record or state is
-  added, and the lighter alternative, a void found at scoring stopping only reruns, would have cut that stop.
-- **The controls, stated by what they guarantee:** all four sentences written under that approach at pass 1 failed this
-  check, three by promising what the script cannot observe or do and one by naming settings in place of the property.
-  The approach stands. Each sentence now names what is observed and what happens when it cannot be.
-- **Where the review stands:** the stop set after pass 1 depended on this check finding nothing critical or major in the
-  two cause passages or in the rule of F3, and it found such faults in all three, so that stop did not apply. A second
-  fix check of these repairs follows, and a second complete pass once the rounds converge. § Regression has been
-  rewritten twice since a complete pass read it.
-
-### Loop 3, fix check, round 2 since pass 1
-
-- **Reviewed:** the change from the versions round 1 read to the draft, this file and `draft-workflow-eval-coverage.md`
-  as its repairs left them, on the same axes and grading rules. One independent reviewer on a disposable clone. It
-  loaded no session files.
-- **Look files,** in the same folder: prompt `56124837004348ba6ff1eca521db971637accea86e4b58246fb7fe1fea713e41.md`,
-  report `d3288066fd4db74aac150d9758696083ec7cd8d6668fe040ce11d365bef6b5d5.md`.
-- **Result:** the repairs did not hold for two of round 1's three causes. 7 findings, none refuted. Verified 2 major and
-  5 minor, against the reviewer's 5 and 2. The repairs to when a mark or key is fixed held.
-- **Approved:** 7 fixes, two of them new design (F1, F2).
-
-| Finding | Verified               | Cause               | Origin              | Account                                                                                                                                                                                                                                                                                                         |
-| ------- | ---------------------- | ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major                  | `regression-rule`   | round 1's fix of F1 | New design. One rule replaces the sentences about parts: a rerun compares two builds of ARC and nothing else, both sides prepared, run and scored from the scenario's own files as they stand at the commit under test. Own files are defined by where they live. The sentence on two recorded commits is gone. |
-| F2      | major                  | `regression-rule`   | round 1's fix of F2 | New design. The rerun's verdicts are for the checks the listing named. Every other check is reported as counts, and with no listing that is all of them.                                                                                                                                                        |
-| F3      | minor                  | `controls-in-prose` | round 1's fix of F3 | The list of ways the runner multiplies trials left the draft and is kept with the cases below. The rule that an invocation runs exactly one trial stays.                                                                                                                                                        |
-| F4      | minor (reported major) | `controls-in-prose` | round 1's fix of F4 | The order voids are counted in left the draft, for the spec to state. The case is listed below.                                                                                                                                                                                                                 |
-| F5      | minor (reported major) | `controls-in-prose` | round 1's fix of F5 | The bound on unrecorded use is gone. The draft states the limit, and that the stop at a usage limit does not depend on the count.                                                                                                                                                                               |
-| F6      | minor (reported major) | `controls-in-prose` | round 1's fix of F6 | One case added below: a person's turn that came back as an error and no reply voids the trial.                                                                                                                                                                                                                  |
-| F7      | minor                  |                     | round 1's fix of F9 | Both drafts say what was measured: the six items its one prepared handoff held reached the opening report.                                                                                                                                                                                                      |
-
-- **The rerun after a scenario's files change, a choice:** kept, under one rule, that a rerun's two sides differ in the
-  ARC build and in nothing else. Both major findings exist only through that rerun: a listing is made only when the
-  scenario's own files are unchanged, so a listed rerun's sides share them by rule. Dropping it was set aside: in a
-  release that changes a scenario's files or the harness scripts, a regression in that scenario would be neither listed
-  nor shown and would pass into the new baseline. Weighed for proportion: one rule replaces two sentences about parts,
-  and the same command serves a listed rerun.
-- **The controls, cut back:** the draft keeps each control, what it protects, and that the slip check is made as each
-  trial ends. The mechanics the last two rounds' repairs added left it: the order voids are counted in, the bound on
-  unrecorded use, and the list of ways the runner multiplies trials. Their exact terms are requirements for the spec,
-  each with a test, and the cases are listed below. What this gives up: those terms are reviewed at the spec's review
-  and not at the draft's. No control and no behavior is dropped.
-- **Trend:** sustained non-convergence. The regression rule drew a major finding at the pass and at both checks of its
-  fixes, each time in text the last repair wrote, and the controls failed three wordings after the approach for them was
-  decided. Keeping that approach and repairing the sentences, as round 1's set did, did not hold.
-- **Loop ended:** re-entered, on an accepted return to shaping on the two passages, with this round's changes as the
-  shaping. No third fix check ran. The second complete pass approved after round 1 did not run, because the rounds never
-  converged, and its approval lapsed with the loop. The draft's readiness is assessed again, and one complete pass
-  follows as the first pass of a fresh loop, with the ended loops' findings as context.
+- **Where marks and rules live, confirmed:** an independent reader, shown that boundary and what it gives up, still said
+  builders would diverge (F1, F4, F5, with F8 and half of F9 on the same footing). It stands. Three loops wrote marks
+  into the draft and each wording failed its review, no trial counts before a scenario's files have been reviewed, and
+  every case this pass named is on the list below. The spec cannot take the marks either, since a mark is written after
+  its rehearsal. What stays given up: a flaw in a mark is caught at its file's review and not at the design's.
+- **Task generation, added (F2):** the draft had said from the start that the unit has one scenario for each stage of
+  the workflow, and had none for task generation. The scenario is added here. Narrowing the claim and moving the case to
+  `workflow-eval-coverage` was set aside: nothing but effort argued for it, and until that unit landed no scenario would
+  notice an edit that made task generation drop part of a spec. Weighed for proportion: it reuses the runner, the
+  practice project's settled spec and the judge that quotes, and adds one scenario's files, a rehearsal and one batch.
+- **Text cut, and no behavior:** the count of items in the resuming result, the sentence on faults that all six reviews
+  missed, the runner's judge's share of tokens, and the claim about the container image.
+- **Where the review stands:** a fix check of these fixes follows. By the review method's default a second complete pass
+  was due, because this pass again found new kinds of fault in text earlier passes had read. None follows: the review of
+  the draft stops after the fix check, as an accepted risk and not a clean result, since no complete pass has come back
+  without a major finding. What is left was settled by a sentence or two in its own passage, and the spec's own review
+  reads the whole design again.
 
 ## First trials' record
 
