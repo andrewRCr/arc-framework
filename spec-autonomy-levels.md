@@ -319,6 +319,8 @@ grant, and the command that makes it records it. Competing valid results, uncert
 still stop, and a setting that withholds commits or pushes still withholds this one.
 ```
 
+Each command that makes such an effect states which facts prove that it follows.
+
 The paragraph on `arc save` and the release wrapper stays. So does the bounded exception for a provisional integration
 candidate, which is no longer called the sole one. Where the merge given ahead has shipped, one sentence joins: a span
 may close on a merge approval a person gave ahead, under conditions ARC checks at the exact head.
@@ -598,8 +600,8 @@ beside it. It is one explicit question.
 
 **The report's shape.** It leads with what needs a decision, then shows changed behavior as the changed output itself
 and not a description of it. Clean results collapse to a line. Routine completions are a count, with detail on request.
-Its length follows what needs attention and not the span's size, since a report people learn to skim gets approved
-unread.
+It also gives the checks' results, and the deviations logged since the last stop. Its length follows what needs
+attention and not the span's size, since a report people learn to skim gets approved unread.
 
 **The range.** Every stop report gives the span's first and last commits, its commits, and a Git command that shows the
 span as one diff. A person may set their own command as `arc.diffCommand` in their Git configuration, with `{from}` and
@@ -744,9 +746,11 @@ does not name stops as it does today.
 #### D3.3 — A `judgment` Errand's plan ask
 
 Where the session recommends a run for a `judgment` Errand, it brings a plan before it builds: what it will change, the
-choice it made and what it set aside. It passes that plan to `arc autonomy set`, which returns one text: the plan, what
-a run would hand over, and one question. The question names the plan and a run to the merge ask, and a yes to it is the
-answer to the confirmation. The plan alone, which keeps today's stops, is named as the alternative and gives no grant.
+choice it made and what it set aside. The plan ask settles every undecided point the session already knows of, so none
+of those rides to a later ask. The session passes that plan to `arc autonomy set`, which returns one text: the plan,
+what a run would hand over, and one question. The question names the plan and a run to the merge ask, and a yes to it is
+the answer to the confirmation. The plan alone, which keeps today's stops, is named as the alternative and gives no
+grant.
 
 Where the session does not recommend a run it asks nothing here, and the Errand works as it does today. If the person
 asks for a run, the session brings its plan then.
@@ -877,14 +881,15 @@ is spent.
 - work that contradicts the stated concern or the approved plan;
 - a conflict, or any failure with no typed remedy inside the concern;
 - a change outside the checkout whose result is uncertain;
+- work that would reach a wider audience than the confirmation showed, such as a repository made public during the run;
 - a step that needs the person to accept a remaining risk, decline a review the change owes, or give any assurance the
   grant does not name;
 - an act outside the checkout that is destructive or cannot be undone, and that the grant does not name.
 
-**What the overlap read could not settle is never read as no overlap.** It is read again at each boundary, shown first
-in the merge ask while it stands, and does not stop the run. A start with a grant opens the Errand first and then makes
-this read, before anything is built, so an overlap found there has a log to stop in. With no grant the check at launch
-stays advice, and comes before the open as today.
+**What the overlap read could not settle is never read as no overlap.** It is read again at each boundary, shown in the
+merge ask while it stands, in D3.10's order, and does not stop the run. A start with a grant opens the Errand first and
+then makes this read, before anything is built, so an overlap found there has a log to stop in. With no grant the check
+at launch stays advice, and comes before the open as today.
 
 An Errand has no task plan to name its paths, so overlap is the only path signal, and whether a path belongs to the
 concern is the agent's to classify and log.
@@ -1062,7 +1067,7 @@ Each is written with the build and none exists before it.
 | ADR-016               | superseded                                                                                                                                                                                                                                                                                             |
 | ADR-018               | stands. Its line keeping the task interlock off the ladder "per ADR-016" gets a cross-reference to the new ADR. If the record that comes with `interlock-release-refinement` has replaced it by then, the cross-reference goes in that one                                                             |
 | ADR-030               | stands. Its remark that the task interlock is not configurable gets the same cross-reference                                                                                                                                                                                                           |
-| ADR-001               | stands. A dated amendment cross-references the new ADR and changes nothing it decided                                                                                                                                                                                                                  |
+| ADR-001               | stands. A dated amendment cross-references the new ADR, notes that many sessions at once are now ordinary, and changes nothing it decided                                                                                                                                                              |
 | The merge given ahead | its own record, written with its first step, covers D3.11, which is built here only once that step has landed                                                                                                                                                                                          |
 | Detail of this build  | none: it meets no criterion for a record, and this spec holds it                                                                                                                                                                                                                                       |
 
