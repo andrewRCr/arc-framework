@@ -45,18 +45,29 @@ export function prepareTemplate(request: { supplied: boolean; section?: string }
   return { status: "ok", result: { destination: listCoordinate(destination, section.result), ...entryTemplate(destination.kind, section.result) } };
 }
 
+/** what an author fills in for people who sort the project inbox, where a title alone rarely says why to care */
+const SORTING_LINES = [
+  { field: "Waits on", line: "- _Waits on:_ <what it waits for, with each name ARC can check in backticks; leave the line out when nothing>" },
+  { field: "Kind", line: "- _Kind:_ `<Fix, Improve, Find out or Decide>`" },
+  { field: "Area", line: "- _Area:_ `<the part of the project it concerns>`" },
+] as const satisfies readonly { field: EntryField; line: string }[];
+const OPENING_LINE = "<one sentence: what goes wrong, and for whom>";
+
 function entryTemplate(kind: EntryKind, section: string): Omit<RouteTemplate, "destination"> {
   const admitted: readonly string[] = ENTRY_CONFIGS[kind].managedFields;
   const errand = kind === "personal/inbox" && section === "Errand";
   const target = kind === "personal/inbox" && section === "Work Unit";
+  const sorted = kind === "project-inbox/inbox" ? SORTING_LINES.filter(({ field }) => admitted.includes(field)) : null;
   const uses: [EntryField, EntryTemplateField["use"]][] = [["Id", "stamped"]];
   if (admitted.includes("Created") && kind !== "work-item/description") uses.push(["Created", "stamped"]);
   if (target) uses.push(["WU_Target", "required"]);
   if (errand) uses.push(["Remind", "optional"]);
   else if (admitted.includes("Shapes")) uses.push(["Shapes", "optional"]);
+  for (const { field } of sorted ?? []) uses.push([field, "optional"]);
   const lines = [
     "### `[ ]` **<short imperative title>**",
     "",
+    ...(sorted === null ? [] : [...sorted.map(({ line }) => line), "", OPENING_LINE, ""]),
     "- _Observation:_ <what surfaced and why it matters>",
     "- _Approach:_ <the likely shape of the fix; optional>",
     "- _Captured during:_ <the work in hand>",

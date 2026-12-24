@@ -4,6 +4,8 @@ import { createInboxHarness } from "../../../helpers/inbox-harness.js";
 import { handleRoute } from "../../../../src/handlers/route.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
+import { openingSentence } from "../../../../src/lib/inbox/opening.js";
+import { ENTRY_CONFIGS } from "../../../../src/lib/store/kinds/entry-configs.js";
 import { ENTRY_FIELD_GRAMMAR } from "../../../../src/lib/store/kinds/entry-fields.js";
 
 const fill = (template: string) => template.replace(/<[^>]*>/gu, (placeholder) => placeholder.includes("slug") ? "TBD" : "Filled");
@@ -45,6 +47,35 @@ describe("route entry templates", () => {
       { field: "Id", use: "stamped" }, { field: "Created", use: "stamped" }, { field: "Shapes", use: "optional" },
     ]);
     expect(await routeEntry({ to: target.reference.owner.name, content: fill(printed.template) }, h.context)).toMatchObject({ state: "routed" });
+  });
+
+  it("prints the project inbox's template, which reads back with its sentence, kind, area and wait once filled", async () => {
+    const h = createInboxHarness(); await h.inbox("project", "");
+    const printed = await template(h, "project"), sentence = "Saves of `arc-config.yml` fail for anyone on Windows.";
+    expect(printed.fields.map(({ field, use }) => ({ field, use }))).toEqual([{ field: "Id", use: "stamped" }, { field: "Created", use: "stamped" },
+      { field: "Waits on", use: "optional" }, { field: "Kind", use: "optional" }, { field: "Area", use: "optional" }]);
+
+    const values = [["short imperative title", "Save on Windows"], ["what it waits for", "`other-unit`, and then the release"], ["Fix, Improve", "Fix"], ["the part of", "Storage and sync"], ["one sentence", sentence]] as const;
+    const content = printed.template.replace(/<([^>]*)>/gu, (_placeholder, asks: string) => values.find(([start]) => asks.startsWith(start))?.[1] ?? "Filled");
+    expect(await routeEntry({ to: "project", content }, h.context)).toMatchObject({ state: "routed" });
+    const listed = await listInbox({ list: "project" }, h.context);
+    if (listed.state !== "listed" || listed.entries[0] === undefined) throw new Error("Expected the added entry");
+    const [row] = listed.entries;
+    expect(row).toMatchObject({ title: "Save on Windows", fields: { Kind: "Fix", Area: "Storage and sync", "Waits on": "`other-unit`, and then the release" } });
+    expect(openingSentence(row.raw)).toBe(sentence);
+    expect(row.raw).toContain("- _Observation:_ Filled");
+  });
+
+  it("offers in every list's template only fields that list keeps, and writes no other", async () => {
+    const h = createInboxHarness(); await h.inbox("personal", ""); await h.inbox("project", "");
+    const unit = (await h.workUnit()).reference.owner.name, errand = (await h.errand()).reference.owner.name;
+    for (const { to, section, kind } of [{ to: "personal", section: "Errand", kind: "personal/inbox" }, { to: "personal", section: "Work Unit", kind: "personal/inbox" },
+      { to: "project", section: undefined, kind: "project-inbox/inbox" }, { to: unit, section: undefined, kind: "work-item/inbound" }, { to: errand, section: undefined, kind: "work-item/description" }] as const) {
+      const printed = await template(h, to, section), kept: readonly string[] = ["Id", ...ENTRY_CONFIGS[kind].managedFields];
+      expect(printed.fields.map(({ field }) => field).filter(field => !kept.includes(field)), kind).toEqual([]);
+      const written = [...printed.template.matchAll(/^- _([^:]+):_/gmu)].flatMap(([, field]) => field !== undefined && field in ENTRY_FIELD_GRAMMAR ? [field] : []);
+      expect(written.filter(field => !kept.includes(field)), kind).toEqual([]);
+    }
   });
 
   it("refuses an unfilled Work Unit target with its grammar and the template command; the corrected entry routes", async () => {
