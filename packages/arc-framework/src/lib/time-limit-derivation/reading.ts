@@ -5,7 +5,7 @@ import type { KnownFailureEntry } from "../portability-known-failures.js";
 import type { DerivationPlatform } from "./artifacts.js";
 import { githubDerivationPort, type DerivationPort } from "./github.js";
 import { readRunReports, type DerivationRun, type RunReports, type RunWindow } from "./runs.js";
-import { collectCaseSamples, type CaseSamples } from "./samples.js";
+import { readReportRows, type CaseSamples, type ReportRow } from "./samples.js";
 import { classifyTimeLimits, type CaseTimeLimits, type LimitLines, type TimeLimitReading, type TimeLimitStop,
   type UnclassifiedReason } from "./timeouts.js";
 
@@ -20,6 +20,8 @@ export type RunRead = DerivationRun & Pick<RunReports, "platforms">;
 export interface DerivationReading extends TimeLimitReading {
   readonly runs: readonly RunRead[];
   readonly cases: readonly CaseSamples[];
+  /** every report row of every run, whatever its status, with the location the runner recorded for it */
+  readonly rows: readonly ReportRow[];
 }
 
 /**
@@ -29,9 +31,9 @@ export interface DerivationReading extends TimeLimitReading {
 export function readDerivation(window: RunWindow, knownFailures: readonly KnownFailureEntry[],
   port: DerivationPort = githubDerivationPort): DerivationReading {
   const reports = readRunReports(window, port);
-  const cases = collectCaseSamples(reports);
-  const runs = reports.map(({ id, kind, attempt, platforms }) => ({ id, kind, attempt, platforms }));
-  return { runs, cases, ...classifyTimeLimits(reports, cases, knownFailures) };
+  const { cases, rows } = readReportRows(reports);
+  const runs = reports.map(({ id, kind, attempt, headSha, platforms }) => ({ id, kind, attempt, headSha, platforms }));
+  return { runs, cases, rows, ...classifyTimeLimits(reports, cases, knownFailures) };
 }
 
 interface ShownStop {

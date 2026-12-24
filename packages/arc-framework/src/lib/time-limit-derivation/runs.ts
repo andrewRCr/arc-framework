@@ -4,12 +4,15 @@ import { derivationArtifact, type DerivationArtifact, type DerivationPlatform } 
 import { githubDerivationPort, type DerivationPort } from "./github.js";
 
 const workflowPath = ".github/workflows/full-portability.yml";
+const commit = /^[0-9a-f]{40}$/u;
 
 /** the run and attempt read for the derivation record */
 export interface DerivationRun {
   readonly id: string;
   readonly kind: "night" | "named";
   readonly attempt: 1;
+  /** the commit the run tested */
+  readonly headSha: string;
 }
 
 /** the run record, selected archives, and report JSON and any shard record JSON keyed by archive name */
@@ -26,18 +29,26 @@ export interface RunWindow {
   readonly namedRunIds?: readonly string[];
 }
 
+// the source the mapping compares against is read at a run's head, so a run without a valid one is never read
+function headOf(id: string, head: string | null | undefined): string {
+  if (head != null && commit.test(head)) return head;
+  throw new Error(`Run ${id} has no valid head commit (GitHub gave ${JSON.stringify(head ?? null)}). Read run ${id} `
+    + "again once GitHub reports its head, or drop it, and retry.");
+}
+
 function selectNights(count: number, port: DerivationPort): DerivationRun[] {
   if (!Number.isSafeInteger(count) || count < 0) throw new Error("Pass a non-negative integer for the number of nights.");
   if (count === 0) return [];
   return port.nightlies().filter(run =>
     run.path === workflowPath && run.head_branch === "main" && run.event === "schedule" && run.status === "completed",
-  ).slice(0, count).map(({ id }) => ({ id, kind: "night", attempt: 1 }));
+  ).slice(0, count).map(({ id, head_sha }) => ({ id, kind: "night", attempt: 1, headSha: headOf(id, head_sha) }));
 }
 
-function requireNamedRun(id: string, port: DerivationPort): void {
+function namedRun(id: string, port: DerivationPort): DerivationRun {
   const run = port.run(id);
   if (run.path !== workflowPath) throw new Error(`Run ${id} is not a full-portability.yml run. Pass the run ID of a full-portability.yml run.`);
   if (run.status !== "completed") throw new Error(`Run ${id} is ${run.status}. Wait for it to complete and retry.`);
+  return { id, kind: "named", attempt: 1, headSha: headOf(id, run.head_sha) };
 }
 
 function selectRuns(window: RunWindow, port: DerivationPort): DerivationRun[] {
@@ -45,8 +56,7 @@ function selectRuns(window: RunWindow, port: DerivationPort): DerivationRun[] {
   const seen = new Set(runs.map(({ id }) => id));
   for (const id of window.namedRunIds ?? []) {
     if (seen.has(id)) continue;
-    requireNamedRun(id, port);
-    runs.push({ id, kind: "named", attempt: 1 });
+    runs.push(namedRun(id, port));
     seen.add(id);
   }
   return runs;

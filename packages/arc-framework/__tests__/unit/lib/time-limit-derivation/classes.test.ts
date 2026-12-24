@@ -198,8 +198,8 @@ function read(nights: Readonly<Record<string, Night>>): DerivationReading {
   }] });
   const port: DerivationPort = {
     nightlies: () => Object.keys(nights).sort().reverse().map(id => ({
-      id, path: ".github/workflows/full-portability.yml", head_branch: "main", event: "schedule", status: "completed",
-      run_attempt: 1,
+      id, path: ".github/workflows/full-portability.yml", head_branch: "main", head_sha: id.padStart(40, "0"),
+      event: "schedule", status: "completed", run_attempt: 1,
     })),
     run: id => { throw new Error(`Unexpected named run ${id}`); },
     artifacts: id => Object.keys(nights[id] ?? {}).map(platform => ({ name: archive(platform as DerivationPlatform),

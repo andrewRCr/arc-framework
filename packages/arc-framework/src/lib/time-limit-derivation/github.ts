@@ -14,6 +14,8 @@ const runId = z.string().regex(/^[1-9]\d*$/u);
 const apiRun = z.object({
   path: z.string(),
   head_branch: z.string().nullable(),
+  // checked where the run is selected, so a refusal names the run
+  head_sha: z.string().nullish(),
   event: z.string(),
   status: z.string(),
   run_attempt: z.number().int().positive(),

@@ -11,9 +11,15 @@ import type { KnownFailureEntry } from "../../../../src/lib/portability-known-fa
 const workflow = ".github/workflows/full-portability.yml";
 type Night = ReturnType<DerivationPort["nightlies"]>[number];
 
+// a run's head commit, which GitHub gives as 40 lowercase hexadecimal digits
+function head(id: string): string {
+  return id.padStart(40, "0");
+}
+
 function night(id: string, changes: Partial<Night> = {}): Night {
   return {
-    id, path: workflow, head_branch: "main", event: "schedule", status: "completed", run_attempt: 1, ...changes,
+    id, path: workflow, head_branch: "main", head_sha: head(id), event: "schedule", status: "completed", run_attempt: 1,
+    ...changes,
   };
 }
 
@@ -94,6 +100,39 @@ describe("full-portability run window", () => {
     port.run.mockReturnValue(night("200"));
     expect(readRunReports(window, port)).toEqual([
       expect.objectContaining({ id: "200", kind: "named", attempt: 1 }),
+    ]);
+  });
+
+  it("carries each run's head commit through scheduled, named and deduplicated reads", () => {
+    const port = fakePort([night("105"), night("104")], { "200": night("200", { event: "workflow_dispatch" }),
+      "104": night("104", { head_sha: head("999") }) });
+    const window = { nights: 2, namedRunIds: ["200", "104"] };
+
+    expect(readRunReports(window, port).map(({ id, kind, headSha }) => [id, kind, headSha])).toEqual([
+      ["105", "night", head("105")], ["104", "night", head("104")], ["200", "named", head("200")],
+    ]);
+    expect(readDerivation(window, [], port).runs.map(({ id, headSha }) => [id, headSha])).toEqual([
+      ["105", head("105")], ["104", head("104")], ["200", head("200")],
+    ]);
+  });
+
+  it.each([
+    ["missing", { head_sha: undefined }],
+    ["null", { head_sha: null }],
+    ["short", { head_sha: "abc123" }],
+    ["uppercase", { head_sha: head("200").toUpperCase().replace(/^0/u, "A") }],
+  ] as const)("refuses a night or named run whose head commit is %s, naming the run", (_, changes) => {
+    const named = fakePort([], { "200": night("200", changes) });
+    const nightly = fakePort([night("201", changes), night("200")]);
+
+    expect(() => readRunReports({ nights: 0, namedRunIds: ["200"] }, named)).toThrow(
+      /Run 200 has no valid head commit.*Read run 200 again once GitHub reports its head, or drop it, and retry/u);
+    expect(() => readRunReports({ nights: 1 }, nightly)).toThrow(/Run 201 has no valid head commit/u);
+    expect(named.artifacts).not.toHaveBeenCalled();
+
+    named.run.mockReturnValue(night("200"));
+    expect(readRunReports({ nights: 0, namedRunIds: ["200"] }, named)).toEqual([
+      expect.objectContaining({ id: "200", headSha: head("200") }),
     ]);
   });
 });
@@ -250,6 +289,50 @@ describe("duration samples and failed rows", () => {
         platform: "Windows", file, fullName: "zero duration",
         samples: [{ runId: "104", platform: "Windows", artifactName: windows, durationMs: 0 }], failures: [],
       },
+    ]);
+  });
+});
+
+describe("every row of a run, with its location", () => {
+  it("keeps each row's status and location whatever its status, with the samples as they are", () => {
+    const at = (line: number) => ({ line, column: 3 });
+    const failureMessages = ["Error: bad record"];
+    const otherFile = "__tests__/unit/other.test.ts";
+    const port = fakePort([night("104")], {}, { "104": {
+      [windows]: { files: { [shardFile]: report(
+        reportFile(repoPath, [
+          assertion({ location: at(10) }),
+          assertion({ fullName: "skipped row", status: "skipped", duration: undefined, location: at(11) }),
+          assertion({ fullName: "pending row", status: "pending", duration: undefined, location: at(12) }),
+          assertion({ fullName: "todo row", status: "todo", duration: undefined, location: at(13) }),
+          assertion({ fullName: "durationless pass", duration: undefined, location: at(14) }),
+          assertion({ fullName: "unlocated skip", status: "skipped", duration: 3 }),
+          assertion({ status: "failed", failureMessages, location: at(10) }),
+        ]),
+        reportFile(`packages/arc-framework/${otherFile}`, [assertion({ location: at(4) })]),
+      ) } },
+      [macOS]: { files: { [shardFile]: report(reportFile(repoPath, [assertion({ fullName: "skipped row", status: "skipped" })])) } },
+    } });
+    const origin = { runId: "104", platform: "Windows", artifactName: windows } as const;
+
+    const reading = readDerivation({ nights: 1 }, [], port);
+
+    expect(reading.rows).toEqual([
+      { ...origin, file, fullName, row: 0, status: "passed", location: at(10) },
+      { ...origin, file, fullName: "skipped row", row: 1, status: "skipped", location: at(11) },
+      { ...origin, file, fullName: "pending row", row: 2, status: "pending", location: at(12) },
+      { ...origin, file, fullName: "todo row", row: 3, status: "todo", location: at(13) },
+      { ...origin, file, fullName: "durationless pass", row: 4, status: "passed", location: at(14) },
+      { ...origin, file, fullName: "unlocated skip", row: 5, status: "skipped" },
+      { ...origin, file, fullName, row: 6, status: "failed", location: at(10) },
+      { ...origin, file: otherFile, fullName, row: 7, status: "passed", location: at(4) },
+      { runId: "104", platform: "macOS", artifactName: macOS, file, fullName: "skipped row", row: 0, status: "skipped" },
+    ]);
+    expect(reading.cases).toEqual([
+      { platform: "Windows", file, fullName, samples: [{ ...origin, durationMs: 14.25, location: at(10) }],
+        failures: [{ ...origin, failureMessages, location: at(10) }] },
+      { platform: "Windows", file: otherFile, fullName, samples: [{ ...origin, durationMs: 14.25, location: at(4) }],
+        failures: [] },
     ]);
   });
 });

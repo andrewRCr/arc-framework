@@ -54,6 +54,26 @@ export interface CaseSamples {
   readonly failures: FailedRow[];
 }
 
+/** a report row of any status, where it was read, and the location the runner recorded for it */
+export interface ReportRow extends Pick<ReportRowSource, "runId" | "platform" | "artifactName" | "location"> {
+  readonly file: string;
+  readonly fullName: string;
+  /** its place among its archive's report rows, from 0 */
+  readonly row: number;
+  readonly status: Assertion["status"];
+}
+
+/** the samples and failed rows by case, and every row of every report in report order */
+export interface ReportRows {
+  readonly cases: CaseSamples[];
+  readonly rows: ReportRow[];
+}
+
+interface Collected {
+  readonly cases: Map<string, CaseSamples>;
+  readonly rows: ReportRow[];
+}
+
 function parseReport(content: string, origin: ReportOrigin): z.infer<typeof report> {
   try {
     const value: unknown = JSON.parse(content);
@@ -84,22 +104,38 @@ function addRow(cases: Map<string, CaseSamples>, origin: ReportOrigin, file: str
   cases.set(key, group);
 }
 
-function collectReport(cases: Map<string, CaseSamples>, run: RunReports, artifact: DerivationArtifact): void {
+// a row's location is kept whatever its status, since a row that measured nothing can still locate its case
+function keepRow(rows: ReportRow[], origin: ReportOrigin, file: string, row: Assertion, index: number): void {
+  const { fullName, status } = row;
+  rows.push({ ...origin, file, fullName, row: index, status, ...(row.location == null ? {} : { location: row.location }) });
+}
+
+function collectReport({ cases, rows }: Collected, run: RunReports, artifact: DerivationArtifact): void {
   const content = run.reports.get(artifact.name);
   if (content === undefined) throw new Error(`Missing downloaded report ${artifact.name} for run ${run.id}.`);
   const origin = { runId: run.id, platform: artifact.platform, artifactName: artifact.name };
+  let index = 0;
   for (const { name, assertionResults } of parseReport(content, origin).testResults) {
     if (assertionResults.length === 0) continue;
     const file = filePath(name).file.slice(packagePrefix.length);
-    for (const row of assertionResults) addRow(cases, origin, file, row);
+    for (const row of assertionResults) {
+      addRow(cases, origin, file, row);
+      keepRow(rows, origin, file, row, index);
+      index += 1;
+    }
   }
+}
+
+/** read every report row, and collect passing durations and failed rows by platform, package-relative file and name */
+export function readReportRows(runs: readonly RunReports[]): ReportRows {
+  const collected: Collected = { cases: new Map(), rows: [] };
+  for (const run of runs) {
+    for (const artifact of run.artifacts) collectReport(collected, run, artifact);
+  }
+  return { cases: [...collected.cases.values()], rows: collected.rows };
 }
 
 /** collect passing durations and failed rows by platform, package-relative file and full name */
 export function collectCaseSamples(runs: readonly RunReports[]): CaseSamples[] {
-  const cases = new Map<string, CaseSamples>();
-  for (const run of runs) {
-    for (const artifact of run.artifacts) collectReport(cases, run, artifact);
-  }
-  return [...cases.values()];
+  return readReportRows(runs).cases;
 }

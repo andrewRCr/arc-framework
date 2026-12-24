@@ -7,7 +7,7 @@ import { LimitResolver, type LimitSource } from "./limit-sources.js";
 import { LimitUses, type DeclaringModule, type LimitBinding } from "./limit-uses.js";
 import { limitArgument, RegistrationFinder, runnerPosition, type FoundRegistration, type RegistrationKind,
   type WrapperEntry } from "./registrations.js";
-import { isModulePath, SourceModules, spotOf, type SourceModule } from "./source-modules.js";
+import { isModulePath, SourceModules, spotOf, unwrap, type SourceModule } from "./source-modules.js";
 import { ProjectReader, projectMembership, VITEST_CONFIG, type ProjectMembership,
   type VitestProject } from "./vitest-projects.js";
 import type { TestSourcePort } from "./test-sources.js";
@@ -95,6 +95,8 @@ export interface TestSourceIndex {
   /** every limit binding with its uses, in file and position order */
   readonly bindings: readonly LimitBinding[];
   locate(file: string, location: TaskLocation): LocatedCall;
+  /** the helpers the package declares that a file calls at its top level, wrappers included, in source order */
+  families(file: string): readonly string[];
 }
 
 // a call that registers nothing keeps its node, its callee's text taken only when a row names it
@@ -103,6 +105,7 @@ type CallAt = LocatedCall | { readonly found: "node"; readonly call: ts.CallExpr
 interface FileCalls {
   readonly module: SourceModule;
   readonly at: ReadonlyMap<string, readonly CallAt[]>;
+  readonly families: readonly string[];
 }
 
 const tableModifiers = new Set(["each", "for"]);
@@ -229,6 +232,24 @@ function callsAt(module: SourceModule, calls: readonly ts.CallExpression[], regi
   return at;
 }
 
+function calleeText(module: SourceModule, call: ts.CallExpression): string {
+  return call.expression.getText(module.source).replaceAll(/\s+/gu, " ");
+}
+
+// a helper the package declares that a test file calls to register its cases, such as a shared suite, names the
+// family its unlocated rows share; a package's own call, such as a module mock, registers none
+function families(module: SourceModule, found: readonly FoundRegistration[], modules: SourceModules): string[] {
+  const registered = new Set(found.flatMap(({ call, kind }) => kind === "wrapper" ? [] : [call]));
+  return module.source.statements.flatMap(statement => {
+    if (!ts.isExpressionStatement(statement)) return [];
+    const expression = unwrap(statement.expression);
+    const call = ts.isAwaitExpression(expression) ? unwrap(expression.expression) : expression;
+    if (!ts.isCallExpression(call) || registered.has(call)) return [];
+    const callee = unwrap(call.expression);
+    return ts.isIdentifier(callee) && modules.declared(module, callee).kind === "declaration" ? [callee.text] : [];
+  });
+}
+
 function inside({ source }: SourceModule, { line, column }: TaskLocation): boolean {
   const starts = source.getLineStarts();
   const start = starts[line - 1];
@@ -254,7 +275,7 @@ export function indexTestSources({ port, table, defaultExclude }: SourceIndexInp
     indexed.push({ module, declarations: found.declarations });
     const own = registrationsOf(module, found.registrations, indexing);
     registrations.push(...own);
-    files.set(path, { module, at: callsAt(module, found.calls, own) });
+    files.set(path, { module, at: callsAt(module, found.calls, own), families: families(module, found.registrations, modules) });
   }
   return {
     projects,
@@ -270,7 +291,8 @@ export function indexTestSources({ port, table, defaultExclude }: SourceIndexInp
       if (registered.length > 1) return { found: "nothing", reason: "ambiguous" };
       const [first] = registered.length === 1 ? registered : calls;
       if (first?.found !== "node") return first ?? { found: "nothing", reason: "no-call" };
-      return { found: "call", callee: first.call.expression.getText(entry.module.source).replaceAll(/\s+/gu, " ") };
+      return { found: "call", callee: calleeText(entry.module, first.call) };
     },
+    families: file => files.get(file)?.families ?? [],
   };
 }
