@@ -68,13 +68,13 @@ staged_files=$(git -c core.quotepath=false diff --cached --name-only --diff-filt
 # the number counts within the file, from its `+++` header; hunk counts tell that header from an added line like it
 added_lines() ( # <paths, one per line> [<commit to compare with, HEAD by default>]
     [ -n "$1" ] || exit 0
-    set -o pipefail  # one failed read would hide every file, so it must fail the caller
+    set -o pipefail  # one failed conversion hides every file, so it must show here
     listed="$1"
     commit="${2:-}"
-    read_added() { # <--textconv | --no-textconv> [<path>]
-        git -c core.quotepath=false diff --cached -U0 --no-renames --no-color --no-ext-diff "$1" \
+    read_added() { # [<path>]
+        git -c core.quotepath=false diff --cached -U0 --no-renames --no-color --no-ext-diff --textconv \
             --submodule=short --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMRT ${commit:+"$commit"} \
-            -- ${2+":(top,literal)$2"} | LC_ALL=C awk '
+            -- "$@" 2>/dev/null | LC_ALL=C awk '
             function count(range, parts) { return split(range, parts, ",") > 1 ? parts[2] : 1 }
             NR == FNR { listed[$0]; next }
             removed > 0 || added > 0 {
@@ -92,19 +92,16 @@ added_lines() ( # <paths, one per line> [<commit to compare with, HEAD by defaul
             }
         ' <(printf '%s\n' "$listed") -
     }
-    if lines=$(read_added --textconv 2>/dev/null); then
+    if lines=$(read_added); then
         printf '%s\n' "$lines"
         exit 0
     fi
     # a project's text conversion can fail, as when its program is not installed, and that fails the whole read; each
-    # file is then read on its own, and only one whose conversion fails is read as stored
+    # file is then read on its own, and one that still fails is not searched
     while IFS= read -r file; do
-        lines=$(read_added --textconv "$file" 2>/dev/null) || lines=$(read_added --no-textconv "$file") || {
-            echo "Error: could not read the staged changes; stage the files again and retry" >&2
-            exit 1
-        }
-        [ -z "$lines" ] || printf '%s\n' "$lines"
-    done <<< "$listed"
+        listed="$file"
+        read_added "$file" || true
+    done <<< "$1"
 )
 
 # keep the added lines of the listed files

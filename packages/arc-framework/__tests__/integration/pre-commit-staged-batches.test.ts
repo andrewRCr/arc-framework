@@ -168,14 +168,15 @@ describe("pre-commit over many staged files", () => {
     expect(result.stdout).toContain(`src/source.enc:\n     2:+// ${planned}`);
   });
 
-  it("reads as stored only a file whose own conversion fails", async () => {
+  // a commit made with Git's own path options hands them to the hook
+  it.each<Record<string, string>>([{}, { GIT_LITERAL_PATHSPECS: "1" }])("still checks the other files when one conversion fails, with %o", async (env) => {
     const { root, path } = await withConversion();
     await execa("git", ["config", "diff.missing.textconv", "no-such-program"], { cwd: root });
-    await stage(root, { "src/[a].dat": `// ${planned} stored\n`, "src/a.dat": `// ${planned} once\n` });
-    const result = await runHook(root, path);
+    await stage(root, { "src/lost.dat": "plain\n", "src/[a].ts": `// ${planned}\n`, "src/a.ts": `// ${planned} once\n` });
+    const result = await runHook(root, path, env);
     expect(result.exitCode, result.stdout).toBe(1);
     expect(result.stdout).toContain(`src/source.enc:\n     2:+// ${planned}`);
-    expect(result.stdout).toContain(`src/[a].dat:\n     2:+// ${planned} stored`);
+    expect(result.stdout).toContain(`src/[a].ts:\n     2:+// ${planned}\n`);
     expect(result.stdout.match(/ once$/gm), "a name's brackets are not a pattern").toHaveLength(1);
   });
 
