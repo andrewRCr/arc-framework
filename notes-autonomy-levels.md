@@ -265,4 +265,4 @@
   reads, and its measurement is part 1's spec's first obligation before any grant or log is archived. The
   proportionality read over the settled draft found no mechanism without a goal, a boundary or an observed failure
   behind it. Both reads are the author's.
-- **Settled version:** `1fe621e7b2140c266f7fca742177f1786a21c06845eeb72215814500753bbfe1`.
+- **Settled version:** `99de5304cd85e855441172fbd50c0f4a7c52e22abff6ea2f3269c6f778f4af6d`.
