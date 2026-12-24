@@ -12,8 +12,11 @@ import { namespaceAdmission, ok, refused } from "./refusals.js";
 export function pastRemovalsReference({ state, environment }: ReferenceContext, input: PastRemovalsInput): StoreResult<PastRemovals> {
   const refusal = namespaceAdmission(state);
   if (refusal) return refused(refusal);
-  const batches = state.events.flatMap(({ provenance, label }) => "removals" in provenance && provenance.removals && provenance.batchId
+  const archived = new Set([...state.records.values()].flatMap(({ reference: { owner }, placement }) =>
+    placement?.kind === "completed" && owner.type !== "person" ? [owner.uid] : []));
+  const events = input.lists === "live" ? state.events.filter(({ reference: { owner } }) => owner.type === "person" || !archived.has(owner.uid)) : state.events;
+  const batches = events.flatMap(({ provenance, label }) => "removals" in provenance && provenance.removals && provenance.batchId
     ? [{ batchId: provenance.batchId, writtenAt: new Date(label.time), removals: provenance.removals }] : []);
   return ok({ removals: structuredClone(selectPastRemovals(batches, input, environment.identity ?? null)),
-    unitsWithoutHistory: [], unread: [], personalSearched: environment.identity !== undefined });
+    unitsWithoutHistory: [], unread: [], personalSearched: environment.identity !== undefined && input.lists !== "live" });
 }

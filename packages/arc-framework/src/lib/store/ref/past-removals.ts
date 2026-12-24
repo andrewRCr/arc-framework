@@ -29,13 +29,14 @@ export async function readRefPastRemovals(context: RefBackendContext, input: Pas
     const tips = await readRefTips(bound, { includeHistory: true });
     const personal = identity === null ? null : expandStoredPath(
       recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: identity })), { registry: bound.registry }).ref;
-    const covered = [...tips].filter(([ref]) => ref === personal || matchesFamilyRef(ref, "project-inbox")
+    const covered = [...tips].filter(([ref]) => ref === personal && input.lists !== "live" || matchesFamilyRef(ref, "project-inbox")
+      || input.lists === "live" && matchesFamilyRef(ref, "work-item")
       || input.lists === "all" && matchesFamilyRef(ref.replace("refs/arc/history/", "refs/arc/"), "work-item"));
-    const walked = await walkRemovalCommits(bound, covered, input.lists === "inboxes" ? input.since : undefined);
+    const walked = await walkRemovalCommits(bound, covered, input.lists === "all" ? undefined : input.since);
     const recorded = readRecordedRemovals(walked.commits, "since" in input ? input.since : undefined);
     const ended = input.lists === "all" ? await readUnitsWithoutHistory(bound, tips) : { units: [], unread: [] };
     return { status: "ok", result: { removals: selectPastRemovals(recorded.batches, input, identity),
-      unitsWithoutHistory: ended.units, unread: [...recorded.unread, ...walked.unread, ...ended.unread], personalSearched: identity !== null } };
+      unitsWithoutHistory: ended.units, unread: [...recorded.unread, ...walked.unread, ...ended.unread], personalSearched: identity !== null && input.lists !== "live" } };
   });
 }
 

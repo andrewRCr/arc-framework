@@ -10,7 +10,7 @@ import { assertSchemaAccepts } from "./schema-assertion.js";
 import { ReferenceBackend } from "./store/reference-backend.js";
 import { makeTempRoot } from "./temp-repo.js";
 
-const READS = ["read", "list", "lookup", "history", "openWork", "pastRemovals"] as const;
+const READS = ["read", "list", "lookup", "history", "openWork", "pastRemovals", "pastVersion"] as const;
 /** one read the store was asked for: the operation, and the record, kind or family it names */
 export type CountedRead = `${typeof READS[number]} ${string}`;
 

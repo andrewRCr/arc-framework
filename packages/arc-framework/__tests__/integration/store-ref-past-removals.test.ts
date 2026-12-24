@@ -136,6 +136,19 @@ describe.each(backends)("past removals in the %s store", (_name, create) => {
     for (const input of [{ lists: "all", since: later }, { lists: "inboxes", since: later }] as const) expect(found(await search(f.store, input))).toEqual([]);
   });
 
+  it("are searched in the project inbox and the lists of design units not archived, and in no personal inbox", async () => {
+    const f = await create(), D = "dddddddd";
+    const open = await seed(f, f.reference("work-item/meta", "open")), ended = await seed(f, f.reference("work-item/meta", "ended"));
+    const lists = [await seedList(f, "personal/inbox", [A]), await seedList(f, "project-inbox/inbox", [B]),
+      await seedList(f, "work-item/inbound", [C], open), await seedList(f, "work-item/inbound", [D], ended)];
+    for (const [index, list] of lists.entries()) await removeEntries(f, list, [removalRecord(list.reference, [A, B, C, D][index]!)]);
+    await complete(f, ended);
+    const result = await search(f.store, { lists: "live", since: new Date(0) });
+    expect(found(result).map(({ id }) => id).sort()).toEqual([B, C]);
+    expect(result).toMatchObject({ unitsWithoutHistory: [], unread: [], personalSearched: false });
+    expect(found(await search(f.store, { lists: "live", since: new Date(Date.now() + 86_400_000) }))).toEqual([]);
+  });
+
   it("count a write that left a conflict once", async () => {
     const f = await create();
     const base = await seedList(f, "project-inbox/inbox", [A, B]);
@@ -252,7 +265,7 @@ describe("past removals from the history of refs", () => {
     expect(unread.map(({ at }) => at).sort()).toEqual([lists[0]!, lists[2]!].map(list => expandStoredPath(list, { registry: f.ports.registry }).ref).sort());
   });
 
-  it("over a period in the inboxes never reach what was written before it", async () => {
+  it("over a period in the inboxes or the live lists never reach what was written before it", async () => {
     const f = await createRefFixture();
     const { reference } = await seedList(f, "project-inbox/inbox", []);
     const old = await plantRemovalCommit(f, reference, { date: day("2026-01-01"), batchId: "old", removals: [removalRecord(reference, A)] });
@@ -260,7 +273,7 @@ describe("past removals from the history of refs", () => {
     await plantRemovalCommit(f, reference, { date: day("2026-03-02"), batchId: "new", removals: [removalRecord(reference, B)] });
     await removeLooseObject(f.root, old);
     const since = day("2026-03-01");
-    expect(await search(f.store, { lists: "inboxes", since })).toMatchObject({ removals: [{ removal: { id: B } }], unread: [] });
+    for (const lists of ["inboxes", "live"] as const) expect(await search(f.store, { lists, since })).toMatchObject({ removals: [{ removal: { id: B } }], unread: [] });
     expect(await search(f.store, { lists: "all", since })).toMatchObject({ removals: [{ removal: { id: B } }], unread: [{ at: "refs/arc/project/inbox" }] });
   });
 
@@ -297,7 +310,7 @@ describe("past removals from the history of refs", () => {
     const theirs = await plantRef(f.root, "refs/arc/user/alice/personal", [{ path: "alice/USER-INBOX.md.alice", content: listContent("personal/inbox", [A]) }]);
     await removeLooseObject(f.root, theirs.tip);
     const { store, sent } = observed(f);
-    for (const input of [{ lists: "all", ids: [A] }, { lists: "inboxes", since: new Date(0) }] as const) {
+    for (const input of [{ lists: "all", ids: [A] }, { lists: "inboxes", since: new Date(0) }, { lists: "live", since: new Date(0) }] as const) {
       expect(await search(store, input)).toMatchObject({ removals: [{ removal: { id: A } }], unread: [] });
     }
     expect(sent.join("\n")).toContain((await makeGitExec(f.root)("git", ["rev-parse", "refs/arc/project/inbox"])).stdout);
