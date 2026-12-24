@@ -1298,10 +1298,10 @@ under 39,000 bytes.
 
     - `[ ]` **7.5.b The amendments**
         - ADR-029: the author check's path and a lane that ends by itself under its third item; the hand-resolved
-          merge's terms, with D1.14's condition on its read; the displacement of its second item's bounded applicability judgment, and of item 5's
-          exclusion of a fix-carry proof, for an Errand and a singleton; why the delivery design held an unproved
-          residual for the Owner's `covered` selection, and that a mandatory read of an unproved difference meets
-          the same concern.
+          merge's terms, with D1.14's condition on its read; the displacement of its second item's bounded
+          applicability judgment, and of item 5's exclusion of a fix-carry proof, for an Errand and a singleton; why the
+          delivery design held an unproved residual for the Owner's `covered` selection, and that a mandatory read of an
+          unproved difference meets the same concern.
         - ADR-034: its 2026-09-10 amendment's per-fix verification scope, displaced for an Errand and a singleton.
 
 ### `[ ]` **7.R The verification text names each check by what the session did — D2.3 (A8)**
