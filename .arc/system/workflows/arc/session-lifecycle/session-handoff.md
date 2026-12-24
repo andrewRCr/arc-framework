@@ -253,8 +253,9 @@ context or task-list completion notes.
 
 _Workflow step pointer: when Next Action resumes a lifecycle workflow, use the literal format
 `<workflow-name> Step <N> — <description>` (for example, "integrate-design-unit Step 1 — push and create PR";
-kebab-case name = filename without `.md`). This is a human resume pointer; typed status determines session phase
-and workflow. Task-list-driven workflows (process-task-loop) skip it; the task list is the pointer._
+kebab-case name = filename without `.md`), or `verify-design-unit — <what is pending>` for that workflow. This is a
+human resume pointer; typed status determines session phase and workflow. Task-list-driven workflows
+(process-task-loop) skip it; the task list is the pointer._
 
 **Session Type** (`sessionType`, optional) — `planning | execution`. Set it only when the next session's discretionary
 planning/execution intent diverges from what the design unit's state implies (e.g., status points at execution, next
@@ -405,10 +406,12 @@ filter pipeline above for the full case.)
 
 ## Task List Completion & Transition
 
-**When every task is closed**, use typed status to name the first pending verification, preparation, or integration
-step in Next Action. For an Active unit ready for its first attestation, use `verify-design-unit Step 3 — attest the
-Candidate`. Use Archive Step 1 only after its prerequisites hold, including Integrating state, completed composition,
-and a confirmed merge.
+**When every implementation task is closed**, use typed status to name the first pending verification, publication, or
+integration step in Next Action. The verification task stays open through the reads and closes at the publication ask,
+so for an Active unit name what is pending in that workflow, such as `verify-design-unit — run the two reads` or
+`verify-design-unit — publication ask`. An Active unit with a private delivery plan that is ready for its first
+attestation takes `verify-design-unit — run arc attest`. Use Archive Step 1 only after its prerequisites hold: Integrating
+state, the closing content it owes, and a confirmed merge.
 
 Archiving clears the session context, both anchors, and `Session Type`, and resets Next Action. WORKING-MEMORY.md
 persists unchanged across the archive boundary — its entries' eviction triggers apply across design units.
@@ -537,7 +540,7 @@ Resolve each candidate branch's exact local head with `git rev-parse --verify "r
 invoke the typed resolver once — never a wait-loop (never block on CI):
 
 ```bash
-arc review change-request resolve --head-ref <branch> --head-sha <head-sha>
+arc review change-request resolve --head-ref <branch> --head-sha <head-sha> --json
 ```
 
 An unavailable local head is **failed / blocked**; never substitute a host-reported or remembered head.

@@ -404,7 +404,7 @@ describe("framework sync (self-hosting drift check)", () => {
       readFile(join(PKG_ARC_DIR, "reference/strategies/arc/strategy-session-operations.md"), "utf8"),
       readFile(join(ARC_DIR, "reference/strategies/arc/strategy-session-operations.md"), "utf8"),
       ]);
-    const triggerRow = /\| assess-evidence-applicability\s+\| integrate \/ deliver \/ errand\s+\|[^\n]+\|/u;
+    const triggerRow = /\| assess-evidence-applicability\s+\| private delivery plan route\s+\|[^\n]+\|/u;
     expect(packagedSessionOps).toMatch(triggerRow);
     expect(projectSessionOps).toMatch(triggerRow);
   });

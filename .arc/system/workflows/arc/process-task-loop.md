@@ -3,6 +3,7 @@ purpose: Execute tasks from ARC task lists — completion protocol, quality gate
 audience: agent
 arc:
   methods:
+    - classify-review-risk
     - issue-triage
     - review-chunking
     - testing-standards
@@ -33,8 +34,9 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
   **stop** for user approval. Apply the approved task disposition in item 5.
 
 - **Review vocabulary:** In this workflow, "review increment" and "deferred review" name task-interlock scope.
-  Any evaluator review run before Candidate preparation is working review: it binds to no Candidate target and
-  cannot discharge standard review. Candidate preparation starts that review.
+  An evaluator review run during task execution is working review and cannot discharge standard review. That review
+  starts at the launch in [`verify-design-unit`][verify-design-unit], or at Candidate preparation for a design unit
+  with a private delivery plan, whose task list carries a `## Delivery Plan`.
 
 - **Co-development awareness:** The developer may be editing files or making commits alongside you.
   Treat parallel changes as expected context, not interruptions. If changes conflict with your
@@ -307,19 +309,21 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      - [ ] Ready to report completion to user
      ```
 
-     - **Third**: **REPORT** completed work to the user with a summary of changes.
+     - **Third**: **REPORT** completed work to the user with a summary of changes. When this approval would leave only
+       the verification task open, a deferred range's or a batch's approval included, show the
+       [review terms](#review-terms) with the report.
      - **Fourth**: ⛔ **MANDATORY STOP** - Wait for user approval before proceeding.
        - **Structured prompt** — end the completion report with `<Prefix> <Target>?`:
            - **Prefix:** `Proceed` (default — `arc.commitInterlock: manual`) or
              `Commit and proceed` (when `arc.commitInterlock ∈ {on-task-approval, on-workflow}`).
            - **Target:** `to the required delivery-member commit` when item 3 awaits an exact commit; otherwise
-             `to Task X.Y` (next task in phase) · `to Phase N+1, Task N+1.1` (current task ends the phase) ·
-             `to prepare-design-unit` (verification complete — execution end). Do not name later work while the member
-             scale closeout remains deferred.
+             `to Task X.Y` (next task in phase) · `to Phase N+1, Task N+1.1` (current task ends the phase) · with a
+             private delivery plan, `to prepare-design-unit` (verification complete — execution end). Do not name later
+             work while the member scale closeout remains deferred.
        - **Response semantics:** Short affirmative ("y", "yes", "ok") as first word advances.
          Under `Commit and proceed`, the affirmative covers both halves; `y; <redirect>` keeps
-         the commit and replaces only the advancement target (handoff, deferred range, and
-         prepare-design-unit are all valid retargets). A redirect that questions just-finished work
+         the commit and replaces only the advancement target (handoff, deferred range, and, with a private delivery
+         plan, prepare-design-unit are all valid retargets). A redirect that questions just-finished work
          (`y; hold the commit`, `y; revisit X first`) breaks the bundle — pause and ask.
        - **Implied permission:** User approval ("looks good", "proceed") implies permission to
          continue to the next task UNLESS explicitly stated otherwise. Address any stated concerns
@@ -403,6 +407,27 @@ each task's matching `--commit <sha>` arguments in a separate close. If you cann
 leave the tasks open and recover it from the previous approval or ask the user to confirm it before retrying the
 close. Full per-mode recovery procedures live in [Session Operations Strategy][session-ops] § Failure-Mode Recovery.
 
+## Review Terms
+
+The last implementation approval of a design unit with no private delivery plan shows how its review will run. The terms
+are project policy as it should apply, subject to what can run when review starts. They add no question. The reads they
+describe, those of approved fixes included, run without another ask, and the terms come back to the user only where
+review would leave them. From `arc config status --json` and the change itself, state:
+
+- **Sources:** `review.standard_sources`, in its order, or that code review is off.
+- **Reads:** the criteria read, which runs by default, and the code read when a source is configured. Both read the
+  finished head before publication. When a hosted source is first in the order or the only one, the code read runs on
+  the pull request instead.
+- **Routing:** apply [`classify-review-risk`][classify-review-risk] to the whole change. It takes `full-final` when it is
+  sensitive or reaches a design-authority or constitutional surface, and `incremental` otherwise. Under either, the lane
+  ends when its last complete code pass found nothing critical or major and its fixes read clean. Short of that,
+  `incremental` can also close on clean local reads of the fixes, while `full-final` needs another complete pass or an
+  accepted stop.
+- **Fixes:** each approved fix gets a fresh read where its change calls for one, from a local source that can run.
+  Without one, that is a complete pass on the pull request or an accepted stop.
+- **Ceiling:** `review.standard_max_passes` complete code passes. Local reads of fixes do not count toward it, and going
+  past it is the user's choice.
+
 ## Verification Phase
 
 Every task list ends with a verification phase — a single task that points to the
@@ -411,9 +436,18 @@ not a standalone instruction.
 
 **→ [verify-design-unit.md](design-unit-lifecycle/verify-design-unit.md)** ← Load and follow for the verification task
 
+That workflow sets the task's stops and its close in place of the completion protocol above. With no private delivery
+plan, the task stays open through the reads and their fixes and closes at the publication ask.
+
 ## Next Step
 
-When all tasks are marked complete and the verification phase has passed, proceed to Candidate preparation:
+With no private delivery plan, the last implementation task leads to the verification task, and its workflow runs through
+the publication ask. Once publication is claimed, continue in
+[`integrate-design-unit.md`](design-unit-lifecycle/integrate-design-unit.md), which also takes over after a task done
+while the design unit is already `Integrating`.
+
+**With a private delivery plan:** When all tasks are marked complete and the verification phase has passed, proceed to
+Candidate preparation:
 
 **→ [prepare-design-unit.md](design-unit-lifecycle/prepare-design-unit.md)** — Private review, convergence, and the
 publication transition. Public integration follows through `integrate-design-unit.md` after `arc publish`.
@@ -464,6 +498,8 @@ updates**. Always update the task list file before reporting completion.
 [verification-companion]: ../../methods/verification-review.md#independent-companion
 [criteria-deltas]: ../../methods/validate-criteria.md#amendment-deltas
 [review-chunking]: ../../methods/review-chunking.md
+[classify-review-risk]: ../../methods/classify-review-risk.md
+[verify-design-unit]: design-unit-lifecycle/verify-design-unit.md
 [arc-commit-skill]: ../../.internal/skills/arc-commit/SKILL.md
 [session-ops]: ../../../reference/strategies/arc/strategy-session-operations.md
 [strat-tlf]: ../../../reference/strategies/arc/strategy-task-list-formatting.md

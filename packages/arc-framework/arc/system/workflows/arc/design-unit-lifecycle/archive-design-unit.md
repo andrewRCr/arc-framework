@@ -11,9 +11,14 @@ invocation contexts: invoked inline from [`integrate-design-unit.md`][integrate-
 under `archive.cadence: with-integration` (default), or standalone post-merge under `manual` cadence per [Work
 Organization Strategy][work-org] § Archival.
 
-**When to use:** Composition is complete (Release Notes Entry + Completion Notes composed and saved into the meta per
-`integrate-design-unit.md` Steps 5–7). Use this workflow for the initial archive or to finish publication and cohort
-closeout for the same design unit's persisted archive.
+**When to use:** The closing content is saved in the meta: the Release Notes Entry when readers or operators see a
+change, and Completion Notes when they are owed. Use this workflow for the initial archive or to finish publication and
+cohort closeout for the same design unit's persisted archive.
+
+**Completion Notes are owed** only when the landing differs from its plan: a success criterion was superseded, deferred
+or met through a deviation, or a fix after publication changed a shipped outcome or added a deferral. Otherwise the
+section stays absent, and the criteria marks and the pull request's description are the record. A design unit with a
+private delivery plan always owes them. [`verify-design-unit.md`][verify-design-unit] says how to compose both sections.
 
 ---
 
@@ -32,25 +37,27 @@ archived unit's slug can select a live unit that formerly held it. Take the UID 
 or from the `subject.uid` that `arc locus --json` reports on the row whose subject is the unit. When neither names it,
 use the slug, and confirm that it selected the right unit by the `PR URL` that `arc view meta --for {name}` shows.
 
-For a first archive, require `state: "integrating"`, saved upstream composition, and, when the design unit has an
+For a first archive, require `state: "integrating"`, the closing content it owes, and, when the design unit has an
 integration PR, its confirmed merge: a `merged` result from `arc integrate merge`, or `merged-at-head` from
-`arc review change-request resolve` whose `candidate.baseRefName` is the project's `branch.base`. A stacked PR can also
-merge into the branch below it: that ships nothing, so halt and report the branch it landed on. For recovery, require
-`state: "shipped"` in `completed` for the same design unit. Halt on a failed query or any other state. Surface the
-observed condition, follow any reported remedy, and rerun `arc status {name} --json` before continuing.
+`arc review change-request resolve` whose `candidate.baseRefName` is the project's `branch.base`, each read with
+`--json`. A stacked PR can also merge into the branch below it: that ships nothing, so halt and report the branch it
+landed on. For recovery, require `state: "shipped"` in `completed` for the same design unit. Halt on a failed query or
+any other state. Surface the observed condition, follow any reported remedy, and rerun `arc status {name} --json` before
+continuing.
 
 ### 2) Run the archive — `arc archive`
 
 For recovery, run the archive retry a refusal named, or `arc archive {name}` when none was named, to settle the
 persisted archive and recover its cohort report.
 
-For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the design
-unit's records there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the
-orientation soft fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when the
-unit is its cohort's final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout
-placement. Before running it, set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose
-subject is the unit, wherever the command runs. When no row holds the unit or its branch is null, do not guess one: pass
-the integration PR's URL to `--pr-url` directly, or omit it as described below.
+For an initial archive, run the `arc archive` command the merge's result named as its continuation, or the command below
+when it named none. It computes the dated, numbered archive placement, moves the design unit's records there, flips
+`**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the orientation soft fields, writes
+the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when the unit is its cohort's final
+member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout placement. Before running the one
+below, set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is the unit,
+wherever the command runs. When no row holds the unit or its branch is null, do not guess one: pass the integration PR's
+URL to `--pr-url` directly, or omit it as described below.
 
 ```bash
 arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
@@ -119,17 +126,18 @@ origin-linked design unit, since no verb reopens archived work. No mechanical en
 
 ## Next step
 
-- **Initial archive under `with-integration`:** Return to [`integrate-design-unit.md`][integrate-design-unit]
-  Step 10 — the landing-link check and delivery closeout.
+- **Initial archive under `with-integration`:** Return to [`integrate-design-unit.md`][integrate-design-unit] Step 11
+  at teardown. With a private delivery plan, return first to its Step 10 — the landing-link check and delivery closeout.
 - **Integration recovery:** Return to the integration resume point that invoked archival.
 - **Post-merge archive under `manual`:** Resume integration Step 11 at teardown.
 
 ## Related workflows
 
-- [`integrate-design-unit.md`][integrate-design-unit] — composition + cadence dispatch; this workflow handles
-  archival mechanics only.
+- [`verify-design-unit.md`][verify-design-unit] — how the closing content is composed.
+- [`integrate-design-unit.md`][integrate-design-unit] — cadence dispatch; this workflow handles archival mechanics only.
 
 ---
 
 [work-org]: ../../../../reference/strategies/arc/strategy-work-organization.md
 [integrate-design-unit]: integrate-design-unit.md
+[verify-design-unit]: verify-design-unit.md

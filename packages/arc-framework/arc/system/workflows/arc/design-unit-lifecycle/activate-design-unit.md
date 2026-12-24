@@ -211,13 +211,16 @@ next task action is saved.
 ## Related workflows
 
 - [`init-design-unit.md`][init-design-unit] — preceding ceremony; starts the design unit in Planning.
-- [`integrate-design-unit.md`][integrate-design-unit] — succeeding ceremony; PR-open through merge.
+- [`verify-design-unit.md`][verify-design-unit] — succeeding ceremony, once the tasks are done; verification through
+  publication.
+- [`integrate-design-unit.md`][integrate-design-unit] — follows publication; PR-open through merge.
 - [`deactivate-design-unit.md`][deactivate] — the inverse; Active → Planning (undo a premature activation).
 
 ---
 
 [init-design-unit]: planning/init-design-unit.md
 [integrate-design-unit]: integrate-design-unit.md
+[verify-design-unit]: verify-design-unit.md
 [deactivate]: deactivate-design-unit.md
 [assess-parallel-fit]: ../../../methods/assess-parallel-fit.md
 [branch-format]: ../../../methods/branch-format.md

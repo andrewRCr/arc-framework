@@ -442,7 +442,7 @@ describe("prepublication workflow boundary", () => {
       expect(readyCheckpoint).toBeGreaterThan(appliedContinuation);
       expect(integrate).toContain("Context: meta-{name}.md (integration)");
       expect(integrate).not.toContain("Context: meta-{name}.md (integration reconcile)");
-      expect(archive).toMatch(softWrappedProse("per `integrate-design-unit.md` Steps 5–7"));
+      expect(archive).toMatch(softWrappedProse("`verify-design-unit.md`][verify-design-unit] says how to compose both sections"));
       const gate = archive.slice(archive.indexOf("### 1)"), archive.indexOf("### 2)"));
       expect(gate).toMatch(softWrappedProse("integration PR, its confirmed merge"));
       expect(archive).toMatch(softWrappedProse("Step 10 — the landing-link check and delivery closeout"));

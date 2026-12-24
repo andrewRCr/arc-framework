@@ -1,18 +1,19 @@
 ---
-purpose: Withdraw an Integrating design unit back to Active task execution or Candidate preparation.
+purpose: Withdraw an Integrating design unit back to Active, at its reads or at a reopened task.
 audience: agent
 ---
 
 # Workflow: Reopen Design Unit
 
 Pull a design unit out of public integration back to private work — the inverse of the publication transition in
-[`prepare-design-unit.md`][prepare]. A `set-phase`-only move (`Integrating → Active`, no location move and no branch
+[`verify-design-unit.md`][verify]. A `set-phase`-only move (`Integrating → Active`, no location move and no branch
 rotation — the working branch keeps the `<type>/` prefix it took at activation) that withdraws the open PR. An
-exact reopened-task input returns to execution; otherwise the ordinary destination is Candidate preparation.
+exact reopened-task input returns to execution; otherwise the design unit resumes at its reads. One with a private
+delivery plan was published from [`prepare-design-unit.md`][prepare] and resumes at Candidate preparation.
 
 **When to use:** A design unit sits in `**State:** Integrating` (PR open, awaiting review), but it needs substantial
 rework before it can merge — a reviewer requested changes large enough to leave public review for, or a problem surfaced
-that needs private convergence. Withdrawing returns it to Candidate-bearing `Active` and pulls the PR out of review.
+that needs private convergence. Withdrawing returns it to `Active` and pulls the PR out of review.
 
 > [!NOTE]
 > **PR already merged?** `reopen` refuses a merged PR (the `pr-unmerged` guard) — backing out merged work is a new
@@ -26,7 +27,7 @@ that needs private convergence. Withdrawing returns it to Candidate-bearing `Act
 - `arc view meta` shows `**State:** Integrating`
 - The design unit's PR is open and **not merged** (a draft PR still qualifies; a merged PR does not)
 - The canonical task list has exactly the intended shape: a found executable cursor for `--task`, or
-  `no-open-task` when reopening directly to Candidate preparation
+  `no-open-task` when reopening without one
 
 ---
 
@@ -71,10 +72,12 @@ with the exact corrective boundary.
 
 The executor then fires the `reopen` edge: flips `**State:** Integrating → Active`, clears the now-stale integration
 `**Next Action:**` pointer, and fires the `withdraw-pr` side-effect — `gh pr close` (default) or
-`gh pr ready --undo` (`--keep-pr`). Without `--task`, `Current Workflow` returns to `prepare-work-unit`. With an
-exact `--task`, the transition sets `Current Workflow` to `process-task-loop`, returning the Active design unit to task
-execution. `{name}` defaults to the current checkout's design unit. Candidate currentness remains mandatory before
-prepublication resumes; reopened task execution carries no review or publication authority from the stale Candidate.
+`gh pr ready --undo` (`--keep-pr`). Without `--task`, `Current Workflow` returns to `verify-work-unit`, or to
+`prepare-work-unit` with a private delivery plan. With an exact `--task`, the transition sets `Current Workflow` to
+`process-task-loop`, returning the Active design unit to task execution. `{name}` defaults to the current checkout's
+design unit. The approval to publish ends with the withdrawal. The recorded reads stand, since each is bound to the head
+it read. With a private delivery plan, Candidate currentness remains mandatory before prepublication resumes; reopened
+task execution carries no review or publication authority from the stale Candidate.
 
 The PR's merge fact is resolved live against `gh` (never fabricated); the guard clears only a positively-unmerged
 PR. A merged PR is refused, and so is an unverifiable merge state — when `gh` or the remote is unavailable the reopen
@@ -89,26 +92,40 @@ continuation command. Use its PR selector with `gh pr view <pr> --json state,isD
 default mode or open and draft with `--keep-pr`. If the intended state cannot be confirmed, stop, report the observed
 condition and retain the continuation command for retry. Proceed only after the withdrawal is settled.
 
-### 3) Resume execution or Candidate preparation
+### 3) Resume execution or the reads
 
-With `--task`, resume [`process-task-loop.md`](../process-task-loop.md) at the exact canonical cursor. When the final
-task closes, session init and recovery project `verify-work-unit` until Candidate attestation. Without `--task`, the
-already-closed design unit is back in Candidate-bearing `**State:** Active`, which projects
-`sessionType: prepublication` and `workflow: prepare-work-unit`; return to [`prepare-design-unit.md`][prepare].
-Candidate currentness and review procedures account for head-changing fixes;
-never route from the cleared narrative `**Next Action:**` field.
+Never route from the cleared narrative `**Next Action:**` field.
+
+**With `--task`**, resume [`process-task-loop.md`](../process-task-loop.md) at the exact canonical cursor. When the final
+task closes, continue in [`verify-design-unit.md`][verify], which session init and recovery then select: verification
+runs over the reworked head, and the reads and the publication ask follow.
+
+**Without `--task`**, resume [`verify-design-unit.md`][verify] at its reads. Do not redo the walk or a read merely because
+the design unit was reopened: `arc review pre-publication {name} --json` compares what the reads covered with what would
+land now, and names the read that is owed or the publication ask. Run it at an unchanged head too, since the base branch
+can have moved. Publication is asked again in either case, a draft kept by `--keep-pr` included, because it puts the
+change back before people.
+
+**With a private delivery plan**, reopening without `--task` leaves the design unit in Candidate-bearing
+`**State:** Active`, which projects `sessionType: prepublication` and `workflow: prepare-work-unit`; return to
+[`prepare-design-unit.md`][prepare]. Candidate currentness and review procedures account for head-changing fixes.
+Reopened tasks return through verification to a new attestation.
 
 ---
 
 ## Next step
 
-Reopened execution, when selected, returns through design-unit verification and establishes a new Candidate root.
-Candidate preparation then resumes. When it settles, `arc publish` schedules public integration again and hands
-back to [`integrate-design-unit.md`][integrate].
+The approved publication returns the design unit to `Integrating`, and [`integrate-design-unit.md`][integrate] continues
+from there with its pull request.
+
+With a private delivery plan, reopened execution, when selected, returns through design-unit verification and establishes
+a new Candidate root. Candidate preparation then resumes. When it settles, `arc publish` schedules public integration
+again and hands back to [`integrate-design-unit.md`][integrate].
 
 ## Related workflows
 
-- [`prepare-design-unit.md`][prepare] — owns the inverse `publish` transition; Active → Integrating.
+- [`verify-design-unit.md`][verify] — owns the inverse `publish` transition; Active → Integrating. With a private
+  delivery plan, [`prepare-design-unit.md`][prepare] owns it.
 - [`integrate-design-unit.md`][integrate] — the public integration phase this workflow withdraws from.
 - [`deactivate-design-unit.md`](deactivate-design-unit.md) — the other phase-axis reversal; Active → Planning (own-file
   precedent).
@@ -119,6 +136,7 @@ back to [`integrate-design-unit.md`][integrate].
 
 [integrate]: integrate-design-unit.md
 [prepare]: prepare-design-unit.md
+[verify]: verify-design-unit.md
 [deliver-stack]: ../supplemental/deliver-stack.md
 [amend-design]: ../supplemental/amend-design.md
 [amend-design-gate]: ../supplemental/amend-design.md#entry-gate

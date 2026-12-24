@@ -90,7 +90,7 @@
     },
     "reference/strategies/arc/strategy-session-operations.md": {
       "classification": "Framework",
-      "pristine_hash": "f14916ecdabcff89f5a5ea9b912b1c1d39d7e2fdf847e28f82375f90b2a36d0f"
+      "pristine_hash": "aacf6144fc6f608cba9d771383f03aa1e573d2aa450a66fcdf258bd8fa1b4e0e"
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
@@ -98,7 +98,7 @@
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
-      "pristine_hash": "d0d5747eb498e7721abea55c8a67abaff90f78644e0cd0339e1d930d056a2fa4"
+      "pristine_hash": "1c5563bfaeecc10ed94e79a83117ae9925bae4b0cde2b3d3c6623d3a847d6acb"
     },
     "reference/strategies/arc/strategy-team-coordination.md": {
       "classification": "Framework",
@@ -106,7 +106,7 @@
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
-      "pristine_hash": "1e8f437a9112f1ca3bd7cb6981e393095e2502e327499ab28ef95212a64a2e64"
+      "pristine_hash": "e74212cbe8154e527d118730fac6989b7e37854b16fd21d6739f200665cc14c5"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -498,15 +498,15 @@
     },
     "system/workflows/arc/design-unit-lifecycle/activate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "363190606fcd8b277358128df2fc5bc1df123dee485b7bd982572c555e7d44ff"
+      "pristine_hash": "63acc42b99dc92c43671ff619311ab6dfdca2ca90224c6d5df5e022cacaee78f"
     },
     "system/workflows/arc/design-unit-lifecycle/archive-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "59e6584ee05f57748ddb286e7f8c6db4ccd98de185f36740db2e218cfbf38449"
+      "pristine_hash": "9b237ddae674269d07cc49f479aede27f60b52567313ffe6a9e73198a27250d0"
     },
     "system/workflows/arc/design-unit-lifecycle/deactivate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "0db1f591f7b7185dcb28f2a70696dc6a155dede801ef44f1f4c6659d464585ca"
+      "pristine_hash": "429e8f7a84fda81e8fe7271d758eee5482630a0926676acdb3c540098a804479"
     },
     "system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md": {
       "classification": "Framework",
@@ -538,7 +538,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/reopen-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "7a10a849c65dba7426ece8b65f1d426d21c687613f57bb64c880e92e9d5745f6"
+      "pristine_hash": "4c0e58b3fc34512352d4d5a277014aba266ed4fea3bcc0d5f30bf4f5ceb8a14f"
     },
     "system/workflows/arc/design-unit-lifecycle/resume-design-unit.md": {
       "classification": "Framework",
@@ -566,15 +566,15 @@
     },
     "system/workflows/arc/process-task-loop.md": {
       "classification": "Framework",
-      "pristine_hash": "e87418cf6f2a2e3b3339124fb1904b1eea224a6378b235d66deb189e9ba9de55"
+      "pristine_hash": "4f6ff6631aa36699fd8ff05b652524b3d43225a9febf1fbc794813c76bdfc27e"
     },
     "system/workflows/arc/session-lifecycle/session-handoff.md": {
       "classification": "Framework",
-      "pristine_hash": "87ada02b709930d6272a06d4aad79ef9ccfa4873457afb2b6147ec5c46b43b9d"
+      "pristine_hash": "ca9baa8231ae2ad16fbdcd6eb8af2cc377841ff8ab4f8c9c4c4c7eededd51288"
     },
     "system/workflows/arc/session-lifecycle/session-init.md": {
       "classification": "Framework",
-      "pristine_hash": "ed4654b4ce4729930ee61817aa54ecfa8bdff9d01d3fbc34dfe352250f8f654a"
+      "pristine_hash": "dca18bb7c7145e8f72c8ecc92a539e7144ea0d8d749a9ed9754fdb0e7d540a03"
     },
     "system/workflows/arc/session-lifecycle/session-loop.md": {
       "classification": "Framework",
@@ -594,7 +594,7 @@
     },
     "system/workflows/arc/supplemental/clean-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "404ac226ac96a2391c2ad8643447d440d1a1f222d54a169eb4f00bf9bd52f1de"
+      "pristine_hash": "71bf3712d7c5fdaff0f8756092dff75452c8cc3ff16d57556e8c1ef9010e19ae"
     },
     "system/workflows/arc/supplemental/deliver-stack.md": {
       "classification": "Framework",

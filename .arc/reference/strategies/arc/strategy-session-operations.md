@@ -66,19 +66,32 @@ a given session. Loaded on-demand when the agent enters the relevant workflow ph
 
 - arc-methods defaults and overrides (decision trees, format specs, classification rubrics)
 - Strategy documents (domain-specific patterns and guidance)
-- Workflow documents (prepare-commits, prepare-design-unit, integrate-design-unit)
+- Workflow documents (prepare-commits, verify-design-unit, integrate-design-unit)
 
 ### State-Conditional Promotion
 
 Some T3 content becomes near-certain to be needed based on session state available at init time.
 Content meeting these criteria promotes from T3 to the session-init load set:
 
-| Content               | State Signal                                      | Promotes When                           |
-| --------------------- | ------------------------------------------------- | --------------------------------------- |
-| process-task-loop     | `sessionType: execution` with a found task cursor | Executable task work is active          |
-| verify-design-unit    | `sessionType: execution` with `no-open-task`      | Candidate attestation remains           |
-| prepare-design-unit   | Resolved `sessionType: prepublication`            | Private Candidate preparation is active |
-| integrate-design-unit | Resolved `sessionType: integration`               | Public integration is active            |
+| Content               | State Signal                                                       | Promotes When                                          |
+| --------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| process-task-loop     | `sessionType: execution` or `integration`, with a found cursor     | Executable task work is active                         |
+| verify-design-unit    | `execution` with `no-open-task`, or a singleton's `prepublication` | Verification, its reads or the publication ask remains |
+| prepare-design-unit   | `prepublication` with a private delivery plan                      | Private Candidate preparation is active                |
+| integrate-design-unit | `integration` with `no-open-task`                                  | Public integration is active                           |
+
+A **singleton** is a design unit with no private delivery plan. Its first workflow, `verify-design-unit`, runs from
+verification until publication is claimed, and `integrate-design-unit` runs from there to teardown. The step comes from
+`integrationBoundary.locus` in `arc status {name} --json`:
+
+| Locus                 | Resumes at                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| none yet              | Verification, reached from its open task in the task loop                          |
+| `review-pending`      | The reads in `verify-design-unit`                                                  |
+| `publication-ready`   | The publication ask in `verify-design-unit`                                        |
+| `publication-claimed` | `integrate-design-unit`: the push and pull request, then its first unfinished step |
+
+An implementation task opened while a singleton is still `Active` returns the session to the task loop until it closes.
 
 Planning and prepublication may retain a task-list pointer without loading execution context. The resolved session
 type and canonical task cursor select the lifecycle workflow. Task detail loads for a resolved open-task cursor
@@ -344,10 +357,10 @@ agent-side compliance rule ([DEV-RULES.ARC][dev-rules-arc] § Method loading) an
 | commit-footer                 | prepare-commits                                                    | User-triggered commit events                                  |
 | code-review-author            | code-review                                                        | Aggregate author check before verification or pre-publication |
 | code-review-standard          | code-review                                                        | Local or hosted exact-change-set standard                     |
-| implementation-audit          | prepare / integrate                                                | Prepublication and hosted review rubric                       |
-| review-triage                 | prepare / integrate                                                | Prepublication and integration findings                       |
-| assess-evidence-applicability | integrate / deliver / errand                                       | Conditional — bounded review / verification residual          |
-| classify-review-risk          | prepare / errand                                                   | Every review routing-fact composition                         |
+| implementation-audit          | verify / prepare / integrate                                       | Prepublication and hosted review rubric                       |
+| review-triage                 | verify / prepare / integrate                                       | Prepublication and integration findings                       |
+| assess-evidence-applicability | private delivery plan route                                        | Conditional — a stack member's moved target                   |
+| classify-review-risk          | process-task-loop / verify / prepare / errand                      | Every review routing-fact composition                         |
 | discover-next-work            | session-init                                                       | Conditional — Orient discovery                                |
 | assess-parallel-fit           | in-flight-scope-check / activate / run-errand / discover-next-work | Conditional — candidate overlap and multi-candidate selection |
 | assess-start-readiness        | session-init                                                       | Conditional — resolved Start readiness and launch             |
@@ -539,12 +552,19 @@ commit, multiple atomic commits, or iteration before committing.
 
 A review-fix round has one structured gate: the complete-set approval of its finding dispositions. Under
 `arc.commitInterlock ∈ {on-task-approval, on-workflow}` that approval releases the commit-interlock for the approved
-fixes, and under `arc.pushInterlock: on-workflow` it also releases their push and the approved hosted settlement. A
-`manual` setting keeps its own stop. The approval prompt names what it releases and never the next pass — for example
-`Approve: 3 fixes → focused verification → commit → push → settle 2 threads?` — and the round reports its result as
-information rather than as a new gate. The round returns to the approver when the performed fix exceeds the approved
-scope, a verification or gate failure is not a deterministic same-concern correction, host state is ambiguous, or a new
-finding arrives. Merge stays behind the integration-interlock.
+fixes. A `manual` setting keeps its own stop. The rest of the release depends on the vehicle:
+
+- **A design unit with no private delivery plan, or an Errand.** Before publication, the approval does not release a
+  push: the approved fix is committed and read, and its push waits for its release at publication. Once the pull request
+  is open, `arc.pushInterlock: on-workflow` releases the fix's push and the approved hosted settlement with the
+  approval. The prompt also names what follows the fixes, since the same ask carries it: the read each one gets, the
+  next look, and any choice at the ceiling.
+- **A stack member.** Under `arc.pushInterlock: on-workflow` the approval also releases the push and the approved hosted
+  settlement. The approval prompt names what it releases and never the next pass — for example
+  `Approve: 3 fixes → focused verification → commit → push → settle 2 threads?`.
+
+The round reports its result as information rather than as a new gate, and returns to the approver on the conditions in
+[DEV-RULES.ARC][dev-rules-arc] § Review-Increment Invariant. Merge stays behind the integration-interlock.
 
 ### Push-Timing Reasoning
 

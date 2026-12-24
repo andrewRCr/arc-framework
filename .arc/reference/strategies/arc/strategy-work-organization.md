@@ -471,9 +471,9 @@ occupancy. The item's branch link, when it has one, identifies its work branch.
 the unit's files according to the record's placement, the checkout's occupancy, and its view settings. The branch
 carries code and any applicable spec export for review.
 
-**Archive eligibility.** The integration workflow checks task completion and composes the closeout. Archival takes a
-design unit in `Integrating` and records it as `Shipped`, with timing set by [§ Archival](#archival). Branch cleanup
-follows delivery closeout and archive completion.
+**Archive eligibility.** The closing content is composed before publication, and the integration workflow checks it with
+task completion. Archival takes a design unit in `Integrating` and records it as `Shipped`, with timing set by
+[§ Archival](#archival). Branch cleanup follows delivery closeout and archive completion.
 
 ---
 
@@ -484,12 +484,14 @@ The four phase values below trace the design unit's progress.
 
 ### State Enum
 
-| Value         | Set By                                              | Meaning                                                                   |
-| ------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| `Planning`    | [init-design-unit][init-design-unit]                | Spec and task list being authored; task execution not yet begun           |
-| `Active`      | [activate-design-unit][activate-design-unit] Step 3 | Implementation or private preparation underway; publication has not begun |
-| `Integrating` | [prepare-design-unit][prepare-design-unit] Step 3   | Publication/public integration underway until the archive transition      |
-| `Shipped`     | [archive-design-unit][archive-design-unit]          | Merged and archived in final form                                         |
+| Value         | Set By                                                                 | Meaning                                                                    |
+| ------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `Planning`    | [init-design-unit][init-design-unit]                                   | Spec and task list being authored; task execution not yet begun            |
+| `Active`      | [activate-design-unit][activate-design-unit] Step 3                    | Implementation, verification or review underway; publication has not begun |
+| `Integrating` | [verify-design-unit][verify-design-unit], when publication is approved | Publication/public integration underway until the archive transition       |
+| `Shipped`     | [archive-design-unit][archive-design-unit]                             | Merged and archived in final form                                          |
+
+A design unit with a private delivery plan is published from [prepare-design-unit][prepare-design-unit] instead.
 
 Under either `archive.cadence`, the design unit stays `Integrating` through merge and becomes `Shipped` when archive runs
 afterward: inside integration under the default `with-integration`, or on its own invocation under `manual`. A
@@ -1080,8 +1082,8 @@ The default nested layout gives the claimed item the `current/` directory. See
 [§ Per-Worktree Isolation](#per-worktree-isolation) for cohort copies, sibling views, and flat layout.
 A full-protection Errand projects `errand-<slug>.md` as its description. A started design unit can project its draft
 alongside the rest of its planning state. Artifact applicability follows [§ Spec-Flow Invariants](#spec-flow-invariants).
-Integration records completion content in the meta, including Release Notes Entry, Completion Notes, PR URL, and
-Completed date.
+The meta also holds the completion content: the Release Notes Entry, the Completion Notes when the landing differs from
+its plan (always with a private delivery plan), the PR URL, and the Completed date.
 
 ### Alignment
 
@@ -1114,6 +1116,7 @@ guidance.
 [promote-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/promote-design-unit.md
 [classify-design-unit]: ../../../system/methods/classify-design-unit.md
 [activate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md
+[verify-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [prepare-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md
 [integrate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [archive-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/archive-design-unit.md

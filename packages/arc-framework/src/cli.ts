@@ -629,7 +629,7 @@ program
     "Withdraw an Integrating design unit back to Active (defaults to the current design unit); closes its open PR",
   )
   .option("--keep-pr", "Convert the PR to a draft instead of closing it")
-  .option("--task <task>", "Return to an exact reopened task instead of Candidate preparation")
+  .option("--task <task>", "Return to an exact reopened task instead of the reads or Candidate preparation")
   .action(withInteractionContext(
     {},
     async (context, slug: string | undefined, opts: ReopenOptions) => {
