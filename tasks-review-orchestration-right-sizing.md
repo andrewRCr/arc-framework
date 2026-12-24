@@ -1052,20 +1052,18 @@ continuation, session start follows the split, and the asks read what they show 
         - Task 6.6.b's cells then pass as printed with no step entered by hand that a result should name.
 
     - `[ ]` **6.6.b The vehicle matrix**
-        - Build `test-first` (one behavior at a time):
-            - a singleton and a full Errand, each with a local source, hosted sources only, a local source that cannot
-              run beside a hosted one, code review off, and no reader able to run
-            - each applicable history covers a fix's read by the read-source rule, a criteria fix's read with code
-              review off, and an outstanding additional pass; the criteria cases on an Errand are asserted absent
-            - a criteria fix approved with code review on, then code review turned off, still gets its criteria read,
-              and a layered design's criteria read records both parts, each through the assembled landing
-            - a clean singleton with a tracked spec copy under `manual` interlocks counts release stops apart from
-              review asks, its verification having changed no tracked file
-            - a hosted-only singleton on which neither read finds anything, its verification having changed no
-              tracked file, asks twice, publication and merge
-            - a partial Errand pushes and closes with no review step and never reaches review dispatch
-            - each scenario asserts the count and the kind of the asks, and runs through scripted CLI entry points,
-              independent of Phase 7's text
+        - A singleton and a full Errand each land under a local source, hosted sources only, a local source that cannot
+          run beside a hosted one, code review off, and no reader able to run (`landing-grid-singleton.e2e.test.ts`,
+          `landing-grid-errand.e2e.test.ts`). Each runs the histories that apply to it: a fix's read by the read-source
+          rule, a criteria fix's read with code review off, and an additional pass held through a fix and a new session.
+          An Errand's cells assert that no criteria read exists.
+        - The named cases have their own files (`landing-criteria-scenarios.e2e.test.ts`,
+          `landing-named-scenarios.e2e.test.ts`): code review turned off after a criteria fix was approved, a layered
+          design's two parts, a tracked spec copy under both commit interlocks, a hosted-only singleton with two clean
+          reads, and a partial Errand that never reaches review dispatch.
+        - Every scenario asserts the count and kind of its asks and its release stops, runs each printed step in a fresh
+          process, and was run once against a history that should fail it. The six paths found first were fixed here;
+          Task 6.6.R carries the rest.
 
     - `[ ]` **6.6.c Suite time limits**
         - Re-derive the time limits of each review or candidate suite this unit rewrote or added with
