@@ -342,7 +342,7 @@
     },
     "system/methods/assess-draft-readiness.md": {
       "classification": "Configurable",
-      "pristine_hash": "8ba0d6040d765f4f10a84c77ca7957e224ace844534fc3e51a9288f236c7acfe"
+      "pristine_hash": "553b8a11d7cb097482810499c2abe3fff4ced7dd77f68a6c0a6a7a4f6f852bdd"
     },
     "system/methods/assess-evidence-applicability.md": {
       "classification": "Configurable",
@@ -410,7 +410,7 @@
     },
     "system/methods/planning-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "1d315cde7df5879f8ff28bb84c7b6f6701a2500c78c48c091c9072b07556a959"
+      "pristine_hash": "9cfb509857aed5be585102b2ecdb029ac16e6ba9acccb543370bf862b982a487"
     },
     "system/methods/pull-request-format.md": {
       "classification": "Configurable",
@@ -454,7 +454,7 @@
     },
     "system/methods/source-grounding.md": {
       "classification": "Configurable",
-      "pristine_hash": "528935f431ce2654ae7b2f611e9ceb2973179b960c8db94b35e2094d83cff973"
+      "pristine_hash": "17ed17f1b53b1d10403417684feb79ff95646aa5f7ee33590178aa557cc0733e"
     },
     "system/methods/spec-review.md": {
       "classification": "Configurable",
@@ -550,7 +550,7 @@
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
-      "pristine_hash": "3eb1b6bed6040d59204a8837c29aadfdb9f665c0b5a54c41ac8a5ffa564cf483"
+      "pristine_hash": "85fce64265cdf6a1b39f2accf20e17b99f02315b87eb67f636d0062c27c7faa5"
     },
     "system/workflows/arc/generate-tasks.md": {
       "classification": "Framework",

@@ -110,8 +110,8 @@ On a draft-producing path, run `arc view meta --for {name} --path` for the selec
 Keep a detail only if a decision in the draft would change were the detail different; when unsure, keep it. A decision
 is a choice someone would approve or could object to: what the work does or promises, who may do what, what is in scope,
 which approach it takes, what cost or limit it accepts, how success is judged, or which unit owns something. How the
-code carries a choice out is the spec's, and a detail worth keeping for its author goes under a last `## For the spec`
-heading, one line each.
+code carries a choice out is the spec's, and a detail worth keeping for its author goes under a `## For the spec`
+heading after the design's own sections, one line each.
 
 State each rule once and point to it from elsewhere. Answer a review finding the same way: change the decision, or
 correct the fact it rests on, and add nothing about how the code will do it.

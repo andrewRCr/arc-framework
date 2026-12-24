@@ -113,7 +113,8 @@ false claim.
 - `major` — a false or unsupported behavior or external-fact claim, or a propagation gap: a governed site the rule
   never reached, or an incomplete list stated complete. Either would mislead the next stage or implementation.
 - `minor` — a claim true in substance but mis-stated, such as a wrong symbol name or stale locus; an unnamed actor whose
-  claim holds; or, in a draft or spec, a false claim about today's code that no decision or requirement rests on.
+  claim holds; or, in a draft or spec, a false or unsupported claim about today's code that no decision or requirement
+  rests on, which would otherwise be `major`.
 
 ### Runner
 

@@ -70,7 +70,7 @@ This is advisory evidence. It creates no lane-progress record, Candidate, or app
 At the stage gate, select by `artifact`; checks inside the caller's authoring loop remain there.
 
 - **Draft:** run [assess-draft-readiness][draft-readiness]. On a draft-producing path, run
-  [source-grounding][source-grounding] over the finished draft above `## For the spec`, and its upstream chain, at
+  [source-grounding][source-grounding] over the finished draft outside `## For the spec`, and its upstream chain, at
   artifact scope. Fold local corrections through the caller's iteration; surface any decision at its existing capture
   gate. A determinacy confirmation has no draft to ground.
 - **Spec:** rerun [assess-design-proportionality][proportionality] over the saved spec. Continue only on
@@ -126,9 +126,11 @@ primary's conclusions or private loop controls.
 
 ### Findings and pass record
 
-After each returned look, apply [adversarial-review's complete-disposition and continuation protocol][exit-gate].
-Beside every disposition set carrying a fix, offer its [fix check][fold-verification] after author grounding, before
-a successor pass or the final reread. Decide each round on the fixes alone under review-model.
+After each returned look, apply [adversarial-review's complete-disposition and continuation protocol][exit-gate]. Beside
+every disposition set carrying a fix, offer its [fix check][fold-verification] after author grounding, before a
+successor pass or the final reread. Decide each round on the fixes alone under review-model. For a draft, author
+grounding and the fix check leave what sits under `## For the spec` ungraded, except to check that moving a detail there
+took no decision with it; say so in the fix check's rubric.
 
 Before proposing a valid finding's disposition, name its trigger, what must happen in real use for the case to occur,
 and its class: seen (it happened, or stored data holds the shape), normal use, unusual (one hand edit, odd
@@ -140,9 +142,10 @@ finding's `trigger` when `arc review report -` [renders the set][exit-gate].
 For a draft, first ask whether a decision in it would change were the finding's detail different, by [what a draft
 holds][draft-holds]. A finding that a decision is missing, contradicts another, or can't work as stated stays in the
 draft. When no decision would change, write the strongest case, in one sentence, that one would. If a careful reader
-could accept that case, the finding stays. Otherwise recommend leaving it to the spec: a `reject` whose action starts
-`Leave to the spec:` and names the detail, the decision that stands without it, and that case. Move a detail worth
-keeping under `## For the spec`, and correct or cut a false one. For a finding that stays, go on to the next question.
+could accept that case, the finding stays. Otherwise recommend leaving it to the spec, naming the detail, the decision
+that stands without it, and that case: a `reject` whose action starts `Leave to the spec:`. When the draft's own text
+should change, use instead a `fix`, graded `minor`, that only corrects the detail, cuts it, or moves it under
+`## For the spec`. For a finding that stays, go on to the next question.
 
 For a seen or normal-use trigger, ask whether the plan must settle it: it is hard to undo once built, two competent
 builders would build materially different things, the approach fails if it is wrong, or the build would miss it.
