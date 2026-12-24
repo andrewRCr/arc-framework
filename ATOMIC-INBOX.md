@@ -4215,3 +4215,38 @@
 
 - _Captured during:_ a read-through of how work ends on two machines. Read in the code on 2026-12-23, not reproduced:
   reproduce it before fixing.
+
+### `[ ]` **Remove unused code and correct comments and records that no longer match**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `b798f36b`
+
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
+- _Waits on:_ `review-orchestration-right-sizing` and `shared-inbox-model`, which change several of these files
+
+- _Errands:_ the `handleErrandPromote` docstring; module docstrings in `handlers/errand.ts`, `lib/errand/index.ts` and
+  `record.ts`; the `arc errand abandon` help; ADR-012's amendment naming `appendImportPersonal`; `renderArgument` in
+  `lib/errand/terminal-authority.ts`, which never closes its quote.
+
+- _Checkouts:_ "Dormant" in `derived-reader.ts`, `derived-roster.ts`, `derived-lifecycle-evidence.ts` and
+  `occupancy-marker.ts`; the module docs of `worktree-marker.ts` and `verbs/teardown.ts`;
+  `createSpawnedLocusWorktree`, which has no caller.
+
+- _Store:_ `handleDormantStoreCommand`; `FAMILY_REGISTRY`'s `sync`; the root `.machine-id` in `MACHINE_LOCAL_PATHS`;
+  the `outcomes` namespace; `readStoreCompletedBranches`; the store README's "every operation returns ok or a
+  refusal"; `kinds/README.md` without `review/evidence-root-selection`; the `store-raw-state` lint list without the
+  cohort, lineage, task-list and cut-map parsers; the projection README's "save mode includes completed files".
+
+- _ADR-035_ says some records are shared that the code keeps on one machine: the delivery plan, state and authoring
+  map, and review's in-flight records. Someone who changes machines loses them, and no workflow mentions `arc delivery
+  transfer`, which carries the plan. It also still names `importQueue`.
+
+- _Install and review:_ docstrings in `occupied.ts`, `merge.ts`, `lib/config/index.ts`, `template/files.ts` and
+  `handlers/init.ts`; the comment on Errand progress in `runtime/fix-consequence.ts`; `createLineageReviewComposer`'s
+  docstring; `gating`, which nothing acts on.
+
+- _Approach:_ recheck each name first, then sweep by area.
+
+- _Captured during:_ a read-through of the code's structure. Read in the code on 2026-12-23, not reproduced: reproduce
+  it before fixing.
