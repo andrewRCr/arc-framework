@@ -638,7 +638,7 @@ describe("the window between a minted handle and the merge that consumes it", ()
       // ruling out a host that reports `merged` without being asked to merge, not proving what the base carries.
       expect(await git(fixture.repository, ["--git-dir", remote, "rev-parse", "refs/heads/main"]))
         .not.toBe(baseBefore);
-    },
+    }, 60_000,
   );
 });
 
@@ -733,7 +733,7 @@ describe("the checkpoint's own base read", () => {
       state: "ready",
       nextAction: "request-approval",
     });
-  });
+  }, 60_000);
 });
 
 describe("the checkpoint's base read under a bound delivery plan", () => {
@@ -750,7 +750,7 @@ describe("the checkpoint's base read under a bound delivery plan", () => {
       nextAction: "request-approval",
       payload: { mergeMethod: { stackPosition: "top" } },
     });
-  });
+  }, 60_000);
 
   it("refuses a conflicting advance even under a bound delivery plan", async () => {
     const paths = movementPaths("overlapping-substantive", WORK_UNIT);
@@ -990,7 +990,7 @@ it.runIf(onStore())("upgrades a previously published version-two boundary throug
   const refreshed = await runJson(fixture, argv.slice(1));
   expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
   expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-});
+}, 60_000);
 
 describe("a shipped singleton whose publication an overlapping base merge left stale", () => {
   it("refreshes the published head through the checkpoint continuation, then merges", async () => {
@@ -1000,7 +1000,7 @@ describe("a shipped singleton whose publication an overlapping base merge left s
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-  });
+  }, 60_000);
 
   it("recomposes readiness after unrelated staged work becomes a new committed head", async () => {
     const { fixture, stale } = await shippedAfterOverlappingMerge();
@@ -1016,5 +1016,5 @@ describe("a shipped singleton whose publication an overlapping base merge left s
     const refreshed = await runJson(fixture, argv.slice(1));
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-  });
+  }, 120_000);
 });

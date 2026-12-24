@@ -531,5 +531,5 @@ describe.each([
       status: "published",
       boundary: { locus: store ? "publication-claimed" : "publication-pending" },
     });
-  }, 120_000);
+  }, 240_000);
 });

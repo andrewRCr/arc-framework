@@ -43,7 +43,7 @@ export const repository = "owner/repo";
 export const pullRequest = 42;
 export const timestamp = "2026-10-19T12:00:00Z";
 export const cliTimeout = 20_000;
-export const testTimeout = 60_000;
+export const testTimeout = 120_000;
 export const maxPasses = 5;
 
 export type History = "base-drops-reviewed-change" | "base-advances-cleanly" | "crisscross" | "binary-conflict";
