@@ -513,8 +513,9 @@ grant.
 - **A provisional decision leads the next ask,** and is owed until the person confirms or reverses it. No merge goes
   ahead before then (D2.4).
 - **A reversal is direction, like any answer, and nothing is owed after it.** The session carries it out and logs what
-  it did, and the next ask leads with that. A merge still takes the person's approval of an exact head, or one given
-  ahead that no stop has ended (D3.11).
+  it did, and the next ask leads with that.
+- **A reversal gives no merge and no promotion with it.** It ends a merge given ahead, and an answer that holds one
+  takes neither. The correction is made first, and then that ask comes back (D3.10 to D3.12).
 - **An answer names what it answers,** and `arc autonomy answer` refuses a question that already has one. Where two
   still arrive together both stand, so an end among them ends the grant and a reversal among them is carried out.
 - **Both hold whatever has become of the grant:** suspended, ended or replaced. An Errand with a log and no grant leads
@@ -555,6 +556,7 @@ asks a person to take it on trust.
 - **`answer` admits only the answers its stop offered,** which the stop's own result lists as commands. A break-out
   offers going on under the same grant or ending it, and the continuation says which applies. A held act offers its
   approval, a riding decision its confirmation or reversal, and a suspension its resume. Any of them may end the grant.
+  With a reversal it takes no merge and no promotion (D2.5).
 
 #### D2.7 — What a boundary returns
 
@@ -812,10 +814,10 @@ about them.
 **The interim.** Until the commit command is always on, the release wrappers are opt-in, and a workflow's commit reaches
 one only with the opt-in and a releasing commit setting (`resolveReleaseRouting`). The wrapper refuses under `manual`
 whatever set it (`checkInterlock`). So until then a grant releases a commit only where a person chose both
-`arc.releaseOptedIn` and a commit setting that releases task commits, and a push only where they also chose
-`arc.pushInterlock: on-workflow`. At settings nobody chose, a granted Errand still stops at its first commit. The
-confirmation says so before the person answers. Each later commit stops as well, and the rest of the run goes on under
-the same grant to its merge ask.
+`arc.releaseOptedIn` and a commit setting that releases task commits. It releases a push only where they chose the
+opt-in and `arc.pushInterlock: on-workflow`, whatever the commit setting is. At settings nobody chose, a granted Errand
+still stops at its first commit. The confirmation says so before the person answers. Each later commit stops as well,
+and the rest of the run goes on under the same grant to its merge ask.
 
 Whichever of the two changes lands second applies the rule in place of the interim. The boundary and the commit command
 take the rule from one place, so the switch is one edit.
@@ -921,8 +923,8 @@ stop before publication was set aside, since some changes, such as planning text
 
 **Each question is answered and recorded on its own:** that no review is needed, then each riding decision, then the
 merge at its exact head. One reply may carry them all, and the merge command refuses until each has its answer (D2.5). A
-reversal is direction and approves its fix at the current head: the fix, a new head, a read of the fix, and the merge
-ask again, which leads with what was done.
+reply that reverses a decision gives no merge. It approves the correction at the current head: the correction, a new
+head, a read of it, and the merge ask again, which leads with what was done.
 
 #### D3.11 — A merge given ahead by a queue's approval
 
@@ -933,15 +935,16 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 **The merge command checks the shipped conditions at the exact head,** and three more:
 
 - nothing is owed (D2.5), so no provisional decision still waits for an answer;
-- the log holds no stop that was not in it when the merge was given;
+- the log holds no stop and no reversal that was not in it when the merge was given;
 - the paths and the size limit the project sets are the ones the confirmation showed. A later change to either, looser
   or stricter, brings the merge ask.
 
 An accepted stop is not a settled review, so a head that has only that brings the merge ask.
 
 **A stop ends the merge given ahead,** and says so. The person may repeat it in the same answer, for after what they
-just decided, a reversal included. Leaving the Errand is no stop (`arc errand leave`): the log goes with it (D2.3), so
-the merge still stands when the Errand resumes. Any failed condition brings the merge ask, with the condition named.
+just decided, unless that answer reverses a decision (D2.5). Leaving the Errand is no stop (`arc errand leave`): the log
+goes with it (D2.3), so the merge still stands when the Errand resumes. Any failed condition brings the merge ask, with
+the condition named.
 
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
 and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate needs
@@ -960,9 +963,10 @@ and what an earlier grant left owed holds it like any merge (D2.4). Both leave t
 - **Abandoned.** The grant ends. The entry goes back to the inbox with no grant.
 - **Promoted to a design unit.** Promotion already stops for the person's approval, which answers the stop that led to
   it. That ask carries whatever else is owed and what was done about each reversal, and `arc errand promote` refuses
-  until what is owed has its answer, since nothing in a design unit reads this log for them. Promotion keeps the work
-  item's UID and ends its claim, so its batch also ends the grant and closes the log. The design unit starts at today's
-  stops, and the log stays with it as history.
+  until what is owed has its answer, since nothing in a design unit reads this log for them. A reply that reverses a
+  decision gives no promotion: the run goes on to make the correction, and the ask then comes back. Promotion keeps the
+  work item's UID and ends its claim, so its batch also ends the grant and closes the log. The design unit starts at
+  today's stops, and the log stays with it as history.
 - **Ended by the person.** `arc autonomy set task` leaves an open Errand at today's stops, with what is owed still owed.
 
 ### Text, records and delivery
@@ -1176,6 +1180,7 @@ Every refusal names what was found, whether the run can go on, and the command t
 | an act or a log entry in a clone the grant does not name                                   | leaving the Errand there and resuming it here, or moving it on the person's word |
 | an act while a stop is unanswered                                                          | that stop, with the answers it offers                                            |
 | a merge or a promotion while a provisional decision is owed                                | that decision, to confirm or reverse                                             |
+| a merge or a promotion in an answer that reverses a decision                               | the correction, and then that ask again                                          |
 | a grant this build cannot read                                                             | updating the CLI                                                                 |
 | an answer a stop did not offer                                                             | the answers it offers                                                            |
 
@@ -1199,7 +1204,8 @@ pays for finding none. Session start and status on any other checkout do nothing
 - **What is owed:** an unanswered stop and a provisional decision, each read by another session, and again after the
   grant is suspended, ended and replaced, against each boundary, each acting command and today's merge ask; a merge and
   a promotion refused until a provisional decision has its answer; the ask after a reversal, with the choice committed
-  and with it dropped before a commit; and a second answer to one question.
+  and with it dropped before a commit; a reversal given in one answer with a merge ahead, and with a promotion, where
+  the session stops before the correction and neither goes ahead; and a second answer to one question.
 - **Confirmation:** each term changed between the text and the answer, and an ID given for another claim or entry.
 - **Acts:** an ended, a suspended, a replaced and a conflicted grant, against each acting command, then the same command
   after the condition is repaired; a command told of no grant while one stands; and the first review of a run, after a
@@ -1219,7 +1225,8 @@ pays for finding none. Session start and status on any other checkout do nothing
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
   ended after a released commit, with a local review still to come before publication and with a hosted one still to
-  come after it, each of which takes the change gate at that act and then goes on.
+  come after it, each of which takes the change gate at that act and then goes on, and one ended after a look's answer
+  approved a fix, whose read then runs with no further ask.
 - **Cost:** the measurement of D2.10, kept as a test, and a check that a run leaves the count rows as they are.
 - **Text:** a check that the retired term is in no shipped file.
 
@@ -1272,7 +1279,8 @@ term.
 10. Each acting command refuses while a stop is unanswered, apart from a commit call that carries that stop's own
     answer. It also refuses when given the generation of a grant that is missing, ended, suspended or replaced, and when
     told of no grant while one stands. It succeeds after the condition is repaired. An Errand whose grant ended after a
-    released commit spends no review and publishes nothing until the person has been shown that commit and answered.
+    released commit spends no review and publishes nothing until the person has been shown that commit and answered,
+    unless a look's answer already covers the act.
 11. An entry whose text differs from what was approved, one dropped from the queue, and one opened by another person
     each start with no grant. After a close, an approved entry starts only if the queue still offers it and its approval
     still holds.
@@ -1280,7 +1288,8 @@ term.
     neither a settled review nor an accepted stop.
 13. Every provisional decision in a log leads the next ask, whether or not the grant still stands, with its commit or,
     where commits are held, its files. It takes its own answer. No merge and no promotion goes ahead before it has one.
-    The ask after a reversal leads with what was done about it.
+    An answer that reverses a decision gives neither with it, and the ask that follows leads with what was done about
+    it.
 14. A path another in-flight work item touches stops the run once, and an overlap read that could not settle appears in
     the merge ask.
 15. `autonomy.ceiling: task` refuses a new grant, suspends a live one, and leaves an approved entry's grant unused.
