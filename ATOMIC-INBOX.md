@@ -3804,3 +3804,23 @@
   up or delete it, with its schema field.
 
 - _Captured during:_ a read-through of session start on 2026-12-23. Read in the code, not reproduced.
+
+### `[ ]` **Correct a remedy and several descriptions that name behavior ARC no longer has**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `04b2b401`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+
+- _Observation:_ `LAST_COMPLETED_REMEDY` (`lib/work-unit/verbs/publish.ts`) tells the reader to use
+  `--last-completed`, which is gone. These are out of date too: the docstring in `publish.ts`; the "sessionHandoff
+  branch above" comment in `handlers/status.ts`; the SESSION-NOTES docstrings in `lib/handoff/`; and ADR-026's
+  2026-06-16 amendment, which says the archive rides the pull request.
+
+- _Approach:_ fix the remedy first and test that the command it names exists. The ADR needs an amendment by
+  `strategy-adr-methodology.md`, not an edit in place.
+
+- _Sequencing:_ recheck each after `review-orchestration-right-sizing` lands, since it changes neighboring code.
+
+- _Captured during:_ a read-through of publication and session start on 2026-12-23.
