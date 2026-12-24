@@ -93,6 +93,15 @@ describe("the class a declaration needs", () => {
     }]);
   });
 
+  it("never takes a table class whose effective limit on some platform is above the ceiling", () => {
+    // large is 6,000 ms on Windows, past the 5,000 ms ceiling, though neither case ran there
+    const cases = [observed("Linux", "needs large", [2000]), observed("Linux", "needs medium", [1000])];
+
+    expect(fit(cases, [declaration("large call", "needs large"), declaration("medium call", "needs medium")],
+      { settings: { ...settings, ceilingMs: 5000 } }).map(summary))
+      .toEqual([["large call", "too-slow", "medium", "linux", 2000], ["medium call", "fits", "medium", "linux", 2000]]);
+  });
+
   it("needs nothing for a declaration with no passing sample anywhere", () => {
     const failing: CaseSamples = { platform: "Windows", file, fullName: "always fails", samples: [], failures: [{
       runId: "104", platform: "Windows", artifactName: archives.Windows, failureMessages: ["Error: expected 1 to be 2"],

@@ -1,8 +1,9 @@
 /** choose the class each declaration's slowest passing samples need on every platform, adding classes above the top */
 
-import { effectiveTimeLimit, type TimeLimitTable } from "../test-cost/time-limit.js";
-import { checkFitSettings, compareText, coversSample, FACTOR_PLATFORM, ladderValue, type FactorPlatform,
+import type { TimeLimitTable } from "../test-cost/time-limit.js";
+import { checkFitSettings, compareText, coversSample, ladderValue, type FactorPlatform,
   type TimeLimitFitSettings } from "./arithmetic.js";
+import { FIT_PLATFORMS as platforms, limitsOf, type PlatformLimits } from "./limits.js";
 import type { CaseSamples } from "./samples.js";
 import { caseKey, keepSlowest, slowestPasses, type CaseKey, type SlowestPass, type SlowestPasses } from "./slowest.js";
 
@@ -57,13 +58,11 @@ export type ClassNeed = { readonly id: string } & (
   | { readonly outcome: "too-slow"; readonly highest: FitClass; readonly decidedBy: DecidingSample }
 );
 
-type Limits = Readonly<Record<FactorPlatform, number>>;
-
 // a ladder class has no name until a declaration takes it
 interface Candidate {
   readonly name?: string;
   readonly linuxMs: number;
-  readonly limits: Limits;
+  readonly limits: PlatformLimits;
 }
 
 interface Sampled {
@@ -71,14 +70,7 @@ interface Sampled {
   readonly slowest: SlowestPass;
 }
 
-const platforms = Object.values(FACTOR_PLATFORM);
-
-function limitsOf(table: TimeLimitTable, name: string): Limits {
-  return { linux: effectiveTimeLimit(table, name, "linux"), win32: effectiveTimeLimit(table, name, "win32"),
-    darwin: effectiveTimeLimit(table, name, "darwin") };
-}
-
-/** the table's classes ascending by value, then the ladder's above the top one while every limit stays in the ceiling */
+/** the classes within the ceiling on every platform: the table's ascending by value, then the ladder's above its top */
 interface Choices {
   readonly candidates: readonly Candidate[];
   /** the last class whose effective limit on every platform stays within the ceiling */
@@ -92,8 +84,9 @@ interface Need {
   readonly candidate: Candidate;
 }
 
-// a class or factor of 0 or less, or not finite, would keep the ladder from ever passing the ceiling
-function checkTable({ classes, factors }: TimeLimitTable): void {
+/** refuse a table with no class, or with a class or factor that is not finite and above zero */
+export function checkTable({ classes, factors }: TimeLimitTable): void {
+  // a class or factor of 0 or less, or not finite, would keep the ladder from ever passing the ceiling
   const positive = (value: number): boolean => Number.isFinite(value) && value > 0;
   const remedy = "and retry.";
   if (Object.keys(classes).length === 0) throw new Error(`The time-limit table holds no class. Add its classes ${remedy}`);
@@ -132,11 +125,13 @@ function choices({ table, settings, nameClass }: ClassFitInput): Choices {
   const bottom = listed[0]?.linuxMs ?? 0;
   const top = listed.at(-1)?.linuxMs ?? 0;
   const names = new Map<number, string>();
-  const candidates = [...listed, ...ladderClasses(table, settings, bottom, top)];
   const { ceilingMs } = settings;
+  // a table class above the ceiling on any platform is never taken, so the candidates stop at the highest within it
+  const candidates = [...listed, ...ladderClasses(table, settings, bottom, top)].filter(({ limits }) =>
+    platforms.every(platform => limits[platform] <= ceilingMs));
   return {
     candidates,
-    highest: candidates.filter(({ limits }) => platforms.every(platform => limits[platform] <= ceilingMs)).at(-1),
+    highest: candidates.at(-1),
     ceilingMs,
     named: ({ name, linuxMs }) => {
       if (name !== undefined) return { name, linuxMs, added: false };
