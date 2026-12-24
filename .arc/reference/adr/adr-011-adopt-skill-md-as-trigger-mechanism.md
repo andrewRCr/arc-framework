@@ -220,7 +220,7 @@ The rest of the decision stands.
 - **`arc-session`:** typing it is the intended way to start a session. An agent may start it when asked to, such as by a
   person's own startup instructions, and blocking that would gain nothing.
 - **Context cost:** `true` was chosen to save context. Leaving the skills open to agents costs each session their names
-  and descriptions, which the last risk above puts at about 100 tokens each.
+  and descriptions, which Context puts at about 100 tokens each.
 
 ---
 
