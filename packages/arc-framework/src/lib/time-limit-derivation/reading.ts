@@ -6,10 +6,12 @@ import type { DerivationPlatform } from "./artifacts.js";
 import { githubDerivationPort, type DerivationPort } from "./github.js";
 import { readRunReports, type DerivationRun, type RunReports, type RunWindow } from "./runs.js";
 import { collectCaseSamples, type CaseSamples } from "./samples.js";
-import { classifyTimeLimits, type CaseTimeLimits, type TimeLimitReading, type TimeLimitStop } from "./timeouts.js";
+import { classifyTimeLimits, type CaseTimeLimits, type LimitLines, type TimeLimitReading, type TimeLimitStop,
+  type UnclassifiedReason } from "./timeouts.js";
 
 const platforms: readonly DerivationPlatform[] = ["Windows", "macOS", "Linux"];
 const timers: readonly TimeLimitTimer[] = ["case", "hook", "helper"];
+const reasons: readonly UnclassifiedReason[] = ["no-record", "no-test", "not-failed", "no-error", "outnumbered"];
 
 /** a run read, with the platforms its first-attempt reports came from */
 export type RunRead = DerivationRun & Pick<RunReports, "platforms">;
@@ -64,12 +66,17 @@ function stopsOf(timeLimits: readonly CaseTimeLimits[], platform: DerivationPlat
     .flatMap(group => group.stops.filter(stop => stop.timer === timer).map(stop => ({ group, stop })));
 }
 
+// the time-limit error's own line, then the line of the error that carries it, if another
+function limitFields({ firstLine, outerLine }: LimitLines): string[] {
+  return outerLine === undefined ? [firstLine] : [firstLine, `wrapped in: ${outerLine}`];
+}
+
 function stopLine({ group, stop }: ShownStop): string {
   const fields = [stop.kind, group.file, group.fullName === "" ? "(file)" : group.fullName, `run ${stop.runId}`,
     stop.listed ? "listed" : "unlisted"];
   if (stop.kind === "test" && stop.followedCut !== undefined) fields.push(`after cut ${JSON.stringify(stop.followedCut)}`);
   if (stop.kind !== "test") fields.push(`blocks ${stop.blocked.length} ${stop.blocked.length === 1 ? "case" : "cases"}`);
-  return line([...fields, stop.firstLine]);
+  return line([...fields, ...limitFields(stop)]);
 }
 
 function describeStops(timeLimits: readonly CaseTimeLimits[]): string[] {
@@ -82,19 +89,30 @@ function describeStops(timeLimits: readonly CaseTimeLimits[]): string[] {
   return ["Time-limit stops by platform and timer", ...counts, ...sections];
 }
 
-function describeUnread({ timeLimits, unjoined }: TimeLimitReading): string[] {
-  const unclassified = (platform?: DerivationPlatform) => total(timeLimits,
-    group => platform === undefined || group.platform === platform ? group.unclassified.length : 0);
+// a row its archive's record does not explain is listed for a session to reread the report and the record
+function describeUnread({ timeLimits }: TimeLimitReading): string[] {
+  const rows = timeLimits.flatMap(group => group.unclassified.map(row => ({ ...group, ...row })));
+  const counted = (reason: UnclassifiedReason, platform: DerivationPlatform): number =>
+    rows.filter(row => row.reason === reason && row.platform === platform).length;
+  const unexplained = rows.filter(row => row.reason !== "no-record");
   return [
-    [`Unclassified failed rows (no shard record): ${unclassified()}`,
-      ...platforms.map(platform => `${platform} ${unclassified(platform)}`)].join("\t"),
-    `Failed rows their shard record does not hold: ${unjoined.length}`,
-    ...unjoined.map(row => line([row.platform, row.file, row.fullName, `run ${row.runId}`, row.artifactName])),
+    `Unclassified failed rows by reason and platform: ${rows.length}`,
+    ...reasons.map(reason => line([reason, ...platforms.map(platform => `${platform} ${counted(reason, platform)}`)])),
+    `Failed rows their shard record does not explain: ${unexplained.length}`,
+    ...unexplained.map(row => line([row.platform, row.file, row.fullName, `run ${row.runId}`, row.artifactName, row.reason])),
   ];
 }
 
-/** describe a reading's runs, samples by platform, stops by platform and timer, and the rows no record classifies */
+function describeRunErrors({ runErrorLimits }: TimeLimitReading): string[] {
+  return [`Time limits among run errors: ${runErrorLimits.length}`, ...runErrorLimits.map(limit =>
+    line([limit.platform, `run ${limit.runId}`, limit.artifactName, limit.source, limit.timer, ...limitFields(limit)]))];
+}
+
+/**
+ * describe a reading's runs, samples by platform, stops by platform and timer, the rows no record classifies by reason
+ * and platform with those a record does not explain, and the time limits among run errors
+ */
 export function describeReading(reading: DerivationReading): string {
   return [...describeRuns(reading.runs), ...describeSamples(reading.cases), ...describeStops(reading.timeLimits),
-    ...describeUnread(reading)].join("\n");
+    ...describeUnread(reading), ...describeRunErrors(reading)].join("\n");
 }

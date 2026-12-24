@@ -4,8 +4,8 @@ import { collectCaseSamples } from "../../../../src/lib/time-limit-derivation/sa
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../../../src/lib/test-cost/metrics.js";
 import { readRunReports } from "../../../../src/lib/time-limit-derivation/runs.js";
 import { describeReading, readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
-import type { CaseTimeLimits, TimeLimitStop } from "../../../../src/lib/time-limit-derivation/timeouts.js";
-import type { PortabilityError, PortabilityTask } from "../../../../src/lib/portability-record.js";
+import type { CaseTimeLimits, TimeLimitStop, UnclassifiedRow } from "../../../../src/lib/time-limit-derivation/timeouts.js";
+import type { PortabilityError, PortabilityRunError, PortabilityTask } from "../../../../src/lib/portability-record.js";
 import type { KnownFailureEntry } from "../../../../src/lib/portability-known-failures.js";
 
 const workflow = ".github/workflows/full-portability.yml";
@@ -365,6 +365,8 @@ const hookLimit = error("Hook timed out in 10000ms.\nIf this is a long-running h
 const aroundLimit = error('The setup phase of "aroundAll" hook timed out after 10000ms.', "AroundHookSetupError");
 const helperLimit = error('promise rejected "TestTimeLimitError: runCli timed out after 5000ms" instead of resolving',
   "AssertionError", [{ name: "TestTimeLimitError", message: "runCli timed out after 5000ms" }]);
+// a helper's stop is read by its own TestTimeLimitError, beside the assertion that carries it
+const helperLines = { firstLine: "runCli timed out after 5000ms", outerLine: helperLimit.message };
 const ordinary = error("expected 1 to be 2", "AssertionError");
 
 function error(message: string, name = "Error", causes: PortabilityError["causes"] = []): PortabilityError {
@@ -384,7 +386,8 @@ function group(id: string, name: string, errors: readonly PortabilityError[] = [
 const fileTask: PortabilityTask = { id: "file", parentId: null, kind: "file", file, name: "", state: "passed", errors: [] };
 
 // each archive's report rows are written from its record's test tasks, so the two always agree
-function recorded(platform: string, tasks: readonly PortabilityTask[], shard = { index: 1, count: 1 }): Record<string, string> {
+function recorded(platform: string, tasks: readonly PortabilityTask[], shard = { index: 1, count: 1 },
+  runErrors: readonly PortabilityRunError[] = []): Record<string, string> {
   const files = [...new Set(tasks.map(task => task.file))];
   const rows = (path: string) => tasks.filter(task => task.kind === "test" && task.file === path).map(task => assertion({
     fullName: task.name, status: task.state === "queued" ? "pending" : task.state,
@@ -392,12 +395,13 @@ function recorded(platform: string, tasks: readonly PortabilityTask[], shard = {
   }));
   return {
     [shardFile]: report(...files.map(path => reportFile(`packages/arc-framework/${path}`, rows(path)))),
-    [recordFile]: recordText(platform, tasks, shard),
+    [recordFile]: recordText(platform, tasks, shard, runErrors),
   };
 }
 
-function recordText(platform: string, tasks: readonly PortabilityTask[], shard = { index: 1, count: 1 }): string {
-  return JSON.stringify({ schemaVersion: 1, platform, shard, tasks, runErrors: [] });
+function recordText(platform: string, tasks: readonly PortabilityTask[], shard = { index: 1, count: 1 },
+  runErrors: readonly PortabilityRunError[] = []): string {
+  return JSON.stringify({ schemaVersion: 1, platform, shard, tasks, runErrors });
 }
 
 function stop(changes: Partial<TimeLimitStop> & Pick<TimeLimitStop, "timer" | "firstLine">): TimeLimitStop {
@@ -430,12 +434,11 @@ describe("time-limit stops from the shard record", () => {
     expect(reading.timeLimits).toEqual([
       timeLimits({ fullName: "stops at its case limit", stops: [stop({ timer: "case", firstLine: "Test timed out in 5000ms." })] }),
       timeLimits({ fullName: "stops in its beforeEach", stops: [stop({ timer: "hook", firstLine: "Hook timed out in 10000ms." })] }),
-      timeLimits({ fullName: "stops at a helper's limit", stops: [stop({ timer: "helper", firstLine: helperLimit.message })] }),
+      timeLimits({ fullName: "stops at a helper's limit", stops: [stop({ timer: "helper", ...helperLines })] }),
       timeLimits({ platform: "Linux", fullName: "stops at its lifted limit", stops: [
         stop({ artifactName: lifted, timer: "case", firstLine: "Test timed out in 5000ms." }),
       ] }),
     ]);
-    expect(reading.unjoined).toEqual([]);
   });
 
   it("lists the cases a suite's or file's own stop blocks, through its descendants and never as stops", () => {
@@ -466,11 +469,15 @@ describe("time-limit stops from the shard record", () => {
         blocked: ["setup stops skipped", "setup stops fails with no error of its own", "setup stops nested waits"],
       })] }),
       timeLimits({ fullName: "helper setup", stops: [stop({
-        kind: "suite", timer: "helper", firstLine: helperLimit.message, blocked: ["helper setup waits"],
+        kind: "suite", timer: "helper", ...helperLines, blocked: ["helper setup waits"],
       })] }),
       timeLimits({ file: hookFile, fullName: "", stops: [stop({
         kind: "file", timer: "hook", firstLine: aroundLimit.message, blocked: ["never starts"],
       })] }),
+      // its failed row has no failed test with an error of its own to explain it
+      timeLimits({ fullName: "setup stops fails with no error of its own", unclassified: [
+        { runId: "104", artifactName: windows, reason: "no-error" },
+      ] }),
     ]);
   });
 
@@ -506,7 +513,7 @@ describe("time-limit stops from the shard record", () => {
       timeLimits({ fullName: "cut in its beforeEach after a cut", stops: [stop({
         timer: "hook", firstLine: "Hook timed out in 10000ms.", followedCut: "cut right after a cut",
       })] }),
-      timeLimits({ fullName: "helper limit after a cut", stops: [stop({ timer: "helper", firstLine: helperLimit.message })] }),
+      timeLimits({ fullName: "helper limit after a cut", stops: [stop({ timer: "helper", ...helperLines })] }),
       timeLimits({ fullName: "cut after a helper limit", stops: [stop(cut)] }),
       timeLimits({ fullName: "cut after a pass", stops: [stop(cut)] }),
       timeLimits({ file: otherFile, fullName: "cut first in another file", stops: [stop(cut)] }),
@@ -588,7 +595,7 @@ it.each([
 });
 
 describe("failed rows the shard record cannot classify", () => {
-  it("sets apart a failed row of an archive without a record, and one its record does not hold", () => {
+  it("sets apart a failed row of an archive without a record, and one its record holds no test of", () => {
     const timedOut = ["Error: Test timed out in 5000ms."];
     const failed = (fullName: string, failureMessages = timedOut) => assertion({ fullName, status: "failed", failureMessages });
     const tasks = [
@@ -617,21 +624,122 @@ describe("failed rows the shard record cannot classify", () => {
     const reading = readDerivation({ nights: 2 }, [], port);
 
     const noRecord = (runId: string, artifactName: string) => ({ runId, artifactName, reason: "no-record" } as const);
+    const noTest = { runId: "104", artifactName: windows, reason: "no-test" } as const;
     expect(reading.timeLimits).toEqual([
       timeLimits({ fullName: "stops at its case limit", stops: [stop({ timer: "case", firstLine: "Test timed out in 5000ms." })],
         unclassified: [noRecord("104", windowsTiming)] }),
+      timeLimits({ fullName: "missing from the record", unclassified: [noTest] }),
+      timeLimits({ fullName: "names only a suite", unclassified: [noTest] }),
       timeLimits({ fullName: "times out in the timing job", unclassified: [noRecord("104", windowsTiming)] }),
       timeLimits({ platform: "macOS", fullName: "fails in an archive without the file", unclassified: [noRecord("104", macOS)] }),
       timeLimits({ platform: "Linux", fullName: "fails before the record", unclassified: [noRecord("103", linux)] }),
     ]);
-    expect(reading.unjoined).toEqual([
-      { platform: "Windows", file, fullName: "missing from the record", runId: "104", artifactName: windows },
-      { platform: "Windows", file, fullName: "names only a suite", runId: "104", artifactName: windows },
+  });
+});
+
+describe("failed rows explained by a failed test of their own", () => {
+  const failedRow = (fullName: string) => assertion({ fullName, status: "failed", failureMessages: ["AssertionError: expected 1 to be 2"] });
+  const unexplained = (reason: UnclassifiedRow["reason"]): UnclassifiedRow => ({ runId: "104", artifactName: windows, reason });
+
+  // a report and record written apart, so a row can fail where its record's test did not
+  function archive(rows: readonly Assertion[], tasks: readonly PortabilityTask[]): Archive {
+    return { files: { [shardFile]: report(reportFile(repoPath, rows)), [recordFile]: recordText("win32", tasks) } };
+  }
+
+  it("counts a failed row unexplained where its record holds the name only on tests that did not fail", () => {
+    const tasks = [fileTask, test("passed", "passes in the record"), test("skipped", "is skipped in the record", [], { state: "skipped" })];
+    const rows = [failedRow("passes in the record"), failedRow("is skipped in the record")];
+    const port = fakePort([night("104")], {}, { "104": { [windows]: archive(rows, tasks) } });
+
+    expect(readDerivation({ nights: 1 }, [], port).timeLimits).toEqual([
+      timeLimits({ fullName: "passes in the record", unclassified: [unexplained("not-failed")] }),
+      timeLimits({ fullName: "is skipped in the record", unclassified: [unexplained("not-failed")] }),
+    ]);
+  });
+
+  it("counts a failed row unexplained where its record's failed tests of the name have no error of their own", () => {
+    const tasks = [
+      fileTask,
+      test("bare", "fails with nothing recorded", [], { state: "failed" }),
+      test("passed", "passes once and fails bare once"),
+      test("bare twin", "passes once and fails bare once", [], { state: "failed" }),
+    ];
+    const rows = [failedRow("fails with nothing recorded"), failedRow("passes once and fails bare once")];
+    const port = fakePort([night("104")], {}, { "104": { [windows]: archive(rows, tasks) } });
+
+    expect(readDerivation({ nights: 1 }, [], port).timeLimits).toEqual([
+      timeLimits({ fullName: "fails with nothing recorded", unclassified: [unexplained("no-error")] }),
+      timeLimits({ fullName: "passes once and fails bare once", unclassified: [unexplained("no-error")] }),
+    ]);
+  });
+
+  it("explains only as many failed rows of a name as its record has failed tests with an error of their own", () => {
+    const tasks = [fileTask, test("once", "fails twice in the report", [ordinary])];
+    const rows = [failedRow("fails twice in the report"), failedRow("fails twice in the report")];
+    const port = fakePort([night("104")], {}, { "104": { [windows]: archive(rows, tasks) } });
+
+    expect(readDerivation({ nights: 1 }, [], port).timeLimits).toEqual([
+      timeLimits({ fullName: "fails twice in the report", unclassified: [unexplained("outnumbered")] }),
+    ]);
+  });
+
+  it("explains each failed row by a failed test of its own with an error, counted in each archive apart", () => {
+    const otherShard = "full-portability-report-Windows-13-1";
+    const twice = [fileTask, test("first", "fails twice", [ordinary]), test("second", "fails twice", [caseLimit])];
+    const once = [fileTask, test("first", "fails twice", [ordinary])];
+    const port = fakePort([night("104")], {}, { "104": {
+      [windows]: archive([failedRow("fails twice"), failedRow("fails twice")], twice),
+      [otherShard]: archive([failedRow("fails twice")], once),
+    } });
+
+    expect(readDerivation({ nights: 1 }, [], port).timeLimits).toEqual([
+      timeLimits({ fullName: "fails twice", stops: [stop({ timer: "case", firstLine: "Test timed out in 5000ms." })] }),
     ]);
   });
 });
 
-it("describes the runs read, the samples and the classified stops by platform and timer", () => {
+it("returns each time limit among a record's run errors with its run, archive, platform, source, timer and first line", () => {
+  const commandLimit = error("Command failed: git fetch origin\nfatal: the remote end hung up", "TestTimeLimitError");
+  const port = fakePort([night("104")], {}, { "104": {
+    [windows]: { files: recorded("win32", [fileTask], undefined, [
+      { source: "unhandled", error: commandLimit }, { source: "close", error: ordinary },
+    ]) },
+    [macOS]: { files: recorded("darwin", [fileTask], undefined, [{ source: "thrown", error: helperLimit }]) },
+  } });
+
+  expect(readDerivation({ nights: 1 }, [], port).runErrorLimits).toEqual([
+    { runId: "104", artifactName: windows, platform: "Windows", source: "unhandled", timer: "helper",
+      firstLine: "Command failed: git fetch origin" },
+    { runId: "104", artifactName: macOS, platform: "macOS", source: "thrown", timer: "helper", ...helperLines },
+  ]);
+});
+
+it("names a helper's stop and run error by its TestTimeLimitError's own first line, beside the error that carries it", () => {
+  const carried = "Command timed out after 2000 milliseconds: git -c alias.ssh-policy=!true fetch origin";
+  const sshLimit = error("git -c: timed-out", "GitProcessError", [
+    { name: "Error", message: "git fetch failed" }, { name: "TestTimeLimitError", message: `${carried}\nstderr: (none)` },
+  ]);
+  const ownLimit = error("Command timed out after 2000 milliseconds: git status\nstderr: (none)", "TestTimeLimitError");
+  const tasks = [fileTask, test("ssh", "prefers the configured ssh command", [sshLimit]), test("own", "times out its own command", [ownLimit])];
+  const port = fakePort([night("104")], {}, { "104": {
+    [windows]: { files: recorded("win32", tasks, undefined, [{ source: "unhandled", error: sshLimit }]) },
+  } });
+
+  const reading = readDerivation({ nights: 1 }, [], port);
+
+  expect(reading.timeLimits).toEqual([
+    timeLimits({ fullName: "prefers the configured ssh command", stops: [
+      stop({ timer: "helper", firstLine: carried, outerLine: "git -c: timed-out" }),
+    ] }),
+    timeLimits({ fullName: "times out its own command", stops: [
+      stop({ timer: "helper", firstLine: "Command timed out after 2000 milliseconds: git status" }),
+    ] }),
+  ]);
+  expect(reading.runErrorLimits).toEqual([{ runId: "104", artifactName: windows, platform: "Windows", source: "unhandled",
+    timer: "helper", firstLine: carried, outerLine: "git -c: timed-out" }]);
+});
+
+it("describes the runs read, the samples, the stops, the failed rows no record classifies and the run errors' limits", () => {
   const tasks = [
     fileTask,
     test("a", "first cut", [caseLimit]),
@@ -646,7 +754,10 @@ it("describes the runs read, the samples and the classified stops by platform an
     "104": {
       [windows]: { files: {
         ...recorded("win32", [...tasks, test("x", "missing\tfrom the record", [ordinary])]),
-        [recordFile]: recordText("win32", tasks),
+        [recordFile]: recordText("win32", tasks, undefined, [
+          { source: "unhandled", error: error("Command failed: git fetch origin\nfatal: the remote end hung up", "TestTimeLimitError") },
+          { source: "close", error: helperLimit },
+        ]),
       } },
       [windowsTiming]: { files: { [timingFile]: report(reportFile(repoPath, [failed("times out in the timing job"), assertion({ fullName: "passes" })])) } },
       [macOS]: { files: recorded("darwin", [fileTask, test("m", "stops on macOS", [caseLimit])]) },
@@ -675,11 +786,19 @@ it("describes the runs read, the samples and the classified stops by platform an
     "Windows hook stops: 1",
     `  suite\t${file}\tsetup stops\trun 104\tunlisted\tblocks 1 case\tHook timed out in 10000ms.`,
     "Windows helper stops: 1",
-    `  test\t${file}\tlisted helper\trun 104\tlisted\t${helperLimit.message}`,
+    `  test\t${file}\tlisted helper\trun 104\tlisted\trunCli timed out after 5000ms\twrapped in: ${helperLimit.message}`,
     "macOS case stops: 1",
     `  test\t${file}\tstops on macOS\trun 104\tunlisted\tTest timed out in 5000ms.`,
-    "Unclassified failed rows (no shard record): 2\tWindows 1\tmacOS 0\tLinux 1",
-    "Failed rows their shard record does not hold: 1",
-    `  Windows\t${file}\tmissing\\tfrom the record\trun 104\t${windows}`,
+    "Unclassified failed rows by reason and platform: 3",
+    "  no-record\tWindows 1\tmacOS 0\tLinux 1",
+    "  no-test\tWindows 1\tmacOS 0\tLinux 0",
+    "  not-failed\tWindows 0\tmacOS 0\tLinux 0",
+    "  no-error\tWindows 0\tmacOS 0\tLinux 0",
+    "  outnumbered\tWindows 0\tmacOS 0\tLinux 0",
+    "Failed rows their shard record does not explain: 1",
+    `  Windows\t${file}\tmissing\\tfrom the record\trun 104\t${windows}\tno-test`,
+    "Time limits among run errors: 2",
+    `  Windows\trun 104\t${windows}\tunhandled\thelper\tCommand failed: git fetch origin`,
+    `  Windows\trun 104\t${windows}\tclose\thelper\trunCli timed out after 5000ms\twrapped in: ${helperLimit.message}`,
   ]);
 });

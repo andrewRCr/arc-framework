@@ -2,8 +2,8 @@
 
 import { matches, timeLimitTimer, type TimeLimitTimer } from "../portability-check/rule.js";
 import type { KnownFailureEntry } from "../portability-known-failures.js";
-import { parsePortabilityRecord, type PortabilityError, type PortabilityRecord,
-  type PortabilityTask } from "../portability-record.js";
+import { parsePortabilityRecord, type PortabilityError, type PortabilityErrorDetail, type PortabilityRecord,
+  type PortabilityRunErrorSource, type PortabilityTask } from "../portability-record.js";
 import type { DerivationArtifact, DerivationPlatform } from "./artifacts.js";
 import type { RunReports } from "./runs.js";
 import type { CaseSamples } from "./samples.js";
@@ -18,11 +18,17 @@ export interface RowOrigin {
   readonly artifactName: string;
 }
 
-/** a task a recorded time limit ended, as one archive's shard record shows it */
-export type TimeLimitStop = RowOrigin & {
-  readonly timer: TimeLimitTimer;
-  /** the first line of the task's first recorded error */
+/** the first line of a time-limit error's own message, and of the error that carries it when that is another */
+export interface LimitLines {
+  /** the task's or run's first recorded error, or for a helper's limit the `TestTimeLimitError` along its causes */
   readonly firstLine: string;
+  /** the first recorded error, where a helper's `TestTimeLimitError` is one of its causes */
+  readonly outerLine?: string;
+}
+
+/** a task a recorded time limit ended, as one archive's shard record shows it */
+export type TimeLimitStop = RowOrigin & LimitLines & {
+  readonly timer: TimeLimitTimer;
   /** whether a known-failures entry for the task's platform, file, kind and name matches that error */
   readonly listed: boolean;
 } & (
@@ -32,9 +38,24 @@ export type TimeLimitStop = RowOrigin & {
   | { readonly kind: "suite" | "file"; readonly blocked: readonly string[] }
 );
 
+/**
+ * why no shard record classifies a failed report row: its archive holds no record, or its record holds no failed test
+ * of its own to explain it
+ */
+export type UnclassifiedReason =
+  | "no-record"
+  /** the record holds no test of its file and name */
+  | "no-test"
+  /** the record holds its name only on tests that did not fail */
+  | "not-failed"
+  /** the record's failed tests of its name have no error of their own */
+  | "no-error"
+  /** the report has more failed rows of its name than the record has failed tests with an error of their own */
+  | "outnumbered";
+
 /** a failed report row no shard record can classify */
 export interface UnclassifiedRow extends RowOrigin {
-  readonly reason: "no-record";
+  readonly reason: UnclassifiedReason;
 }
 
 /** the time-limit stops and unclassifiable failures of one name in one package-relative file on one platform */
@@ -46,17 +67,17 @@ export interface CaseTimeLimits {
   readonly unclassified: UnclassifiedRow[];
 }
 
-/** a failed report row whose archive's record holds no test of its file and full name */
-export interface UnjoinedRow extends RowOrigin {
+/** a time limit among a record's run errors, which names no task, for a session to identify the limit */
+export interface RunErrorLimit extends RowOrigin, LimitLines {
   readonly platform: DerivationPlatform;
-  readonly file: string;
-  readonly fullName: string;
+  readonly source: PortabilityRunErrorSource;
+  readonly timer: TimeLimitTimer;
 }
 
-/** the classified time limits by case, with any failed rows their records do not hold */
+/** the classified time limits and unclassifiable failed rows by case, and the time limits among run errors */
 export interface TimeLimitReading {
   readonly timeLimits: readonly CaseTimeLimits[];
-  readonly unjoined: readonly UnjoinedRow[];
+  readonly runErrorLimits: readonly RunErrorLimit[];
 }
 
 type Groups = Map<string, CaseTimeLimits>;
@@ -98,8 +119,16 @@ function readRecord(runId: string, artifact: DerivationArtifact, text: string): 
   return record;
 }
 
-function firstLine({ message }: PortabilityError): string {
+function firstLine({ message }: PortabilityErrorDetail): string {
   return message.split(/\r?\n/u, 1)[0] ?? "";
+}
+
+// a helper's own message can name its limit where the error carrying it, such as a Git process error, names only the
+// command; Vitest's own limits are the error itself
+function limitLines(error: PortabilityError, timer: TimeLimitTimer): LimitLines {
+  const own = timer === "helper" && error.name !== "TestTimeLimitError"
+    ? error.causes.find(cause => cause.name === "TestTimeLimitError") : undefined;
+  return own === undefined ? { firstLine: firstLine(error) } : { firstLine: firstLine(own), outerLine: firstLine(error) };
 }
 
 function childrenOf(record: PortabilityRecord): Children {
@@ -153,12 +182,19 @@ function classifyRecord(groups: Groups, origin: RecordOrigin, record: Portabilit
     const [first] = task.errors;
     const timer = timerOf(task);
     if (first === undefined || timer === undefined) continue;
-    const details = { ...from, timer, firstLine: firstLine(first), listed: isListed(entries, platform, task, first) };
+    const details = { ...from, timer, ...limitLines(first, timer), listed: isListed(entries, platform, task, first) };
     const followed = earlier !== undefined && isCut(earlier) && isCut(task) ? { followedCut: earlier.name } : {};
     const stop: TimeLimitStop = task.kind === "test" ? { ...details, kind: "test", ...followed }
       : { ...details, kind: task.kind, blocked: blockedTests(task.id, children) };
     caseGroup(groups, platform, task.file, task.name).stops.push(stop);
   }
+}
+
+function timedRunErrors(origin: RecordOrigin, { runErrors }: PortabilityRecord): RunErrorLimit[] {
+  return runErrors.flatMap(({ source, error }) => {
+    const timer = timeLimitTimer(error);
+    return timer === undefined ? [] : [{ ...origin, source, timer, ...limitLines(error, timer) }];
+  });
 }
 
 function archiveKey({ runId, artifactName }: RowOrigin): string {
@@ -169,32 +205,58 @@ function testKey(file: string, name: string): string {
   return JSON.stringify([file, name]);
 }
 
-// a record's test name is its titles joined by a space, as a report row's full name is
-function recordedTests(record: PortabilityRecord): ReadonlySet<string> {
-  return new Set(record.tasks.flatMap(task => task.kind === "test" ? [testKey(task.file, task.name)] : []));
+// a record's tests of one file and name: how many failed, and how many of those have an error of their own, the only
+// tests that explain a failed row
+interface Tally {
+  readonly failed: number;
+  readonly explaining: number;
 }
 
+// a record's test name is its titles joined by a space, as a report row's full name is
+function recordedTests(record: PortabilityRecord): ReadonlyMap<string, Tally> {
+  const tallies = new Map<string, Tally>();
+  for (const task of record.tasks) {
+    if (task.kind !== "test") continue;
+    const key = testKey(task.file, task.name);
+    const { failed, explaining } = tallies.get(key) ?? { failed: 0, explaining: 0 };
+    const own = task.state === "failed" ? 1 : 0;
+    tallies.set(key, { failed: failed + own, explaining: explaining + (task.errors.length > 0 ? own : 0) });
+  }
+  return tallies;
+}
+
+// the reason a failed row is unexplained, given how many rows of its name its archive's tests have explained before it
+function unexplainedBy(tally: Tally | undefined, explained: number): UnclassifiedReason | undefined {
+  if (tally === undefined) return "no-test";
+  const { failed, explaining } = tally;
+  if (explained < explaining) return undefined;
+  if (explaining > 0) return "outnumbered";
+  return failed === 0 ? "not-failed" : "no-error";
+}
+
+// a failed row is explained only by a failed test of its own with an error, one test for each row of its name
 function setApart(groups: Groups, cases: readonly CaseSamples[],
-  recorded: ReadonlyMap<string, ReadonlySet<string>>): UnjoinedRow[] {
-  const unjoined: UnjoinedRow[] = [];
+  recorded: ReadonlyMap<string, ReadonlyMap<string, Tally>>): void {
   for (const { platform, file, fullName, failures } of cases) {
+    // a case's rows are in the order the reports hold them, so the first rows of an archive are the ones explained
+    const explained = new Map<string, number>();
     for (const { runId, artifactName } of failures) {
-      const tests = recorded.get(archiveKey({ runId, artifactName }));
-      if (tests === undefined) {
-        caseGroup(groups, platform, file, fullName).unclassified.push({ runId, artifactName, reason: "no-record" });
-      } else if (!tests.has(testKey(file, fullName))) {
-        unjoined.push({ platform, file, fullName, runId, artifactName });
-      }
+      const archive = archiveKey({ runId, artifactName });
+      const tests = recorded.get(archive);
+      const count = explained.get(archive) ?? 0;
+      const reason = tests === undefined ? "no-record" : unexplainedBy(tests.get(testKey(file, fullName)), count);
+      if (reason === undefined) explained.set(archive, count + 1);
+      else caseGroup(groups, platform, file, fullName).unclassified.push({ runId, artifactName, reason });
     }
   }
-  return unjoined;
 }
 
 /** classify every time limit in the runs' shard records and set apart the failed rows no record can classify */
 export function classifyTimeLimits(runs: readonly RunReports[], cases: readonly CaseSamples[],
   knownFailures: readonly KnownFailureEntry[]): TimeLimitReading {
   const groups: Groups = new Map();
-  const recorded = new Map<string, ReadonlySet<string>>();
+  const recorded = new Map<string, ReadonlyMap<string, Tally>>();
+  const runErrorLimits: RunErrorLimit[] = [];
   for (const run of runs) {
     for (const artifact of run.artifacts) {
       const text = run.records.get(artifact.name);
@@ -202,9 +264,10 @@ export function classifyTimeLimits(runs: readonly RunReports[], cases: readonly 
       const origin = { runId: run.id, artifactName: artifact.name, platform: artifact.platform };
       const record = readRecord(run.id, artifact, text);
       classifyRecord(groups, origin, record, knownFailures);
+      runErrorLimits.push(...timedRunErrors(origin, record));
       recorded.set(archiveKey(origin), recordedTests(record));
     }
   }
-  const unjoined = setApart(groups, cases, recorded);
-  return { timeLimits: [...groups.values()], unjoined };
+  setApart(groups, cases, recorded);
+  return { timeLimits: [...groups.values()], runErrorLimits };
 }
