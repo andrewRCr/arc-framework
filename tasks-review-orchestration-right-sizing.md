@@ -1076,7 +1076,7 @@ _Exit criterion:_ The landing cases and vehicle matrix pass on the unit's build,
 through the two workflows with two review decisions, a partial Errand lands as today, and each of the two workflows is
 under 39,000 bytes.
 
-### `[ ]` **7.1 Two workflows split at publication — D2.1, D2.3, D2.12, D2.14**
+### `[x]` **7.1 Two workflows split at publication — D2.1, D2.3, D2.12, D2.14**
 
 - _Goal:_ A singleton runs one workflow to the publication ask and one after it, each under 39,000 bytes with no
   dispatch table, while `prepare-design-unit` keeps only the private-delivery-plan route until the rebuild.
@@ -1100,7 +1100,7 @@ under 39,000 bytes.
         - A conflict before the first push asks for publication again. Once publication is claimed, no command records
           that second answer: the text holds the push for it.
 
-    - `[ ]` **7.1.c The routes into them**
+    - `[x]` **7.1.c The routes into them**
         - The task loop shows the review terms with the last implementation report and names the verification task next.
           Session start, handoff, the strategies, the quick reference and the lifecycle workflows follow the same split,
           and `singleton-route-texts.test.ts` checks the resume table against `routeWorkUnit`.
