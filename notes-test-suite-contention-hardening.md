@@ -391,28 +391,31 @@ focused on whether each planned case runs as planned and its outcome reads right
 
 ## Lifted-limit run
 
-**The plan** (4.4), at `51f9e5732f` with the lift on: every class-routed limit becomes ten times its value, at most 60
-minutes (`TIME_LIMIT_LIFT = { cap: 3_600_000 }`), and each job's planned share is 120 of its 150 minutes, setup
-included. Stops come from `51431944110`; passes from it, the eight nightlies from `49092206196` to `50769072205` and the
-four branch-head runs.
+**The plan** (4.4, planned again before the dispatch), at `51f9e5732f` with the lift on: every class-routed limit
+becomes ten times its value, at most 60 minutes (`TIME_LIMIT_LIFT = { cap: 3_600_000 }`), and each job's planned share
+is 120 of its 150 minutes, setup included. Stops come from `51431944110` and the scheduled nightly `51553991889` at
+`main`'s `6449b0b37e`; passes from both, the eight nightlies from `49092206196` to `50769072205` and the four
+branch-head runs. The setup budget comes from `51431944110`'s shard jobs.
 
-- **Windows:** 100 cases in 27 files: 66 stopped at the case limit, 8 at a helper's, and 26 that
-  `markdown-file-lint.test.ts`'s file-level `beforeAll`, the one hook stop, blocks. 94 stops are left out because their
-  case passed on Windows in some report read, none because it is listed. 34 limits are estimated from a lift-off
-  collection of the selected files (`verify-integrity.test.ts`'s 7 at 30 s, `store-ref-processes.test.ts`'s 1 at
-  90 s, the 26 blocked cases at 30 s); for the 66 the collection agrees with the limit each stop names.
-- **Jobs:** 13, budgeted at 76.8 to 116.8 minutes each: 6.8 minutes of setup (the longest observed, 1.8, plus 5), the
+- **Windows:** 101 cases in 28 files: 67 stopped at the case limit, 8 at a helper's, and 26 that
+  `markdown-file-lint.test.ts`'s file-level `beforeAll` blocks, the one hook stop, in both stop runs. 219 stops are
+  left out because their case passed on Windows in some report read, none because it is listed, and every selected case
+  is present at the throwaway head. 34 limits are estimated from a lift-off collection of the selected files
+  (`verify-integrity.test.ts`'s 7 at 30 s, `store-ref-processes.test.ts`'s 1 at 90 s, the 26 blocked cases at 30 s);
+  for the 67 the collection agrees with the limit each stop names.
+- **What the nightly adds:** one case, `session-envelope-compat.e2e.test.ts`'s `session envelope wire compatibility
+  locks the primary Orient/materialization assembly arm`, at its 30 s. No other case, limit or file split changes.
+- **Jobs:** 13, budgeted at 96.8 to 116.8 minutes each: 6.8 minutes of setup (the longest observed, 1.8, plus 5), the
   selected cases at their capped lifted limits, and every suite hook their files run, the removal sweep's 15 minutes a
   file among them. `local-vitest-related.test.ts` splits 6 + 6 + 1 across three jobs and `markdown-file-lint.test.ts`
   18 + 8 across two. Each job runs `test:full` with `--shard=1/1`, its files and one anchored name pattern of its full
-  names; a collection under each job's pattern selects exactly its planned cases.
-- **macOS:** none, since both of its stops passed on macOS in some report read. **Linux:** none.
+  names. The launcher's listing selects exactly each job's planned cases on Linux, and job 5's on Windows, whose names
+  hold single quotes and arrows.
+- **macOS:** none, since all 11 of its stops passed on macOS in some report read. **Linux:** none.
 - **Not counted:** suite hooks registered inside helper functions, left with per-test hooks and upload to each job's
   last 30 minutes.
 - **Under the lift**, the unit tier passes with one test adjusted: `time-limit.test.ts`'s case that every interim class
   keeps its value now expects the lifted value.
-- Before the dispatch, the plan runs again with the first scheduled night that carries the shard record as a second
-  stop run, its collection on a checkout with the lift off.
 
 ## Task-list review, loop 1
 
