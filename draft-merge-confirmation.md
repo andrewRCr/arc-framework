@@ -1,6 +1,6 @@
 # Draft: Merge Confirmation
 
-- **Origin:** extracted from `autonomy-levels` on 2026-12-23. `draft-autonomy-levels.md` holds the model this unit
+- **Origin:** extracted from `autonomy-levels` on 2026-12-23. `spec-autonomy-levels.md` holds the model this unit
   serves.
 - **Cohort:** `approval-flow-refinement`
 - **Purpose:** Record a person's confirmation at an exact head, that they read the change or that the team's review
@@ -36,13 +36,13 @@ or a person wants more than acceptance before a merge, one opt-in record carries
   or counts, and never judges a policy; who may give one is the host's to enforce. A confirmation is never presented as
   independent review or as review by a second person.
 - **Who owes one.** Nothing is built in. A project setting names the changes that owe one, all of them or those touching
-  named paths (the pattern form a named exception uses: `draft-autonomy-levels.md`, § Kinds of stop), with the policy's
-  text where it states one; or the person says so for one work item. The agent may recommend one in its ask. It never
-  records or waives one: a waiver is the person's word, and it is recorded.
+  named paths (the pattern form a named exception uses: `draft-unit-scoped-review.md`, § The levels for a design unit),
+  with the policy's text where it states one; or the person says so for one work item. The agent may recommend one in
+  its ask. It never records or waives one: a waiver is the person's word, and it is recorded.
 - **It rides the merge ask.** The ask names each confirmation owed and takes two answers, recorded separately: the
   confirmation, then the merge. No stop is added, and nothing merges without the confirmation or its waiver. Feedback
   the person wants acted on is direction: the run continues, and the new head owes a new read. Where a finding or an
-  undecided point rides to the same ask (`draft-autonomy-levels.md`, § Errands; `draft-errand-review-release.md`), the
+  undecided point rides to the same ask (`spec-autonomy-levels.md`, D3.8; `draft-errand-review-release.md`), the
   person's word on it is asked first, since a reversal makes a new head and a read given before it would be spent.
 - **Witness.** Where the host records a review, ARC reads it there: `host-policy-evidence` holds the merge ask while a
   review the host requires is missing, and names it. Otherwise the witness is the person's word in their own session,
