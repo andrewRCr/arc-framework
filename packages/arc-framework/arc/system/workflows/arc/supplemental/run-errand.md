@@ -202,10 +202,10 @@ remote base all name the same exact head. Any tracked change continues through t
 ### Ship — full protection
 
 Review comes before the push. A local source reads the local head; a hosted source reads the pull request once it is
-open. Pass `--json` to every review and landing command whose result a step reads, retries and printed commands
-included. Follow each result by [code-review § Following a printed step][code-printed-step]; these steps add only what
-an Errand decides, supplies or stops for. Request gates through `arc check` with no forced run, so a pass for the same
-content counts. Save each result as it arrives, for [the landing report](#complete).
+open. Pass `--json`, where it is offered, to every review and landing command whose result a step reads, retries and
+printed commands included. Follow each result by [code-review § Following a printed step][code-printed-step]; these
+steps add only what an Errand decides, supplies or stops for. Request gates through `arc check` with no forced run, so a
+pass for the same content counts. Save each result as it arrives, for [the landing report](#complete).
 
 1. **Compose the review request** at the committed head, before any push. Judge the change by five facts:
 
@@ -375,8 +375,10 @@ content counts. Save each result as it arrives, for [the landing report](#comple
 **Another complete pass** is recorded with
 `arc review status --target <targetRef> --additional-pass '<authorization>' --json`, where the authorization holds
 `target: { repository, pullRequest, headSha }`, `lane: "standard"`, `completedPasses`, `nextPass` (one more), and
-`basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. The pass is then owed at every head
-until it concludes or an accepted stop names it. Return to Step 5, which prints it.
+`basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. After an accepted stop that no read
+followed there is no `creditedLook`: give
+`basis: { "kind": "accepted-stop", "decisionKey": <closure.acceptedStop.decisionKey> }`. The pass is then owed at every
+head until it concludes or an accepted stop names it. Return to Step 5, which prints it.
 
 After approval, apply the approved final dispositions and channel settlements. An explicit release-only redirect
 composes `releaseRequest` with `schemaVersion: 1`, the absolute checkout path as `treeRoot`, the exact approved PR as
@@ -419,9 +421,10 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    - `awaiting-checks / retry`, `host-pending / retry`, and any other `retry` stop with the exact continuation intact. A
      later re-entry runs only that continuation; never poll or repeat the merge.
    - `invalidated / request-approval` returns to Step 5 for a fresh request and approval.
-   - `conflict / stop`, `host-refused / stop`, and other stops render their explanation and stop. Lock recovery and
-     mutation-state classification remain owned by the verb.
-   - `reconcile-base` and `reconcile-regenerable` invoke only the supplied remedy, which merges the base locally.
+   - `reconcile-base`, `reconcile-regenerable`, and `conflict / stop` with a `continuation` of kind `remedy` invoke only
+     that supplied remedy, which merges the base locally.
+   - Any other `conflict / stop`, `host-refused / stop`, and other stops render their explanation and stop. Lock
+     recovery and mutation-state classification remain owned by the verb.
 
    Dispatch that base merge's own result:
 

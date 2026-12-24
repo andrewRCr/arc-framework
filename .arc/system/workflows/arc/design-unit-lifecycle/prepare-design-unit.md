@@ -27,7 +27,8 @@ step there that names it, and go back to that step when it is done. Neither star
 > **Already Integrating, and not sent here by integration?** Publication already began; load
 > [`integrate-design-unit.md`](integrate-design-unit.md).
 
-Pass `--json` to every review and landing command whose fields a step reads, retries and printed commands included.
+Pass `--json`, where it is offered, to every review and landing command whose fields a step reads, retries and printed
+commands included.
 
 ---
 

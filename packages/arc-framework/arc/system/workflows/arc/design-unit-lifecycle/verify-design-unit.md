@@ -34,15 +34,18 @@ Steps 1 and 2 serve every design unit. The task list decides what follows:
 - **None yet:** Step 1.
 - **`review-pending`:** Step 5's command, which says what review is owed. A design unit reopened with no task starts
   here too. After a reopened task, the rework needs verifying first, although the verification task is already closed:
-  run Steps 1 and 2 over the new head, then Step 5. Do the same with Step 2 when the command still asks for the first
-  launch.
+  run Steps 1 and 2 over the new head, Step 4 where the rework changed what ships, then Step 5. Do the same with Step 2
+  when the command still asks for the first launch.
 - **`publication-ready`:** Step 5's command again, then the ask in Step 6. After a reopen, publication is always asked
   again.
 - **`publication-claimed`:** [integrate-design-unit][integrate-design-unit].
 
-Pass `--json` to every review and landing command whose fields a step reads, retries and printed commands included.
-[Following a printed step][code-printed-step] says how to run what a result names. Save each result as it arrives: the
-landing report takes its measures from them.
+A criteria result lost before it was recorded can't be recovered: run that read again under the launch that admitted it.
+The code read's recorded result stands.
+
+Pass `--json`, where it is offered, to every review and landing command whose fields a step reads, retries and printed
+commands included. [Following a printed step][code-printed-step] says how to run what a result names. Save each result
+as it arrives: the landing report takes its measures from them.
 
 ## Step 1 — Clean, Check the Work, and Run the Merge Quality Gate
 
@@ -383,9 +386,10 @@ pushed before publication. A fix that changes what ships updates Step 4's notes.
 ### Mark the criteria again after a fix
 
 A fix, or any other change that got a read, leaves the marks standing for the earlier head. **No result names this
-step,** so take it from the event: every fix owes it once its reads are done. A launch may also show it, with
-`criteriaMarks` at `re-mark-after-read` or `re-mark-required`, but a prepared or hosted read shows nothing. Size the
-current head, walk every criterion again, and record the walk with `arc review launch - --json`:
+step,** so take it from the event: every fix owes it once its reads are done. A code fix the comparison carries gets no
+read and keeps the marks, unless its printed step asks for new ones. A launch may also show it, with `criteriaMarks` at
+`re-mark-after-read` or `re-mark-required`, but a prepared or hosted read shows nothing. Size the current head, walk
+every criterion again, and record the walk with `arc review launch - --json`:
 
 ```json
 {"schemaVersion": 1, "purpose": "marks-only", "sizedAt": "<payload.sizedAt>", "marks": ["<one for each criterion>"]}
@@ -421,8 +425,10 @@ waits for the answer.
 
 The Owner may choose another complete pass instead. Enter Step 5's command again with the lane file's
 `standard.additionalPassAuthorization` set to `headSha`, `precedingProducerId` from `closure.creditedLook.producerId`,
-`completedPasses` and `nextPass`. Give any clean criteria result not yet recorded in the same call, through
-`--criteria-result -`. That is not an approval to publish.
+`completedPasses` and `nextPass`. After an accepted stop that no read followed there is no `creditedLook`: give
+`basis: { "kind": "accepted-stop", "decisionKey": <closure.acceptedStop.decisionKey> }` in place of
+`precedingProducerId`. Give any clean criteria result not yet recorded in the same call, through `--criteria-result -`.
+That is not an approval to publish.
 
 **On approval,** finish the verification task and publish:
 

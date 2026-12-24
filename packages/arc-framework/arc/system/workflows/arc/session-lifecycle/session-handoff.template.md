@@ -137,12 +137,13 @@ Use this path only for `handoffLocus.value.kind === "leave-errand"`.
    **Subject-length guard.** Apply [`commit-format`][commit-format]'s literal-workflow-subject identity fallback to
    `<slug>`; keep the exact identity in the body.
 
-3. **Preserve and leave the exact Errand** — before leaving, retain the exact surviving return checkout from the
-   same derived frame: the marker parent when it resolves to one registered checkout, otherwise the physical primary
-   row. Push the checkpoint through the normal Errand path, then invoke `arc errand leave <slug> --state paused --json`.
-   Render `recommendedPromptText` verbatim. The driver validates the exact claim and head, stores the resumable identity
-   tail, closes local occupancy, and reports `parentCheckoutPath`. Require that field to match the retained parent when
-   one existed. Refusal or error stops; never hand-build the sequence.
+3. **Preserve and leave the exact Errand** — before leaving, retain the exact surviving return checkout from the same
+   derived frame: the marker parent when it resolves to one registered checkout, otherwise the physical primary row.
+   Push the checkpoint through the normal Errand path, then invoke `arc errand leave <slug> --state paused --json`, or
+   give `--state awaiting-merge` when the Errand's pull request is open. Render `recommendedPromptText` verbatim. The
+   driver validates the exact claim and head, stores the resumable identity tail, closes local occupancy, and reports
+   `parentCheckoutPath`. Require that field to match the retained parent when one existed. Refusal or error stops; never
+   hand-build the sequence.
 
     From `checkoutPath`, push the selected branch. Set its upstream on the first push; otherwise use the existing
     upstream. If the push fails, retain the local checkpoint and stop without invoking `arc errand leave`.

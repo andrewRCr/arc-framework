@@ -211,7 +211,8 @@ approval releases under the caller's `arc.commitInterlock` and `arc.pushInterloc
 `Approve: 3 fixes → focused verification → commit → push → settle 2 threads?`. It never names the next pass, which stays
 a decision. After the round, report the fix, its commit, the settled threads, and the next pass as information, not a
 gate. The round returns to the approver when the performed fix exceeds the approved scope, a verification or gate
-failure is not a deterministic same-concern correction, host state is ambiguous, or a new finding arrives.
+failure has no in-scope fix under [Quality gate failure][quality-gate-failure], host state is ambiguous, or a new
+finding arrives.
 
 Author self-review and a run that was not recorded are non-producer paths. On a design unit without a delivery plan, the
 author check's fixes take the in-scope path of [code-review's author check][code-author-check] and need no report.
@@ -230,8 +231,9 @@ fixes.
 - **Both reads share it.** Where the launch gave the same head a criteria read, wait for both, verify both sets of
   findings, and submit them together: the printed step asks for `criteria.record`, and for `criteria.dispositions` with
   each finding's `findingId`, `action` and `account`, empty where that read found nothing. The report shows the two
-  counts apart. Never ask about the criteria read a second time. A criteria read with no code findings beside it takes
-  the same response from its own `source`.
+  counts apart. Never ask about the criteria read a second time. A criteria read with no code findings beside it has its
+  own request, as the printed step gives it: `source.record`, `source.dispositions`, and any `groups` at the top level,
+  with no `proposal`, `report` or `policyRequest`.
 - **Group a large set** with `report.groups`, by chunk for a chunked change and otherwise by fix area. Cite a finding an
   earlier look already reported with `report.earlierFindings`, naming that look.
 - **The reply is by reference.** `reply` carries the ask's `reference` and `revision`. `approve` names every group, and
@@ -240,7 +242,7 @@ fixes.
 - **A fix made after publication** adds two questions to the ask: does it change a shipped outcome, and does it add a
   deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
 - **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
-  stop][trend-reading], and add `reply.approval.restartCause` only where the Owner decides on that cause; approving a
+  stop][recurrence], and add `reply.approval.restartCause` only where the Owner decides on that cause; approving a
   repair does not.
 - **An accepted stop or a ceiling choice** in the report is the Owner's to take in the same reply: record the stop by
   [code-review's stop line][stop-line], and carry another complete pass as [review-response][review-response] says.
@@ -261,6 +263,7 @@ disposition-set identity.
 
 [disposition-report]: disposition-report.md
 [review-increment-invariant]: ../rules/DEV-RULES.ARC.md#review-increment-invariant
+[quality-gate-failure]: ../rules/DEV-RULES.ARC.md#quality-gate-failure
 
 [review-model]: review-model.md
 [shared-causes]: review-model.md#shared-causes
@@ -270,3 +273,4 @@ disposition-set identity.
 [review-response]: review-response.md
 
 [trend-reading]: review-model.md#trend
+[recurrence]: review-model.md#recurrence

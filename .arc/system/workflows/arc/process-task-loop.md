@@ -418,11 +418,11 @@ review would leave them. From `arc config status --json` and the change itself, 
 - **Reads:** the criteria read, which runs by default, and the code read when a source is configured. Both read the
   finished head before publication. When a hosted source is first in the order or the only one, the code read runs on
   the pull request instead.
-- **Routing:** apply [`classify-review-risk`][classify-review-risk] to the whole change. It takes `full-final` when it is
-  sensitive or reaches a design-authority or constitutional surface, and `incremental` otherwise. Under either, the lane
-  ends when its last complete code pass found nothing critical or major and its fixes read clean. Short of that,
-  `incremental` can also close on clean local reads of the fixes, while `full-final` needs another complete pass or an
-  accepted stop.
+- **Routing:** apply [`classify-review-risk`][classify-review-risk] to the whole change. It takes `full-final` when it
+  is sensitive or reaches a surface that is not ordinary: design authority, constitutional, derived content that can't
+  be verified, or one whose authority is unknown. It takes `incremental` otherwise. Under either, the lane ends when its
+  last complete code pass found nothing critical or major and its fixes read clean. Short of that, `incremental` can
+  also close on clean local reads of the fixes, while `full-final` needs another complete pass or an accepted stop.
 - **Fixes:** each approved fix gets a fresh read where its change calls for one, from a local source that can run.
   Without one, that is a complete pass on the pull request or an accepted stop.
 - **Ceiling:** `review.standard_max_passes` complete code passes. Local reads of fixes do not count toward it, and going

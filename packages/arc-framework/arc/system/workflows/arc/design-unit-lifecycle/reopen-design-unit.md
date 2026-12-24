@@ -100,11 +100,12 @@ Never route from the cleared narrative `**Next Action:**` field.
 task closes, continue in [`verify-design-unit.md`][verify], which session init and recovery then select: verification
 runs over the reworked head, and the reads and the publication ask follow.
 
-**Without `--task`**, resume [`verify-design-unit.md`][verify] at its reads. Do not redo the walk or a read merely because
-the design unit was reopened: `arc review pre-publication {name} --json` compares what the reads covered with what would
-land now, and names the read that is owed or the publication ask. Run it at an unchanged head too, since the base branch
-can have moved. Publication is asked again in either case, a draft kept by `--keep-pr` included, because it puts the
-change back before people.
+**Without `--task`**, resume [`verify-design-unit.md`][verify] at its reads. Do not redo the walk or a read merely
+because the design unit was reopened: `arc review pre-publication {name} --json` compares what the reads covered with
+what would land now, and names the read that is owed or the publication ask. Run it as [Step 5][verify-reviews] gives
+it, with its judgments and the settled author check, and at an unchanged head too, since the base branch can have moved.
+Publication is asked again in either case, a draft kept by `--keep-pr` included, because it puts the change back before
+people.
 
 **With a private delivery plan**, reopening without `--task` leaves the design unit in Candidate-bearing
 `**State:** Active`, which projects `sessionType: prepublication` and `workflow: prepare-work-unit`; return to
@@ -137,6 +138,7 @@ again and hands back to [`integrate-design-unit.md`][integrate].
 [integrate]: integrate-design-unit.md
 [prepare]: prepare-design-unit.md
 [verify]: verify-design-unit.md
+[verify-reviews]: verify-design-unit.md#step-5--settle-the-reviews
 [deliver-stack]: ../supplemental/deliver-stack.md
 [amend-design]: ../supplemental/amend-design.md
 [amend-design-gate]: ../supplemental/amend-design.md#entry-gate

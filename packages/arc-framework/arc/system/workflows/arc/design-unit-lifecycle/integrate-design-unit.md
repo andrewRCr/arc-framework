@@ -27,9 +27,9 @@ A _singleton_ has no Delivery Plan and lands as one pull request. This file carr
 Delivery Plan takes the steps marked for it, and reads its member reviews and Candidate actions in
 [prepare-design-unit][prepare-design-unit], which returns it to the calling step here.
 
-Pass `--json` to every review and landing command whose fields a step reads, retries and printed commands included. On a
-singleton, [Following a printed step][code-printed-step] says how to run what a result names. Save each result as it
-arrives, for [the landing report](#report-the-landings-measures).
+Pass `--json`, where it is offered, to every review and landing command whose fields a step reads, retries and printed
+commands included. On a singleton, [Following a printed step][code-printed-step] says how to run what a result names.
+Save each result as it arrives, for [the landing report](#report-the-landings-measures).
 
 ---
 
@@ -340,12 +340,19 @@ reason, detail, decisive coordinates, and `continuation` remedy or terminal expl
 `dependencyChange` is not null, reinstall the project's dependencies first. Make no applicability or review judgment
 before the checkpoint classifies the exact target.
 
-Resolve a base conflict by hand, merging the base without rebasing. Commit without a prior approval unless the
-resolution is a design question, with more than one defensible resolution differing in something a user, a test or
-another unit would see; combining both sides or letting one yield does not decide that. Name in the commit body each
-alternative set aside and why it is strictly worse; where you cannot, ask before committing. Reinstall dependencies if
-the merge changed a lockfile, and request `arc check new-head --from <pre-merge head> --json`. Show the resolution and
-the alternatives at the next ask.
+Resolve a base conflict by hand, merging the base without rebasing. By [DEV-RULES.ARC][dev-rules-arc] § Review-Increment
+Invariant, commit without a prior approval only where all three hold:
+
+- The review had settled at the head you merge into.
+- The host's admission evidence is complete: the result's `payload.observation.admission.state` is not `unresolved`, or
+  its `condition` is `stale-base-test-merge`.
+- The resolution is not a design question, with more than one defensible resolution differing in something a user, a
+  test or another unit would see; combining both sides or letting one yield does not decide that. Name in the commit
+  body each alternative set aside and why it is strictly worse; where you cannot, it is that question.
+
+Otherwise show the Owner the resolution and the alternatives, and commit once they approve. Then reinstall dependencies
+if the merge changed a lockfile, and request `arc check new-head --from <pre-merge head> --json`. Show the resolution
+and the alternatives at the next ask.
 
 **Push the merged head.** On a singleton, run Step 1's publication command at it first. Where the merge is owed a review
 and a local source can read it, that read comes before the push. Otherwise the opening pushes it, and the pull request's
