@@ -1,0 +1,128 @@
+You are performing one fresh adversarial-review pass. This one is a fix check, round 2: an independent review of the
+repairs made to a specification after round 1 checked the repairs of its first review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate.
+
+You are at the root of a disposable clone, detached at commit a6f32667c21a08a12d1fbdd31c0f96cc0d02e846 of `main`. All paths are relative
+to it. The planning files and everything under `review-inputs/` are copied in and belong to no commit.
+
+Goal:
+Attack the repairs. Answer the gate question: does each repair resolve its finding without breaking something else, so
+that the change may stand?
+
+Rubric, four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+- propagation and completeness — that method's sweep;
+- new failure — did a fix introduce a defect?
+Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (read them directly before forming any finding):
+- The specification before and after the repairs: `review-inputs/spec-before.md` and `review-inputs/spec-after.md`. The
+  second is also in place at `.arc/active/current/spec-autonomy-levels.md`.
+- Two entries written with the repairs: `review-inputs/routed-project-inbox-entry.md`, for the project inbox, and
+  `review-inputs/routed-errand-merge-release-entry.md`, for the unit whose draft is
+  `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`.
+- Its upstream draft: `.arc/active/current/draft-autonomy-levels.md`.
+- Contracts the specification expects from work that has not shipped. They describe planned behavior and are not evidence
+  of what the code at this commit does:
+  - `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- Governing project text: `.arc/reference/PROJECT-PRD.md`, `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md` and `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Source: `packages/arc-framework/src/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings as reported are in `review-inputs/round-1-findings.yaml`, where "prior F…" means a finding of the review
+pass before it. Each was approved for a fix, with this action:
+
+- F1 · fix · D2.1, D2.3, D2.5, success criterion 9: The store merges the log entry by entry, as it does an Errand's description, so a sync keeps every entry from both clones. The log decides: a grant it records as ended stays ended, whichever copy survives. While the grant itself is in conflict, it releases nothing. This replaces the rule that any conflict ends the grant and a new approval settles it.
+- F2 · fix · D2.2, D2.5, D2.6: Each entry has its own ID and is never edited. An answer is an entry that names its stop's ID. Two different answers leave the stop unanswered. The grant's counter becomes the ID of its last change.
+- F3 · fix · D3.11, Rollout and compatibility: A merge given ahead takes one more condition: the log must account for the head. An older build that asks without moving the head stays a stated limit. `errand-merge-release` gets an inbound entry for the same gap in its own first step.
+- F4 · fix · D3.5, Testing: State that an approval withdrawn or replaced during a start refuses the whole start, and that a reorder or an edit counts as made just after it, as today.
+- F5 · fix · D2.4, D2.5, D3.10, success criteria 10 and 13: The merge command refuses while a provisional decision has no answer, with or without a grant. Every command that publishes, spends review or merges reads the log and the grant itself, every time.
+- F6 · fix · D2.4, D3.7: A command reads the grant itself, and any result that names a next step includes the generation it read, starting with `arc review resolve`. A command told of no grant refuses while a grant stands, and names the boundary to ask.
+- F7 · fix · D2.8, D3.4: Add the ID, the owner and the change request once there is one. The review policy shows as its sources and ceiling, with its version covered by the confirmation's ID.
+- F8 · fix · Prerequisites: The request must be open at the branch's head and against the approved base. Any other stops, and no second one is opened.
+- F9 · fix · D2.7, D3.8, success criterion 18: Uncommitted edits are always shown on their own, with `git diff HEAD` and the names of new files. The range or the commit list covers only what is committed.
+- F10 · fix · Prerequisites, D2.10, success criterion 17: Growth with finished work is removed and never approved, and only a fixed rise in a recorded count can go to the person. Criterion 17: none of the listed commands reads a finished Errand's grant or log. The prerequisite and the project-inbox entry name the full rebuild. What remains is two file names for each finished Errand, in listings those commands already read.
+- F11 · fix · D2.4: State that an unused `continue` leaves no entry, and that the next session asks the boundary again.
+
+Other approved changes:
+- D3.9: a start with a grant opens the Errand first and then makes the overlap read, before anything is built.
+- D3.3: a person who asks for a run the session did not recommend is brought a plan first.
+- Two entries routed: the older-build gap to `errand-merge-release`, and the full rebuild added to the project-inbox
+  entry on the projection refresh.
+
+The author's corrections while landing these:
+- D2.2: the grant has an `id`, which log entries name; an entry grant has no generation.
+- D2.3: a suspension stands until an entry resumes it and names it; a merge given ahead that the log records as ended has
+  ended.
+- D2.5: `answer` is an entry type of its own, and no rule goes by an entry's time.
+- D2.11: the second limit and its sign follow D2.3.
+- D3.11: the act on the exact head may be a review, the publication or a base reconcile, and the condition on stops
+  reads the log.
+- D2.1, § Alternatives, § Refusals and recovery, § Testing, § Rollout and success criteria 9, 10, 13, 17 and 18 follow
+  the repairs.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Change no file under review and no source. Run focused, non-mutating
+probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under
+`review-probes/`, and say for each claim whether it was probed or traced.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, and which earlier finding's repair it concerns; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
