@@ -1,6 +1,7 @@
 /** Real detached descendants and failed protocol delivery exercise the standalone owner's lifetime. */
 import { afterEach, expect, it } from "vitest";
-import { mkdtemp, readFile, writeFile, access } from "node:fs/promises";
+import { constants } from "node:fs";
+import { mkdtemp, open, readFile, writeFile, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -158,12 +159,43 @@ localIt("keeps a delivered native failure when a SIGTERM-resistant descendant ou
   expect(outcome).toEqual({ status: "completed", exitCode: 7 });
 });
 
-localIt("inspects only the group a record still owns, never a drained or reused one", async () => {
+type Inspection = (directory: string) => Promise<{ status: string; workers: { pid: number; members: number[] }[] }>;
+
+async function exampleInspection(): Promise<Inspection> {
   const loaded: unknown = await import(fileURLToPath(new URL("../../examples/check-runner/local-process.mjs", import.meta.url)));
   if (typeof loaded !== "object" || loaded === null || !("inspectAttempt" in loaded) || typeof loaded.inspectAttempt !== "function") {
     throw new Error("Expected the independent example's attempt inspection");
   }
-  const inspect = loaded.inspectAttempt as (directory: string) => Promise<{ status: string; workers: { pid: number; members: number[] }[] }>;
+  return loaded.inspectAttempt as Inspection;
+}
+
+localIt("reports an attempt active when its adapter ends only after its work was listed, since more could have started", async () => {
+  const inspect = await exampleInspection();
+  const directory = await mkdtemp(join(tmpdir(), "arc-example-inspect-"));
+  directories.push(directory);
+  const adapter = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: "ignore" });
+  const ended = new Promise(resolve => { adapter.once("close", resolve); });
+  try {
+    const stat = await readFile(`/proc/${adapter.pid}/stat`, "utf8");
+    await writeFile(join(directory, "owner.json"), JSON.stringify({ pid: adapter.pid,
+      birth: stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19], planId: randomUUID() }));
+    // reading this record waits for a writer, which can open it only once the inspection has listed the work
+    const listed = join(directory, "listed.json");
+    await execFileAsync("mkfifo", [listed]);
+    const inspection = inspect(directory);
+    let record: Awaited<ReturnType<typeof open>> | undefined;
+    await expect.poll(async () => { record = await open(listed, constants.O_WRONLY | constants.O_NONBLOCK).catch(() => undefined); return record !== undefined; },
+      { timeout: 5000, interval: 10 }).toBe(true);
+    adapter.kill("SIGKILL");
+    await ended;
+    await record!.writeFile(JSON.stringify({ pid: 2 ** 22 + 1, birth: "gone", done: true }));
+    await record!.close();
+    expect((await inspection).status).toBe("active");
+  } finally { adapter.kill("SIGKILL"); }
+}, 15000);
+
+localIt("inspects only the group a record still owns, never a drained or reused one", async () => {
+  const inspect = await exampleInspection();
   const sleeper = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { detached: true, stdio: "ignore" });
   try {
     const pid = sleeper.pid;

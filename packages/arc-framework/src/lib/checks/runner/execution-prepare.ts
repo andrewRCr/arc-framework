@@ -1,5 +1,7 @@
 /** validate captured inputs around adapter preparation and transfer their settled lifetime */
+import { dirname } from "node:path";
 import { batchPortableCheckPaths } from "../batching.js";
+import { labelCapturePlan } from "./capture-labels.js";
 import { createCheckRunnerSession, type CheckRunnerSession } from "./session.js";
 import { PrepareParamsSchema, type OutputParams, type PrepareParams, type PrepareResult } from "./contract.js";
 import { indexRunnerPlan } from "./correlation.js";
@@ -30,6 +32,7 @@ export async function prepareCapturedCheckExecution(inputs: CapturedCheckExecuti
     const { params } = fixed;
     await verifySourcePresentation(params.source, io.source);
     await verifyCapturedEnvironment(params.environment, io.source);
+    await labelLaunch(retainedExecution(inputs, input, planId, undefined));
     control.signal.throwIfAborted();
     launching = true;
     session = createCheckRunnerSession({ argv: input.configuration.argv, cwd: input.callerRoot, launch: io.launch,
@@ -132,6 +135,13 @@ function retainedExecution(inputs: CapturedCheckExecutionInputs, input: PrepareS
     sourceRoot: inputs.source.root, manifest: inputs.source.manifestPath,
     environmentFiles: Object.values(inputs.environment.bindings).flatMap(binding => binding.kind === "file" && binding.state === "file" ? [binding.path] : []),
     ...(session?.recovery === undefined ? {} : { recovery: session.recovery.instructions }) };
+}
+
+/** once an adapter can start, only that adapter can say when these folders are free */
+async function labelLaunch(retained: RetainedCheckExecution): Promise<void> {
+  const directories = new Set([retained.manifest, ...retained.environmentFiles].map(path => dirname(path)));
+  try { await labelCapturePlan([...directories], { planId: retained.planId, adapter: retained.adapter }); }
+  catch (cause) { throw new Error("Captured inputs could not be labelled with their plan; repair temporary storage access and retry the check request.", { cause }); }
 }
 
 function displayOutput(input: PrepareSelectedCheckExecutionInput, output: OutputParams): void {

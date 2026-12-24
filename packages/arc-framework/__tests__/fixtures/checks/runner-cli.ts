@@ -36,6 +36,11 @@ export function startRunnerCli(root: string, environment: NodeJS.ProcessEnv,
     } };
 }
 
+/** wait until ARC counts the next signal as a new interrupt rather than a repeat of the last one */
+export async function waitForDistinctInterrupt(): Promise<void> {
+  await new Promise(resolve => { setTimeout(resolve, 1100); });
+}
+
 /** Read one adapter observation, failing early when the CLI exits before it arrives. */
 export async function waitForRunnerObservation(path: string, cli?: RunnerCli): Promise<string> {
   const deadline = Date.now() + 10_000;
