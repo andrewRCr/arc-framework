@@ -2,7 +2,7 @@
 
 ### `[ ]` **Settle what authority a forward amendment has at `hands-off` and `design-delegated`**
 
-- _Shapes:_ `` `draft-merge-ready-and-design-delegation.md` § What this unit delivers ``
+- _Shapes:_ `` `draft-merge-ready-and-design-delegation.md` § Design calls ``
 - _Created:_ `2026-12-23`
 - _Id:_ `c970aa62`
 
