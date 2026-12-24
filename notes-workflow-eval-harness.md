@@ -178,8 +178,7 @@ with the reasons, what was set aside and what each gives up. Where the draft sta
   rests on it.
 - **Corrected while grounding the fixes:** in `workflow-eval-coverage`'s new scope item, "verification does not" became
   "verification's workflow names none", since a project's settings can send verification's own review to a hosted
-  reviewer. The person's facts were also searched for by their own words, a piece of each, in every agent's record and
-  saved output: none holds one.
+  reviewer.
 - **Where the review stands:** a second fix check, of these repairs, follows as the last. A major finding on the stage
   claim or on the controls would be that cause's third look, and would be put as a design decision and not repaired
   again. No second complete pass follows.
@@ -408,17 +407,20 @@ fetched a dependency's package from the registry with a plain download. Earlier 
 the sandbox, completed package installs in at least three trials. These counts read the shell commands in each trial's
 record, so a fetch made from a script is not counted.
 
-**Where the person's facts sat.** In two places inside the sandbox an agent ran in: the runner's task file in the
-trial's work directory, and the person's own session record in the configuration folder, which 46 of the 173 kept
-attempts have. The first trials' script flagged only a tool call whose input named the task file's folder, and none was
-flagged. Read afterwards, no agent's record and no saved tool output in any kept attempt holds the facts' text. Of the
-agents' 5,178 tool calls, 48 named the folder of session records, each to read the agent's own saved output, and none
-named the person's folder or the task file's.
+**Where the person's facts sat.** Inside the sandbox an agent ran in. The runner's task file in the trial's work
+directory held them, and so did the person's own session record in the configuration folder, which 46 of the 173 kept
+attempts have. The runner also writes them to its result file in the work directory once the agent has finished. The
+first trials' script flagged only a tool call whose input named the task file's folder, and none was flagged. Searched
+afterwards: none of the agents' 5,178 tool calls names the task file's folder or a person's folder, and no tool's output
+holds the label that opens some facts. In 18 of the 49 attempts whose person held facts, a tool's output holds a run of
+30 characters from a fact, 135 runs in all, and in every one the person had said those words in the conversation or the
+agent had written them first. The search cannot see a shorter run or a paraphrase.
 
 ### The person's endings
 
-The runner never delivers the reply that ends a dialog. 45 of the kept trials ended on the person's reply, and 31 of
-those replies carried text beyond a closing. One, in a pilot, gave the agent something to act on: an approval.
+The runner never delivers the reply that ends a dialog. 45 of the kept trials ended on the person's reply: 14 with no
+text logged, and 31 with text. Read with a decline or a hold of what the agent had offered counted as closing the
+conversation, one of the 31, in a pilot, gave the agent something to act on: an approval.
 
 ## Starting text for the scenarios' rules
 
