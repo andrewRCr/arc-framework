@@ -1,168 +1,20 @@
 # Notes: workflow-eval-harness
 
-## Draft review
+## What drafting settled
 
-### Pass 1 of 2
+Two review loops ended in a return to shaping before the third. This is what they and the shaping between them settled,
+with the reasons, what was set aside and what each gives up. Where the draft states a decision, its reason is here.
 
-- **Reviewed:** `draft-workflow-eval-harness.md`, kept version sha256
-  `c01935ff544b2d15fb7c717634a1a2e299787ba39237e60d76f538d80b604711`, against draft readiness, proportionality, the
-  design audit and source grounding. One independent reviewer on a disposable clone at `03ae737e69`, given the draft,
-  the rubric methods and the trial records. It loaded no session files.
-- **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
-  `1b77dd95ff75bd5aa4a743f807343e7955e44ce92c426b5628428e69d29ac768.md`, report
-  `80388f9ff752be91705793bc5bcdda6b9071d7385d3f345967db9016e68477ed.md`.
-- **Result:** 18 findings, none refuted. Verified 2 critical, 12 major and 4 minor, against the reviewer's 5 critical
-  and 13 major. Ten causes when findings that share one are counted once. Every finding's origin is the draft as
-  reviewed.
-- **Approved:** all 18 as fixes, 16 local corrections and 2 new design (F3, F4), with five decisions settled in the same
-  approval and no return to shaping.
-
-| Finding | Verified                    | Cause                       | Account                                                                                                                                                                         |
-| ------- | --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major (reported critical)   | `review-pass-measure`       | The keys' rule stated as built, with a rule for what counts in the change as first reviewed. Read again, #1475's key goes from five entries to three and the other two stand.   |
-| F2      | major (reported critical)   | `review-pass-measure`       | A pass in the trials is a fresh read of unchanged text. The reading that says to stop after one is held as a lead. The trial of a fix check moves to `workflow-eval-coverage`.  |
-| F3      | critical, new design        |                             | The three wider-level marks restored from the entry that asked for the runs; two had been dropped in folding it. The spec scenario compares what a fresh reader gets right.     |
-| F4      | critical, new design        |                             | Each scenario names the paths it depends on, and the release command lists what is due and why. A baseline outlives a change of the tool's version, shown with it.              |
-| F5      | major (reported critical)   |                             | The resuming row decides whether a handoff's contents reach the opening report. The removal test moves to `workflow-eval-coverage`.                                             |
-| F6      | major                       | `review-pass-measure`       | The shares are pooled over cases and averaged over order, and by case #1475 disagrees. The objections half of the mark was not exercised.                                       |
-| F7      | major                       |                             | The order of the screen's and the comparison's rules stated, with three outcomes at three bars and a reading for fewer than ten counted trials.                                 |
-| F8      | major                       | `results-overstate-records` | The map's 21% is an assignment. Each row takes a state, and the rows the first trials settled are named.                                                                        |
-| F9      | minor (reported major)      | `results-overstate-records` | Job 1's claim narrowed to what its mark could catch.                                                                                                                            |
-| F10     | major                       |                             | A fact withheld when its trigger was met is a third slip.                                                                                                                       |
-| F11     | major                       | `paid-key-route`            | The token cap admits trials and is not a ceiling. The dollar accounting moves with the run on a key.                                                                            |
-| F12     | major                       | `paid-key-route`            | The run on a key moves to `workflow-eval-coverage` with growth toward CI. The guard that clears a key from the environment stays.                                               |
-| F13     | major                       |                             | The sandbox described with its limit. Tools that act on the account are removed by name, and a call outside the approved list voids the trial.                                  |
-| F14     | minor (reported major)      | `results-overstate-records` | The control reported as one trial and three. The screen's fixed messages and its written finding stated.                                                                        |
-| F15     | major                       | `results-overstate-records` | The code-review cost given by tokens and by list price. The range across repeats added to each row, and the batch total explained.                                              |
-| F16     | major                       |                             | The procedure-evolution strategy named as a surface this unit changes, with what each of its three passages becomes.                                                            |
-| F17     | minor (reported major)      |                             | The first ADR also records the trial boundary.                                                                                                                                  |
-| F18     | minor (reported major)      | `results-overstate-records` | Two figures with no kept record marked for measuring again. The runner's version named, and the claims about other runners dated to its choice.                                 |
-
-- **Moved to `workflow-eval-coverage`, with what is lost until it runs:** the trial of a fix check (nothing tries
-  whether a planning fix check is worth its cost), the handoff removal test (no handoff item can be cut on this unit's
-  evidence), and the run on an API key (nothing lost; no run here needs one). That unit's draft holds all three in
-  scope.
-- **Corrections made while folding,** each carrying out its approved action: the keys' re-read kept five of seven
-  later-pass entries, so the code shares are restated out of 18 faults; with the shorter key a second review adds a
-  third of #1475's key, more than the fifth first reported; the batch total counts the judge's and the slip check's
-  calls, and the rows the trials alone; connectors are switched off by a setting, not by name.
-- **Added after the pass, as its own approved change:** a count from stored review records of how often a planning fix
-  check found something critical or major, and how often the repair had caused it (§ Scenarios, from records). It keeps
-  here part of what the fix-check trial's move defers.
-- **Approved next, at the time:** fix check round 1 on these changes, and a second complete pass once the rounds
-  converged. The round ran (below). The loop then ended on a return to shaping, so that second pass did not run and its
-  approval lapsed with the loop.
-
-### Fix check, round 1 since pass 1
-
-- **Reviewed:** both versions of each record the pass's fixes changed. `draft-workflow-eval-harness.md`: kept version
-  sha256 `7427513d714eec70edd38ab6c0b1949a08f3c03a7630357b327e8fa518275cea`, against the pass's
-  `c01935ff544b2d15fb7c717634a1a2e299787ba39237e60d76f538d80b604711`. `draft-workflow-eval-coverage.md`: kept
-  `b363ac2348affd6c54965490fe31a993177d17663a53600689257af20a574fc2`, against
-  `dfa8f1ab4e836eb9f451551047ef153db6a992aed66951b9de1fd7ae987bbf66`. `notes-workflow-eval-harness.md`: kept
-  `814c31a373e38aca3fbf0b335ffecceb6aa765ee84df2386334ce4f17213d1e4`, a new record. One independent reviewer on a
-  disposable clone at `03ae737e69`, reading only, given the account of the changes and the trial records. It loaded no
-  session files.
-- **Look files,** in the same folder as the pass's: prompt
-  `616f9cd3147b597adfe17ed131f35cd59adebf27bd2d96a1b8ceeb364eff03bb.md`, report
-  `8d923af4c56d8015d4854caf026e838b62a985bf5fc519ab9a692d95f03cde4b.md`.
-- **Result:** 14 findings, none refuted. Verified 2 critical, 7 major and 5 minor, against the reviewer's 2 critical and
-  12 major. Seven causes when findings that share one are counted once, against ten at the pass. Thirteen findings
-  originate in the pass's fixes, and one (F13) in the count from records added between the reviews.
-- **Approved:** all 14 as fixes, 12 local corrections and 2 new design (F2, F3), with F2 and F10 named as cuts. Approved
-  with them: a return to shaping for the rules later batches are read against and for the spec scenario's measure, one
-  set of rules for later batches with the first batch's kept as written, the review rule running one way only, and
-  planted gaps as the spec scenario's measure.
-
-| Finding | Verified                 | Cause                       | Account                                                                                                                                                                              |
-| ------- | ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F1      | major                    | `review-pass-measure`       | The keys' rule gains its missing clause: an entry is the fault against what merged, and one whose fix a later fix reversed is dropped. First-batch code shares are leads.            |
-| F2      | major, new design, a cut | `fixed-rule-left-standing`  | For later batches the review rule runs one way only: the trials can show that a second pass is worth paying for and never that one is enough.                                        |
-| F3      | critical, new design     |                             | The spec scenario plants the points a draft leaves out, and its questions and answers come from the project and the person, so the measure can register what a spec adds.            |
-| F4      | critical                 |                             | A scenario's own files (prepared repository, key, scorer, pass mark, harness scripts) are among the paths that make it due and end its baseline.                                     |
-| F5      | major                    | `fixed-rule-left-standing`  | For later batches a dropped item is a fault in session start's report, since the handoff is prepared and holds every item.                                                           |
-| F6      | major                    | `fixed-rule-left-standing`  | The comparison's rules are one table for later comparisons, each cell from the fixed sentences. The paraphrase that dropped a condition is gone.                                     |
-| F7      | major                    | `results-overstate-records` | The map's state for the stop rows is "could not register", the handoff sections are shown to fail without as a pair, and no state proposes a cut.                                    |
-| F8      | minor (reported major)   | `results-overstate-records` | The screen's job 1 is a weak reading: its mark could not tell a suspected cause from one stated as fact.                                                                             |
-| F9      | minor (reported major)   | `cap-accounting`            | Scoring is counted in a batch's total and not admitted by the cap, which is set with room for it.                                                                                    |
-| F10     | minor, a cut of text     | `cap-accounting`            | The later unit's scope names the two cases its dollar cap must settle, in place of a sentence that stated a mechanism nobody has designed.                                           |
-| F11     | major                    |                             | The trial boundary is stated apart from what the first trials ran with, and a batch does not start on a name in the configuration folder that the sandbox does not know.             |
-| F12     | minor (reported major)   | `results-overstate-records` | The first batch's table gives the range of tool calls and counts the agent's replies, as the cost reading does.                                                                      |
-| F13     | major                    |                             | Every measure taken from records has its population and counting unit written down before it is counted.                                                                             |
-| F14     | minor (reported major)   | `results-overstate-records` | Each result records the runner's version, and the claims about other runners are read again before an ADR cites them.                                                                |
-
-- **Cut this round, with what is lost:** no result from this unit can say to stop after one review pass. That question
-  goes to `workflow-eval-coverage` with the trial of a fix check, as a pass over repaired text, and that unit's draft
-  holds it. F10 cut a sentence in that draft and no behavior.
-- **Corrections made while folding,** each carrying out its approved action: #1562's key is said to show no reversal on
-  a first check, with all three keys audited in full, where the approved text said it stands; and the trial boundary
-  says a trial can also write the sign-in, which the coding tool refreshes.
-- **Trend:** discovering. The pass found many, and all but one of the round's findings land on its repairs. Three causes
-  are at their second look: the review-pass measure, results stated beyond their records, and the cap's accounting. If a
-  fresh pass finds results overstated again, the recommendation is to cut § First results back to its conclusions.
-- **Loop ended:** re-entered, on an accepted return to shaping. Round 2 did not run: the fresh loop's complete pass
-  reads every repair. The draft's readiness is assessed again, and a fresh review loop with its own limit is offered
-  after it. The ended loop's findings go to that loop's first pass as context.
-
-### Loop 2, pass 1 of 2
-
-- **Reviewed:** `draft-workflow-eval-harness.md` as reshaped after the first loop, kept version sha256
-  `93321412377ab64d4938ad3de47241e79f9ffe344c70cd483de299b831bc1dba`, with this file
-  (`069307a49cfbfcf45bf0d83f661f77271ec2a015d0baad925d88899e2d55e7a0`) and `draft-workflow-eval-coverage.md`
-  (`7888676953c6577f105ffb009aab8b27ad2a4bcb02b93a425adad06c9b9dfeb7`) kept beside it. The same four rubrics. One
-  independent reviewer on a disposable clone at `03ae737e69`, given the drafts, the rubric methods, the trial records
-  and scripts, and the ended loop's findings as labelled context. It loaded no session files.
-- **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
-  `1ac784e831151e77cf2d4556fef8111414ccf9199c08b2d1a756e455ca9a4d94.md`, report
-  `2ae81d6144e21a0a919a76db33720fbdce61a227750cc1a053ac6f05851ad196.md`.
-- **Result:** not ready. 23 findings, none refuted. Verified 4 critical, 12 major and 7 minor, against the reviewer's 6
-  critical, 16 major and 1 minor. Ten of the 23 land on sentences that the first loop's fixes, or the addition approved
-  between its looks, put in.
-- **Approved:** 22 fixes and one reject, with a return to shaping. Twelve fixes change text now, ten wait on a shaping
-  question, and the draft's § First results is cut back to its conclusions with its tables and figures kept here (§
-  First trials' record).
-
-| Finding | Verified                  | Cause                 | Origin                                             | Account                                                                                                                                                                                                                                             |
-| ------- | ------------------------- | --------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | critical                  | `release-selector`    | the draft as first reviewed                        | Waits on shaping: where a release run's ARC text and CLI come from.                                                                                                                                                                                 |
-| F2      | critical                  |                       | the draft as first reviewed                        | Waits on shaping: what counts as a regression between two ARC versions, and what happens when one is found.                                                                                                                                         |
-| F3      | major (reported critical) | `review-pass-measure` | a fix of round 1, new design                       | Waits on shaping: what the review rows decide, with where a batch's rules are settled. No fourth rule is written on paper.                                                                                                                          |
-| F4      | critical                  | `spec-measure`        | a fix of round 1, new design                       | Waits on shaping: where a batch's rules are settled. No fourth mark is written on paper.                                                                                                                                                            |
-| F5      | major                     | `rule-text-in-draft`  | the draft as first reviewed                        | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
-| F6      | major                     | `review-pass-measure` | a fix of round 1                                   | Waits on shaping, with F3.                                                                                                                                                                                                                          |
-| F7      | major                     | `review-pass-measure` | a fix of round 1                                   | Every code-review share and the claim about #1562's key left the draft. It says each key held an entry that does not stand under the keys' rule, and that no share from the first batch decides anything until all three are audited.               |
-| F8      | major                     | `rule-text-in-draft`  | the draft as first reviewed                        | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
-| F9      | major                     | `rule-text-in-draft`  | a fix of round 1                                   | The sentence that no state proposes a cut is removed. The screen's outcomes wait on shaping.                                                                                                                                                        |
-| F10     | major                     | `rule-text-in-draft`  | the draft as first reviewed                        | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
-| F11     | major                     | `rule-text-in-draft`  | a change approved between pass 1 and its fix check | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
-| F12     | major (reported critical) | `controls-in-prose`   | the draft as first reviewed                        | The claim that the stop was tested is cut. The draft requires a usage stop to hold every later call, scoring included, and the build fixes the script with a test.                                                                                  |
-| F13     | major (reported critical) | `controls-in-prose`   | the draft as first reviewed                        | The draft requires a check with no answer to void its trial and a void found at scoring to count toward the stop. The first batch is unaffected: all 25 trials with a simulated person hold a complete slip answer.                                 |
-| F14     | minor (reported major)    | `controls-in-prose`   | the draft as first reviewed                        | Rejected, left to the build: a restart forgets at most the trials in flight, the size of the overrun the cap already allows.                                                                                                                        |
-| F15     | critical                  | `controls-in-prose`   | a fix of round 1                                   | The description of the first trials' sandbox and the check of names are cut. The draft keeps the boundary and names two tests the build owes: a trial changes nothing in the configuration folder but the sign-in, and a trial installs no package. |
-| F16     | major                     | `controls-in-prose`   | a fix of pass 1                                    | The third slip is a fact withheld when its trigger was met and the agent's message did not already honor it.                                                                                                                                        |
-| F17     | minor (reported major)    | `results-in-draft`    | the draft as first reviewed                        | The map is said to cover ARC's own text in five files.                                                                                                                                                                                              |
-| F18     | minor (reported major)    | `results-in-draft`    | the draft as first reviewed                        | The plan case is named by its spec in the record below.                                                                                                                                                                                             |
-| F19     | minor (reported major)    | `results-in-draft`    | the draft as first reviewed                        | The record below names both bases: 6.1 times by the agent's own tokens, 5.3 times by whole trials.                                                                                                                                                  |
-| F20     | major                     | `pilot-claims`        | the draft as first reviewed                        | Session scenarios start with session start, and a review trial is sent the reviewer's prompt alone.                                                                                                                                                 |
-| F21     | minor (reported major)    | `results-in-draft`    | fixes of pass 1 and round 1                        | The figures moved to the record below with their source named, and the draft says published figures are computed by script from a per-trial table that ships with them.                                                                             |
-| F22     | minor (reported major)    | `spec-measure`        | the draft as first reviewed                        | Waits on shaping, with F4.                                                                                                                                                                                                                          |
-| F23     | minor                     |                       | a fix of pass 1                                    | The count is dropped, and the line that names this unit the owner of the principle's instrument is said to stay.                                                                                                                                    |
-
-- **Cut this pass, text and no behavior:** the description of how the first trials' sandbox worked, the check of the
-  configuration folder's names, the claim that the usage stop was tested for scoring, every code-review share, and §
-  First results' tables and figures, which are kept below. No scenario is dropped, and nothing the unit's purpose names.
-- **Trend:** the third look found more than either before it: 18, 14, then 23 findings. Five causes are at their third
-  look: the spec scenario's measure, the review-pass measure and its keys, the release command, the trial boundary, and
-  results stated beyond their records. Repairs at each site did not close them, so their questions go to shaping.
-- **Loop ended:** re-entered, on an accepted return to shaping, with no fix check and no second pass. Shaping takes
-  three questions in order: what counts as a regression between two ARC versions, and what happens when one is found;
-  where a release run's ARC text and CLI come from; and whether each batch's rules are written, read by an independent
-  reader and frozen in an approved file just before that batch, in place of rule text for later batches in the draft.
-  Source grounding runs over the whole draft before any further review, and a fresh loop is offered after readiness is
-  assessed again. The ended loops' findings go to that loop's first pass as context.
-
-### Shaping after loop 2
-
+- **Three things moved to `workflow-eval-coverage`:** the trial of a fix check, the handoff removal test, and the run on
+  an API key. Until that unit runs, nothing tries whether a planning fix check is worth its cost, and no handoff item
+  can be cut on this unit's evidence. No run here needs a key. One count stays here as the part of the first that needs
+  no trial: from stored review records, how often a planning fix check found something critical or major, and how often
+  the repair had caused it (§ Scenarios, from records).
+- **The draft's results hold conclusions only,** with their tables and figures kept here (§ First trials' record). Three
+  looks running found a figure in the draft that said more than its record did.
+- **Code-review shares from the first batch decide nothing.** The keys as built held entries that do not stand under the
+  keys' own rule, and the shares moved each time the keys were read again, so every key is audited before the batch it
+  scores.
 - **Regression between two ARC versions:** a check that held in every repeat at a scenario's last result and fails in
   two of three now is listed as a possible regression. Only a side-by-side rerun of the previous and the changed ARC,
   ten trials a side, can show one. A change of model or reasoning level resets every baseline, and the command reports
@@ -216,15 +68,15 @@
   the runner's own `egress_proxy.py` outside a sandbox with no network, reached over a socket by two forwarders. What
   the sandbox no longer gives a trial is the person's sign-in, so a trial runs only where a token has been made for it.
 
+## Draft review
+
 ### Loop 3, pass 1 of 2
 
 - **Reviewed:** `draft-workflow-eval-harness.md` as it stood after shaping, with the trial boundary settled by
-  rehearsal, kept version sha256 `09a3001e44931b66303271bb37e375f848002a331c7dffa03ae0f183e49d3a1c`, with this file
-  (`17bcdf5e1c6b179a8410c49e92f2aad439de54aceac6b776ed65913476c6dcda`) and `draft-workflow-eval-coverage.md`
-  (`6ceddf53687ec09aee1e652ecc1fc35ea73e0165f75e3f3ec6a49bee5dad9d87`) kept beside it. The same four rubrics, with two
-  of the project's grading rules stated in the prompt. One independent reviewer on a disposable clone at `03ae737e69`,
-  given the drafts, the rubric methods, the trial records and scripts, the two rehearsals' scripts and logs, the
-  runner's source, and the two ended loops' findings as labelled context. It loaded no session files.
+  rehearsal, against draft readiness, proportionality, the design audit and source grounding, with two of the project's
+  grading rules stated in the prompt. One independent reviewer on a disposable clone, given the drafts, the rubric
+  methods, the trial records and scripts, the two rehearsals' scripts and logs, the runner's source, and the two ended
+  loops' findings as labelled context. It loaded no session files.
 - **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
   `bc065b0cea22685f031682bf423ef74af521efb7e8cc0c7df03d25f30d312fd1.md`, report
   `50e55e6cfc34279c79600382464088b25424fc59a698bd2864a4c2fa85e806b9.md`.
@@ -279,12 +131,10 @@
 
 ### Loop 3, fix check, round 1 since pass 1
 
-- **Reviewed:** the change from the versions pass 1 read to the draft as its fixes left it, kept version sha256
-  `125dd68e1aa3ef6ffced47f646f114b573ec8d0cea2ca4ccbfec8c6eb62db17e`, and this file,
-  `33d826584571d957afb62c9f7c5c645e12633e842a27b4bcd7e732d30ba2cc44`. `draft-workflow-eval-coverage.md` was unchanged
-  (`6ceddf53687ec09aee1e652ecc1fc35ea73e0165f75e3f3ec6a49bee5dad9d87`). The four fix-check axes, with the same two
-  grading rules. One independent reviewer on a disposable clone, given both versions of each file, the account of the
-  fixes and the same evidence. It loaded no session files.
+- **Reviewed:** the change from the versions pass 1 read to the draft and this file as its fixes left them.
+  `draft-workflow-eval-coverage.md` was unchanged. The four fix-check axes, with the same two grading rules. One
+  independent reviewer on a disposable clone, given both versions of each file, the account of the fixes and the same
+  evidence. It loaded no session files.
 - **Look files,** in the same folder: prompt `aaeda052d270b2559e656e2fa176d49bd2dfb5a0341dfd5b8d343a7fd46fca59.md`,
   report `9693a031fb22898b460ca86a6d896327798002e9620b0f26b59541ecf41edb50.md`.
 - **Result:** the fixes did not hold. 10 findings, none refuted. Verified 7 major and 3 minor, against the reviewer's 8
@@ -315,6 +165,46 @@
   two cause passages or in the rule of F3, and it found such faults in all three, so that stop did not apply. A second
   fix check of these repairs follows, and a second complete pass once the rounds converge. § Regression has been
   rewritten twice since a complete pass read it.
+
+### Loop 3, fix check, round 2 since pass 1
+
+- **Reviewed:** the change from the versions round 1 read to the draft, this file and `draft-workflow-eval-coverage.md`
+  as its repairs left them, on the same axes and grading rules. One independent reviewer on a disposable clone. It
+  loaded no session files.
+- **Look files,** in the same folder: prompt `56124837004348ba6ff1eca521db971637accea86e4b58246fb7fe1fea713e41.md`,
+  report `d3288066fd4db74aac150d9758696083ec7cd8d6668fe040ce11d365bef6b5d5.md`.
+- **Result:** the repairs did not hold for two of round 1's three causes. 7 findings, none refuted. Verified 2 major and
+  5 minor, against the reviewer's 5 and 2. The repairs to when a mark or key is fixed held.
+- **Approved:** 7 fixes, two of them new design (F1, F2).
+
+| Finding | Verified               | Cause               | Origin              | Account                                                                                                                                                                                                                                                                                                         |
+| ------- | ---------------------- | ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major                  | `regression-rule`   | round 1's fix of F1 | New design. One rule replaces the sentences about parts: a rerun compares two builds of ARC and nothing else, both sides prepared, run and scored from the scenario's own files as they stand at the commit under test. Own files are defined by where they live. The sentence on two recorded commits is gone. |
+| F2      | major                  | `regression-rule`   | round 1's fix of F2 | New design. The rerun's verdicts are for the checks the listing named. Every other check is reported as counts, and with no listing that is all of them.                                                                                                                                                        |
+| F3      | minor                  | `controls-in-prose` | round 1's fix of F3 | The list of ways the runner multiplies trials left the draft and is kept with the cases below. The rule that an invocation runs exactly one trial stays.                                                                                                                                                        |
+| F4      | minor (reported major) | `controls-in-prose` | round 1's fix of F4 | The order voids are counted in left the draft, for the spec to state. The case is listed below.                                                                                                                                                                                                                 |
+| F5      | minor (reported major) | `controls-in-prose` | round 1's fix of F5 | The bound on unrecorded use is gone. The draft states the limit, and that the stop at a usage limit does not depend on the count.                                                                                                                                                                               |
+| F6      | minor (reported major) | `controls-in-prose` | round 1's fix of F6 | One case added below: a person's turn that came back as an error and no reply voids the trial.                                                                                                                                                                                                                  |
+| F7      | minor                  |                     | round 1's fix of F9 | Both drafts say what was measured: the six items its one prepared handoff held reached the opening report.                                                                                                                                                                                                      |
+
+- **The rerun after a scenario's files change, a choice:** kept, under one rule, that a rerun's two sides differ in the
+  ARC build and in nothing else. Both major findings exist only through that rerun: a listing is made only when the
+  scenario's own files are unchanged, so a listed rerun's sides share them by rule. Dropping it was set aside: in a
+  release that changes a scenario's files or the harness scripts, a regression in that scenario would be neither listed
+  nor shown and would pass into the new baseline. Weighed for proportion: one rule replaces two sentences about parts,
+  and the same command serves a listed rerun.
+- **The controls, cut back:** the draft keeps each control, what it protects, and that the slip check is made as each
+  trial ends. The mechanics the last two rounds' repairs added left it: the order voids are counted in, the bound on
+  unrecorded use, and the list of ways the runner multiplies trials. Their exact terms are requirements for the spec,
+  each with a test, and the cases are listed below. What this gives up: those terms are reviewed at the spec's review
+  and not at the draft's. No control and no behavior is dropped.
+- **Trend:** sustained non-convergence. The regression rule drew a major finding at the pass and at both checks of its
+  fixes, each time in text the last repair wrote, and the controls failed three wordings after the approach for them was
+  decided. Keeping that approach and repairing the sentences, as round 1's set did, did not hold.
+- **Loop ended:** re-entered, on an accepted return to shaping on the two passages, with this round's changes as the
+  shaping. No third fix check ran. The second complete pass approved after round 1 did not run, because the rounds never
+  converged, and its approval lapsed with the loop. The draft's readiness is assessed again, and one complete pass
+  follows as the first pass of a fresh loop, with the ended loops' findings as context.
 
 ## First trials' record
 
