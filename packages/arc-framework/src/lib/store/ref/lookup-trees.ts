@@ -92,7 +92,8 @@ async function readProcessLookupTrees(context: RefBackendContext, tips: Readonly
 async function captureLookupTrees(context: RefBackendContext, tips: ReadonlyMap<string, string>, saved: boolean): Promise<StoreResult<RefLookupCapture>> {
   const directories = new Map<string, readonly string[]>();
   const captured = tips.size > 0 ? await readRefTrees(context, tips, undefined, directories) : new Map<string, RefTreeEntry[]>();
-  const payloads = claimPayloadPatterns(context);
+  // only a search by claim reads payloads, and a saved state is searched by name alone
+  const payloads = saved ? [] : claimPayloadPatterns(context);
   const queries = [...new Set([...captured.values()].flatMap((entries) => entries.filter(({ path }) =>
     /(?:^|\/)metadata-[^/]+\.json$/u.test(path) || payloads.some((pattern) => pattern.test(path))).map(({ oid }) => oid)))];
   const objects = await readBatchObjects(context, queries);

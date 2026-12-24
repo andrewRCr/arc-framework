@@ -220,7 +220,8 @@ function watchedStore(f: RefConformanceFixture) {
 describe.each(lifecycleKinds)("saved %s reads by name", kind => {
   const ended = (at: typeof quarter) => ({ kind: "completed" as const, quarter: at });
   /** seed an owner whose record differs from the target's, so the two never share one stored object */
-  const seedOther = (f: RefConformanceFixture, name: string) => seed(f, f.reference(kind, name), f.content(f.reference(kind, name), "changed"));
+  const seedOther = (f: RefConformanceFixture, name: string, of: typeof kind | "work-item/record" = kind) =>
+    seed(f, f.reference(of, name), f.content(f.reference(of, name), "changed"));
   const blobOf = async (f: RefConformanceFixture, content: string) => {
     const result = await f.ports.rawExec(["hash-object", "--stdin"], { input: new TextEncoder().encode(content) });
     return new TextDecoder().decode(result.stdout).trim();
@@ -247,26 +248,27 @@ describe.each(lifecycleKinds)("saved %s reads by name", kind => {
   it("reads a live owner without opening an archived quarter or another owner's records", async () => {
     const f = await createRefFixture();
     await archive(f, await seedOther(f, "ended"), quarter);
-    const other = await seedOther(f, "other");
+    const others = [await seedOther(f, "other"), await seedOther(f, "errand", "work-item/record")];
     const target = await seed(f, f.reference(kind));
     const asOf = await f.settle(), { store, asked } = watchedStore(f);
 
     expect(success(await store.read({ reference: named(target), asOf }))).toEqual(target);
     expect(asked).toContain(await blobOf(f, target.content));
     expect(asked).not.toContain(await tipOf(f, `refs/arc/archive/${quarter}`));
-    expect(asked).not.toContain(await blobOf(f, other.content));
+    for (const record of others) expect(asked).not.toContain(await blobOf(f, record.content));
   });
 
   it("reads an archived owner without opening another owner's records", async () => {
     const f = await createRefFixture();
-    const live = await seedOther(f, "live");
-    const other = await archive(f, await seedOther(f, "other"), olderQuarter);
+    const others = [await seedOther(f, "live"), await seedOther(f, "live-errand", "work-item/record"),
+      await archive(f, await seedOther(f, "other"), olderQuarter),
+      await archive(f, await seedOther(f, "ended-errand", "work-item/record"), olderQuarter)];
     const target = await archive(f, await seed(f, f.reference(kind)), quarter);
     const asOf = await f.settle(), { store, asked } = watchedStore(f);
 
     expect(success(await store.read({ reference: named(target), asOf }))).toEqual(target);
     expect(asked).toContain(await blobOf(f, target.content));
-    for (const record of [live, other]) expect(asked).not.toContain(await blobOf(f, record.content));
+    for (const record of others) expect(asked).not.toContain(await blobOf(f, record.content));
   });
 
   it("selects the owner that held the name then, whatever holds it now", async () => {
