@@ -1014,14 +1014,12 @@ continuation, session start follows the split, and the asks read what they show 
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **6.6.a The six landing cases**
-        - Build `test-first` (one behavior at a time):
-            - a settled singleton: publication, then one approval of the exact head
-            - only completion content on a tracked path changes after the reads, so the two trees differ (the unit's
-              tracked export removal where it has no such path): carries by path treatment, with no extra review ask
-            - a stored record written after the reads: the head does not move, nothing asked
-            - base advances without touching the change: carries, nothing asked
-            - something reviewable changes after the reads: a read of the difference
-            - a session interrupted between two steps continues from the result's command
+        - `singleton-landing-cases.e2e.test.ts` runs each case through a landing driver (`helpers/landing-driver.ts`)
+          that runs every printed step in a fresh process and records each ask by kind and each release stop. Every
+          case asks twice, publication and merge, at the head that lands. The removed review copy carries by path
+          treatment, a stored record leaves the head, a disjoint base advance carries, a reviewable change takes a read
+          of exactly the difference, and an interruption before the push or before the merge resumes from the printed
+          command. Each case was also run against a history that should fail it.
 
     - `[ ]` **6.6.b The vehicle matrix**
         - Build `test-first` (one behavior at a time):
