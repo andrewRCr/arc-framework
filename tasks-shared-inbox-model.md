@@ -268,7 +268,7 @@ every entry ends in exactly one place with its text whole. Every case in the des
 next offer that a close prints and the report of a fold or a merge that stops, which later phases build. The test of a
 refusal fails without the observation wherever the store alone would merge the older write.
 
-### `[ ]` **3.1 A queue set refuses a changed queue and settles conflicts by name — D1.3, D1.10**
+### `[x]` **3.1 A queue set refuses a changed queue and settles conflicts by name — D1.3, D1.10**
 
 - _Goal:_ A person's queue is replaced only by someone who saw it as it is, conflicts included.
 
@@ -284,7 +284,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - A conflict about a queue that has no record shows only once a set creates the queue. No command removes that
           record.
 
-    - `[ ]` **3.1.c Repair a damaged queue**
+    - `[x]` **3.1.c Repair a damaged queue**
         - The listing's refusal carries the conflicts, and its remedy says to name them.
 
 ### `[ ]` **3.2 A full start is held to the entry it was given — D1.1, D1.4, D1.5, D1.10**
