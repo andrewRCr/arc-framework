@@ -5,6 +5,7 @@ import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELDS, changeEntryFields, invalidEntryFieldValue, joinEntryText, readEntryField, splitEntryText, validEntryFieldValue, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import { openCommentAt } from "./entry-text.js";
 import type { ResolvedEntryList } from "./lists.js";
+import { isSentenceLine } from "./opening.js";
 import { failure } from "./refusals.js";
 import type { InboxOutcome } from "./types.js";
 
@@ -21,9 +22,6 @@ const LABELS = [
   { key: "shapes", field: "Shapes", flag: "--shapes" },
 ] as const;
 const TEXTS = [...LABELS.map(({ key, flag }) => ({ key, flag })), { key: "opening", flag: "--opening" }] as const;
-
-/** a line that Markdown or the entry grammar reads as something other than a sentence */
-const NOT_A_SENTENCE = [/^(?:#{1,6}|[-*+>|]|\d{1,9}[.)])(?:\s|$)/u, /^(?:`{3}|~{3}|={3}|-{3}|\*{3}|_{3})/u, /^_[^_]+:_/u];
 
 /** take the entry options from a command's own options
  * @param given - parsed options, which may hold others
@@ -52,7 +50,7 @@ export function readEntryOptions(given: EntryOptions): InboxOutcome<EntryOptions
     if (value !== undefined && !validEntryFieldValue(field, value)) return failure("invalid-input", invalidEntryFieldValue(field, value), `Correct ${flag}, then retry.`);
   }
   const { opening } = options;
-  if (opening !== undefined && (opening === "" || /[\r\n]/u.test(opening) || NOT_A_SENTENCE.some(form => form.test(opening)))) {
+  if (opening !== undefined && (/[\r\n]/u.test(opening) || !isSentenceLine(opening))) {
     return failure("invalid-input", "The opening is not one line of plain text.", "Give --opening one sentence, without a heading, list, quote, field or code block, then retry.");
   }
   return { status: "ok", result: options };
