@@ -1,17 +1,17 @@
 /** Bind view targets and artifact reads to one store, exact record identities, and projected coordinates. */
 import { resolve } from "node:path";
 import { z } from "zod";
-import { readProjectionCheckoutContext } from "../lib/store/checkout-layout.js";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
 import { readWorkUnit, readLifecycleMetaFields } from "../lib/store/lifecycle-write.js";
 import { readWorkItemByUid } from "../lib/store/work-item-uid.js";
 import { WorkUnitReadPlacementSchema } from "../lib/store/placement.js";
 import { workItemArtifactPath, workItemArtifactPathAt, workItemLayoutPlacement } from "../lib/store/lifecycle-storage.js";
-import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, type RecordReference } from "../lib/store/identity.js";
+import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, sameReference, type RecordReference } from "../lib/store/identity.js";
 import { familyOf, type KindId } from "../lib/store/catalog.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import { readLifecycleDesign } from "../lib/store/lifecycle-design.js";
+import { readExistingIndex } from "../lib/store/projection/existing-index.js";
 import { lifecycleRecordPath, cohortDocumentPath } from "../lib/store/lifecycle-record-path.js";
 import { resolveArcPath, type WorkUnitArtifactKind } from "../lib/layout/index.js";
 import type { ViewArtifactDependencies } from "../lib/view-artifact.js";
@@ -34,18 +34,9 @@ export async function resolveStoreViewTarget(input: { cwd: string; store: Store;
 async function resolveUidViewTarget(input: { cwd: string; store: Store; slug: string }, uid: string): Promise<ViewTargetResult> {
   const read = await readWorkItemByUid(input.store, uid, ["work-item/meta"]);
   if (read.status === "ok") return read.result === null ? { status: "unavailable", slug: input.slug }
-    : { ...await targetFromMeta(input.cwd, read.result), byUid: { uid, ownFiles: await hasOwnFiles(input.cwd, read.result) } };
+    : { ...await targetFromMeta(input.cwd, read.result), uid };
   const { condition, remedy } = read.status === "refused" ? read.refusal : read;
   return { status: "unavailable", slug: input.slug, message: `${condition} ${remedy.text}` };
-}
-
-// a slug can pass to another unit while a file stays behind, so only the checkout's recorded UID ties a live unit to its
-// files. each archived unit has its own numbered folder.
-async function hasOwnFiles(cwd: string, meta: StoreRecord): Promise<boolean> {
-  const { kind } = WorkUnitReadPlacementSchema.parse(meta.placement), { owner } = meta.reference;
-  if (kind !== "active") return kind === "completed";
-  const { layout, uid } = await readProjectionCheckoutContext(cwd);
-  return uid !== undefined && owner.type !== "person" && owner.uid === uid && layout.claim === owner.name;
 }
 
 async function targetFromMeta(cwd: string, meta: StoreRecord): Promise<ResolvedViewTarget> {
@@ -102,10 +93,19 @@ export function createStoreViewArtifactReader(input: { cwd: string; store: Store
     try {
       const selected = await STORE_VIEW_SELECTORS[request.kind]({ ...input, request });
       if (selected === null) return { status: "absent" };
-      return { status: "found", path: selected.path, content: selected.record.content, version: selected.record.version,
+      const path = request.target?.uid === undefined ? selected.path : await recordedFile(input.cwd, selected);
+      return { status: "found", path, content: selected.record.content, version: selected.record.version,
         conflicts: selected.record.conflicts, warnings: selected.warnings ?? [] };
     } catch (error) { return { status: "error", message: error instanceof Error ? error.message : String(error) }; }
   };
+}
+// a slug's path can hold another unit's file, so a unit chosen by UID gets the file this checkout's index records for it
+async function recordedFile(cwd: string, { record, path }: StoreViewSelection): Promise<string | null> {
+  const read = await readExistingIndex(cwd, "all");
+  if (read.kind !== "index") return null;
+  const paths = Object.entries(read.index.entries).flatMap(([held, entry]) =>
+    entry.kind === "record" && sameReference(entry.reference, record.reference) ? [resolve(cwd, held)] : []);
+  return paths.includes(path) ? path : paths[0] ?? null;
 }
 function ownRecord(kind: KindId, artifact: WorkUnitArtifactKind): StoreViewSelector {
   return async input => {
@@ -139,7 +139,7 @@ async function selectDesign(input: StoreViewSelectionInput): Promise<StoreViewSe
   if (primary === null) return null;
   const design = await readLifecycleDesign(input.store, primary);
   if (design.record === null) {
-    if (design.warnings.length > 0) throw new Error(`${design.warnings.join(" ")} Repair the design inventory, then retry arc view design --for ${input.request.target?.byUid?.uid ?? primary.reference.owner.name}.`);
+    if (design.warnings.length > 0) throw new Error(`${design.warnings.join(" ")} Repair the design inventory, then retry arc view design --for ${input.request.target?.uid ?? primary.reference.owner.name}.`);
     return null;
   }
   const path = await lifecycleRecordPath(input.cwd, primary, design.record);

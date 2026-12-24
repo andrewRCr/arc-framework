@@ -44,7 +44,7 @@ export interface ResolvedViewTarget {
   taskListPath: string | null;
   artifactSource?: { kind: "checkout"; cwd: string } | { kind: "ref"; ref: string } | { kind: "store"; reference: RecordReference };
   /** present when a UID selected the unit, since its slug can lead to another unit's record or files */
-  byUid?: { uid: string; ownFiles: boolean };
+  uid?: string;
 }
 
 export type ViewTargetResult =
@@ -52,9 +52,9 @@ export type ViewTargetResult =
   | { status: "completed"; slug: string }
   | { status: "unavailable"; slug?: string; message?: string };
 
-/** one record read selected by a semantic view kind */
+/** one record read selected by a semantic view kind; a null path means no file here is known to hold it */
 export type StoreViewArtifactRead =
-  | { status: "found"; path: string; content: string; version: RecordVersion; conflicts: readonly RecordReference[]; warnings?: string[] }
+  | { status: "found"; path: string | null; content: string; version: RecordVersion; conflicts: readonly RecordReference[]; warnings?: string[] }
   | { status: "absent" }
   | { status: "error"; message: string };
 /** store selection stays at the handler boundary; the resolver receives only record facts */
