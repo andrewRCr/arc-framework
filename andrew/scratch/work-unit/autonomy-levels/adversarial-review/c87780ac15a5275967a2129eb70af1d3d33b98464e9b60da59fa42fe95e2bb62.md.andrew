@@ -1,0 +1,134 @@
+findings:
+  - id: F1
+    title: Ending a grant before the first review leaves no approval route for that review
+    severity: critical
+    locus: "spec-after.md D2.4, D2.6–D2.7, D3.7 and criterion 10"
+    evidence: >-
+      Traced. D2.4 requires approval for the act when no grant stands and sends a refusal to a boundary. D2.6–D2.7 provide only commit, publication and merge boundaries. The planned right-sizing spec D2.1 and D2.5 puts the review terms at the change gate before the first review. The shipped run-errand workflow likewise takes the change approval before the first `arc review local prepare`.
+    rationale: >-
+      End a grant after its released commit and before its first local review. The ordinary change gate never happened, and the publication stop comes after the local review. Following ordinary review dispatch can spend the review without the approval it normally inherits. Enforcing the new rule strictly leaves the session with a refusal and no boundary that can supply the missing approval. Define the approval and continuation before review spend, and test withdrawal at that point.
+    fails: "Closure and propagation for prior F4."
+
+  - id: F2
+    title: Discarding a conflict can restore a grant without a resume decision
+    severity: critical
+    locus: "spec-after.md D2.3 lines 425–458 and Refusals and recovery"
+    evidence: >-
+      Traced. In packages/arc-framework/src/lib/store/ref/sync-records.ts, `chooseRecord` keeps the selected grant's bytes and files the competing version beside them. `readBoundContent` in ref/read.ts reads that conflict separately. `runRefConflict` in ref/conflict-command.ts removes the conflict record without changing the selected grant or adding a log entry. D2.3 permits two resumes of one left Errand to create a conflict without ending the grant.
+    rationale: >-
+      After two clones resume the same Errand, discarding the losing side can leave the original grant ID and selected generation intact with no conflict to hold them. The next invocation can then act without any of the decisions the repaired rule requires. Define what keeps the suspension in force after a generic discard, or make that discard subject to the grant's resolution rule.
+    fails: "Closure and propagation for prior F13."
+
+  - id: F3
+    title: Ending a grant after a protection downgrade does not restore the ordinary Errand path
+    severity: major
+    locus: "spec-after.md D2.3 lines 421–428, D3.12 and Refusals and recovery lines 1160–1172"
+    evidence: >-
+      Traced packages/arc-framework/src/handlers/errand.ts at lines 1248–1294, 1525–1567 and 2006–2017. Close and abandon dispatch on the current protection setting, and promotion refuses under partial protection. The probe in review-probes/fold-probes.mjs confirmed that `leaveOrdinaryErrand` refuses under partial protection and that `settlePartialErrandAtRuntime` cannot settle an ordinary full Errand as a partial one from its checkout.
+    rationale: >-
+      If a full Errand already owns a branch when protection changes to partial, `set task` can end the grant and leave that same claim in place. Ending the grant does not convert the claim into a partial Errand. The promised return to today's stops is incomplete because those stops cannot finish or preserve this claim as written. Specify the lifecycle and recovery route for a full claim after the downgrade.
+    fails: "Closure, behavioral grounding and propagation for prior F13."
+
+  - id: F4
+    title: The always-on commit call is required both to consume and to refuse an unanswered stop
+    severity: major
+    locus: "spec-after.md D2.4 lines 465–480, D2.6 lines 550–552, D3.6 lines 814–816 and criterion 10"
+    evidence: >-
+      Traced. D3.6 assigns a held commit's answer to the committing call. D2.4 gives the commit command the same refusal as other acting commands while a stop is unanswered, and criterion 10 repeats it without an exception for the answer carried by the call. The planned interlock-release-refinement draft lines 59–65 and cohort-approval-flow-refinement.md lines 78–80 require the committing call to consume the answer. The routing probe confirmed that the shipped `resolveReleaseRouting` controls wrapper selection only.
+    rationale: >-
+      On the intended committing call, the held stop is still unanswered in storage. A check against that state refuses the valid call. Recording the answer first through `arc autonomy answer` restores the sequence the repair was meant to remove. State how the call admits the answer for its own stop and still refuses other unanswered stops, then verify the same call can proceed.
+    fails: "Closure and propagation for prior F16."
+
+  - id: F5
+    title: A racing reversal can cross promotion as archived history
+    severity: critical
+    locus: "spec-after.md D2.5 lines 509–516, D3.12 lines 951–955 and criterion 13"
+    evidence: >-
+      Traced `replace` in packages/arc-framework/src/lib/errand/promote-store.ts lines 84–95. It checks the Errand primary version on the role write. `refRecordVersion` in lib/store/ref/record-version.ts scopes that version to the primary's own data, and `mergeCapturedStaleWrite` in ref/write-current.ts allows a stale entry-list put to merge. The probe of `chooseEntries` retained a late reversal and a promotion close together with zero conflicts.
+    rationale: >-
+      Promotion can read a confirmed decision after one answer lands, then race a reversal whose admission started before that answer. D2.5 says both answers stand. A version check on the primary and a mergeable log close can still commit the promotion with an unpaid correction, which the design unit never reads. Bind the debt observation to the role-change batch and test a late answer against that admission.
+    fails: "Closure and propagation for prior F17 and the concurrent-answer rule in prior F8."
+
+  - id: F6
+    title: The reversal rule does not cover an uncommitted choice or a correction removed from the branch
+    severity: major
+    locus: "spec-after.md D2.5 lines 509–511, D3.8 lines 845–849 and criterion 13"
+    evidence: >-
+      Traced. D3.8 takes the person's answer before a held provisional commit exists. D2.5 requires a correcting commit and settles the debt when `note` checks the branch. DEV-RULES.ARC lines 191–198 allows rewriting unpushed commits. `mergeErrand` in packages/arc-framework/src/scripts/integration/errand-merge.ts checks the current approved target, and `replace` in lib/errand/promote-store.ts cuts at the branch tip it reads. Those observations are later than `note`.
+    rationale: >-
+      Reversing a held choice can mean dropping its uncommitted edits, leaving nothing to put in a correcting commit while other Errand work still needs to land. Conversely, an unpushed correcting commit can be rewritten after `note` records it. Specify what proves correction for the uncommitted case and what merge and promotion check against their actual branch tips, including how a replaced correction can be recorded.
+    fails: "Closure, propagation and new failure for prior F5."
+
+  - id: F7
+    title: A same-named fork branch can satisfy the stated publication check
+    severity: major
+    locus: "spec-after.md D2.2 lines 395–396 and D3.7 lines 830–831"
+    evidence: >-
+      Traced `createGhChangeRequestResolutionPort` in packages/arc-framework/src/scripts/review-gate/hosts/github/change-request.ts lines 47–54. Both candidate queries omit the head repository. The probe of `classifyCandidates` in scripts/review-gate/change-request.ts returned reuse, reopen and complete for same-name, same-head candidates without that field. The shipped `errandHeadRepositoryFacts` in scripts/review-gate/readiness-store.ts explicitly checks the head repository at readiness.
+    rationale: >-
+      The repository receiving the pull request, its base, the branch name and the head SHA can all match a pull request from a fork. A branch-name check at initial binding can adopt or reopen it before readiness detects the mismatch. Make the publication admission check the repository-qualified source branch before it records or acts on a candidate.
+    fails: "Behavioral grounding and closure for prior F10."
+
+  - id: F8
+    title: A branch push released by a grant has no specified admission check of its own
+    severity: major
+    locus: "spec-after.md D2.3–D2.4, D3.2, D3.6–D3.7 and Authority and trust"
+    evidence: >-
+      Traced. D3.2 and D3.6 let the grant release a branch push, while Terms and D3.7 treat branch pushes separately from publication. D2.4 assigns checks to publication, review, reconciles, the final merge and eventually commits. The shipped run-errand workflow has separate pushes after fixes and reconciliation and before an early leave. `runReleasePush` in packages/arc-framework/src/handlers/release/push.ts admits those pushes from settings and checkout evidence. `pushBranch` in handlers/sync.ts is another branch-push path.
+    rationale: >-
+      The new publication hold covers an already-pushed branch, but it does not say where a separate push that relies on the grant rechecks suspension or withdrawal. A dispatch can therefore use an earlier release after the grant changes. Identify the admission point for grant-released pushes and its relationship to independently authorized mechanical pushes.
+    fails: "Propagation for prior F13 and F15 and for the correction requiring each acting command to read the grant."
+
+  - id: F9
+    title: Merge-policy drift before opening an Errand has two specified outcomes
+    severity: major
+    locus: "spec-after.md D2.2 lines 385–399, D3.5 lines 765–793 and D3.11 lines 923–928"
+    evidence: >-
+      Traced. The new D2.2 term says changed merge conditions bring the merge ask. D3.11 checks those conditions at merge. D3.5 requires every term to match at open and says a mismatched term opens without a grant, or prevents an automatic open. `selectQueueExecutionOffer` and `prepareErrandAdoption` in packages/arc-framework/src/lib/inbox offer and prepare the entry independently of the future merge. The planned errand-merge-release draft lines 50–63 uses the project's limits as exact-head merge conditions.
+    rationale: >-
+      Change the size limit after approving a queued Errand with an advance merge and before it opens. One implementation preserves the execution grant and asks at merge. Another refuses the automatic start, or opens the named Errand at ordinary stops. Define what survives a merge-only term change before the claim is minted and what the automatic offer must report.
+    fails: "New failure and propagation for prior F11 and F9."
+
+  - id: F10
+    title: The archive exception omits the format metadata that projection reads
+    severity: major
+    locus: "spec-after.md D2.10 lines 666–673 and criterion 17"
+    evidence: >-
+      Probed in review-probes/fold-probes.mjs. `parseRefTreeObject` confirmed 164 extra tree bytes for the two names with 20-byte object IDs. `refFormatKey` and `completedFolderMetadata` produced another 86 serialized metadata bytes with the two proposed kinds and an existing primary format entry. Traced packages/arc-framework/src/lib/store/ref/write-build.ts lines 253–263, which writes those coordinates, and ref/changes-ends.ts lines 51–66, where projection refresh reads archived folder metadata.
+    rationale: >-
+      The proposed prerequisite still reads folder metadata. Skipping grant and log bodies therefore leaves additional bytes and parse work per finished Errand beyond the sole accepted exception. The cost bound and criterion need to cover that metadata or establish a storage and reader path that avoids the additional work.
+    fails: "Closure and behavioral grounding for prior F19."
+
+  - id: F11
+    title: Design delegation needs a binding point for the first approved design
+    severity: major
+    locus: "spec-after.md D1.1–D1.4, D2.2 lines 385–399, D2.3 and D2.8"
+    evidence: >-
+      Traced. D1.1 delegates work before the finished-spec stop, while D2.2 and D2.8 make the approved spec digest a term of the raise. D2.3 handles a changed coordinate as suspension. The upstream draft-autonomy-levels.md lines 669–676 places the digest at spec finalization. `readFinalizationSpecs` in packages/arc-framework/src/lib/work-unit/verbs/repoint-design.ts lines 229–245 also supports a layered pair of design records.
+    rationale: >-
+      Before the finished spec is approved, the proposed grant cannot name its approved digest. Treating the first approval as a coordinate change can require a second raise where the ladder promises one design approval. Define when that approval establishes the coordinate and bind all approved parts of a layered design so an edit to either part is detected.
+    fails: "Closure and propagation for prior F21."
+
+withstood:
+  - >-
+    Prior F2's repaired start now requires a conflict-free observation in the claim batch. The probe confirmed that
+    `checkRecordObservations` refuses an unchanged version with a newly present conflict. The trace through
+    `checkRefWrites` and `commitRefWrites` places that check before publication of the batch.
+  - >-
+    Prior F6 and F7 now name both the double resume of a left Errand and the sequential handoff with a pending local
+    look. Traced the local lock in `withRefLocks`, the resume batch in `transitionStoreErrand`, and clone-local
+    pending state in `NativeReviewInFlightStateStore`.
+  - >-
+    Prior F8 now gives concurrent confirmation and reversal a defined consequence. The entry-merge probe retained
+    both answers without a storage conflict, so the reversal rule has a real case to resolve.
+  - >-
+    Prior F12 preserves the change-gate advance approval as an ordinary act approval, subject to earlier debt.
+    Traced the planned errand-merge-release contract and compared it with D2.7 and D3.11.
+  - >-
+    Prior F14 assigns the typed reconcile's grant read to the command that makes the commit. The shipped
+    `reconcileResult` supplies `arc base merge`, and `createBaseMergePort` makes the commit directly.
+  - >-
+    Prior F18 makes the plan and open log a required read at both re-entry points. Traced the agenda path through
+    `compileTransientResume` and the recovery rendering through `readyPage`.
+
+verdict: "Andrew, the repairs do not all hold. Fold scope, independent runner, no session files loaded."
