@@ -1,0 +1,139 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Advisor: none. Do the work yourself; don't delegate.
+
+Scope: this directory is a disposable clone. You may write only under `review-probes/` and your report. Change no file
+under review. The clone has no installed dependencies, so trace source instead of running the CLI; a small probe script
+under `review-probes/` is fine.
+
+Rubric:
+Fire-point: a fix check of the changes made to planning artifacts after a draft-readiness review. Gate question: did
+each approved fix close its finding without a grounding, propagation or new defect, and does each deferred finding
+rest whole in the record the account names for it?
+The four rubric axes are:
+1. closure: does each fix resolve its finding?
+2. behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+3. propagation and completeness: that method's sweep;
+4. new failure: did a fix introduce a defect?
+Map findings into `critical | major | minor` by `source-grounding`'s severity interpretation.
+This repository's standing rules for grading a design review:
+(a) A wrong or incomplete claim about today's code is a material finding only where a decision would change if the
+    claim were corrected. Otherwise it is a correction: report it as a `minor` finding whose title begins
+    `Correction:`.
+(b) Where several findings share one cause (one rule, decision or module), say so in each one's rationale.
+(c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the expected design stops and
+    re-reads (fails closed) instead of writing an exact carry rule, and states each such stop's expected frequency
+    and cost. Where no observation ARC can make witnesses a window, and a re-read would have the same window, the
+    design states it as a limit, with its loss, its frequency and its route to closing: grade it as a stated limit,
+    checking that those three are true.
+
+Artifacts (paths — read them directly before forming any finding):
+Changed artifacts, each in two versions (copied into this clone; not tracked by Git). The later one is the settled
+artifact:
+- `kept-versions/draft-autonomy-levels.loop2-pass-1.md`, then `.arc/active/current/draft-autonomy-levels.md`
+- `kept-versions/draft-errand-merge-release.before.md`, then
+  `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+- `kept-versions/inbound-interlock-release-refinement.before.md`, then
+  `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/inbound-interlock-release-refinement.md`
+- `kept-versions/inbound-unit-scoped-review.before.md`, then
+  `.arc/backlog/planned/approval-flow-refinement/unit-scoped-review/inbound-unit-scoped-review.md`
+New artifacts, with no earlier version (copied in; not tracked by Git):
+- `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/inbound-errand-merge-release.md`
+- `.arc/backlog/planned/approval-flow-refinement/merge-ready-and-design-delegation/inbound-merge-ready-and-design-delegation.md`
+- `prior/capture-f25f79ad.md`, one entry copied from a personal inbox
+Upstream and adjacent records the draft names (copied in; not tracked by Git):
+- `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+- `.arc/backlog/planned/approval-flow-refinement/merge-confirmation/draft-merge-confirmation.md`
+- `.arc/backlog/planned/approval-flow-refinement/merge-ready-and-design-delegation/draft-merge-ready-and-design-delegation.md`
+- `.arc/backlog/planned/approval-flow-refinement/unit-scoped-review/draft-unit-scoped-review.md`
+- `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+- `.arc/backlog/planned/approval-flow-refinement/merge-approval-carry/draft-merge-approval-carry.md`
+- `.arc/backlog/planned/execution-delegation-doctrine/draft-execution-delegation-doctrine.md`
+- `.arc/backlog/planned/review-right-sizing/review-evaluator-launch/draft-review-evaluator-launch.md` and its
+  `inbound-review-evaluator-launch.md`
+- `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`
+- `.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md`
+- `.arc/backlog/INBOX.PROJECT.md`, for the two entries the account names
+- `.arc/completed/2026-q4/15_seam-lifecycle/spec-seam-lifecycle.md`
+- `.arc/completed/2026-q4/12_seam-record-kinds/spec-seam-record-kinds.md`
+Tracked rules, decisions and workflows the draft names (read on demand):
+- `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`
+- `.arc/reference/adr/` (ADR-001, ADR-016, ADR-017, ADR-018, ADR-030, ADR-047, ADR-049)
+- `.arc/reference/strategies/arc/` (`strategy-adr-methodology.md`, `strategy-integration.md`,
+  `strategy-interlock-release-wrappers.md`, `strategy-session-operations.md`)
+- `.arc/system/methods/assess-parallel-fit.md`, `.arc/system/workflows/arc/supplemental/amend-design.md`,
+  `.arc/system/workflows/arc/process-task-loop.md`, `.arc/system/workflows/arc/supplemental/run-errand.md`,
+  `.arc/system/workflows/arc/session-lifecycle/session-handoff.md`
+Key source files, not necessarily complete:
+- `packages/arc-framework/src/handlers/errand.ts`, `packages/arc-framework/src/handlers/errand-entry-storage.ts`,
+  `packages/arc-framework/src/handlers/sync.ts`, `packages/arc-framework/src/handlers/status/`
+- `packages/arc-framework/src/handlers/release/`, `packages/arc-framework/src/lib/release/`
+- `packages/arc-framework/src/lib/config/resolved-settings.ts`
+- `packages/arc-framework/src/lib/errand/`, `packages/arc-framework/src/lib/inbox/`
+- `packages/arc-framework/src/lib/git/` (`foreign-artifact-detection.ts`, `in-flight-store.ts`, `remote-ref-reader.ts`)
+- `packages/arc-framework/src/lib/store/ref/`
+- `packages/arc-framework/src/lib/work-unit/verbs/`, `packages/arc-framework/src/lib/commit-check/artifact-resolver.ts`
+- `packages/arc-framework/src/scripts/review-gate/` (`core/`, `policy/`, `runtime/`, `hosted/`)
+- `packages/arc-framework/src/scripts/integration/errand-merge.ts`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The account is `prior/account.md`: the checked findings' approved actions with the locus each fix changed, and the
+author's corrections. The findings as reported are `prior/loop2-pass-1-report.md`.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as your final message, and write it early and keep it current so that a stopped run
+still leaves findings:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the scope, the runner
+                #   (author | separation-failure | independent) by source-grounding's rule, and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
