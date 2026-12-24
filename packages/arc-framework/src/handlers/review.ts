@@ -202,6 +202,7 @@ import {
   resolveEvidenceBoundReviewPolicy,
 } from
   "../scripts/review-gate/policy/review-policy-evidence.js";
+import { writeCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import {
   evaluateReviewReadiness,
   ReviewReadinessEnvelopeSchema,
@@ -660,7 +661,7 @@ export async function handleReviewChangeRequestResolve(
       if (config.warnings.length > 0) throw new Error(config.warnings.join("; "));
       return config.settings["branch.base"];
     },
-    write: (text) => process.stdout.write(text),
+    write: (text) => { writeCommandResult(text); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -960,7 +961,7 @@ export async function handleReviewStatus(
       await requireReviewRepository(exec, root);
       return resolveReviewStatusForWorkUnit({ ...invocationFor(root), cwd: root, ...request });
     },
-    write: (text) => process.stdout.write(text),
+    write: (text) => { writeCommandResult(text); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -1305,7 +1306,7 @@ export async function handleReviewChecksAwait(
       store: failedCheckLogStore,
       signal: AbortSignal.timeout(60_000),
     }),
-    write: (text) => process.stdout.write(text),
+    write: (text) => { writeCommandResult(text); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -3746,6 +3747,15 @@ export interface ReviewHostedAwaitHandlerDependencies extends HostedReviewHandle
   awaitResult(input: unknown): Promise<unknown>;
 }
 
+/** a pending hosted wait's deadline and progress, the facts its caller waits by */
+const hostedWaitFacts: ReadingFacts = (result) => {
+  const wait = typeof result.wait === "object" && result.wait !== null ? result.wait as Record<string, unknown> : undefined;
+  const progress = wait?.progress as { remainingMs?: number } | undefined;
+  if (typeof wait?.deadline !== "string" || typeof progress?.remainingMs !== "number") return [];
+  const rerun = wait.rerun === "resumes" ? "a rerun resumes the wait" : "a rerun checks once";
+  return [`Waits until ${wait.deadline}, ${String(Math.ceil(progress.remainingMs / 1000))}s left; ${rerun}.`];
+};
+
 function defaultHostedAwaitDependencies(context: InteractionContext, invocation: HostedReviewHandlerInvocationOptions = {}): ReviewHostedAwaitHandlerDependencies {
   const hosted = createHostedAdapters(invocation.hostedRunner);
   const root = resolveArcRoot(invocation.cwd ?? process.cwd());
@@ -3755,6 +3765,7 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
   const publisher = root === null ? null : bound?.reads?.publisher ?? new RepositoryGitCommonStatePublisher(exec, root);
   return {
     ...defaultHostedHandlerBoundary(),
+    write: (text) => { writeCommandResult(text, hostedWaitFacts); },
     awaitResult: async (input) => {
       if (publisher === null || root === null) throw new Error("Hosted review requires an ARC project.");
       await requireReviewRepository(exec, root);

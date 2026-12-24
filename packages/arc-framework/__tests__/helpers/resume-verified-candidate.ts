@@ -8,6 +8,7 @@ import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gat
 import {
   decodePrePublicationReplay, encodePrePublicationReplay, replayTokenFromAction,
 } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
+import { withResultJson } from "./review-result-reading.js";
 
 const changeSet = { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
   changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
@@ -21,7 +22,7 @@ export async function captureCandidateFixResume(root: string, original: Candidat
   await writeFile(changeSetPath, JSON.stringify(changeSet));
   await writeFile(lanesPath, JSON.stringify(lanes));
   const pending = await runArc(["review", "pre-publication", "example", "--self-review", "settled",
-    "--change-set", changeSetPath, "--lanes", lanesPath], root);
+    "--change-set", changeSetPath, "--lanes", lanesPath, "--json"], root);
   expect(pending.exitCode, pending.stdout + pending.stderr).toBe(0);
   const envelope = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(pending.stdout));
   if (envelope.locus !== "candidate-fix-pending" || envelope.nextAction.resumeCommand === undefined) {
@@ -34,7 +35,7 @@ export async function captureCandidateFixResume(root: string, original: Candidat
   });
 
   return async () => {
-    const resumed = await runArc(command.split(" ").slice(1), root);
+    const resumed = await runArc(withResultJson(command.split(" ").slice(1)), root);
     expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
     const next = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(resumed.stdout));
     expect(next.candidateSubjectDigest).not.toBe(original.subject.subjectDigest);
@@ -47,7 +48,7 @@ export async function captureCandidateFixResume(root: string, original: Candidat
 
 /** resume the retained authority from the subject reviewed before the fix */
 export async function resumeVerifiedCandidate(root: string, original: CandidateManagedRecordV1 | null, native: boolean) {
-  const argv = ["review", "pre-publication", "example"];
+  const argv = ["review", "pre-publication", "example", "--json"];
   if (!native) return runArc(argv, root);
   if (original === null) throw new Error("expected the Candidate before its verified response");
 

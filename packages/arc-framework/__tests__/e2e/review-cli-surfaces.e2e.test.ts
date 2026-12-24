@@ -18,6 +18,7 @@ import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { adversarialRecordStep } from "../../src/lib/store/pre-flip-steps.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const run = promisify(execFile);
@@ -48,7 +49,7 @@ describe("packaged review CLI surfaces", () => {
 
   it("reports adversarial recording's pre-flip remedy and repairs malformed request input", async () => {
     useInRepoStore();
-    const command = ["review", "adversarial", "record", invalidInputPath];
+    const command = ["review", "adversarial", "record", invalidInputPath, "--json"];
     const malformed = await runCli(command, { cwd: fixtureRoot });
     expect(malformed.exitCode).toBe(1);
     expect(JSON.parse(malformed.stdout)).toMatchObject({ mode: "review-adversarial-record",
@@ -141,7 +142,8 @@ describe("packaged review CLI surfaces", () => {
 
     expect(result.exitCode, result.stderr).toBe(0);
     expect(help.stdout).toContain("--schema");
-    expect(help.stdout).not.toMatch(/^\s+--json\s/mu);
+    // a command whose result reads first lists the flag that prints its JSON instead
+    expect(/^\s+--json\s/mu.test(help.stdout), help.stdout).toBe(withResultJson(command).includes("--json"));
     const output = JSON.parse(result.stdout) as {
       rootId: string;
       schemas: Record<string, AnySchema>;
@@ -172,8 +174,8 @@ describe("packaged review CLI surfaces", () => {
   });
 
   it.each([
-    { name: "review resolve", command: ["review", "resolve"] },
-    { name: "review hosted await", command: ["review", "hosted", "await"] },
+    { name: "review changeset resolve", command: ["review", "changeset", "resolve"] },
+    { name: "review terminus accept", command: ["review", "terminus", "accept"] },
   ])("explains unsupported --json at $name", async ({ command }) => {
     const result = await runCli([...command, invalidInputPath, "--json"], { cwd: fixtureRoot });
 
@@ -186,12 +188,7 @@ describe("packaged review CLI surfaces", () => {
   });
 
   it.each([
-    { name: "review change-request resolve", command: ["review", "change-request", "resolve"],
-      args: ["--head-ref", "feat/example", "--head-sha", "a".repeat(40)] },
-    { name: "review status", command: ["review", "status"], args: [] },
     { name: "review merge-method resolve", command: ["review", "merge-method", "resolve"], args: [] },
-    { name: "review checks await", command: ["review", "checks", "await"], args: [] },
-    { name: "review pre-publication", command: ["review", "pre-publication"], args: ["example"] },
   ])("explains automatic JSON output at $name", async ({ name, command, args }) => {
     const [result, help] = await Promise.all([
       runCli([...command, ...args, "--json"], { cwd: fixtureRoot }),
@@ -223,7 +220,7 @@ describe("packaged review CLI surfaces", () => {
   it("refuses a bare schema-discoverable verb through its own typed contract", async () => {
     // Opting a verb into `--schema` makes its request operand optional to Commander, so the
     // typed layer — not the parser — has to be what still demands a request source.
-    const result = await runCli(["review", "reduce"], { cwd: fixtureRoot });
+    const result = await runCli(["review", "reduce", "--json"], { cwd: fixtureRoot });
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).not.toMatch(/missing required argument/iu);
@@ -241,7 +238,7 @@ describe("packaged review CLI surfaces", () => {
       "--head-ref",
       "feat/example",
       "--head-sha",
-      "not-an-oid",
+      "not-an-oid", "--json",
     ], { cwd: fixtureRoot });
 
     expect(result.exitCode).toBe(64);
@@ -285,7 +282,7 @@ exec ${realGit} "$@"
       "--head-ref",
       "feat/example",
       "--head-sha",
-      "a".repeat(40),
+      "a".repeat(40), "--json",
     ], {
       cwd: fixtureRoot,
       env: { PATH },
@@ -361,14 +358,14 @@ exec ${realGit} "$@"
   });
 
   it.each([
-    [["review", "readiness"], "review-readiness"],
-    [["review", "resolve"], "review-resolve"],
+    [["review", "readiness", "--json"], "review-readiness"],
+    [["review", "resolve", "--json"], "review-resolve"],
     [["merge", "lock", "resolve"], "merge-lock-resolve"],
     [["merge", "lock", "hold"], "merge-lock-hold"],
     [["merge", "lock", "release"], "merge-lock-release"],
-    [["review", "hosted", "request"], "review-hosted-request"],
-    [["review", "hosted", "await"], "review-hosted-await"],
-    [["review", "hosted", "settle"], "review-hosted-settle"],
+    [["review", "hosted", "request", "--json"], "review-hosted-request"],
+    [["review", "hosted", "await", "--json"], "review-hosted-await"],
+    [["review", "hosted", "settle", "--json"], "review-hosted-settle"],
   ] as const)("rejects malformed JSON contracts at %s", async (command, mode) => {
     const result = await runCli([...command, invalidInputPath], { cwd: fixtureRoot });
 
@@ -411,7 +408,7 @@ exec ${realGit} "$@"
     await run("git", ["commit", "--allow-empty", "-qm", "base"], { cwd: fixtureRoot });
     await seedProjectIdentity(fixtureRoot, SlugSchema.parse("test-user"));
 
-    const result = await runCli(["review", "resolve", inputPath], {
+    const result = await runCli(["review", "resolve", inputPath, "--json"], {
       cwd: fixtureRoot,
       env: {
         GH_TOKEN: "",

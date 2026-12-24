@@ -18,6 +18,7 @@ import { attestRead, installReviewScenarioHost, olderCandidate, prepareRead, rea
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const identity = SlugSchema.parse("test-user");
 const slug = "example";
@@ -104,21 +105,21 @@ it.each([false, true])("lands a singleton from real local review (retained Candi
   const env = { ...f.host.env, ...guard.env };
   const cli = async (args: string[]) => guard.check(args, await runArc(args, f.cwd, { env }));
   const review = async (args: string[], request: unknown) => {
-    const argv = ["review", ...args, "-"];
+    const argv = ["review", ...withResultJson(args), "-"];
     return guard.check(argv, await runArcWithStdin(argv, f.cwd, JSON.stringify(request), { env }));
   };
   const publish = () => cli(["publish", slug, "--action", "open the pull request", "--json"]);
   if (old) {
     expect((await cli(["status", "--json"])).exitCode).toBe(0);
-    expect(readResult(await cli(["review", "status", "--work-unit", slug]), 1))
+    expect(readResult(await cli(["review", "status", "--work-unit", slug, "--json"]), 1))
       .toMatchObject({ remedy: { argv: ["arc", ...next] } });
     const refused = readResult(await publish(), 1);
     expect(refused).toMatchObject({ status: "rejected", remedy: { argv: ["arc", ...next] } });
-    const redo = readResult(await cli([...next, "--resume", old.token]), 0);
+    const redo = readResult(await cli([...next, "--resume", old.token, "--json"]), 0);
     expect(redo).toMatchObject({ schemaVersion: 3, locus: "review-pending", state: "closure-open", nextAction: "finish-review",
       continuation: { invariant: expect.stringContaining("author self-review") } });
     expect(redo).not.toHaveProperty("candidateId");
-    expect(readResult(await cli(redo.continuation.argv.slice(1)), 0)).toMatchObject({ schemaVersion: 3 });
+    expect(readResult(await cli(withResultJson(redo.continuation.argv.slice(1))), 0)).toMatchObject({ schemaVersion: 3 });
   }
   const sizing = readResult(await review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", headSha: await f.runGit("rev-parse", "HEAD"),
@@ -130,15 +131,15 @@ it.each([false, true])("lands a singleton from real local review (retained Candi
   await attestRead(review, prepared, "fresh-singleton");
   const launches = await listReviewLaunches(store, f.owner);
   expect(launches).toHaveLength(1);
-  expect(readResult(await cli([...next, "--self-review", "settled", "--change-set", f.changeSet]), 0))
+  expect(readResult(await cli([...next, "--self-review", "settled", "--change-set", f.changeSet, "--json"]), 0))
     .toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   expect(readResult(await publish(), 0)).toMatchObject({ status: "published" });
   await f.runGit("push", "-u", "origin", branch);
   await f.host.open();
   expect(readResult(await publish(), 0)).toMatchObject({ status: "unchanged" });
-  const checkpoint = readResult(await cli(["integrate", "checkpoint", slug]), 0);
+  const checkpoint = readResult(await cli(["integrate", "checkpoint", slug, "--json"]), 0);
   expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ state: "ready", nextAction: "request-approval" });
-  expect(readResult(await cli(["integrate", "merge", slug, "--checkpoint", checkpoint.payload.checkpointHandle]), 0))
+  expect(readResult(await cli(["integrate", "merge", slug, "--checkpoint", checkpoint.payload.checkpointHandle, "--json"]), 0))
     .toMatchObject({ state: "merged" });
   if (old) {
     expect((await readStoreRecord(f.cwd, identity, old.candidateRef)).content).toBe(old.candidate.content);

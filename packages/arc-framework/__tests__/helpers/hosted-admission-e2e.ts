@@ -32,6 +32,7 @@ import { seedStore } from "./store/seed-store.js";
 import { launchSizing, localPrepareRequest } from "./review-protocol.js";
 import { watchCandidate } from "./review-closure-e2e.js";
 import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { withResultJson } from "./review-result-reading.js";
 
 export const slug = SlugSchema.parse("hosted-admission");
 export const identity = SlugSchema.parse("review-author");
@@ -71,7 +72,7 @@ function hostedCommands(cwd: string, bin: string) {
     });
     return guard ? guard.check(args, result) : result;
   };
-  const cli = (args: string[], env?: NodeJS.ProcessEnv) => run(["review", ...args], env);
+  const cli = (args: string[], env?: NodeJS.ProcessEnv) => run(["review", ...withResultJson(args)], env);
   const invoke = async (command: string[], input: unknown, interruption?: HostedWriteInterruption) => {
     const requestFile = join(bin, "request.json");
     await writeFile(requestFile, JSON.stringify(input));
@@ -81,7 +82,7 @@ function hostedCommands(cwd: string, bin: string) {
 }
 
 export async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand",
-  sources = "codex-pr", fileThreshold?: number, singletonStartsLocal = false) {
+  sources = "codex-pr", fileThreshold?: number, singletonStartsLocal = false, singletonIntegrating = false) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -101,7 +102,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   const { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip } = await prepareHistory(cwd, exec, git, history);
-  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, headSha, singletonStartsLocal)
+  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, headSha, singletonStartsLocal, singletonIntegrating)
     : await seedHostedErrand(cwd, vehicle === "awaiting-errand" ? headSha : undefined);
   const target = { repository, pullRequest, headSha };
   const policy = resolveReviewPolicy(withReviewNextPassContext({
@@ -159,7 +160,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     deliverReceipt: (changes: ReceiptChanges, head = headSha, base = baseTipSha) =>
       writeHostedBoundary(bin, head, base, "main", { cwd, ...changes }),
     receiptReads: () => readFile(join(bin, "receipt-seen"), "utf8").catch(() => ""),
-    git, cwd, origin, exec, ambiguousTip, run,
+    git, cwd, origin, exec, ambiguousTip, run, bin,
     watchCandidate: watch,
     errandMerge: async (input: unknown, env?: NodeJS.ProcessEnv) => {
       const requestFile = join(bin, "errand-merge.json");
@@ -230,16 +231,18 @@ export async function seedHostedErrand(cwd: string, retainedHead?: string) {
   return errand.reference.owner;
 }
 
-export async function seedHostedSingleton(cwd: string, headSha: string, startsLocal = false) {
-  const [meta] = await seedStore(cwd, identity, [{
+/** seed the published singleton; an integrating one is past implementation, with its Completion Notes composed */
+export async function seedHostedSingleton(cwd: string, headSha: string, startsLocal = false, integrating = false) {
+  const meta = makeMetaFixture(slug, { owner: identity, branch: null, workClass: "Light",
+    design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md`, ...(integrating ? { state: "Integrating" } : {}) });
+  const [record] = await seedStore(cwd, identity, [{
     reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
-    content: makeMetaFixture(slug, { owner: identity, branch: null, workClass: "Light",
-      design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md` }),
+    content: integrating ? `${meta}\n## Completion Notes\n\nDelivered the change as planned.\n` : meta,
     placement: { kind: "active" },
     links: { branches: [{ repository: repositoryId, ref: branch, linkedAs: "adopted", excluded: [] }] },
   }, projectIdentityRecord(repositoryId)]);
-  if (meta === undefined) throw new Error("Missing singleton owner");
-  const { owner } = meta.reference;
+  if (record === undefined) throw new Error("Missing singleton owner");
+  const { owner } = record.reference;
   await writeWorktreeMarker(cwd, { spawnedByArc: true, createdFor: { kind: "work-unit", name: slug,
     ...(owner.type === "work-item" && owner.uid !== undefined ? { uid: owner.uid } : {}) },
     spawningIdentity: identity, createdAt: timestamp });

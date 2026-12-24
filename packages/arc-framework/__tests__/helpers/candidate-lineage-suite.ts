@@ -210,7 +210,7 @@ async function runArcWithStdin(
   stopIfCut();
   if (suiteMode === "e2e") return runBuiltArcWithStdin(args, cwd, input, options);
   return runHandlerAt(cwd, async () => {
-    const path = args.filter((arg) => arg !== "-").join(" ");
+    const path = args.filter((arg) => arg !== "-" && arg !== "--json").join(" ");
     const readText = async () => input;
     if (path === "delivery entry inspect") {
       await handleDeliveryEntryInspect({ input: "-" }, machineContext(), { readText });
@@ -690,14 +690,14 @@ function prepareRequest(reviewRisk: "routine" | "sensitive" = "routine") {
 
 /** Run one local review to a findings receipt and return the response source it reduces to. */
 async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitive"): Promise<{ kind: "attested-local"; receiptRef: string }> {
-  let preparation = await invoke(root, ["review", "local", "prepare", "-"], prepareRequest(reviewRisk));
+  let preparation = await invoke(root, ["review", "local", "prepare", "-", "--json"], prepareRequest(reviewRisk));
   if (preparation.state === "coverage-required") {
     const action = preparation.payload.coverageSelectionAction as {
       choices: readonly { requestedCoverage: "incremental" | "complete" }[];
     };
     const complete = action.choices.find(({ requestedCoverage }) => requestedCoverage === "complete");
     if (complete === undefined) throw new Error("local review coverage offer has no complete choice");
-    preparation = await invoke(root, ["review", "local", "prepare", "-"], {
+    preparation = await invoke(root, ["review", "local", "prepare", "-", "--json"], {
       ...prepareRequest(reviewRisk),
       coverageAdmission: complete,
     });
@@ -708,7 +708,7 @@ async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitiv
   const prepared = preparation.payload as unknown as PreparePayload;
   const continuation = { operationId: prepared.operationId,
     ...(prepared.operationRef === undefined ? {} : { operationRef: prepared.operationRef }) };
-  await invoke(root, ["review", "local", "attest", "-"], {
+  await invoke(root, ["review", "local", "attest", "-", "--json"], {
     schemaVersion: 1,
     ...continuation,
     result: {
@@ -733,7 +733,7 @@ async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitiv
       }],
     },
   });
-  const reduced = await invoke(root, ["review", "reduce", "-"], { schemaVersion: 1, ...continuation });
+  const reduced = await invoke(root, ["review", "reduce", "-", "--json"], { schemaVersion: 1, ...continuation });
   expect(reduced).toMatchObject({ state: "findings", nextAction: "respond" });
   return (reduced.payload as { responseSource: { kind: "attested-local"; receiptRef: string } })
     .responseSource;
@@ -748,7 +748,7 @@ async function approvedSet(
   disposition: "fix" | "defer" = "fix",
   findingId = "finding-1",
 ) {
-  const prepared = await invoke(root, ["review", "respond", "-"], withReviewReport({
+  const prepared = await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     proposal: {
@@ -871,7 +871,7 @@ async function completedCandidateFix(): Promise<{ root: string; responseStdin: s
   const dispositions = await approvedSet(root, source);
 
   await shipExample(root);
-  await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+  await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     dispositions,
@@ -920,7 +920,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const source = await reviewToFindings(root, "sensitive");
     const dispositions = await approvedSet(root, source);
     const policyRequest = await responsePolicyRequest(root, source);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+    await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       dispositions,
@@ -933,7 +933,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const resume = onStore() ? undefined : await captureCandidateFixResume(root, reviewedCandidate);
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
-    const uncommitted = await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin);
+    const uncommitted = await runArcWithStdin(["review", "respond", "-", "--json"], root, verifiedStdin);
     expect(uncommitted.exitCode).toBe(1);
     expect(JSON.parse(uncommitted.stdout)).toMatchObject({
       error: { code: "invalid-input" },
@@ -950,7 +950,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
         },
       }],
     });
-    expect(envelope(await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin)))
+    expect(envelope(await runArcWithStdin(["review", "respond", "-", "--json"], root, verifiedStdin)))
       .toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
     const resumed = await (resume?.() ?? resumeVerifiedCandidate(root, reviewedCandidate, onStore()));
     expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
@@ -1063,11 +1063,11 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await commitState(root, "verification");
     const source = await reviewToFindings(root);
     const dispositions = await approvedSet(root, source);
-    await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions }));
+    await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({ schemaVersion: 1, source, dispositions }));
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
     await git(root, ["commit", "-m", "apply approved fix"]);
-    await invoke(root, ["review", "respond", "-"], withReviewReport({
+    await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       dispositions,
@@ -1102,7 +1102,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
 
     await seedWorkUnit(root, "active-owner", { identity: "test-user", bind: root,
       meta: { owner: "test-user", workClass: "Light", priority: "P2" } });
-    const response = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const response = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(response.exitCode).not.toBe(0);
     expect(JSON.parse(response.stdout)).toMatchObject({
       error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
@@ -1111,7 +1111,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
 
     await writeFile(markerPath, owningMarker, "utf8");
-    expect(envelope(await runArcWithStdin(["review", "respond", "-"], root, responseStdin)))
+    expect(envelope(await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin)))
       .toMatchObject({ state: "candidate-advanced" });
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
@@ -1137,7 +1137,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const candidateBefore = await readFile(candidateFile, "utf8");
     const candidateDirty = `${candidateBefore}\n`;
     await writeFile(candidateFile, candidateDirty, "utf8");
-    const response = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const response = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(response.exitCode).not.toBe(0);
     expect(JSON.parse(response.stdout)).toMatchObject({
       error: { message: "dirty-worktree" },
@@ -1148,7 +1148,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     expect(await git(root, ["status", "--short", "--", candidatePath])).toBe(`M ${candidatePath}`);
 
     await writeFile(candidateFile, candidateBefore, "utf8");
-    const cleanResponse = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const cleanResponse = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(cleanResponse.exitCode).not.toBe(0);
     expect(JSON.parse(cleanResponse.stdout)).toMatchObject({
       error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
@@ -1171,7 +1171,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] },
     }))}\n`;
 
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+    await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       dispositions,
@@ -1218,7 +1218,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       const candidateBefore = await readHeld();
       if (typeof candidateBefore !== "string") expect(candidateBefore.version).not.toBeNull();
       const refused = await runArcWithStdin(
-        ["review", "respond", "-"],
+        ["review", "respond", "-", "--json"],
         carrier,
         responseStdin,
       );
@@ -1235,7 +1235,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       await git(root, ["switch", "feat/example"]);
     }
 
-    const ownerResponse = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const ownerResponse = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(envelope(ownerResponse)).toMatchObject({
       state: "candidate-advanced",
     });
@@ -1287,7 +1287,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
 
       const source = await reviewToFindings(origin);
       const dispositions = await approvedSet(origin, source);
-      await expect(invoke(origin, ["review", "respond", "-"], withReviewReport({
+      await expect(invoke(origin, ["review", "respond", "-", "--json"], withReviewReport({
         schemaVersion: 1,
         source,
         dispositions,
@@ -1295,7 +1295,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       await writeFile(join(origin, "reviewed.txt"), "stationary reviewed fix\n", "utf8");
       await git(origin, ["add", "reviewed.txt"]);
       await git(origin, ["commit", "-m", "apply stationary reviewed fix"]);
-      await expect(invoke(origin, ["review", "respond", "-"], withReviewReport({
+      await expect(invoke(origin, ["review", "respond", "-", "--json"], withReviewReport({
         schemaVersion: 1,
         source,
         dispositions,
@@ -1447,12 +1447,12 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
 
   const source = await reviewToFindings(root);
   const dispositions = await approvedSet(root, source);
-  await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions }));
+  await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({ schemaVersion: 1, source, dispositions }));
   await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
   await git(root, ["add", "reviewed.txt"]);
   await git(root, ["commit", "-m", "apply approved fix"]);
 
-  await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+  await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     dispositions,

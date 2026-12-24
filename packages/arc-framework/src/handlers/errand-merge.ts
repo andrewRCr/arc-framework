@@ -18,7 +18,7 @@ import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads
 import { createGitExec } from "../lib/io-context.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import { resolveArcRoot } from "../lib/paths.js";
-import { describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { AcceptedReviewRiskSchema, describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import {
   errandMergeOperationRefusal,
   ErrandMergeRequestSchema,
@@ -29,6 +29,7 @@ import {
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
 import { closeMergedErrandGeneration } from "./errand-merge-close.js";
+import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
 
 import {
@@ -156,12 +157,6 @@ function inputRefusal(detail: string): ErrandMergeCommandResult {
   });
 }
 
-function renderArgument(value: string): string {
-  return /^[A-Za-z0-9_./:@+-]+$/u.test(value)
-    ? value
-    : `'${value.replaceAll("'", `'"'"'`)}'`;
-}
-
 function defaultDependencies(
   interaction: InteractionContext | undefined,
 ): ErrandMergeHandlerDependencies {
@@ -201,39 +196,20 @@ function errandMergeExitCode(result: ErrandMergeCommandResult): number {
   return result.state === "operation-failed" ? 1 : 0;
 }
 
-/** Format one validated Errand merge result. */
+/** the accepted review risk an Errand merge carries, the one fact its reading adds */
+const errandMergeFacts: ReadingFacts = (result) => {
+  const risk = AcceptedReviewRiskSchema.safeParse(result.acceptedRisk);
+  return risk.success ? [describeAcceptedReviewRisk(risk.data)] : [];
+};
+
+/** Format one validated Errand merge result: its reading, or with `--json` its JSON. */
 export function formatErrandMergeResult(
   result: ErrandMergeCommandResult,
   json: boolean,
 ): ErrandMergeFormattedResult {
-  if (json || result.mode === "base-merge") {
-    return {
-      stream: "stdout",
-      text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(result))}\n`,
-      exitCode: errandMergeExitCode(result),
-    };
-  }
-  const review = "acceptedRisk" in result && result.acceptedRisk !== undefined ? [describeAcceptedReviewRisk(result.acceptedRisk)] : [];
-  if (result.state === "merged") {
-    return {
-      stream: "stdout",
-      text: ["merged: exact approved Errand target", ...review, `Next: ${result.nextAction}`].join("\n"),
-      exitCode: 0,
-    };
-  }
-  const continuation = result.continuation.kind === "remedy"
-    ? `Run: ${result.continuation.remedy.stdin === undefined
-      ? ""
-      : `printf '%s\\n' ${renderArgument(JSON.stringify(result.continuation.remedy.stdin))} | `}`
-      + result.continuation.remedy.argv.map(renderArgument).join(" ")
-    : `Explanation: ${result.continuation.terminalExplanation}`;
-  const diagnostics = result.state === "operation-failed"
-    ? (result.diagnostics ?? []).map(({ code, message }) => `${code}: ${message}`) : [];
-  return {
-    stream: "stderr",
-    text: [`${result.state}: ${result.detail}`, ...review, ...diagnostics, `Next: ${result.nextAction}`, continuation].join("\n"),
-    exitCode: errandMergeExitCode(result),
-  };
+  const exitCode = errandMergeExitCode(result);
+  if (json) return { stream: "stdout", text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(result))}\n`, exitCode };
+  return { ...readCommandResult(result, errandMergeFacts), exitCode };
 }
 
 function parseMergeSubmission(decoded: unknown, slug: string) {

@@ -28,7 +28,7 @@ async function checkout() {
   const seeded = await seedWorkUnit(root, slug, { identity, branch, bind: root, meta: {
     owner: identity, design: ["spec-example.md"], taskList: "tasks-example.md",
   }, taskList, records: [{ kind: "work-item/spec", content: "# Specification\n\nThe report is stable.\n" }] });
-  const launch = (input: unknown, exitCode = 0) => invoke(root, ["review", "launch", "-"], exitCode, { stdin: JSON.stringify(input) });
+  const launch = (input: unknown, exitCode = 0) => invoke(root, ["review", "launch", "-", "--json"], exitCode, { stdin: JSON.stringify(input) });
   const size = async () => JSON.parse((await invoke(root, ["review", "changeset", "resolve", "-"], 0, { stdin: JSON.stringify({
     schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha: await git(root, ["rev-parse", "HEAD"]) },

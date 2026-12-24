@@ -2885,7 +2885,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     await git(archivedCheckout, ["push", "origin", `HEAD:refs/heads/${branch}`]);
 
     const stalePublication = await runBuiltArc(
-      ["integrate", "checkpoint", fixture.plan.workUnitId],
+      ["integrate", "checkpoint", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: checkpointEnv },
     );
@@ -2909,7 +2909,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     );
 
     const pendingRebind = await runBuiltArc(
-      ["integrate", "checkpoint", fixture.plan.workUnitId],
+      ["integrate", "checkpoint", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: checkpointEnv },
     );
@@ -3002,7 +3002,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       .resolves.toEqual({ status: "none" });
 
     const publicationRebind = await runBuiltArc(
-      ["integrate", "checkpoint", fixture.plan.workUnitId],
+      ["integrate", "checkpoint", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: checkpointEnv },
     );
@@ -3030,7 +3030,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       .resolves.toEqual({ status: "none" });
 
     const converged = await runBuiltArc(
-      ["integrate", "checkpoint", fixture.plan.workUnitId],
+      ["integrate", "checkpoint", fixture.plan.workUnitId, "--json"],
       archivedCheckout,
       { env: checkpointEnv },
     );
@@ -3189,7 +3189,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
   it("stops a delivery member review when its brief carried a preferred fix", async () => {
     const { repository, plan, env } = await memberReviewFixture();
     const status = await runBuiltArc(
-      ["review", "status", "--work-unit", plan.workUnitId, "--source", "delegated-agent", "--coverage", "complete"],
+      ["review", "status", "--work-unit", plan.workUnitId, "--source", "delegated-agent", "--coverage", "complete", "--json"],
       repository, { env },
     );
     const offered = ReviewStatusCommandResultSchema.parse(envelope(status));
@@ -3207,7 +3207,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     const note = "Keep the retry loop around the read.";
     const disclosure = evaluatorDisclosure({ given: [{ kind: "preferred-fixes", note }] });
     const stopped = await runBuiltArcWithStdin(
-      ["review", "local", "attest", "-"], repository,
+      ["review", "local", "attest", "-", "--json"], repository,
       JSON.stringify(localReviewResult(prepared.payload, "run-member-preferred-fix", [], disclosure)), { env },
     );
     expect(envelope(stopped)).toMatchObject({
@@ -3228,7 +3228,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     const receipts = await new LocalForwardReviewReceiptStore(publisher, target.repositoryId).readReceipts(target.targetId);
     expect(receipts.receipts).toEqual([]);
     const resumed = await runBuiltArcWithStdin(
-      ["review", "local", "resume", "-"], repository,
+      ["review", "local", "resume", "-", "--json"], repository,
       JSON.stringify({ schemaVersion: 1, ...continuation(prepared.payload) }), { env },
     );
     expect(envelope(resumed)).toMatchObject({ state: "suspended", nextAction: "wait" });

@@ -30,6 +30,7 @@ import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInv
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
 import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
 import { defaultReviewHandlerBoundary, requireReviewRepository } from "./review-handler.js";
+import { writeCommandResult } from "./command-result-reading.js";
 
 type ErrandRequest = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
 type Bound = ReviewInvocationContext & { cwd: string };
@@ -239,10 +240,13 @@ function failure(error: unknown, input: ChangeRequestOpenCliInput): ChangeReques
 export async function handleReviewChangeRequestOpen(source: string | undefined, options: ReviewChangeRequestOpenOptions,
   interaction?: InteractionContext): Promise<void> {
   const write = (result: ChangeRequestOpenResult, code: number) => {
-    process.stdout.write(`${JSON.stringify(ChangeRequestOpenResultSchema.parse(result))}\n`);
+    writeCommandResult(`${JSON.stringify(ChangeRequestOpenResultSchema.parse(result))}\n`);
     if (code !== 0) process.exitCode = code;
   };
-  const parsed = ChangeRequestOpenCliInputSchema.safeParse({ ...options, ...(source === undefined ? {} : { input: source }) });
+  // the output option belongs to the command's output scope, not to the verb's input
+  const { headRef, headSha, titleFile, bodyFile, source: sources } = options;
+  const parsed = ChangeRequestOpenCliInputSchema.safeParse({ headRef, headSha, titleFile, bodyFile,
+    ...(sources === undefined ? {} : { source: sources }), ...(source === undefined ? {} : { input: source }) });
   if (!parsed.success) {
     const detail = parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ");
     write(blockedOpen(null, "invalid-input", detail, spineRemedy("Opening a change request requires an exact branch, head and "

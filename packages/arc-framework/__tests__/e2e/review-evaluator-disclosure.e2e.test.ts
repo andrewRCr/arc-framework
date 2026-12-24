@@ -28,7 +28,7 @@ import { cleanupTempDir, createTempRepo, git, runArcWithStdin } from "./helpers.
 
 const REVIEW_TIMEOUT_MS = 60_000;
 const ACCEPTED_AT = "2026-12-10T18:00:00Z";
-const ATTEST = ["review", "local", "attest", "-"];
+const ATTEST = ["review", "local", "attest", "-", "--json"];
 const FIX_NOTE = "Keep the retry loop around the read.";
 const PREFERRED_FIX = evaluatorDisclosure({ given: [{ kind: "preferred-fixes", note: FIX_NOTE }] });
 const FINDING = { findingId: "finding-1", severity: "major", locus: "reviewed.txt:1", evidenceUrlOrId: "review:finding-1" };
@@ -260,7 +260,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       `test-user accepted this result at ${ACCEPTED_AT}.`, accepted);
     expect(attested.disclosureLine).toContain(`the author's preferred fixes ("${FIX_NOTE}")`);
 
-    const reduced = await invoke(root, ["review", "reduce", "-"], operation(prepared));
+    const reduced = await invoke(root, ["review", "reduce", "-", "--json"], operation(prepared));
     expect(reduced).toMatchObject({
       state: "findings", nextAction: "respond",
       payload: { responseSource: { kind: "attested-local", receiptRef: attested.receiptRef } },
@@ -303,12 +303,12 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     expect(attested.disclosureLine).toMatch(/^Contributor seam was directed to session-chunk-summary\.md /u);
 
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-    await expect(invoke(root, ["review", "local", "resume", "-"], operation(prepared))).resolves.toMatchObject({
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], operation(prepared))).resolves.toMatchObject({
       state: "review-complete", nextAction: "reduce",
       payload: { receiptRef: attested.receiptRef, disclosureLine: attested.disclosureLine },
     });
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-    await expect(invoke(root, ["review", "reduce", "-"], operation(prepared))).resolves.toMatchObject({
+    await expect(invoke(root, ["review", "reduce", "-", "--json"], operation(prepared))).resolves.toMatchObject({
       state: "advisory-complete", nextAction: "none",
       payload: { disclosureLine: attested.disclosureLine },
     });
@@ -320,7 +320,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     const result = report(prepared, "first-operation", PREFERRED_FIX);
     const accepted = acceptance(await separationStop(first, result));
 
-    await expect(invoke(root, ["review", "local", "cancel", "-"], operation(prepared)))
+    await expect(invoke(root, ["review", "local", "cancel", "-", "--json"], operation(prepared)))
       .resolves.toMatchObject({ state: "cancelled", nextAction: "rerun-review" });
     const replacement = await prepareLocal(root);
     expect(replacement.operationId).not.toBe(prepared.operationId);
@@ -414,7 +414,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     const result = { ...report(prepared, "other-kind", evaluatorDisclosure()), evaluatorIdentity: otherKind };
     await expectAttestRefusal(review, result, "local review result evaluator identity mismatch");
 
-    await expect(invoke(root, ["review", "local", "cancel", "-"], operation(prepared)))
+    await expect(invoke(root, ["review", "local", "cancel", "-", "--json"], operation(prepared)))
       .resolves.toMatchObject({ state: "cancelled", nextAction: "rerun-review" });
     const replacement = await prepareLocal(root, undefined, otherKind);
     expect(replacement.operationId).not.toBe(prepared.operationId);

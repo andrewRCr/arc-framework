@@ -28,6 +28,7 @@ import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { runArc, runArcAnchored, runArcWithStdin } from "./helpers.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { printedRespond } from "../helpers/printed-respond.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes 16 s
 const scenarioTimeout = 300_000;
@@ -100,7 +101,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
   };
   const routing = incremental ? localPrepareRequest() : reviewRequest;
   return { cwd, git, branch, base, head, adopted, prior, routing, host, cli, owner, hostedBin: join(primary, ".git", "hosted-review"),
-    review: (args: string[], input: unknown) => cli(["review", ...args, "-"], input),
+    review: (args: string[], input: unknown) => cli(["review", ...withResultJson(args), "-"], input),
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
     outcome: (id: string) => family.ports.outcomes.read(id),
     decisions: () => createReviewDecisionPort(store, owner).list(),
@@ -131,7 +132,7 @@ async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: 
   for (const errandAct of ["push", "merge"]) {
     const input = { schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false, standardReview, completedPasses: 0,
       attempts: [], target: { repository, pullRequest, headSha } };
-    const result = readResult(await f.cli(resolveArgv, input, env), 0);
+    const result = readResult(await f.cli([...resolveArgv, "--json"], input, env), 0);
     expect.soft(result, JSON.stringify(result)).toMatchObject(blocked
       ? { state: "closure-open", nextAction: "finish-review", errandAct, closure,
         continuation: { argv: ["arc", ...resolveArgv], stdin: input } }
@@ -177,7 +178,7 @@ async function reviewErrandHead(f: Fixture) {
 async function completeErrandHostedPass(f: Fixture, producerId: string) {
   expect((await f.cli(["status", "--json"])).exitCode).toBe(0);
   const target = { repository, pullRequest, headSha: f.head };
-  const statusArgs = ["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha: f.head })];
+  const statusArgs = ["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha: f.head }), "--json"];
   expect(readResult(await f.cli(statusArgs), 0)).toMatchObject({ currentBaseOid: f.base });
   const grant = { target, lane: "standard", completedPasses: 1, nextPass: 2, basis: { kind: "producer", producerId } };
   const granted = readResult(await f.cli([...statusArgs, "--source", "codex-pr", "--additional-pass", JSON.stringify(grant)]), 0);
@@ -190,7 +191,7 @@ async function completeErrandHostedPass(f: Fixture, producerId: string) {
   await mkdir(f.hostedBin);
   await writeHostedBoundary(f.hostedBin, f.head, f.base);
   const env = { PATH: `${f.hostedBin}${delimiter}${f.host.env.PATH}` };
-  const request = readResult(await f.cli(["review", "hosted", "request", "-"], { ...granted.routedObligation.action,
+  const request = readResult(await f.cli(["review", "hosted", "request", "-", "--json"], { ...granted.routedObligation.action,
     launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
   }, env), 0);
   expect(request).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, reviewTarget: { headSha: f.head } } } });
@@ -199,7 +200,7 @@ async function completeErrandHostedPass(f: Fixture, producerId: string) {
   expect(request.baseMergesBetweenFixRounds, JSON.stringify(request.baseMergesBetweenFixRounds)).toMatchObject({
     producer: "arc review hosted request", status: "observed", launches: { current: hosted?.id } });
   await writeHostedBoundary(f.hostedBin, f.head, f.base, "main", { cwd: f.cwd });
-  expect(readResult(await f.cli(["review", "hosted", "await", "-"], request.action, env), 0)).toMatchObject({ state: "clean" });
+  expect(readResult(await f.cli(["review", "hosted", "await", "-", "--json"], request.action, env), 0)).toMatchObject({ state: "clean" });
 }
 
 it.each([false, true])("merges without an earlier look after disjoint base movement (during host merge: %s)",
@@ -227,9 +228,9 @@ it.each([false, true])("merges without an earlier look after disjoint base movem
 
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
 async function checksAtAsk(f: Fixture, headSha: string) {
-  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]), 0);
+  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
   const waited = readResult(await f.cli(["review", "checks", "await", "--repository", repository,
-    "--pull-request", String(pullRequest), "--head-sha", headSha]), 0);
+    "--pull-request", String(pullRequest), "--head-sha", headSha, "--json"]), 0);
   return { status: { requiredChecks: status.requiredChecks, requiredChecksDetail: status.requiredChecksDetail }, waited };
 }
 
@@ -915,7 +916,7 @@ async function chooseErrandPass(f: Fixture) {
   const target = { repository, pullRequest, headSha: f.head };
   const chosen = readResult(await f.cli(["review", "status", "--target",
     JSON.stringify({ repository, headRef: branch, headSha: f.head }), "--additional-pass",
-    JSON.stringify({ target, lane: "standard", precedingProducerId: f.prior.attemptId, completedPasses: 1, nextPass: 2 }),
+    JSON.stringify({ target, lane: "standard", precedingProducerId: f.prior.attemptId, completedPasses: 1, nextPass: 2 }), "--json",
   ]), 0);
   expect(chosen, JSON.stringify(chosen)).toMatchObject({ routedObligation: { state: "review-required" } });
   const decisions = await f.decisions();
@@ -1035,7 +1036,7 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
   await promotedArtifacts(f, "promoted-unit");
   await f.git("push", "origin", `${f.base}:refs/heads/feat/promoted-unit`);
   const status = () => f.cli(["review", "status", "--target",
-    JSON.stringify({ repository, headRef: "feat/promoted-unit", headSha: f.head })]);
+    JSON.stringify({ repository, headRef: "feat/promoted-unit", headSha: f.head }), "--json"]);
   const beforeFirstLook = readResult(await status(), 0);
   expect(beforeFirstLook, JSON.stringify(beforeFirstLook)).toMatchObject({ target: { headSha: f.head }, localReadRequired: true,
     routedObligation: { state: "review-required" } });

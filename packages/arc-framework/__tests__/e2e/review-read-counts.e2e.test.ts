@@ -26,6 +26,7 @@ import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { branch as errandBranch, claimId, identity, seedHostedErrand, slug as errandSlug } from "../helpers/hosted-admission-e2e.js";
 import { git, runArcNoTty, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const repository = "owner/repo";
 const pullRequest = 42;
@@ -85,7 +86,7 @@ async function concludeLocal(f: Checkout, marks: unknown[]) {
   const sizing = readResult(await f.cli(["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
   }, false), 0);
-  const review = (args: string[], input: unknown) => f.cli(["review", ...args, "-"], input);
+  const review = (args: string[], input: unknown) => f.cli(["review", ...withResultJson(args), "-"], input);
   const request = localPrepareRequest();
   const pending = await prepareRead(review, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
     launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", criteriaReaderUnavailable: true, marks } }, "complete");
@@ -114,15 +115,15 @@ it("bounds Git and store reads through a singleton landing", async () => {
   await git(f.cwd, ["config", "user.name", identity]);
   await git(f.cwd, ["config", "--unset", "arc.identity"]);
   await concludeLocal(f, [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/change.ts", deviation: null }]);
-  const ready = await f.cli(["review", "pre-publication", f.slug, "--self-review", "settled", "--change-set", changeSet, "--lanes", lanes]);
+  const ready = await f.cli(["review", "pre-publication", f.slug, "--self-review", "settled", "--change-set", changeSet, "--lanes", lanes, "--json"]);
   expect(readResult(ready, 0)).toMatchObject({ locus: "publication-ready" });
   const publish = ["publish", f.slug, "--action", "open the PR", "--json"];
   expect(readResult(await f.cli(publish), 0)).toMatchObject({ status: "published" });
   await f.open();
   expect(readResult(await f.cli(publish), 0)).toMatchObject({ status: "unchanged" });
-  const checkpoint = readResult(await f.cli(["integrate", "checkpoint", f.slug]), 0);
+  const checkpoint = readResult(await f.cli(["integrate", "checkpoint", f.slug, "--json"]), 0);
   expect(checkpoint).toMatchObject({ state: "ready" });
-  expect(readResult(await f.cli(["integrate", "merge", f.slug, "--checkpoint", checkpoint.payload.checkpointHandle]), 0))
+  expect(readResult(await f.cli(["integrate", "merge", f.slug, "--checkpoint", checkpoint.payload.checkpointHandle, "--json"]), 0))
     .toMatchObject({ state: "merged" });
 }, landingLimit);
 
@@ -135,10 +136,10 @@ it("bounds Git and store reads through an Errand landing", async () => {
   const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
     rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
   for (const errandAct of ["push", "merge"]) {
-    expect(readResult(await f.cli(["review", "resolve", "-"], { schemaVersion: 1, errandAct, lane: "standard",
+    expect(readResult(await f.cli(["review", "resolve", "-", "--json"], { schemaVersion: 1, errandAct, lane: "standard",
       frontlineActive: false, standardReview, completedPasses: 0, attempts: [], target }), 0)).toMatchObject({ state: "act-ready" });
   }
-  const status = await f.cli(["review", "status", "--target", JSON.stringify({ repository, headSha: f.head, headRef: f.branch })]);
+  const status = await f.cli(["review", "status", "--target", JSON.stringify({ repository, headSha: f.head, headRef: f.branch }), "--json"]);
   expect(readResult(status, 0)).toMatchObject({ target: { headSha: f.head } });
   const { method, policyFingerprint } = readResult(await f.cli(["review", "merge-method", "resolve"], undefined, false), 0);
   // the merge closes the landed generation, whose identity read first pulls the store: the pull observes the ref layout,
@@ -210,9 +211,9 @@ it("bounds Git and store reads through a stack member's review", async () => {
     scopeSelection: { mode: "whole-target", target },
   }, false), 0);
   expect(sized.payload.target).toMatchObject(target);
-  const review = (args: string[], input: unknown) => f.cli(["review", ...args, "-"], input);
+  const review = (args: string[], input: unknown) => f.cli(["review", ...withResultJson(args), "-"], input);
   const status = readResult(await f.cli(["review", "status", "--source", "delegated-agent", "--coverage", "complete",
-    "--target", JSON.stringify({ repository, headSha: target.headSha, headRef: f.branch })]), 0);
+    "--target", JSON.stringify({ repository, headSha: target.headSha, headRef: f.branch }), "--json"]), 0);
   expect(status, JSON.stringify(status)).toMatchObject({ nextAction: "review-local-prepare" });
   const pending = await prepareRead(review, { ...localPrepareRequest(), deliveryAdmission: status.action }, "complete");
   expect(pending.target).toMatchObject({ kind: "delivery-member", headSha: target.headSha });

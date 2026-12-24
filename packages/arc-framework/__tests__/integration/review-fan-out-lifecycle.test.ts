@@ -2389,7 +2389,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const run = promisify(execFile);
     const env = { ...process.env, PATH, FORCE_COLOR: "" };
     for (const route of [["--target", JSON.stringify(correctedTarget)], ["--work-unit", harness.plan.workUnitId]]) {
-      const offered = await run(process.execPath, [CLI_PATH, "review", "status", ...route], { cwd: harness.root, env });
+      const offered = await run(process.execPath, [CLI_PATH, "review", "status", ...route, "--json"], { cwd: harness.root, env });
       const selection = ReviewStatusCommandResultSchema.parse(JSON.parse(offered.stdout));
       expect(selection).toMatchObject({ state: "coverage-required", nextAction: "select-coverage",
         coverageSelectionAction: { choices: [{ sourceId: "delegated-agent", coverage: "incremental" },
@@ -2405,14 +2405,14 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       const command = [...prompt.matchAll(/`(arc review status[^`]+)`/gu)]
         .map(match => match[1]).find(value => value?.endsWith("--coverage incremental"));
       if (command === undefined) throw new Error("expected an executable fix-check command");
-      const selected = await run("sh", ["-c", command], { cwd: harness.root, env });
+      const selected = await run("sh", ["-c", `${command} --json`], { cwd: harness.root, env });
       expect(ReviewStatusCommandResultSchema.parse(JSON.parse(selected.stdout))).toMatchObject({
         nextAction: "review-local-prepare", action: { sourceId: "delegated-agent", requestedCoverage: "incremental",
           correctionScope: { predecessorProducerId: local.prepared.payload.operationId } },
       });
     }
     const complete = await run(process.execPath, [CLI_PATH, "review", "status", "--work-unit", harness.plan.workUnitId,
-      "--coverage", "complete"], { cwd: harness.root, env });
+      "--coverage", "complete", "--json"], { cwd: harness.root, env });
     expect(ReviewStatusCommandResultSchema.parse(JSON.parse(complete.stdout))).toMatchObject({
       nextAction: "review-local-prepare", action: { sourceId: "delegated-agent", requestedCoverage: "complete" },
     });

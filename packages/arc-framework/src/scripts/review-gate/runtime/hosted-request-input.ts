@@ -1,7 +1,7 @@
 /** caller-supplied launch inputs for the hosted request command */
 import { z } from "zod";
 import { ReviewLaunchRequestSchema } from "../core/review-launch-command-schema.js";
-import { HostedRequestActionSchema } from "../hosted/request.js";
+import { HostedRequestActionSchema, type HostedRequestEnvelope } from "../hosted/request.js";
 
 export const HostedRequestInputSchema = HostedRequestActionSchema.safeExtend({
   launch: ReviewLaunchRequestSchema.optional(),
@@ -17,3 +17,7 @@ export const HostedRequestInputSchema = HostedRequestActionSchema.safeExtend({
 });
 
 export type HostedLaunchInput = Pick<z.infer<typeof HostedRequestInputSchema>, "launch" | "launchId">;
+
+/** a hosted request as its command takes it on stdin, with any launch it records */
+export type HostedRequestCommandInput = HostedRequestEnvelope & HostedLaunchInput;
+export const HostedRequestCommandInputSchema: z.ZodType<HostedRequestCommandInput> = HostedRequestInputSchema;

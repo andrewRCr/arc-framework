@@ -930,7 +930,7 @@ describe("arc delivery over the in-repo store", () => {
           repository: "owner/repo",
           headRef: state.members[0]!.ref!.replace(/^refs\/heads\//u, ""),
           headSha: nativeMembers[0]!.headSha,
-        }),
+        }), "--json",
       ],
       repository,
       { env },

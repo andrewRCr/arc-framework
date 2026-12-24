@@ -40,12 +40,12 @@ it("recovers the exact bounded criteria scope from stored launch versions in a f
   const { root, spec, taskList, target } = await checkout();
   const launch = async (marks: object[]) => {
     const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true, target });
-    return RecordedReviewLaunchEnvelopeSchema.parse(await invoke(root, ["review", "launch", "-"],
+    return RecordedReviewLaunchEnvelopeSchema.parse(await invoke(root, ["review", "launch", "-", "--json"],
       { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks })).payload;
   };
   const { artifacts, codeHead, ...header } = adversarialPassFixture("criteria");
   void artifacts; void codeHead;
-  const record = (launchId: string) => invoke(root, ["review", "adversarial", "record", "-"], { ...header, workUnit: "example", launchId });
+  const record = (launchId: string) => invoke(root, ["review", "adversarial", "record", "-", "--json"], { ...header, workUnit: "example", launchId });
   const initial = await launch([firstMark]);
   const original = ReviewAdversarialRecordEnvelopeSchema.parse(await record(initial.launch.id));
   const [amended] = await seedStore(root, identity, [

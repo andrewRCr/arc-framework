@@ -26,6 +26,7 @@ import {
   runArc,
   runArcWithStdin,
 } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const META = makeMetaFixture("example", {
   owner: "test-user",
@@ -282,7 +283,7 @@ describe("arc candidate applicability resolve on the store", () => {
     const refused = JSON.parse(result.stdout);
     expect(refused).toMatchObject({ state: "execution-unavailable", detail: expect.stringContaining("takes no coverage choice"),
       remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
-    const prepared = await runArc(refused.remedy.argv.slice(1), root);
+    const prepared = await runArc(withResultJson(refused.remedy.argv.slice(1)), root);
     expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
     expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: currentTarget.revision });
     expect(await readCandidate()).toEqual(before);

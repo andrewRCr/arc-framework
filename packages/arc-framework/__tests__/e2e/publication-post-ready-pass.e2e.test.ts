@@ -142,14 +142,14 @@ async function prepareLocal(
   retryOfLaunchId?: string,
 ): Promise<PreparedLocalReview> {
   const request = { ...localPrepareRequest(policyJudgment), ...(launch === undefined ? {} : { launch }), retryOfLaunchId };
-  let result = await invoke(root, ["review", "local", "prepare", "-"], request, env);
+  let result = await invoke(root, ["review", "local", "prepare", "-", "--json"], request, env);
   if (result.state === "coverage-required") {
     const action = result.payload.coverageSelectionAction as {
       choices: readonly { requestedCoverage: "complete" | "incremental" }[];
     };
     const complete = action.choices.find((choice) => choice.requestedCoverage === "complete");
     expect(complete).toBeDefined();
-    result = await invoke(root, ["review", "local", "prepare", "-"], {
+    result = await invoke(root, ["review", "local", "prepare", "-", "--json"], {
       ...request,
       coverageAdmission: complete,
     }, env);
@@ -170,7 +170,7 @@ async function localLaunch(root: string, env: Record<string, string>) {
 async function finishClean(root: string, prepared: PreparedLocalReview, runId: string): Promise<void> {
   const operation = { operationId: prepared.operationId,
     ...(prepared.operationRef === undefined ? {} : { operationRef: prepared.operationRef }) };
-  await invoke(root, ["review", "local", "attest", "-"], {
+  await invoke(root, ["review", "local", "attest", "-", "--json"], {
     schemaVersion: 1,
     ...operation,
     result: {
@@ -190,7 +190,7 @@ async function finishClean(root: string, prepared: PreparedLocalReview, runId: s
       findings: [],
     },
   });
-  const reduced = await invoke(root, ["review", "reduce", "-"], { schemaVersion: 1, ...operation });
+  const reduced = await invoke(root, ["review", "reduce", "-", "--json"], { schemaVersion: 1, ...operation });
   expect(reduced).toMatchObject({ state: "advisory-complete", nextAction: "none" });
 }
 
@@ -198,12 +198,12 @@ function prePublication(root: string, env: Record<string, string>) {
   return runArc([
     "review", "pre-publication", "example", "--self-review", "settled",
     "--change-set", join(root, ".git", "prepublication-change-set.json"),
-    "--lanes", join(root, ".git", "prepublication-lanes.json"),
+    "--lanes", join(root, ".git", "prepublication-lanes.json"), "--json",
   ], root, { env });
 }
 
 async function recordStop(root: string, env: Record<string, string>) {
-  const command = ["review", "stop", "-"];
+  const command = ["review", "stop", "-", "--json"];
   const offer = await invoke(root, command, { schemaVersion: 1, action: "offer" }, env);
   expect(offer.state).toBe("offered");
   const recorded = await invoke(root, command, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
@@ -238,11 +238,11 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
   }, env);
-  const launched = await invoke(root, ["review", "launch", "-"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
+  const launched = await invoke(root, ["review", "launch", "-", "--json"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] }, env);
   const launchId = (launched.payload.launch as { id: string }).id;
   const unfinished = { closure: { blockers: [{ kind: "criteria-read-unfinished", launchId }] } };
-  const replay = await runArc(["review", "pre-publication", "example"], root, { env });
+  const replay = await runArc(["review", "pre-publication", "example", "--json"], root, { env });
   expect.soft(JSON.parse(replay.stdout)).toMatchObject({ ...unfinished,
     error: { code: "review-closure-open" }, remedy: { argv: expect.arrayContaining(["pre-publication", "example"]) } });
   expect.soft(replay.exitCode).toBe(1);
@@ -252,7 +252,7 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   if (refusal.exitCode === 0) return;
   const { artifacts, codeHead, ...criteria } = adversarialPassFixture("criteria");
   void artifacts; void codeHead;
-  expect(await invoke(root, ["review", "adversarial", "record", "-"], { ...criteria, workUnit: "example", launchId }, env))
+  expect(await invoke(root, ["review", "adversarial", "record", "-", "--json"], { ...criteria, workUnit: "example", launchId }, env))
     .toMatchObject({ state: "recorded" });
   expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const repaired = await publish(root, env);
@@ -276,7 +276,7 @@ it("blocks publication under a recorded stop when a same-head reviewer fails", a
   const store = selectStore(createDefaultStorePorts({ checkoutRoot: root }), {});
   const failedLaunch = (await listReviewLaunches(store, owner)).at(-1)?.value;
   if (failedLaunch === undefined) throw new Error("Expected the launched review");
-  await invoke(root, ["review", "local", "attest", "-"], {
+  await invoke(root, ["review", "local", "attest", "-", "--json"], {
     schemaVersion: 1, operationId: prepared.operationId, operationRef: prepared.operationRef,
     result: { status: "failed", result: null, disclosure: evaluatorDisclosure(),
       targetId: prepared.target.targetId, headSha: prepared.target.headSha, headTree: prepared.target.headTree,
@@ -357,7 +357,7 @@ it("publishes with the launched pull-request read still owed", async () => {
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
   }, env);
-  const launched = await invoke(root, ["review", "launch", "-"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
+  const launched = await invoke(root, ["review", "launch", "-", "--json"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
     criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] }, env);
   const launchId = (launched.payload.launch as { id: string }).id;
@@ -388,7 +388,7 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
     additionalPassAuthorization: { target, lane: "standard", completedPasses: 0, nextPass: 1,
       basis: { kind: "accepted-stop", decisionKey: stop.key } },
   };
-  const choice = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify(request), { env });
+  const choice = await runArcWithStdin(["review", "resolve", "-", "--json"], root, JSON.stringify(request), { env });
   expect(JSON.parse(choice.stdout), choice.stdout + choice.stderr).toMatchObject(source === "codex-pr"
     ? { state: "awaiting-change-request" } : { state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" } });
   if (source === "codex-pr") {
@@ -409,7 +409,7 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
     expect(await readFile(hostState, "utf8")).toBe("CLOSED");
     const { additionalPassAuthorization, ...resume } = request;
     void additionalPassAuthorization;
-    const check = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify(resume), { env });
+    const check = await runArcWithStdin(["review", "resolve", "-", "--json"], root, JSON.stringify(resume), { env });
     expect(JSON.parse(check.stdout), check.stdout + check.stderr).toMatchObject({ state: "closure-open",
       closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: key }] } });
     const ready = await prePublication(root, env);
@@ -485,7 +485,7 @@ describe.each([
     expect(JSON.parse(ready.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
     if (!store) await git(root, ["commit", "-m", "record publication readiness"]);
     const currentHead = await git(root, ["rev-parse", "HEAD"]);
-    const operationalReplay = await runArc(["review", "pre-publication", "example"], root, { env });
+    const operationalReplay = await runArc(["review", "pre-publication", "example", "--json"], root, { env });
     expect(operationalReplay.exitCode, JSON.stringify(operationalReplay)).toBe(0);
     expect(JSON.parse(operationalReplay.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
 
@@ -510,7 +510,7 @@ describe.each([
     expect(JSON.parse(refused.stdout)).toMatchObject(store ? { status: "rejected",
       closure: { blockers: expect.arrayContaining([expect.objectContaining({ kind: "code-read-pending" })]) },
     } : { reason: expect.stringContaining("Standard review progress changed after publication readiness was recorded.") });
-    const replay = await runArc(["review", "pre-publication", "example"], root, { env });
+    const replay = await runArc(["review", "pre-publication", "example", "--json"], root, { env });
     expect(replay.exitCode, JSON.stringify(replay)).toBe(1);
     expect(JSON.parse(replay.stdout)).toMatchObject({
       error: {

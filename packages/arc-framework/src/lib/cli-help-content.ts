@@ -53,6 +53,14 @@ const requestNotes: HelpPage["notes"] = [["Input and output:",
   + "JSON result output is automatic; --json is unsupported. Request facts must describe the actual target and state.",
 ]];
 
+const readingRequestNotes: HelpPage["notes"] = [["Input and output:",
+  "Provide exactly one JSON request file, - for stdin, or --schema. "
+  + "Schema discovery prints the registered schema and referenced definitions.\n"
+  + "The result reads first: its state, what it means and its next command line, with any carried stdin inlined; a "
+  + "refusal or a stop prints on stderr. --json prints the one JSON result on stdout instead, with the same exit "
+  + "status. Request facts must describe the actual target and state.",
+]];
+
 const requestSourceNotes: HelpPage["notes"] = [["Input and output:",
   "Read one JSON request from a file or - for stdin. The command result is JSON; no --json flag is needed.",
 ]];
@@ -176,19 +184,19 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     notes: [
       ["Input and output:", "Supply exactly one request source or --schema. A request must match the schema, "
         + "and its facts must describe the actual review target and review state.\n"
-        + "The review-policy result is JSON. --json is unsupported."],
+        + "The result reads first, with its next command line; --json prints the review-policy result as JSON."],
       ["Related:", "arc review --help"],
     ],
   },
   "review changeset resolve": { summary: COMMAND_SUMMARIES["review changeset resolve"], notes: requestNotes },
-  "review launch": { summary: COMMAND_SUMMARIES["review launch"], notes: requestNotes },
-  "review stop": { summary: COMMAND_SUMMARIES["review stop"], notes: requestNotes },
-  "review hosted await": { summary: COMMAND_SUMMARIES["review hosted await"], notes: [...requestNotes, ["Timing:",
+  "review launch": { summary: COMMAND_SUMMARIES["review launch"], notes: readingRequestNotes },
+  "review stop": { summary: COMMAND_SUMMARIES["review stop"], notes: readingRequestNotes },
+  "review hosted await": { summary: COMMAND_SUMMARIES["review hosted await"], notes: [...readingRequestNotes, ["Timing:",
     "timeoutSeconds defaults to review.hosted_await_timeout_seconds and initialPollIntervalSeconds to "
     + "review.hosted_await_initial_poll_interval_seconds. A request above the 1800-second timeout or 60-second "
     + "interval limit waits at the limit, and the result's diagnostics name what the call used."]] },
-  "review reduce": { summary: COMMAND_SUMMARIES["review reduce"], notes: requestNotes },
-  "review respond": { summary: COMMAND_SUMMARIES["review respond"], notes: requestNotes },
+  "review reduce": { summary: COMMAND_SUMMARIES["review reduce"], notes: readingRequestNotes },
+  "review respond": { summary: COMMAND_SUMMARIES["review respond"], notes: readingRequestNotes },
   "review report": { summary: COMMAND_SUMMARIES["review report"], notes: [...requestNotes, ["Scope:",
     "Renders planning, criteria and standalone code-review findings. It stores nothing; arc review respond renders and "
     + "records a recorded code review's findings."]] },
@@ -198,19 +206,19 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc review hosted request --schema", "Inspect the accepted request schema"],
       ["arc review hosted request request.json", "Submit a valid request file"],
     ],
-    notes: requestNotes,
+    notes: readingRequestNotes,
   },
   "review adversarial": { summary: COMMAND_SUMMARIES["review adversarial"], notes: [["Related:", "arc review adversarial record --help"]] },
-  "review adversarial record": { summary: COMMAND_SUMMARIES["review adversarial record"], notes: requestNotes },
+  "review adversarial record": { summary: COMMAND_SUMMARIES["review adversarial record"], notes: readingRequestNotes },
   "review lane": { summary: COMMAND_SUMMARIES["review lane"], notes: [["Related:", "arc review lane read --help"]] },
-  "review lane read": { summary: COMMAND_SUMMARIES["review lane read"], notes: requestNotes },
-  "review readiness": { summary: COMMAND_SUMMARIES["review readiness"], notes: requestNotes },
-  "review hosted settle": { summary: COMMAND_SUMMARIES["review hosted settle"], notes: requestNotes },
-  "review hosted dismiss": { summary: COMMAND_SUMMARIES["review hosted dismiss"], notes: requestNotes },
-  "review local prepare": { summary: COMMAND_SUMMARIES["review local prepare"], notes: requestNotes },
-  "review local attest": { summary: COMMAND_SUMMARIES["review local attest"], notes: requestNotes },
-  "review local cancel": { summary: COMMAND_SUMMARIES["review local cancel"], notes: requestNotes },
-  "review local resume": { summary: COMMAND_SUMMARIES["review local resume"], notes: requestNotes },
+  "review lane read": { summary: COMMAND_SUMMARIES["review lane read"], notes: readingRequestNotes },
+  "review readiness": { summary: COMMAND_SUMMARIES["review readiness"], notes: readingRequestNotes },
+  "review hosted settle": { summary: COMMAND_SUMMARIES["review hosted settle"], notes: readingRequestNotes },
+  "review hosted dismiss": { summary: COMMAND_SUMMARIES["review hosted dismiss"], notes: readingRequestNotes },
+  "review local prepare": { summary: COMMAND_SUMMARIES["review local prepare"], notes: readingRequestNotes },
+  "review local attest": { summary: COMMAND_SUMMARIES["review local attest"], notes: readingRequestNotes },
+  "review local cancel": { summary: COMMAND_SUMMARIES["review local cancel"], notes: readingRequestNotes },
+  "review local resume": { summary: COMMAND_SUMMARIES["review local resume"], notes: readingRequestNotes },
   "review terminus accept": { summary: COMMAND_SUMMARIES["review terminus accept"], notes: requestNotes },
   "review": { summary: COMMAND_SUMMARIES["review"], notes: [["Related:", "arc review resolve --help"]] },
   "user": { summary: COMMAND_SUMMARIES["user"] },

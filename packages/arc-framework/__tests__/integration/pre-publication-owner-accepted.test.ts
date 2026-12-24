@@ -21,6 +21,7 @@ import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 vi.mock("../../src/lib/io-context.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/io-context.js")>();
@@ -90,7 +91,7 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
     return undefined;
   });
   const invoke = (argv: string[]) => runHandlerAt(cwd, () => dispatchRegisteredCli(["--no-input", ...argv]));
-  const result = await invoke(["review", "pre-publication", workUnit, "--lanes", "-"]).finally(() => stdin.mockRestore());
+  const result = await invoke(["review", "pre-publication", workUnit, "--lanes", "-", "--json"]).finally(() => stdin.mockRestore());
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   const decisions = await createReviewDecisionPort(store, owner).list();
   if (decisions.status !== "complete") throw new Error(decisions.reason);
@@ -100,7 +101,7 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   const pending = JSON.parse(result.stdout) as { continuation: { argv: string[] } };
   expect(pending).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review",
     closure: { acceptedStop: { kind: "holds", decisionKey: terminus } } });
-  const resumed = await invoke(pending.continuation.argv.slice(1));
+  const resumed = await invoke(withResultJson(pending.continuation.argv.slice(1)));
   expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
   expect(JSON.parse(resumed.stdout)).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   expect((await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)

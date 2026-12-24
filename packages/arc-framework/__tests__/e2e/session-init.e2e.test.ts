@@ -699,7 +699,7 @@ describe("session-init E2E — sessionType across type variants", () => {
 
     await git(tmpDir, ["remote", "add", "origin", "https://arc-fixture.invalid/example/session.git"]);
     await git(tmpDir, ["update-ref", "refs/remotes/origin/main", "main"]);
-    const prepared = await runArc(["review", "pre-publication", "foo"], tmpDir, { env });
+    const prepared = await runArc(["review", "pre-publication", "foo", "--json"], tmpDir, { env });
     expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
 
@@ -949,7 +949,7 @@ describe("session-init E2E — sessionType across type variants", () => {
       { workClass: "Light", nextAction: "archive-design-unit Step 1" });
     await git(tmpDir, ["remote", "add", "origin", "https://arc-fixture.invalid/example/session.git"]);
     await git(tmpDir, ["update-ref", "refs/remotes/origin/main", "main"]);
-    const prepared = await runArc(["review", "pre-publication", "foo"], tmpDir);
+    const prepared = await runArc(["review", "pre-publication", "foo", "--json"], tmpDir);
     expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     const result = await runArc(["status", "--session-init", "--json"], tmpDir);
     expect(result.exitCode).toBe(0);

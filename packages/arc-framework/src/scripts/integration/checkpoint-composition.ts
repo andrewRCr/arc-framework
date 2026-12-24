@@ -124,6 +124,7 @@ import {
   ValidatedMergeMethodSchema,
   type IntegrationCheckpointDependencies,
   type SingletonCheckpointPort,
+  type SingletonReadyComposition,
   type IntegrationLifecycleSummary,
   type DeliveryClassifierCommand,
   type DeliveryDriftClassificationEvidence,
@@ -140,6 +141,7 @@ import { readSingletonPublicationOwner } from "../review-gate/runtime/singleton-
 import { readSingletonPublicationReadiness } from "../review-gate/runtime/readiness-binding.js";
 import { readVerificationTask } from "../../lib/work-unit/verification-task.js";
 import type { SingletonPublicationBoundary } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
+import { singletonHostedReviewRemedy } from "./checkpoint-hosted-remedy.js";
 
 function nativePublicationReadiness(boundary: ReviewIntegrationBoundary): { readinessBinding?: CanonicalDigest | null } {
   return boundary.schemaVersion === 1 ? {} : {
@@ -1537,7 +1539,7 @@ async function composeSingletonCheckpoint(input: {
   approvedHead: string; boundary: SingletonPublicationBoundary; baseBranch: string; baseRevision: string;
   lifecycle: IntegrationLifecycleSummary; resolved: ReturnType<typeof resolveOpenChangeRequest>;
   cwd: string; exec: GitExec; readDischarge: HostedReservationDischargeReader; settings: () => ReturnType<typeof readConfigSettings>;
-}): Promise<ReturnType<typeof CheckpointReadyCompositionSchema.parse>> {
+}): Promise<SingletonReadyComposition> {
   const { approvedHead, baseRevision, boundary, lifecycle } = input;
   const { changeRequest } = await input.resolved;
   const { targetRef, candidate: observed } = changeRequest;
@@ -1552,14 +1554,15 @@ async function composeSingletonCheckpoint(input: {
     readCheckpointHostChecks(target, false, async () => (await input.settings()).settings),
   ]);
   const hostRuns = await observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha: approvedHead, checks: checks.checkEvidence ?? [] });
-  return CheckpointReadyCompositionSchema.parse({
+  const hostedRemedy = singletonHostedReviewRemedy(discharge, target);
+  return { ...(hostedRemedy === undefined ? {} : { hostedRemedy }), ...CheckpointReadyCompositionSchema.parse({
     approvedHead, approvedBase: baseRevision,
     requirementSummary: { conclusion: discharge.discharged ? "satisfied" : "pending",
       requirements: [{ id: HOSTED_REVIEW_REQUIREMENT_ID, state: discharge.discharged ? "satisfied" : "pending",
         detail: discharge.detail }] },
     statusSummary: { lifecycle, changeRequest: { ...target, baseRef: observed.baseRefName, headRef: targetRef.headRef, state: "open" }, ...checks,
       ...(hostRuns.length === 0 ? {} : { hostRuns }) },
-  });
+  }) };
 }
 
 async function checkpointNativeOwnership(input: ReviewInvocationContext):

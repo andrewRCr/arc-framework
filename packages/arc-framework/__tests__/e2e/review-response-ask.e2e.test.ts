@@ -20,6 +20,7 @@ import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
 import { printedRespond } from "../helpers/printed-respond.js";
 import { bindReviewFixRound, parseReviewFixRound } from "../../src/scripts/review-gate/core/review-fix-round.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const slug = "shared-ask";
 const branch = `feat/${slug}`;
@@ -75,7 +76,7 @@ async function checkout(standardSources = "delegated-agent", published = false) 
     const options = { env: { ...host.env, ...env } };
     return request === undefined ? runArcNoTty(argv, cwd, options) : runArcWithStdin(argv, cwd, JSON.stringify(request), options);
   };
-  const review = (args: string[], request: unknown, env?: NodeJS.ProcessEnv) => cli(["review", ...args, "-"], request, env);
+  const review = (args: string[], request: unknown, env?: NodeJS.ProcessEnv) => cli(["review", ...withResultJson(args), "-"], request, env);
   const owner = meta.reference.owner;
   const { family, store } = createReviewCompositionContext({ cwd, exec: makeGitExec(cwd), workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected native review state");
@@ -260,7 +261,7 @@ it("refuses answers one finding ID would carry for both reads before either read
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toEqual([]);
   expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [] });
   // the remedy reissues the proposal, whose revision keeps the finding with one read
-  const reissued = printedRespond(readResult(await f.cli(refused.remedy.argv.slice(1), refused.remedy.stdin), 0));
+  const reissued = printedRespond(readResult(await f.cli(withResultJson(refused.remedy.argv.slice(1)), refused.remedy.stdin), 0));
   if (reissued.state !== "awaiting-approval" || reissued.payload.ask === undefined) throw new Error("Expected the ask again");
   const change = { findingId: finding.findingId, read: "criteria", disposition: "reject", account: "The code fix covers it." };
   const revised = printedRespond(readResult(await f.review(["respond"], { ...request, reply: { action: "revise",
@@ -341,7 +342,7 @@ it("launches the bounded criteria read and records the answers from a criteria r
     error: { message: expect.stringContaining("releases only criteria fixes") },
     remedy: { argv: ["arc", "review", "launch", "-"], stdin: release.continuation.stdin },
   });
-  const launched = readResult(await f.cli(respondRefused.remedy.argv.slice(1),
+  const launched = readResult(await f.cli(withResultJson(respondRefused.remedy.argv.slice(1)),
     { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks }), 0);
   expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded", payload: { launch: {
     binding: { singleton: { headSha } }, criteriaFixWitness: { pass: 1, findingIds: ["coverage:F1"] }, criteriaRead: { fixesOf: 1 },
@@ -407,7 +408,7 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
   expect(stale).toMatchObject({ error: { message: expect.stringContaining(revision) },
     remedy: { argv: ["arc", "review", "respond", "-"], stdin: edited } });
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(0);
-  const reissued = readResult(await f.cli(stale.remedy.argv.slice(1), stale.remedy.stdin), 0);
+  const reissued = readResult(await f.cli(withResultJson(stale.remedy.argv.slice(1)), stale.remedy.stdin), 0);
   expect(reissued).toEqual(edit);
   const approved = { ...edited, reply: { ...reply, revision: reissued.payload.ask.revision } };
   const interrupted = await f.review(["respond"], approved, await interruptedWrite(f.cwd, "review/adversarial-pass"));

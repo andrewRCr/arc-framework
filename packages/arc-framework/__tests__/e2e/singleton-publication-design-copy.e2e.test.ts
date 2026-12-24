@@ -20,6 +20,7 @@ import { attestRead, installReviewScenarioHost, prepareRead, readResult, type Pr
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const slug = "copied-unit";
 const branch = `feat/${slug}`;
@@ -87,7 +88,7 @@ async function singleton(tracking: "absent" | "none" | "specs", layered = false)
       content: writeMetaDesign(current.content, [`spec-${slug}-prd.md`, `spec-${slug}-rfc.md`]), links: current.links, provenance }));
   }
   const cli = (args: string[]) => runArc(args, cwd, { env: host.env });
-  const review = (args: string[], request: unknown) => runArcWithStdin(["review", ...args, "-"], cwd, `${JSON.stringify(request)}\n`,
+  const review = (args: string[], request: unknown) => runArcWithStdin(["review", ...withResultJson(args), "-"], cwd, `${JSON.stringify(request)}\n`,
     { env: host.env });
   const launch = async () => {
     const sizing = readResult(await review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true, target: { kind: "change-set",
@@ -106,11 +107,11 @@ async function singleton(tracking: "absent" | "none" | "specs", layered = false)
     },
     relaunch: async () => readResult(await review(["launch"], await launch()), 0),
     ready: async () => expect(readResult(await cli(["review", "pre-publication", slug, "--self-review", "settled",
-      "--change-set", changeSet, "--lanes", lanes]), 0)).toMatchObject({ locus: "publication-ready" }),
-    refresh: async () => readResult(await cli(["review", "pre-publication", slug]), 0),
+      "--change-set", changeSet, "--lanes", lanes, "--json"]), 0)).toMatchObject({ locus: "publication-ready" }),
+    refresh: async () => readResult(await cli(["review", "pre-publication", slug, "--json"]), 0),
     publish: async (code = 0) => readResult(await cli(["publish", slug, "--action", "open the PR", "--json"]), code),
-    checkpoint: async () => readResult(await cli(["integrate", "checkpoint", slug]), 0),
-    merge: async (handle: string) => readResult(await cli(["integrate", "merge", slug, "--checkpoint", handle]), 0),
+    checkpoint: async () => readResult(await cli(["integrate", "checkpoint", slug, "--json"]), 0),
+    merge: async (handle: string) => readResult(await cli(["integrate", "merge", slug, "--checkpoint", handle, "--json"]), 0),
     open: async () => { await runGit("push", "-u", "origin", branch); await host.open(); },
     boundary: async () => (await readStoredSubmissionBoundaryVersioned(cwd, slug, { store, owner })).boundary,
     records: async () => ({ launches: await listReviewLaunches(store, owner), outcomes: await family.ports.outcomes.list() }),

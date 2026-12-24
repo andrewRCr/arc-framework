@@ -51,6 +51,7 @@ import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { fixtureStore, stored } from "../helpers/store-session-personal-fixture.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { assertEditorDocumentsProvisioned, resetEditorDocumentsProvisioning } from "./editor-document-helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -240,7 +241,7 @@ interface ReviewEnvelope {
 }
 
 async function invokeReview(cwd: string, command: string[], request: unknown): Promise<ReviewEnvelope> {
-  const result = await runArcWithStdin(command, cwd, `${JSON.stringify(request)}\n`);
+  const result = await runArcWithStdin(withResultJson(command), cwd, `${JSON.stringify(request)}\n`);
   expect(result.exitCode, result.stderr || result.stdout).toBe(0);
   return JSON.parse(result.stdout.trim()) as ReviewEnvelope;
 }
@@ -518,16 +519,16 @@ describe("arc review respond for an Errand", () => {
     const fixture = responsePolicyRequestFixture({ headSha });
     const request = { ...fixture, standardReview: { ...fixture.standardReview, obligation: "required" },
       attempts: [], completedPasses: 0 };
-    const resolve = () => invokeReview(repository, ["review", "resolve", "-"], request);
+    const resolve = () => invokeReview(repository, ["review", "resolve", "-", "--json"], request);
     expect(await resolve()).toMatchObject({ state: "awaiting-change-request" });
-    const relayed = await runArcWithStdin(["review", "resolve", "-"], repository, JSON.stringify({ ...request,
+    const relayed = await runArcWithStdin(["review", "resolve", "-", "--json"], repository, JSON.stringify({ ...request,
       terminus: { schemaVersion: 1, semanticsVersion: "review-terminus/v1", kind: "owner-accepted",
         lane: "standard", acceptedBy: "test-user", completedPasses: 0 },
     }));
     expect(relayed.exitCode).toBe(1);
     expect(JSON.parse(relayed.stdout)).toMatchObject({ error: { code: "invalid-input" },
       remedy: { argv: ["arc", "review", "stop", "--schema"] } });
-    const stop = ["review", "stop", "-"];
+    const stop = ["review", "stop", "-", "--json"];
     const offer = await invokeReview(repository, stop, { schemaVersion: 1, action: "offer" });
     const recorded = await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
       judgment: { mode: "owner-accepted", reason: "Proceed before opening a pull request.", covers: "The first code pass." },
@@ -544,7 +545,7 @@ describe("arc review respond for an Errand", () => {
     const prepared = (await inProcessReview.prepare(repository, {
       schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts, launch: await errandReviewLaunch(repository),
     }, invocation)).payload as unknown as PreparedLocalReview;
-    const stop = ["review", "stop", "-"];
+    const stop = ["review", "stop", "-", "--json"];
     const offer = await invokeReview(repository, stop, { schemaVersion: 1, action: "offer" });
     const completion = localReviewResult(prepared, "failed-run", []);
     await inProcessReview.attest(repository, { ...completion, result: {
@@ -554,7 +555,7 @@ describe("arc review respond for an Errand", () => {
       judgment: { mode: "owner-accepted", reason: "Proceed at the current head.", covers: "The first code pass." },
     });
     const request = { ...responsePolicyRequestFixture({ headSha: prepared.target.headSha }), attempts: [], completedPasses: 0 };
-    const resolve = (input = request) => invokeReview(repository, ["review", "resolve", "-"], input);
+    const resolve = (input = request) => invokeReview(repository, ["review", "resolve", "-", "--json"], input);
     expect(await resolve()).toMatchObject({ state: "blocked", payload: { outcome: "terminal-failure", consumedPass: false } });
     expect.soft(await resolve({ ...request, standardReview: { ...request.standardReview, obligation: "exempt" } }))
       .toMatchObject({ state: "no-op", nextAction: "none" });
@@ -565,14 +566,14 @@ describe("arc review respond for an Errand", () => {
 
   it("persists and idempotently replays a verified fix without Candidate lineage", async () => {
     const { repository, source } = await errandWithReviewedFinding();
-    const proposed = await invokeReview(repository, ["review", "respond", "-"], withReviewReport({
+    const proposed = await invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       proposal: fixProposal,
     }));
     const dispositions = approveDispositions(proposed);
     const policyRequest = await responsePolicyRequest(repository, source);
-    await expect(invokeReview(repository, ["review", "respond", "-"], withReviewReport({
+    await expect(invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       policyRequest,
@@ -583,7 +584,7 @@ describe("arc review respond for an Errand", () => {
     const verifiedFix = await checkErrandFix(repository);
     const verifiedRequest = { schemaVersion: 1, source, policyRequest, dispositions, verifiedFix };
     const uncommitted = await runArcWithStdin(
-      ["review", "respond", "-"],
+      ["review", "respond", "-", "--json"],
       repository,
       `${JSON.stringify(withReviewReport(verifiedRequest))}\n`,
     );
@@ -599,7 +600,7 @@ describe("arc review respond for an Errand", () => {
     await commitFixture(repository, "apply approved fix");
     await expect(invokeReview(repository, refusal.remedy.argv.slice(1), refusal.remedy.stdin))
       .resolves.toMatchObject({ state: "errand-advanced", nextAction: "continue-review" });
-    await expect(invokeReview(repository, ["review", "respond", "-"], withReviewReport(verifiedRequest)))
+    await expect(invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport(verifiedRequest)))
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
   }, 150_000);
 
@@ -610,7 +611,7 @@ describe("arc review respond for an Errand", () => {
     }, invocation));
     const terms = { fixes: [{ kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId,
       findingIds: ["finding-1"] }], withdrawals: [] };
-    const command = ["review", "stop", "-"];
+    const command = ["review", "stop", "-", "--json"];
     const offer = await invokeReview(repository, command, { schemaVersion: 1, action: "offer", terms });
     expect(offer).toMatchObject({ state: "offered", payload: { offer: { vehicle: "errand", passCount: 1, ...terms } } });
     const policyRequest = await responsePolicyRequest(repository, source);
@@ -640,7 +641,7 @@ describe("arc review respond for an Errand", () => {
     await git(repository, ["push", "origin", `${tip}:main`]);
     const currentHead = (await git(repository, ["rev-parse", "HEAD"])).trim();
     const current = responsePolicyRequestFixture({ headSha: currentHead });
-    expect(await invokeReview(repository, ["review", "resolve", "-"], { ...current, attempts: [], completedPasses: 0 }))
+    expect(await invokeReview(repository, ["review", "resolve", "-", "--json"], { ...current, attempts: [], completedPasses: 0 }))
       .toMatchObject({ state: "owner-accepted", payload: { terminus: { decisionKey: (original.payload.reference as { key: string }).key } } });
   }, 150_000);
 
@@ -662,7 +663,7 @@ describe("arc review respond for an Errand", () => {
 
     const correctionPrepared = await invokeReview(
       repository,
-      ["review", "local", "prepare", "-"],
+      ["review", "local", "prepare", "-", "--json"],
       { schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts,
         launch: await errandReviewLaunch(repository) },
     );
@@ -679,7 +680,7 @@ describe("arc review respond for an Errand", () => {
     await expect(inProcessReview.reduce(repository, { schemaVersion: 1, operationId: correctionPayload.operationId },
       invocation))
       .resolves.toMatchObject({ state: "advisory-complete", nextAction: "none" });
-    await expect(invokeReview(repository, ["review", "resolve", "-"], {
+    await expect(invokeReview(repository, ["review", "resolve", "-", "--json"], {
       ...policyRequest,
       target: { ...policyRequest.target, headSha: correctionPayload.target.headSha },
       completedPasses: 2,

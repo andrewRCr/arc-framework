@@ -13,6 +13,7 @@ import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { git, runArcNoTty, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const repository = "owner/repo";
 const singletonSlug = "opened-unit";
@@ -138,7 +139,7 @@ async function checkout(kind: "errand" | "singleton", lock = "none") {
   const body = join(location, "body.txt");
   const cli = (args: string[], input?: unknown) => {
     const options = { timeout: cliLimit, env: host.env };
-    const argv = ["--skip-projection", ...args];
+    const argv = ["--skip-projection", ...withResultJson(args)];
     return input === undefined ? runArcNoTty(argv, cwd, options) : runArcWithStdin(argv, cwd, JSON.stringify(input), options);
   };
   /** run a remedy or continuation as named, with the composed files in place of the placeholders */

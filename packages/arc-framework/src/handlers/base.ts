@@ -37,6 +37,7 @@ import { BaseMergePrintedResultSchema, continueBaseMerge } from "../scripts/base
 import { requireArcProjectRoot } from "./shared.js";
 import { readIdentityPointers } from "./identity-pointers.js";
 import { runDerivedLocusStateProbe } from "./derived-locus-state-probe.js";
+import { writeCommandResult } from "./command-result-reading.js";
 
 /** Options for `arc base sync`. */
 export interface BaseSyncOptions {
@@ -115,7 +116,7 @@ export async function handleBaseMerge(
         createBaseMergePort({ cwd: root, baseBranch: settings["branch.base"], exec }),
       );
     },
-    write: (text) => process.stdout.write(text),
+    write: (text) => { writeCommandResult(text); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };

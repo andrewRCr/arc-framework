@@ -5,6 +5,8 @@ import { expect } from "vitest";
 import type { z } from "zod";
 import { armNextActions, armStates, commandResultArms } from "../../src/scripts/review-gate/core/review-continuation.js";
 import { readResult } from "./review-closure-e2e.js";
+import { expectReading } from "./review-result-reading.js";
+import { readCommandResult } from "../../src/handlers/command-result-reading.js";
 
 type Result = { exitCode: number; stdout: string; stderr: string };
 type Cli = (args: string[], input?: unknown) => Promise<Result>;
@@ -75,6 +77,11 @@ export function continuedArmKeys(printed: Record<string, z.ZodType>): string[] {
   }));
 }
 
+/** a command's own argv, asking for its one JSON result */
+function asJson(args: readonly string[]): string[] {
+  return args.includes("--json") ? [...args] : [...args, "--json"];
+}
+
 /** place each value the author or Owner supplies at its named path in a copy of the carried input */
 function supplied(stdin: unknown, supply: readonly Supply[], values: Record<string, unknown>): unknown {
   if (supply.length === 0) return stdin;
@@ -95,14 +102,20 @@ function supplied(stdin: unknown, supply: readonly Supply[], values: Record<stri
 /**
  * run the hand-composed entries and every continuation a result names, recording each result's arm.
  *
- * every continuation a result carries must be followed before the walk ends, and only the title and body files
- * stand in for an operand.
+ * each runs with `--json` added, the way a session that reads the next result's JSON runs it. every continuation a
+ * result carries must be followed before the walk ends, and only the title and body files stand in for an operand.
  */
 export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise<unknown>; files: { title: string; body: string } }) {
   const arms: string[] = [];
   const continued: string[] = [];
   const owed = new Map<Continuation, string>();
-  const record = (verb: string, result: Printed): Printed => {
+  const record = (verb: string, ran: { exitCode: number; stdout: string; stderr: string }, exit?: number): Printed => {
+    const result = readResult(ran, exit) as Printed;
+    // the reading the command prints without the flag is rendered from this same result
+    const { stream, text } = readCommandResult(result);
+    const rendered = { exitCode: ran.exitCode, stdout: stream === "stdout" ? `${text}\n` : "",
+      stderr: stream === "stderr" ? `${text}\n` : "" };
+    expectReading(rendered, result, ran.exitCode, `${verb} rendered reading`);
     arms.push(armOf(verb, result));
     if (result.continuation !== undefined) {
       owed.set(result.continuation, armOf(verb, result));
@@ -116,7 +129,11 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
     continued,
     /** run an entry the caller composes, which no earlier result names */
     async enter(args: string[], stdin?: unknown, exit = 0): Promise<Printed> {
-      return record(verbOf(args), readResult(await input.cli(args, stdin), exit) as Printed);
+      return record(verbOf(args), await input.cli(asJson(args), stdin), exit);
+    },
+    /** run a command again without `--json`, where a rerun replays its result, and check its reading against the JSON */
+    async reread(args: string[], stdin: unknown, printed: Printed, exit = 0): Promise<string[]> {
+      return expectReading(await input.cli(args, stdin), printed, exit, `${verbOf(args)} reading`);
     },
     /** run a named continuation, adding the values it asks the caller to supply; a null exit accepts any status */
     async follow(continuation: Continuation, values: Record<string, unknown> = {}, exit: number | null = 0): Promise<Printed | undefined> {
@@ -136,7 +153,7 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
         return undefined;
       }
       expect(program).toBe("arc");
-      return record(verbOf(args), readResult(await input.cli(args, stdin), exit ?? undefined) as Printed);
+      return record(verbOf(args), await input.cli(asJson(args), stdin), exit ?? undefined);
     },
     /** the arms whose continuation the walk has not yet run */
     unfollowed: () => [...owed.values()],

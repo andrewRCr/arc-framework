@@ -49,7 +49,7 @@ export async function prepareReviewRoot(options: { omitClearScript?: boolean } =
     if (options.omitClearScript) await rm(join(author, reviewHookPath, "clear-codex-recovery-pending.mjs"));
     await writeFile(join(author, "reviewed.txt"), "reviewed change\n");
     await commitAll(author, "add reviewed change");
-    const prepared = await runArcWithStdin(["review", "local", "prepare", "-"], author, JSON.stringify(prepareRequest));
+    const prepared = await runArcWithStdin(["review", "local", "prepare", "-", "--json"], author, JSON.stringify(prepareRequest));
     expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
     const envelope = JSON.parse(prepared.stdout) as { state: string; payload: PreparedReview };
     expect(envelope.state, prepared.stdout).toBe("ready");
@@ -64,7 +64,7 @@ export type ReviewRootFixture = Awaited<ReturnType<typeof prepareReviewRoot>>;
 
 export async function attestAndExpectReleased({ author, checkout, prepared }: ReviewRootFixture): Promise<void> {
   const request = { ...localReviewResult(prepared, "review-root-run", []), operationRef: prepared.operationRef };
-  const result = await runArcWithStdin(["review", "local", "attest", "-"], author, JSON.stringify(request));
+  const result = await runArcWithStdin(["review", "local", "attest", "-", "--json"], author, JSON.stringify(request));
   expect(result.exitCode, result.stderr || result.stdout).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({ state: "attested-current", nextAction: "reduce" });
   await expect(access(checkout)).rejects.toMatchObject({ code: "ENOENT" });

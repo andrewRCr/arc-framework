@@ -354,12 +354,12 @@ async function promotionReview(f: Awaited<ReturnType<typeof openedFixture>>, log
 }
 
 async function addPromotionStop(f: Awaited<ReturnType<typeof openedFixture>>, review: Awaited<ReturnType<typeof promotionReview>>) {
-  const result = await repairCli(f, ["review", "stop", "-"], { stdin: JSON.stringify({
+  const result = await repairCli(f, ["review", "stop", "-", "--json"], { stdin: JSON.stringify({
     schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [] },
   }) });
   const offer = result.result as { payload?: { offerReference?: string } };
   expect(offer.payload?.offerReference).toBeDefined();
-  const stopped = await repairCli(f, ["review", "stop", "-"], { stdin: JSON.stringify({
+  const stopped = await repairCli(f, ["review", "stop", "-", "--json"], { stdin: JSON.stringify({
     schemaVersion: 1, action: "accept", offerReference: offer.payload?.offerReference,
     judgment: { mode: "owner-accepted", reason: "The work is small enough.", covers: "The code pass." },
   }) });

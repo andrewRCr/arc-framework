@@ -145,17 +145,20 @@ describe("repository command-input inventory", () => {
 
   it("excludes rejection-only review JSON flags from accepted inputs", () => {
     const rejectedPaths = [
-      "review change-request resolve",
-      "review status",
-      "review resolve",
       "review merge-method resolve",
-      "review checks await",
-      "review pre-publication",
+      "review changeset resolve",
+      "review report",
+      "review terminus accept",
     ];
     for (const path of rejectedPaths) {
       const command = snapshot.source.commands.find((entry) => entry.path === path);
       expect(command?.options.some((option) => option.flags === "--json"), path).toBe(false);
       expect(inventory.entries.some((entry) => entry.identity === `${path}:option.json`), path).toBe(false);
+    }
+    // a result that reads first takes the flag that prints its JSON instead
+    for (const path of ["review change-request resolve", "review status", "review resolve", "review checks await",
+      "review pre-publication", "integrate checkpoint", "integrate merge", "base merge"]) {
+      expect(inventory.entries.find((entry) => entry.identity === `${path}:option.json`)?.acquisition, path).toBe("optional");
     }
   });
 

@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { z, type ZodType } from "zod";
 import { resolveArcRoot } from "../lib/paths.js";
+import { writeCommandResult } from "./command-result-reading.js";
 import { ReviewCommandErrorEnvelopeSchema } from "../scripts/review-gate/core/review-command-envelope.js";
 import { reviewFailureRequestRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { reviewContinuationRequestError } from "../scripts/review-gate/runtime/continuation-invocation.js";
@@ -54,7 +55,8 @@ export function defaultReviewHandlerBoundary(): ReviewHandlerBoundary {
   return {
     resolveRoot: resolveArcRoot,
     readText: async (source) => source === "-" ? readStdin() : readFile(source, "utf8"),
-    write: (text) => process.stdout.write(text),
+    // the command's output scope decides between its reading and its JSON result
+    write: (text) => { writeCommandResult(text); },
     setExitCode: (code) => {
       process.exitCode = code;
     },

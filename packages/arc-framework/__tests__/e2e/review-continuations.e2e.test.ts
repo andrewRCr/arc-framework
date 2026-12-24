@@ -206,7 +206,11 @@ async function readThrough(f: Checkout, continuation: Continuation, runId: strin
   const attested = await f.walk.follow(requireContinuation(prepared), { result: cleanRead(ready.payload, runId) });
   expect(attested, JSON.stringify(attested)).toMatchObject({ state: "attested-current" });
   // a clean read reduces to its end, which the vehicle's own entry follows
-  expect(await f.walk.follow(requireContinuation(attested))).toMatchObject({ nextAction: "none" });
+  const reduce = requireContinuation(attested);
+  const reduced = await f.walk.follow(reduce);
+  expect(reduced).toMatchObject({ nextAction: "none" });
+  // the reduction replays, so its terminal result reads again without the flag
+  await f.walk.reread(reduce.argv.slice(1), reduce.stdin, reduced ?? {});
 }
 
 type Drained = (Record<string, unknown> & { continuation?: Continuation; error?: unknown; remedy?: Continuation }) | undefined;
@@ -248,6 +252,7 @@ it("reaches an Errand's merge by running each continuation its review and landin
 
   const owedPush = await f.walk.enter(["review", "resolve", "-"], entry("push", null));
   expect(owedPush, JSON.stringify(owedPush)).toMatchObject({ state: "closure-open", nextAction: "finish-review" });
+  await f.walk.reread(["review", "resolve", "-"], entry("push", null), owedPush);
   const { errandAct: _act, ...laneEntry } = entry("push", null);
   void _act;
   const owedRead = await f.walk.enter(["review", "resolve", "-"], laneEntry);
@@ -261,6 +266,7 @@ it("reaches an Errand's merge by running each continuation its review and landin
 
   const ask = await f.walk.enter(["review", "resolve", "-"], entry("merge", pullRequest));
   expect(ask).toMatchObject({ state: "act-ready", nextAction: "request-approval" });
+  await f.walk.reread(["review", "resolve", "-"], entry("merge", pullRequest), ask);
   const { method, policyFingerprint } = readResult(await f.cli(["review", "merge-method", "resolve"]), 0);
   expect(await f.walk.follow(requireContinuation(ask), { mergeMethod: { method, policyFingerprint } }))
     .toMatchObject({ state: "merged" });
@@ -313,6 +319,7 @@ it("reaches a singleton's merge by running each continuation its review and land
   expect(published).toMatchObject({ status: "published" });
   const claimed = await f.walk.enter(prePublication);
   expect(claimed, JSON.stringify(claimed)).toMatchObject({ locus: "publication-claimed", state: "act-ready", nextAction: "push" });
+  await f.walk.reread(prePublication, undefined, claimed);
   const opened = await openThrough(f, published);
   const reused = await f.walk.follow(requireContinuation(claimed));
   expect(reused, JSON.stringify(reused)).toMatchObject({ state: "open", effect: "reused", candidate: { number: pullRequest } });
@@ -322,7 +329,12 @@ it("reaches a singleton's merge by running each continuation its review and land
 
   const checkpoint = await f.walk.enter(["integrate", "checkpoint", f.slug]);
   expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ state: "ready", nextAction: "request-approval" });
-  expect(await f.walk.follow(requireContinuation(checkpoint))).toMatchObject({ state: "merged" });
+  const approval = await f.walk.reread(["integrate", "checkpoint", f.slug], undefined, checkpoint);
+  expect(approval.some(line => line.startsWith("Reference checkpoint-v1:")), approval.join("\n")).toBe(true);
+  const merge = requireContinuation(checkpoint);
+  const merged = await f.walk.follow(merge);
+  expect(merged).toMatchObject({ state: "merged" });
+  await f.walk.reread(merge.argv.slice(1), undefined, merged ?? {});
 
   expect(f.walk.unfollowed()).toEqual([]);
   expect(f.walk.arms).toEqual([

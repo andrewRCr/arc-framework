@@ -15,6 +15,7 @@ import { continuation, launchSizing, localPrepareRequest, type ReductionFindings
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const slug = "fix-round";
 const branch = `feat/${slug}`;
@@ -73,13 +74,13 @@ async function publishedCheckout() {
   await runGit("push", "-u", "origin", branch);
   await host.open();
   const cliIn = (checkout: string, args: string[], request?: unknown, env?: NodeJS.ProcessEnv) => {
-    const argv = ["--skip-projection", ...args];
+    const argv = ["--skip-projection", ...withResultJson(args)];
     const options = { env: { ...host.env, ...env } };
     return request === undefined ? runArcNoTty(argv, checkout, options)
       : runArcWithStdin(argv, checkout, JSON.stringify(request), options);
   };
   const cli = (args: string[], request?: unknown, env?: NodeJS.ProcessEnv) => cliIn(cwd, args, request, env);
-  const review = (args: string[], request: unknown, env?: NodeJS.ProcessEnv) => cli(["review", ...args, "-"], request, env);
+  const review = (args: string[], request: unknown, env?: NodeJS.ProcessEnv) => cli(["review", ...withResultJson(args), "-"], request, env);
   const owner = meta.reference.owner;
   const { family, store } = createReviewCompositionContext({ cwd, exec: makeGitExec(cwd), workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected native review state");
@@ -145,7 +146,7 @@ function follow(f: Fixture, next: Continuation, values: Record<string, unknown> 
     for (const segment of path.slice(0, -1)) parent = (parent[segment] ??= {}) as Record<string, unknown>;
     parent[path.at(-1) ?? ""] = values[key];
   }
-  return f.cli(next.argv.slice(1), stdin, env);
+  return f.cli(withResultJson(next.argv.slice(1)), stdin, env);
 }
 
 async function approvedRelease(f: Fixture, restart = false) {
@@ -232,7 +233,7 @@ it("carries a published fix round from its approval through the fix to the next 
     remedy: { argv: respondArgv, stdin: { schemaVersion: 1, fixRound } },
   });
   // the remedy is the same response in the owner's checkout
-  const replayed = readResult(await f.cli(refused.remedy.argv.slice(1), refused.remedy.stdin), 0);
+  const replayed = readResult(await f.cli(withResultJson(refused.remedy.argv.slice(1)), refused.remedy.stdin), 0);
   expect(replayed).toMatchObject({ state: "ready-to-fix", payload: { fixRound, commitMessage: release.payload.commitMessage } });
   expect(await f.ports.evidence.list()).toEqual(approved);
 
@@ -284,7 +285,7 @@ it("writes a published fix's answers into its next launch once, and ends the rou
 
   // three refusals before anything is written; their remedies together are the launch that follows them
   const other = await otherUnitCheckout(f);
-  const foreign = readResult(await f.cliIn(other, ["review", "launch", "-"],
+  const foreign = readResult(await f.cliIn(other, ["review", "launch", "-", "--json"],
     { ...launch, sizedAt: await sizedAt(f, fixedHead, other) }), 1);
   expect(foreign.error.message, JSON.stringify(foreign)).toContain(`The fix round belongs to ${slug} in project`);
   expect(foreign.remedy.text).toContain(`Run the launch in ${slug}'s checkout.`);

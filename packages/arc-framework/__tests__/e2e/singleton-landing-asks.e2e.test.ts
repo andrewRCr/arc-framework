@@ -18,6 +18,7 @@ import { attestRead, installReviewScenarioHost, prepareRead, readResult } from "
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const slug = "landed-unit";
 const branch = `feat/${slug}`;
@@ -71,7 +72,7 @@ async function singleton(options: { sources?: string; verification?: " " | "x" }
   await writeFile(lanes, JSON.stringify({ standard: { scopeMode: "whole-target" } }));
   const cli = (args: string[], env?: NodeJS.ProcessEnv) => runArc(args, cwd, { env: { ...host.env, ...env } });
   const withInput = (args: string[], input: unknown) => runArcWithStdin(args, cwd, `${JSON.stringify(input)}\n`, { env: host.env });
-  const review = (args: string[], input: unknown) => withInput(["review", ...args, "-"], input);
+  const review = (args: string[], input: unknown) => withInput(["review", ...withResultJson(args), "-"], input);
   const exec = makeGitExec(cwd);
   const { store } = createReviewCompositionContext({ cwd, exec, workItem: owner });
   return { cwd, git: runGit, cli, withInput, review, host, store, owner, changeSet, lanes, routing,
@@ -88,7 +89,7 @@ async function singleton(options: { sources?: string; verification?: " " | "x" }
 
 type Fixture = Awaited<ReturnType<typeof singleton>>;
 const readiness = (f: Fixture) => f.cli(["review", "pre-publication", slug, "--self-review", "settled",
-  "--change-set", f.changeSet, "--lanes", f.lanes]);
+  "--change-set", f.changeSet, "--lanes", f.lanes, "--json"]);
 const publish = (f: Fixture) => f.cli(["publish", slug, "--action", "open the PR", "--json"]);
 const { artifacts: _artifacts, codeHead: _codeHead, ...criteriaPass } = adversarialPassFixture("criteria");
 void _artifacts; void _codeHead;
@@ -149,7 +150,7 @@ it("brings the criteria result and the code pass still owed on the pull request 
   } });
 }, testTimeout);
 
-const checkpoint = (f: Fixture) => f.cli(["integrate", "checkpoint", slug]);
+const checkpoint = (f: Fixture) => f.cli(["integrate", "checkpoint", slug, "--json"]);
 
 /** publish a clean landing whose criteria pass was recorded before the ask, and open its pull request */
 async function publishClean(f: Fixture) {
@@ -219,7 +220,7 @@ async function returnToAsk(f: Fixture, launchId: string) {
   const file = join(f.cwd, ".git", "criteria-result.json");
   await writeFile(file, JSON.stringify({ schemaVersion: 1, launchId, rubric, pass, stopReason, report }));
   const printed = await f.cli(["review", "pre-publication", slug, "--self-review", "settled", "--change-set", f.changeSet,
-    "--lanes", f.lanes, "--criteria-result", file]);
+    "--lanes", f.lanes, "--criteria-result", file, "--json"]);
   return { printed, ask: readResult(printed, 0) as { continuation: { argv: string[]; stdin: object } } };
 }
 
@@ -307,7 +308,7 @@ it("refuses a returned criteria result that names no unfinished criteria read", 
   const stray = "00000000-0000-4000-8000-000000000000";
   await writeFile(file, JSON.stringify({ schemaVersion: 1, launchId: stray, rubric, pass, stopReason, report }));
   const refused = readResult(await f.cli(["review", "pre-publication", slug, "--self-review", "settled", "--change-set", f.changeSet,
-    "--lanes", f.lanes, "--criteria-result", file]), 1);
+    "--lanes", f.lanes, "--criteria-result", file, "--json"]), 1);
   expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining(stray) },
     remedy: { argv: ["arc", "review", "pre-publication", slug] } });
   // the remedy: return the result of the launch whose criteria read is unfinished

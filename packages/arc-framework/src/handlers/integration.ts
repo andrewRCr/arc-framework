@@ -27,7 +27,10 @@ import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocat
 import { resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
-import { spineRemedy } from "../scripts/integration/spine-refusal.js";
+import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
+import { CheckpointReviewFactsSchema } from "../scripts/integration/checkpoint-review-facts.js";
+import { AcceptedReviewRiskSchema, describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { commandLine, writeCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import {
   IntegrationMergeResultSchema,
   mergeIntegration,
@@ -35,6 +38,24 @@ import {
   mergeOperationRefusal,
   type IntegrationMergeResult,
 } from "../scripts/integration/merge.js";
+
+/** the review facts a checkpoint states, which the Owner's merge ask shows */
+const checkpointFacts: ReadingFacts = (result) => {
+  const facts = CheckpointReviewFactsSchema.safeParse(result.reviewFacts);
+  if (!facts.success) return [];
+  const { closure, comparison, heldPass, hostReview } = facts.data;
+  const verdict = comparison.state === "read" ? comparison.verdict : comparison.state;
+  return [`Review: closure ${closure.state}; comparison ${verdict}; held pass ${heldPass.state}; host review ${hostReview.state}.`];
+};
+
+/** a merge that waits on its checks names the retry in its payload */
+const mergeFacts: ReadingFacts = (result) => {
+  const payload = typeof result.payload === "object" && result.payload !== null ? result.payload as Record<string, unknown> : {};
+  const retry = SpineRemedySchema.safeParse(payload.retry);
+  const risk = AcceptedReviewRiskSchema.safeParse(payload.acceptedRisk);
+  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+    ...(retry.success ? [`Retry: ${commandLine(retry.data)}`] : [])];
+};
 
 export const IntegrationCheckpointCommandInputSchema = z.strictObject({
   name: IntegrationCheckpointRequestSchema.shape.workUnit,
@@ -142,7 +163,7 @@ export async function handleIntegrationCheckpoint(
         verification: bound,
       });
     }),
-    write: (text) => process.stdout.write(text),
+    write: (text) => { writeCommandResult(text, checkpointFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -196,7 +217,7 @@ export async function handleIntegrationMerge(
         createIntegrationMergeDependencies({ ...invocation, commandReads, cwd: root, exec, workUnit }),
       );
     }),
-    write: (text) => process.stdout.write(text),
+    write: (text) => { writeCommandResult(text, mergeFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };

@@ -41,6 +41,7 @@ import {
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import type { IncrementalReviewScope } from "./core/incremental-review-scope.js";
 import {
+  type HostedProviderId,
   HostedProviderIdSchema,
   HostedReviewCoverageSchema,
   HostedRequestEnvelopeSchema,
@@ -48,6 +49,8 @@ import {
   HostedTargetSchema,
   type HostedReviewCoverage,
 } from "./hosted/request.js";
+import { HostedRequestCommandInputSchema } from "./runtime/hosted-request-input.js";
+import { composeOwedHostedReadRequest, type OwedPullRequestRead } from "./runtime/owed-hosted-read-request.js";
 import { HostedAwaitEnvelopeSchema } from "./hosted/await.js";
 import { ErrandReviewContinuationDecisionSchema } from "./errand-review-continuation.js";
 import { HostReviewStatusSchema, type HostReviewStatus } from "./host-review.js";
@@ -335,7 +338,7 @@ export const RoutedReviewObligationSchema = z.union([
     state: z.literal("review-required"),
     detail: z.string().min(1),
     scope: z.literal("singleton"),
-    action: HostedRequestEnvelopeSchema,
+    action: HostedRequestCommandInputSchema,
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -668,6 +671,7 @@ export function composeSingletonReviewObligation(input: {
   readonly applicabilityContext?: ReviewApplicabilityContext;
   readonly publication?: { workUnitId: string; ownerUid: string; headSha: string };
   readonly request?: SingletonReviewRequest;
+  readonly owedRead?: OwedPullRequestRead;
 }): RoutedReviewObligation {
   if (input.discharge.discharged) {
     return RoutedReviewObligationSchema.parse({
@@ -679,7 +683,7 @@ export function composeSingletonReviewObligation(input: {
   if (intervention !== null) return intervention;
   const boundary = input.publication ?? input.applicabilityContext;
   if (input.request !== undefined && boundary !== undefined) return composeSingletonRequest(input.request, input.discharge,
-    input.statusRoute ?? { kind: "work-unit", workUnitId: boundary.workUnitId }, boundary);
+    input.statusRoute ?? { kind: "work-unit", workUnitId: boundary.workUnitId }, boundary, input.owedRead);
   return { state: "review-required", detail: input.discharge.detail };
 }
 
@@ -688,6 +692,7 @@ function composeSingletonRequest(
   discharge: ReviewDischargeIntervention,
   route: ReviewStatusRoute,
   boundary: ReviewApplicabilityContext | NonNullable<Parameters<typeof composeSingletonReviewObligation>[0]["publication"]>,
+  owedRead?: OwedPullRequestRead,
 ): RoutedReviewObligation {
   const refusal = projectReviewDriverRefusal({ policy: request.admission, route });
   if (refusal !== null) return refusal;
@@ -723,16 +728,22 @@ function composeSingletonRequest(
     state: "review-required",
     detail: discharge.detail,
     scope: "singleton",
-    action: {
-      schemaVersion: 1,
-      target: request.target,
-      provider: provider.data,
-      coverage: request.coverage,
-      ceilingOverride: request.ceilingOverride,
-      additionalPassAuthorization: request.additionalPassAuthorization,
-      ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
-    },
+    action: singletonHostedAction(request, provider.data, owedRead),
   });
+}
+
+/** the singleton's hosted request, run as a follow-up of the launch that owes it where the closure owes the read */
+function singletonHostedAction(request: SingletonReviewRequest, provider: HostedProviderId, owedRead?: OwedPullRequestRead) {
+  const action = {
+    schemaVersion: 1 as const,
+    target: request.target,
+    provider,
+    coverage: request.coverage,
+    ceilingOverride: request.ceilingOverride,
+    additionalPassAuthorization: request.additionalPassAuthorization,
+    ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
+  };
+  return composeOwedHostedReadRequest(owedRead, action) ?? action;
 }
 
 /**
@@ -1085,7 +1096,7 @@ const ReviewStatusHostedRequestSchema = z.strictObject({
   ...ReviewStatusBaseShape,
   state: z.literal("review-required"),
   nextAction: z.literal("review-hosted-request"),
-  action: HostedRequestEnvelopeSchema,
+  action: HostedRequestCommandInputSchema,
   terminusAction: DeliveryReviewTerminusAcceptanceActionSchema.optional(),
 });
 const ReviewStatusContinuationDecisionSchema = z.strictObject({

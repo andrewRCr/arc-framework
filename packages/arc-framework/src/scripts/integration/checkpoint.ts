@@ -73,6 +73,7 @@ import {
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import type { BaseMergePort } from "../base/merge.js";
 import { CheckpointReviewFactsSchema } from "./checkpoint-review-facts.js";
+import { owedHostedReadRemedy } from "./checkpoint-hosted-remedy.js";
 import { HostReviewStatusSchema } from "../review-gate/host-review.js";
 import { HostRunTreeSchema } from "./checkpoint-host-runs.js";
 import type { LandingFix } from "../review-gate/readiness-artifact-facts.js";
@@ -965,9 +966,12 @@ export type DeliveryDriftClassificationResult =
 export interface SingletonCheckpointPort {
   olderBoundary?: boolean;
   readBoundary(headSha: string): Promise<{
-    composeReady(lifecycle: IntegrationLifecycleSummary, base: string): Promise<CheckpointReadyComposition>;
+    composeReady(lifecycle: IntegrationLifecycleSummary, base: string): Promise<SingletonReadyComposition>;
   } | null>;
 }
+
+/** a singleton's ready composition, with the hosted command its reserved review runs next while it is still owed */
+export type SingletonReadyComposition = CheckpointReadyComposition & { hostedRemedy?: SpineRemedy };
 
 export interface IntegrationCheckpointDependencies {
   /** Boundary format selected by the invocation backend. */
@@ -1664,11 +1668,13 @@ async function checkpointSingleton(input: ObservedCheckpoint & {
     const blocker = closure?.blockers[0];
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,
-      remedy: spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit)), payload: { closure } });
+      remedy: owedHostedReadRemedy(closure, observation.admission, head)
+        ?? spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit)), payload: { closure } });
     if (boundary === null) return singletonCheckpointPublicationRequired(base, coordinates);
-    const composition = CheckpointReadyCompositionSchema.parse(await boundary.composeReady(lifecycle, drift.baseOid));
+    const { hostedRemedy, ...ready } = await boundary.composeReady(lifecycle, drift.baseOid);
+    const composition = CheckpointReadyCompositionSchema.parse(ready);
     return await finishReadyCheckpoint({ base, coordinates, observation, composition, closure, lifecycle, dependencies,
-      delivery: false, baseRevision: drift.baseOid });
+      delivery: false, baseRevision: drift.baseOid, ...(hostedRemedy === undefined ? {} : { hostedRemedy }) });
   } catch (error) {
     return checkpointCompositionFailure(base, coordinates, error, true);
   }
@@ -1732,6 +1738,7 @@ interface ReadyCheckpointInput {
   dependencies: IntegrationCheckpointDependencies;
   delivery: boolean;
   baseRevision: string;
+  hostedRemedy?: SpineRemedy;
 }
 
 async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<IntegrationCheckpointResult> {
@@ -1748,7 +1755,7 @@ async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<Integ
       reason: "hosted-reservation-pending",
       detail: hostedReview.detail,
       coordinates,
-      remedy: hostedReservationRemedy(request.workUnit, candidate === undefined),
+      remedy: input.hostedRemedy ?? hostedReservationRemedy(request.workUnit, candidate === undefined),
       payload: { requirement: hostedReview },
     });
   }

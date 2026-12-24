@@ -357,8 +357,8 @@ describe("documented command surface", () => {
   });
 
   it("passes `--json` only to commands that declare it, across all guidance", async () => {
-    expect(declaresJson.has("review status")).toBe(false);
-    expect(declaresJson.has("review resolve")).toBe(false);
+    expect(declaresJson.has("review changeset resolve")).toBe(false);
+    expect(declaresJson.has("review resolve")).toBe(true);
     expect(declaresJson.has("status")).toBe(true);
 
     const scanned = await Promise.all((await guidanceMarkdownFiles(root)).map(async (file) => (

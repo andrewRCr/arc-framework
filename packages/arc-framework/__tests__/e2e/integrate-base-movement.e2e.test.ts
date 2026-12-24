@@ -49,6 +49,7 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import type { OwnerIdentity } from "../../src/lib/store/identity.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -318,7 +319,7 @@ async function publishedAtLanding(
   if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
   if (options.acceptedStop === true) await acceptReviewStop(repository);
   const reviewed = await runArc(
-    ["review", "pre-publication", WORK_UNIT, "--self-review", "settled"],
+    ["review", "pre-publication", WORK_UNIT, "--self-review", "settled", "--json"],
     repository,
     { env },
   );
@@ -447,7 +448,7 @@ async function runCheckpoint(
   fixture: LandingFixture,
   env: Record<string, string> = fixture.env,
 ): Promise<Record<string, unknown>> {
-  const run = await runArc(["integrate", "checkpoint", WORK_UNIT], fixture.repository, { env });
+  const run = await runArc(["integrate", "checkpoint", WORK_UNIT, "--json"], fixture.repository, { env });
   expect(run.stdout, run.stderr).not.toBe("");
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
@@ -463,7 +464,7 @@ async function mintHandle(fixture: LandingFixture): Promise<string> {
 
 async function runMerge(fixture: LandingFixture, handle: string, env = fixture.env): Promise<Record<string, unknown>> {
   const run = await runArc(
-    ["integrate", "merge", WORK_UNIT, "--checkpoint", handle],
+    ["integrate", "merge", WORK_UNIT, "--checkpoint", handle, "--json"],
     fixture.repository,
     { env },
   );
@@ -515,7 +516,7 @@ it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and agai
   const handle = await mintHandle(fixture);
   const { repository, env } = fixture;
   const invoke = async (argv: string[], input: unknown) => {
-    const result = await runArcWithStdin(["review", ...argv, "-"], repository, JSON.stringify(input) + "\n", { env });
+    const result = await runArcWithStdin(["review", ...withResultJson(argv), "-"], repository, JSON.stringify(input) + "\n", { env });
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     return JSON.parse(result.stdout);
   };
@@ -552,7 +553,7 @@ async function takeContinuation(
   const argv = remedy?.argv;
   expect(argv, JSON.stringify(result)).toBeDefined();
   expect(argv?.[0]).toBe("arc");
-  const run = await runArc([...(argv ?? []).slice(1)], fixture.repository, { env: fixture.env });
+  const run = await runArc(withResultJson((argv ?? []).slice(1)), fixture.repository, { env: fixture.env });
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
 
@@ -571,8 +572,8 @@ it.runIf(onStore())("guards checkpoint, publication and approved merge replay ag
   const handle = await mintHandle(fixture);
   const head = await git(repository, ["rev-parse", "HEAD"]);
   const base = await git(repository, ["rev-parse", "origin/main"]);
-  const merge = ["integrate", "merge", WORK_UNIT, "--checkpoint", handle];
-  const checkpoint = ["integrate", "checkpoint", WORK_UNIT];
+  const merge = ["integrate", "merge", WORK_UNIT, "--checkpoint", handle, "--json"];
+  const checkpoint = ["integrate", "checkpoint", WORK_UNIT, "--json"];
   const publish = ["publish", WORK_UNIT, "--json"];
   await git(repository, ["replace", base, head]);
   for (const argv of [merge, checkpoint, publish]) {
@@ -916,7 +917,7 @@ describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () 
     expect(await git(repository, ["rev-parse", "HEAD"])).toBe(merged);
 
     const review = (again["payload"] as { release: { review: string[] } }).release.review;
-    const read = await runArc(review.slice(1), repository, { env });
+    const read = await runArc(withResultJson(review.slice(1)), repository, { env });
     expect(read.exitCode, read.stdout + read.stderr).toBe(0);
     expect(JSON.parse(read.stdout), read.stdout).toMatchObject({ locus: "publication-claimed", headSha: merged });
     await pushHead(fixture);
@@ -974,7 +975,7 @@ async function pushHead(fixture: LandingFixture): Promise<void> {
 }
 
 async function runJson(fixture: LandingFixture, args: readonly string[]): Promise<Record<string, unknown>> {
-  const run = await runArc([...args], fixture.repository, { env: fixture.env });
+  const run = await runArc(withResultJson(args), fixture.repository, { env: fixture.env });
   expect(run.stdout, run.stderr).not.toBe("");
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }

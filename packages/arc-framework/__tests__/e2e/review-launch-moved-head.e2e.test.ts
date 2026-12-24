@@ -12,12 +12,12 @@ it("admits a complete hosted read on the moved head with the earlier marks and r
   const f = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "delegated-agent, codex-pr");
   await f.git("reset", "--hard", f.readTarget.headSha);
   const original = await f.launchInput(f.readTarget.headSha);
-  await invoke(f.cwd, ["review", "launch", "-"], { ...original, purpose: "criteria-walk",
+  await invoke(f.cwd, ["review", "launch", "-", "--json"], { ...original, purpose: "criteria-walk",
     criteriaReaderUnavailable: true, localCodeReaderUnavailable: true });
   await f.git("reset", "--hard", f.headSha);
   const launch = { ...await f.launchInput(), marks: [], criteriaReaderUnavailable: true,
     localCodeReaderUnavailable: true };
-  expect(await invoke(f.cwd, ["review", "launch", "-"], launch)).toMatchObject({
+  expect(await invoke(f.cwd, ["review", "launch", "-", "--json"], launch)).toMatchObject({
     payload: { criteriaMarks: "re-mark-after-read", launch: {
       criteria: original.marks, owedCodeRead: { sources: ["codex-pr"] },
     } },
@@ -33,7 +33,7 @@ it("admits a complete hosted read on the moved head with the earlier marks and r
   expect(read).toMatchObject({
     criteriaMarking: "re-mark-after-read", criteria: original.marks, codeRead: { kind: "hosted" },
   });
-  expect(await invoke(f.cwd, ["review", "launch", "-"], launch)).toMatchObject({
+  expect(await invoke(f.cwd, ["review", "launch", "-", "--json"], launch)).toMatchObject({
     payload: { criteriaMarks: "re-mark-after-read", launch: { id: read?.id } },
   });
   await witnessAfterAnotherMove(f, launch.sizedAt, original.marks);
@@ -84,7 +84,7 @@ it("carries marks separately from the gate that checks the new head's tree", asy
   await f.git("push", "origin", "HEAD:main");
   await f.git("fetch", "origin", "main");
   const head = await f.git("rev-parse", "HEAD");
-  const launch = await invoke(f.cwd, ["review", "launch", "-"], { ...await f.launchInput(head), marks: [] });
+  const launch = await invoke(f.cwd, ["review", "launch", "-", "--json"], { ...await f.launchInput(head), marks: [] });
   expect(launch).toMatchObject({ payload: { criteriaMarks: "carried", launch: { criteria: original.marks } } });
   const gate = await runArc(["check", "gate", "merge", "--all", "--json"], f.cwd);
   expect(gate.exitCode, gate.stdout + gate.stderr).toBe(0);
@@ -101,7 +101,7 @@ async function witnessAfterAnotherMove(f: Awaited<ReturnType<typeof hostedChecko
   }));
   const marks = previous.map(mark => ({ ...mark, evidence: "test:follow-up", deviation: "Independent confirmation" }));
   const submission = { schemaVersion: 1, purpose: "marks-only", marks };
-  const argv = ["review", "launch", "-"];
+  const argv = ["review", "launch", "-", "--json"];
   const before = await f.launches();
   await f.git("commit", "--allow-empty", "-m", "Move again before witnessing the marks");
   const stale = await runArcWithStdin(argv, f.cwd, JSON.stringify({ ...submission, sizedAt: readSizing }));

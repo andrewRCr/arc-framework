@@ -31,6 +31,7 @@ import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const slug = "reviewed-unit";
 const branch = `feat/${slug}`;
@@ -90,14 +91,14 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
   await writeFile(lanes, JSON.stringify({ standard: { scopeMode: "whole-target" } }));
   const guard = options.watch ? await watchCandidate(join(cwd, ".git")) : undefined;
   const cli = async (args: string[], env?: NodeJS.ProcessEnv) => {
-    const result = await runArc(args, cwd, { env: { ...host.env, ...env, ...guard?.env } });
+    const result = await runArc(withResultJson(args), cwd, { env: { ...host.env, ...env, ...guard?.env } });
     return guard ? guard.check(args, result) : result;
   };
   const withInput = async (args: string[], request: unknown) => {
     const result = await runArcWithStdin(args, cwd, `${JSON.stringify(request)}\n`, { env: { ...host.env, ...guard?.env } });
     return guard ? guard.check(args, result) : result;
   };
-  const review = (args: string[], request: unknown) => withInput(["review", ...args, "-"], request);
+  const review = (args: string[], request: unknown) => withInput(["review", ...withResultJson(args), "-"], request);
   const exec = makeGitExec(cwd);
   const { family, store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected stored review records");
@@ -129,10 +130,10 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
 type Fixture = Awaited<ReturnType<typeof singleton>>;
 const publish = (f: Fixture) => f.cli(["publish", slug, "--action", "open the PR", "--json"]);
 const readiness = (f: Fixture) => f.cli(["review", "pre-publication", slug, "--self-review", "settled",
-  "--change-set", f.changeSet, "--lanes", f.lanes]);
-const replayReadiness = (f: Fixture) => f.cli(["review", "pre-publication", slug]);
-const checkpoint = (f: Fixture) => f.cli(["integrate", "checkpoint", slug]);
-const merge = (f: Fixture, handle: string, refuse = false) => f.cli(["integrate", "merge", slug, "--checkpoint", handle],
+  "--change-set", f.changeSet, "--lanes", f.lanes, "--json"]);
+const replayReadiness = (f: Fixture) => f.cli(["review", "pre-publication", slug, "--json"]);
+const checkpoint = (f: Fixture) => f.cli(["integrate", "checkpoint", slug, "--json"]);
+const merge = (f: Fixture, handle: string, refuse = false) => f.cli(["integrate", "merge", slug, "--checkpoint", handle, "--json"],
   refuse ? { ARC_TEST_HOST_REFUSAL: "1" } : undefined);
 const boundary = (f: Fixture) => readStoredSubmissionBoundaryVersioned(f.cwd, slug, f);
 const candidate = (f: Fixture) => readCandidateRecord(f.cwd, slug, f);
@@ -182,7 +183,7 @@ async function finishPublication(f: Fixture, resumed: boolean) {
     remedy: { argv: ["arc", "review", "pre-publication", slug] },
   });
   expect(postRead.closure?.blockers ?? []).toEqual([]);
-  const bare = readResult(await f.cli(["review", "pre-publication", slug]), 1);
+  const bare = readResult(await f.cli(["review", "pre-publication", slug, "--json"]), 1);
   expect(bare, JSON.stringify(bare)).toMatchObject({ error: { code: "invalid-input",
     message: expect.stringContaining("policy or rubric does not match") },
     remedy: { text: expect.stringContaining("change-set") },
@@ -272,7 +273,7 @@ it.each([
       remedy: { argv: ["arc", "integrate", "checkpoint", slug] } });
     expect(await f.host.merges()).toEqual([]);
     await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
-    const renewed = readResult(await f.cli(stopped.remedy.argv.slice(1)), 0);
+    const renewed = readResult(await f.cli(withResultJson(stopped.remedy.argv.slice(1))), 0);
     expect(renewed, JSON.stringify(renewed)).toMatchObject({ state: "ready", payload: { statusSummary: {
       requiredChecks: "green", checkEvidence: [{ name: "CI", witness: { event: "pull_request", runId: 151 } }] } } });
     handle = renewed.payload.checkpointHandle as string;
@@ -890,7 +891,7 @@ async function openAtPush(f: Fixture, headSha: string) {
   await writeFile(files.title, "Land the reviewed unit\n");
   await writeFile(files.body, "Adds the reviewed content.\n");
   return f.cli(["review", "change-request", "open", "--head-ref", branch, "--head-sha", headSha,
-    "--title-file", files.title, "--body-file", files.body]);
+    "--title-file", files.title, "--body-file", files.body, "--json"]);
 }
 
 it("resumes at the push after a restart between the approval and the push, and reads a base difference there", async () => {

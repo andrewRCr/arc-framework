@@ -191,7 +191,7 @@ it("keeps the Owner's complete pass decision across a fix commit and a fresh res
   await fixture.git("push", "origin", "HEAD");
   const headSha = await fixture.git("rev-parse", "HEAD");
   await fixture.reportHead(headSha);
-  const resumed = await fixture.invoke(["review", "resolve"], { ...request, target: { ...target, headSha } });
+  const resumed = await fixture.invoke(["review", "resolve", "--json"], { ...request, target: { ...target, headSha } });
   expect(JSON.parse(resumed.stdout), resumed.stdout + resumed.stderr).toMatchObject({
     state: "closure-open", closure: { blockers: [
       { kind: "additional-pass-owed", headSha, producerId: fixture.prior.attemptId, decisionKey: expect.any(String) },
@@ -204,7 +204,7 @@ async function chooseErrandCompletePass(fixture: Awaited<ReturnType<typeof revie
   const chosen = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha: target.headSha }),
     "--additional-pass", JSON.stringify({
     target, lane: "standard", precedingProducerId: fixture.prior.attemptId, completedPasses: 1, nextPass: 2,
-  })]);
+  }), "--json"]);
   expect(chosen.exitCode, chosen.stdout + chosen.stderr).toBe(0);
   expect(JSON.parse(chosen.stdout), chosen.stdout + chosen.stderr).toMatchObject({
     routedObligation: { state: "review-required" },
@@ -232,7 +232,7 @@ it("coalesces a fresh additional-pass request at a different head into the same 
   await fixture.reportHead(headSha);
   const second = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }),
     "--additional-pass", JSON.stringify({ target: { repository, pullRequest, headSha }, lane: "standard",
-      basis: { kind: "producer", producerId: fixture.prior.attemptId }, completedPasses: 1, nextPass: 2 })]);
+      basis: { kind: "producer", producerId: fixture.prior.attemptId }, completedPasses: 1, nextPass: 2 }), "--json"]);
   expect(second.exitCode, second.stdout + second.stderr).toBe(0);
   expect(JSON.parse(second.stdout), second.stdout + second.stderr).toMatchObject({ routedObligation: {
     state: "review-required", action: { coverage: "complete", target: { headSha },
@@ -250,7 +250,7 @@ it("keeps the hold when a complete result concludes under an unrelated launch", 
   await fixture.outcomes.create(unrelated);
   await seedLocalReviewLaunch(fixture.store, fixture.workItem, unrelated);
   const headSha = target.headSha;
-  const result = await fixture.invoke(["review", "resolve"], { schemaVersion: 1, lane: "standard",
+  const result = await fixture.invoke(["review", "resolve", "--json"], { schemaVersion: 1, lane: "standard",
     target: { repository, pullRequest, headSha }, standardReview, completedPasses: 2, attempts: [] });
   expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({ state: "closure-open",
     closure: { blockers: [{ kind: "additional-pass-owed", headSha }] } });
@@ -262,12 +262,12 @@ it("defers a pull-request-only held pass at push and refuses it at the merge ask
   const { headSha } = fixture.prior.target;
   const target = { repository, pullRequest, headSha };
   const request = { schemaVersion: 1, lane: "standard", target, standardReview, completedPasses: 1, attempts: [] };
-  const push = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "push" });
+  const push = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "push" });
   expect.soft(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject({
     state: "act-ready", nextAction: "push", deferredSources: ["codex-pr"], closure: { blockers: [] },
   });
   const closure = { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey: expect.any(String) }] };
-  const ask = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "merge" });
+  const ask = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "merge" });
   expect(JSON.parse(ask.stdout), ask.stdout + ask.stderr).toMatchObject({ state: "closure-open", closure });
   const merge = await fixture.invoke(["errand", "merge", slug, "--json"], await approvedMerge(fixture));
   expect(JSON.parse(merge.stdout), merge.stdout + merge.stderr).toMatchObject({ state: "review-closure-open", closure });
@@ -285,7 +285,7 @@ it("releases an Errand's held pass only when the accepted stop names it", async 
   expect(JSON.parse((await fixture.invoke(args, approval)).stdout)).toMatchObject({
     state: "review-closure-open", closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: held }] },
   });
-  const command = ["review", "stop"];
+  const command = ["review", "stop", "--json"];
   const offered = await fixture.invoke(command, { schemaVersion: 1, action: "offer",
     terms: { fixes: [], withdrawals: [], heldPass: held } });
   const { payload } = JSON.parse(offered.stdout);
@@ -305,7 +305,7 @@ it("records and replays a complete pass after each accepted stop at the same hea
   const target = { repository, pullRequest, headSha };
   const approve = (decisionKey: unknown) => fixture.cli(["review", "status", "--target",
     JSON.stringify({ repository, headRef: branch, headSha }), "--additional-pass",
-    JSON.stringify({ target, lane: "standard", basis: { kind: "accepted-stop", decisionKey }, completedPasses: 0, nextPass: 1 })]);
+    JSON.stringify({ target, lane: "standard", basis: { kind: "accepted-stop", decisionKey }, completedPasses: 0, nextPass: 1 }), "--json"]);
   const holds = async () => {
     const listing = await createReviewDecisionPort(fixture.store, fixture.workItem).list();
     if (listing.status !== "complete") throw new Error("Expected complete decision history");
@@ -317,7 +317,7 @@ it("records and replays a complete pass after each accepted stop at the same hea
   const [hold] = await holds();
   expect(hold?.value.choice).toMatchObject({ generation: 1, completedPasses: 0,
     basis: { kind: "accepted-stop", decisionKey: firstStop.reference.key } });
-  const command = ["review", "stop"];
+  const command = ["review", "stop", "--json"];
   const offer = await fixture.invoke(command, { schemaVersion: 1, action: "offer",
     terms: { fixes: [], withdrawals: [], heldPass: hold?.reference.key } });
   const stop = await fixture.invoke(command, { schemaVersion: 1, action: "accept", offerReference: JSON.parse(offer.stdout).payload.offerReference,
@@ -351,12 +351,12 @@ async function inspectCarry(f: CarriedErrand, base: string, prior: ReviewOutcome
   const headSha = await f.git("rev-parse", "HEAD");
   await f.reportHead(headSha);
   const target = { repository, pullRequest, headSha };
-  const status = await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]);
+  const status = await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]);
   expect(status.exitCode, status.stdout + status.stderr).toBe(0);
   expect(JSON.parse(status.stdout)).toMatchObject({ currentBaseOid: base, routedObligation: {
     state: "settled", comparison: { kind: "carries" }, detail: expect.stringContaining(prior.target.headSha),
   } });
-  const closure = await f.invoke(["review", "resolve"], {
+  const closure = await f.invoke(["review", "resolve", "--json"], {
     schemaVersion: 1, lane: "standard", target, standardReview, completedPasses: 0, attempts: [], errandAct: "merge",
   });
   expect(closure.exitCode, closure.stdout + closure.stderr).toBe(0);
@@ -399,7 +399,7 @@ it.each(["one base move", "two base moves", "returned head"] as const)("uses the
   const additionalPassAuthorization = {
     target, lane: "standard", precedingProducerId: prior.attemptId, completedPasses: prior.logicalPass, nextPass: prior.logicalPass + 1,
   };
-  const resolved = await fixture.invoke(["review", "resolve"],
+  const resolved = await fixture.invoke(["review", "resolve", "--json"],
     { schemaVersion: 1, lane: "standard", target, standardReview,
       completedPasses: prior.logicalPass, attempts: [], additionalPassAuthorization });
   expect(JSON.parse(resolved.stdout), resolved.stdout + resolved.stderr).toMatchObject({
@@ -407,7 +407,7 @@ it.each(["one base move", "two base moves", "returned head"] as const)("uses the
   });
   if (history !== "returned head") {
     const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }),
-      "--additional-pass", JSON.stringify(additionalPassAuthorization)]);
+      "--additional-pass", JSON.stringify(additionalPassAuthorization), "--json"]);
     expect(status.exitCode, status.stdout + status.stderr).toBe(0);
     expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "review-required", action: {
       additionalPassAuthorization: { completedPasses: prior.logicalPass, nextPass: prior.logicalPass + 1,
@@ -417,7 +417,7 @@ it.each(["one base move", "two base moves", "returned head"] as const)("uses the
   const sized = await fixture.invoke(["review", "changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
   expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
-  const requested = await fixture.invoke(["review", "hosted", "request"],
+  const requested = await fixture.invoke(["review", "hosted", "request", "--json"],
     { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete", vehicle: { kind: "errand", standardReview },
       additionalPassAuthorization, launch: { schemaVersion: 1, ...launchSizing(JSON.parse(sized.stdout)), purpose: "follow-up", marks: [] } });
   expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
@@ -528,8 +528,8 @@ async function deletionAtFixedHead() {
   await git("fetch", "origin", "main");
   const request = { schemaVersion: 1, errandAct: "merge", lane: "standard", standardReview, completedPasses: 0,
     attempts: [], target: { repository, pullRequest, headSha } };
-  const resolve = () => fixture.invoke(["review", "resolve"], request);
-  const prepare = (extra: object = {}) => fixture.invoke(["review", "local", "prepare"], { ...localPrepareRequest(), ...extra });
+  const resolve = () => fixture.invoke(["review", "resolve", "--json"], request);
+  const prepare = (extra: object = {}) => fixture.invoke(["review", "local", "prepare", "--json"], { ...localPrepareRequest(), ...extra });
   return { ...fixture, headSha, deletion, resolve, prepare };
 }
 
@@ -562,7 +562,7 @@ it("hands a reader the whole two-tree deletion at an unchanged head", async () =
 async function attestOrderedRead(fixture: Awaited<ReturnType<typeof deletionAtFixedHead>>,
   prepared: Awaited<ReturnType<typeof prepareOrderedDifference>>) {
   const { target, reviewerPayload } = prepared;
-  const attested = await fixture.invoke(["review", "local", "attest"], {
+  const attested = await fixture.invoke(["review", "local", "attest", "--json"], {
     schemaVersion: 1, ...continuation(prepared),
     result: {
       status: "complete", result: "clean", findings: [], applicabilityId: null,
@@ -594,7 +594,7 @@ it("keeps the held complete pass after an ordered fix read and admits the whole 
   const fixCoverage = offer.payload.coverageSelectionAction.choices.find((item: { requestedCoverage: string }) =>
     item.requestedCoverage === "incremental");
   const target = { repository, pullRequest, headSha: fixture.headSha };
-  const choose = await fixture.invoke(["review", "resolve"], { schemaVersion: 1, lane: "standard", target,
+  const choose = await fixture.invoke(["review", "resolve", "--json"], { schemaVersion: 1, lane: "standard", target,
     standardReview: { ...standardReview, retrigger: "incremental" }, completedPasses: 1, attempts: [],
     additionalPassAuthorization: { target, lane: "standard", completedPasses: 1, nextPass: 2,
       basis: { kind: "producer", producerId: fixture.prior.attemptId } },
@@ -672,20 +672,20 @@ it("defers a hosted fix read at a push with an open pull request and requires it
   const request = { schemaVersion: 1, lane: "standard", standardReview, completedPasses: 0, attempts: [],
     target: { repository, pullRequest, headSha } };
 
-  const privatePush = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "push",
+  const privatePush = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "push",
     target: { ...request.target, pullRequest: null } }, { ARC_TEST_NO_PR: "1" });
   expect(JSON.parse(privatePush.stdout), privatePush.stdout + privatePush.stderr).toMatchObject({
     state: "closure-open", closure: { blockers: [{ kind: "code-read-owed", headSha, laterRead: { kind: "accepted-stop" } }] },
   });
 
-  const push = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "push" });
+  const push = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "push" });
   expect(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject({
     state: "act-ready", nextAction: "push", errandAct: "push", headSha, baseTipSha: deletion,
     closure: { comparison: { kind: "difference", currentHeadSha: headSha }, blockers: [] },
     deferredSources: ["codex-pr"],
   });
   await fixture.git("update-ref", "refs/remotes/origin/main", fixture.base);
-  const merge = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "merge" });
+  const merge = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "merge" });
   expect(JSON.parse(merge.stdout), merge.stdout + merge.stderr).toMatchObject({
     state: "closure-open", errandAct: "merge", headSha, baseTipSha: deletion,
     closure: { comparison: { kind: "difference", currentHeadSha: headSha },
@@ -697,14 +697,14 @@ it("defers a hosted fix read at a push with an open pull request and requires it
 it("keeps a launched local failure blocking the push gate after an accepted stop", async () => {
   const fixture = await reviewedErrand(true, "terminal-failure");
   const headSha = fixture.prior.target.headSha;
-  const stop = ["review", "stop"];
+  const stop = ["review", "stop", "--json"];
   const offered = await fixture.invoke(stop, { schemaVersion: 1, action: "offer" });
   expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
   const accepted = await fixture.invoke(stop, { schemaVersion: 1, action: "accept", offerReference: JSON.parse(offered.stdout).payload.offerReference,
     judgment: { mode: "owner-accepted", reason: "Proceed at this head.", covers: "The first code pass." } });
   expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
 
-  const reply = await fixture.invoke(["review", "resolve"], {
+  const reply = await fixture.invoke(["review", "resolve", "--json"], {
     schemaVersion: 1, errandAct: "push", lane: "standard", standardReview, completedPasses: 0, attempts: [],
     target: { repository, pullRequest, headSha },
   });
@@ -771,8 +771,8 @@ it("shows no reviewer disclosure at the Errand's merge ask", async () => {
   await fixture.outcomes.create(reviewed);
   await seedLocalReviewLaunch(fixture.store, fixture.workItem, reviewed);
   const { headSha } = reviewed.target;
-  const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]);
-  const ask = await fixture.invoke(["review", "resolve"], { schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha },
+  const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]);
+  const ask = await fixture.invoke(["review", "resolve", "--json"], { schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha },
     standardReview, completedPasses: 1, attempts: [], errandAct: "merge" });
   expect(JSON.parse(ask.stdout), ask.stdout + ask.stderr).toMatchObject({ state: "act-ready", nextAction: "request-approval",
     closure: { blockers: [], creditedLook: { producerId: reviewed.attemptId } } });

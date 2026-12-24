@@ -177,7 +177,7 @@ export async function prepareLocal(root: string, freshnessMs?: number, evaluator
   scopeMode?: ReviewScopeMode): Promise<LocalPreparePayload> {
   const prepared = await invoke(
     root,
-    ["review", "local", "prepare", "-"],
+    ["review", "local", "prepare", "-", "--json"],
     { ...localPrepareRequest(freshnessMs, evaluatorIdentity),
       ...(scopeMode === undefined ? {} : { policyJudgment: { scopeMode } }) },
   );
@@ -199,7 +199,7 @@ export async function approvedRejection(
   root: string,
   source: ReductionFindingsPayload["responseSource"],
 ) {
-  const prepared = await invoke(root, ["review", "respond", "-"], withReviewReport({
+  const prepared = await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     proposal: {

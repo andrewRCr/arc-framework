@@ -410,7 +410,7 @@ it("retries a cancelled source release without dropping a namesake owner's share
   const first = await prepareLocal(repo, archived.owner, slug, undefined, 1, candidateId);
   await recordLocalPendingAttempt(first.inFlight, { state: first.prepared.state, ownerVersion: 0, now: time });
   const operationId = first.admission.operationId;
-  const cancel = () => runArcWithStdin(["review", "local", "cancel", "-"], repo.root, JSON.stringify({ schemaVersion: 1, operationId,
+  const cancel = () => runArcWithStdin(["review", "local", "cancel", "-", "--json"], repo.root, JSON.stringify({ schemaVersion: 1, operationId,
     operationRef: bindNativeReviewOperationReference({ operationId, repositoryId: first.admission.target.repositoryId,
       workItem: archived.owner }) }));
   const lock = join(await first.publisher.resolveCommonDir(), ...first.source.reachabilityRef.split("/")) + ".lock";
