@@ -452,7 +452,8 @@ describe("classify-change.sh tree-hash", () => {
     expect(new Set(hashes).size).toBe(hashes.length);
   });
 
-  it("keeps tab- and newline-bearing code and packaged paths distinct", async () => {
+  // Windows cannot create the tab- and newline-bearing worktree paths used by this case
+  it.skipIf(process.platform === "win32")("keeps tab- and newline-bearing code and packaged paths distinct", async () => {
     const repo = await createTempRepo();
     tempDirs.push(repo);
     const codePath = "packages/arc-framework/src/tab\tname.ts";
@@ -877,7 +878,8 @@ describe("classify-change.sh decide (pure arms)", () => {
     });
   });
 
-  it("preserves unusual packaged Markdown filenames through raw parsing", async () => {
+  // Windows cannot create the tab- and newline-bearing Markdown file used by this case
+  it.skipIf(process.platform === "win32")("preserves unusual packaged Markdown filenames through raw parsing", async () => {
     const repo = await createTempRepo();
     tempDirs.push(repo);
     const path = "packages/arc-framework/arc/system/rules/tab\tline\nbreak.md";
@@ -1006,7 +1008,8 @@ describe("classify-change.sh decide (pure arms)", () => {
     },
   );
 
-  it("classifies newline-bearing paths through the NUL-safe diff transport", async () => {
+  // Windows cannot create the newline-bearing worktree paths used by this case
+  it.skipIf(process.platform === "win32")("classifies newline-bearing paths through the NUL-safe diff transport", async () => {
     const repo = await createTempRepo();
     tempDirs.push(repo);
     const base = await writeAndCommit(repo, { "README.md": "v1\n" }, "docs");

@@ -31,6 +31,13 @@ export function unusableProjectionIndexDetail(checkout: string, cause: UnusableI
   return `The projection index at ${checkout} is ${cause}. Run ${projectionIndexRecoveryCommand(header)} from that checkout to rebuild it, then retry removal or release there.`;
 }
 
+/** whether a usable projection index remains; a finished release deletes it, so on a stamped husk one means the release
+ * did not finish, though it may already have removed files */
+export async function holdsProjectionIndex(checkout: string): Promise<boolean> {
+  const location = await locateProjection(checkout, createProjectionEnginePorts(checkout));
+  return (await readProjectionIndex(location, false)).kind === "index";
+}
+
 /** Check projected retirement safety without acquiring a lease or changing local or stored state. */
 export async function checkProjectionRemoval(checkout: string, context: ProjectionRemovalContext, disposition: ProjectionRetirement = "remove"): Promise<Awaited<ReturnType<ProjectionRemovalSlots["check"]>>> {
   try {

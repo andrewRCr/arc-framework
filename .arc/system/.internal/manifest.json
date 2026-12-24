@@ -190,15 +190,15 @@
     },
     "system/.internal/githooks/commit-msg": {
       "classification": "Framework",
-      "pristine_hash": "6301ba3d16b67193898182f4121aebabc1bdb250efc6f971771f9c6c35f35fc3"
+      "pristine_hash": "fc65c5edcc399d292a99e1a4cbc6f9947d30d25144365dda39c3ecbc28baee04"
     },
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
-      "pristine_hash": "8a869344b11fcf31f301c1fbaceed49a8156b4e25c7212ffd50ec2de1b5d8196"
+      "pristine_hash": "f90a30764ae2b38da737cddb9cd9f2cbe8a904f5b3a4f037c46fc6b6cc9eec77"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
-      "pristine_hash": "845c49e99ce77da0c105b592ad14982875c5059d355ec8058e636cb90a9104c1"
+      "pristine_hash": "7fccb1e2aa0c048245fdaf7f9aed3b6127c9cf4022dd42d3fc20ed14644d1a3d"
     },
     "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json": {
       "classification": "Framework",
@@ -494,11 +494,11 @@
     },
     "system/workflows/arc/create-spec.md": {
       "classification": "Framework",
-      "pristine_hash": "bdd1d7a5b59d6735311171e8eaa2b53360a9212c5ee4112f750cee465c1ac098"
+      "pristine_hash": "4066a0160b25d9bfb2d398e9b2b88c7541fe33535dcd2aef781709628873cd61"
     },
     "system/workflows/arc/design-unit-lifecycle/activate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "f245778311befb85ecf3fe8ff1b127338352b392178bf3aae89b0afd101287f0"
+      "pristine_hash": "363190606fcd8b277358128df2fc5bc1df123dee485b7bd982572c555e7d44ff"
     },
     "system/workflows/arc/design-unit-lifecycle/archive-design-unit.md": {
       "classification": "Framework",
@@ -550,11 +550,11 @@
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
-      "pristine_hash": "63d0ff72ab4d3da56fdded0580d2643c86fcd2f5b33534a965cff6aa0abfd240"
+      "pristine_hash": "ddb01cf0e92df9310c0435e2d3ee3a078ee6d1ddbe542bd8225692be5c1307df"
     },
     "system/workflows/arc/generate-tasks.md": {
       "classification": "Framework",
-      "pristine_hash": "f7cff10da6acd6d13175741888d36b4e665893d0fac4e87276893cf4a84c44c8"
+      "pristine_hash": "8b379585fb28f8993d38cc2de4a23878be7d13fcaa8e9b6e32ccb9a7c85812b8"
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",
