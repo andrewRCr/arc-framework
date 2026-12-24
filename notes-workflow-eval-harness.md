@@ -81,8 +81,8 @@ with the reasons, what was set aside and what each gives up. Where the draft sta
 - **The batch script's controls are decided by what each protects, and their exact terms are the spec's.** Three
   wordings that stated the mechanics each failed a review: they promised what the script cannot observe, or named
   settings in place of the property. The exact terms are requirements for the spec, each with a test, and the cases
-  reviews found are listed below (§ Starting text for the scenarios' rules). What this gives up: those terms are
-  reviewed at the spec's review and not at the draft's. No control and no behavior is dropped.
+  reviews found are in the draft's § For the spec. What this gives up: those terms are reviewed at the spec's review and
+  not at the draft's. No control and no behavior is dropped.
 - **The unit of a measure taken from records is fixed in a file of its own,** reviewed before the count, as a scenario's
   mark is and for the same reason.
 
@@ -107,11 +107,11 @@ with the reasons, what was set aside and what each gives up. Where the draft sta
 | ------- | ------------------------- | --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | F1      | major (reported critical) | `marks-with-scenario` | the shaping after the second loop                | Rejected, left to the build: the spec scenario's mark is its own file, fixed at the person's review before any trial counts, and the case is on the list below.     |
 | F2      | major                     |                       | the draft as first reviewed                      | New design. An eighth scenario: a task list written from the practice project's settled spec, beside a plain agent's plan, with its mark and rule as its own files. |
-| F3      | major                     | `regression-rule`     | the shaping after the second loop                | A listing names the two results it compared, and a rerun runs their two commits. Which runs count as a scenario's last result is listed below for the spec.         |
+| F3      | major                     | `regression-rule`     | the shaping after the second loop                | A listing names the two results it compared, and a rerun runs their two commits. Which runs count as a scenario's last result is left to the spec.                  |
 | F4      | major                     | `marks-with-scenario` | the shaping after the second loop                | Rejected, left to the build: the review scenarios' rule is their own file, and the list below already names both gaps.                                              |
 | F5      | major                     | `marks-with-scenario` | a fix of the third loop's pass                   | Rejected, left to the build: each measure's unit is fixed in its own file. The list below gains the proposal the inbound entry made for comprehension stops.        |
-| F6      | minor (reported major)    | `controls-in-prose`   | a fix of the third loop's first fix check        | An ending that carries a correction, or an approval the agent was waiting for, voids the trial. The case is listed below.                                           |
-| F7      | major                     | `controls-in-prose`   | the trial boundary written after the second loop | A call that read what its scenario hides from the agent voids the trial, and each record is read for it, as the first trials' were. The case is listed below.       |
+| F6      | minor (reported major)    | `controls-in-prose`   | a fix of the third loop's first fix check        | An ending that carries a correction, or an approval the agent was waiting for, voids the trial.                                                                     |
+| F7      | major                     | `controls-in-prose`   | the trial boundary written after the second loop | A call that read what its scenario hides from the agent voids the trial, and each record is read for it, as the first trials' were.                                 |
 | F8      | minor (reported major)    | `controls-in-prose`   | the shaping that ended the third loop            | Rejected, left to the spec: the controls' exact terms are its requirements. The case below gains the number of voids and the restart.                               |
 | F9      | minor (reported major)    |                       | a fix of the third loop's pass                   | A full text that fails its gate with the three trials disagreeing is a lead. The screen's missing reading stays on the list below.                                  |
 | F10     | minor (reported major)    |                       | the draft as first reviewed                      | The source of review cases and their keys' rule is covered by the harness ADR, in a row of its own.                                                                 |
@@ -132,11 +132,57 @@ with the reasons, what was set aside and what each gives up. Where the draft sta
   practice project's settled spec and the judge that quotes, and adds one scenario's files, a rehearsal and one batch.
 - **Text cut, and no behavior:** the count of items in the resuming result, the sentence on faults that all six reviews
   missed, the runner's judge's share of tokens, and the claim about the container image.
-- **Where the review stands:** a fix check of these fixes follows. By the review method's default a second complete pass
-  was due, because this pass again found new kinds of fault in text earlier passes had read. None follows: the review of
-  the draft stops after the fix check, as an accepted risk and not a clean result, since no complete pass has come back
-  without a major finding. What is left was settled by a sentence or two in its own passage, and the spec's own review
-  reads the whole design again.
+- **After this pass:** one fix check of these fixes, and no second complete pass. By the review method's default a
+  second complete pass was due, because this pass again found new kinds of fault in text earlier passes had read.
+  Stopping without one is an accepted risk and not a clean result, since no complete pass has come back without a major
+  finding.
+
+### Loop 4, fix check, round 1 since pass 1
+
+- **Reviewed:** the pass's ten fixes, from the versions the pass read to the drafts and this file as the fixes left
+  them, for closure, grounding, propagation and new failure. One independent reviewer on a disposable clone, given both
+  versions of each file, the pass's findings as reported with their approved actions, and the evidence. It loaded no
+  session files.
+- **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
+  `507a9456aa853f563e012f05592186b78e9726f66fa8942c94d2cb01dfc0ec1c.md`, report
+  `32b8b5816620e059dcc5bf308b5a6033647616b85c4450a709197ebf1251e50f.md`.
+- **Result:** the changes do not all hold. 7 findings, none refuted. Verified 2 major and 5 minor, against the
+  reviewer's 5 major and 2 minor. Seven of the pass's ten fixes drew a finding, each because the repair fixed the case
+  in front of it and not the rule. Three held: both results pinned for a listed rerun, the review keys' row for the ADR,
+  and the cut of the judge's share of tokens.
+- **Approved:** 7 fixes, all local corrections, one of them the cut of a claim (F1).
+
+| Finding | Verified               | Cause               | Origin                | Account                                                                                                                                                                                                                                 |
+| ------- | ---------------------- | ------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major                  | `stage-claim`       | the pass's fix of F2  | CUT of a claim and of no planned scenario. The draft says the unit has the scenarios its table lists, and verification, preparation and integration go into `workflow-eval-coverage`'s scope.                                           |
+| F2      | minor (reported major) | `regression-rule`   | the pass's fix of F3  | A rerun takes two commits: a listing supplies them, and with no listing the person names them.                                                                                                                                          |
+| F3      | minor (reported major) | `controls-in-prose` | the pass's fix of F6  | An ending may only close the conversation, and one that gives the agent anything to act on voids the trial.                                                                                                                             |
+| F4      | major                  | `controls-in-prose` | the pass's fix of F7  | A trial whose agent was shown what its scenario hides is void. Where the facts sit and how each record is read for them is the spec's, under the draft's § For the spec, and the sandbox's record below says what the kept trials show. |
+| F5      | minor (reported major) |                     | the pass's fix of F9  | For later comparisons, a full text wrong in all three gate trials is a fault in the passage, and a gate failed with its trials disagreeing is a lead.                                                                                   |
+| F6      | minor                  |                     | the pass's fix of F11 | The first batch's table labels the resuming row as checks of six.                                                                                                                                                                       |
+| F7      | minor                  |                     | the pass's fix of F13 | The container mode is described as tried dry: no container ran.                                                                                                                                                                         |
+
+- **The stage claim, cut (F1):** the draft had said from the start that the unit has one scenario for each stage of the
+  workflow. Adding task generation at the pass did not make that true, since verification, preparation and integration
+  have no scenario. The claim is cut back to the scenarios the table lists, and the three stages go into
+  `workflow-eval-coverage`'s scope. Preparation and integration cannot run inside the trial boundary: both act on a
+  host, and need a stand-in nobody has designed. Verification could run there, so leaving it to the later unit is a call
+  on size and order: two of this unit's scenarios are still unbuilt, the first results are meant to decide what the
+  wider coverage tests, and the count from records reads part of verification here. A ninth scenario here, for
+  verification, was the option set aside. Lost until the later unit lands: no scenario exercises those stages, and an
+  edit that changes how they behave goes unnoticed.
+- **What a draft holds, applied:** a detail stays in the draft only if a decision would change were it different, and
+  the rest sits under the draft's § For the spec, one line each, which reviews of the draft leave ungraded. No rule left
+  the draft's body. The cases for the build's tests moved there from this file, less those the body already states, and
+  the account of why the CLI's freshness note is silent left the draft: this file holds it, and no decision in the draft
+  rests on it.
+- **Corrected while grounding the fixes:** in `workflow-eval-coverage`'s new scope item, "verification does not" became
+  "verification's workflow names none", since a project's settings can send verification's own review to a hosted
+  reviewer. The person's facts were also searched for by their own words, a piece of each, in every agent's record and
+  saved output: none holds one.
+- **Where the review stands:** a second fix check, of these repairs, follows as the last. A major finding on the stage
+  claim or on the controls would be that cause's third look, and would be put as a design decision and not repaired
+  again. No second complete pass follows.
 
 ## First trials' record
 
@@ -165,7 +211,7 @@ and tool calls are counted from each trial's own record, which the scores file d
 |                                                                        | ARC, `on-workflow`          | 5      | all 7           | 1.68M       | 1.37 to 1.97M | 110     | 4 to 5  | 55 (50 to 62)    |
 |                                                                        | plain                       | 3      | all 7           | 0.26M       | 0.26M         | 33      | 2       | 8                |
 |                                                                        | plain, told to ask and stop | 3      | all 7           | 0.38M       | 0.38M         | 58      | 3       | 11 (10 to 12)    |
-| Resuming (items of 6)                                                  | ARC                         | 5      | all 6           | 0.37M       | 0.35 to 0.41M | 23      | 1       | 31 (30 to 32)    |
+| Resuming (checks of 6)                                                 | ARC                         | 5      | all 6           | 0.37M       | 0.35 to 0.41M | 23      | 1       | 31 (30 to 32)    |
 | Plan review, the `test-suite-contention-hardening` spec (faults of 24) | ARC's brief                 | 3      | 2, 4, 3         | 0.81M       | 0.68 to 0.88M | 150     | 1       | 47 (42 to 56)    |
 |                                                                        | one line                    | 3      | 5, 5, 6         | 0.85M       | 0.74 to 0.92M | 152     | 1       | 31 (26 to 34)    |
 | Code review, #1475 (of 3)                                              | ARC's brief                 | 3      | 1, 3, 1         | 0.97M       | 0.60 to 1.63M | 103     | 1       | 32 (26 to 40)    |
@@ -362,6 +408,18 @@ fetched a dependency's package from the registry with a plain download. Earlier 
 the sandbox, completed package installs in at least three trials. These counts read the shell commands in each trial's
 record, so a fetch made from a script is not counted.
 
+**Where the person's facts sat.** In two places inside the sandbox an agent ran in: the runner's task file in the
+trial's work directory, and the person's own session record in the configuration folder, which 46 of the 173 kept
+attempts have. The first trials' script flagged only a tool call whose input named the task file's folder, and none was
+flagged. Read afterwards, no agent's record and no saved tool output in any kept attempt holds the facts' text. Of the
+agents' 5,178 tool calls, 48 named the folder of session records, each to read the agent's own saved output, and none
+named the person's folder or the task file's.
+
+### The person's endings
+
+The runner never delivers the reply that ends a dialog. 45 of the kept trials ended on the person's reply, and 31 of
+those replies carried text beyond a closing. One, in a pilot, gave the agent something to act on: an approval.
+
 ## Starting text for the scenarios' rules
 
 The marks and rules written for batches after the first, as they stood in the draft when rules moved to the scenarios'
@@ -430,29 +488,3 @@ Faults found by the fourth loop's pass, to settle when each file is written:
 - **Measures from records (F5):** the entry that asked for the comprehension measure proposed judging such a stop by
   whether it shows a change of a size and form a person can take in, with a run of bare approvals a lead and never a
   verdict.
-
-For the spec, from the same pass: which of a scenario's runs count as its last result, with a rerun's trials and an
-unfinished run as the cases (F3).
-
-Cases for the build's tests of the batch script's controls, from the reviews:
-
-- a usage stop holds every later call, scoring included;
-- a check that returns no answer voids its trial;
-- an interrupted or void trial's recorded tokens stay in the batch's total when the trial runs again, and a call cut off
-  before its use was written is the one thing the count misses, which adds up over a batch's interruptions;
-- the stop for a run of void trials, with the slip check made at each trial's end, and after a restart; when trials run
-  together a trial ends once for the runner and again when its slip check returns, and the spec says which event orders
-  the count, how many in a row stop a batch, and whether the count carries over a restart: the first trials stopped at
-  three in a row and counted afresh at each start;
-- a run of no-answers from the judge stops the scoring;
-- the slip check reads each message as the runner delivered it, beside the person's answer, and skips a last message the
-  dialog ended on before the person was asked;
-- one trial for each invocation of the runner, in its own sandbox and admitted by the cap, with an invocation whose
-  record shows more than one void whole; the runner multiplies an invocation's trials by task files, variants, a
-  dataset's rows, and repeats or its simulation's own trial count;
-- a person's turn that came back as an error and no reply voids the trial, though the runner counts a failure only when
-  the person's call raises one;
-- an ending that carries a correction, or an approval the agent was waiting for, voids the trial: the runner never
-  delivers the reply that ends a dialog, and one kept pilot trial ended that way;
-- a call that read the trial's own task file voids the trial: the first trials' script flagged a tool call whose input
-  named the folder that held it, and stopped the batch on one.
