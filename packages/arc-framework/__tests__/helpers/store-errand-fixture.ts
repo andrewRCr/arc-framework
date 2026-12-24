@@ -7,6 +7,7 @@ import { expect, onTestFinished } from "vitest";
 import { ErrandOperationResultSchema } from "../../src/lib/errand/operation-result.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
+import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored, type RunResult } from "../e2e/helpers.js";
 import { readStoreRecord, seedStore } from "./store/seed-store.js";
 
@@ -105,7 +106,12 @@ export async function setProjectQueue(repo: ErrandRepository, ...ids: string[]):
   if (listed.state === "listed" && listed.version !== undefined) expectedVersion = listed.version;
   else if (listed.code === "record-malformed" && listed.foundVersion !== undefined) expectedVersion = listed.foundVersion;
   else throw new Error(`The queue listing refused: ${listed.reason ?? JSON.stringify(listed)}`);
-  const members = await Promise.all(ids.map(async id => ({ inbox: "project", id, expectedVersion: (await listCapture(repo, "project", id)).version })));
+  // read from the store: one more command here takes these cases to the nine timed starts that let ARC print a notice of
+  // slow starts, which the pseudo-terminal of `repo.arc` puts in front of the JSON
+  const inbox = parseEntryList((await repo.read(projectInbox)).content, "project-inbox/inbox");
+  if (!inbox.success) throw new Error(inbox.error);
+  const versions = new Map(inbox.data.entries.map(entry => [entry.id, entry.version]));
+  const members = ids.map(id => ({ inbox: "project", id, expectedVersion: versions.get(id) }));
   await writeFile(path, JSON.stringify({ schemaVersion: 1, members, expectedVersion }));
   expect(resultJson(await runArc(["errand", "queue", "set", path], repo.root))).toMatchObject({ state: "set" });
 }
