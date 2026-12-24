@@ -424,11 +424,8 @@ review.
           exactly. A project with no list gets no warning, nor does `arc save` give one. The list goes on one line.
 
     - `[ ]` **4.2.c The template for a project inbox entry**
-        - The template that `arc route --template` prints has the opening sentence, and the fields its author fills in:
-          `Waits on`, `Kind` and `Area`. `entryTemplate` takes them from the list's grammar.
-        - Build `test-first` (one behavior at a time):
-            - the template, filled in and added, reads back with its sentence, kind, area and wait
-            - the other lists' templates offer only fields those lists keep
+        - `entryTemplate` in `route-template.ts`. The personal lists keep the three fields, and their templates do not offer
+          them.
 
 ### `[ ]` **4.3 The project inbox view — D2.5**
 
