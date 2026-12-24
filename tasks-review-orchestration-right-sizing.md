@@ -1130,7 +1130,7 @@ under 39,000 bytes.
   the first read by the rule for later ones. The first read now follows the project's order or the explicit choice. The
   ask that approves fixes before publication no longer offers a push.
 
-### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.12, D2.13**
+### `[x]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.12, D2.13**
 
 - _Goal:_ Each review method says what the design says and leaves to the CLI what it carries, so the text that
   remains is judgment.
@@ -1151,7 +1151,7 @@ under 39,000 bytes.
           walk again. No scenario had shown the marks written again after a clean bounded criteria read: the singleton
           grid now does, through to the merge ask.
 
-    - `[ ]` **7.3.d The lifecycle methods**
+    - `[x]` **7.3.d The lifecycle methods**
         - `archive-design-unit` states when completion notes are owed, `reopen-design-unit` resumes at the reads and
           asks for publication again, and `deactivate-design-unit` defers the unstarted tasks before the ordinary route.
 
