@@ -1,0 +1,254 @@
+findings:
+  - id: F1
+    title: A break-out leaves previously issued commands usable while the person's answer is outstanding
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.3–D2.7, D3.9, SC4 and SC10"
+    evidence: >-
+      D2.3 expressly leaves a grant in force during a break-out. D2.4 checks its generation, suspension and coordinates before acting. D2.5 numbers stops but defines no outstanding-stop constraint on admission, and D2.6 checks an answer against the choices its stop offered. D3.9 requires the entire Errand to wait. D2.4 also refers to a boundary entry admitting an act, which D2.5's entry inventory never defines for a continue.
+    rationale: >-
+      Issue a publication continuation, then discover an external consequence and record a break-out before dispatch. Neither the generation nor any coordinate need have changed. The specified checks still admit publication. After compaction the same problem arises on a fresh boundary read. Define how unresolved stops block continuations and acting commands, how an answer binds to the still-current stop, and how the admission and answer survive replay. The log must also make SC4's continues observable.
+    fails: >-
+      Design-audit efficacy, mechanism validity and failure modes. Spec-review binding completeness. The CLI cannot enforce the promised stop from the specified state and comparisons.
+
+  - id: F2
+    title: The confirmation digest does not bind the exact claim or the complete set of approved entry identities
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.2, D2.3, D2.8, D3.4 and SC7"
+    evidence: >-
+      D2.8 enumerates text, coordinates, plan and current generation as the digest inputs. D2.2 separates subject and source from coordinates. D2.3's list omits the UID, claim ID and queue entry identities. D3.4 requires titles and concerns in the text. In packages/arc-framework/src/lib/errand/terminal-authority.ts:88–125,208–211, the cited precedent compares an echo containing the slug and claim ID. The specification's alternative at lines 980–981 also says the text names repository, base and review sources, absent from D2.8's required text.
+    rationale: >-
+      A replacement claim can have the same concern, owner, policy, plan and initial counter as the previous claim. Two queue entries can have identical visible descriptions. An echo for one can satisfy the enumerated inputs for another. Bind the exact subject or qualified entry set and versions, giver, effective acts and terms to the exchange, and settle which coordinates the person actually sees. Test subject replacement and substitution of identically titled entries between the two calls.
+    fails: >-
+      Design-audit efficacy and spec-review coherence. The drift guard does not establish that the word being recorded was given for this particular work.
+
+  - id: F3
+    title: Moving a queue grant onto a claim can establish a different approved concern
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.2–D2.3 and D3.4–D3.5"
+    evidence: >-
+      D3.5 checks the entry version, protection and ceiling before transferring the grant. D2.3 subsequently binds the digest of the Errand's intent and description. packages/arc-framework/src/handlers/errand.ts:469–476,587,617–621 accepts both an inbox selector and an independent intent. lib/inbox/errand-adoption.ts:25–53 selects the existing entry without constraining that intent. lib/errand/open.ts:225–241 sets the new claim's intent from the supplied text or slug.
+    rationale: >-
+      A session can open the unchanged approved entry with an expanded intent. Recording the expanded claim as the initial coordinate makes every later comparison succeed. The same ambiguity applies to publication and review coordinates that changed while the entry waited. Specify which facts are frozen at queue approval, how the move preserves them through description rewriting, which facts can first be established at open, and which differences require a fresh answer.
+    fails: >-
+      Design-audit efficacy, authority binding and goal coverage. The transfer does not ensure that the person approved the work the claim now describes.
+
+  - id: F4
+    title: Several individually approved entries do not determine the authority of their combined Errand
+    severity: major
+    locus: "spec-autonomy-levels.md D2.2, D2.6, D3.5 line 673 and D3.11"
+    evidence: >-
+      D3.5 requires a matching grant for every entry. D2.6 permits grants to be narrowed by omitting acts. D3.11 permits an optional merge approval. D2.2 provides one set of acts, one confirmation and one spend envelope on the resulting grant. packages/arc-framework/src/lib/inbox/errand-adoption.ts:25–29 currently accepts one qualified entry. draft-autonomy-levels.md:357–358 identifies several-entry adoption as an upcoming direction.
+    rationale: >-
+      Two matching grants can disagree about merge permission, review spend or publication. Even identical permissions were given for separately described concerns. An implementation taking the union, one taking the intersection and one requiring approval of the combined concern would all satisfy the stated necessary condition. Settle the combined authorization and its provenance, or explicitly leave combined starts without a grant until that contract exists.
+    fails: >-
+      Design-audit forward compatibility and spec-review binding completeness. A known future input has materially different possible authorization outcomes.
+
+  - id: F5
+    title: The specified entry version cannot enforce permanent withdrawal on any edit
+    severity: major
+    locus: "spec-autonomy-levels.md D3.4–D3.5 and SC11"
+    evidence: >-
+      packages/arc-framework/src/lib/store/kinds/entry-fields.ts:244–249 computes entryVersion from the current section and bytes. entry-list.ts:109 uses that digest. A read-only probe of the source function returned v1:cb793c9086d89cd4 for an entry, v1:1eca1ddaf8e9b1ef after editing it, and v1:cb793c9086d89cd4 after restoring its original text. D3.4 says any edit ends the grant.
+    rationale: >-
+      An edit followed by restoration between observations passes D3.5's version check. Decide whether equality with the approved content is sufficient or whether an intervening edit irrevocably withdraws approval. The latter requires evidence of intervening changes. Include the edit-and-restore case in SC11's verification.
+    fails: >-
+      Source-grounding behavior-grade and spec-review coherence. The named primitive supplies a different guarantee from the one the criterion tests.
+
+  - id: F6
+    title: Automatic queue advancement relies on an offer that can skip the head and become stale before open
+    severity: major
+    locus: "spec-autonomy-levels.md D3.5 lines 676–679"
+    evidence: >-
+      packages/arc-framework/src/lib/inbox/offer.ts:29–50 selects the first eligible member, skipping earlier conflicted, missing or otherwise unavailable members. lib/inbox/errand-adoption.ts:38–51 checks membership anywhere in the queue. lib/store/ref/write-current.ts:23–57 permits stale entry merges. A read-only probe of chooseEntries in lib/store/concurrency/entry-merge.ts:31–46 preserved a concurrently re-ranked member against a stale removal with zero conflicts. draft-autonomy-levels.md:344–346 explicitly requires the open to reread the queue and open only its head before changing anything.
+    rationale: >-
+      A saved close continuation can open an approved entry that has moved behind another entry. Even a current nextOffer can name a later member. Decide whether the head means the literal first member or first eligible member, and require the automatic open to establish that condition against its admitted queue state. Preserve the separate explicitly directed start path in run-errand.md:579–589.
+    fails: >-
+      Source-grounding behavior-grade and propagation, and spec-review binding completeness. The existing offer and adoption semantics do not implement the proposed ordering guarantee.
+
+  - id: F7
+    title: A failed open can consume a grant before the Errand has a usable checkout
+    severity: major
+    locus: "spec-autonomy-levels.md D3.5, D3.12 and Refusals and recovery"
+    evidence: >-
+      packages/arc-framework/src/lib/errand/open.ts:251–275 claims the identity before allocation. Its rollbackIdentity at lines 503–532 retires an applied claim on identity-only evidence and retains it when durable residue may exist. lib/errand/open-runtime.ts:157–166 and handlers/errand.ts:609–614 prepare rollback companion writes to return the capture. D3.5 consumes the entry grant in the claim batch. D3.12 supplies no failed-open disposition.
+    rationale: >-
+      A refusal can leave either a retired claim and returned capture or a live claim awaiting recovery. The design does not say whether the first case restores or consumes the approval, what closes its log, or when a retry may reuse the second claim's grant. Define the paired transitions and their observable retry outcomes, including a rollback that loses a generation race.
+    fails: >-
+      Design-audit failure modes and system coherence. Spec-review and DEV-RULES.PROJECT recovery-complete refusals require a safe, specified continuation.
+
+  - id: F8
+    title: An upgrade or change of machine can release commits the confirmation said would remain held
+    severity: critical
+    locus: "spec-autonomy-levels.md D1.4–D1.5, D2.2–D2.3, D2.8 and D3.6"
+    evidence: >-
+      D3.6 tells a person with absent settings that every commit will stop during the interim. It switches to automatic release for absent settings when the always-on command lands. Commits and pushes are excluded from D2.2's acts and their confirmed restrictions are absent from D2.3's exhaustive coordinates. packages/arc-framework/src/lib/config/resolved-settings.ts:54–75,135–160 resolves these as per-developer Git settings. The planned interlock-release-refinement draft removes the opt-in at lines 52–75.
+    rationale: >-
+      Grant a paused Errand on the interim build with absent settings, then resume it on the new build. The same stored grant now releases its commits without a new word. Moving from a machine with chosen manual settings to an unconfigured one has the same consequence under the final rule. Decide whether confirmed holds bound the grant for its life or require a new confirmation before widening. Test transitions between configurations and builds, beyond isolated settings combinations.
+    fails: >-
+      Design-audit efficacy and forward compatibility. This violates the stated guarantee that nothing the person was not shown is handed over.
+
+  - id: F9
+    title: The acting-command contract disagrees with the planned commit command about stale grants
+    severity: major
+    locus: "spec-autonomy-levels.md Prerequisites, D2.4 and D3.6"
+    evidence: >-
+      D2.4 says the commit boundary writes the act entry and a commit needs no second read. draft-autonomy-levels.md:639–648 requires refusal when a grant is missing, stale or suspended. draft-interlock-release-refinement.md:52–65 gives the always-on command that refusal, generation recording and the person's answer in the commit call. The existing checkInterlock in packages/arc-framework/src/lib/release/interlock-validation.ts:108–127 checks configured triggers.
+    rationale: >-
+      A boundary can record a commit that a hook later refuses, or issue a continuation followed by an end before the commit call. The two planned contracts give different answers about the latter call and who records the actual outcome. Define the interim and final admission points, the transfer of the person's answer, and how attempted and landed commits are distinguished in reports.
+    fails: >-
+      Design-audit system coherence and spec-review prerequisite completeness. The two units cannot independently implement the same commit contract from their current descriptions.
+
+  - id: F10
+    title: The three boundaries do not specify how independent review and publication permissions reach review dispatch
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.4, D2.6–D2.7 and D3.2–D3.7"
+    evidence: >-
+      D2.6 allows an individual act to be removed and offers only commit, publish and merge boundaries. D3.7 launches review wherever today's flow does and publishes a clean run under the grant. The expected review-orchestration-right-sizing contract D2.1–D2.2 places a local pass before publication and a hosted pass after it. Its D2.12 makes each review result supply the next command. D2.4 permits generation-free operation on session approval.
+    rationale: >-
+      With publication retained and review removed, the first local review needs an answer before the publication boundary. With review retained and publication removed, a hosted review cannot start until a separately approved publication. The text does not determine which result obtains those answers, passes the generation through subsequent review commands, or distinguishes an approved individual act from resumption of standing authority. Define those transitions, including findings and independently withheld pushes.
+    fails: >-
+      Design-audit efficacy and spec-review interface completeness. The goal that the CLI computes every permission leaves a material dispatch decision to the session.
+
+  - id: F11
+    title: Choosing one side of a log conflict can erase a decision still owed to the person
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.1, D2.3, D2.5–D2.6, D3.10–D3.11 and SC9"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/sync-records.ts:40–55,95–126 chooses each record independently. A sole change wins automatically, while differing changes to a single-writer record retain a whole-record conflict. D2.3 resumes after naming the side that stands. The records are unprojected. lib/store/projection/save-lookup.ts:13–33 requires an indexed projected subject, and lib/store/ref/conflict-command.ts:12–28 provides inspection or discard of a retained alternative.
+    rationale: >-
+      One clone logs a provisional decision while the other narrows the grant and logs the change. Sync can adopt the narrower grant without conflict and conflict only on the log. Selecting either whole log loses an event that actually occurred. A discarded stop can also change merge-ahead eligibility. Define a resolution route for the unprojected records that preserves outstanding obligations and actual effects across both histories, and establishes a coherent generation before resume.
+    fails: >-
+      Design-audit efficacy and source-grounding propagation. The accepted two-clone limit ends at sync, while the proposed resolution can leave authority or required answers wrong after sync.
+
+  - id: F12
+    title: An older CLI can cross a stop without invalidating a queue's advance merge approval
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.2–D2.3, D3.11–D3.12 and Rollout and compatibility"
+    evidence: >-
+      Lines 1042–1043 permit an older CLI to drive a granted Errand with today's stops and no log. D3.11 requires that no stop has occurred since the merge was given. D2.2 leaves the grant standing across commits and approved fixes. packages/arc-framework/src/lib/errand/open.ts:168–221 resumes the same identity, and lib/errand/store-runtime.ts:68–78 clears companion writes on resume. run-errand.md:160–174,530–546 provides ordinary approval, pause and later resume paths.
+    rationale: >-
+      Carry a granted claim to an older machine, answer its change or findings ask without repeating the merge approval, then return the claim to a grant-aware CLI. The advance word must have ended, yet its log contains no such stop. A clean exact-head review cannot establish that negative historical condition. Specify an observable compatibility boundary or require fresh approval after an interval whose stops cannot be established.
+    fails: >-
+      Design-audit efficacy, failure modes and forward compatibility. The mixed-version rollout defeats a condition on an irreversible act even with sequential use and successful sync.
+
+  - id: F13
+    title: Ending or replacing a grant can strand unresolved provisional decisions
+    severity: major
+    locus: "spec-autonomy-levels.md D2.3, D2.7, D3.8, D3.10, D3.12 and SC13"
+    evidence: >-
+      D3.8 requires the next ask to lead with every provisional decision. D3.12 returns an open Errand to today's stops on set task. D2.7's no-grant route writes nothing, and D2.3 says nothing carries into a replacement raise. D3.10 specifies the exceptional per-decision answers for a granted merge only. The ordinary integration ask in .arc/system/workflows/arc/supplemental/run-errand.md:446–461 contains no such answers.
+    rationale: >-
+      Tighten the grant after committing a provisional decision and before the next ask. The person still owes a decision about work already done. The ordinary route can reach merge without ever collecting it. State which obligations persist independently of the current grant, how they appear after suspension or replacement, and how a terminal transition accounts for them.
+    fails: >-
+      Design-audit failure modes and spec-review coherence. SC13 applies to every logged provisional decision, while the mechanism covers only part of its lifetime.
+
+  - id: F14
+    title: The no-grant compatibility promise conflicts with new mandatory stops
+    severity: critical
+    locus: "spec-autonomy-levels.md D1.3, D2.7, D3.3, D3.7, D3.9, Rollout and SC6"
+    evidence: >-
+      D1.3 makes overlap a break-out at every level and D3.9 applies it at launch. .arc/system/workflows/arc/supplemental/run-errand.md:69–82 makes launch overlap advisory, before opening the claim. D3.3 requires a plan ask before building and offers a plan-alone answer. The current workflow at lines 160–174 has the change gate after building. The planned right-sizing contract D2.1 says that gate releases clean publication, while D2.7 returns today's stop at every no-grant boundary.
+    rationale: >-
+      A person who never grants can receive a new launch stop or a plan ask followed by the existing change gate. A literal stop at the publication boundary would add another ask after clean publication was already released. Specify the no-grant and partial paths separately for these cases, including which existing approval produces a continue, and when a launch check can write a stop before a claim exists.
+    fails: >-
+      Design-audit goal coverage and spec-review coherence. Keeping today's stops for everyone who gives no grant is an explicit goal and success criterion.
+
+  - id: F15
+    title: The report and provisional-decision rules assume a commit exists at a stop that precedes it
+    severity: major
+    locus: "spec-autonomy-levels.md D1.3, D2.7, D3.6, D3.8, SC13 and SC18"
+    evidence: >-
+      D3.6 requires the first and subsequent withheld commits to stop before committing. D2.7 requires first and last commits and a command showing the span. D3.8 and SC13 require a provisional decision's own commit at the next ask. run-errand.md:162–174 requires the uncommitted diff at this gate. D2.7 also substitutes a commit list when the span contains a base merge, while SC18 requires a command at every stop.
+    rationale: >-
+      A provisional choice in the first increment under manual commit settings reaches its first ask with no commit for that choice. A diff between existing commits omits precisely the pending work requiring approval. Specify the representation and answer ordering for pending edits, empty ranges and mixed committed and uncommitted spans, and reconcile the base-merge exception with SC18.
+    fails: >-
+      Spec-review coherence and binding completeness. The acceptance criteria cannot be satisfied together on an expressly supported execution path.
+
+  - id: F16
+    title: The publication retry guarantee assumes a stronger prerequisite than the planned publication verb supplies
+    severity: major
+    locus: "spec-autonomy-levels.md Prerequisites, D2.3–D2.4 and D3.7"
+    evidence: >-
+      D2.4 relies on the change-request command itself to prove an effect already landed or refuse concurrent and repeated calls. D2.3 exempts a change request the grant opened itself from drift. The planned right-sizing specification D2.12:1624–1625 commits to one opening verb taking title and body files. The pinned run-errand.md:261–298 resolves existing requests, rechecks before creation, invokes gh pr create and then binds the opened target.
+    rationale: >-
+      A host can accept creation before the initiating command records the returned request as a coordinate. A subsequent read must distinguish recovery of that admitted publication from an independently opened request that changes the grant's coordinates. The supplied prerequisite does not establish that distinction or the concurrent-call guarantee. Make the required effect evidence and lost-result recovery part of the expected contract or determine the refusal behavior here.
+    fails: >-
+      Design-audit load-bearing assumptions and spec-review prerequisite grounding. A future verb's existence alone does not establish the retry semantics delegated to it.
+
+  - id: F17
+    title: The four accepted limits cannot be counted reliably from their proposed signs
+    severity: major
+    locus: "spec-autonomy-levels.md D2.4–D2.5, D2.11 and SC19"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:318–354,368–434 replays a pending admission without a terminal receipt. A read-only probe of replayReadyLocalAdmission with stable mocked dependencies returned ready / launch-review twice for the same operation and version. It contains no test that the previous session ended. scripts/integration/errand-merge-composition.ts:265–269 returns a merged boolean and null providerMergeId. D2.4 records admission, and D2.11 acknowledges the evaluator's actual execution is unwitnessed.
+    rationale: >-
+      Two admissions do not establish two evaluator runs or a lost session. An ordinary conflict does not establish a stale act, and two grants naming an entry can come from separate approvals after an abandonment. The last sign needs an effect time that an admission does not supply. Define which observable events are counted as proxies, their false positives and missing cases, or supply the missing evidence. Test each sign against an ordinary run producing the same records.
+    fails: >-
+      Source-grounding behavior-grade and spec-review falsifiability. The recorded limits can be consciously accepted, but the specified observations do not distinguish each occurrence as SC19 requires.
+
+  - id: F18
+    title: Projection refresh reads archived grant and log contents beyond the three cost paths identified
+    severity: major
+    locus: "spec-autonomy-levels.md Prerequisites, D2.10, Performance and SC17"
+    evidence: >-
+      packages/arc-framework/src/lib/store/projection/refresh.ts:71–83 requests unrestricted changes. ref/changes.ts:45–62 and changes-lifecycle.ts:22–26 lead to changes-ends.ts:28–36,83–105, where scanEndRefs requests a changed archive window without paths before readEndSnapshots. changes-graph.ts:52–67 reads every object in the revision and parent trees. A read-only probe of those functions with synthetic trees and one new close requested 4, 6 and 18 grant/log objects with 1, 2 and 8 previous folders. Rebuild also calls projection/refresh-rebuild.ts:21, inventory.ts:21–30 and ref/view-state.ts:23–26,66–69 through an unrestricted family listing.
+    rationale: >-
+      The metadata-only behavior of readEndSnapshots does not bound the preceding read or the rebuild. Narrowing the two sync paths leaves work proportional to accumulated archived records on a projection refresh. Exercise a single close into a growing quarter and a rebuild, measuring objects and bytes as well as process counts. A constant number of batch processes can conceal increasing work.
+    fails: >-
+      Source-grounding propagation and incomplete-list checks, and DEV-RULES.PROJECT Cost at scale. The proposed measurement has a materially incomplete account of the paths it must cover.
+
+  - id: F19
+    title: The recovery page does not supply the grant and open-span history required in the recovery load set
+    severity: major
+    locus: "spec-autonomy-levels.md D2.1, D2.9, SC16 and draft-autonomy-levels.md:896–909,1064–1068"
+    evidence: >-
+      The draft includes the grant and open-span log entries in both recovery and session-start load sets as durable anchors. D2.9 requires a rendered summary and riding decisions. packages/arc-framework/src/commands/agenda/transient.ts:13–30 constructs agenda steps, while lib/recover/page.ts:55–80 renders a verdict already produced. lib/recover/audit.ts:472–486 compares the seed and fresh manifests. lib/load-set/types.ts:49–64 represents entries by path and read mode. D2.1 expressly excludes projected grant and log files.
+    rationale: >-
+      An implementation can satisfy the rendered-line criterion while omitting the open-span events from the recovery evidence and audit altogether. Define the durable record inputs, their visibility at session start, how they participate in recovery drift checks, and the outcome when either cannot be read. Otherwise the approval and recovery claims depend on a presentation step that occurs after the audit.
+    fails: >-
+      Spec-review binding completeness and design-audit system coherence. A settled part-one recovery requirement was lost in formalization.
+
+  - id: F20
+    title: The model gives conflicting answers about which stops and review spend a level can release
+    severity: major
+    locus: "spec-autonomy-levels.md D1.1–D1.4, D2.2 and D2.8"
+    evidence: >-
+      D1.2 says only progress stops are released, then assigns design approval to hands-off. D1.1 hands design calls and task generation to design-delegated. D1.4 excludes implementation from the confirmed tier, while D1.1 gives it prepublication reads and D2.2 classes review spend as a named irreversible act. draft-autonomy-levels.md:792–799,868–883 explicitly separates those two reads from the named acts and requires their terms to be shown without a confirmation.
+    rationale: >-
+      A literal implementation can either stop for every design decision despite the upper rows or release design work despite the exclusive progress rule. It can also require confirmation for implementation's reads or release them without showing their terms. State the exceptions and their rationale in the model itself. Later units are explicitly bound by these decisions even though their runtime behavior is outside this build.
+    fails: >-
+      Spec-review coherence, reader independence and Novel overlay. The model the specification promises to settle still has inconsistent authorization rules.
+
+  - id: F21
+    title: The shipped-rule amendment leaves a contradictory instruction for provisional requirements decisions
+    severity: major
+    locus: "spec-autonomy-levels.md D1.3, D3.8 and D4.2"
+    evidence: >-
+      .arc/system/rules/DEV-RULES.ARC.md:449–452 requires a stop whenever requirements are uncertain and says the agent's own work cannot settle them. D1.3 defines an undecided point that the plan and design leave open and whose answer a user would see. D3.8 directs the agent to commit some such answers provisionally. D4.2 enumerates the invariant, commit discipline, task interlock, finding guard and merge authority changes, without addressing Verify before assuming.
+    rationale: >-
+      The same unresolved user-visible requirement triggers a mandatory question under the always-loaded rule and a provisional implementation under the new rule. Define which cases qualify for the exception and propagate it to the governing instruction, preserving the mandatory question outside its bounds.
+    fails: >-
+      Source-grounding propagation and design-audit system coherence. A governed site still directs the opposite behavior.
+
+  - id: F22
+    title: The decision-record inventory loses the draft's coverage of grant and Errand decisions
+    severity: minor
+    locus: "spec-autonomy-levels.md D4.4 and draft-autonomy-levels.md:592–599"
+    evidence: >-
+      The draft places every model decision in the new ADR unless another record is named. D4.4 limits that ADR to D1.1 through D2.4 and assigns D3.11 to a separately planned record. It leaves the remaining grant and Errand decisions without a coverage or none disposition. .arc/system/methods/assess-draft-readiness.md:48–68 requires an eligible named record or a reason for none. The planned interlock-release-refinement draft also supersedes ADR-018 when its command lands, while D4.4 states unconditionally that ADR-018 stands.
+    rationale: >-
+      Carry the dispositions into the design substrate for the remaining decisions, distinguishing tactical details from the durable model. State the delivery-order condition for ADR-018 and the eligibility of the merge record when D3.11 is built. This avoids assigning implementation tasks against a record that has not yet landed or has already been superseded.
+    fails: >-
+      Spec-review advisory ADR dispositions and coherence. The required disposition inventory is incomplete.
+
+withstood:
+  - >-
+    The separation of explicit merge approval from the autonomy level, and of an accepted review stop from a settled code review, is supported by the planned review and merge contracts. At the pinned commit resolveReviewPolicy can return a no-op for an exempt request, and readErrandRoutedObligation can report an otherwise owed review settled when sources are empty. Reading credited coverage for the exact head addresses a real distinction.
+  - >-
+    The interim wrapper restriction has a source basis. Focused probes of resolveReleaseRouting and checkInterlock confirmed that manual withholds task commits and workflow pushes, that on-task-approval releases task commits, and that workflow pushes require on-workflow under the opt-in. The issue is how those terms change for an existing grant.
+  - >-
+    The overlap prerequisites identify real deficiencies in the pinned owner filter, quoted-path handling and missing-identity behavior. Requiring positive completeness for an advance merge is justified independently of the ordinary advisory overlap check.
+  - >-
+    A grant separate from the Errand's primary record, attached to the UID and exact claim, has a credible lifecycle rationale. The source preserves a UID through promotion, and replacement claims receive distinct identities. The inspection found no proportionate simplification that removes durable authority or recovery evidence while retaining those requirements.
+
+verdict: "Andrew, the specification is not ready for approval as the basis for task generation and validation. Source-grounding scope artifact, runner independent, session files loaded none. Source reviewed at b8dca29c5bf14bc673142dc34ffe0ad80741e557."
