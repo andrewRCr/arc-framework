@@ -4340,3 +4340,26 @@
   checkout lays as a file included. Have it load only folder metadata and what it lays or compares, with the same test.
 - _Related:_ `autonomy-levels` part 1 archives two more records for each Errand and relies on all three.
 - _Captured during:_ `autonomy-levels` specification review.
+
+### `[ ]` **Say when `arc sync` files a conflict on a design unit's record**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `417e51a5`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+
+- _Observation:_ when a sync merges two clashing versions of a design unit's meta, it files a conflict record and
+  says nothing. `arc sync --json` exits 0 with `pull` and `push` both `success`, a null `recommendedSummaryLine` and
+  an empty standard error. The next command that lists design units, such as `arc start`, then refuses in every clone,
+  so the clash surfaces later, in other work. Reproduced with two clones: one archived a design unit, the other handed
+  it off without pulling and synced.
+
+- _Precedent:_ a unit that was abandoned already gets a notice from the same sync, naming each conflict and the
+  command that shows it. `observeSyncEndedConflicts` (`src/lib/store/ref/sync-ended-conflicts.ts`) returns nothing when
+  the item still has a primary record, which an archived or active unit does.
+
+- _Approach:_ raise a notice for each conflict a sync files, naming the record and the command that settles it, in the
+  sync result as well as on standard error.
+
+- _Captured during:_ the change that makes a handoff pull before it writes.
