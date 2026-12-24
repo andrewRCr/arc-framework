@@ -34,6 +34,7 @@ async function options(store: NonNullable<RunStaleWorktreeSweepOptions["store"]>
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(`worktree /primary\nHEAD ${base}\nbranch refs/heads/main`) };
     if (args[0] === "rev-list") { expect(args.slice(0, 4)).toEqual(["rev-list", "--min-parents=2", head, `^${base}`]); return { stdout: "" }; }
     if (args[0] === "cherry") { expect(args).toEqual(["cherry", base, head]); return { stdout: merged ? "" : `+ ${head}\n` }; }
+    if (args[0] === "ls-files") return { stdout: "" };
     if (args[0] === "status") return { stdout: "" };
     throw new Error(`Unexpected Git ${args.join(" ")}`);
   };

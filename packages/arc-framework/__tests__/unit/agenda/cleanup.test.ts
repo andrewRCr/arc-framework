@@ -188,6 +188,11 @@ describe("agenda stale worktree cleanup", () => {
     expect(choices?.every(choice => choice.kind === "actions" && choice.then.kind === "recompile")).toBe(true);
   });
 
+  it("says that another checkout inside a merged one keeps it", async () => {
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/outer",
+      worktreePath: "/repo/outer", decision: { action: "blocked", reason: "nested-checkout" } }] })));
+    expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("another checkout inside it; surfaced, not removed") });
+  });
   it("keeps a blocked report's published teardown as text", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/blocked",
       worktreePath: "/repo/blocked", decision: { action: "blocked", reason: "locked" }, teardown: { text: "arc teardown blocked", argv: ["arc", "teardown", "blocked"] } }] })));

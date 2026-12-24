@@ -167,9 +167,11 @@ function createCapturedGitRun(maxBuffer: number, environment: NodeJS.ProcessEnv 
       ? parentEnvironment
       : { ...(parentEnvironment ?? process.env), [PUSH_GATE_ID_VARIABLE]: options.pushGateId };
     const env = applyInteractionEnvironment(gateEnvironment, options?.interaction);
-    const effectiveArgs = options?.objectAccess === "local-only"
-      ? ["--no-lazy-fetch", ...args]
-      : args;
+    const effectiveArgs = [
+      ...(options?.objectAccess === "local-only" ? ["--no-lazy-fetch"] : []),
+      ...(options?.untrackedFiles === "shown" ? ["-c", "status.showUntrackedFiles=normal"] : []),
+      ...args,
+    ];
     const executable = command === "git" ? gitExecutable(env) : command;
     try {
       const result = await runCancelableGitProcess((cancelSignal) => {

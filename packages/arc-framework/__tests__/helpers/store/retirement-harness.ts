@@ -49,6 +49,7 @@ export async function createRetirementHarness(options: { harness?: ReturnType<ty
       if (args[0] === "rev-parse") { const ref = (args.at(-1) ?? "").replace(/\^\{commit\}$/u, ""); const oid = refs.get(ref.startsWith("origin/") ? `refs/remotes/${ref}` : ref); return oid === undefined ? absent() : { stdout: oid }; }
       if (args[0] === "worktree" && args[1] === "list") return { stdout: roster(args.includes("-z")) };
       if (args[0] === "worktree" && args[1] === "remove" && args[2] === "/linked") { mutations.push(args); linkedPresent = false; return { stdout: "" }; }
+      if (args[0] === "ls-files") return { stdout: "" };
       if (args[0] === "status") return { stdout: options.dirty ? "?? personal.txt\n" : "" };
       if (args[0] === "ls-remote") { const name = (args.at(-1) ?? "").replace("refs/heads/", ""); const oid = refs.get(`remote/${name}`); return { stdout: oid === undefined ? "" : `${oid}\trefs/heads/${name}\n` }; }
       if (args[0] === "cherry") return { stdout: options.unlanded ? `+ ${work}\n` : "" };

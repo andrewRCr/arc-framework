@@ -252,6 +252,14 @@ describe("local-only object access", () => {
     })).resolves.toEqual({ stdout: "local-only", stderr: "" });
   });
 
+  it("puts the untracked-files setting between the object guard and the caller's own arguments", async () => {
+    execaMock.mockResolvedValue({ stdout: "", stderr: "" });
+    await createExecaGitExec()("git", ["worktree", "remove", "/checkout"], { objectAccess: "local-only", untrackedFiles: "shown" });
+    await createExecaGitExec()("git", ["worktree", "remove", "/checkout"]);
+    expect(execaMock.mock.calls.map(([, args]) => args)).toEqual([
+      ["--no-lazy-fetch", "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "/checkout"], ["worktree", "remove", "/checkout"]]);
+  });
+
   it("pairs the Git global option and environment guard for stdin-fed output", async () => {
     execaMock.mockImplementation(async (_command, args, options) => {
       if (

@@ -22,13 +22,16 @@ const marker = { kind: "present", marker: {
 beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "arc-cleanup-")); checkout = join(root, "done"); await mkdir(checkout); });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
-async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; husk?: boolean; missing?: boolean; projectionRefuses?: boolean } = {}) {
+async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; husk?: boolean; missing?: boolean; nested?: boolean; projectionRefuses?: boolean } = {}) {
   if (options.missing) await rm(checkout, { recursive: true });
+  const nested = join(checkout, "inside");
+  if (options.nested) await mkdir(nested);
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(
-      `worktree ${root}\nHEAD ${head}\nbranch refs/heads/main\n\nworktree ${checkout}\nHEAD ${head}\n${options.husk ? "detached" : "branch refs/heads/feat/done"}\n${options.locked ? "locked owner\n" : ""}`), stderr: "" };
+      `worktree ${root}\nHEAD ${head}\nbranch refs/heads/main\n\nworktree ${checkout}\nHEAD ${head}\n${options.husk ? "detached" : "branch refs/heads/feat/done"}\n${options.locked ? "locked owner\n" : ""}${options.nested ? `\nworktree ${nested}\nHEAD ${head}\ndetached\n` : ""}`), stderr: "" };
     if (args[0] === "ls-tree") return { stdout: ".arc/completed/2026-q4/1_done/meta-done.md\n", stderr: "" };
     if (args[0] === "cherry" || args[0] === "rev-list") return { stdout: "", stderr: "" };
+    if (args[0] === "ls-files") return { stdout: "", stderr: "" };
     if (args[0] === "status") {
       if (options.status === "failed") throw new Error("status unavailable");
       return { stdout: options.status === "dirty" ? " M changed\n" : "", stderr: "" };
@@ -61,6 +64,11 @@ describe("cleanup removal observations", () => {
   });
   it.each([false, true])("keeps dirty checkouts blocked (husk=%s)", async (husk) => {
     expect((await sweep({ husk, status: "dirty" })).worktrees[0]?.decision).toEqual({ action: "blocked", reason: "uncommitted" });
+  });
+  it.each([false, true])("keeps a clean checkout that holds another one, and says so (husk=%s)", async (husk) => {
+    const result = await sweep({ husk, nested: true });
+    expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)?.decision).toEqual({ action: "blocked", reason: "nested-checkout" });
+    expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
   });
   it("maps a disappeared branched folder to external", async () => {
     expect((await sweep({ missing: true })).worktrees[0]?.decision).toEqual({ action: "external" });

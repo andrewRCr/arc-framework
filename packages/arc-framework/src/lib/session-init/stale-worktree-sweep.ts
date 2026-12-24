@@ -137,7 +137,7 @@ export type StaleWorktreeReport = (
       stampedBranch: string;
       stamp: DecodedWorktreeHuskStamp;
       completedWorkUnit: string | null;
-      decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" };
+      decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" | "nested-checkout" };
       movedHead?: { stamped: string; current: string };
       unfinishedRelease?: true;
     }) & { actions?: SessionAction[]; teardown?: TeardownCommand };
@@ -534,7 +534,8 @@ function observedHuskDecision(input: { marker: WorktreeMarkerReadResult; head: s
   removalCheck: Awaited<ReturnType<typeof checkWorktreeRemoval>> }): Extract<StaleWorktreeReport, { kind: "husk" }>["decision"] {
   const { marker, removalCheck, head, decoded } = input;
   if (decoded.kind === "manual-only" && decoded.reason === "pre-store-husk") return { action: "blocked", reason: decoded.reason };
-  if (removalCheck.kind === "refused" && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked")) {
+  if (removalCheck.kind === "refused"
+    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked" || removalCheck.reason === "nested-checkout")) {
     return { action: "blocked", reason: removalCheck.reason };
   }
   return decideHuskCleanup({ marker, clean: removalCheck.kind === "removable", head });

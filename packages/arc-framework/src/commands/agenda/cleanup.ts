@@ -298,5 +298,6 @@ function blockedReasonText(reason: string, husk: boolean): string {
   if (reason === "user-surfaces") return "user surfaces not reconciled";
   if (reason === "unmerged") return "could not confirm it merged";
   if (reason === "head-moved") return "HEAD moved";
+  if (reason === "nested-checkout") return "another checkout inside it";
   return reason;
 }

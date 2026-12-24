@@ -49,6 +49,8 @@ export interface GitExecOptions {
   objectAccess?: "local-only";
   /** read commit parents as the commit objects record them, past replacement refs and the legacy grafts file */
   commitParents?: "recorded";
+  /** make Git's own look for changes list untracked files, past a person's status.showUntrackedFiles */
+  untrackedFiles?: "shown";
   /** Invocation-owned stdin, independent of the ambient-stdin interaction policy. */
   input?: string;
   /** Check the final native Windows push argv before launching its process. */

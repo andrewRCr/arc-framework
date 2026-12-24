@@ -38,6 +38,7 @@ async function fixture(options: { dirty?: boolean; absent?: boolean; failedStatu
   };
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "rev-parse") return { stdout: args.includes("--abbrev-ref") ? gitState.branch : gitState.head, stderr: "" };
+    if (args[0] === "ls-files") return { stdout: "", stderr: "" };
     if (args[0] === "status") {
       if (options.failedStatus) throw new Error("status failed");
       return { stdout: options.dirty ? " M changed\n" : "", stderr: "" };

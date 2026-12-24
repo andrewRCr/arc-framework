@@ -5,7 +5,7 @@
  * branch-gone cascade and the stale-worktree sweep):
  *
  * - {@link isWorktreeClean} — whether a worktree's tree has no uncommitted
- *   changes, via `git status --porcelain` scoped to its `cwd`.
+ *   changes, via `git status` scoped to its `cwd`, untracked files included.
  * - {@link decideWorktreeCleanup} — the pure decision mapping marker presence,
  *   removal eligibility, identity-global user-surface safety, merged, and removal-context
  *   signals to one removability state. The returned state describes the
@@ -23,6 +23,7 @@
  * @module
  */
 
+import { STATUS_WITH_UNTRACKED } from "./checkout-work.js";
 import type { GitExec } from "./exec.js";
 import type { RemovalCheck } from "./worktree-removal.js";
 import type { WorktreeMarkerReadResult } from "./worktree-marker.js";
@@ -36,16 +37,16 @@ export interface IsWorktreeCleanOptions {
 
 /**
  * Whether a specific worktree's tree is clean (no uncommitted changes), via
- * `git status --porcelain` scoped to its `cwd`. An exec failure reads as
- * not-clean — the safe default, so uncertainty never yields a removal offer
- * downstream.
+ * `git status` scoped to its `cwd`, listing untracked files whatever the person's
+ * settings. An exec failure reads as not-clean — the safe default, so uncertainty
+ * never yields a removal offer downstream.
  *
  * @param options - Executor and the worktree root to check
  * @returns Whether the worktree's tree is clean
  */
 export async function isWorktreeClean(options: IsWorktreeCleanOptions): Promise<boolean> {
   try {
-    const { stdout } = await options.exec("git", ["status", "--porcelain"], { cwd: options.cwd });
+    const { stdout } = await options.exec("git", [...STATUS_WITH_UNTRACKED], { cwd: options.cwd });
     return stdout.trim() === "";
   } catch {
     return false;
@@ -55,7 +56,7 @@ export async function isWorktreeClean(options: IsWorktreeCleanOptions): Promise<
 /** Removability state of an ARC-managed worktree at a cleanup site. */
 export type WorktreeCleanupDecision =
   | { action: "removable" }
-  | { action: "blocked"; reason: "uncommitted" | "user-surfaces" | "unmerged" | "unobservable" | "locked" }
+  | { action: "blocked"; reason: "uncommitted" | "user-surfaces" | "unmerged" | "unobservable" | "locked" | "nested-checkout" }
   | { action: "missing" }
   | { action: "external" };
 
@@ -107,6 +108,8 @@ export interface HuskCleanupInputs {
  *   is externally managed; cleanup is the operator's tool's concern.
  * - Present but uncommitted changes → `blocked` (`uncommitted`): never
  *   auto-remove; the dirty state is shown.
+ * - Present and holding another registered checkout → `blocked`
+ *   (`nested-checkout`): a removal would delete that checkout too.
  * - Present and clean but unreconcilable ignored identity-global user surfaces
  *   → `blocked` (`user-surfaces`): a removal would drop local-only user content.
  * - Present and clean but unmerged under `shipped` context → `blocked`
