@@ -285,11 +285,7 @@ refusal fails without the observation wherever the store alone would merge the o
           record.
 
     - `[ ]` **3.1.c Repair a damaged queue**
-        - The refusal and the repair stay as they are, and the refusal also lists any conflicts. In a repair every
-          member joins and carries its version.
-        - Build `test-first` (one behavior at a time):
-            - a damaged queue is repaired by following the refusal as printed
-            - a queue that is damaged and in conflict is repaired by naming the conflicts the refusal listed
+        - The listing's refusal carries the conflicts, and its remedy says to name them.
 
 ### `[ ]` **3.2 A full start is held to the entry it was given — D1.1, D1.4, D1.5, D1.10**
 
