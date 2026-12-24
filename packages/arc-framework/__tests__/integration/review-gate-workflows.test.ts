@@ -444,6 +444,11 @@ describe("trusted review-gate workflows", () => {
     expect(packagedRules).toMatch(softWrappedPattern(/finding-driven\s+fix,\s+the\s+complete-set\s+disposition\s+approval\s+is\s+that\s+gate/iu));
     expect(packagedRules).toMatch(softWrappedPattern(/exact-head\s+integration\s+authorization/iu));
 
+    const alignment = sectionBetween(
+      await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"),
+      "### Alignment checks",
+      "### Release notes",
+    );
     const candidate = sectionBetween(
       packaged,
       "## Phase 2: Compose, ship, archive",
@@ -453,12 +458,13 @@ describe("trusted review-gate workflows", () => {
     expect(candidate).toMatch(softWrappedProse("candidate-entry state"));
     expect(candidate).toMatch(softWrappedProse("never merge readiness"));
     expect(candidate).toMatch(softWrappedPattern(/raw\s+local\s+clean\s+report[\s\S]*unattested/iu));
-    expect(candidate).toMatch(softWrappedPattern(/design\s+unit's\s+canonical\s+settled\s+change\s+set[\s\S]*completed\s+task\s+outcomes/u));
-    expect(candidate).toMatch(softWrappedPattern(/spec\s+intent\s+and\s+non-goals[\s\S]*success-criteria\s+disposition/u));
-    expect(candidate).toMatch(softWrappedProse("verification evidence"));
+    expect(candidate).toContain("[verify-alignment]");
+    expect(alignment).toMatch(softWrappedPattern(/design\s+unit's\s+complete\s+change\s+set[\s\S]*completed\s+task\s+outcomes/u));
+    expect(alignment).toMatch(softWrappedPattern(/spec\s+intent\s+and\s+non-goals[\s\S]*success-criteria\s+disposition/u));
+    expect(alignment).toMatch(softWrappedProse("verification evidence"));
     expect(candidate).toMatch(softWrappedPattern(/alignment\s+disagreement|failed\s+quality\s+gate|base\s+conflict|unexpected\s+state/u));
-    expect(candidate).toMatch(softWrappedProse("Recompose its exact target"));
-    expect(candidate).toMatch(softWrappedPattern(/pre-composition\s+direction[\s\S]*not\s+prospective\s+merge\s+authority/u));
+    expect(candidate).toMatch(softWrappedProse("recompose its exact target"));
+    expect(candidate).toMatch(softWrappedPattern(/earlier\s+direction\s+to\s+merge[\s\S]*not\s+prospective\s+merge\s+authority/u));
     expect(candidate).not.toMatch(softWrappedProse("Stop before composition begins"));
     expect(candidate).not.toMatch(softWrappedProse("proceed to commit + sweep + push"));
   });
@@ -467,11 +473,12 @@ describe("trusted review-gate workflows", () => {
     const packaged = await readRepositoryFile(
       "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     );
-    const releaseNotes = sectionBetween(
-      packaged,
-      "### 5) Compose Release Notes Entry",
-      "### 6) Compose Completion Notes",
+    const verification = await readRepositoryFile(
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
     );
+    expect(packaged).toContain("verify-design-unit.md#release-notes");
+    expect(packaged).toContain("verify-design-unit.md#completion-notes");
+    const releaseNotes = sectionBetween(verification, "### Release notes", "### Completion notes");
     expect(releaseNotes).toMatch(softWrappedPattern(/shipped\s+reader\/operator-visible\s+outcomes/u));
     expect(releaseNotes).toMatch(softWrappedPattern(/design-unit\s+names\s+or\s+slugs[\s\S]*task\s+or\s+phase\s+references[\s\S]*branches/u));
     expect(releaseNotes).toMatch(softWrappedPattern(/roadmap\s+pointers[\s\S]*internal\s+review\s+or\s+provider\s+machinery/u));
@@ -482,11 +489,7 @@ describe("trusted review-gate workflows", () => {
     expect(releaseNotes).toMatch(softWrappedPattern(/Infrastructure[\s\S]*externally\s+meaningful[\s\S]*operational\s+change/u));
     expect(releaseNotes).toMatch(softWrappedPattern(/`### Breaking Changes`[\s\S]*affected\s+stability\s+contract[\s\S]*migration/u));
 
-    const completionNotes = sectionBetween(
-      packaged,
-      "### 6) Compose Completion Notes",
-      "### 7) Save completion content and remove the review copy",
-    );
+    const completionNotes = sectionBetween(verification, "### Completion notes", "## Step 5 — Settle the reviews");
     expect(completionNotes).toMatch(softWrappedPattern(/delivered\s+scope[\s\S]*material\s+deviations\s+or\s+supersessions/u));
     expect(completionNotes).toMatch(softWrappedProse("verified evidence"));
     expect(completionNotes).toMatch(softWrappedPattern(/never\s+repeat[\s\S]*(?:task\s+list|git\s+history)/iu));
@@ -517,7 +520,7 @@ describe("trusted review-gate workflows", () => {
     );
     const interlock = finalGate.slice(finalGate.lastIndexOf("`integration-interlock`"));
     const tailDiff = indexOfSoftWrappedProse(interlock, "candidate-tail diff");
-    const readerNotes = indexOfSoftWrappedProse(interlock, "Release Notes entry and Completion Notes", tailDiff);
+    const readerNotes = indexOfSoftWrappedProse(interlock, "Release Notes entry and any Completion Notes", tailDiff);
     expect(tailDiff).toBeGreaterThan(-1);
     expect(readerNotes).toBeGreaterThan(tailDiff);
     expect(interlock).toMatch(softWrappedProse("named rather than diffed"));
@@ -525,7 +528,7 @@ describe("trusted review-gate workflows", () => {
     expect(interlock).toMatch(softWrappedProse("approved responses already performed there and the final dispositions carried by the checkpointed settlement plan"));
     expect(interlock).not.toMatch(softWrappedProse("proposed final dispositions"));
     expect(interlock).not.toMatch(softWrappedProse("applies final dispositions"));
-    expect(finalGate).toMatch(softWrappedProse("Re-enter status once over the checkpointed head, in Step 2's status scope, and surface its `hostReview`"));
+    expect(finalGate).toMatch(softWrappedProse("re-enter status once over the checkpointed head, in Step 2's status scope, to read it"));
     expect(interlock).toMatch(softWrappedProse("the Owner direction obtained for any `hostReview` blocker"));
 
     const reviewCoordination = sectionBetween(
@@ -841,21 +844,13 @@ describe("trusted review-gate workflows", () => {
     expect(resume).toMatch(softWrappedPattern(/`ambiguous`[\s\S]*emitted\s+remedy\s+text/iu));
     expect(resume).toMatch(softWrappedProse("first incomplete candidate-tail step"));
 
-    const creation = sectionBetween(
-      packaged,
-      "Invoke `arc review change-request resolve --head-ref",
-      "### 2) Review iteration",
-    );
-    const resolver = creation.indexOf("arc review change-request resolve --head-ref");
-    const remoteReplay = creation.indexOf("--require-remote");
-    const create = creation.indexOf("gh pr create --base");
-    expect(resolver).toBeGreaterThan(-1);
-    expect(remoteReplay).toBeGreaterThan(resolver);
-    expect(create).toBeGreaterThan(remoteReplay);
-    expect(creation).toMatch(softWrappedProse("`closed-unmerged / reopen-change-request`"));
-    expect(creation).toMatch(softWrappedProse("pre-create exact-head validation"));
-    expect(creation).toContain("load [pull-request-format][pull-request-format]");
-    expect(creation).not.toContain("`Local review` field");
+    const opening = sectionBetween(packaged, "**Push the design-unit branch upstream.**", "### 2) Review iteration");
+    expect(opening).toContain("arc review pre-publication {name} --json");
+    expect(opening).toContain("arc review change-request open --head-ref {branch} --head-sha {head-sha}");
+    expect(opening).toMatch(softWrappedProse("finds, reopens, or creates the pull request"));
+    expect(opening).toMatch(softWrappedProse("Load [pull-request-format][pull-request-format]"));
+    expect(opening).not.toContain("gh pr create");
+    expect(opening).not.toContain("`Local review` field");
 
     const gate = sectionBetween(
       packaged,

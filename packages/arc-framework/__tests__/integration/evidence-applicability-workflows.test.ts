@@ -62,7 +62,7 @@ describe("evidence applicability workflow fire-points", () => {
 
   it("runs the bounded movement check only on the Owner's choice", async () => {
     const method = await readPair("system/methods/assess-evidence-applicability.md");
-    const integrate = await readPair(workflows.integrate);
+    const memberReviews = await readPair(prepareWorkflow);
 
     expect(method).toMatch(softWrappedProse("Whether it runs is the Owner's choice"));
     expect(method).toMatch(softWrappedProse("Run the check only when the Owner chooses it"));
@@ -70,8 +70,8 @@ describe("evidence applicability workflow fire-points", () => {
     expect(method).toMatch(softWrappedProse("other evidence already reads each residual change"));
     expect(method).toMatch(softWrappedProse("the residual holds code no review or check has read"));
     expect(method).not.toMatch(softWrappedProse("nothing in the residual could contradict a premise"));
-    expect(integrate).toMatch(softWrappedProse("whether to run the movement check first"));
-    expect(integrate).not.toMatch(softWrappedProse("Show the bounded check's findings and"));
+    expect(memberReviews).toMatch(softWrappedProse("whether to run the movement check first"));
+    expect(memberReviews).not.toMatch(softWrappedProse("Show the bounded check's findings and"));
   });
 
   it("keeps the residual judgment for a fix that only adds verification", async () => {
@@ -86,7 +86,7 @@ describe("evidence applicability workflow fire-points", () => {
     expect(method).toMatch(softWrappedProse("with the same exception and conditions as outside a bound delivery"));
   });
 
-  it.each(Object.entries({ integrate: workflows.integrate, deliver: workflows.deliver }))("declares bounded residual judgment in %s", async (_name, path) => {
+  it.each(Object.entries({ prepare: prepareWorkflow, deliver: workflows.deliver }))("declares bounded residual judgment in %s", async (_name, path) => {
     const workflow = await readPair(path);
     const frontmatter = parseWorkflowFrontmatter(workflow);
 

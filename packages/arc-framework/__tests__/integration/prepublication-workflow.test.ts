@@ -24,22 +24,23 @@ describe("prepublication workflow boundary", () => {
       expect(integrate).not.toContain("arc review pre-publication <design-unit>");
       expect(integrate).toContain("**When to use:** `arc view meta` shows `**State:** Integrating`");
       expect(integrate).toContain("### 1) Push the branch and open the PR");
-      const reviewIteration = integrate.indexOf("### 2) Review iteration");
-      const memberLocalFallback = integrate.indexOf("arc review local prepare -");
-      expect(reviewIteration).toBeGreaterThan(-1);
-      expect(memberLocalFallback).toBeGreaterThan(reviewIteration);
-      expect(integrate.slice(reviewIteration, memberLocalFallback))
-        .toMatch(softWrappedProse("Pass its `action` unchanged as `deliveryAdmission`"));
-      const reconcileStep = integrate.indexOf("### 10) Behind-base reconcile gate and merge");
-      const correctionPublish = integrate.indexOf("arc publish {name} --json", reconcileStep);
-      expect(reconcileStep).toBeGreaterThan(-1);
-      expect(correctionPublish).toBeGreaterThan(reconcileStep);
-
       const prepare = await readFile(
         resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"),
         "utf8",
       );
       expect(prepare).toContain("# Workflow: Prepare Design Unit for Publication");
+      const memberReviews = prepare.indexOf("## Member reviews during integration");
+      const memberLocalFallback = prepare.indexOf("arc review local prepare -", memberReviews);
+      expect(memberReviews).toBeGreaterThan(-1);
+      expect(memberLocalFallback).toBeGreaterThan(memberReviews);
+      expect(prepare.slice(memberReviews, memberLocalFallback))
+        .toMatch(softWrappedProse("Pass its `action` unchanged as `deliveryAdmission`"));
+      const candidateActions = prepare.indexOf("## Candidate actions at the integration checkpoint");
+      expect(candidateActions).toBeGreaterThan(memberLocalFallback);
+      expect(prepare.indexOf("arc publish {name} --json", candidateActions)).toBeGreaterThan(candidateActions);
+      expect(integrate).toContain("(prepare-design-unit.md)");
+      expect(integrate).toContain("prepare-design-unit.md#member-reviews-during-integration");
+      expect(integrate).toContain("prepare-design-unit.md#candidate-actions-at-the-integration-checkpoint");
       expect(prepare).toContain("arc review pre-publication <design-unit>");
       expect(prepare).toContain("arc review local prepare -");
       expect(prepare).toContain("arc publish {name} --json");
@@ -86,14 +87,13 @@ describe("prepublication workflow boundary", () => {
 
   it("guards delivery-member scale before expensive verification and review", async () => {
     for (const root of ROOTS) {
-      const [taskLoop, verification, delivery, preparation, integration] = await Promise.all([
+      const [taskLoop, verification, delivery, preparation] = await Promise.all([
         readFile(resolve(root, root === ROOTS[0]
           ? "system/workflows/arc/process-task-loop.template.md"
           : "system/workflows/arc/process-task-loop.md"), "utf8"),
         readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8"),
         readFile(resolve(root, "system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
         readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
-        readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
       ]);
 
       expect(taskLoop).toContain("    - review-chunking");
@@ -145,7 +145,7 @@ describe("prepublication workflow boundary", () => {
       for (const [workflow, carrierAction] of [
         [delivery, "`review-hosted-request` enters"],
         [preparation, "arc review local prepare -"],
-        [integration, "`review-hosted-request` enters"],
+        [preparation.slice(preparation.indexOf("## Member reviews during integration")), "`review-hosted-request` enters"],
       ] as const) {
         const scopeGuard = workflow.indexOf("[code-chunk-gate]");
         const carrier = workflow.indexOf(carrierAction, scopeGuard);
@@ -352,7 +352,7 @@ describe("prepublication workflow boundary", () => {
   it("requires both verification inbox reads to establish an empty gate", async () => {
     for (const root of ROOTS) {
       const workflow = await readFile(resolve(root, "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8");
-      const step = workflow.slice(workflow.indexOf("## Step 1"), workflow.indexOf("Before the Candidate exists"));
+      const step = workflow.slice(workflow.indexOf("## Step 1"), workflow.indexOf("Then clean the design-unit content"));
       const gate = step.replace(/\s+/gu, " ");
       expect(gate).toMatch(/personal[^.]*`clear`/u);
       expect(gate).toMatch(/inbound[^.]*`listed`/u);
@@ -388,7 +388,7 @@ describe("prepublication workflow boundary", () => {
           : "system/workflows/arc/process-task-loop.md"), "utf8"),
       ]);
 
-      const cleanup = indexOfSoftWrappedProse(verification, "Before the Candidate exists, clean the design-unit content");
+      const cleanup = indexOfSoftWrappedProse(verification, "Then clean the design-unit content");
       const selfReview = verification.indexOf("[code-author-check]");
       const mergeChecks = verification.indexOf("arc check gate merge --force");
       const attest = verification.indexOf("arc attest {name} --json");

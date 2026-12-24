@@ -21,8 +21,8 @@ override-active: false
 # Method: code-review
 
 > - **Workflow:** [run-errand][run-errand], [prepare-design-unit][prepare-design-unit],
->   [integrate-design-unit][integrate-design-unit], [deliver-stack][deliver-stack], and the author check in
->   [verify-design-unit][verify-design-unit].
+>   [verify-design-unit][verify-design-unit], [integrate-design-unit][integrate-design-unit],
+>   [deliver-stack][deliver-stack].
 > - **When:** Reviewing a change set, including a fresh target after approved repairs.
 >
 > - **Contract:** Execute only the caller's typed review action over its exact target. Shared procedures preserve
@@ -103,8 +103,8 @@ vehicle:
   author fix round's structured gate under [DEV-RULES.ARC's review-increment invariant][review-increment-invariant].
 
 Request `arc check increment` once over the fixes. Do not invoke the producer-backed response command or fabricate a
-producer, receipt, or lane result. Commit with the caller's canonical `(code review)` context, reserving lifecycle
-footers for ceremony commits:
+producer, receipt, or lane result. On a singleton the commit waits for the approval that ends the caller's step. Commit
+with the caller's canonical `(code review)` context, reserving lifecycle footers for ceremony commits:
 
 > [!CAUTION]
 > `commit-interlock` release — commit the check's fixes as `taskCommit`:

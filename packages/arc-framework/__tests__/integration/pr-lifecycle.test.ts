@@ -108,22 +108,24 @@ describe("PR lifecycle and review contracts", () => {
       "utf8",
     );
     const push = workflow.indexOf("Push the design-unit branch upstream");
-    const preOpen = workflow.indexOf("--require-remote");
-    const create = workflow.indexOf("gh pr create");
-    const postOpen = workflow.indexOf("Bind the open PR");
+    const publication = workflow.indexOf("arc review pre-publication {name} --json", push);
+    const opening = workflow.indexOf("arc review change-request open --head-ref", publication);
+    const release = workflow.indexOf("`push-interlock` release", opening);
+    const review = workflow.indexOf("### 2) Review iteration", release);
     const checkpoint = workflow.indexOf("arc integrate checkpoint {name}");
     const finalHead = workflow.indexOf("payload.interlockSurface.machineEvidence.text", checkpoint);
     const mergeInterlock = workflow.indexOf("`integration-interlock`", finalHead);
     const merge = workflow.indexOf("arc integrate merge {name} --checkpoint", mergeInterlock);
-    expect(push).toBeLessThan(preOpen);
-    expect(preOpen).toBeLessThan(create);
-    expect(create).toBeLessThan(postOpen);
+    expect(push).toBeGreaterThan(-1);
+    expect(publication, "a resumed push starts from the publication command").toBeGreaterThan(push);
+    expect(opening).toBeGreaterThan(publication);
+    expect(release).toBeGreaterThan(opening);
+    expect(review).toBeGreaterThan(release);
     expect(checkpoint).toBeLessThan(finalHead);
     expect(finalHead).toBeLessThan(mergeInterlock);
     expect(mergeInterlock).toBeLessThan(merge);
     expect(workflow.slice(finalHead, mergeInterlock)).toMatch(softWrappedProse("No commit or push may occur after `ready`"));
-    expect(workflow).toContain("`integrating`; `open`");
-    expect(workflow).toContain("Step 2 (review iteration)");
+    expect(workflow).toMatch(softWrappedProse("`open / review` continues at Step 2"));
   });
 
   it("schedules publication in preparation before the integration push", async () => {
@@ -139,8 +141,8 @@ describe("PR lifecycle and review contracts", () => {
       const publicationStep = prepare.indexOf("## 3) Schedule publication");
       const submit = prepare.indexOf("\narc publish {name}", publicationStep);
       const handoff = prepare.indexOf("Then load [`integrate-design-unit.md`]", submit);
-      const pushInterlock = integrate.indexOf("`push-interlock`");
-      const push = integrate.indexOf("Push the design-unit branch upstream", pushInterlock);
+      const push = integrate.indexOf("Push the design-unit branch upstream");
+      const pushInterlock = integrate.indexOf("`push-interlock`", push);
 
       expect([publicationStep, submit, handoff, pushInterlock, push]
         .every((index) => index >= 0)).toBe(true);
@@ -151,14 +153,13 @@ describe("PR lifecycle and review contracts", () => {
       ).toMatch(/\b(?:approval|authorization) gate\b|\b(?:obtain|await|require|confirm)\b[^.!?]*\b(?:approval|authorization)\b|Approve[^?\n]*\?/iu);
       expect(submit).toBeLessThan(handoff);
       expect(prepare.slice(publicationStep)).not.toContain("`commit-interlock`");
-      expect(pushInterlock).toBeLessThan(push);
+      expect(push).toBeLessThan(pushInterlock);
       expect(prepare).not.toContain("#pre-push-review");
-      const reconcileStep = integrate.indexOf("### 10) Behind-base reconcile gate and merge");
-      const correctionPublish = integrate.indexOf("arc publish {name} --json", reconcileStep);
-      expect(reconcileStep).toBeGreaterThan(-1);
-      expect(correctionPublish).toBeGreaterThan(reconcileStep);
-      expect(integrate.slice(0, reconcileStep)).not.toContain("arc publish {name}");
-      expect(integrate).toMatch(softWrappedProse("Step 1, from the idempotent **push** action"));
+      const candidateActions = prepare.indexOf("## Candidate actions at the integration checkpoint");
+      const correctionPublish = prepare.indexOf("arc publish {name} --json", candidateActions);
+      expect(candidateActions).toBeGreaterThan(-1);
+      expect(correctionPublish).toBeGreaterThan(candidateActions);
+      expect(integrate).not.toContain("arc publish {name}");
     }
   });
 
@@ -172,15 +173,14 @@ describe("PR lifecycle and review contracts", () => {
     const readyToPublish = prepare.indexOf("Proceed only from `candidate-publish-ready`", continuation);
     const submit = prepare.indexOf("arc publish {name}", readyToPublish);
     const push = integrate.indexOf("Push the design-unit branch upstream");
-    const preOpen = integrate.indexOf("Immediately before creation");
-    const create = integrate.indexOf("gh pr create", preOpen);
+    const opening = integrate.indexOf("arc review change-request open --head-ref", push);
 
-    expect([prePublication, continuation, readyToPublish, submit, push, preOpen, create]
+    expect([prePublication, continuation, readyToPublish, submit, push, opening]
       .every((index) => index >= 0)).toBe(true);
     expect(prePublication).toBeLessThan(continuation);
     expect(continuation).toBeLessThan(readyToPublish);
     expect(readyToPublish).toBeLessThan(submit);
-    expect(preOpen).toBeLessThan(create);
+    expect(push).toBeLessThan(opening);
 
     const reviewCycle = prepare.slice(continuation, submit);
     const method = await readFile(resolve(packageArc, "system/methods/code-review.md"), "utf8");
@@ -198,27 +198,22 @@ describe("PR lifecycle and review contracts", () => {
   });
 
   it("resumes post-PR hosted review directly through public status", async () => {
-    const workflow = await readFile(
-      resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
+    const [integrate, prepare] = await Promise.all(["integrate", "prepare"].map((name) => readFile(
+      resolve(packageArc, `system/workflows/arc/design-unit-lifecycle/${name}-design-unit.md`),
       "utf8",
-    );
-    const openedChangeRequest = workflow.indexOf("Bind the open PR");
-    const reservation = workflow.indexOf("integrationBoundary.reservation", openedChangeRequest);
-    const deliveryResume = workflow.indexOf("`resolve-delivery-status`", reservation);
-    const publishedSingleton = workflow.indexOf("For an ordinary singleton with a carried reservation", deliveryResume);
-    const singletonResume = workflow.indexOf("`continue-pre-publication-review`", deliveryResume);
-    const hostedRequest = workflow.indexOf("arc review hosted request -", reservation);
+    )));
+    const singleton = integrate!.indexOf("**On a singleton,** run the status command the opening named");
+    const status = integrate!.indexOf("arc review status --target '{targetRef}' --json", singleton);
+    expect(singleton).toBeGreaterThan(integrate!.indexOf("### 2) Review iteration"));
+    expect(status).toBeGreaterThan(singleton);
+    expect(integrate!.slice(singleton, integrate!.indexOf("## Phase 2:"))).toMatch(softWrappedProse("comes as a whole `action`. Send it unchanged"));
 
-    expect([openedChangeRequest, reservation, deliveryResume, singletonResume, hostedRequest]
-      .every((index) => index >= 0)).toBe(true);
-    expect(openedChangeRequest).toBeLessThan(reservation);
-    expect(reservation).toBeLessThan(hostedRequest);
-    expect(deliveryResume).toBeLessThan(publishedSingleton);
-    expect(publishedSingleton).toBeLessThan(singletonResume);
-    expect(workflow.slice(publishedSingleton, singletonResume)).toContain("publication-pending / continue-publication");
-    expect(workflow.slice(publishedSingleton, singletonResume)).toContain("arc review status --target");
-    expect(workflow.slice(openedChangeRequest, hostedRequest)).not.toContain("arc review changeset resolve -");
-    const publicDeliveryResume = workflow.slice(deliveryResume, singletonResume);
+    const members = prepare!.indexOf("## Member reviews during integration");
+    const reservation = prepare!.indexOf("integrationBoundary.reservation", members);
+    const deliveryResume = prepare!.indexOf("`resolve-delivery-status`", reservation);
+    const otherActions = prepare!.indexOf("Every other boundary action stops", deliveryResume);
+    expect([members, reservation, deliveryResume, otherActions].every((index) => index >= 0)).toBe(true);
+    const publicDeliveryResume = prepare!.slice(deliveryResume, otherActions);
     expect(publicDeliveryResume).toContain("integrationBoundary.nextAction.command");
     expect(publicDeliveryResume).toContain("public status reducer for the design unit");
     expect(publicDeliveryResume).not.toContain("arc review pre-publication");

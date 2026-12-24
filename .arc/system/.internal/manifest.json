@@ -378,7 +378,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "4d878e44e86fcb9922a8541a085e06dcb3a96eb91aa5cc71bac66462a41aa7a0"
+      "pristine_hash": "4544c9eb94d7f06fc3c61145b5c648025a05466fc3b46f3eadfcc7a6499cd23c"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -518,7 +518,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "bc6fd02af1bc423a93044d6595696c0ac9ff37d8c27bb2720fabd95ec0dfd172"
+      "pristine_hash": "69738cc5a068c52f7f2f5401150453b71f293cf8d9f267b12ecc9b45d2f73444"
     },
     "system/workflows/arc/design-unit-lifecycle/park-design-unit.md": {
       "classification": "Framework",
@@ -530,7 +530,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "193cbb95cdf8c9fd96c160241d48ffb04aa9d8b0fc60e70bd161c86af2deb09e"
+      "pristine_hash": "68c211404c8232c6ee4fb2e677ac11e8031c4cc01595c2ddeca5fbccb5d5b5de"
     },
     "system/workflows/arc/design-unit-lifecycle/promote-design-unit.md": {
       "classification": "Framework",
@@ -546,7 +546,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "faf7bd150653d1405a1ecb3c0d270873d918268812cb4c683e8b10699bc9afdc"
+      "pristine_hash": "f1d219ebe345fc98fdeca8abdca891860e868b7689384fcaaefe8c1a2d6cbb08"
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
@@ -598,7 +598,7 @@
     },
     "system/workflows/arc/supplemental/deliver-stack.md": {
       "classification": "Framework",
-      "pristine_hash": "a9fe5ab7e7ac08e1eec6d52a723b8f5d84b991db44a43fcfab8a2fc0d7ffc4b7"
+      "pristine_hash": "cacc88828b7b5f9d0f2e23516e9508448ab02b731d3df11217643356c8b43864"
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",

@@ -9,9 +9,10 @@ const root = resolve(import.meta.dirname, "../../../..");
 
 describe("delivery terminal integration handoff", () => {
   it("keeps package/project parity and one checkpoint interlock before merge and cleanup", async () => {
-    const [packaged, installed] = await Promise.all([
+    const [packaged, installed, preparation] = await Promise.all([
       readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
       readFile(resolve(root, ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
+      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
     ]);
     expect(installed).toBe(packaged);
     expect(packaged).not.toContain("    - validate-criteria");
@@ -49,7 +50,7 @@ describe("delivery terminal integration handoff", () => {
     expect(dispatch, "The archive follows the confirmed merge").toBeGreaterThan(merge);
     expect(inline).toBeGreaterThan(dispatch);
     expect(deferred).toBeGreaterThan(inline);
-    expect(landingLink, "A missing landing link must not hold back the archive").toBeGreaterThan(deferred);
+    expect(landingLink, "With a delivery plan, a missing landing link must not hold back the archive").toBeGreaterThan(deferred);
     expect(deferred).toBeLessThan(deliveryCloseout);
     expect(packaged.slice(inline, deferred)).toContain("archive-design-unit.md");
     expect(packaged.slice(deferred, landingLink)).toMatch(softWrappedProse("Never archive on any other merge result"));
@@ -61,15 +62,16 @@ describe("delivery terminal integration handoff", () => {
     expect(standaloneArchive, "Manual cadence must invoke standalone archival before physical teardown")
       .toBeLessThan(teardown);
 
-    const terminalRemedy = packaged.indexOf("`retarget` or `reopen-and-retarget`");
-    const remedyInvocation = packaged.indexOf("remedy.argv", terminalRemedy);
+    const candidateActions = packaged.indexOf("actions at the integration checkpoint][candidate-actions]", checkpoint);
+    const terminalRemedy = preparation.indexOf("`retarget` or `reopen-and-retarget`");
+    const remedyInvocation = preparation.indexOf("remedy.argv", terminalRemedy);
     expect(packaged).not.toContain("`verify-terminal-member`");
     const baseMerge = indexOfSoftWrappedProse(packaged, "checkpoint's supplied `remedy.argv`", checkpoint);
-    for (const position of [terminalRemedy, remedyInvocation, baseMerge]) {
+    for (const position of [candidateActions, terminalRemedy, remedyInvocation, baseMerge]) {
       expect(position).toBeGreaterThan(-1);
     }
     expect(terminalRemedy).toBeLessThan(remedyInvocation);
-    expect(remedyInvocation).toBeLessThan(baseMerge);
+    expect(candidateActions).toBeLessThan(baseMerge);
   });
 
   it("dispatches canonical delivery intent before singleton resolution or push", async () => {

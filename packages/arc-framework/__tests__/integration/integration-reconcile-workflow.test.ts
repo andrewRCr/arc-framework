@@ -22,6 +22,17 @@ const WORKFLOWS = [
   ),
   join(ROOT, ".arc", "system", "workflows", "arc", "design-unit-lifecycle", "integrate-design-unit.md"),
 ];
+const PREPARATIONS = WORKFLOWS.map((path) => path.replace("integrate-design-unit.md", "prepare-design-unit.md"));
+
+/** the part of the checkpoint step that only a design unit with a delivery plan reaches */
+async function candidateActions(path: string): Promise<string> {
+  const content = await readFile(path, "utf8");
+  const start = content.indexOf("## Candidate actions at the integration checkpoint");
+  const end = content.indexOf("## Related workflows", start);
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  return content.slice(start, end);
+}
 
 describe("integration current-WU reconcile workflow", () => {
   it.each(WORKFLOWS)("handles a pending landing-link write before delivery closeout in %s", async (path) => {
@@ -44,11 +55,8 @@ describe("integration current-WU reconcile workflow", () => {
     expect(resume).toContain("same landing-link result check");
   });
 
-  it.each(WORKFLOWS)("routes Candidate applicability through typed checkpoint results in %s", async (path) => {
-    const content = await readFile(path, "utf8");
-    const start = content.indexOf("### 10) Behind-base reconcile gate and merge");
-    const end = content.indexOf("### 11) Post-merge worktree cleanup", start);
-    const step = content.slice(start, end);
+  it.each(PREPARATIONS)("routes Candidate applicability through typed checkpoint results in %s", async (path) => {
+    const step = await candidateActions(path);
 
     expect(step).toContain("`candidate-applicability / rerun-checkpoint`");
     expect(step).toContain("`candidate-applicability / request-authority`");
@@ -66,11 +74,8 @@ describe("integration current-WU reconcile workflow", () => {
     expect(step).toMatch(softWrappedPattern(/explicit\s+`changed`[\s\S]*ordinary\s+scope\s+selection/iu));
   });
 
-  it.each(WORKFLOWS)("rebinds stale terminal state through ordinary delivery reconciliation in %s", async (path) => {
-    const content = await readFile(path, "utf8");
-    const start = content.indexOf("### 10) Behind-base reconcile gate and merge");
-    const end = content.indexOf("### 11) Post-merge worktree cleanup", start);
-    const step = content.slice(start, end);
+  it.each(PREPARATIONS)("rebinds stale terminal state through ordinary delivery reconciliation in %s", async (path) => {
+    const step = await candidateActions(path);
 
     expect(step).toContain("`terminal-rebind-required / reconcile-delivery-state`");
     expect(step).toContain("`remedy.argv`");
@@ -80,11 +85,8 @@ describe("integration current-WU reconcile workflow", () => {
     expect(step).not.toMatch(softWrappedPattern(/terminal(?:(?!\r?\n[ \t]*(?:>[ \t]*)?\r?\n)[\s\S])*recovery\s+operation/iu));
   });
 
-  it.each(WORKFLOWS)("resumes ordinary publication settlement for a newly recognized Candidate in %s", async (path) => {
-    const content = await readFile(path, "utf8");
-    const start = content.indexOf("### 10) Behind-base reconcile gate and merge");
-    const end = content.indexOf("### 11) Post-merge worktree cleanup", start);
-    const step = content.slice(start, end);
+  it.each(PREPARATIONS)("resumes ordinary publication settlement for a newly recognized Candidate in %s", async (path) => {
+    const step = await candidateActions(path);
 
     expect(step).toContain("`candidate-publication-required / resume-pre-publication`");
     expect(step).toContain("payload.attestArgv");
@@ -112,17 +114,15 @@ describe("integration current-WU reconcile workflow", () => {
     const resume = workflow.slice(0, workflow.indexOf("Resolve worktree/branch presence"));
     expect(resume).toMatch(/shipped[^.]*headAhead: true[^.]*Step 10[^.]*lookup/iu);
 
-    const refresh = workflow.slice(workflow.indexOf("`candidate-publication-required / refresh-shipped-delivery`"));
+    const actions = await candidateActions(path.replace("integrate-design-unit.md", "prepare-design-unit.md"));
+    const refresh = actions.slice(actions.indexOf("`candidate-publication-required / refresh-shipped-delivery`"));
     expect(refresh.split("`terminal-rebind-required / reconcile-delivery-state`")[0]).toMatch(
       /restart this\s+step/u,
     );
   });
 
-  it.each(WORKFLOWS)("renews a shipped delivery boundary without a commit or private review replay in %s", async (path) => {
-    const content = await readFile(path, "utf8");
-    const start = content.indexOf("### 10) Behind-base reconcile gate and merge");
-    const end = content.indexOf("### 11) Post-merge worktree cleanup", start);
-    const step = content.slice(start, end);
+  it.each(PREPARATIONS)("renews a shipped delivery boundary without a commit or private review replay in %s", async (path) => {
+    const step = await candidateActions(path);
 
     expect(step).toContain("`candidate-publication-required / refresh-shipped-delivery`");
     expect(step).not.toContain("commit-boundary");
@@ -155,7 +155,7 @@ describe("integration current-WU reconcile workflow", () => {
       previous = current;
     }
 
-    expect(step.match(softWrappedPattern(/`push-interlock`\s+release/gu))).toHaveLength(2);
+    expect(step.match(softWrappedPattern(/`push-interlock`\s+release/gu))).toHaveLength(1);
     expect(step).not.toMatch(softWrappedPattern(/`commit-interlock`\s+release/u));
     const flatStep = step.replace(/\s+/gu, " ");
     const skippedClean = flatStep.indexOf("`skipped-clean / continue-reconcile` restarts this step without a push");

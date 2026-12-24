@@ -13,7 +13,7 @@ const projectArc = resolve(root, ".arc");
 const integrateWorkflow = "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md";
 const prepareWorkflow = "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md";
 const errandWorkflow = "system/workflows/arc/supplemental/run-errand.md";
-const workflows = [integrateWorkflow, errandWorkflow];
+const workflows = [prepareWorkflow, errandWorkflow];
 
 async function sharedReviewSection(workflow: string, heading: string): Promise<string> {
   const fragment = heading.toLowerCase().replaceAll(" ", "-");
@@ -33,21 +33,18 @@ describe("lifecycle review driver", () => {
       readFile(resolve(projectArc, path), "utf8"),
     ]);
     expect(project).toBe(packaged);
-    expect(packaged).toContain("arc review resolve -");
-    if (path !== errandWorkflow) expect(packaged).toContain("arc review hosted request -");
     const hosted = await sharedReviewSection(packaged, "Hosted await and settlement");
     expect(hosted).toContain("arc review hosted await -");
     expect(hosted).toContain("arc review hosted settle -");
-    if (path === integrateWorkflow) {
-      expect(packaged).toContain("arc review changeset resolve -");
-    } else {
+    if (path === errandWorkflow) {
+      expect(packaged).toContain("arc review resolve -");
       expect(packaged).not.toContain("arc review changeset resolve -");
       expect(packaged).toContain("An Errand is always read whole, never in chunks");
       expect(packaged).toMatch(softWrappedProse("say what a moved head owes. Never judge that yourself"));
       expect(packaged).not.toContain("assess-evidence-applicability");
     }
     if (path !== errandWorkflow) {
-      expect(packaged).toContain("review applicability");
+      expect(packaged).toMatch(/review[- ]applicability/u);
       expect(packaged).toContain("assess-evidence-applicability");
       expect(packaged).toContain("judgmentRequired: true");
       expect(packaged).toContain("supplemental | fresh");
@@ -75,11 +72,9 @@ describe("lifecycle review driver", () => {
     ]);
     expect(workflow).toContain("arc review change-request resolve --head-ref");
     expect(workflow).toContain("arc review status --target '{targetRef}'");
-    expect(workflow.indexOf("arc review status --target '{targetRef}'"))
-      .toBeLessThan(workflow.indexOf("arc review hosted request -"));
     expect(workflow).toMatch(softWrappedProse("checkpoint now owns Candidate applicability, ordinary publication settlement"));
     expect(workflow).toMatch(/delivery\s+rebind, review status, and final readiness/u);
-    expect(workflow).toContain("arc merge lock resolve -");
+    expect(workflow).toMatch(softWrappedProse("settles its draft lock"));
     expect(workflow).toContain("arc integrate checkpoint {name}");
     expect(workflow).toContain("arc integrate merge {name} --checkpoint {payload.checkpointHandle}");
     expect(workflow).toContain("Approve (or redirect)?");
@@ -93,7 +88,7 @@ describe("lifecycle review driver", () => {
   });
 
   it("resumes the carried WU reservation through public review status", async () => {
-    const workflow = await readFile(resolve(packageArc, integrateWorkflow), "utf8");
+    const workflow = await readFile(resolve(packageArc, prepareWorkflow), "utf8");
 
     expect(workflow).toContain("integrationBoundary.nextAction.command");
     expect(workflow).toContain("`resolve-delivery-status`");
