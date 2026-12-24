@@ -897,7 +897,8 @@ merge ask, with the condition named.
 
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
 and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate has no
-log, so it passes the shipped conditions alone, and it ends as its own change says. Both leave the same record.
+log, so it passes the shipped conditions alone, and any later ask in the run ends it unless the person repeats it there.
+Both leave the same record.
 
 #### D3.12 — How a run ends
 
