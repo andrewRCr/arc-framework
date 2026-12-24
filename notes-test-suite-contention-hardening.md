@@ -446,6 +446,20 @@ or correct:
   past 100 s and a teardown that finds the fixture still held. Suspected, not shown.
 - All 13 `local-vitest-related.test.ts` cases passed, at 147 to 287 s against their 90 s.
 
+**The second run** (4.5.b), `51613506052`: every job's report and record came back, the records naming shard 1 of 1
+with no run errors, and every planned case appears once in its job's report, with no unplanned case run.
+
+- **Sized:** 73 cases passed, each one sample: the first run's 69 and `verify-integrity.test.ts`'s four clean-install
+  cases, which pass with `arc` on PATH. 14 finished inside their original limit. Against the first run, a pass's
+  duration runs from 0.54 to 2.00 times its first, median 0.94.
+- **Failing an assertion:** the two the first run read. `session-envelope-compat.e2e.test.ts`'s case (40 s, past its
+  30 s) on the same backslashed paths, and `store-ref-processes.test.ts`'s four-writer case (78 s, inside its 90 s) on
+  the same `lock-held` refusal after the store's 10 s lock wait. Both go to the known-failures process.
+- **The selected suite hook:** `markdown-file-lint.test.ts`'s file-level `beforeAll` again ended at its capped lifted
+  limit of 100 s in both its jobs, and its teardown again failed on `EBUSY` removing the fixture: a suspected hang in
+  setup, routed under § 10. The jobs' logs name only the hook's line and the two errors, not the step setup was in.
+- **Inconclusive twice:** the 26 cases that hook blocks, skipped behind it in both runs, so none has a sample.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
