@@ -202,9 +202,17 @@
   ships skills and hooks for it that no trial has exercised. What is lost until then: every result holds for Claude Code
   only, and a review result holds only for Claude as the reviewer, while this project's own planning reviews run on
   Codex. This unit keeps what differs by coding tool in one place, so the addition is one new entry there.
-- **Open:** what keeps the trial boundary. The runner's container mode gives each trial its own copy of the
-  configuration folder and a model-only network, which are the two things the first trials' sandbox lacked. A rehearsal
-  settles whether it works with the normal sign-in, and runs only after its consequences for that sign-in are traced.
+- **What keeps the trial boundary, settled by rehearsal:** our own sandbox, with an empty configuration folder for the
+  coding tool, a token made for trials and a network filter. Two plain design conversations ran under it, the second
+  with the filter. The token carried the agent, the simulated person and the judge. Each scored four of five facts with
+  no slip, as the first batch's three plain trials did, at about their cost. The filtered trial asked for the model's
+  host alone and was refused nothing. After each, the machine's own sign-in was unchanged and the token was in no file
+  the trial wrote. The ARC version of a trial is untried under it, and no earlier trial in any version started a second
+  copy of the coding tool from its shell. The runner's container mode was tried dry first: rootless podman refuses its
+  network option `com.docker.network.bridge.inhibit_ipv4` and has no network named `bridge`, both fixed text in the
+  runner's `egress.py`, and its image is built from the runner's repository. It is untried under Docker. The filter is
+  the runner's own `egress_proxy.py` outside a sandbox with no network, reached over a socket by two forwarders. What
+  the sandbox no longer gives a trial is the person's sign-in, so a trial runs only where a token has been made for it.
 
 ## First trials' record
 
@@ -420,7 +428,11 @@ writable and shared by trials running together, with a list of its folders and f
 settings, the person's instruction file, history and session state among them. A name outside the list was readable and
 writable by a trial, and a trial could create one. Package downloads were turned off only by the package manager's
 offline setting, with the network open. The record check read the connector names a session was offered, not the calls
-it made, and the trials ran before the tool rule.
+it made, and the trials ran before the tool rule. The trials signed in with the machine's own sign-in. In the first
+batch the offline setting refused the package manager in twelve code-review trials, and at least one plan-review trial
+fetched a dependency's package from the registry with a plain download. Earlier rehearsals, under earlier versions of
+the sandbox, completed package installs in at least three trials. These counts read the shell commands in each trial's
+record, so a fetch made from a script is not counted.
 
 ## Starting text for the scenarios' rules
 
