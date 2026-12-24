@@ -5,9 +5,12 @@ import { RecordReferenceSchema, StateVersionSchema } from "../../src/lib/store/i
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
+import { createRefStore } from "../../src/lib/store/create.js";
+import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
+import type { StoreRecord } from "../../src/lib/store/read.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createRefFixture } from "../helpers/store/ref-fixture.js";
-import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
+import { fixtureRenameProvenance, seed, success, update } from "../helpers/store/suite-tools.js";
 
 describe("reads from saved ref manifests", () => {
   it("returns earlier record bytes and a listing token's complete saved family", async () => {
@@ -193,4 +196,118 @@ describe("reads from saved ref manifests", () => {
       .toMatchObject({ status: "complete", records: [inbox], missed: false, asOf });
   });
 
+});
+
+const lifecycleKinds = ["work-item/meta", "cohort/document"] as const;
+const olderQuarter = ArchiveQuarterSchema.parse("2026-q3"), quarter = ArchiveQuarterSchema.parse("2026-q4");
+
+function named(record: StoreRecord, name: string = record.reference.owner.name) {
+  return RecordReferenceSchema.parse({ ...record.reference, owner: { type: record.reference.owner.type, name } });
+}
+
+/** open a second store on the fixture's repository that keeps every object ID it asks Git for */
+function watchedStore(f: RefConformanceFixture) {
+  const asked = new Set<string>();
+  const watch = (text: string) => { for (const [oid] of text.matchAll(/\b[0-9a-f]{40}\b/gu)) asked.add(oid); };
+  const store = createRefStore({ ...f.ports, rawExec: (args, options) => {
+    watch(args.join(" "));
+    if (options?.input) watch(typeof options.input === "string" ? options.input : new TextDecoder().decode(options.input));
+    return f.ports.rawExec(args, options);
+  } });
+  return { store, asked };
+}
+
+describe.each(lifecycleKinds)("saved %s reads by name", kind => {
+  const ended = (at: typeof quarter) => ({ kind: "completed" as const, quarter: at });
+  /** seed an owner whose record differs from the target's, so the two never share one stored object */
+  const seedOther = (f: RefConformanceFixture, name: string, of: typeof kind | "work-item/record" = kind) =>
+    seed(f, f.reference(of, name), f.content(f.reference(of, name), "changed"));
+  const blobOf = async (f: RefConformanceFixture, content: string) => {
+    const result = await f.ports.rawExec(["hash-object", "--stdin"], { input: new TextEncoder().encode(content) });
+    return new TextDecoder().decode(result.stdout).trim();
+  };
+  const tipOf = async (f: RefConformanceFixture, ref: string) => (await makeGitExec(f.root)("git", ["rev-parse", ref])).stdout.trim();
+  const archive = async (f: RefConformanceFixture, record: StoreRecord, at: typeof quarter) => {
+    success(await f.store.write({ ...update(f, record, record.content), placement: ended(at) }));
+    return success(await f.store.read({ reference: record.reference }));
+  };
+  /** give a live owner another owner's name outside the store, which refuses to create that state itself */
+  const plantName = async (f: RefConformanceFixture, record: StoreRecord, name: string, primary: "kept" | "lost") => {
+    const from = expandStoredPath(record.reference);
+    const to = expandStoredPath(RecordReferenceSchema.parse({ ...record.reference, owner: { ...record.reference.owner, name } }));
+    const parent = await tipOf(f, from.ref);
+    const metadata = JSON.parse((await makeGitExec(f.root)("git", ["show", `${parent}:${from.metadataPath}`])).stdout) as object;
+    const entries = (await capturedEntries(f, from.ref)).flatMap(entry => {
+      if (entry.path === from.metadataPath) return [{ path: to.metadataPath, content: canonicalize({ ...metadata, slug: name }) }];
+      if (entry.path !== from.path) return [entry];
+      return [{ ...entry, path: primary === "kept" ? to.path : `${to.root}conflicts/left-over.json` }];
+    });
+    await plantRef(f.root, from.ref, entries, { parents: [parent] });
+  };
+
+  it("reads a live owner without opening an archived quarter or another owner's records", async () => {
+    const f = await createRefFixture();
+    await archive(f, await seedOther(f, "ended"), quarter);
+    const others = [await seedOther(f, "other"), await seedOther(f, "errand", "work-item/record")];
+    const target = await seed(f, f.reference(kind));
+    const asOf = await f.settle(), { store, asked } = watchedStore(f);
+
+    expect(success(await store.read({ reference: named(target), asOf }))).toEqual(target);
+    expect(asked).toContain(await blobOf(f, target.content));
+    expect(asked).not.toContain(await tipOf(f, `refs/arc/archive/${quarter}`));
+    for (const record of others) expect(asked).not.toContain(await blobOf(f, record.content));
+  });
+
+  it("reads an archived owner without opening another owner's records", async () => {
+    const f = await createRefFixture();
+    const others = [await seedOther(f, "live"), await seedOther(f, "live-errand", "work-item/record"),
+      await archive(f, await seedOther(f, "other"), olderQuarter),
+      await archive(f, await seedOther(f, "ended-errand", "work-item/record"), olderQuarter)];
+    const target = await archive(f, await seed(f, f.reference(kind)), quarter);
+    const asOf = await f.settle(), { store, asked } = watchedStore(f);
+
+    expect(success(await store.read({ reference: named(target), asOf }))).toEqual(target);
+    expect(asked).toContain(await blobOf(f, target.content));
+    for (const record of others) expect(asked).not.toContain(await blobOf(f, record.content));
+  });
+
+  it("selects the owner that held the name then, whatever holds it now", async () => {
+    const f = await createRefFixture();
+    const original = await seed(f, f.reference(kind));
+    const successor = await seed(f, f.reference(kind, "two"));
+    const asOf = await f.settle();
+    const archived = await archive(f, original, quarter);
+    const archivedAsOf = await f.settle();
+    const renamed = RecordReferenceSchema.parse({ ...successor.reference,
+      owner: { ...successor.reference.owner, name: original.reference.owner.name } });
+    success(await f.store.write({ ...update(f, successor, successor.content), reference: renamed, provenance: fixtureRenameProvenance }));
+    const renamedAsOf = await f.settle();
+
+    expect(success(await f.store.read({ reference: named(original), asOf }))).toEqual(original);
+    expect(success(await f.store.read({ reference: named(original), asOf: archivedAsOf }))).toEqual(archived);
+    expect(success(await f.store.read({ reference: named(original), asOf: renamedAsOf })))
+      .toMatchObject({ reference: renamed, content: successor.content });
+    expect(success(await f.store.read({ reference: named(successor), asOf: renamedAsOf })))
+      .toMatchObject({ reference: renamed, content: successor.content });
+  });
+
+  it("selects an archived owner over a live one that kept the name but lost its primary record", async () => {
+    const f = await createRefFixture();
+    const target = await archive(f, await seed(f, f.reference(kind)), quarter);
+    const remnant = await seed(f, f.reference(kind, "two"));
+    await plantName(f, remnant, target.reference.owner.name, "lost");
+    const asOf = await f.settle();
+
+    expect(success(await f.store.read({ reference: named(target), asOf }))).toEqual(target);
+  });
+
+  it("refuses a name two live owners held", async () => {
+    const f = await createRefFixture();
+    const first = await seed(f, f.reference(kind)), second = await seed(f, f.reference(kind, "two"));
+    await plantName(f, second, first.reference.owner.name, "kept");
+    const asOf = await f.settle();
+
+    expect(await f.store.read({ reference: named(first), asOf })).toMatchObject({ status: "refused", refusal: { code: "ambiguous-match" } });
+    expect(success(await f.store.read({ reference: first.reference, asOf }))).toEqual(first);
+  });
 });
