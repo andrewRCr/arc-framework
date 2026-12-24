@@ -186,7 +186,7 @@
     },
     "system/.internal/githooks/README.md": {
       "classification": "Framework",
-      "pristine_hash": "f8a599d8ba04332c3724319132e7755e0ce77e9408ef49f2b5af82eedf4f62e9"
+      "pristine_hash": "47f6f7d98f9ac3bac7e0d223fb05708467e271367f8576e2e45f3a4cbb83bc7c"
     },
     "system/.internal/githooks/commit-msg": {
       "classification": "Framework",
