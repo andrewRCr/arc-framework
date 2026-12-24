@@ -197,7 +197,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           that a part leaves out is gone.
         - A queue shows the entry's old title until it is next set, because it keeps its own copy.
 
-### `[ ]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
+### `[x]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
 
 - _Goal:_ Every removal by command, from any of the three kinds of list, has a reason that the entry's ID finds later.
 
@@ -216,7 +216,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           unit whose history is not in this clone, damaged history, and a removal that this build cannot read. Over a
           planted 4,921 commits a search takes about 37 ms.
 
-    - `[ ]` **2.5.c Retire `arc user inbox-remove`**
+    - `[x]` **2.5.c Retire `arc user inbox-remove`**
         - The command, its handler, schema and help are gone, with `inboxRemoveByIdStep` and the ID form of
           `removeInboxEntry`. The removal by title, for state kept in checkout files, stays.
         - Two texts beyond the list named it: `drain-inbox.md`, which now also takes a queued capture off the queue first,
