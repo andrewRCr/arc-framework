@@ -69,6 +69,13 @@ Apply these questions as one judgment:
 6. **Essential-complexity check:** Would removing the mechanism expose complexity intrinsic to the problem, or
    remove states and coordination created by the solution itself?
 
+**What the system cannot observe.** Where a rule would have to hold across an in-flight race or a history the system has
+no way to observe, the credible design fails closed: it stops and reads fresh state. An exact rule for carrying the old
+result across is `disproportionate-rigor`. State how often the stop should occur and what it costs. Where a fresh read
+would face the same gap, state a limit instead: what is lost, how often, and what would close it. Neither is an
+`adequacy-regression`, since the capability stays and only the rare case pays. A reviewer checks that the stated loss,
+figures and route are true.
+
 **Severity interpretation.** When a caller composes findings through `adversarial-review`, map an
 `adequacy-regression` that breaks a stated goal to `critical`. Map every other `adequacy-regression` and all
 `unsupported-machinery`, `missed-composition`, `disproportionate-rigor`, and `speculative-capability` findings to
