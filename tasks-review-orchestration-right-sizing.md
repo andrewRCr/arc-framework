@@ -1143,19 +1143,19 @@ under 39,000 bytes.
         - `archive-design-unit` states when completion notes are owed, `reopen-design-unit` resumes at the reads and
           asks for publication again, and `deactivate-design-unit` defers the unstarted tasks before the ordinary route.
 
-### `[ ]` **7.4 Rules, strategies and the throughline's shipped home — D1.2, D1.7, D1.9, D1.14, D2.3, D2.4**
+### `[x]` **7.4 Rules, strategies and the throughline's shipped home — D1.2, D1.7, D1.9, D1.14, D2.3, D2.4**
 
 - _Goal:_ The rules and strategies state what the design says in both copies where the package ships them, and
   `strategy-integration` carries the throughline, the rule for a moved head, its four limits and the two residual races
   without depending on the ADR.
 
-    - `[ ]` **7.4.a The rule files**
+    - `[x]` **7.4.a The rule files**
         - `DEV-RULES.ARC` takes the author check on a singleton as work under way, reads a hand-resolved merge before
           its push where a read is owed and can run, and returns a fix round to the approver on a red gate only when no
           in-scope fix exists. It lands at 37,861 bytes. In `DEV-RULES.PROJECT` only a private delivery plan dispatches
           CI by hand.
 
-    - `[ ]` **7.4.b The strategies and the configuration**
+    - `[x]` **7.4.b The strategies and the configuration**
         - `strategy-integration` holds the throughline, the comparison, its four limits, the two races and where
           integration stops, with no mention of an ADR. Existing tests already prove both regression cases, so none was
           added.
