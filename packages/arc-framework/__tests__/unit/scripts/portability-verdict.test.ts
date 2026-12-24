@@ -216,6 +216,16 @@ describe("portability case attribution", () => {
     }
   });
 
+  it("blames the branch for a failure that a crashed rerun listed but never ran again", () => {
+    const port = fakePort({
+      branch: { [win]: report(), "portability-files-report-Windows-1-2": report([testCase("pending")]) },
+      nightly: { [nightWin]: report([testCase("passed")]) },
+    });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { verdict: "branch's", reason: "The case passed on main.", fullName: testCase().fullName },
+    ]);
+  });
+
   it("leaves every case on a platform unattributed when its latest nightly attempt lacks a shard report", () => {
     const missing = "full-portability-report-Windows-2-3";
     const timeout = { ...testCase("failed", "Test timed out"), fullName: "sample waits for a record" };

@@ -55,12 +55,15 @@ function unattributed(reason: string): Finding {
   return { verdict: "unattributed", reason };
 }
 
+/** tell a result from a case that was only listed, as by a run whose worker died before reaching it */
+function ran({ status }: ReportCase["occurrences"][number]): boolean { return status === "passed" || status === "failed"; }
+
 function firstAttemptTimeout(test: ReportCase): boolean {
   // a rerun that stopped early leaves a report too, so only the case's own later result shows that it ran again
   return test.occurrences.some(({ artifact, status, timeout }) =>
     status === "failed" && timeout && artifact.attempt === 1
     && !test.occurrences.some(later => later.artifact.shard === artifact.shard && later.artifact.attempt > 1
-      && (later.status === "passed" || later.status === "failed")));
+      && ran(later)));
 }
 
 /** Identify cases with at least one failure in the reports. */
@@ -69,7 +72,7 @@ export function failingCases(index: ReportIndex): ReportCase[] {
 }
 
 function outcomes(test: ReportCase): Set<string> {
-  return new Set(test.occurrences.map(item => item.status));
+  return new Set(test.occurrences.filter(ran).map(item => item.status));
 }
 
 function failureTexts(test: ReportCase): string[] {
@@ -92,7 +95,7 @@ function compareWithNightly(test: ReportCase, nightly: NonNullable<Comparison["n
   if (nightly.conclusion === "cancelled") return unattributed("The nightly run was cancelled.");
   const other = nightly.reports.cases.get(caseKey(test));
   if (other === undefined) return unattributed("The case is absent from the nightly reports on this platform.");
-  if (!other.occurrences.some(item => item.status === "passed" || item.status === "failed")) {
+  if (!other.occurrences.some(ran)) {
     return unattributed("The nightly did not complete the case on this platform.");
   }
   if (outcomes(test).size > 1 || outcomes(other).size > 1) {
