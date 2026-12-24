@@ -1013,7 +1013,7 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **6.6.a The six landing cases**
+    - `[x]` **6.6.a The six landing cases**
         - `singleton-landing-cases.e2e.test.ts` runs each case through a landing driver (`helpers/landing-driver.ts`)
           that runs every printed step in a fresh process and records each ask by kind and each release stop. Every
           case asks twice, publication and merge, at the head that lands. The removed review copy carries by path
