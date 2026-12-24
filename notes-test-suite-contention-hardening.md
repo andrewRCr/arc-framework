@@ -447,10 +447,8 @@ fixtures and scanned 3,604 test files; counts of source positions are not counts
   (§ 1.4), every case one call generates coalesced first; a sibling call and the config stay as they are
   (`agenda-handoff-history.test.ts:47` and `:133`). Six projects share three `testTimeout` sites, so a lowering of one
   checks every project and case that inherits it; reread the config with the source.
-- **Today's Windows ×3** (I3). 92 calls take `nestedRunLimit(timeLimit(...))` (`__tests__/helpers/call-limit.ts`), 30 s
-  on Linux and macOS and 90 s on Windows. Map each to its class argument and to the outer call, with today's effective
-  values by platform, so the first derivation folds the ×3 once, holds an unresolved Windows case at 90 s rather than 30
-  s, and leaves no ×3 over a fitted class. `NESTED_CALL_LIMIT` in helper options is a separate helper limit.
+- **Today's Windows ×3** (I3). 92 calls take `nestedRunLimit(timeLimit(...))` (`__tests__/helpers/call-limit.ts`), three times their class on Windows (90 s for `interim30s`, 630 s for `interim210s`). Map each to its class argument and to the outer call, with today's effective
+  values by platform, so the first derivation folds the ×3 once, holds an unresolved Windows case at today's Windows value rather than a third of it, and leaves no ×3 over a fitted class. `NESTED_CALL_LIMIT` in helper options is a separate helper limit.
 - **Every use of a shared constant** (I4). Index uses from the source, across importers, re-exports and aliases, hooks
   and helpers included, apart from which rows matched: `LIFECYCLE_TIMEOUT_MS` in `store-lifecycle-fixture.ts` has 39
   case calls in 17 files, `SESSION_COMMAND_TIMEOUT_MS` 23 in six and `ERRAND_TIMEOUT_MS` 14 in four. A declaration with
@@ -1534,27 +1532,47 @@ it is built.
 - **One locating run** (M1, M2). § 8.5 read each row's location from its own run and listed a row whose file changed
   since. All four branch-head dispatches carry their own locations, and 389 test files changed between them and
   `50df43c7b0`; at 57 old call positions a differently titled test now sits, so the old locations would map samples to
-  the wrong calls, while listing every changed file would list most of the first derivation's Linux samples. Each row
-  now maps through its file's and full name's row in one locating run, the whole-suite dispatch at the edited head for
-  the first derivation and the newest night after it, which the table records for replay. Because no other run's
-  location is read, whether an older run requested locations no longer matters. Superseded, in § 8.5 ¶1: "A row from a
-  run without locations matches a located row by file and full name. A row with no location, a row whose file or wrapper
+  the wrong calls, while listing every changed file would leave every sample from those files out of the fit. Each row
+  now maps through its file's and full name's rows in one locating run, which the table records for replay: a run the
+  session names, as the first derivation names the whole-suite dispatch at the edited head and a derivation before the
+  change lands on `main` (6.6) names a dispatch at its head, since `main`'s shard action passes no location flag until
+  then (at `66c4003482`); otherwise the newest night. Because no other run's location is read, whether an older run
+  requested locations no longer matters. A name whose rows there do not share one location, a located and an unlocated
+  namesake included, is listed and every declaration it could reach kept from lowering. Before writing, the head and the
+  whole test tree and Vitest config are checked against the head read, since rereading only the files read misses a new
+  importer; a moved head after 5.5.a's dispatch costs another dispatch. Superseded, in § 8.5 ¶1: "A row from a run
+  without locations matches a located row by file and full name. A row with no location, a row whose file or wrapper
   source changed since the run that located it, and a row whose call the script does not recognize are listed for the
-  session instead of edited." Set aside: each row's own location with a changed-source check (most of the window
-  listed), and old locations re-anchored by text (a rename or a moved call would be bridged by guesswork).
+  session instead of edited." Set aside: each row's own location with a changed-source check, and old locations
+  re-anchored by text, which would bridge a rename or a moved call by guesswork.
 - **A one-limit wrapper's unlocated rows** (G1; the Owner sent it to the gate on 2026-12-18). Vitest gave none of the 26
   projection-burst cases a location (`findTestFileStackTrace` accepts only a frame in the test file, and the suite's
   cases register later), so the wrapper list mapped none. A wrapper entry now maps an unlocated row only in a file whose
   one registration is a single call to that wrapper, which registers every case under its one declaration. The mixed
-  helpers stay listed every run: `registerDeliveryPositionSuite` and `registerCandidateLineageSuite`, about 81 rows a
-  platform in six files (one delivery file mixes 30, 60 and 240 s), beside the conformance rows, at one read per family;
-  § 8.2's "expected rarely" now says so. Set aside: a file-wide fallback, which would collapse a mixed file's limits.
+  helpers stay listed every run: `registerDeliveryPositionSuite` and `registerCandidateLineageSuite`, in six files (one
+  delivery file mixes 30, 60 and 240 s), beside the conformance rows, at one read per family; § 8.2's "expected rarely"
+  now says so. Set aside: a file-wide fallback, which would collapse a mixed file's limits.
 - **Durable references** (O1). Floors and ordered pairs must survive the first bulk edit's line shifts. The table names
-  a named constant by its file and binding, an unnamed call by its file and its cases' full names; a reference that
+  a named constant by its file and binding, an unnamed call by its file and its cases' full names; a limit with neither,
+  as the `afterAll` in `removal-sweep.ts`, the watchdog in `read-only-git-remote.ts` and the poll inside
+  `gate-qualification.test.ts`'s test are, takes a named binding in the change that records it. A reference that
   resolves to no declaration or to more than one stops the change it guards and is listed. Set aside: a source position,
   which one inserted import moves.
-- **Sweep.** 5.2.R builds all three. 5.3 records the locating run among the runs it records, and 5.3, 5.4, 5.R2 and 6.3
-  read declarations through 5.2.R's references, so their text stands. Criterion 15, mirrored in the task list, checks
-  A8, and 5.6 revalidates it with A5 to A7.
+- **A disposition for each listed group.** 5.5.b's "the session edits each row the script lists" cannot hold for a
+  renamed or deleted case, which has no call, or a limit a test checks, which stays fixed, so each listed group takes a
+  recorded disposition in the diff, an edit or no edit with its reason (the audit's S1).
+- **Sweep.** 5.2.R builds all three rules and the head check. 5.5.a's dispatch is the first derivation's locating run,
+  5.5.b records a disposition for each listed group, and 6.6 names its dispatch as its locating run. 5.3 records the
+  locating run among the runs it records, and 5.3, 5.4, 5.R2 and 6.3 read declarations through 5.2.R's references, so
+  their text stands. Criterion 15, mirrored in the task list, checks A8, and 5.6 revalidates it with A5 to A7.
+- **Independent pass 1** (amendment rubric, a fresh headless Codex reviewer, against `9b97aea404` with the records
+  copied in): one critical, five major and seven minor findings. Fixed: a reference rule that could not name a hook's, a
+  helper's or a test body's limit; no locating run for a derivation before the change lands on `main`; a located and an
+  unlocated namesake; 5.5.b's edit of every listed row; a reread that misses a new file; and three numbers in these
+  notes. One major predates A8: the Phase 5 exit criterion and 5.6's goal allow only listed suspected hangs at the
+  repeat dispatch, though A6 lets a too-slow case reach its limit under a known-failures entry; it changes
+  pre-commitment text, so it is put to the Owner. Cut: four descriptions of today's code in older text that change no
+  task (the conformance inventory case's location, the suite limit's overrides, the barrier constant's file, and § 8.2's
+  rare-listing estimate).
 
 ---
