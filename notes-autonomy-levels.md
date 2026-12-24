@@ -55,7 +55,7 @@
   and `6b9c5287` names the full rebuild (F10).
 - **Fix check, round 2,** over the spec at `aabf4b0a98baba53fb109d42245d8acc7262d5895a1e5e3ce8f8da478535ffb9`: 8
   findings by an independent reader, graded by the reader as 3 critical and 5 major, and verified as 2 critical, 3 major
-  and 3 minor. None was refuted. Nothing from this round is in the spec yet. Proposed:
+  and 3 minor. None was refuted. F1, F2, F3, F6 and F8 are answered in the rewrite below; F4, F5 and F7 are not fixed.
     - F1 and F2 (`cross-clone-authority`, seventh look): entry IDs could repeat across clones, and two differing answers
       could never be settled. One clone runs a granted Errand at a time, named in the grant by its machine ID
       (`getOrCreateMachineId`), and a run moves by leaving and resuming or on the person's word.
@@ -66,7 +66,16 @@
     - F4, F5 and F7: not fixed. F4 equals a change made just after a start. F5, an old confirmation replayed after a
       withdrawal, falls under the limit D2.8 states. F7 is the two file names D2.10 already states, 164 bytes for each
       finished Errand.
-- **The question round 1 left open is reopened:** round 2 found critical and major problems in D2.3 to D2.5 and D3.11.
+- **The loop ended as re-entered** and is recorded as the unit's `spec-finalization` pass 1, with both rounds in its
+  report. The grant's rules (D2.1 to D2.6, D3.11) were rewritten around one rule: one clone runs a granted Errand at a
+  time. These findings stay here until a fresh loop's first pass has taken them as context, or that loop is declined.
+- **Why a run can move by leaving and resuming with no further rule:** an Errand's record, grant and log share one ref,
+  so a clone that sees the Errand left has its whole log. Not moving the merge given with a queue's approval to
+  `errand-merge-release` was decided with this set, since nothing serious is left open in it.
+- **Older builds:** no check guards against one, by the project's compatibility rule before its first public release. A
+  checkout runs the build of its own branch (the package is linked into `node_modules`), so an Errand's checkout never
+  runs an older one by itself. The one rule that still rests on them is that leaving an Errand ends a merge given ahead
+  (D3.11).
 - **The rounds' files,** with the look files below: round 1's report
   `653f2d0a7d814cf3ed0eb3e7a31ac351d73cebfc307c72417a6f491e18b69b82.md`; round 2's prompt
   `97ca6ebdb04734a01e1f4f036607fefa06f35dcc5627ef5ba421d76edd272b05.md` and report
