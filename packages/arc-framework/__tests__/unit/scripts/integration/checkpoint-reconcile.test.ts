@@ -120,6 +120,9 @@ describe("the singleton checkpoint's own base merge", () => {
     expect(stopped).toMatchObject({ state: "blocked", reason: "conflict", payload: { paths: ["src/example.ts"] },
       remedy: { text: expect.stringContaining(`Merge ${BASE} into the branch without rebasing`),
         argv: ["arc", "integrate", "checkpoint", "example"] } });
+    // the commit goes without the Owner only where all three facts hold
+    expect(stopped).toMatchObject({ remedy: { text: expect.stringMatching(
+      /without the Owner's approval only where .*review has settled, .*admission evidence is complete and .*not a design question/u) } });
     const resolved = await runIntegrationCheckpoint({ schemaVersion: 1, workUnit: "example" }, { ...conflicted,
       readUnpublishedReconcile: async () => ({ expectedBase: BASE, expectedHead: HEAD, mergedHead: MERGED, dependencyChange: null }) });
     expect(resolved).toMatchObject({ state: "reconciled", payload: { merge: "unpublished", mergedHead: MERGED } });

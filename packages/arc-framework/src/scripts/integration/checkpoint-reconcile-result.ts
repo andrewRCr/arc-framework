@@ -138,9 +138,15 @@ export function replanCheckpointResult(workUnit: string, input: {
   });
 }
 
-/** the stop for a base merge Git cannot make by itself, which the session makes by hand and the checkpoint reads */
+/**
+ * the stop for a base merge Git cannot make by itself, which the session makes by hand and the checkpoint reads.
+ *
+ * whether the resolution is a design question is the session's to judge, so the remedy states the whole condition under
+ * which the commit needs no approval, and the Owner's place everywhere else.
+ */
 export function handMergeRemedy(workUnit: string, baseOid: string): SpineRemedy {
   return spineRemedy("The planned base merge conflicts, so it is made by hand and read before its push.",
-    `Merge ${baseOid} into the branch without rebasing, resolving the named paths, and commit it, asking the Owner first `
-    + "where the resolution is a design question; then re-run", checkpointResumeArgv(workUnit));
+    `Merge ${baseOid} into the branch without rebasing, resolving the named paths. Commit it without the Owner's approval only where `
+    + "the design unit's review has settled, the host's admission evidence is complete and the resolution is not a design question, "
+    + "and show the Owner the resolution before the commit otherwise. Then re-run", checkpointResumeArgv(workUnit));
 }
