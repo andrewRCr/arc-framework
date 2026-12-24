@@ -2046,34 +2046,6 @@
 
 - _Captured during:_ `git-read-reuse` create-spec, spec review loop 1 (Owner-approved capture, 2026-12-07).
 
-### `[ ]` **Grade a code claim as a material design-review finding only when a decision rests on it**
-
-- _Created:_ `2026-12-22`
-- _Id:_ `a6c357f3`
-- _Kind:_ Improve
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
-
-- _Observation:_ on 2026-12-08 the four `review-right-sizing` design sessions (`review-orchestration-right-sizing`,
-  `review-evaluator-isolation`, `store-cross-call-sharing`, `local-review-default`) kept finding 13 to 28 material
-  findings per fresh complete pass, flat across loops, while their fix rounds converged (`local-review-default`'s spec
-  fix rounds 7, 5, 3, 1, then a fresh pass found 13). About half the latest fresh passes' findings name a wrong or
-  incomplete claim about today's code among what fails (14 of 19, 7 of 13, 5 of 15, about 7 of 24). Drafts cite
-  functions and lines, so a design review grades them at implementation level, and those counts drive the
-  non-convergence signal the Owner weighs.
-
-- _Interim rule:_ a line in `project-manager.ARC`'s in-force list (Owner, 7:21 pm CT, "agree on all … agree with your 2
-  and 3"): a claim about current code is material only where a decision would change if it were corrected; otherwise it
-  is a correction, fixed and listed for the spec and build, not counted in the round's trend and not held against
-  readiness.
-
-- _Approach:_ make it the design and spec review rubric's grading bar (source-grounding at artifact scope, readiness
-  divergence). Read `be708447` (the review bar for 100 to 120 KB drafts, now folded in
-  `review-orchestration-right-sizing`'s draft) with it, and say which it settles. The counting half, the triage that
-  counts a round's trend with `a7c8e31a`, went to `planning-review-records` as inbound entry `fc2a1377` (2026-12-09).
-
-- _Captured during:_ `project-manager.ARC`, answering the Owner's question about sustained non-convergence, 2026-12-08.
-
 ### `[ ]` **Probe the range a hosted provider says it reviewed**
 
 - _Created:_ `2026-12-22`
