@@ -433,8 +433,9 @@ hook looks for it there. Four of the six failures are that alone: `verify-integr
 on `exec: arc: not found`, and on Linux without `arc` on PATH the first launcher fails the same four the same way
 while the fixed one passes all seven. A fixture's installed pre-commit hook that finds no `arc` skips `arc check
 pre-commit`, so a pass whose fixture commits through those hooks may have run short or passed only for that. The run is
-kept as raw evidence; the measurement is the second dispatch, the whole plan again with the launcher giving its child
-the PATH `npm run` gives `test:full`. Read from the first run, for the second to confirm or correct:
+kept as raw evidence; the measurement is the second dispatch, `51613506052` at `8bada63965`, the whole plan again with
+the launcher giving its child the PATH `npm run` gives `test:full`. Read from the first run, for the second to confirm
+or correct:
 
 - `session-envelope-compat.e2e.test.ts`'s added case ran 42 s, past its 30 s, and failed its golden on three paths
   written with backslashes (the compaction seed's and `WORKING-MEMORY.md`'s), so on Windows it fails, not hangs.
