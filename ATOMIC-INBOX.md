@@ -4383,3 +4383,21 @@
   always the archived one; that would cover the offline case too.
 
 - _Captured during:_ the change that makes a handoff pull before it writes.
+
+### `[ ]` **Let a checkout close while another unit's file it shows holds a conflict**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `aa3f0075`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+
+- _Observation:_ every checkout shows the files of every open design unit, and `arc errand close` refuses with
+  `preservation-unproven` while any file it shows holds an unresolved conflict. So a clash in one unit's notes stops
+  every Errand in every checkout from closing until that unit's own session resolves it. Seen on 2026-12-24: two
+  conflicts in one unit's notes held the close of an Errand that had never touched the file.
+
+- _Approach:_ hold the close only for conflicts this checkout could lose, such as an unsaved edit of its own. The other
+  unit's two versions are already in the store and survive the checkout's removal.
+
+- _Captured during:_ closing an Errand after its merge.
