@@ -7,8 +7,8 @@ import type { LandingDriver, Printed } from "../helpers/landing-driver.js";
 import { commitsErrandFix, errandPath, errandPull, errandRepository, errandRoutingFacts, fullErrand, type ErrandFixture,
   type ErrandSession, type LaneProgress } from "../helpers/landing-errand.js";
 import { follow, suppliedValues } from "../helpers/landing-reads.js";
-import { changedPath, commitsFix, mergeAtCheckpoint, passReviewed, publicationAsk, publish, reads, singleton, slug, type Fixture }
-  from "../helpers/landing-singleton.js";
+import { branch, changedPath, commitsFix, mergeAtCheckpoint, passReviewed, publicationAsk, publicationOf, publish, reads, readsAt, singleton, slug,
+  type Fixture } from "../helpers/landing-singleton.js";
 
 // the cases took 2 to 21 s on Linux runners; hosted Windows runs landings like these about six times slower
 const testTimeout = 240_000;
@@ -21,7 +21,7 @@ const preparedReads = (d: LandingDriver) => d.steps.filter(step => step.command 
 type HostedVerdict = { attempt: LaneProgress["attempts"][number]; handle: { admission: { logicalPass: number } } };
 
 /** the Errand's values, whose only local read is a fix's, and which comes back clean */
-const errandReads = (f: ErrandFixture, d: ErrandSession) => suppliedValues(d, f.cwd, { local: [], path: errandPath,
+const errandReads = (f: ErrandFixture, d: ErrandSession) => suppliedValues(d, { local: [], path: errandPath,
   routingFacts: errandRoutingFacts, launch: () => d.launch([], { purpose: "follow-up" }) });
 
 /** follow the lane's own result to the opened pull request, then to its resolution there */
@@ -175,28 +175,186 @@ it.each([
   expect([preparedReads(d), await reviewer.requests()]).toEqual([0, 1]);
 }, testTimeout);
 
-it.each([
-  ["listed first", hostedFirst, {}],
-  ["chosen explicitly over a local one listed first", localFirst, chosen],
-] as const)("reads a singleton's fix with its local source after a hosted one, %s, found something", async (_selected, sources, choice) => {
-  const f = await singleton({ sources });
-  const { d, reviewer } = await passReviewed(f);
+/** read the first pull-request pass, whose one finding the Owner approves a fix for, through the fix's local read */
+async function readSingletonFix(f: Fixture, landing: Awaited<ReturnType<typeof passReviewed>>, choice: object, grade: "minor" | "major") {
+  const { d, reviewer } = landing;
   const first = await f.head();
   const { values, requested } = await openSingleton(f, d, choice);
   const commit = commitsFix(f, d);
   const read = await follow(d, requested, { values, before: async (result) => {
-    if (result.state === "requested") await reviewer.deliver(first, changedPath, "P2");
+    if (result.state === "requested") await reviewer.deliver(first, changedPath, grade === "major" ? "P1" : "P2");
     if (result.state === "awaiting-approval") {
       expect(result.payload, JSON.stringify(result)).toMatchObject({ provisionalPassAssessment: { fixReader: { kind: "local" } } });
     }
     return commit(result);
   } });
   expect(read, JSON.stringify(d.arms)).toMatchObject({ state: "advisory-complete", nextAction: "none" });
-  const fixHead = await f.head();
-  // publication is claimed, so the second workflow re-enters by the unit's name, which moves it to the fix head
+  return { values, fixHead: await f.head() };
+}
+
+it.each([
+  ["listed first", "minor", "sensitive", hostedFirst, {}],
+  ["chosen explicitly over a local one listed first", "minor", "sensitive", localFirst, chosen],
+  // a routine change's terms close on clean reads of the fixes, whatever the pass found
+  ["listed first", "major", "routine", hostedFirst, {}],
+] as const)("reads a singleton's fix with its local source after a hosted one, %s, found something %s in a change of %s risk",
+  async (_selected, grade, reviewRisk, sources, choice) => {
+    const f = await singleton({ sources, reviewRisk });
+    const landing = await passReviewed(f);
+    const { d, reviewer } = landing;
+    const { values, fixHead } = await readSingletonFix(f, landing, choice, grade);
+    // publication is claimed, so the second workflow re-enters by the unit's name, which moves it to the fix head
+    const claimed = await d.enter(["review", "pre-publication", slug]);
+    const settled = await follow(d, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
+    expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
+    expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
+    expect([preparedReads(d), await reviewer.requests()]).toEqual([1, 1]);
+  }, testTimeout);
+
+const bar = { completeProducerId: expect.any(String), critical: 0, major: 1 };
+const passOwed = { kind: "code-read-owed", remedy: expect.stringContaining("another complete pass") };
+
+it.each([
+  ["listed first", "by the unit's name", hostedFirst, {}],
+  ["listed first", "with its judgments", hostedFirst, {}],
+  ["chosen explicitly over a local one listed first", "by the unit's name", localFirst, chosen],
+  ["chosen explicitly over a local one listed first", "with its judgments", localFirst, chosen],
+] as const)("takes a singleton's next complete pass on its pull request after a hosted source, %s, found something major, entered %s",
+  async (_selected, entry, sources, choice) => {
+    const f = await singleton({ sources });
+    const landing = await passReviewed(f);
+    const { d, reviewer } = landing;
+    const { values, fixHead } = await readSingletonFix(f, landing, choice, "major");
+    const approved = await publicationOf(f);
+    // the fix reads clean, and publication moves to its head under the terms it was approved with
+    const claimed = await d.enter(entry === "with its judgments" ? f.prePublication : ["review", "pre-publication", slug]);
+    expect(claimed, JSON.stringify(claimed)).toMatchObject({ state: "act-ready", nextAction: "push", closure: { blockers: [], codeBar: bar } });
+    expect(await publicationOf(f)).toEqual({ ...approved, headSha: fixHead });
+    const reopened = await follow(d, claimed, { values, before: async result => result.state === "open" ? "stop" : undefined });
+    const owed = await d.enter(["integrate", "checkpoint", slug], undefined, null);
+    expect(owed, JSON.stringify(owed)).toMatchObject({ state: "blocked", detail: passOwed.remedy });
+    const status = await d.next(reopened) ?? {};
+    expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
+      action: { provider: "codex-pr", coverage: "complete", target: { headSha: fixHead } } });
+    const verdict = await follow(d, await d.enter(["review", "hosted", "request", "-"], status.action), { values, before: async (result) => {
+      if (result.state === "requested") await reviewer.deliver(fixHead);
+      return undefined;
+    } });
+    expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
+    expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(fixHead);
+    expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
+    expect(d.stops()).toEqual(["push", "commit", "push"]);
+    expect([preparedReads(d), await reviewer.requests()]).toEqual([1, 2]);
+  }, testTimeout);
+
+it.each([
+  ["keeps the marks where the base took the same edits", true, "carried"],
+  ["marks every criterion again where the fix changed the reviewed content", false, undefined],
+] as const)("records a published fix's answers after code review is turned off, and %s", async (_marks, adopted, marking) => {
+  const f = await singleton({ sources: hostedFirst });
+  const { d, reviewer } = await passReviewed(f);
+  const { values, requested } = await openSingleton(f, d, {});
+  const reviewed = await f.head();
+  const recorded = await follow(d, requested, { values, before: async (result) => {
+    if (result.state === "requested") await reviewer.deliver(reviewed, changedPath, "P2");
+    if (result.state === "ready-to-fix") {
+      await writeFile(join(f.cwd, ".arc", "system", "arc-config.yml"), "branch.base: main\narchive.cadence: manual\n"
+        + "storage.track_design_docs: none\nreview.standard_sources: []\n");
+      await f.git("add", "-A");
+      await d.commit("chore: turn code review off");
+      await writeFile(join(f.cwd, "repair.ts"), "export const landed = false;\n");
+      await f.git("add", "repair.ts");
+      const fix = await d.commit("fix: correct the default");
+      if (adopted) {
+        await f.git("switch", "--detach", "refs/remotes/origin/main");
+        await f.git("cherry-pick", `${reviewed}..${fix}`);
+        await f.git("push", "origin", "HEAD:main");
+        await f.git("switch", branch);
+      }
+    }
+    return undefined;
+  } });
+  expect(recorded, JSON.stringify(d.arms)).toMatchObject({ mode: "review-launch", state: "recorded", payload: { launch: {
+    postPublicationFixes: [{ shippedOutcomeChanged: false, addsDeferral: false }] } } });
+  const { launch } = recorded.payload as { launch: { criteriaMarking?: string } };
+  expect(launch.criteriaMarking).toBe(marking);
+  expect("criteriaRead" in launch).toBe(!adopted);
+  for (const read of ["codeRead", "owedCodeRead"]) expect(launch).not.toHaveProperty(read);
+  expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition"]);
+  expect([preparedReads(d), await reviewer.requests()]).toEqual([0, 1]);
+}, testTimeout);
+
+it("lands a singleton whose last complete pass found something major on the Owner's accepted stop at the fix", async () => {
+  const f = await singleton({ sources: hostedFirst });
+  const landing = await passReviewed(f);
+  const { d, reviewer } = landing;
+  const { values, fixHead } = await readSingletonFix(f, landing, {}, "major");
   const claimed = await d.enter(["review", "pre-publication", slug]);
+  const reopened = await follow(d, claimed, { values, before: async result => result.state === "open" ? "stop" : undefined });
+  const offer = await d.enter(["review", "stop", "-"], { schemaVersion: 1, action: "offer" });
+  expect(await d.next(offer, await values(offer)), JSON.stringify(offer)).toMatchObject({ state: "owner-accepted" });
+  expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(fixHead);
+  expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "accepted-stop", "merge"]);
+  expect(await reviewer.requests()).toBe(1);
+}, testTimeout);
+
+it("takes a published singleton's next complete pass with its local source after that source's later read found something major", async () => {
+  const f = await singleton({ sources: localFirst });
+  const { d, reviewer } = await passReviewed(f);
+  const { pending } = await readsAt(f, d);
+  const opened = await follow(d, await publish(d, await publicationAsk(f, d, pending)), { values: reads(f, d, []),
+    before: async result => result.state === "open" ? "stop" : undefined });
+  expect(await d.next(opened)).toMatchObject({ state: "settled" });
+  await writeFile(join(f.cwd, changedPath), "export const landed = true;\nexport const later = 1;\n");
+  await f.git("add", changedPath);
+  await d.commit("Change the landed content after publication");
+  // the difference's read finds something major, its fix reads clean, and the lane takes its next complete pass before the push
+  const values = reads(f, d, ["findings"], { severity: "major" });
+  const commit = commitsFix(f, d);
+  const read = await follow(d, await d.enter(f.prePublication, undefined, null), { values, before: commit });
+  expect(read, JSON.stringify(d.arms)).toMatchObject({ state: "advisory-complete", nextAction: "none" });
+  const fixHead = await f.head();
+  const short = await d.enter(["review", "pre-publication", slug], undefined, null);
+  expect(short, JSON.stringify(short)).toMatchObject({ state: "closure-open", nextAction: "finish-review", closure: { codeBar: bar } });
+  // the later read was itself a complete pass, so the next is past the ceiling, and the printed re-entry carries the Owner's grant
+  expect(short, JSON.stringify(short)).toMatchObject({ policy: { state: "approval-required" } });
+  const granted = await d.next(short) ?? {};
+  expect(granted, JSON.stringify(granted)).toMatchObject({ state: "closure-open", policy: { state: "ready", nextAction: "local-prepare" },
+    continuation: { argv: ["arc", "review", "local", "prepare", "-"], stdin: { policyJudgment: { ceilingOverride: { nextPass: 4 } } } } });
+  const complete = await follow(d, granted, { values });
+  expect(complete, JSON.stringify(d.arms)).toMatchObject({ state: "advisory-complete", nextAction: "none" });
+  // the lane's progress moved, so the author returns with the same judgments
+  const claimed = await d.enter(f.prePublication, undefined, null);
   const settled = await follow(d, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
   expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
-  expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
-  expect([preparedReads(d), await reviewer.requests()]).toEqual([1, 1]);
+  expect(await reviewer.requests()).toBe(0);
+}, testTimeout);
+
+it("refuses an Errand's merge one complete pass short, and names the lane's next pass from the refusal", async () => {
+  const f = await fullErrand({ sources: hostedFirst });
+  const d = f.session();
+  const first = await d.approveChange("fix: land the fix");
+  const { values, resolved } = await openErrand(f, d, {});
+  const commit = commitsErrandFix(f, d);
+  await follow(d, resolved, { values, before: async (result) => {
+    if (result.state === "requested") await f.reviewer.deliver(first, errandPath, "P1");
+    return commit(result);
+  } });
+  const fixHead = await f.head();
+  // the session pushes and asks for the merge itself, past the push act that would have named the pass
+  await d.push(f.branch);
+  const progress: LaneProgress = { completedPasses: 2, attempts: [{ sourceId: "delegated-agent", outcome: "clean",
+    reviewOperationId: values.reads[0]?.operationId ?? "" }] };
+  const short = await d.act("merge", progress);
+  expect(short, JSON.stringify(short)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
+    closure: { codeBar: bar, blockers: [passOwed] } });
+  const verdict = await follow(d, short, { values, before: async (result) => {
+    if (result.state === "requested") await f.reviewer.deliver(fixHead);
+    return undefined;
+  } });
+  expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
+  const { attempt, handle } = verdict as unknown as HostedVerdict;
+  const ask = await d.act("merge", { completedPasses: handle.admission.logicalPass, attempts: [attempt] });
+  expect(await mergeErrand(f, d, ask, values)).toBe(fixHead);
+  expect(await f.reviewer.requests()).toBe(2);
 }, testTimeout);

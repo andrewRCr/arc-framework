@@ -29,7 +29,7 @@ async function errandFix(until: "awaiting-approval" | "ready-to-fix") {
   const f = await fullErrand({ sources });
   const d = f.session();
   await d.approveChange("fix: land the fix");
-  const values = suppliedValues(d, f.cwd, { local: [], path: errandPath, routingFacts: errandRoutingFacts,
+  const values = suppliedValues(d, { local: [], path: errandPath, routingFacts: errandRoutingFacts,
     launch: () => d.launch([], { purpose: "follow-up" }) });
   // the first look runs on the pull request, and the local reader is back when its findings are answered
   const opened = await follow(d, await d.act("push", undefined, lost), { values, before: async result => result.state === "open" ? "stop" : undefined });
@@ -48,8 +48,12 @@ async function errandFix(until: "awaiting-approval" | "ready-to-fix") {
 
 it("refuses an approval that says the reader the ask showed is gone, so the ask shows the one that replaces it", async () => {
   const { f, d, values, reached: ask } = await errandFix("awaiting-approval");
-  const reply = await values(ask);
-  const refused = await d.next(ask, { ...reply, "reply.policyRequest": { ...reply["reply.policyRequest"] as object, ...lost } }, 1) ?? {};
+  const supplied = await values(ask);
+  const { stdin } = ask.continuation as unknown as { stdin: { reply: { policyRequest: object } } };
+  // no printed step asks for the lost reader here, so the session adds it to the printed request by hand
+  const refused = await d.enter(["review", "respond", "-"], { ...stdin, reply: { ...stdin.reply, groupIds: supplied["reply.groupIds"],
+    approval: supplied["reply.approval"], postPublicationFixAnswers: supplied["reply.postPublicationFixAnswers"],
+    policyRequest: { ...stdin.reply.policyRequest, ...lost } } }, 1);
   expect(refused, JSON.stringify(refused)).toMatchObject({ error: { message:
     expect.stringContaining("Reissue the proposal with localCodeReaderUnavailable") } });
   expect(await f.reviewer.requests()).toBe(1);
@@ -139,7 +143,7 @@ it("offers the stop, and its return, where an Errand's fix has no reader left at
   const f = await fullErrand();
   const d = f.session();
   await d.approveChange("fix: land the fix");
-  const values = suppliedValues(d, f.cwd, { local: ["findings"], path: errandPath, routingFacts: errandRoutingFacts,
+  const values = suppliedValues(d, { local: ["findings"], path: errandPath, routingFacts: errandRoutingFacts,
     launch: () => d.launch([], { purpose: "follow-up" }) });
   const commit = commitsErrandFix(f, d);
   const release = await follow(d, await d.lane(), { values, before: async (result) => {

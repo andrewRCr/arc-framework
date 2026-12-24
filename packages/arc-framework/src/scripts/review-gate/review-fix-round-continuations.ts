@@ -15,6 +15,7 @@ import { FIX_ROUND_LIFETIME, fixHeadEntry, parseReviewFixRound } from "./core/re
 import { LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 import { ReviewClosureSchema, type ReviewClosure } from "./review-closure-schema.js";
+import type { FixHeadMarks } from "./runtime/review-launch-marks.js";
 import { closureStopTerms, continueAfterResolve } from "./review-resolve-continuations.js";
 
 const RESOLVE_ARGV = ["arc", "review", "resolve", "-"] as const;
@@ -40,6 +41,8 @@ export interface FixReadJudgment {
   localCodeReaderUnavailable?: true;
   /** whether the project configures a local reader, and one that reads on a pull request */
   configured(): Promise<{ local: boolean; hosted: boolean }>;
+  /** what the author's marks need at the fix head, where no code read follows the fix */
+  marksAt(fixHead: string): Promise<FixHeadMarks>;
 }
 /** a next step, and the one that follows it or stands in for it */
 interface NextSteps { continuation: ReviewContinuation; retry?: ReviewContinuation }
@@ -82,16 +85,31 @@ function resolveAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
     correction: "Resolve the lane at the fix head", argv: RESOLVE_ARGV, stdin: entry });
 }
 
-function nextLook(entry: Entry, resolved: unknown, fixRound: string | undefined, fixHead: string): NextSteps {
+/**
+ * the launch that writes a round no code read follows, asking for the marks only where they are owed.
+ *
+ * a criteria fix's bounded read takes a launch that keeps the marks until it ends, and marks made again take one too.
+ * A re-marking an earlier launch still awaits is witnessed alone, and marks that stand are carried by the launch.
+ */
+function recordRound(fixRound: string, fixHead: string, marks: FixHeadMarks): ReviewContinuation {
+  const readsCriteria = parseReviewFixRound(fixRound).criteria !== undefined;
+  const witnesses = marks === "awaited" && !readsCriteria;
+  const asks = witnesses || marks === "made-again";
+  const correction = readsCriteria ? "Launch the criteria fix's read with the fix round"
+    : asks ? "Record the re-marking with the fix round" : "Record the fix round, whose launch keeps the earlier marks";
+  return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and no code read is owed there.`,
+    correction, argv: LAUNCH_ARGV,
+    stdin: { schemaVersion: 1, purpose: witnesses ? "marks-only" : "follow-up", fixRound, ...(asks ? {} : { marks: [] }) },
+    supply: [{ path: ["sizedAt"], detail: SIZING }, ...(asks ? [{ path: ["marks"], detail: MARKS }] : [])],
+    reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } });
+}
+
+async function nextLook(entry: Entry, resolved: unknown, fixRound: string | undefined, fixHead: string,
+  judgment: Pick<FixReadJudgment, "marksAt">): Promise<NextSteps> {
   const continued = ContinuedSchema.safeParse(resolved);
   if (!continued.success) {
-    // no read is owed at the fix head, so the re-marking alone is the launch that writes the round
     return { continuation: resolved === undefined || !writesIntoLaunch(fixRound) ? resolveAtFixHead(entry, fixHead)
-      : reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and no read is owed there.`,
-        correction: "Record the re-marking with the fix round", argv: LAUNCH_ARGV,
-        stdin: { schemaVersion: 1, purpose: "marks-only", fixRound },
-        supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }],
-        reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } }) };
+      : recordRound(fixRound, fixHead, await judgment.marksAt(fixHead)) };
   }
   const { continuation, retry } = continued.data;
   const back = retry === undefined ? {} : { retry };
@@ -137,7 +155,8 @@ Promise<unknown> {
   const laterRead = LaterReadSchema.safeParse(resolved).data?.laterRead.kind;
   const singleton = state === "singleton-advanced" || state === "singleton-current";
   const launches = singleton && (laterRead === "hosted" || (laterRead === "accepted-stop" && (await judgment.configured()).hosted));
-  const next = launches ? { continuation: launchAtFixHead(fixRound, fixHeadSha, unavailable) } : nextLook(entry, resolved, fixRound, fixHeadSha);
+  const next = launches ? { continuation: launchAtFixHead(fixRound, fixHeadSha, unavailable) }
+    : await nextLook(entry, resolved, fixRound, fixHeadSha, judgment);
   const closed = ClosedAtFixSchema.safeParse(resolved);
   const hosted = laterRead === "hosted" || launches;
   const returns = hosted && closed.success && closed.data.closure.blockers.some(blocker => blocker.kind === "code-fix-read-owed")

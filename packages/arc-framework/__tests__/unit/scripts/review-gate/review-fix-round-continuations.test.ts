@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { bindReviewFixRound, ReviewFixRoundSchema } from "../../../../src/scripts/review-gate/core/review-fix-round.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../../src/scripts/review-gate/policy/standard-review.js";
+import type { FixHeadMarks } from "../../../../src/scripts/review-gate/runtime/review-launch-marks.js";
 import { continueToNextLook } from "../../../../src/scripts/review-gate/review-fix-round-continuations.js";
 
 const reviewedHead = "a".repeat(40);
@@ -34,10 +35,10 @@ const resolvedStop = { state: "unavailable", nextAction: "stop", laterRead: { ki
   closure: { retired: [], blockers: [{ ...resolvedHosted.closure.blockers[0], laterRead: { kind: "accepted-stop" } }] } };
 
 async function nextLook(state: string, fixRound: string, judgment: { localCodeReaderUnavailable?: true },
-  configured = { local: true, hosted: true }, resolved: object = resolvedHosted) {
+  configured = { local: true, hosted: true }, resolved: object = resolvedHosted, marks: FixHeadMarks = "made-again") {
   const entries: unknown[] = [];
   const result = await continueToNextLook(advanced(state, fixRound), entry => { entries.push(entry); return Promise.resolve(resolved); },
-    { ...judgment, configured: () => Promise.resolve(configured) });
+    { ...judgment, configured: () => Promise.resolve(configured), marksAt: () => Promise.resolve(marks) });
   return { result, entries };
 }
 
@@ -113,5 +114,26 @@ describe("a fix whose read has no reader left before a pull request opens", () =
   it("names the fix round the acceptance takes, never a launch that says no read is owed", async () => {
     const { result } = await nextLook("singleton-advanced", answered, lost, { local: true, hosted: false }, resolvedStop);
     expect(result).toMatchObject({ continuation: { ...offered, text: expect.stringContaining(answered) }, retry: recheck });
+  });
+});
+
+describe("a published fix that no code read follows", () => {
+  const answered = { answers: [{ fixId: "default:F1", shippedOutcomeChanged: false, addsDeferral: false }] };
+  const criteria = { ...answered, criteria: { pass: 1, findingIds: ["coverage:F1"] } };
+  const reviewOff = { state: "no-op", nextAction: "none" };
+
+  it.each([
+    ["keeps the marks that stand", answered, "kept", { purpose: "follow-up", marks: [] }, ["sizedAt"]],
+    ["witnesses the re-marking an earlier launch awaits", answered, "awaited", { purpose: "marks-only" }, ["sizedAt", "marks"]],
+    ["marks again what the fix changed", answered, "made-again", { purpose: "follow-up" }, ["sizedAt", "marks"]],
+    // a marks-only launch takes no criteria fix, whose own read this launch opens
+    ["launches a criteria fix's bounded read", criteria, "awaited", { purpose: "follow-up", marks: [] }, ["sizedAt"]],
+  ] as const)("%s in the launch that records its round", async (_name, extra, marks, stdin, supply) => {
+    const fixRound = round(extra);
+    const { result } = await nextLook("singleton-advanced", fixRound, {}, undefined, reviewOff, marks);
+    const { continuation } = result as { continuation: { argv: string[]; stdin: object; supply: { path: string[] }[] } };
+    expect(continuation).toMatchObject({ argv: ["arc", "review", "launch", "-"], reference: { value: fixRound } });
+    expect(continuation.stdin).toEqual({ schemaVersion: 1, fixRound, ...stdin });
+    expect(continuation.supply.map(({ path }) => path.join("."))).toEqual(supply);
   });
 });

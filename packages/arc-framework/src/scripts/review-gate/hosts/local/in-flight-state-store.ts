@@ -57,7 +57,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     this.outcomeWriter = input.outcomes;
     this.withReviewAdmissionLock = input.withReviewAdmissionLock;
     this.nativeFacts = { outcomes: input.outcomes, evidence: input.evidence, decisions: input.decisions,
-      responses: input.responses, readProjectId: input.projectId, readLaunchedPassProgress: producerId => this.readLaunchedPassProgress(producerId) };
+      responses: input.responses, readProjectId: input.projectId, readLaunchedPassProgress: this.readLaunchedPassProgress.bind(this) };
     if (input.workItem.type !== "work-item" || input.workItem.uid === undefined) {
       throw new LocalOperationStateStoreError("work-item-uid-required");
     }
@@ -127,14 +127,16 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     return [...claims.filter(claim => claim.pendingOperationId === undefined || !ended.has(claim.pendingOperationId)), ...outcomes.filter(outcome => isLive(outcome.lineage))];
   }
 
-  private async readLaunchedPassProgress(producerId?: string) {
+  private async readLaunchedPassProgress(producerId?: string, ownRequestId?: string) {
     const launches = await this.input.readLaunches?.();
     if (launches === undefined || launches.length === 0) return undefined;
     const [outcomes, confirmed] = await Promise.all([this.outcomes(), readConfirmedLocalResults(this.input.decisions)]);
     const concluded = outcomes.filter(outcome => outcome.local === undefined || confirmed.has(outcome.attemptId));
     const counts = countLaunchedProducerPasses(launches, concluded, producerId);
     if (counts === undefined) return undefined;
-    const { logicalPass: next } = allocateFreshReviewPass(await this.readReviewPassClaims(launches));
+    const claims = await this.readReviewPassClaims(launches);
+    const { logicalPass: next } = allocateFreshReviewPass(ownRequestId === undefined ? claims
+      : claims.filter(claim => claim.hostedIntent !== ownRequestId && claim.hostedReservation !== ownRequestId));
     return { ...counts, next };
   }
 

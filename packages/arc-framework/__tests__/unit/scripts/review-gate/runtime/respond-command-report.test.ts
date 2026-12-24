@@ -141,7 +141,7 @@ it.each(["singleton", "errand"] as const)("asks whether each proposed %s fix cha
   const before = await respondToReviewCommand(request, deps);
   expect(before.payload).not.toHaveProperty("postPublicationFixQuestions");
   const readFacts = deps.readProvisionalPassFacts;
-  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), hasPullRequest: true });
+  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), published: true });
   const after = await respondToReviewCommand(request, deps);
   if (after.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(after.payload).toMatchObject({ postPublicationFixQuestions: [{ read: "code", findingId: records.finding.findingId }] });
@@ -397,7 +397,7 @@ it("requires both post-publication answers before releasing the approved fix", a
   const records = fixture();
   const deps: RespondCommandDependencies = dependencies(records);
   const readFacts = deps.readProvisionalPassFacts;
-  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), hasPullRequest: true });
+  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), published: true });
   const request = proposalRequest(records);
   const grouped = { ...request, report: { ...request.report, groups: [
     { groupId: "repair", read: "code", title: "Repair", findingIds: [records.finding.findingId] },

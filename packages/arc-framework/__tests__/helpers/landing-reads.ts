@@ -13,8 +13,8 @@ import { delimiter, join } from "node:path";
 import { expect } from "vitest";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
-import { responsePolicyRequest, type ResponsePolicySource } from "../fixtures/review-response-policy.js";
 import { cleanCriteriaValues, cleanResult, namedCommand, type LandingDriver, type Printed } from "./landing-driver.js";
+import type { Continuation } from "./review-continuation-walk.js";
 import type { LocalPreparePayload } from "./review-protocol.js";
 
 /** the Owner's approval, as an ask's reply carries it */
@@ -38,17 +38,18 @@ export function fixProposal(findingIds: readonly string[], path: string, severit
 }
 
 /** the finding identities and grade a printed result reports, from a hosted verdict or the attested local finding */
-function reportedFindings(result: Printed): { ids: string[]; severity: "minor" | "major" } {
+function reportedFindings(result: Printed, local: "minor" | "major"): { ids: string[]; severity: "minor" | "major" } {
   const hosted = result.findings as { findingId: string; severity: string }[] | undefined;
   if (Array.isArray(hosted) && hosted.length > 0) {
     return { ids: hosted.map(entry => entry.findingId), severity: hosted.some(entry => entry.severity !== "minor") ? "major" : "minor" };
   }
-  return { ids: [localFinding.findingId], severity: localFinding.severity };
+  return { ids: [localFinding.findingId], severity: local };
 }
 
 /** the author's proposal and report for the findings a result names, as `review respond` takes them */
-export function responseFor(result: Printed, path: string): { proposal: unknown; report: unknown } {
-  const { ids, severity } = reportedFindings(result);
+export function responseFor(result: Printed, path: string, local: "minor" | "major" = localFinding.severity):
+{ proposal: unknown; report: unknown } {
+  const { ids, severity } = reportedFindings(result, local);
   const proposal = fixProposal(ids, path, severity);
   return { proposal, report: (withReviewReport({ proposal }) as { report: unknown }).report };
 }
@@ -65,6 +66,8 @@ export async function validatedMergeMethod(d: LandingDriver) {
 export interface ReadScript {
   /** the evaluator's result for each prepared local read, in order; clean once the list runs out */
   local: ("clean" | "findings")[];
+  /** the grade of what a local read finds, minor unless the case says major */
+  severity?: "minor" | "major";
   /** the path the change's finding and fix touch */
   path: string;
   /** the change set's routing judgments, as the review's entry was composed from */
@@ -73,19 +76,24 @@ export interface ReadScript {
   launch(): Promise<object>;
   /** the session's judgment that the configured local reader cannot run, where a response asks for it */
   localCodeReaderUnavailable?: true;
-  /** members the Owner's reply to a disposition ask adds to its lane request, such as a held complete pass */
-  reply?: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  /** whether the Owner's reply to a disposition ask takes the complete pass past the ceiling that the ask offers */
+  takesPassPastCeiling?: true;
+}
+
+/** the grant a supplied member's own description spells out */
+function offeredGrant(command: Continuation | undefined, path: string): Record<string, unknown> {
+  const { detail = "" } = command?.supply?.find(entry => entry.path.join(".") === path) ?? {};
+  return JSON.parse(detail.slice(detail.indexOf("{"), detail.lastIndexOf("}") + 1)) as Record<string, unknown>;
 }
 
 /**
  * the values a printed command asks the caller to supply, read from the result that names it.
  *
  * @param d - The landing's driver.
- * @param cwd - The checkout, whose review records give a reply its lane request.
  * @param script - What the reads return.
  * @returns A function from a printed result to the values its command takes.
  */
-export function suppliedValues(d: LandingDriver, cwd: string, script: ReadScript) {
+export function suppliedValues(d: LandingDriver, script: ReadScript) {
   let prepared = 0;
   /** each local read the evaluator answered, by its operation and outcome, which the lane's progress names */
   const reads: { operationId: string; outcome: "clean" | "findings" }[] = [];
@@ -116,11 +124,11 @@ export function suppliedValues(d: LandingDriver, cwd: string, script: ReadScript
         prepared += 1;
         reads.push({ operationId: payload.operationId, outcome });
         supplied[path] = outcome === "clean" ? cleanResult(payload, `read-${String(prepared)}`)
-          : findingsResult(payload, `read-${String(prepared)}`, script.path);
+          : findingsResult(payload, `read-${String(prepared)}`, script.path, script.severity);
       } else if (path === "criteria.record") supplied[path] = cleanCriteriaValues();
       else if (path === "criteria.dispositions") supplied[path] = [];
       else if (path === "localCodeReaderUnavailable") supplied[path] = script.localCodeReaderUnavailable;
-      else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path));
+      else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path, script.severity));
       else if (path === "reply.groupIds") {
         supplied[path] = (result.payload as { ask: { groups: { groupId: string }[] } }).ask.groups.map(group => group.groupId);
       } else if (path === "reply.approval") supplied[path] = ownerApproval;
@@ -129,10 +137,10 @@ export function suppliedValues(d: LandingDriver, cwd: string, script: ReadScript
         supplied[path] = (result.payload as { postPublicationFixQuestions: { read: string; findingId: string }[] })
           .postPublicationFixQuestions.map(({ read, findingId }) => ({ read, findingId, shippedOutcomeChanged: false, addsDeferral: false }));
       }
-      else if (path === "reply.policyRequest") {
-        const { source } = command?.stdin as { source: ResponsePolicySource };
-        const request = await responsePolicyRequest(cwd, source) as unknown as Record<string, unknown>;
-        supplied[path] = { ...request, ...await script.reply?.(request) };
+      // the ask names the Owner's grant whole, and the Owner takes it only where the case says so
+      else if (path === "reply.policyRequest.ceilingOverride" || path === "reply.conditionalNextPassAuthorization") {
+        const grant = script.takesPassPastCeiling === true ? offeredGrant(command, path) : undefined;
+        supplied[path] = path.endsWith("ceilingOverride") || grant === undefined ? grant : { authorizedBy: ownerApproval.approvedBy, ...grant };
       } else if (path === "verifiedFix.checkResult") {
         const { oldHeadSha } = (result.payload as { fixAuthorization: { oldHeadSha: string } }).fixAuthorization;
         const checked = await d.cli(["check", "new-head", "--from", oldHeadSha, "--json"]);

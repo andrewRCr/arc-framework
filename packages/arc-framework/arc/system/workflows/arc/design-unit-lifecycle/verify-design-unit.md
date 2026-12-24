@@ -387,9 +387,9 @@ pushed before publication. A fix that changes what ships updates Step 4's notes.
 
 A fix, or any other change that got a read, leaves the marks standing for the earlier head. **No result names this
 step,** so take it from the event: every fix owes it once its reads are done. A code fix the comparison carries gets no
-read and keeps the marks, unless its printed step asks for new ones. A launch may also show it, with `criteriaMarks` at
-`re-mark-after-read` or `re-mark-required`, but a prepared or hosted read shows nothing. Size the current head, walk
-every criterion again, and record the walk with `arc review launch - --json`:
+read and keeps the marks. A launch may also show it, with `criteriaMarks` at `re-mark-after-read` or
+`re-mark-required`, but a prepared or hosted read shows nothing. Size the current head, walk every criterion again, and
+record the walk with `arc review launch - --json`:
 
 ```json
 {"schemaVersion": 1, "purpose": "marks-only", "sizedAt": "<payload.sizedAt>", "marks": ["<one for each criterion>"]}

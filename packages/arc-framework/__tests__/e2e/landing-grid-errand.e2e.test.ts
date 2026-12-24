@@ -6,15 +6,16 @@ import { expect, it } from "vitest";
 import { namedCommand, type Printed } from "../helpers/landing-driver.js";
 import { commitsErrandFix, errandPath, errandRoutingFacts, fullErrand, type ErrandFixture, type ErrandSession, type LaneProgress }
   from "../helpers/landing-errand.js";
-import { follow, suppliedValues } from "../helpers/landing-reads.js";
+import { follow, suppliedValues, type ReadScript } from "../helpers/landing-reads.js";
 
 // the cells took 4 to 19 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves room beyond that
 const testTimeout = 240_000;
 
 /** the read's values, where the evaluator returns each local result in turn and the launch takes no criteria */
-function reads(f: ErrandFixture, d: ErrandSession, local: ("clean" | "findings")[], judgment: { localCodeReaderUnavailable?: true } = {}) {
-  return suppliedValues(d, f.cwd, { ...judgment, local, path: errandPath, routingFacts: errandRoutingFacts,
+function reads(f: ErrandFixture, d: ErrandSession, local: ("clean" | "findings")[],
+  judgment: Partial<Pick<ReadScript, "localCodeReaderUnavailable" | "severity" | "takesPassPastCeiling">> = {}) {
+  return suppliedValues(d, { ...judgment, local, path: errandPath, routingFacts: errandRoutingFacts,
     launch: () => d.launch([], { purpose: "follow-up" }) });
 }
 
@@ -63,6 +64,33 @@ it("lands a clean full Errand with two asks, its change gate and its merge, and 
   expect(d.entries()).toEqual(["review resolve", "review changeset resolve", "review resolve", "review resolve"]);
   expect(preparedReads(d)).toBe(1);
   await expectNoCriteria(f, ask);
+}, testTimeout);
+
+it("carries the pass past the ceiling that the Owner takes in the printed reply into the fix's hosted read", async () => {
+  const f = await fullErrand({ sources: ["codex-pr"], ceiling: 1 });
+  const d = f.session();
+  await d.approveChange("fix: land the fix");
+  const values = reads(f, d, [], { takesPassPastCeiling: true });
+  const opened = await follow(d, await d.act("push"), { values, before: async result => result.state === "open" ? "stop" : undefined });
+  const commit = commitsErrandFix(f, d);
+  let answered = 0;
+  const verdict = await follow(d, opened, { values, before: async (result) => {
+    if (result.state === "requested") await f.reviewer.deliver(await f.head(), (answered += 1) === 1 ? errandPath : undefined);
+    if (result.state === "awaiting-approval") {
+      expect(result.continuation, JSON.stringify(result)).toMatchObject({ stdin: { reply: { policyRequest: { completedPasses: 1,
+        standardReview: { retrigger: "full-final" }, attempts: [{ sourceId: "codex-pr", outcome: "findings" }] } } } });
+      expect(result.continuation?.supply).toContainEqual(expect.objectContaining({ path: ["reply", "policyRequest", "ceilingOverride"] }));
+    }
+    // the recorded fix names its own request at the head the session pushes
+    if (result.state === "errand-advanced") {
+      expect(result.continuation, JSON.stringify(result)).toMatchObject({ stdin: { provider: "codex-pr", ceilingOverride: { exhaustedPassCount: 1, nextPass: 2 } } });
+      await d.push(f.branch);
+    }
+    return commit(result);
+  } });
+  expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
+  expect(d.asks.map(entry => entry.kind)).toEqual(["disposition"]);
+  expect(await f.reviewer.requests()).toBe(2);
 }, testTimeout);
 
 it("reads an Errand's approved fix with its local source, asking only the one disposition between the gate and the merge",

@@ -1,8 +1,10 @@
 /** what a response's printed command asks its caller to add, for exactly what the result still owes */
 import { describe, expect, it } from "vitest";
 
+import { responsePolicyRequestFixture } from "../../../fixtures/review-response-policy.js";
 import { joinPendingCriteria } from "../../../../src/scripts/review-gate/core/review-local-continuations.js";
 import { withLocalReaderJudgment } from "../../../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { StandardReviewPolicyCommandRequestSchema } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { responseApproval } from "../../../../src/scripts/review-gate/review-respond-continuations.js";
 
 const launchId = "5f0d3c1e-2b7a-4c55-9a51-3a6f1d2c9e10";
@@ -39,6 +41,35 @@ describe("the reply to an ask after publication", () => {
 
   it("asks for none where the ask put no question", () => {
     expect(paths(responseApproval(request, ask, false))).toEqual(["reply.groupIds", "reply.approval", "reply.policyRequest"]);
+  });
+});
+
+describe("the lane request an approval submits", () => {
+  const ask = { reference: `sha256:${"a".repeat(64)}`, revision: `sha256:${"b".repeat(64)}` };
+  const source = { kind: "attested-local", receiptRef: "receipt-1" };
+  const policyRequest = StandardReviewPolicyCommandRequestSchema.parse(responsePolicyRequestFixture({ headSha: "c".repeat(40) }));
+
+  it("travels whole in the reply, or beside the approved set where the ask has no reference", () => {
+    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest });
+    expect(reply.stdin).toMatchObject({ source, reply: { action: "approve", policyRequest } });
+    expect(paths(reply)).toEqual(["reply.groupIds", "reply.approval"]);
+    const approved = responseApproval({ schemaVersion: 1, source }, undefined, false, [], { policyRequest });
+    expect(approved.stdin).toEqual({ schemaVersion: 1, source, policyRequest });
+    expect(paths(approved)).toEqual(["dispositions"]);
+  });
+
+  it("asks for the pass past the ceiling only where the ask offers it, spelling out the grant", () => {
+    const ceiling = { exhaustedPassCount: 1, nextPass: 2 };
+    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, ceiling });
+    expect(paths(reply)).toEqual(["reply.groupIds", "reply.approval", "reply.policyRequest.ceilingOverride",
+      "reply.conditionalNextPassAuthorization"]);
+    expect(reply.supply?.at(2)?.detail).toContain(JSON.stringify({ target: policyRequest.target, lane: "standard", ...ceiling }));
+    expect(reply.stdin).not.toHaveProperty("reply.policyRequest.ceilingOverride");
+  });
+
+  it("stays the session's to compose where none is offered, and is absent from a criteria read's own response", () => {
+    expect(paths(responseApproval({ schemaVersion: 1, source }, undefined, false))).toEqual(["dispositions", "policyRequest"]);
+    expect(paths(responseApproval({ schemaVersion: 1, source }, ask, true))).toEqual(["reply.groupIds", "reply.approval"]);
   });
 });
 

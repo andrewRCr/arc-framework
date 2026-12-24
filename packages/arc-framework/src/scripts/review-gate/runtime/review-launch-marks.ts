@@ -1,5 +1,6 @@
 /** derive the author's marks from the launched history and the live comparison */
 import { isDeepStrictEqual } from "node:util";
+import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import type { Store } from "../../../lib/store/contract.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
@@ -13,12 +14,14 @@ import type { StoredReviewFact } from "../core/ports.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
-import type { ReviewInvocationInput } from "./invocation.js";
+import { resolveReviewLaunchInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { criteriaStandSince, type SingletonLaunch } from "./review-launch-amendment.js";
+import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 
 type SingletonBasis = Extract<ReviewLaunchBasis, { kind: "singleton" }>;
 type MarkInvocation = Pick<ReviewInvocationInput, "cwd" | "exec"> & { store: Store };
+type MarkedHead = Pick<ReviewTarget, "repositoryId" | "headSha" | "baseRef">;
 
 function pendingMarks(launch: SingletonLaunch): boolean {
   return launch.criteriaMarking === "re-mark-after-read" || launch.criteriaMarking === "re-mark-required";
@@ -26,6 +29,12 @@ function pendingMarks(launch: SingletonLaunch): boolean {
 
 function witnessedMarks(launch: SingletonLaunch): boolean {
   return !pendingMarks(launch) && launch.criteriaMarking !== "accepted-unconfirmed";
+}
+
+/** the launches since the last witnessed marks that still await their re-marking */
+function awaitingMarks(launches: readonly SingletonLaunch[]): SingletonLaunch[] {
+  const lastMarked = launches.filter(witnessedMarks).at(-1);
+  return launches.slice(lastMarked === undefined ? 0 : launches.indexOf(lastMarked) + 1).filter(pendingMarks);
 }
 
 /** the launches whose marks still stand: each criterion it marked unchanged in the artifacts as they are now */
@@ -58,7 +67,7 @@ Promise<StoredReviewFact<SingletonLaunch> | undefined> {
 }
 
 /** test whether the last credited code read carries to the sized head */
-export async function compareLaunchMarks(input: MarkInvocation, basis: SingletonBasis, target: ReviewTarget) {
+export async function compareLaunchMarks(input: MarkInvocation, basis: SingletonBasis, target: MarkedHead) {
   const { owner } = basis;
   return compareStandingReviewEvidence({ ...input, owner, repositoryId: target.repositoryId,
     outcomes: createReviewOutcomePort(input.store, owner), currentHeadSha: target.headSha,
@@ -67,10 +76,32 @@ export async function compareLaunchMarks(input: MarkInvocation, basis: Singleton
 }
 
 /** find the holding stop that accepts the marks unconfirmed through its fixes */
-export async function hasAcceptedFixMarks(input: MarkInvocation, basis: SingletonBasis, target: ReviewTarget): Promise<boolean> {
+export async function hasAcceptedFixMarks(input: MarkInvocation, basis: SingletonBasis, target: MarkedHead): Promise<boolean> {
   const stop = await readAcceptedStopComparison({ ...input, owner: basis.owner, repositoryId: target.repositoryId,
     headSha: target.headSha, baseRef: target.baseRef });
   return stop?.acceptedStop.kind === "holds" && stop.stop.value.choice.offer.fixes.length > 0;
+}
+
+/**
+ * what a fix head that no code read follows asks of the author's marks.
+ *
+ * they are `kept` where the comparison carries or an accepted stop leaves them, `awaited` where they still wait for
+ * the re-marking an earlier launch ordered, and `made-again` where the fix changed what they were made on.
+ */
+export type FixHeadMarks = "kept" | "awaited" | "made-again";
+
+/** read what the marks need at a recorded fix's head, by the rules its next launch applies */
+export async function readFixHeadMarks(options: ReviewInvocationInput, headSha: string): Promise<FixHeadMarks> {
+  const input = resolveReviewLaunchInvocation(options);
+  const { branch } = await readReviewLaunchHead(input);
+  const { basis } = await readReviewLaunchSource(input, branch);
+  if (basis.kind !== "singleton") return "made-again";
+  const [repositoryId, { settings }] = await Promise.all([input.projectId(), readConfigSettings(input.cwd)]);
+  const target = { repositoryId, headSha, baseRef: settings["branch.base"] };
+  if (await hasAcceptedFixMarks(input, basis, target)) return "kept";
+  const launches = (await markLaunches(input.store, basis, repositoryId)).map(record => record.value);
+  if (launches.length === 0 || (await compareLaunchMarks(input, basis, target)).comparison.kind !== "carries") return "made-again";
+  return awaitingMarks(launches).length > 0 ? "awaited" : "kept";
 }
 
 function markingRefusal(condition: string, text: string): ReviewOwnerSelectionError {
@@ -123,8 +154,7 @@ export async function observeMarksWitness(input: MarkInvocation, basis: Singleto
 Promise<{ latest?: SingletonLaunch; replay?: StoredReviewFact<SingletonLaunch> }> {
   const records = await markLaunches(input.store, basis, target.repositoryId);
   const launches = records.map(({ value }) => value);
-  const lastMarked = launches.filter(witnessedMarks).at(-1);
-  const pending = launches.slice(lastMarked === undefined ? 0 : launches.indexOf(lastMarked) + 1).filter(pendingMarks);
+  const pending = awaitingMarks(launches);
   if (await hasAcceptedFixMarks(input, basis, target)) {
     throw markingRefusal("The Owner accepted the earlier marks unconfirmed with these fixes.",
       "Keep those marks and continue under the accepted stop.");

@@ -32,6 +32,7 @@ import { createReviewCompositionContext } from "../../src/scripts/review-gate/ru
 import { ReviewChunkingResolveEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
 import { prepareReviewLaunch, recordReviewLaunch } from "../../src/scripts/review-gate/runtime/review-launch-command.js";
+import { readFixHeadMarks } from "../../src/scripts/review-gate/runtime/review-launch-marks.js";
 import { reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
@@ -302,9 +303,13 @@ it("keeps the bounded criteria fix read when code carries and calls for re-marki
   await f.git("update-ref", "refs/remotes/origin/main", baseTip);
   await f.git("switch", branch);
   await f.git("cherry-pick", baseTip);
+  // what a recorded fix's next step asks of the marks follows each launch the head takes
+  const fixMarks = async () => readFixHeadMarks({ ...f.h.native, store: f.h.reference.store }, await f.git("rev-parse", "HEAD"));
+  expect(await fixMarks()).toBe("kept");
   const result = await f.launch(await f.size(), "follow-up", [], undefined, pass, {
     criteriaFixWitness: { pass, findingIds: ["F1"] },
   });
+  expect(await fixMarks()).toBe("awaited");
   expect(result).toMatchObject({ state: "recorded", payload: {
     criteriaMarks: "re-mark-after-read",
     launch: { criteria: [...marks, unrelated], criteriaRead: { fixesOf: pass, baseTipSha: baseTip } },
@@ -323,6 +328,11 @@ it("keeps the bounded criteria fix read when code carries and calls for re-marki
   expect(witnessed.payload).toMatchObject({ criteriaMarks: "re-marked", launch: { criteria: fresh } });
   expect(witnessed.payload.launch.id).not.toBe(launch.id);
   expect(await f.launch(await f.size(), "marks-only", fresh)).toEqual(witnessed);
+  expect(await fixMarks()).toBe("kept");
+  await writeFile(join(f.h.native.cwd, "later.txt"), "later\n");
+  await f.git("add", "later.txt");
+  await f.git("commit", "-m", "Change what the marks were made on");
+  expect(await fixMarks()).toBe("made-again");
 }, 30_000);
 
 it("preserves the earlier marks while a local difference read is admitted at the moved head", async () => {

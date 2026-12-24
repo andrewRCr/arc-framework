@@ -141,7 +141,7 @@ function renderFixReads({ assessment, proposal, criteria }: ProposedResponseRepo
 }
 
 function postPublicationFixQuestions(input: ProposedResponseReportInput): ReviewFixQuestion[] {
-  if (input.standardFacts?.hasPullRequest !== true) return [];
+  if (input.standardFacts?.published !== true) return [];
   return [
     ...(input.criteria?.dispositions ?? []).filter(finding => finding.action === "fix")
       .map(({ findingId }) => ({ read: "criteria" as const, findingId })),

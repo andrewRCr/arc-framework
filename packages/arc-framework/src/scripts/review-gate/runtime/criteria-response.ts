@@ -28,6 +28,7 @@ import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
 import { readRunnableCompleteSources } from "./hosted-request-observation.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { laneContinuationOperationId } from "../lane-progress.js";
+import { isDesignUnitPublished } from "./design-unit-publication.js";
 import { resolveRespondLocalPolicyTarget } from "./respond-composition.js";
 import { editCriteriaDisposition } from "./response-ask-edit.js";
 import { bindResponseStopPreview, proposedCriteriaFixIds, readResponseStopOffer } from "./response-look-facts.js";
@@ -117,7 +118,8 @@ async function readCriteriaLook(input: BoundInput & {
     readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef }), sources, singleton: true });
   const earlierCodePasses = amendment === undefined ? [] : await readEarlierCodePasses(input, input.store, input.owner, launch, amendment.launches);
   const hasPullRequest = target.pullRequest != null;
-  return { input, launch, code, closure, sources, completeSources, hasPullRequest, earlierCodePasses,
+  const published = hasPullRequest || await isDesignUnitPublished(input, input.owner);
+  return { input, launch, code, closure, sources, completeSources, hasPullRequest, published, earlierCodePasses,
     passBudget: { completePasses: progress?.completePasses ?? 0, ceiling: maxPasses } };
 }
 
@@ -171,7 +173,7 @@ async function prepareCriteriaOffer(request: CriteriaRequest, look: CriteriaLook
   const groups = reviewResponseGroups(undefined, criteria, request.groups);
   const fixIds = proposedCriteriaFixIds(criteria);
   const lane = await readCriteriaLane(look, fixIds);
-  const questions = look.hasPullRequest ? fixIds.map(findingId => ({ read: "criteria" as const, findingId })) : [];
+  const questions = look.published ? fixIds.map(findingId => ({ read: "criteria" as const, findingId })) : [];
   const offer = { criteria, ...lane, ...(questions.length === 0 ? {} : { postPublicationFixQuestions: questions }),
     ...(look.earlierCodePasses.length === 0 ? {} : { earlierCodePasses: look.earlierCodePasses }) };
   const { owner, repositoryId } = look.input;

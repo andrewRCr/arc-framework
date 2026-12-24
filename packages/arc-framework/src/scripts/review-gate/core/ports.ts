@@ -76,7 +76,8 @@ export interface NativeReviewFactPorts {
   decisions: ReviewDecisionPort;
   responses: ReviewResponsePort;
   readProjectId(): Promise<string>;
-  readLaunchedPassProgress?: (producerId?: string) => Promise<LaunchedReviewPassProgress | undefined>;
+  /** the owner's launched passes, with the next one free beside the hosted request named as its caller's own */
+  readLaunchedPassProgress?: (producerId?: string, ownRequestId?: string) => Promise<LaunchedReviewPassProgress | undefined>;
 }
 
 /** Numeric working-state CAS and completeness-preserving operation observations. */

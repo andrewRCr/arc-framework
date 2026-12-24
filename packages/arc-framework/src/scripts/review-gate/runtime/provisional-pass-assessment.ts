@@ -20,7 +20,8 @@ export interface ProvisionalStandardPassFacts {
   /** the findings the lane's earlier looks' approved responses rejected */
   readonly earlierRejections?: readonly ReviewLaneRejection[];
   readonly fixReader?: LaterReviewSource;
-  readonly hasPullRequest?: boolean;
+  /** whether a fix approved here follows publication: a pull request shows the reviewed head, or the design unit is published */
+  readonly published?: boolean;
 
   readonly standardReviewOff: boolean;
 }

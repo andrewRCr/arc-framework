@@ -378,7 +378,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "4544c9eb94d7f06fc3c61145b5c648025a05466fc3b46f3eadfcc7a6499cd23c"
+      "pristine_hash": "cbe0364f39e461db990b8be9543977065c1f3dee5a362b66a19af0bac3231340"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -438,7 +438,7 @@
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
-      "pristine_hash": "94088b2ebc30db6bcc568f0d2eb9f44049997ec23dd7d014c48ed79611438047"
+      "pristine_hash": "cb0c77e5c2c1b195bcf205b008394912d122c660872a3d2a5f41fb9b50289d44"
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
@@ -474,7 +474,7 @@
     },
     "system/methods/validate-criteria.md": {
       "classification": "Configurable",
-      "pristine_hash": "a549460cbe5c99c4e8414d75d72820461d769637a9922ea7f162891902c5fdc5"
+      "pristine_hash": "03e074b6c50bc0fd4b91999cde87c6f116572b6674ba16cae8ca83b70a81b43c"
     },
     "system/methods/verification-review.md": {
       "classification": "Configurable",
@@ -546,7 +546,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "242ad9bd23dd6163f4b09b493d55a0a3615bb47d14cdac909cebcc353bb4c6e5"
+      "pristine_hash": "a21f68c92d0eebe62b075506417a436f629ff84ac6269ec9d4ea25f4230fa569"
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",

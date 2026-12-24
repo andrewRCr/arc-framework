@@ -376,6 +376,8 @@ import { createRespondDependencies } from "../scripts/review-gate/runtime/respon
 import { namesFixRound, RespondFixRoundRequestSchema, selectFixRoundInvocation }
   from "../scripts/review-gate/runtime/respond-fix-round.js";
 import { continueToNextLook } from "../scripts/review-gate/review-fix-round-continuations.js";
+import { readFixHeadMarks } from "../scripts/review-gate/runtime/review-launch-marks.js";
+import { withApprovalRequest } from "../scripts/review-gate/runtime/approval-policy-request.js";
 import {
   parseRespondRequest,
   respondToReviewCommand,
@@ -2877,7 +2879,7 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
         await requireCurrentReviewPublication({ ...selected, ...resolveReviewInvocation(selected) });
         return continueToNextLook(await respondToReviewCommand(parsed,
           createRespondDependencies({ ...selected, rawGit: invocation.rawGit })), resolveAt,
-        { localCodeReaderUnavailable: parsed.localCodeReaderUnavailable, configured });
+        { localCodeReaderUnavailable: parsed.localCodeReaderUnavailable, configured, marksAt: headSha => readFixHeadMarks(selected, headSha) });
       }
       const { source } = parsed;
       if (source.kind === "criteria") {
@@ -2887,8 +2889,10 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), cwd: root }, reference, source.kind);
       try {
         await requireCurrentReviewPublication({ ...selected.invocation, ...resolveReviewInvocation(selected.invocation) });
-        return await continueToNextLook(await respondToReviewCommand(request,
-          createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit })), resolveAt, { configured });
+        const responded = await respondToReviewCommand(request,
+          createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit }));
+        return await continueToNextLook(await withApprovalRequest(selected.invocation, parsed, responded), resolveAt,
+          { configured, marksAt: headSha => readFixHeadMarks(selected.invocation, headSha) });
       } catch (error) {
         if (error instanceof FrontlineReviewWorkError) {
           await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);

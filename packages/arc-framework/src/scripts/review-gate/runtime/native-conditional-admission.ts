@@ -1,5 +1,6 @@
 /** Native pending admissions cite immutable approved-fix authority without rewriting the decision. */
 import { cancelledLocalOutcome } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
@@ -111,8 +112,10 @@ export async function bindNativeConditionalAdmission(facts: NativeReviewFactPort
   ownerVersion: number, next: LaneProgressState): Promise<LaneProgressState> {
   const bound = await readBoundConditionalPass(facts, input);
   const attempts = await readConditionalAdmissions(facts, input.authorizationId);
+  // a hosted request's launch and reservation take its pass before this binding, and local admissions hold neither
   const projected = input.lineage.kind === "delivery-member" ? undefined
-    : await facts.readLaunchedPassProgress?.(bound.precondition.producerId);
+    : await facts.readLaunchedPassProgress?.(bound.precondition.producerId, reviewLaunchRequestId({ kind: "hosted",
+      hostedAdmissionId: input.admissionId, logicalPass: input.nextPass, retryGeneration: 0 }));
   if (await conditionalCancellationExhausted(facts, attempts)) {
     throw new Error("The approval's one replacement was also cancelled. Take an Owner-accepted stop at this head with "
       + "arc review stop, or move to a new head (the next fix commit or a base merge), obtain a fresh approval with "

@@ -8,6 +8,7 @@ import { ReviewRespondCommandEnvelopeSchema } from "./review-respond-envelope.js
 import { fixCheckCommand } from "./core/fix-not-performed-envelope.js";
 import { FIX_ROUND_LIFETIME, parseReviewFixRound } from "./core/review-fix-round.js";
 import type { ReviewFixQuestion } from "./core/review-report-inputs.js";
+import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 
 const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
 
@@ -52,27 +53,60 @@ function fixAnswerSupply(questions: readonly ReviewFixQuestion[]) {
     detail: `The Owner's answers for each of ${fixes}: its read and findingId, shippedOutcomeChanged and addsDeferral.` }];
 }
 
-/** the Owner's approval of the offered response, answering its ask and the questions it put about fixes after publication */
+/** a lane request composed whole for the approval, and the pass past the ceiling its ask offers */
+export interface OfferedLaneRequest {
+  policyRequest: z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
+  ceiling?: { exhaustedPassCount: number; nextPass: number };
+}
+
+/** the Owner's grant of the pass past the ceiling, which the lane request and the approval each carry */
+function ceilingSupply({ policyRequest, ceiling }: OfferedLaneRequest, at: string[]) {
+  if (ceiling === undefined) return [];
+  const override = JSON.stringify({ target: policyRequest.target, lane: policyRequest.lane, ...ceiling });
+  return [
+    { path: [...at, "policyRequest", "ceilingOverride"],
+      detail: `Only where the Owner takes the complete pass past the ceiling that the ask offers: ${override}.` },
+    { path: [...at, "conditionalNextPassAuthorization"],
+      detail: `Only with that ceilingOverride: the Owner as authorizedBy, with ${JSON.stringify(ceiling)}.` },
+  ];
+}
+
+/** the lane request a reply carries where the ask composed it, or the member that asks the session for one */
+function laneRequest(offered: OfferedLaneRequest | undefined, at: string[]) {
+  return offered === undefined ? { stdin: {}, supply: [{ path: [...at, "policyRequest"],
+    detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." }] }
+    : { stdin: { policyRequest: offered.policyRequest }, supply: ceilingSupply(offered, at) };
+}
+
+/**
+ * the Owner's approval of the offered response, answering its ask and the questions it put about fixes after publication.
+ *
+ * @param request - The proposal the ask answers.
+ * @param ask - The ask the reply names; an ask without one is answered by the approved set itself.
+ * @param criteria - Whether the response is a criteria read's alone, which carries no lane request.
+ * @param questions - The questions the ask put about each fix made after publication.
+ * @param offered - The lane request composed for the approval, absent where the vehicle's own route composes it.
+ */
 export function responseApproval(request: Request, ask: Ask | undefined, criteria: boolean,
-  questions: readonly ReviewFixQuestion[] = []): ReviewContinuation {
+  questions: readonly ReviewFixQuestion[] = [], offered?: OfferedLaneRequest): ReviewContinuation {
   const invariant = "The response is offered for the Owner's approval.";
   if (ask === undefined) {
+    const lane = laneRequest(offered, []);
     return reviewContinuation({ invariant, correction: "Submit the approved response", argv: RESPOND_ARGV,
-      stdin: { schemaVersion: 1, source: request.source }, supply: [
-        { path: ["dispositions"], detail: "The offered disposition set, with the Owner's approval." },
-        { path: ["policyRequest"], detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." },
+      stdin: { schemaVersion: 1, source: request.source, ...lane.stdin }, supply: [
+        { path: ["dispositions"], detail: "The offered disposition set, with the Owner's approval." }, ...lane.supply,
       ] });
   }
+  const lane = criteria ? { stdin: {}, supply: [] } : laneRequest(offered, ["reply"]);
   // the approval answers the ask's current revision, which carries every edit the author made to the offer
   const edits = ask.edits === undefined || ask.edits.length === 0 ? {} : { edits: ask.edits };
   return reviewContinuation({ invariant, correction: "Reply to the ask with the Owner's approval", argv: RESPOND_ARGV,
     stdin: { ...withoutMembers(request, "reply", "edits"), ...edits,
-      reply: { action: "approve", reference: ask.reference, revision: ask.revision } },
+      reply: { action: "approve", reference: ask.reference, revision: ask.revision, ...lane.stdin } },
     supply: [
       { path: ["reply", "groupIds"], detail: "Every group the ask offers, as the Owner approves them." },
       { path: ["reply", "approval"], detail: "The Owner's approvedBy and approvedAt." },
-      ...(criteria ? [] : [{ path: ["reply", "policyRequest"],
-        detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." }]),
+      ...lane.supply,
       ...fixAnswerSupply(questions),
     ],
     reference: { value: ask.reference, lifetime: RESPONSE_ASK_LIFETIME }, awaits: "owner-decision" });

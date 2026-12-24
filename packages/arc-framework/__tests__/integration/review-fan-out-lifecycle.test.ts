@@ -80,6 +80,7 @@ import { DeliveryReviewTerminusAcceptanceResultSchema, DeliveryReviewTerminusOff
 
 
 
+import { withApprovalRequest } from "../../src/scripts/review-gate/runtime/approval-policy-request.js";
 import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/respond-command.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
@@ -2338,6 +2339,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       },
     });
     if (proposal.state !== "awaiting-approval") throw new Error("expected local disposition proposal");
+    // a stack member's own route composes its lane request, so the ask prints none for it
+    expect(await withApprovalRequest({ cwd: harness.root, exec: harness.exec, ...reviewInvocation(harness) }, {}, proposal)).toBe(proposal);
     const dispositions = approveDispositionState({
       proposed: proposal.payload.proposal,
       approvedBy: "andrew",

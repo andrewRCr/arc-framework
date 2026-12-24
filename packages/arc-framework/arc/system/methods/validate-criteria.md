@@ -125,9 +125,10 @@ the marks beside what the reads found.
 - `re-mark-after-read` — mark every criterion again once the launch's reads are concluded and recorded.
 
 To mark again, size at the current head, walk every criterion there, and send the walk through `arc review launch -`
-with `purpose: marks-only`. No result names this step, and it needs no second merge gate. Where publication records a
-clean criteria read, walk before its ask and show the new marks there, since the result still lists the earlier ones,
-then send the launch once publication is claimed and before the push.
+with `purpose: marks-only`. A recorded fix's printed step can ask for these marks; otherwise no result names this step.
+It needs no second merge gate. Where publication records a clean criteria read, walk before its ask and show the new
+marks there, since the result still lists the earlier ones, then send the launch once publication is claimed and before
+the push.
 
 **An amendment at an unmoved head** voids only what it changed. Launch there again with fresh marks for the criteria it
 added, changed, moved or superseded, each superseded one as `[~]`; the launch keeps the other marks, and its

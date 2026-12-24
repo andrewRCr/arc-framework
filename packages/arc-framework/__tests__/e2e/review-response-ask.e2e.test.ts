@@ -30,7 +30,8 @@ const reviewed = "src/report.ts";
 const interruptedExit = 87;
 const caseLimitMs = 300_000;
 
-async function checkout(standardSources = "delegated-agent", published = false) {
+/** a design unit's checkout: unpublished, with its pull request open at the head, or claimed for publication at an unpushed head */
+async function checkout(standardSources = "delegated-agent", publication: "none" | "open" | "claimed" = "none") {
   const cwd = await createTempRepo("arc-shared-ask-");
   onTestFinished(() => cleanupTempDir(cwd));
   const runGit = (...args: string[]) => git(cwd, args);
@@ -59,6 +60,7 @@ async function checkout(standardSources = "delegated-agent", published = false) 
   const { meta } = await seedWorkUnit(cwd, slug, { identity, branch, bind: cwd, meta: {
     owner: identity, branch, design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md`,
     workClass: "Light", priority: "P2", lastCompleted: "verification", nextAction: "verification complete",
+    ...(publication === "claimed" ? { state: "Integrating" as const } : {}),
   }, taskList: "# Tasks\n\n## Success Criteria\n\n- [x] Keep the report stable.\n",
   records: [{ kind: "work-item/spec", content: "# Report\n\nThe report stays stable.\n" }] });
   await mkdir(join(cwd, "src"));
@@ -67,7 +69,7 @@ async function checkout(standardSources = "delegated-agent", published = false) 
   await runGit("commit", "-m", "Implement the report");
   const headSha = await runGit("rev-parse", "HEAD");
   const host = await installReviewScenarioHost({ directory: join(cwd, ".git", "scenario-host"), origin, branch, repository, pull: 42 });
-  if (published) {
+  if (publication === "open") {
     await runGit("push", "-u", "origin", branch);
     await host.open();
   }
@@ -242,7 +244,7 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
 }, caseLimitMs);
 
 it("refuses answers one finding ID would carry for both reads before either read records them", async () => {
-  const f = await checkout(undefined, true);
+  const f = await checkout(undefined, "open");
   const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);
   const request = jointProposal(source, criteria);
   const offer = printedRespond(readResult(await f.review(["respond"], request), 0));
@@ -311,8 +313,16 @@ it("shows the criteria a mixed stop waives and records the same criteria after r
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(1);
 }, caseLimitMs);
 
+it("asks what a criteria fix changes once the design unit is published, at a head its pull request does not show", async () => {
+  const f = await checkout("", "claimed");
+  const ask = readResult(await f.review(["respond"], await criteriaOnlyLook(f, "skipped")), 0);
+  expect(ask, JSON.stringify(ask)).toMatchObject({ state: "awaiting-approval",
+    payload: { postPublicationFixQuestions: [{ read: "criteria", findingId: "coverage:F1" }] } });
+  expect(ask.continuation.supply).toContainEqual(expect.objectContaining({ path: ["reply", "postPublicationFixAnswers"] }));
+}, caseLimitMs);
+
 it("launches the bounded criteria read and records the answers from a criteria release's fix round", async () => {
-  const f = await checkout("", true);
+  const f = await checkout("", "open");
   const request = await criteriaOnlyLook(f, "skipped");
   const ask = readResult(await f.review(["respond"], request), 0);
   expect(ask.payload.postPublicationFixQuestions).toEqual([{ read: "criteria", findingId: "coverage:F1" }]);

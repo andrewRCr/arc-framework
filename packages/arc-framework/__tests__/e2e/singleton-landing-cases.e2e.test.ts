@@ -102,6 +102,7 @@ it("leaves the push out of a fix's question while publication has its own ask, a
   const f = await singleton({ interlocks: { commit: "on-workflow", push: "on-workflow" } });
   const d = f.session();
   const released: string[] = [];
+  const questions: { postPublicationFixQuestions?: unknown }[] = [];
   const values = reads(f, d, ["findings", "clean", "findings"]);
   const commit = commitsFix(f, d);
   const before = async (result: Printed) => {
@@ -109,6 +110,7 @@ it("leaves the push out of a fix's question while publication has its own ask, a
     // the closing question names its dispositions, then what their approval releases
     const { dispositionReportText } = result.payload as { dispositionReportText: string };
     released.push((dispositionReportText.split("\n").at(-1) ?? "").replace(/^Approve: [^→]* → /u, ""));
+    questions.push(result.payload as { postPublicationFixQuestions?: unknown });
     return released.length === 1 ? undefined : "stop" as const;
   };
   const pending = await d.enter(f.prePublication);
@@ -120,6 +122,8 @@ it("leaves the push out of a fix's question while publication has its own ask, a
   await d.commit("Change the landed content after publication");
   expect(await follow(d, await d.enter(f.prePublication, undefined, null), { values, before })).toMatchObject({ state: "awaiting-approval" });
   expect(released).toEqual(["commit?", "commit → push?"]);
+  // each fix once the unit is published says what it changes, though the pull request does not show its head yet
+  expect(questions.map(payload => payload.postPublicationFixQuestions)).toEqual([undefined, [{ read: "code", findingId: "default-value" }]]);
 }, testTimeout);
 
 /** a fresh session's start in the checkout, which selects the second workflow once publication is approved */

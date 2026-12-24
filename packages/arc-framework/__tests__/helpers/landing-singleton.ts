@@ -19,7 +19,7 @@ import { makeMetaFixture } from "./meta-fixture.js";
 import { installReviewScenarioHost } from "./review-closure-e2e.js";
 import { installOpeningHost } from "./review-continuation-walk.js";
 import { installHostedReviewer } from "./landing-hosted.js";
-import { installPassReviewer, suppliedValues } from "./landing-reads.js";
+import { installPassReviewer, suppliedValues, type ReadScript } from "./landing-reads.js";
 import { makeGitExec } from "./integration.js";
 import { localPrepareRequest } from "./review-protocol.js";
 import { seedProjectIdentity } from "./store/seed-store.js";
@@ -39,11 +39,11 @@ export const approval = { "approval.approvedBy": "test-user", "approval.approved
  *
  * @param options - A committed spec copy, the design-doc tracking, the release interlocks set in the checkout's Git
  *   configuration, and the review sources, one local source unless the case names others; a hosted source gets a
- *   pull-request reviewer on the host; the complete-pass ceiling is the default unless set, and a
- *   layered design holds a PRD and an RFC in place of one spec.
+ *   pull-request reviewer on the host; the complete-pass ceiling is the default unless set, the change is of sensitive
+ *   risk unless the case says routine, and a layered design holds a PRD and an RFC in place of one spec.
  */
 export async function singleton(options: { reviewCopy?: boolean; trackDesignDocs?: "none" | "specs";
-  interlocks?: LandingInterlocks; sources?: readonly string[]; maxPasses?: number; layered?: boolean } = {}) {
+  interlocks?: LandingInterlocks; sources?: readonly string[]; maxPasses?: number; reviewRisk?: "routine" | "sensitive"; layered?: boolean } = {}) {
   const cwd = await createTempRepo("arc-landing-cases-");
   onTestFinished(() => cleanupTempDir(cwd));
   const run = (...args: string[]) => git(cwd, args);
@@ -93,7 +93,7 @@ export async function singleton(options: { reviewCopy?: boolean; trackDesignDocs
   const host = await installReviewScenarioHost({ directory: scenario, origin, branch, repository, pull });
   const opening = await installOpeningHost(join(cwd, ".git", "opening-host"),
     { directory: scenario, pullUrl: `https://github.com/${repository}/pull/${pull}`, env: host.env });
-  const routingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" };
+  const routingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: options.reviewRisk ?? "sensitive" };
   const changeSet = join(cwd, ".git", "change-set.json");
   const lanes = join(cwd, ".git", "lanes.json");
   const files = { title: join(cwd, ".git", "title.txt"), body: join(cwd, ".git", "body.txt") };
@@ -226,7 +226,7 @@ export async function publicationOf(f: Fixture) {
 }
 
 /** the read's values: the evaluator returns each local result in turn, and each launch carries the author's marks */
-export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[], judgment: { localCodeReaderUnavailable?: true } = {}) {
-  return suppliedValues(d, f.cwd, { ...judgment, local, path: changedPath, routingFacts: f.routingFacts,
+export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[], judgment: Pick<ReadScript, "localCodeReaderUnavailable" | "severity"> = {}) {
+  return suppliedValues(d, { ...judgment, local, path: changedPath, routingFacts: f.routingFacts,
     launch: () => d.launch(marks, { purpose: "follow-up" }) });
 }
