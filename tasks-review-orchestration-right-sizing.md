@@ -1106,6 +1106,13 @@ under 39,000 bytes.
           and `singleton-route-texts.test.ts` checks the resume table against `routeWorkUnit`.
         - `generate-tasks`, `session-recover` and the templates already pointed to the right place.
 
+- _Outcome:_ A walk of the finished text against the commands found gaps in both. In the text: a hand-resolved merge's
+  approval, notes after rework, a criteria result lost before it was recorded, and another pass after an accepted stop.
+  In the commands, one was a hole in the merge gate: under `full-final` terms, a published design unit whose hosted pass
+  found something major could land once that finding's fix read clean. The merge's closure now reports the complete pass
+  still owed, on an Errand too. A step that approves or records a fix now prints input its command accepts, with the
+  lane's request whole, and a fix made after publication is asked its two questions at an unpushed head as well.
+
 ### `[ ]` **7.2 The Errand's review before publication — D2.1, D2.12**
 
 - _Goal:_ A full Errand's push moves behind its review, with the code pass reading its local head and the push and
@@ -1116,7 +1123,10 @@ under 39,000 bytes.
   when it publishes; the push and merge acts say what is owed after that. The text states how its five judgments become
   the first request, which no command or shipped text did, and `run-errand-review-request.test.ts` holds that to the
   policy. The request leaves out `scopeSelection`: an Errand is always read whole. The file drops from 43,787 to 37,682
-  bytes, so its read-budget exception goes, and `code-review` § Errand stop is gone into § Stop line.
+  bytes, so its read-budget exception goes, and `code-review` § Errand stop is gone into § Stop line. With a hosted
+  source listed first and a local one beside it, the push and the opening refused until a local read had run: they judged
+  the first read by the rule for later ones. The first read now follows the project's order or the explicit choice. The
+  ask that approves fixes before publication no longer offers a push.
 
 ### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.12, D2.13**
 
