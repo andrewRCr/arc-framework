@@ -113,9 +113,9 @@ without the agent judging what it may do or the Owner being surprised.
     - **Review spend under a grant** (`232b0d07`, `d2498c84`). The bounds on what review may run unasked, the project's
       pass ceiling as it stood and two rounds of fix reads after each complete pass, are `errand-review-release`'s
       (`draft-errand-review-release.md`). Here: an Errand's merge ask says what review settled on its head, as review
-      itself answers for that head, and where no code review settled it takes the person's answer that none is needed (§
-      Errands, § What a stop hands the Owner). The question to `review-orchestration-right-sizing` of a grant supplying
-      its lane's ceiling falls away.
+      itself answers for that head, and where there is neither a settled code review nor an accepted stop it takes the
+      person's answer that none is needed (§ Errands, § What a stop hands the Owner). The question to
+      `review-orchestration-right-sizing` of a grant supplying its lane's ceiling falls away.
     - **What `interlock-release-refinement`'s old draft held** (`draft-interlock-release-refinement.md`, § The earlier
       sections, placed). Each section is placed. The check that a person approved before a commit stays with that unit
       and is in its purpose: where a commit waits on a person's approval, the commit command refuses it until the call
@@ -177,16 +177,16 @@ without the agent judging what it may do or the Owner being surprised.
   extraction. The second ended, by decision, after its complete pass and one check of its fixes, with its bar not met:
   each cause is settled or placed with the unit that builds it. Part 1's spec review is the next complete read, and the
   notes list the repairs it reads first.
-- **Next:** create-spec for this unit. The readiness ask names two things: that a person's confirmation no longer
-  carries across a clean base merge, and the result of the independent comparisons in § Units Taken In. At create-spec
-  this draft is retired, and these records read the model here by pointer: the drafts of `unit-scoped-review`,
-  `merge-ready-and-design-delegation`, `errand-merge-release`, `errand-review-release`, `merge-confirmation`,
-  `interlock-release-refinement` and `execution-delegation-doctrine`, with the cohort record. So create-spec places
-  every section before the draft goes. The spec covers part 1 only. A section only one other unit builds from moves
-  whole into that unit's draft. A section several units read (the level table, § Kinds of stop, § Detecting a break-out,
-  § The grant) goes to a notes companion beside the spec, and each pointer is renamed to it. An independent reader
-  compares both sides before the draft is retired. Part 1's second step of the merge given ahead reads its conditions
-  from `errand-merge-release`'s draft, or its spec once that exists.
+- **Next:** create-spec for this unit. The readiness ask names three things: that a person's confirmation no longer
+  carries across a clean base merge, the result of the independent comparisons in § Units Taken In, and that review
+  ended by decision with its bar not met. At create-spec this draft is retired, and these records read the model here by
+  pointer: the drafts of `unit-scoped-review`, `merge-ready-and-design-delegation`, `errand-merge-release`,
+  `errand-review-release`, `merge-confirmation`, `interlock-release-refinement` and `execution-delegation-doctrine`,
+  with the cohort record. So create-spec places every section before the draft goes. The spec covers part 1 only. A
+  section only one other unit builds from moves whole into that unit's draft. A section several units read (the level
+  table, § Kinds of stop, § Detecting a break-out, § The grant) goes to a notes companion beside the spec, and each
+  pointer is renamed to it. An independent reader compares both sides before the draft is retired. Part 1's second step
+  of the merge given ahead reads its conditions from `errand-merge-release`'s draft, or its spec once that exists.
 
 ---
 
@@ -780,7 +780,7 @@ relays.
   where every coordinate is as it was when the grant was given. Where one has changed and stays changed, the resume is a
   new raise on the person's explicit word, which names the change: in the confirmed tier they answer a new confirmation,
   below it the level's terms are shown again (below), and nothing else carries over. A lowered ceiling is the one change
-  that needs no raise: it lowers the effective level and says so; a later configuration change never silently enlarges
+  that needs no raise: it lowers the effective level and says so. A later configuration change never silently enlarges
   the spend envelope, which holds the pass ceiling as it stood and, once `errand-review-release` lands, the bound on
   fix-read rounds (`draft-errand-review-release.md`). Reopening a work unit for a correction keeps the level; the reopen
   is itself an Owner stop.
@@ -899,23 +899,24 @@ relays.
   span's entries, and reading them loads the subject's log record whole (`readBoundRecord`), so that work grows with the
   live subject's spans and ends when the subject archives. Where that is too much, the spec keeps the open span's
   entries in a record of their own, and it tests the bound it chooses. A finished unit's or a closed Errand's grant and
-  log are read by no command's own work at session start, in status or in a projection refresh; they are read only where
-  state is synced, which a status that fetches also does. What can grow is at `save`, `sync` and a projection refresh. A
-  live subject's grant and log are kept with its own records, so a divergent sync of that subject reads them whole
-  (`mergeGroupTree` reads every record of the group it merges): they grow with the subject's spans and are bounded by
-  its life. A finished subject's grant and log are archived with it, and the rule there is the project's cost rule:
-  archiving them adds no work that grows with the project's history to any command that rule names. Three reads of the
-  archive are known today, as instances of the rule and not its whole list. A sync that moves a history ref reads every
-  archive quarter's entries before it filters by owner (`mergeCapturedSyncRef`, `readSyncHistoryQuarters`). A divergent
-  merge of an archive quarter reads every record in that quarter (`mergeArchiveTree`). An Errand due before part 1 is
-  built narrows the first to each folder's metadata and the subject's own folder (project inbox `baaa3168`), and the
-  second is the same repair. And a projection refresh across a lifecycle move lists the archive's folders and reads only
-  their metadata (`readEndSnapshots`), so each archived record adds an entry to that listing. Part 1's spec measures
-  every command the rule names with and without more finished subjects that carry a grant and a log, and each growth it
-  finds is removed before a grant or a log is archived, or the spec brings both counts for approval, as the rule asks.
-  The spec fixes the storage form (the storage-register row) and tests the bounds it states, with the test that session
-  start, status and a projection refresh do no more after more units finish. A grant held against an inbox entry is
-  bounded by the entries approved and not yet opened (§ Errands).
+  log are read by no command's own work at session start or in status. They are read where state is synced, which a
+  status that fetches also does, and a projection refresh across a lifecycle move lists them without reading them. What
+  can grow is at `save`, `sync` and a projection refresh. A live subject's grant and log are kept with its own records,
+  so a divergent sync of that subject reads them whole (`mergeGroupTree` reads every record of the group it merges):
+  they grow with the subject's spans and are bounded by its life. A finished subject's grant and log are archived with
+  it, and the rule there is the project's cost rule: archiving them adds no work that grows with the project's history
+  to any command that rule names. Three reads of the archive are known today, as instances of the rule and not its whole
+  list. A sync that moves a history ref reads every archive quarter's entries before it filters by owner
+  (`mergeCapturedSyncRef`, `readSyncHistoryQuarters`). A divergent merge of an archive quarter reads every record in
+  that quarter (`mergeArchiveTree`). An Errand due before part 1 is built narrows the first to each folder's metadata
+  and the subject's own folder (project inbox `baaa3168`), and the second is the same repair. And a projection refresh
+  across a lifecycle move lists the archive's folders and reads only their metadata (`readEndSnapshots`), so each
+  archived record adds an entry to that listing. Part 1's spec measures every command the rule names with and without
+  more finished subjects that carry a grant and a log, and each growth it finds is removed before a grant or a log is
+  archived, or the spec brings both counts for approval, as the rule asks. The spec fixes the storage form (the
+  storage-register row) and tests the bounds it states, with the test that session start, status and a projection
+  refresh do no more after more units finish. A grant held against an inbox entry is bounded by the entries approved and
+  not yet opened (§ Errands).
 - **Not manufactured from the grant:** an Owner-accepted review terminus (accepting residual risk after seeing the
   result stays its own decision, unless a later amendment to the Approval-Gate Invariant, separately approved, expressly
   says otherwise), a complete pass the lane's policy does not owe, inside the ceiling or past it, and a merge approval
@@ -1076,8 +1077,8 @@ unit outside it (`cohort-approval-flow-refinement.md`).
   1 on `review-orchestration-right-sizing`'s landed code (`draft-errand-review-release.md`): the arm in the finding
   mutation guard, the reviewer's-grade policy, the riding finding with its mark, its readers and its settlement, and the
   bounds on review spend. It was part 1's until the arm was sized: with it, part 1 was forecast at 20 to 26 of the
-  person's hours. The first success signal (§ Success Signal) is met in full only when both units have landed, and part
-  1's spec states its own narrower criterion.
+  person's hours. The first success signal (§ Success Signal) is met in full only when both units and the always-on
+  commit command have landed, and part 1's spec states its own narrower criterion.
 - **Part 2 — `task` through `implementation` for design units:** `draft-unit-scoped-review.md`.
 - **Part 3 — `merge-ready` and above for design units:** `draft-merge-ready-and-design-delegation.md`.
 - **Part 4 — relays,** in `execution-delegation-doctrine`: relay automation and assignment configuration.
