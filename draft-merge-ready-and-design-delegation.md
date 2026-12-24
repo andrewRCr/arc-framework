@@ -37,7 +37,7 @@ groomed stub cannot confirm that its spec was approved, as today. It depends on 
 ## The levels this unit builds
 
 Decided in `autonomy-levels`' draft-design and moved here when that draft was retired, since only this unit builds from
-them. This unit's planning reopens none of them without new evidence.
+them.
 
 ### `merge-ready` for a design unit
 
@@ -72,8 +72,10 @@ them. This unit's planning reopens none of them without new evidence.
 - **Planning keeps its own boundaries,** a pass inside a stage. Planning and execution run in sequence and do not nest,
   so one ladder cannot stretch across both. The agent's working granularity is set by the work. The person's stops are
   set by the level in execution, and in planning by whether something is left to decide. Tying planning passes to the
-  levels would give the `task` default a stop at every pass. An offer of adversarial review spends, so it stays an
-  offer.
+  levels would give the `task` default a stop at every pass. A pass that leaves nothing to decide posts its summary and
+  continues, and a grooming or housekeeping move with one reasonable outcome goes ahead and is reported. A
+  disproportionate task-list skeleton is always a decision, and a person who wants a look at any other skeleton asks for
+  it once. An offer of adversarial review spends, so it stays an offer.
 - **The task list's approval** stays through `merge-ready` and goes at `design-delegated` and `hands-off`, where tasks
   follow the design approval.
 - **The design approval sits at the spec's finalization and not at activation.** Task generation derives from the spec,
