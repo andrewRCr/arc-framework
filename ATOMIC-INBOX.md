@@ -4117,3 +4117,23 @@
   unit's two versions are already in the store and survive the checkout's removal.
 
 - _Captured during:_ closing an Errand after its merge.
+
+### `[ ]` **Say so when a check can't start because the temporary folder is full**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `36972ace`
+
+- _Kind:_ Fix
+- _Area:_ Checks and hooks
+
+- _Observation:_ on 2026-12-24 several checks starting at once filled the temporary folder, and those that lost failed
+  with "Required local Git code objects or independent Git administration could not be established". The message names
+  neither the full disk nor the folder, so two sessions had to look for the cause themselves. Each check copies the
+  source first, about 190 MB here, and on many Linux systems the temporary folder is held in memory.
+
+- _Approach:_ keep the cause of the failed copy or Git command, and when it is a lack of space or of quota (`ENOSPC`,
+  `EDQUOT`, or Git's own text for either), say that, name the folder and the space it needs, and give the remedy: free
+  some space, or set `TMPDIR` to a folder on disk. Consider checking the free space before the copy starts. Test with a
+  small file system or a stubbed error.
+
+- _Captured during:_ a look at source copies left behind by ended checks.
