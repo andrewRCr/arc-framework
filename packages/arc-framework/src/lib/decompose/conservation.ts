@@ -11,12 +11,13 @@ import { scanV3DecomposeContent, resolveV3DecomposeContentLocator } from "../wor
 import { acquireLifecycleRecords } from "../work-unit/prepared-lifecycle-write.js";
 import { lifecycleRecordName, cohortDocumentPath } from "../store/lifecycle-record-path.js";
 import { decomposeStoreRefusal } from "./refusal.js";
-import { decomposeReviseArgv } from "./command-argv.js";
+import { decomposeFinishArgv, decomposeReviseArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 import { decomposeReadCache } from "./read-cache.js";
 import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from "./source-conflicts.js";
 import { sameReference } from "../store/identity.js";
-import { checkDecomposeOriginDestinations } from "./allocation-rules.js";
+import { checkDecomposeOriginDestinations, checkDecomposeTargetHeadings } from "./allocation-rules.js";
+import { describeSection, sectionArrived, type ScannedSection } from "./section-arrival.js";
 
 /** one allocation's current resolved section and its exact stored-record basis */
 export interface DecomposeResolvedAllocation {
@@ -24,18 +25,13 @@ export interface DecomposeResolvedAllocation {
 }
 /** resolved content and selected destination records retained for revalidation */
 export interface DecomposeConservation { allocations: readonly DecomposeResolvedAllocation[]; records: readonly StoreRecord[] }
-/** require every destination allocation's complete saved locator to resolve exactly once */
+/** require every destination allocation's complete saved locator to resolve exactly once and to hold its section's text */
 export async function checkDecomposeConservation(ctx: DecomposeContext, input: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeConservation>> {
-  const origin = checkDecomposeOriginDestinations(input.map, input.homes);
-  if (origin !== undefined) {
-    const argv = decomposeReviseArgv(input.acquired.primary.reference.owner.name);
-    return { ...origin, remedy: { argv: [...argv],
-      text: `Generate a revision with ${renderV3DecomposeArgv(argv)} and choose a destination other than the origin,`
-        + " or retain extraction scope with retained-origin; preview and apply the corrected revision, then retry --finish." } };
-  }
+  const refused = checkStoredMap(input);
+  if (refused !== undefined) return refused;
   const store = decomposeReadCache(ctx.executor.store, input.records);
   const groups = new Map<string, readonly TargetArtifact[]>();
-  const scans = new Map<StoreRecord, ReturnType<typeof scanV3DecomposeContent>>();
+  const scans: Scans = new Map();
   const allocations: DecomposeResolvedAllocation[] = [];
   for (const [allocationIndex, allocation] of input.map.authoring.sourceAllocations.entries()) {
     const target = allocation.disposition;
@@ -48,14 +44,25 @@ export async function checkDecomposeConservation(ctx: DecomposeContext, input: D
     if (artifact === undefined) return unresolved(input, allocationIndex, "The destination artifact does not resolve exactly once.");
     const conflicts = checkDecomposeRecordConflicts([artifact.record], "allocated destination", DECOMPOSE_SOURCE_CONFLICT_REMEDY);
     if (conflicts !== undefined) return conflicts;
-    const resolved = resolveTargetUnit(artifact, target.targetLocator, scans);
-    if (resolved.status === "rejected") return unresolved(input, allocationIndex, resolved.reason);
+    const unit = resolveAllocatedUnit(input, allocationIndex, artifact, target.targetLocator, scans);
+    if (unit.status === "refused") return unit;
     allocations.push({ allocationIndex, sourceId: allocation.sourceId, destinationId: target.destinationId,
-      record: artifact.record, unit: resolved.unit });
+      record: artifact.record, unit: unit.result });
   }
   const records = allocations.map(allocation => allocation.record).filter((record, index, all) =>
     all.findIndex(other => sameReference(record.reference, other.reference)) === index);
   return { status: "ok", result: { allocations, records } };
+}
+
+/** refuse a stored map that only a revision can correct */
+function checkStoredMap(input: DecomposeTerminalRecords): DecomposeRefusal | undefined {
+  const argv = decomposeReviseArgv(input.acquired.primary.reference.owner.name), revision = `Generate a revision with ${renderV3DecomposeArgv(argv)}`;
+  const origin = checkDecomposeOriginDestinations(input.map, input.homes);
+  if (origin !== undefined) return { ...origin, remedy: { argv: [...argv], text: `${revision} and choose a destination other than the origin,`
+    + " or retain extraction scope with retained-origin; preview and apply the corrected revision, then retry --finish." } };
+  const shared = checkDecomposeTargetHeadings(input.map);
+  return shared && { ...shared, remedy: { argv: [...argv], text: `${revision} and give one of them a target heading of its own, such as a`
+    + " subheading, or drop it with a reason; preview and apply the corrected revision, then retry --finish." } };
 }
 
 async function cachedTargetArtifacts(store: Store, input: DecomposeTerminalRecords, destinationId: string,
@@ -71,8 +78,45 @@ interface TargetArtifact { basename: string; record: StoreRecord }
 
 type TargetLocator = Extract<CutMap["authoring"]["sourceAllocations"][number]["disposition"], { kind: "target" }>["targetLocator"];
 
-function resolveTargetUnit(artifact: TargetArtifact, locator: TargetLocator,
-  scans: Map<StoreRecord, ReturnType<typeof scanV3DecomposeContent>>): V3DecomposeContentResolution {
+type Scans = Map<StoreRecord, ReturnType<typeof scanV3DecomposeContent>>;
+
+/** find an allocation's target and require its section's text there */
+function resolveAllocatedUnit(input: DecomposeTerminalRecords, allocationIndex: number, artifact: TargetArtifact,
+  locator: TargetLocator, scans: Scans): DecomposeResult<V3DecomposeContentUnit> {
+  const resolved = resolveTargetUnit(artifact, locator, scans);
+  if (resolved.status === "rejected") return unresolved(input, allocationIndex, resolved.reason);
+  return checkSectionText(input, allocationIndex, artifact, resolved.unit, scans) ?? { status: "ok", result: resolved.unit };
+}
+
+/** refuse a target that shows no text from the section sent to it */
+function checkSectionText(input: DecomposeTerminalRecords, allocationIndex: number, artifact: TargetArtifact,
+  unit: V3DecomposeContentUnit, scans: Scans): DecomposeRefusal | undefined {
+  const { map, acquired } = input, allocation = map.authoring.sourceAllocations[allocationIndex];
+  const locator = map.machine.sourceUnits.find(candidate => candidate.sourceId === allocation?.sourceId)?.sourceLocator;
+  const source = locator && scannedSection(acquired.artifacts.find(candidate => candidate.basename === locator.artifact), locator, scans);
+  const target = scannedSection(artifact, unit.locator, scans);
+  // an origin edited since the map was made has its own refusal, which names the revision
+  if (allocation?.disposition.kind !== "target" || source === undefined || target === undefined) return undefined;
+  const { destinationId } = allocation.disposition, { kind, key } = artifact.record.reference;
+  const original = input.members.some(member => member.destinationId === destinationId)
+    ? acquired.artifacts.find(({ record }) => record.reference.kind === kind && record.reference.key === key) : undefined;
+  const copied = original && scannedSection(original, { ...unit.locator, artifact: original.basename }, scans);
+  if (sectionArrived(source, target, copied?.unit === source.unit ? undefined : copied)) return undefined;
+  const origin = acquired.primary.reference.owner.name;
+  return { status: "refused", reason: "section-text-missing", class: "recoverable",
+    locus: `authoring.sourceAllocations.${allocationIndex}.disposition.targetLocator`,
+    message: `${describeSection(source.unit.locator)} was sent to ${describeSection(unit.locator)}, which holds no text from it yet.`,
+    remedy: { text: `Write the section's text there and run arc save, then retry with ${renderV3DecomposeArgv(decomposeFinishArgv(origin))}.`
+      + ` To send it elsewhere or drop it with a reason, revise the cut with ${renderV3DecomposeArgv(decomposeReviseArgv(origin))}.` } };
+}
+
+function scannedSection(artifact: TargetArtifact | undefined, locator: TargetLocator, scans: Scans): ScannedSection | undefined {
+  if (artifact === undefined) return undefined;
+  const resolved = resolveTargetUnit(artifact, locator, scans), scan = scans.get(artifact.record);
+  return resolved.status === "resolved" && scan?.status === "scanned" ? { units: scan.units, unit: resolved.unit } : undefined;
+}
+
+function resolveTargetUnit(artifact: TargetArtifact, locator: TargetLocator, scans: Scans): V3DecomposeContentResolution {
   let scan = scans.get(artifact.record);
   if (scan === undefined) {
     scan = scanV3DecomposeContent(artifact.basename, new TextEncoder().encode(artifact.record.content));

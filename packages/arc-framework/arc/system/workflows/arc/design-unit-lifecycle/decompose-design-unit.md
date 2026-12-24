@@ -69,9 +69,10 @@ Edit only the starter map's authoring slots:
   started home targets its draft, spec, or notes and needs a home you own. For another owner's started home, route the
   content as an inbound entry for its owner to integrate, or choose another destination; an open stub takes allocations
   whoever owns it;
-- allocate every source unit once; for retirement, inventoried companion units — including task-list phases and notes
-  sections — use the same target or reasoned-drop dispositions as the design's own units, and an allocation that would
-  copy a completed task into a member's task list targets the member's draft, spec, or notes instead;
+- allocate every source unit once, each to a target heading of its own; for retirement, inventoried companion units —
+  including task-list phases and notes sections — use the same target or reasoned-drop dispositions as the design's own
+  units, and an allocation that would copy a completed task into a member's task list targets the member's draft, spec,
+  or notes instead;
 - for extraction, set every started-Planning companion allocation to `retained-origin`; Active origins report no
   companion units;
 - disposition every incoming and outgoing dependency edge once;

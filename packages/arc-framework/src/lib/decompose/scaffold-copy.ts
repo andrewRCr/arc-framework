@@ -61,5 +61,5 @@ function checkTaskCopy(ctx: DecomposeContext, reference: RecordReference, source
   if (completed.length === 0) return undefined;
   return { status: "refused", reason: "completed-task", class: "recoverable", locus: source,
     message: `${source} contains completed tasks: ${completed.join(", ")}.`,
-    remedy: { text: "Target the member's draft, spec, or notes instead of copying this task list, then retry." } };
+    remedy: { text: "Target headings of their own in the member's draft, spec, or notes instead of copying this task list, then retry." } };
 }
