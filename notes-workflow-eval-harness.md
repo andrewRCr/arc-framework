@@ -184,10 +184,10 @@
   direction, because one repair can remove a cause that several fresh reads each found a part of. What is lost: this
   unit can no longer show that a second pass is worth paying for, which the first loop's fix check had left it able to.
   `workflow-eval-coverage` holds the question with its trial on repaired text, and its draft says so.
-- **What the runner ships:** read against the runner at 0.12.20, its own variants, repeats, second grading and no-tools
-  judge replace what the first trials' scripts did for those. A stop and a token cap that span a batch, the check on
-  what the simulated person said, the check of the judge's quotes and the release listing stay ours, because the runner
-  has none.
+- **What the runner ships:** read against the runner at 0.12.20, its own variants, repeats and second grading replace
+  what the first trials' scripts did for those. A stop and a token cap that span a batch, the check on what the
+  simulated person said and the release listing stay ours, because the runner has none. The judge stays ours too: the
+  runner's judge with no tools needs an API key, which a run on the normal sign-in does not have.
 - **Open:** what keeps the trial boundary. The runner's container mode gives each trial its own copy of the
   configuration folder and a model-only network, which are the two things the first trials' sandbox lacked. A rehearsal
   settles whether it works with the normal sign-in, and runs only after its consequences for that sign-in are traced.
