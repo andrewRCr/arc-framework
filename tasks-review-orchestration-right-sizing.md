@@ -860,7 +860,7 @@ with the CLI carrying every step between asks.
 _Purpose:_ Move dispatch, publication and the landing's bookkeeping into the CLI, so every result names its
 continuation, session start follows the split, and the asks read what they show from records.
 
-### `[ ]` **6.1 Every result names its continuation — D2.12**
+### `[x]` **6.1 Every result names its continuation — D2.12**
 
 - _Goal:_ Every review result on a singleton's or an Errand's path names its continuation as a command line with its
   input, in one vocabulary for both vehicles, and the CLI carries a fix round from fixing to re-entry with the caller
@@ -892,7 +892,7 @@ continuation, session start follows the split, and the asks read what they show 
           stop records the round, or the set is withdrawn. The proposal shows the lane's `earlierRejections`. An
           Errand's round carries no answers (notes § Task 6.1.c). The older-head disposal runs through the reference.
 
-    - `[ ]` **6.1.d Waits, pauses and readings**
+    - `[x]` **6.1.d Waits, pauses and readings**
         - A status that says review is owed states its obligation level; a hosted wait returns the check state, and a
           machine wait a handle with a deadline and progress (`hosted/await-checks.ts`); an Owner decision is an
           `owner-decision` pause answered by the offer's reference. Every result in 6.1.a's inventory, the checkpoint
