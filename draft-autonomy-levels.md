@@ -907,12 +907,12 @@ relays.
   to any command that rule names. Three reads of the archive are known today, as instances of the rule and not its whole
   list. A sync that moves a history ref reads every archive quarter's entries before it filters by owner
   (`mergeCapturedSyncRef`, `readSyncHistoryQuarters`). A divergent merge of an archive quarter reads every record in
-  that quarter (`mergeArchiveTree`). An Errand due before part 1 is built narrows the first to each folder's metadata
-  and the subject's own folder (project inbox `baaa3168`), and the second is the same repair. And a projection refresh
-  across a lifecycle move lists the archive's folders and reads only their metadata (`readEndSnapshots`), so each
-  archived record adds an entry to that listing. Part 1's spec measures every command the rule names with and without
-  more finished subjects that carry a grant and a log, and each growth it finds is removed before a grant or a log is
-  archived, or the spec brings both counts for approval, as the rule asks. The spec fixes the storage form (the
+  that quarter (`mergeArchiveTree`). One Errand due before part 1 is built narrows both to each folder's metadata and
+  the subject's own folder (project inbox `baaa3168` for the first and `14bc02d5` for the second). And a projection
+  refresh across a lifecycle move lists the archive's folders and reads only their metadata (`readEndSnapshots`), so
+  each archived record adds an entry to that listing. Part 1's spec measures every command the rule names with and
+  without more finished subjects that carry a grant and a log, and each growth it finds is removed before a grant or a
+  log is archived, or the spec brings both counts for approval, as the rule asks. The spec fixes the storage form (the
   storage-register row) and tests the bounds it states, with the test that session start, status and a projection
   refresh do no more after more units finish. A grant held against an inbox entry is bounded by the entries approved and
   not yet opened (§ Errands).
@@ -1070,8 +1070,9 @@ unit outside it (`cohort-approval-flow-refinement.md`).
   are still opt-in, a grant releases a commit only where it routes to the wrapper, and the raise pre-flight checks that
   route. Part 1 offers no named exceptions (§ Kinds of stop). It rests on two Errands due before it is built: the
   repairs to today's overlap read (project inbox `eaf24b5e`) and the narrowing of what a sync reads from the archive
-  (`baaa3168`; § The grant, Cost). Its commits at settings nobody chose wait for `interlock-release-refinement`'s
-  always-on commit command, which lands before the first public release (§ The commit boundary).
+  (`baaa3168` and `14bc02d5`; § The grant, Cost). Its commits at settings nobody chose wait for
+  `interlock-release-refinement`'s always-on commit command, which lands before the first public release (§ The commit
+  boundary).
 - **The release of a granted Errand's review rounds,** as its own unit, `errand-review-release`, built right after part
   1 on `review-orchestration-right-sizing`'s landed code (`draft-errand-review-release.md`): the arm in the finding
   mutation guard, the reviewer's-grade policy, the riding finding with its mark, its readers and its settlement, and the
