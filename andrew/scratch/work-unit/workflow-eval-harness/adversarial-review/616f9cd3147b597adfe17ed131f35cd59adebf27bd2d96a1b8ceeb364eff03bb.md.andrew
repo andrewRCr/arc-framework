@@ -1,0 +1,191 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of the changes made to planning artifacts after a review pass. The gate question: do the changes
+hold? Attack them on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes of the source.
+- propagation and completeness: that method's sweep, over everything the changes should have reached.
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/draft-workflow-eval-harness.md`: the settled draft. Its earlier version, as the pass reviewed
+  it, is `review-probes/kept/draft-workflow-eval-harness.reviewed-at-pass-1.md`.
+- `.arc/backlog/planned/workflow-eval-coverage/draft-workflow-eval-coverage.md`: the settled draft of the unit that
+  receives what the first one moved out. Its earlier version is
+  `review-probes/kept/draft-workflow-eval-coverage.before-the-change.md`.
+- `.arc/active/current/notes-workflow-eval-harness.md`: a new record. It has no earlier version.
+- These are stored records copied into this clone, so Git history does not hold them.
+- Upstream chain: none. The draft is the first authored artifact of its design unit.
+- Key files, not necessarily complete:
+  - `packages/arc-framework/src/commands/agenda/context.ts`
+  - `packages/arc-framework/package.json`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `session-handoff.md` beside it
+  - `.arc/system/workflows/arc/process-task-loop.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/system/methods/review-model.md` and `.arc/system/methods/adversarial-review.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - the merge histories of pull requests #1475, #1549 and #1562 in this repository's Git history
+  - `review-probes/evidence/`: records of the trials and cost analyses that the draft's results report
+    (`batch-1-scores.txt` holds each trial's score and `key.json` the review answer keys), the text one trial was
+    sent, the coverage map, the unit's inbound list as it stood before it was drained, the scripts that ran the trials
+    (`box.sh`, `batch.py`, `score.py`, `launch.sh`), and two source files of the Coder Eval runner. They are records to
+    check the draft's figures and claims against, and carry no authority over the design.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Checked findings, as pass 1 reported them, each with its approved action and what changed:
+
+- F1 (critical): The review answer keys do not match the stated inclusion rule
+  Reported locus: draft-workflow-eval-harness.md lines 123–131, 285–290 and 318–326
+  Approved action: fix.
+  Changed: § Scenarios, the review-cases paragraph: an amendment states the rule the keys follow and what counts in the change as first reviewed, and reports the keys read again (#1475 from five entries to three; #1549 and #1562 unchanged). § First results: the #1475 row reads of 3; the code-review reading reads 28 of 54 and 27 of 54; the pooled shares read of 18; six reviews together read 13 of 18.
+- F2 (critical): Repeated first reviews cannot measure the value of ARC's successor passes or fix checks
+  Reported locus: draft-workflow-eval-harness.md lines 74–75, 123–131, 144–146, 321–326 and 555
+  Approved action: fix.
+  Changed: § Scenarios: a new paragraph, What three rows decide, says what a pass is in these trials and what the review rows decide. § Pass marks and rules, Two readings: the stop-after-one reading is held as a lead. § First results: the Another pass reading is retitled and reworded. The trial of a fix check moves to `workflow-eval-coverage` (§ Scope and that unit's draft).
+- F3 (critical): Four in-scope experiments postpone their deciding marks until after drafting
+  Reported locus: draft-workflow-eval-harness.md lines 9–11, 60–66, 73 and 84–97
+  Approved action: fix.
+  Changed: § Scenarios: the wider-levels paragraph now lists the three runs with a mark each, says the first two wait on `autonomy-levels`' text and that `autonomy-levels` decides on the results. The paragraph on marks not yet fixed is replaced by The spec scenario, with its comparison, pass mark and rule.
+- F4 (critical): The release selector lacks a rule for deciding which results remain applicable
+  Reported locus: draft-workflow-eval-harness.md lines 60–66, 200–202, 444–448, 457–473 and 523–528
+  Approved action: fix.
+  Changed: § Cost, Nothing runs on its own: each scenario names the paths it depends on, and the conditions that make a scenario due are listed. § Cost, Reasoning levels, and § Baselines: results that differ in model or level are never compared; a baseline outlives a change of the tool's version and is shown with it.
+- F5 (critical): The resumption score cannot identify which information the handoff must carry
+  Reported locus: draft-workflow-eval-harness.md lines 77, 154–156 and 308
+  Approved action: fix.
+  Changed: § Scenarios, What three rows decide, and § Pass marks and rules, a new paragraph What the resuming rule can decide: the row decides whether a handoff's contents reach the opening report; no handoff item is cut on this unit's evidence. The removal test moves to `workflow-eval-coverage` (§ Scope and that unit's draft).
+- F6 (major): The review stopping rule has no reproducible unit of aggregation or agreement
+  Reported locus: draft-workflow-eval-harness.md lines 144–146, 158–169 and 309–326
+  Approved action: fix.
+  Changed: § Pass marks and rules, Two readings: two more readings added (pooling and order; a pass is a fresh read), the gain by case given, and the objections half of the mark stated as not exercised. § First results, the reading on another look.
+- F7 (major): The loaded-text rules give conflicting answers for mixed results
+  Reported locus: draft-workflow-eval-harness.md lines 158–159, 186–202 and 233–255
+  Approved action: fix.
+  Changed: § Loaded text, source 2: the screen's reading at none, one, and two or three wrong of three. § Loaded text, the Rule: a passage How these combine, with the reach of each sentence, three outcomes at three bars, and the reading for fewer than ten counted trials.
+- F8 (major): The coverage percentage counts assigned scenarios as demonstrated sensitivity
+  Reported locus: draft-workflow-eval-harness.md lines 204–214 and 334–339
+  Approved action: fix.
+  Changed: § Loaded text, the coverage map: the shares called an assignment; each row takes a state and two more columns; the rows the first trials settled are named.
+- F9 (major): The intermittent-failure screen permits the behavior its target rule guards against
+  Reported locus: draft-workflow-eval-harness.md lines 93–97, 345 and 351–352
+  Approved action: fix.
+  Changed: § First results, the screen, the bullet on jobs 1, 3 and 4: job 1's mark and what its trials show.
+- F10 (major): The simulated-person validity check misses a withheld answer to a direct question
+  Reported locus: draft-workflow-eval-harness.md lines 141–143 and 433–442
+  Approved action: fix.
+  Changed: § The simulated person: a third slip, a fact withheld when its trigger was met; the first trials were checked for two.
+- F11 (major): The paid-run cap has no settled accounting or admission rule for resumed and failed trials
+  Reported locus: draft-workflow-eval-harness.md lines 119, 460–466 and 488–496
+  Approved action: fix.
+  Changed: § Scenarios, method, A cap leaves room, and § Cost, Every batch has a cap: the token cap admits trials and is not a ceiling. The dollar cap is removed from this draft with the run on a key and restated in `workflow-eval-coverage`'s draft.
+- F12 (major): The paid credential path adds a second spending regime without a current use case
+  Reported locus: draft-workflow-eval-harness.md lines 46–55, 453–466 and 482–490
+  Approved action: fix.
+  Changed: § Cost: the credential bullet is replaced by Every run uses Claude Code's normal sign-in, keeping the clearing of a key from the environment. § Scope and `workflow-eval-coverage`'s draft: the run on a key moves there with growth toward CI.
+- F13 (major): A throwaway home and named connector exclusions do not establish the promised trial isolation
+  Reported locus: draft-workflow-eval-harness.md lines 460–464, 504–506 and 515–521
+  Approved action: fix.
+  Changed: § Runner, Isolation: rewritten to describe the sandbox and its limit, the approved tool list, the tools removed by name, the record check and what voids a trial, and what the first trials ran with.
+- F14 (major): First results combine different controls and overstate uniformity of the trial setup
+  Reported locus: draft-workflow-eval-harness.md lines 118–121, 218–220, 265–267, 334–339 and 394–399
+  Approved action: fix.
+  Changed: § First results: the opening paragraph says which trials had a simulated person; the two-task control is reported as one trial of a first control and three of a rebuilt one; the screen bullet says job 3's wrong finding was written for the job.
+- F15 (major): The cost and repeatability report mixes measurement bases and omits the promised spread
+  Reported locus: draft-workflow-eval-harness.md lines 120–121, 138–139, 271–290, 318–320 and 401–414
+  Approved action: fix.
+  Changed: § First results, The first batch: the batch total and the rows' total are distinguished; the table gains a Range and a Turns column; the code-review reading gives cost by tokens and by list price.
+- F16 (major): The draft reverses a project strategy principle without resolving its remaining consumers
+  Reported locus: draft-workflow-eval-harness.md lines 27–29, 46–55, 457–459, 539–540 and 554
+  Approved action: fix.
+  Changed: § Scope: a new paragraph, Also changed by this unit, names the procedure-evolution strategy and what each of three passages becomes. § Scope, Where the work stands, lists it among what is still to build.
+- F17 (major): The ADR table does not account for the credential decision or justify treating trial isolation as tactical
+  Reported locus: draft-workflow-eval-harness.md lines 460–466, 504–506 and 534–544
+  Approved action: fix.
+  Changed: § Decisions: the first row also records the sign-in and the trial boundary; the tactical row no longer lists trial isolation.
+- F18 (major): Several runner-selection and measurement claims lack checkable source support
+  Reported locus: draft-workflow-eval-harness.md lines 35–37, 173–176, 210–214 and 484–502
+  Approved action: fix.
+  Changed: § Scope and § Loaded text: the 30-day split and the session-start figures are marked as measured earlier with no kept record. § Runner: the runner's version is named, and the claims about other runners are dated to its choice.
+
+Corrections the author made while landing the fixes:
+- § First results, the code-review rows and readings: the shares are restated out of 18 faults after the keys were read again.
+- § Pass marks and rules, Two readings: with the shorter key the gain on #1475 reads 33%.
+- § First results, The first batch: the total is said to include the judge's and the slip check's calls, and the rows to give each trial alone, 51.8 million.
+- § Runner, Isolation: connectors are said to be switched off by a setting.
+
+Other changes approved since the reviewed version:
+- The draft's Readiness line reads maturing.
+- § Scope, the later unit's list: three items added, each with what is lost until that unit runs, and the unit is described as planned for after the first release.
+- § Decisions and § Inbound dispositions: rows updated for the changes above (`19fc8519`'s row among them).
+- `draft-workflow-eval-coverage.md`, § Scope: three items added (the trial of a fix check, the handoff removal test, a run on an API key with growth toward CI).
+- `notes-workflow-eval-harness.md`: a new record holding this pass's entry. It has no earlier version.
+- § Scenarios, From records: one item added, a count from stored review records of how often a planning fix check found something critical or major and how often the repair had caused it. § Scope, the later unit's list: the fix-check item says that count is kept here.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only. Write nothing except under `review-probes/`, and change no file under review.
+- Read only: probe by reading files and Git history. Run no check, test, build or `arc` command.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
