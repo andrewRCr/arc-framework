@@ -738,6 +738,7 @@ it("does not read projected state without a requested selection check", async ()
 
 async function projectedFixture() {
   const result = await fixture({ selected: { mode: "selection", inputs: ["**"], root: "tools", runtime_inputs: [["node", "--version"]] }, ordinary: {} });
+  result.io.platform = process.platform;
   let paths: string[] = [];
   result.io.rawGit = scriptRawGitExec([
     { match: ["hash-object", "--stdin"], responses: [{ stdout: Buffer.from("a".repeat(40)) }] },
