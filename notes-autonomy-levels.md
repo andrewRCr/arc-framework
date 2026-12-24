@@ -149,7 +149,7 @@
   ahead; a span that changed nothing closes on the proof of that, with a report and no gate; and the gap at a sync's own
   push is named with its capture. § Errands' sentence on resolving a break-out speaks of the run going on under the same
   grant, a narrowed one or none.
-- **Folded version:** `3af284c9f774c52b95542daa69ae97cb5581d4cd9d11af6d129f991af201ac3c`.
+- **Folded version:** `7dca9308ccb7542a372b1aac74d858499e2d23a37059ef0ec8aae6386fe651e1`.
 - **Kept look files,** in this unit's `adversarial-review/` scratch folder: the pass's prompt
   `3aa0f76333287b36600206c0a75f5c10da99a0fcf920a23e004fab0f2b337a16.md` and report
   `ef67a6bf2aaffa2af08bb5b4e8a18bddafcad53d59c8d09fa31ad34a19a6a6a1.md`.
