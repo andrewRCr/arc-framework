@@ -228,7 +228,7 @@ else if (args[0] === "api" && args[1] === ${JSON.stringify(`${pull}/reviews?per_
     html_url: ${JSON.stringify(url)} + "#pullrequestreview-" + (700 + entry.request), state: "COMMENTED", commit_id: entry.head,
     submitted_at: at(entry.request, 30), body: ["<!-- codex-code-review-finding:v1 -->", "### 💡 Codex Review",
       "https://github.com/${target.repository}/blob/" + entry.head + "/" + entry.finding + "#L1",
-      "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange)</sub></sub> Verify the default**",
+      "**<sub><sub>![" + entry.priority + " Badge](https://img.shields.io/badge/" + entry.priority + "-orange)</sub></sub> Verify the default**",
       "The default changes the public result."].join("\\n") }))]);
 }
 else if (args[0] === "api" && args[1] === "graphql") print({ data: { repository: { pullRequest: { reviewDecision: null,
@@ -244,11 +244,11 @@ else forward();
     env: { PATH: `${directory}${delimiter}${below.env.PATH}` },
     /** the requests the reviewer has taken */
     requests: () => readFile(requests, "utf8").then(text => text.length, () => 0),
-    /** the reviewer answers its latest request at a head, clean or with one finding on a path */
-    async deliver(head: string, finding?: string) {
+    /** the reviewer answers its latest request at a head, clean or with one finding on a path, major unless the case grades it P2 */
+    async deliver(head: string, finding?: string, priority: "P1" | "P2" = "P1") {
       const count = await readFile(requests, "utf8").then(text => text.length, () => 0);
       const entries = await readFile(deliveries, "utf8").then(text => JSON.parse(text) as object[], (): object[] => []);
-      entries.push({ request: count - 1, head, ...(finding === undefined ? {} : { finding }) });
+      entries.push({ request: count - 1, head, ...(finding === undefined ? {} : { finding, priority }) });
       await writeFile(deliveries, JSON.stringify(entries));
     },
   };

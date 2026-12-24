@@ -2252,11 +2252,6 @@
       "count": 1
     }
   },
-  "src/scripts/review-gate/policy/review-policy-driver.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/scripts/review-gate/policy/routing.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 2

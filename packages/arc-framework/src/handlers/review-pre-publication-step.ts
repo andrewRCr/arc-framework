@@ -115,7 +115,10 @@ export function pendingReviewStep(input: { policy: ReviewResolveEnvelope | null;
       closure.blockers.some(blocker => blocker.kind === "additional-pass-owed"));
   }
   if (launches.atHead || policy === null || !AWAITS_LAUNCH.has(policy.state)) return undefined;
+  const { invocation } = laneJudgments(judgment);
+  // the launch routes by the project's order on its own, so an explicit choice that waits for the pull request goes with it
+  const codeSource = policy.state === "awaiting-change-request" && invocation?.mode === "force" ? { codeSource: invocation.sourceId } : {};
   return reviewContinuation({ invariant: "Review at this head starts from its launch, which records the author's criteria walk.",
-    correction: "Launch it", argv: LAUNCH_ARGV, stdin: launchMembers(judgment, launches),
+    correction: "Launch it", argv: LAUNCH_ARGV, stdin: { ...launchMembers(judgment, launches), ...codeSource },
     supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }] });
 }

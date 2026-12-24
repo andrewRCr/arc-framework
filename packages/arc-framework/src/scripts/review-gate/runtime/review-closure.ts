@@ -70,7 +70,9 @@ type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string }
 type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | "reads"> &
   { readHead?: () => Promise<string>; observedHeadSha?: string; expectedHeadSha?: string; baseTipSha?: string;
     act?: "publish" | "merge"; ownerAccepted?: boolean;
-    expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean; readOnly?: boolean; compareForSelection?: boolean;
+    expectsCodeRead?: boolean; readOnly?: boolean; compareForSelection?: boolean;
+    /** the code reads an Errand's push leaves to the pull request: its first, and each one after it once a request is open */
+    readsAfterPublication?: { first: boolean; later: boolean };
     hasPullRequest?: boolean; localCodeReaderUnavailable?: true;
     hostedReservationHead?: string;
     stopComparison?: Awaited<ReturnType<typeof readAcceptedStopComparison>> };
@@ -257,7 +259,7 @@ async function readPerformedFixClosure(input: ClosureInput, code: CodeClosure, r
   if (sources.length === 0) return { blockers: [],
     skippedCodeFixReads: unread.map(({ fact }) => ({ ...fact, reason: "review-off" })) };
   if (input.act === "publish" && (routes.owedOnPullRequest !== undefined
-    || (input.deferCodeReadToPullRequest === true && input.hasPullRequest === true))) {
+    || (input.readsAfterPublication?.later === true && input.hasPullRequest === true))) {
     return { blockers: [] };
   }
   const standing = await readLatestReviewStartingPoint({ ...input, outcomes });
@@ -458,8 +460,8 @@ function unreadableFirstLook(headSha: string): ReviewClosure["blockers"][number]
 function comparisonDeferred(input: ClosureInput, kind: NonNullable<ReviewClosure["comparison"]>["kind"],
   headSha: string, sources: readonly string[]): boolean {
   if (kind !== "none" && kind !== "difference" && kind !== "conflicted-reapplication") return false;
-  return (input.deferCodeReadToPullRequest === true && (kind === "none" || input.hasPullRequest === true))
-    || hostedReviewOwedAfterPublication(input, headSha, sources);
+  const { first, later } = input.readsAfterPublication ?? { first: false, later: false };
+  return (kind === "none" ? first : later && input.hasPullRequest === true) || hostedReviewOwedAfterPublication(input, headSha, sources);
 }
 
 function readSelectionComparison(comparison: NonNullable<ReviewClosure["comparison"]>, headSha: string):

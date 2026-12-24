@@ -36,7 +36,8 @@ import {
 } from "./review-terminus.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 import { HostedRequestActionSchema } from "../hosted/request.js";
-import { changeRequestContinuation, LaterReviewSourceSchema, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
+import { changeRequestContinuation, LaterReviewSourceSchema, REVIEW_SOURCE_CAPABILITIES, selectReviewSources,
+  sourceAwaitingPullRequest, sourceDiagnostic } from "./review-source-eligibility.js";
 export { sourceDiagnostic } from "./review-source-eligibility.js";
 import { ReviewNextPassContextSchema, incrementalNextPass, nextLookCoverage, validateReviewNextPassContext,
   withCeilingFixCheck } from "./review-next-pass-schema.js";
@@ -901,17 +902,9 @@ function resolveSelectedReviewSource(request: ReviewPolicyRequest, scope: Policy
   const safelyAttempted = new Set(request.attempts
     .filter((attempt) => isSafeUnavailable(attempt.outcome))
     .map((attempt) => attempt.sourceId));
-  const reservedHostedSource = scope === "whole-target"
-    && request.target.pullRequest === null
-    ? effectiveSources.find((sourceId) =>
-        !safelyAttempted.has(sourceId)
-        && REVIEW_SOURCE_CAPABILITIES[sourceId]?.requiresPullRequest === true)
-    : undefined;
-  const firstAvailableSource = effectiveSources.find((sourceId) =>
-    !safelyAttempted.has(sourceId) && sourceDiagnostics.get(sourceId) === null);
-  if (reservedHostedSource !== undefined
-    && (firstAvailableSource === undefined
-      || effectiveSources.indexOf(reservedHostedSource) < effectiveSources.indexOf(firstAvailableSource))) {
+  const reservedHostedSource = sourceAwaitingPullRequest({ sources: effectiveSources, passedOver: safelyAttempted,
+    lane: request.lane, scope, pullRequest: request.target.pullRequest });
+  if (reservedHostedSource !== undefined) {
     return resolveEnvelope({
       state: "awaiting-change-request",
       nextAction: "open-change-request",

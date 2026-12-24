@@ -184,8 +184,10 @@ function followUp(vehicle: Vehicle) {
     }
     const { errandAct: _act, ...request } = vehicle.request;
     void _act;
+    const target = { ...request.target, pullRequest: candidate.number };
     return spineRemedy(invariant, "Resolve the Errand's review on the opened pull request and submit a ready / hosted-request "
-      + "action unchanged", ["arc", "review", "resolve", "-"], { ...request, target: { ...request.target, pullRequest: candidate.number },
+      + "action unchanged", ["arc", "review", "resolve", "-"], { ...request, target,
+      ...(request.scopeSelection === undefined ? {} : { scopeSelection: { ...request.scopeSelection, target } }),
       ...(source === undefined ? {} : { invocation: { mode: "force", sourceId: source } }) });
   };
 }

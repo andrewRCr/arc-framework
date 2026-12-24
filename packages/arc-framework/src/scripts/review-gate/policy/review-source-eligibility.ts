@@ -219,6 +219,23 @@ export function sourceDiagnostic(
   return null;
 }
 
+/**
+ * the source whose pass waits for a pull request that does not exist yet: the first in the selection that needs one,
+ * where no source ahead of it can run now.
+ *
+ * @param selection - The sources to choose from, in policy order; those already passed over at this target; and what
+ *   the pass asks of a source.
+ */
+export function sourceAwaitingPullRequest(selection: { sources: readonly string[]; passedOver?: ReadonlySet<string>;
+  lane: ReviewSourceLane; scope: z.infer<typeof ReviewScopeModeSchema>; pullRequest: number | null }): string | undefined {
+  const { sources, passedOver, lane, scope, pullRequest } = selection;
+  if (scope !== "whole-target" || pullRequest !== null) return undefined;
+  const needsPullRequest = (source: string) => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true;
+  const next = sources.find(source => passedOver?.has(source) !== true
+    && (needsPullRequest(source) || sourceDiagnostic(source, lane, scope, pullRequest) === null));
+  return next !== undefined && needsPullRequest(next) ? next : undefined;
+}
+
 /** Carry the opening verb once, on the reserved source's missing-PR diagnostic. */
 export function changeRequestContinuation(
   diagnostics: readonly ReviewDiagnostic[],

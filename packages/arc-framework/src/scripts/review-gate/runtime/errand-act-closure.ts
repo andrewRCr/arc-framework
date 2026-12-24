@@ -10,7 +10,8 @@ import { changeRequestOpenContinuation, resolveChangeRequest } from "../change-r
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import type { ErrandReviewActSchema, StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
-import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource } from "../policy/review-source-eligibility.js";
+import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource, selectReviewSources, sourceAwaitingPullRequest }
+  from "../policy/review-source-eligibility.js";
 import { readLocalReviewLiveContext, corroborateLocalReviewOwner } from "../hosts/local/live-context.js";
 import { readActReviewClosure, readReviewClosure } from "./review-closure.js";
 import type { OpenCodeLook, ReviewClosure } from "../review-closure-schema.js";
@@ -129,6 +130,26 @@ function errandMergeContinuation(input: { slug: string; claimId: string; branch:
       detail: "The method and policyFingerprint that `arc review merge-method resolve` returns as validated." }] });
 }
 
+/**
+ * the sources each code read waits for the pull request on, where the push does not wait for that read.
+ *
+ * the first read follows the selection the lane's own first pass does, the project's order or the request's explicit
+ * choice. each later read has a local reader wherever one can run, and with none every read follows publication.
+ */
+function sourcesAfterPublication(request: Request, sources: readonly string[]): { first?: string[]; later?: string[] } {
+  if (request.standardReview.obligation === "exempt") return {};
+  const { invocation, scopeSelection, localCodeReaderUnavailable } = request;
+  const onPullRequest = (listed: readonly string[]) => listed.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const { sources: selected } = selectReviewSources({ sources, invocation });
+  const hosted = onPullRequest(sources);
+  const chosen = onPullRequest(selected);
+  const first = chosen.length > 0 ? chosen : hosted;
+  if (selectLaterReviewSource({ sources, hasPullRequest: true, localCodeReaderUnavailable }).kind === "hosted") return { first, later: hosted };
+  const awaiting = sourceAwaitingPullRequest({ sources: selected, lane: "standard", scope: scopeSelection?.mode ?? "whole-target",
+    pullRequest: null });
+  return awaiting === undefined ? {} : { first };
+}
+
 /** project the closure before a push or merge ask while leaving ordinary lane routing available */
 export async function resolveErrandActClosure(input: Invocation, request: Request, errandAct: Act) {
   const [live, { branch, headSha }, { settings }] = await Promise.all([
@@ -146,12 +167,11 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   const baseTipSha = await readErrandBaseTip(input, baseRef, headSha);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   const expectsCodeRead = request.standardReview.obligation !== "exempt";
-  const afterPublication = selectLaterReviewSource({ sources, hasPullRequest: true,
-    localCodeReaderUnavailable: request.localCodeReaderUnavailable });
-  const deferCodeReadToPullRequest = errandAct === "push" && expectsCodeRead && afterPublication.kind === "hosted";
+  const deferred = errandAct === "push" ? sourcesAfterPublication(request, sources) : {};
   const closure = await readActReviewClosure({
     ...input, owner, repositoryId: await input.projectId(), baseTipSha, expectedHeadSha: headSha,
-    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead, deferCodeReadToPullRequest,
+    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead,
+    readsAfterPublication: { first: deferred.first !== undefined, later: deferred.later !== undefined },
     hasPullRequest: request.target.pullRequest !== null, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.claimId, headSha },
       headSha, subjectDigest: null },
@@ -168,13 +188,13 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
     ...closureStepWithReturn(closure, request, { sources, errand: true, launches: true })
       ?? { continuation: resolveAgain(blocker.remedy, "After addressing the obligation, recheck the act", request) },
   };
-  const deferredSources = errandAct === "push" ? closure.owedOnPullRequest?.sources
-    ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries"
-      ? sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) : undefined) : undefined;
   if (errandAct !== "push") {
     return { ...facts, state: "act-ready", nextAction: "request-approval", continuation: errandMergeContinuation({
       slug: errand.slug, claimId: errand.claimId, branch, baseRef, target: request.target }) };
   }
+  const comparison = closure.comparison?.kind ?? "none";
+  const deferredSources = closure.owedOnPullRequest?.sources
+    ?? (comparison === "carries" ? undefined : comparison === "none" ? deferred.first : deferred.later);
   return { ...facts, state: "act-ready", nextAction: "push", ...(deferredSources === undefined ? {} : { deferredSources }),
     continuation: changeRequestOpenContinuation("The push is ready at this head; the verb returns it before opening.",
       { headRef: branch, headSha, sources: deferredSources }, request) };

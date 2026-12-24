@@ -44,6 +44,17 @@ describe("the step an open pre-publication names", () => {
     expect(paths(step)).toEqual(["sizedAt", "marks"]);
   });
 
+  it("carries an explicit choice of the source that waits for the pull request into the launch, which routes on its own", () => {
+    const force = { ...judgment, lanes: { standard: { scopeMode: "whole-target" as const, invocation: { mode: "force" as const,
+      sourceId: "codex-pr" as const } } } };
+    const step = (state: string, call: typeof judgment | typeof force) =>
+      pendingReviewStep({ policy: policy(state), closure: closure(), judgment: call, launches: fresh })?.stdin;
+    expect(step("awaiting-change-request", force)).toMatchObject({ purpose: "criteria-walk", codeSource: "codex-pr" });
+    expect(step("awaiting-change-request", judgment)).not.toHaveProperty("codeSource");
+    // a choice the policy refused is not passed on
+    expect(step("unavailable", force)).not.toHaveProperty("codeSource");
+  });
+
   it("names no step once the head's launch stands, or while the lane waits on something a launch does not give", () => {
     const step = (state: string, launches: UnitLaunches) => pendingReviewStep({ policy: policy(state), closure: closure(), judgment, launches });
     expect(step("awaiting-change-request", { ...fresh, some: true, atHead: true })).toBeUndefined();
