@@ -35,12 +35,12 @@ it("uses the one-based native shard index with the same deterministic assignment
     .toEqual([["9.test.ts", "6.test.ts", "5.test.ts"], ["8.test.ts", "7.test.ts", "4.test.ts", "3.test.ts"]]);
 });
 
-it("keeps native base ordering for unrecorded files after recorded files", async () => {
+it("starts unrecorded files first in native base order", async () => {
   const files = [specification("small.test.ts"), specification("unknown-large.test.ts", "integration"), specification("heavy.test.ts")];
   const source = { recorded: new Map([["unit:heavy.test.ts", 20]]), estimates: { unit: 1, integration: 2 } };
   const sorted = await new HeavyFirstSequencer(nativeContext(), source).sort(files);
   expect(sorted.map((file) => basename(file.moduleId)))
-    .toEqual(["heavy.test.ts", "unknown-large.test.ts", "small.test.ts"]);
+    .toEqual(["unknown-large.test.ts", "small.test.ts", "heavy.test.ts"]);
 });
 
 
@@ -66,13 +66,13 @@ it("uses the project estimate for missing, negative, nonnumeric and nonfinite du
   ]);
 });
 
-it("starts valid recorded durations slowest first across projects and retains base order for the rest", () => {
+it("keeps base order for unrecorded files ahead of recorded durations from slowest to fastest", () => {
   const files = ["unknown-a", "slow", "unknown-b", "fast", "zero", "invalid"].map((file) => ({ project: file === "slow" ? "integration" : "unit", file }));
   const source = { recorded: new Map<string, unknown>([
     ["integration:slow", 15], ["unit:fast", 5], ["unit:zero", 0], ["unit:invalid", -1],
   ]), estimates: { unit: 2, integration: 4 } };
   expect(sortDurationFiles(files, source, identify).map((file) => file.file))
-    .toEqual(["slow", "fast", "zero", "unknown-a", "unknown-b", "invalid"]);
+    .toEqual(["unknown-a", "unknown-b", "invalid", "slow", "fast", "zero"]);
 });
 
 it("reads complete project/path cache keys and uses estimates for an empty handed file", () => {
