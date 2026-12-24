@@ -12,6 +12,7 @@ const pages = [
   { path: ["route"], examples: ["arc route 1a2b3c4d --from personal --expected-version <v> --to project", "arc route --file moves.json", "arc route --to project --template"], notes: ["schemaVersion", "adds no new entry"] },
   { path: ["entry", "edit"], examples: ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "arc entry edit --file edits.json --json"], notes: ["left as it is, with the version found", "schemaVersion"] },
   { path: ["entry", "split"], examples: ["arc entry split 1a2b3c4d --in project --expected-version <v> --file parts.md"], notes: ["All of them land, or none does"] },
+  { path: ["entry", "remove"], examples: ["arc entry remove 1a2b3c4d --from personal --expected-version <v>", "--as declined --reason", "arc entry remove --file removals.json --json"], notes: ["--kept and --kept-version", "All entries come from one list"] },
   { path: ["entry", "removals"], examples: ["arc entry removals 1a2b3c4d", "arc entry removals --since 2026-01-01"], notes: ["your own personal inbox", "deleted by hand"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },

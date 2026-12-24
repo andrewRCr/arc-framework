@@ -434,6 +434,12 @@ arc entry edit <id> --in <list> --expected-version <version> [<options>] [--clea
 arc entry edit --file <file|-> [--json]
 # Put several entries, given as Markdown, in one entry's place; its ID stays on the part that carries it, or on the first
 arc entry split <id> --in <list> --expected-version <version> --file <file|-> [--json]
+# Remove an entry and record why: declined, folded, duplicate or done, with a reason of one line and at most 300
+# characters. --kept names the entry that stays, for a duplicate or for one folded into another entry. --file takes
+# several entries of one list as JSON: schemaVersion 1, and entries with id, from, expectedVersion, as, reason, and kept
+# and keptVersion where they apply
+arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text> [--kept <list>:<id> --kept-version <version>] [--json]
+arc entry remove --file <file|-> [--json]
 
 # Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and
 # your personal inbox

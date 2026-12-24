@@ -174,7 +174,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "Entries that cannot move are named and left, the rest land, and the exit code is then 1."],
     ],
   },
-  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry removals --help"]] },
+  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry remove --help, arc entry removals --help"]] },
   "entry edit": {
     summary: COMMAND_SUMMARIES["entry edit"],
     examples: [
@@ -198,6 +198,22 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["The parts:", "Two or more Markdown entries, each under its own ### heading, and - reads standard input. "
         + "The entry's ID stays on the part that carries its _Id:_ line, or on the first when none does, and the others get new ones. "
         + "Every part keeps the entry's Created, Captured by and Reviewed. All of them land, or none does."],
+    ],
+  },
+  "entry remove": {
+    summary: COMMAND_SUMMARIES["entry remove"],
+    examples: [
+      ["arc entry remove 1a2b3c4d --from personal --expected-version <v> \\\n      --as declined --reason \"Not worth it\"", "Remove an entry and say why"],
+      ["arc entry remove 1a2b3c4d --from project --expected-version <v> \\\n      --as duplicate --reason \"Same bug\" \\\n      --kept project:5e6f7a8b --kept-version <v>", "Keep the other entry"],
+      ["arc entry remove --file removals.json --json", "Remove several entries from one list"],
+    ],
+    notes: [
+      ["Why it goes:", "--as is declined, folded (its content is now in a design unit or another entry), duplicate or done. --reason is one line of at most 300 characters. "
+        + "A duplicate names the entry that stays with --kept and --kept-version, and so does a folded entry when its text went into another one. arc entry removals finds the reason later."],
+      ["What is left alone:", "An entry that changed since you listed it, that waits in your Errand queue or that an Errand holds, and one whose --kept entry changed or has gone. "
+        + "Anyone removes from the project inbox or a backlog design unit's list, and only the owner from any other design unit's list."],
+      ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"as\", \"reason\"}]}, with kept and keptVersion where they apply, and - reads standard input. "
+        + "All entries come from one list. Those that cannot be removed are named and left, the rest go, and the exit code is then 1."],
     ],
   },
   "entry removals": {

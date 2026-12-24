@@ -17,6 +17,9 @@ export const EntryEditInputSchema = z.strictObject({ id: EntryIdSchema.optional(
   clear: z.array(z.string()).optional(), text: file.optional(), file: file.optional(), json: z.boolean().optional() });
 /** One entry by its ID, list and version, and the file that holds its parts. */
 export const EntrySplitInputSchema = z.strictObject({ id: EntryIdSchema, in: list, expectedVersion: z.string().min(1), file, json: z.boolean().optional() });
+/** One entry by its ID, list and version, with why it goes, or a request file alone; the handler refuses a mix. */
+export const EntryRemoveInputSchema = z.strictObject({ id: EntryIdSchema.optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(),
+  as: z.string().optional(), reason: z.string().optional(), kept: z.string().optional(), keptVersion: z.string().optional(), file: file.optional(), json: z.boolean().optional() });
 /** Entry IDs or a start date; the search refuses neither and both. */
 export const EntryRemovalsInputSchema = z.strictObject({ ids: z.array(EntryIdSchema), since: z.iso.date().optional(), json: z.boolean().optional() });
 /** Optional occupant name for the entering checkout's release. */
@@ -38,6 +41,7 @@ export const storeCommandInputRegistrations = [
   { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.section": "section", "option.file": "file" } },
   { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },
+  { commandPath: "entry remove", schema: EntryRemoveInputSchema, schemaFields: { "operand.id": "id", "option.from": "from", "option.expected-version": "expectedVersion", "option.as": "as", "option.reason": "reason", "option.kept": "kept", "option.kept-version": "keptVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },
   { commandPath: "locus release", schema: LocusReleaseInputSchema, schemaFields: { "operand.slug": "slug" } },
   { commandPath: "errand queue", schema: ErrandQueueInputSchema, schemaFields: { "option.json": "json" } },
@@ -66,7 +70,7 @@ export const storeCommandInputPolicyDeclarations: readonly CommandInputDeclarati
       automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",
     })],
   })),
-  ...["entry edit", "entry split"].map((commandPath) => ({
+  ...["entry edit", "entry split", "entry remove"].map((commandPath) => ({
     commandPath, aliases: [], sites: [declareCliOptionSite("json", {
       acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "json", cancellation: "not-applicable",
       automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",

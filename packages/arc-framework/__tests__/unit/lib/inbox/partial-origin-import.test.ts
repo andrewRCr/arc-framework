@@ -19,7 +19,7 @@ it.each(bindings)("settles unchanged $title after ID stamping through its origin
   const h = createInboxHarness(), originalCapture = original.replace("**Concern**", `**${title}**`).replaceAll("\n", newline);
   await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ title }] });
-  const result = await settleStorePartialCapture({ originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context);
+  const result = await settleStorePartialCapture({ errand: "small-fix", originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context);
   expect(result).toMatchObject({ outcome: { kind: "applied" }, disposition: "removed" });
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
 });
@@ -29,7 +29,7 @@ it.each(bindings)("retains $title whose prose changed after ID stamping with $ne
   const stamped = await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
   success(await h.context.store.write({ action: "put", reference: stamped.reference, expected: stamped.version,
     content: stamped.content.replace("Original capture", "Edited capture"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-  expect(await settleStorePartialCapture({ originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
+  expect(await settleStorePartialCapture({ errand: "small-fix", originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
     .toMatchObject({ disposition: "retained" });
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ raw: expect.stringContaining("Edited capture") }] });
 });
@@ -38,7 +38,7 @@ it.each(bindings)("keeps the original digest for $title with a legacy ID and $ne
   const h = createInboxHarness(), originalCapture = original.replace("**Concern**", `**${title}**`)
     .replace("- _Created:_ `2026-01-01`", "- _Created:_ `2026-01-01`\n- _Id:_ `12345678`").replaceAll("\n", newline);
   await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
-  expect(await settleStorePartialCapture({ originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
+  expect(await settleStorePartialCapture({ errand: "small-fix", originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
     .toMatchObject({ disposition: "removed" });
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
 });
@@ -51,7 +51,7 @@ it.each(["\n", "\r\n"])("retains ambiguous historical titles without removing ei
     content: `${saved.content}${newline}### **Outer **other** ending**${newline}- _Id:_ \`12345678\`${newline}${newline}Other concern${newline}`,
     provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const before = success(await h.context.store.version());
-  expect(await settleStorePartialCapture({ originEntry: "Outer", originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
+  expect(await settleStorePartialCapture({ errand: "small-fix", originEntry: "Outer", originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
     .toMatchObject({ disposition: "retained" });
   expect(success(await h.context.store.version())).toBe(before);
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ title: "Outer **inner** tail" }, { title: "Outer **other** ending" }] });
@@ -66,7 +66,7 @@ it.each(["capture", "queue"])("retains the provider condition and remedy when pa
   h.context.store.read = input => broken && input.reference.kind === (boundary === "capture" ? "personal/inbox" : "personal/errand-queue")
     ? Promise.resolve({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "personal",
       condition: "Capture state needs repair.", remedy: { text: "Restore the personal namespace, then retry this close." } } }) : read(input);
-  const binding = { originEntry: boundary === "capture" ? `personal:${row.id}` : null,
+  const binding = { errand: "small-fix", originEntry: boundary === "capture" ? `personal:${row.id}` : null,
     originEntryVersion: row.version, parentCheckoutPath: null };
   const before = success(await h.context.store.version());
   expect(await settleStorePartialCapture(binding, h.context)).toMatchObject({ outcome: { kind: "refused",

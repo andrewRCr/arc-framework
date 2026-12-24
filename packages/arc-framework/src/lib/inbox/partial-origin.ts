@@ -1,20 +1,26 @@
 /** resolve version-bound or pre-flip digest-bound partial captures exactly once */
+import type { RemovalRecord } from "../store/removal-record.js";
+import { listRecords, runDecision } from "./decision.js";
+import { withoutEntry } from "./entry-text.js";
+import type { EntryName } from "./left-entry.js";
 import { resolveEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
-import { removeInboxEntry, type EntryRemoval } from "./removal.js";
+import { findNamedEntry } from "./named-entry.js";
+import { leaveHiding, removalRecord, type EntryRemoval } from "./removal.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
-/** remove a partial origin using its original source basis, retaining unmatched legacy captures
- * @param binding - exact authority origin; legacy digest comes from the selected marker
+/** remove the entry a closing partial Errand worked on, using its original source basis and retaining unmatched legacy
+ * captures. the removal is recorded as done, by that Errand.
+ * @param binding - the Errand's name and its exact authority origin; legacy digest comes from the selected marker
  * @param context - current identity and store
  * @returns exact settlement disposition
  */
-export async function removePartialOrigin(binding: { originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string }, context: InboxContext, legacyDigest?: (content: string, title: string, expectedDigest?: string) => string): Promise<InboxOutcome<EntryRemoval>> {
+export async function removePartialOrigin(binding: { errand: string; originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string }, context: InboxContext, legacyDigest?: (content: string, title: string, expectedDigest?: string) => string): Promise<InboxOutcome<EntryRemoval>> {
   if (binding.originEntry === null) return { status: "ok", result: { disposition: "absent" } };
   const qualified = /^(personal|project):([0-9a-f]{8})$/u.exec(binding.originEntry);
-  if (qualified !== null && binding.originEntryVersion !== undefined) return removeInboxEntry({ list: qualified[1] as "personal" | "project", id: qualified[2] ?? "", expectedVersion: binding.originEntryVersion }, context);
+  if (qualified !== null && binding.originEntryVersion !== undefined) return removeFinishedEntry({ list: qualified[1] ?? "", id: qualified[2] ?? "", expectedVersion: binding.originEntryVersion }, binding.errand, context);
   const inbox = await resolveEntryList("personal", context);
   if (inbox.status === "refused") return inbox;
   const rows = rowsInList(inbox.result);
@@ -27,8 +33,35 @@ export async function removePartialOrigin(binding: { originEntry: string | null;
   if (row === undefined) return { status: "ok", result: { disposition: "absent" } };
   let matches = false;
   try { matches = legacyDigest?.(inbox.result.saved?.content ?? "", binding.originEntry, binding.originEntrySourceDigest) === binding.originEntrySourceDigest; } catch { /* an unresolvable legacy binding retains its capture */ }
-  return matches ? removeInboxEntry({ list: "personal", id: row.id, expectedVersion: row.version }, context)
+  return matches ? removeFinishedEntry({ list: "personal", id: row.id, expectedVersion: row.version }, binding.errand, context)
     : { status: "ok", result: { disposition: "retained", foundVersion: row.version } };
+}
+
+/** take a finished entry out of its inbox while it is as the Errand saw it. one that changed or
+ * hides others stays, and one that has gone is no failure: where it went holds up no close, so no receipt is read. */
+async function removeFinishedEntry(entry: EntryName & { expectedVersion: string }, errand: string, context: InboxContext): Promise<InboxOutcome<EntryRemoval>> {
+  const settled = await runDecision({
+    entries: [entry], whenLeft: "write-nothing",
+    async read() {
+      const list = await resolveEntryList(entry.list, context);
+      return list.status === "refused" ? list : { status: "ok", result: { records: list.result, observed: listRecords(list.result) } };
+    },
+    async judge(named, list) {
+      const found = await findNamedEntry(named, list, context, () => Promise.resolve({ status: "ok", result: [] }));
+      return found.status === "refused" ? found : leaveHiding(list, found.result) ?? found;
+    },
+    plan: ([row], list) => {
+      if (row === undefined) throw new Error("a removal is planned only for an entry that passed");
+      return { status: "ok", result: { result: removalRecord(list, row, { kind: "done", reason: errand }, context.identity),
+        writes: [{ action: "put", reference: list.reference, expected: list.saved?.version ?? null, content: withoutEntry(list.saved?.content ?? "", list.kind, row.id) }] } };
+    },
+  }, { store: context.store, provenance: (removal: RemovalRecord) => ({ verb: "errand-close", lifecycleAction: "close", removals: [removal] }) });
+  if (settled.status === "refused") return settled;
+  const [left] = settled.result.left;
+  if (left === undefined) return { status: "ok", result: { disposition: "removed" } };
+  const { code, foundVersion } = left.refusal;
+  if (code === "entry-gone") return { status: "ok", result: { disposition: "absent" } };
+  return code === "changed-entry" || code === "invalid-text" ? { status: "ok", result: { disposition: "retained", foundVersion: foundVersion ?? entry.expectedVersion } } : { status: "refused", refusal: left.refusal };
 }
 
 /** find the personal entries that an origin recorded by title alone may name

@@ -13,6 +13,8 @@ const REFUSAL = { code: z.string(), reason: z.string(), remedy: RemedySchema, fo
 export const NamedEntrySchema = z.strictObject({ id: InboxRowSchema.shape.id, list: z.string() });
 /** an entry that was left as it is, and why */
 export const LeftEntryResultSchema = NamedEntrySchema.extend({ outcome: z.literal("left"), ...REFUSAL });
+/** an entry that was left, as results print it */
+export type LeftEntryResult = z.infer<typeof LeftEntryResultSchema>;
 /** the refusal of a request that wrote nothing, for a result whose mode the command adds */
 export const RefusedRequestSchema = z.strictObject({ schemaVersion: z.literal(1), state: z.literal("refused"), ...REFUSAL });
 /** a refused request's result, before its mode */
@@ -22,7 +24,7 @@ export type RefusedRequest = z.infer<typeof RefusedRequestSchema>;
  * @param entry - the entry as the request names it
  * @param refusal - why it was left
  */
-export function leftEntryResult({ id, list }: EntryName, refusal: EntryRefusal): z.infer<typeof LeftEntryResultSchema> {
+export function leftEntryResult({ id, list }: EntryName, refusal: EntryRefusal): LeftEntryResult {
   return { id, list, outcome: "left", ...refusalFields(refusal) };
 }
 

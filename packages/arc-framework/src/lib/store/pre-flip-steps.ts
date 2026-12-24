@@ -76,7 +76,18 @@ export function routeStep(): string {
  * @returns The pre-flip step.
  */
 export function entryEditStep(): string {
-  return `Edit the entry by hand in its list's file: ${personalInbox()} in your personal workspace, ${projectInbox()}, or a`
+  return `Edit the entry by hand in its list's file: ${entryListFiles()}`;
+}
+
+/** Name the file from which a list's entry is deleted by hand.
+ * @returns The pre-flip step.
+ */
+export function entryRemoveStep(): string {
+  return `Delete the entry by hand from its list's file: ${entryListFiles()}`;
+}
+
+function entryListFiles(): string {
+  return `${personalInbox()} in your personal workspace, ${projectInbox()}, or a`
     + " backlog or Planning design unit's draft, in its Inbound Buffer — Pending Integration section.";
 }
 

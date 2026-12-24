@@ -145,18 +145,18 @@ it("closes with the next remaining capture when the queue becomes malformed as i
   const queue = success(await h.context.store.read({ reference: h.fixture.reference("personal/errand-queue") }));
   const malformed = queue.content.replace(/- _Rank:_ `[^`]+`/u, "- _Rank:_ `bad rank`");
   expect(malformed).not.toBe(queue.content);
-  const write = h.context.store.write.bind(h.context.store);
-  vi.spyOn(h.context.store, "write").mockImplementationOnce(async input => {
-    expect(input.reference.kind).toBe("personal/inbox");
-    const removed = await write(input);
+  const batch = h.context.store.batch.bind(h.context.store);
+  vi.spyOn(h.context.store, "batch").mockImplementationOnce(async input => {
+    expect(input.writes.map(({ reference }) => reference.kind)).toEqual(["personal/inbox"]);
+    const removed = await batch(input);
     success(removed);
-    success(await write(update(h.fixture, queue, malformed)));
+    success(await h.context.store.write(update(h.fixture, queue, malformed)));
     return removed;
   });
 
   const result = await settlePartialErrandAtRuntime({
     ...partial.settle,
-    settleInbox: async binding => (await settleStorePartialCapture(binding, h.context)).outcome,
+    settleInbox: async binding => (await settleStorePartialCapture({ errand: "small-fix", ...binding }, h.context)).outcome,
   });
   const after = await listInbox({ list: "personal" }, h.context);
   expect({

@@ -37,6 +37,8 @@ it.each([false, true])("closes a published partial Errand at the observed captur
   if (edited) expect(after).toEqual(before);
   else expect(after.content).not.toContain("12345678");
   expect(after.content).toContain(capture("Leave this capture", "abcdef12").trim());
+  expect(resultJson(await runArc(["entry", "removals", "12345678", "--json"], repo.root))).toMatchObject(edited ? { removals: [], notFound: ["12345678"] }
+    : { removals: [{ id: "12345678", title: "Close this capture", kind: "done", reason: slug, removedBy: "test-user" }] });
   await expect(access(markerPath(repo.root))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(repo.read(primaryReference(slug))).rejects.toThrow(/not-found/u);
   expect(await repo.git(["rev-parse", "HEAD"])).toBe(landed);

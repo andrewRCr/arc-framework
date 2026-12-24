@@ -1,9 +1,11 @@
-/** version-bound removals preserve edits racing their observed source mutation */
+/** version-bound removals preserve edits racing their observed source mutation, and record why an entry went */
 import { z } from "zod";
-import { resolveEntryList, failure, withProvenance } from "./lists.js";
+import type { RemovalRecord } from "../store/removal-record.js";
+import { resolveEntryList, failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
-import { withoutEntry } from "./entry-text.js";
-import type { InboxContext, InboxOutcome } from "./types.js";
+import { openCommentAt, withoutEntry } from "./entry-text.js";
+import type { LeftVerdict } from "./left-entry.js";
+import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 
 /** the listed ID required for exact removal */
@@ -42,4 +44,26 @@ export async function removeInboxEntry(input: { list: "personal" | "project"; id
   if (current.status === "refused") return current;
   const survivor = current.result.find(row => row.id === input.id);
   return { status: "ok", result: survivor === undefined ? { disposition: "removed" } : { disposition: "retained", foundVersion: survivor.version } };
+}
+
+/** say what a write records about an entry it takes out of a list
+ * @param list - the list the entry leaves
+ * @param row - the entry as listed there
+ * @param why - the kind and reason of its removal, and the entry that stays in its place if there is one
+ * @param removedBy - the remover's identity
+ */
+export function removalRecord(list: ResolvedEntryList, row: InboxRow, why: Pick<RemovalRecord, "kind" | "reason" | "kept">, removedBy: string): RemovalRecord {
+  const capturedBy = row.fields["Captured by"];
+  return { list: list.reference, id: row.id, title: row.title, ...why, ...(capturedBy ? { capturedBy } : {}), removedBy };
+}
+
+/** leave an entry that would take others along: a comment it never closes hides what follows it, which its list then
+ * reads as this entry's own text
+ * @param list - the list the entry is to leave
+ * @param row - the entry as listed there
+ * @returns why the entry is left, or null when it goes alone
+ */
+export function leaveHiding({ selector }: ResolvedEntryList, row: InboxRow): LeftVerdict | null {
+  return openCommentAt(row.raw) === null ? null : failure("invalid-text", `Entry ${selector}:${row.id} opens a comment and never closes it, so removing it would also remove whatever that comment hides.`,
+    "Close that comment in the projected list and run arc save, then list the entry again and retry.");
 }

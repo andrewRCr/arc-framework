@@ -156,7 +156,7 @@ it.each([false, true])("checks legacy partial-origin retention and absence, sele
   const h = createInboxHarness(), saved = await h.inbox("personal");
   let disputed = await dispute(h, saved); if (absent) disputed = await hideSelected(h, disputed);
   const title = absent ? "Concern" : (await first(h, "personal")).title;
-  const binding = { originEntry: title, originEntrySourceDigest: "expected" };
+  const binding = { errand: "small-fix", originEntry: title, originEntrySourceDigest: "expected" };
   expectConflict(await removePartialOrigin(binding, h.context, () => "mismatched"), disputed);
   await resolve(h, saved.reference);
   expect(await removePartialOrigin(binding, h.context, () => "mismatched")).toMatchObject({ result: { disposition: absent ? "absent" : "retained" } });
@@ -220,7 +220,7 @@ it.each(["remove", "insert", "adopt", "return", "partial"] as const)("keeps conf
     if (operation === "insert") return routeEntry({ to: "personal", section: "Errand", content: entry() }, h.context);
     if (operation === "adopt") return prepareErrandAdoption({ slug: target!.reference.owner.name, from: "personal:12345678" }, h.context);
     if (operation === "return") return prepareErrandReturn(selector, h.context);
-    return removePartialOrigin({ originEntry: "Concern", originEntrySourceDigest: inboxEntrySourceDigest(saved.content, "Concern") }, h.context, inboxEntrySourceDigest);
+    return removePartialOrigin({ errand: "small-fix", originEntry: "Concern", originEntrySourceDigest: inboxEntrySourceDigest(saved.content, "Concern") }, h.context, inboxEntrySourceDigest);
   };
   const before = success(await h.context.store.version()), result = await perform();
   if (operation === "insert") expect(result).toMatchObject({ state: "refused", code: "entry-conflicted" });

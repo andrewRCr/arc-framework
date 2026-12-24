@@ -37,6 +37,7 @@ describe("authored schema metadata", () => {
       "cut-map",
       "delivery-design-inventory-input",
       "entry-edit-request",
+      "entry-remove-request",
       "errand-queue-set-request",
       "review-adversarial-record-request",
       "review-chunking-resolve-request",

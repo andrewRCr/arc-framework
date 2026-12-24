@@ -90,10 +90,10 @@ const KEEP_AS_NEW = "To keep the edit, add this entry's text as a new entry on s
 
 /** leave an entry whose removal rests on another entry that is not there to stay
  * @param kept - the entry that was to stay
- * @param gone - why it is not in its list, or null when the same request takes it out
+ * @param gone - why it is not in its list, or null when the same request names it for removal
  */
 export function keptGone(kept: EntryName, gone: EntryRefusal | null): LeftVerdict {
-  if (gone === null) return left("kept-gone", `Entry ${named(kept)} is named as the one that stays, and the same request takes it out of its list.`,
+  if (gone === null) return left("kept-gone", `Entry ${named(kept)} is named as the one that stays, and the same request asks to remove it.`,
     "Leave one of the two in place, then retry.");
   return left("kept-gone", `The entry that was to stay is gone. ${gone.condition}`,
     "Find what covers this entry now and name that as the one that stays, or leave this entry in place.",

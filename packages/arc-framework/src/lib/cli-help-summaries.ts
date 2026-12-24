@@ -16,6 +16,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "entry": "Work with entries in inboxes and lists",
   "entry edit": "Change entries where they are",
   "entry split": "Split an entry into several",
+  "entry remove": "Remove entries and record why",
   "entry removals": "Find why entries were removed",
   "locus release": "Release the checkout's design-unit occupancy",
   "errand queue": "List the execution queue",

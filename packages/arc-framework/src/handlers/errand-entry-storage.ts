@@ -61,13 +61,13 @@ export async function prepareHandlerErrandReturn(slug: string, protection: "full
 }
 
 /** Settle one partial capture and read its next offer while preserving both reports.
- * @param binding - Raw version arm or legacy digest arm from terminal authority.
+ * @param binding - The closing Errand's name, with the raw version arm or legacy digest arm from terminal authority.
  * @param context - Invocation backend.
  * @param legacyDigest - Compatibility caller's existing exact digest primitive.
  * @returns Exact disposition and queue selection or refusal.
  */
 export async function settleStorePartialCapture(
-  binding: { originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string; parentCheckoutPath: string | null },
+  binding: { errand: string; originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string; parentCheckoutPath: string | null },
   context: InboxContext,
   legacyDigest: (content: string, title: string, expectedDigest?: string) => string = legacyInboxEntryDigest,
 ): Promise<{

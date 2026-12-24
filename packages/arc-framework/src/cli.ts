@@ -86,7 +86,7 @@ import type {
   ActiveRosterCliOptions,
   ActiveInFlightCliOptions,
 } from "./handlers/active.js";
-import type { EntryEditOptions, EntrySplitOptions } from "./handlers/entry.js";
+import type { EntryEditOptions, EntryRemoveOptions, EntrySplitOptions } from "./handlers/entry.js";
 import type { RouteFileOptions } from "./handlers/route.js";
 import type { StatusCliOptions } from "./handlers/status.js";
 import type { AgendaCliOptions } from "./commands/agenda/index.js";
@@ -1674,6 +1674,20 @@ entryCmd
   .option("--json", "Emit the typed result")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string, opts: EntrySplitOptions) => {
     await (await import("./handlers/entry.js")).handleEntrySplit(id, opts, context);
+  }));
+entryCmd
+  .command("remove [id]")
+  .description("Remove an entry with a kind and a reason, or several of one list from a request file, each only at the version you read")
+  .option("--from <list>", "List that holds the entry: personal, project, or a work item")
+  .option("--expected-version <version>", "Entry version observed in the listing")
+  .option("--as <kind>", "Why it goes: declined, folded, duplicate or done")
+  .option("--reason <text>", "The reason, in one line of at most 300 characters")
+  .option("--kept <list:id>", "The entry that stays in its place, for a duplicate or for one folded into another entry")
+  .option("--kept-version <version>", "Version of the entry that stays, as you compared it")
+  .option("--file <file>", "Read a JSON request that names several entries of one list from a file or - for stdin")
+  .option("--json", "Emit the typed result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string | undefined, opts: EntryRemoveOptions) => {
+    await (await import("./handlers/entry.js")).handleEntryRemove(id, opts, context);
   }));
 entryCmd
   .command("removals [ids...]")

@@ -5,10 +5,11 @@ import { InboxResultSchema } from "../../../../src/lib/inbox/types.js";
 import { RouteResultSchema } from "../../../../src/lib/inbox/route.js";
 import { RouteRequestSchema } from "../../../../src/lib/inbox/route-request.js";
 import { EntryEditRequestSchema, EntryEditResultSchema } from "../../../../src/lib/inbox/edit.js";
+import { EntryRemoveRequestSchema, EntryRemoveResultSchema } from "../../../../src/lib/inbox/remove.js";
 import { EntrySplitResultSchema } from "../../../../src/lib/inbox/split.js";
 import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "../../../../src/lib/inbox/queue.js";
 
-it("publishes the exact listing, routing, editing and queue contracts", () => {
+it("publishes the exact listing, routing, editing, removal and queue contracts", () => {
   const registry = createProductionSchemaRegistry();
   expect(registry.get("inbox-result")).toBe(InboxResultSchema);
   expect(registry.get("route-result")).toBe(RouteResultSchema);
@@ -16,6 +17,8 @@ it("publishes the exact listing, routing, editing and queue contracts", () => {
   expect(registry.get("entry-edit-request")).toBe(EntryEditRequestSchema);
   expect(registry.get("entry-edit-result")).toBe(EntryEditResultSchema);
   expect(registry.get("entry-split-result")).toBe(EntrySplitResultSchema);
+  expect(registry.get("entry-remove-request")).toBe(EntryRemoveRequestSchema);
+  expect(registry.get("entry-remove-result")).toBe(EntryRemoveResultSchema);
   expect(registry.get("errand-queue-result")).toBe(ErrandQueueResultSchema);
   expect(registry.get("errand-queue-set-request")).toBe(ErrandQueueSetRequestSchema);
 });

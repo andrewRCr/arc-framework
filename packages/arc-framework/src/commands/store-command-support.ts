@@ -1,10 +1,10 @@
 /** Capability boundary for commands introduced before their off-branch implementations. */
 import type { Store } from "../lib/store/contract.js";
-import { cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, errandQueueStep, handoffWriteStep, inboxListStep, routeStep } from "../lib/store/pre-flip-steps.js";
+import { cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, entryRemoveStep, errandQueueStep, handoffWriteStep, inboxListStep, routeStep } from "../lib/store/pre-flip-steps.js";
 
 /** Independently retiring dormant command arms. */
 export type DormantStoreCommand = "inbox" | "route" | "locus release" | "errand queue" | "errand queue set" | "handoff write"
-  | "cohort close" | "cohort remove" | "entry edit" | "entry split" | "entry removals";
+  | "cohort close" | "cohort remove" | "entry edit" | "entry split" | "entry remove" | "entry removals";
 /** Stable unsupported command refusal, independent of backend operation refusal cases. */
 export interface StoreCommandUnsupported {
   status: "refused";
@@ -32,6 +32,7 @@ function servingPath(command: DormantStoreCommand, inbox: { list: string; target
     case "route": return routeStep();
     case "entry edit":
     case "entry split": return entryEditStep();
+    case "entry remove": return entryRemoveStep();
     case "entry removals": return entryRemovalsStep();
     case "locus release": return "Use arc park or arc teardown, as appropriate, to release this checkout.";
     case "errand queue": return errandQueueStep("read");

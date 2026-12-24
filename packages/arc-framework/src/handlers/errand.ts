@@ -1295,7 +1295,7 @@ async function runErrandCloseHandler(
         settleInbox: async (binding) => {
           if (store.capabilities.stateOffBranch) {
             const origin = observedAuthority?.kind === "authorized" ? observedAuthority.row?.origin : null;
-            const settled = await settleStorePartialCapture({ ...binding, ...(origin !== null && origin !== undefined && "sourceDigest" in origin ? { originEntrySourceDigest: origin.sourceDigest } : {}) }, inboxContext);
+            const settled = await settleStorePartialCapture({ errand: selected.slug, ...binding, ...(origin !== null && origin !== undefined && "sourceDigest" in origin ? { originEntrySourceDigest: origin.sourceDigest } : {}) }, inboxContext);
             captureDisposition = settled.disposition;
             queueReport.value = settled.offer;
             return settled.outcome;
