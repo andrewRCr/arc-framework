@@ -27,7 +27,7 @@ export type ViewKind = typeof VIEW_KINDS[number];
 export type ViewArtifactResult = (
   | { status: "resolved"; kind: ViewKind; path: string; workUnit: string | null }
   | { status: "resolved"; kind: ViewKind; content: string; ref: string; displayLabel: string; workUnit: string | null }
-  | { status: "resolved"; source: "store"; kind: ViewKind; content: string; ref: string; displayLabel: string; workUnit: string | null; renderCommand: string }
+  | { status: "resolved"; source: "store"; kind: ViewKind; content: string; ref: string; displayLabel: string; workUnit: string | null; renderCommand: string; byUid?: boolean }
   | { status: "absent"; kind: ViewKind }
   | { status: "error"; kind: string; message: string }
 ) & { warnings?: readonly string[] };
@@ -52,9 +52,9 @@ export type ViewTargetResult =
   | { status: "completed"; slug: string }
   | { status: "unavailable"; slug?: string; message?: string };
 
-/** one record read selected by a semantic view kind; a null path means no file here is known to hold it */
+/** one record read selected by a semantic view kind */
 export type StoreViewArtifactRead =
-  | { status: "found"; path: string | null; content: string; version: RecordVersion; conflicts: readonly RecordReference[]; warnings?: string[] }
+  | { status: "found"; path: string; content: string; version: RecordVersion; conflicts: readonly RecordReference[]; warnings?: string[] }
   | { status: "absent" }
   | { status: "error"; message: string };
 /** store selection stays at the handler boundary; the resolver receives only record facts */

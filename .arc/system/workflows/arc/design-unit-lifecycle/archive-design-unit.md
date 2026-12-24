@@ -58,12 +58,12 @@ arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
 ```
 
 Source `--pr-url` from the integration PR. Omit it when no PR exists (offline / standalone). The command writes a
-`[none]` placeholder and warns. Once the PR exists, have the Owner locate the archived meta with
-`arc view meta --for {name} --path`, open it with `arc edit <path>`, and set its `PR URL`. Run `arc save`. If it
-refuses, surface the condition and apply the reported remedy. If the remedy saves the edit, continue to verification.
-Otherwise, retry the save after repair. Verify the saved value with `arc view meta --for {name}` and report if the URL
-is still missing. `--completed` defaults to today (the ship day). Pass it only on the initial archive, when the merge
-landed on an earlier day.
+`[none]` placeholder and warns. Once the PR exists, have the Owner open the archived meta, in the folder the archive
+report names, with `arc edit <path>`, and set its `PR URL`. Run `arc save`. If it refuses, surface the condition and
+apply the reported remedy. If the remedy saves the edit, continue to verification. Otherwise, retry the save after
+repair. Verify the saved value with `arc view meta --for {name}` and report if the URL is still missing.
+`--completed` defaults to today (the ship day). Pass it only on the initial archive, when the merge landed on an
+earlier day.
 
 When the unit's record shows no merge, the command changes nothing and names the design units the archive would release.
 Repeat it with `--yes` only when Step 1 confirmed the merge through `merged-at-head`, the merge reported its landing

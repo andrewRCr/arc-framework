@@ -7,11 +7,10 @@ import { readWorkUnit, readLifecycleMetaFields } from "../lib/store/lifecycle-wr
 import { readWorkItemByUid } from "../lib/store/work-item-uid.js";
 import { WorkUnitReadPlacementSchema } from "../lib/store/placement.js";
 import { workItemArtifactPath, workItemArtifactPathAt, workItemLayoutPlacement } from "../lib/store/lifecycle-storage.js";
-import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, sameReference, type RecordReference } from "../lib/store/identity.js";
+import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, type RecordReference } from "../lib/store/identity.js";
 import { familyOf, type KindId } from "../lib/store/catalog.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import { readLifecycleDesign } from "../lib/store/lifecycle-design.js";
-import { readExistingIndex } from "../lib/store/projection/existing-index.js";
 import { lifecycleRecordPath, cohortDocumentPath } from "../lib/store/lifecycle-record-path.js";
 import { resolveArcPath, type WorkUnitArtifactKind } from "../lib/layout/index.js";
 import type { ViewArtifactDependencies } from "../lib/view-artifact.js";
@@ -93,19 +92,10 @@ export function createStoreViewArtifactReader(input: { cwd: string; store: Store
     try {
       const selected = await STORE_VIEW_SELECTORS[request.kind]({ ...input, request });
       if (selected === null) return { status: "absent" };
-      const path = request.target?.uid === undefined ? selected.path : await recordedFile(input.cwd, selected);
-      return { status: "found", path, content: selected.record.content, version: selected.record.version,
+      return { status: "found", path: selected.path, content: selected.record.content, version: selected.record.version,
         conflicts: selected.record.conflicts, warnings: selected.warnings ?? [] };
     } catch (error) { return { status: "error", message: error instanceof Error ? error.message : String(error) }; }
   };
-}
-// a slug's path can hold another unit's file, so a unit chosen by UID gets the file this checkout's index records for it
-async function recordedFile(cwd: string, { record, path }: StoreViewSelection): Promise<string | null> {
-  const read = await readExistingIndex(cwd, "all");
-  if (read.kind !== "index") return null;
-  const paths = Object.entries(read.index.entries).flatMap(([held, entry]) =>
-    entry.kind === "record" && sameReference(entry.reference, record.reference) ? [resolve(cwd, held)] : []);
-  return paths.includes(path) ? path : paths[0] ?? null;
 }
 function ownRecord(kind: KindId, artifact: WorkUnitArtifactKind): StoreViewSelector {
   return async input => {
