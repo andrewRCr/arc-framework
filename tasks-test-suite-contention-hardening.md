@@ -424,11 +424,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           declaration none covers comes back as too slow, naming the highest class the ceiling allows.
 
     - `[ ]` **5.1.b Raise only, and fail closed**
-        - Build `test-first` (one behavior at a time):
-            - § 1.8 and § 8.2: a class or factor only rises, and helper classes and the hook class never change
-            - § 8.2 "Fail closed": a write only under one consistent set of factors, the rest listed
-            - a factor that is not finite and above zero, or an effective limit that is not a whole millisecond above
-              zero, listed, never written
+        - `planRaises` (`raise.ts`, with `plan.ts`, `pairs.ts`, `limits.ts`) decides factors first, then every class
+          under them, raising only; a helper, a hook and a project default never rise, a default's case that needs more
+          is listed for a class at its call, and a factor or class raise that would break the ceiling, a whole
+          millisecond or a declaration pair is withheld and listed. `checkRaisePlan` (`raise-check.ts`) refuses a plan
+          that breaks a rule.
 
     - `[ ]` **5.1.c Read timeouts without raising**
         - Build `test-first` (one behavior at a time):
