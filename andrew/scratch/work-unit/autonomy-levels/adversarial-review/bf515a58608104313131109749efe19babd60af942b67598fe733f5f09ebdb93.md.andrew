@@ -1,0 +1,121 @@
+findings:
+  - title: "A visible start does not close the race between two online queue consumers"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:814-820"
+    evidence: "prepareHandlerErrandAdoption pulls before adopting (packages/arc-framework/src/handlers/errand-entry-storage.ts:26-35). prepareErrandAdoption prepares locally versioned writes (lib/inbox/errand-adoption.ts:35-53), and withRefLocks takes machine-local locks (lib/store/ref/write-locks.ts:1-12). Shared Inbox Model D1.4-D1.5 also puts the read before the local start. review-probes/fold-probe.py reproduced two connected clones observing the same ref and acting on it, even when the first published before the second committed."
+    rationale: "Showing a start helps a later observer. Two connected clones can still admit the same approval before either sees the other's start, resulting in duplicate publication, review spend and potentially landing. Closing that window requires shared conditional consumption or equivalent single admission. This shares the cross-clone authority boundary with withdrawal."
+    fails: "F1 closure and rule (c)'s route to closing an unwitnessable window."
+
+  - title: "Fetching fresh tracking refs can still leave an overlap invisible"
+    severity: major
+    locus: ".arc/backlog/planned/approval-flow-refinement/errand-merge-release/inbound-errand-merge-release.md:12-23 and draft-errand-merge-release.md:55-59"
+    evidence: "InFlightProjection.locate marks a branch remote-only only when it has no local head (packages/arc-framework/src/lib/git/in-flight-store.ts:78-92). projectInFlightToOverlapRoster chooses the local branch whenever it exists (lib/git/foreign-artifact-detection.ts:435-442). In review-probes/fold-probe.py, a clean local checkout missed a path present in its freshly fetched tracking ref."
+    rationale: "A builder can satisfy the deferred freshness and same-tip requirements for the local head while ignoring a different published tip. The receiving record needs to account for both visible versions or require a hold where they cannot be reconciled. This shares the overlap evidence boundary with tip movement and lossless path reads."
+    fails: "F2 closure, behavioral grounding and completeness of the deferred coverage rule."
+
+  - title: "The overlap deferral omits the stop and re-read for observable tip movement"
+    severity: major
+    locus: ".arc/backlog/planned/approval-flow-refinement/errand-merge-release/inbound-errand-merge-release.md:19-23 and draft-errand-merge-release.md:55-59"
+    evidence: "committedMatches uses the roster snapshot, and uncommittedMatches checks HEAD around the later status read (packages/arc-framework/src/lib/git/foreign-artifact-detection.ts:266-292,310-325,350-375). review-probes/fold-probe.py reproduced an empty old diff and a clean later status with a foreign commit between them. Comparing the captured tip to the current tip exposes the movement."
+    rationale: "The receiving record requires one tip and describes movement after the last observation. It leaves out the stop and re-read on observable movement, along with its expected frequency and cost. A builder can fall straight back to a merge ask on disagreement. This shares the overlap evidence boundary with ref selection and lossless path reads."
+    fails: "F4 closure, deferred-finding completeness and rule (c)'s handling of observable races."
+
+  - title: "The first advance-merge step can ship before the overlap repairs it needs"
+    severity: major
+    locus: ".arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md:18-19,44-59 and inbound-errand-merge-release.md:15-23"
+    evidence: "The inbound names project inbox eaf24b5e, but the change-gate merge lists only right-sizing as its predecessor. The main draft adds eaf24b5e as a dependency of part 1 at 1032-1036. committedMatches and readUncommittedPaths compare quoted output literally (packages/arc-framework/src/lib/git/foreign-artifact-detection.ts:313-324,387-417). The Git probe recovered the literal path with NUL-delimited output."
+    rationale: "The first step works without a grant and can land before part 1. A builder can implement roster coverage, fresh refs and consistent tips while retaining a parser that misses a real overlap without warning. The lossless read must govern the first merge gate too. This shares the overlap evidence boundary with ref selection and tip movement."
+    fails: "F5 propagation and completeness across both stages of the merge given ahead."
+
+  - title: "Parking's suspension rule omits the new conflict veto"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:512-516 and .arc/backlog/planned/approval-flow-refinement/unit-scoped-review/inbound-unit-scoped-review.md:71-72"
+    evidence: "The fold says only a changed coordinate suspends a grant there, while 797-802 requires reading a conflict as suspended. readUidContent and readBoundContent can return a successful record with conflicts (packages/arc-framework/src/lib/store/ref/read-uid.ts:53-59 and read.ts:126-133). refRecordVersion:8-13 excludes the conflicts from the version. Part 2's draft at 354-362 halts the run on a suspended grant."
+    rationale: "A revocation can arrive as a conflict beside an unchanged grant and unchanged coordinates. A parking controller following item (7) can let independent tasks proceed under that grant. Task holds and all grant-wide vetoes need consistent treatment. This shares the grant authority boundary with resumption after changed coordinates."
+    fails: "F6 and F16 propagation and new failure in the part 2 continuation."
+
+  - title: "The withdrawal window starts before the host mutation"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:791-803,821-824"
+    evidence: "The Errand merge calls releaseLock after its last identity check and before mergePinned (packages/arc-framework/src/scripts/integration/errand-merge.ts:753-802). prepareLocalReview returns launch-review, then the session launches the evaluator separately (packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:853-863 and .arc/system/methods/code-review.md:79-88)."
+    rationale: "A single host call's duration leaves out the interval between the final ARC read and dispatch. A withdrawal visible between commands can be checked before dispatch. The remaining window still needs an incidence statement and a route to closing it, or a reason it cannot close. Reverting a merge leaves the original landing and review spend in the record. This shares the grant authority boundary with queue consumption and review replay."
+    fails: "F7 closure, behavioral grounding and rule (c)'s handling of observable and unwitnessable races."
+
+  - title: "The evaluator launch follow-up leaves the delegated replay window open"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:804-808"
+    evidence: "prepareLocalReview returns launch-review on pending replay (packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:396-433). draft-review-evaluator-launch.md:26-29,37-51 keeps delegated-agent as a possible route and leaves process death open. Its inbound entry 2ab1e147:9-20 covers a returned result refused by attest and then lost with the session."
+    rationale: "Keeping a refused report fixes one loss after the evaluator returns. The delegated route still leaves launch unobserved, and interruption of a CLI-owned launch before return remains open. Another interrupted replay can spend another run. The limit needs to state which paths the follow-up closes. This shares the review replay boundary with the withdrawal window."
+    fails: "F7 closure and grounding of the stated limit's loss and route to closing."
+
+  - title: "The break-out contract still treats the fourth named act as a mandatory stop"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:397-401,429-433,606-611,769-780"
+    evidence: "The break-out list exempts three irreversible acts. The grant enumerates four, including an eligible Errand merge. The new closure rule expects a queue run's merge record to close the span without another ask, and draft-errand-merge-release.md:50-61 records the earlier word and its condition evidence."
+    rationale: "The same merge is a mandatory break-out under one passage and authorized under another. The fix gives the merge a closing record while leaving the dispatch conflict in place. This shares the span closure rule with the no-change case."
+    fails: "F8 closure and propagation to the break-out predicate."
+
+  - title: "The no-change close leaves durable span closure undefined"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:393-396,610-611,722-727"
+    evidence: "resolveCloseChangeRequest proves the local branch, local base and pinned remote base match (packages/arc-framework/src/lib/errand/close-runtime.ts:337-352). closeOrdinaryErrand retires the claim and returns a no-change report (lib/errand/close-locus.ts:279-312). prepareMutation archives the retired Errand without a landing capture on this path (lib/errand/store-runtime.ts:188-214 and close-store-landing.ts:9-13). The new log rule specifies a durable entry for an advance merge and leaves the unchanged-base close unspecified."
+    rationale: "The draft settles close authority and the fate of the unused merge approval. One builder can still archive an open-span record and rely on the transient terminal report, while another persists closure evidence at retirement. The difference matters after an interruption. This shares the span closure rule with the advance-merge case."
+    fails: "F9 closure and propagation to the autonomy log."
+
+  - title: "The accepted review stop can still trigger a second acceptance request"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:386-389,681-689 and .arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md:169-178,220-222"
+    evidence: "Right-sizing D1.11:924-937,968-973 gives a standing stop even before any pass. The new main-draft rule skips the review-specific question, while the sibling's scope boundary still requires two answers for any head without settled code review. The main draft's instruction to ask only for the merge also encounters independently reserved answers for riding decisions and confirmations (draft-merge-confirmation.md:42-46)."
+    rationale: "A zero-pass accepted stop still matches the sibling's blanket two-answer rule. One implementation can ask the Owner to accept the same review gap again. Another can read the merge-only instruction as omitting decisions the accepted stop never covered."
+    fails: "F11 closure and propagation through merge-ask composition."
+
+  - title: "The archive-read Errand leaves a second history-sized sync read"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:869-880"
+    evidence: "Project inbox baaa3168 narrows readSyncHistoryQuarters. mergeSyncTree separately dispatches quarter refs to mergeArchiveTree, which reads all blobs in the three quarter trees before selecting folders (packages/arc-framework/src/lib/store/ref/sync-tree.ts:50-54 and sync-archive.ts:20-40). Projection refresh calls changes, whose readEndSnapshots enumerates archive endpoint trees on lifecycle moves (lib/store/projection/refresh.ts:71-83 and lib/store/ref/changes-ends.ts:28-36,51-66). The Git probe measured two additional tree entries per archived subject."
+    rationale: "Landing baaa3168 alone leaves a divergent quarter merge loading grants and logs for unrelated finished subjects. Projection replay still enumerates the added record paths even where it reads only metadata payloads. The design's cost bound needs to cover these paths as well."
+    fails: "F12 closure, behavioral grounding, propagation and the project cost-at-scale rule."
+
+  - title: "The reopened-unit sync repair omits the hosted-only route"
+    severity: major
+    locus: "prior/capture-f25f79ad.md:6-13 and .arc/active/current/draft-autonomy-levels.md:593-596"
+    evidence: "Both push arms reach pushBranch without review evidence (packages/arc-framework/src/handlers/sync.ts:438-446). Right-sizing D1.14:1042-1057 reads before pushing when the comparison requires it and a local reader can run, and pushes first on the hosted-only route. D2.10:1569-1575 separately governs withdrawal from review."
+    rationale: "The capture asks to hold a reopened head with no local read. That can block the push a hosted-only reader needs or hold a head whose comparison owes no new read. Its alternate approach can drop the ordering requirement based on withdrawal alone. The receiving record needs both branches of D1.14."
+    fails: "F14 closure and completeness of the deferred repair."
+
+  - title: "Resume remains undefined for changed coordinates outside the confirmation"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:758-768,829-843,1101-1107"
+    evidence: "The new rule requires another confirmation for changed coordinates named in confirmation text. Open Questions says a changed coordinate makes resume a new raise. Implementation can be seeded without confirmation. Right-sizing D2.5:1429-1431 requires a new ask when review leaves its shown terms, and D2.8:1545-1547 requires one when replacement terms change."
+    rationale: "Change the source outside the shown terms during an implementation pause. One builder can treat the absent confirmation as permitting a same-grant resume. Another can require a new raise, whose ordinary flow shows terms without taking a confirmation. The rule needs to cover grants without confirmation and changes to unnamed coordinates. This shares the grant authority boundary with parking."
+    fails: "F17 closure and propagation from authority coordinates to resume."
+
+  - title: "The interim default-manual repair reaches the route but leaves the wrapper's refusal"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:539-551,622-630,1032-1034"
+    evidence: "resolveReleaseRouting computes taskCommit from configuration (packages/arc-framework/src/lib/release/routing.ts:57-65). runReleaseCommit independently calls authorizeRelease with its own settings (handlers/release/commit.ts:260-273), and checkInterlock refuses manual (lib/release/interlock-validation.ts:60-65,108-119). The interlock refinement draft at 89-95 still says the interim wrappers ship as they are."
+    rationale: "With wrapper opt-in and no commit setting, changing the route alone sends a granted commit to a command that refuses it. Changing the resolved value globally can also release direct wrapper calls without a grant. The interim rule needs subject-bound admission at both sites. This shares the commit authority boundary with malformed settings."
+    fails: "F18 closure and propagation across the interim commit entry points."
+
+  - title: "Default provenance also describes a malformed commit setting"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:539-545"
+    evidence: "resolveCommitInterlock supplies no YAML tier (packages/arc-framework/src/lib/config/resolved-settings.ts:135-145). resolveGitConfigOverride warns on invalid values and returns source default on fallthrough (lib/config/resolve-override.ts:93-108,133). review-probes/fold-probe.py verified that Git distinguishes an absent setting from a malformed explicit value before ARC collapses them."
+    rationale: "With wrapper opt-in and an explicit typo such as manul, testing the resolved source alone would turn the current conservative fallback into permission to commit under a grant. A builder who checks presence would keep the hold. The rule needs positive evidence of absence. This shares the commit authority boundary with the wrapper refusal."
+    fails: "F18 behavioral grounding and new failure at configuration resolution."
+
+  - title: "The ADR disposition treats standing phase and implementation defaults as user-bounded deferral"
+    severity: major
+    locus: ".arc/active/current/draft-autonomy-levels.md:566-573,899-905"
+    evidence: "ADR-001 Decision P2:67-98 calls phase and PR cadence too loose and acknowledges user-defined multi-task deferral. process-task-loop.md:134-147 requires an explicit named range. ADR-001:361-366 describes bookended execution as a different model for well-specified, bounded work. The fold allows a personal default through implementation, omits segment from the P2 disposition, and places hands-off under the bookend pattern."
+    rationale: "A standing default can skip a whole implementation's co-development without the person deciding a range for that unit. Calling it durable deferral leaves unresolved whether the model preserves or displaces P2. The bookend citation also leaves unsettled how hands-off fits when the agent supplies its own spec without the person's design approval. This shares the authority boundary with the amendment deferral."
+    fails: "F20 closure and propagation across the ladder and its defaults."
+
+withstood:
+  - "F3's receiving records require all owners' work and exclude only the calling work item. That addresses the filter in keepOwner (packages/arc-framework/src/lib/git/in-flight-store.ts:219-221)."
+  - "F10's partial-Errand question survives in inbound 9473b395, including the option to exempt it and record the loss. claimLookupCandidates confirms that partial protection supplies no stored claim."
+  - "F13 replaces the open-span byte bound with the live subject's whole-log bound and a spec-level test. readUidContent and readBoundContent both decode a complete record blob."
+  - "F15 records the raw checkpoint problem in item (6) of e965717d and defers the held-path control to part 2. session-handoff.md:120-152 confirms the raw commit and push."
+  - "F19 carries the authority choice to c970aa62, covering both levels, the spec-depth and design arms, and the governing rule changes before either level is offered."
+
+verdict: "Andrew, some approved fixes remain incomplete and some deferred records omit required behavior. Scope fold. Runner independent. Loaded the named personal-inbox excerpt prior/capture-f25f79ad.md. No session context or working-memory files loaded."
