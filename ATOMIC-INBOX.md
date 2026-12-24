@@ -4321,3 +4321,24 @@
   maintainer.
 
 - _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
+
+### `[ ]` **Keep the commit footer's grammar in one place, and make the guidance match the check**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `b5318b13`
+
+- _Kind:_ Improve
+- _Area:_ Checks and hooks
+
+- _Observation:_ the forms a `Context:` footer may take are written in several places that differ.
+  `lib/commit-check/policy.ts` suggests `standalone (planning)`, which `commit-footer.md` doesn't list, and it accepts
+  other meta and task-list forms the method leaves out. `contextAttribution` in `lib/store/in-repo/lookup.ts` is a
+  second copy in code, and `strategy-work-organization.md` keeps a list of its own.
+
+- _Check first:_ whether the method's rule for an incidental fix during planning can lead to a footer the hook refuses.
+  It reads that way, and nobody has tried it.
+
+- _Approach:_ one grammar in code that both callers use, and one list in the method that the strategy links to. Add a
+  test that every form the method lists passes the check.
+
+- _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
