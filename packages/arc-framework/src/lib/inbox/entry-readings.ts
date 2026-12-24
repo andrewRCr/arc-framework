@@ -105,13 +105,11 @@ function idsIn(list: ResolvedEntryList, inbox: Inbox, ended: PartialErrandRead |
   return { status: "ok", result: new Set([...stays, ...malformed].flatMap(({ id }) => id ?? [])) };
 }
 
-/** find the stored item that a receipt's list selects among the open ones, by its UID before any name */
-function findOpenItem({ items }: OpenWorkInClone, selector: string): { item: OpenWorkItem; renamed: boolean } | null {
+/** find the stored item that a receipt's list selects among the open ones: by its UID, then by its name, then by one it had */
+function findOpenItem({ items }: OpenWorkInClone, selector: string): OpenWorkItem | null {
   const stored = items.flatMap(item => item.type === "partial-errand" ? [] : [item]);
-  const present = stored.find(({ uid }) => uid === selector) ?? stored.find(({ name }) => name === selector);
-  if (present !== undefined) return { item: present, renamed: false };
-  const former = stored.find(({ formerNames }) => formerNames.some(name => name === selector));
-  return former === undefined ? null : { item: former, renamed: true };
+  return stored.find(({ uid }) => uid === selector) ?? stored.find(({ name }) => name === selector)
+    ?? stored.find(({ formerNames }) => formerNames.some(name => name === selector)) ?? null;
 }
 
 /** find a work item among the open ones and read its list by the reference found there */
@@ -125,7 +123,7 @@ async function readOpenHome(selector: string, { openWork, record }: OpenWorkRead
     const lost = open.result.unread.flatMap(unread => unread.family !== "partial-errand" && (named || unread.uid === selector) ? [unread] : [])[0];
     return lost === undefined ? { status: "ok", result: null } : { status: "refused", refusal: withProvenance(lost.refusal) };
   }
-  const primary = await record(found.item);
+  const primary = await record(found);
   return primary.status === "refused" ? { status: "refused", refusal: withProvenance(primary.refusal) } : readPrimaryList(selector, primary.result, context);
 }
 
@@ -147,9 +145,9 @@ export async function describeHome(coordinate: RoutingCoordinate, { openWork }: 
   if (list === "personal" || list === "project") return { status: "ok", result: { home: coordinate, item: null } };
   const work = await openWork();
   if (work.status === "refused") return work;
-  const found = findOpenItem(work.result, list);
-  if (found !== null && !found.renamed && found.item.type !== "cohort") {
-    const { item, item: { name, type } } = found;
+  const item = findOpenItem(work.result, list);
+  if (item !== null && item.type !== "cohort") {
+    const { name, type } = item;
     return { status: "ok", result: { item, home: { ...coordinate, state: "open", name, type } } };
   }
   // a receipt names a stored item by its UID, which an item that cannot be read still has
