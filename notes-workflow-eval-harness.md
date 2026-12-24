@@ -358,8 +358,8 @@ allocation; the counts of calls are measured.
 ### The review keys
 
 The keys as built met only part of the rule the draft states, and were read against it after the first batch was scored.
-#1475's key goes from five entries to three: one entry was what the first repair left of an earlier entry's fault, and
-one was a test for a hold that a repair added. No review had found either. #1549's key holds two entries that credit
+The key for #1475 goes from five entries to three: one entry was what the first repair left of an earlier entry's fault,
+and one was a test for a hold that a repair added. No review had found either. #1549's key holds two entries that credit
 opposite outcomes for one case: the first repair let a set-aside capture with a valid target refuse only its own unit's
 gate, and a later fix made the gate refuse for every unit, which is what merged. Three reviews were marked as finding
 both, and a second entry there describes an outcome the same later fix reversed. #1562's key holds an entry for a
