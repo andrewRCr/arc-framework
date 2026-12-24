@@ -4023,3 +4023,24 @@
 
 - _Captured during:_ a read-through of installation and updates. Read in the code on 2026-12-23, not reproduced:
   reproduce it before fixing.
+
+### `[ ]` **Let a setup that stopped part-way be finished**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `e4fdafc3`
+
+- _Kind:_ Fix
+- _Area:_ Setup and config
+
+- _Observation:_ after a first install stops part-way, `arc init` says ARC is already installed and `arc update` says
+  to run `arc init`. The manifest is written last, and `arc-config.yml` is 78th of 157 files. Deleting
+  `.arc/system/arc-config.yml` should get out of it. Two more messages advise an `arc init` that refuses.
+
+- _Misleading output nearby:_ `arc diff` says `arc update` will rebuild a missing base when it refuses for an edited
+  file, and `arc health` probably lists projected work items as new files.
+
+- _Approach:_ recognize an unfinished install and resume it, or name the one step that clears it. Test by stopping an
+  install at several points.
+
+- _Captured during:_ a read-through of installation and updates. Read in the code on 2026-12-23, not reproduced:
+  reproduce it before fixing.
