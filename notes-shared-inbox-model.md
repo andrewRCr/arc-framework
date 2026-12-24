@@ -605,6 +605,9 @@ specification closely. Builds are delegated where the work allows. This session 
   the test changes with it (tasks 2.5.c and 5.4.b).
 - `routing-workflow-contract.test.ts` runs commands as well as reading shipped text. Change each case with the task that
   changes the command it runs or the text it reads. Task 2.5.c changes text that two of them read.
+- 5.2.b is built but for the Errand commands. Each writes an inbox and drops the write's result: a start (task 3.2), an
+  abandon (3.4.b) and a partial close (3.4.c). Each calls `fillingListWarnings` (`lib/store/filling-lists.ts`) with that
+  result. A list that passes 80% only in a pull's merge warns at its next write.
 
 ### Small points for the guidance
 
