@@ -1,13 +1,14 @@
 /** Bind view targets and artifact reads to one store, exact record identities, and projected coordinates. */
 import { resolve } from "node:path";
 import { z } from "zod";
+import { readProjectionCheckoutContext } from "../lib/store/checkout-layout.js";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
 import { readWorkUnit, readLifecycleMetaFields } from "../lib/store/lifecycle-write.js";
 import { readWorkItemByUid } from "../lib/store/work-item-uid.js";
 import { WorkUnitReadPlacementSchema } from "../lib/store/placement.js";
 import { workItemArtifactPath, workItemArtifactPathAt, workItemLayoutPlacement } from "../lib/store/lifecycle-storage.js";
-import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, sameOwner, type RecordReference } from "../lib/store/identity.js";
+import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, type RecordReference } from "../lib/store/identity.js";
 import { familyOf, type KindId } from "../lib/store/catalog.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import { readLifecycleDesign } from "../lib/store/lifecycle-design.js";
@@ -33,16 +34,18 @@ export async function resolveStoreViewTarget(input: { cwd: string; store: Store;
 async function resolveUidViewTarget(input: { cwd: string; store: Store; slug: string }, uid: string): Promise<ViewTargetResult> {
   const read = await readWorkItemByUid(input.store, uid, ["work-item/meta"]);
   if (read.status === "ok") return read.result === null ? { status: "unavailable", slug: input.slug }
-    : { ...await targetFromMeta(input.cwd, read.result), byUid: { uid, ownFiles: await hasOwnFiles(input.store, read.result) } };
+    : { ...await targetFromMeta(input.cwd, read.result), byUid: { uid, ownFiles: await hasOwnFiles(input.cwd, read.result) } };
   const { condition, remedy } = read.status === "refused" ? read.refusal : read;
   return { status: "unavailable", slug: input.slug, message: `${condition} ${remedy.text}` };
 }
 
-// live units that share a slug share their checkout paths, while each archived unit has its own numbered folder
-async function hasOwnFiles(store: Store, meta: StoreRecord): Promise<boolean> {
-  if (WorkUnitReadPlacementSchema.parse(meta.placement).kind === "completed") return true;
-  const named = await readWorkUnit(store, meta.reference.owner.name);
-  return named.status === "ok" && sameOwner(named.result.reference.owner, meta.reference.owner);
+// a slug can pass to another unit while a file stays behind, so only the checkout's recorded UID ties a live unit to its
+// files. each archived unit has its own numbered folder.
+async function hasOwnFiles(cwd: string, meta: StoreRecord): Promise<boolean> {
+  const { kind } = WorkUnitReadPlacementSchema.parse(meta.placement), { owner } = meta.reference;
+  if (kind !== "active") return kind === "completed";
+  const { layout, uid } = await readProjectionCheckoutContext(cwd);
+  return uid !== undefined && owner.type !== "person" && owner.uid === uid && layout.claim === owner.name;
 }
 
 async function targetFromMeta(cwd: string, meta: StoreRecord): Promise<ResolvedViewTarget> {

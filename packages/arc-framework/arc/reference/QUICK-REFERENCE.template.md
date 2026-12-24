@@ -139,9 +139,10 @@ follows the meta's `Design` list: the first entry with a Purpose field, or the f
 `--path` prints the selected file's absolute path; `--editor` or `-e` opens that same real file in the configured editor.
 
 `--for <slug|uid>` resolves the design unit by its UID, or by its current or a former slug, in the store. The
-command renders the projected file in this checkout when present, including local edits. `--path` and `--editor` require
-that file. If the projection is absent, omit `--path` and `--editor` to render the stored content. `session-notes` reads
-the design unit's session context from its meta. `inbox --project` selects the shared project inbox.
+command renders the projected file in this checkout when present, including local edits. With a UID, it uses that file
+only in the design unit's own checkout or archive folder. `--path` and `--editor` require that file. If the projection
+is absent, omit `--path` and `--editor` to render the stored content. `session-notes` reads the design unit's session
+context from its meta. `inbox --project` selects the shared project inbox.
 
 Use a non-empty `ARC_EDITOR` to supply an editor command, including arguments and shell expansion. Otherwise ARC
 delegates to `git var GIT_EDITOR`: `GIT_EDITOR`, `core.editor`, `VISUAL`, `EDITOR`, then Git's compile-time default,
