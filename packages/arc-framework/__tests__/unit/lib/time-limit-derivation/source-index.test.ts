@@ -68,6 +68,8 @@ it("selects exactly one registration for each row the runner locates, and none f
     ["cases.test.ts", "local alias each 2", "it.runIf.each local alias each %i"],
     ["cases.test.ts", "named body", "it named body"],
     ["cases.test.ts", "helper registered in a local function", "it"],
+    ["defaults.test.ts", "takes the default", "it takes the default"],
+    ["defaults.test.ts", "takes the default with options", "it takes the default with options"],
     ["only.test.ts", "only", "it.only only"],
     ["only.test.ts", "left out by only", "it left out by only"],
     ["suites.test.ts", "suite with a limit inherits the suite limit", "it inherits the suite limit"],

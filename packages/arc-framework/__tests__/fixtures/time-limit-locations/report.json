@@ -270,6 +270,33 @@
       ]
     },
     {
+      "name": "packages/arc-framework/__tests__/fixtures/time-limit-locations/defaults.test.ts",
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "takes the default",
+          "status": "passed",
+          "title": "takes the default",
+          "failureMessages": [],
+          "location": {
+            "line": 4,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "takes the default with options",
+          "status": "passed",
+          "title": "takes the default with options",
+          "failureMessages": [],
+          "location": {
+            "line": 5,
+            "column": 1
+          }
+        }
+      ]
+    },
+    {
       "name": "packages/arc-framework/__tests__/fixtures/time-limit-locations/only.test.ts",
       "assertionResults": [
         {
