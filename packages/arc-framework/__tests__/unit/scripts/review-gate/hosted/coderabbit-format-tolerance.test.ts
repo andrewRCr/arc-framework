@@ -21,12 +21,14 @@ import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js
 const HEAD = "a".repeat(40);
 const target: HostedTarget = { repository: "owner/repo", pullRequest: 42, headSha: HEAD };
 const LOCUS = "packages/arc-framework/__tests__/integration/git-executor-cancellation.test.ts:181-181";
-const additionalCommentsBody = readFileSync(new URL(
-  "../../../../fixtures/coderabbit-hosted/additional-comments-review-body.txt", import.meta.url), "utf8");
-const unmarkedCompletionReply = readFileSync(new URL(
-  "../../../../fixtures/coderabbit-hosted/unmarked-completion-reply.txt", import.meta.url), "utf8");
-const statusBlockSummary = readFileSync(new URL(
-  "../../../../fixtures/coderabbit-hosted/status-block-summary.txt", import.meta.url), "utf8");
+function readFixture(name: string): string {
+  const path = new URL(`../../../../fixtures/coderabbit-hosted/${name}`, import.meta.url);
+  return readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+}
+
+const additionalCommentsBody = readFixture("additional-comments-review-body.txt");
+const unmarkedCompletionReply = readFixture("unmarked-completion-reply.txt");
+const statusBlockSummary = readFixture("status-block-summary.txt");
 const NO_FINDINGS = "No actionable comments were generated in the recent review.";
 
 function port(reviews: HostedGitHubReview[], comments: HostedGitHubIssueComment[],

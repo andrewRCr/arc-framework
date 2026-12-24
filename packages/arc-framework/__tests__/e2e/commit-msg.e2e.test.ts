@@ -20,9 +20,10 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { hookCommand, writeFakeProgram } from "../helpers/fake-program.js";
+import { restrictedGitPath } from "../helpers/restricted-git-path.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
@@ -35,7 +36,6 @@ const sourceLibrary = join(
   repositoryRoot,
   "packages/arc-framework/arc/system/.internal/scripts/arc-lib.sh",
 );
-let restrictedPath = "";
 
 interface RepositoryFixture {
   capturePath: string;
@@ -57,21 +57,6 @@ async function exists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function resolveGitDirectory(): Promise<string> {
-  const pathEntries = (process.env.PATH ?? "").split(delimiter);
-  const extensions = process.platform === "win32"
-    ? (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";")
-    : [""];
-  for (const rawEntry of pathEntries) {
-    const entry = rawEntry.replace(/^"(.*)"$/, "$1");
-    if (entry === "") continue;
-    for (const extension of extensions) {
-      if (await exists(join(entry, `git${extension}`))) return entry;
-    }
-  }
-  throw new Error("git executable could not be resolved from PATH");
 }
 
 async function git(args: string[], cwd: string): Promise<string> {
@@ -135,7 +120,7 @@ async function installGlobalFakeArc(fixture: RepositoryFixture, exitCode: number
     basePath: process.env.PATH ?? "",
     body: fakeArcBody(exitCode, "global validator"),
   });
-  return [bin, restrictedPath].join(delimiter);
+  return [bin, await restrictedGitPath(fixture.root)].join(delimiter);
 }
 
 async function runProcess(
@@ -171,11 +156,6 @@ async function attemptCommit(
   });
 }
 
-beforeAll(async () => {
-  const gitDirectory = await resolveGitDirectory();
-  restrictedPath = [...new Set([gitDirectory, "/usr/bin", "/bin"])].join(delimiter);
-});
-
 afterEach(async () => {
   await removeGitBackedDirs(repositories.splice(0));
 });
@@ -186,7 +166,7 @@ describe("installed commit-msg gating", () => {
     await installHook(fixture, "hooks.commit_msg: disabled\n");
 
     const result = await attemptCommit(fixture, "unrestricted message", {
-      PATH: restrictedPath,
+      PATH: await restrictedGitPath(fixture.root),
     });
 
     expect(result.exitCode).toBe(0);
@@ -210,7 +190,7 @@ describe("installed commit-msg gating", () => {
       "git",
       ["merge", "--no-ff", "feature", "-m", "Merge feature"],
       fixture.root,
-      { ...process.env, PATH: restrictedPath, NO_COLOR: "1" },
+      { ...process.env, PATH: await restrictedGitPath(fixture.root), NO_COLOR: "1" },
     );
 
     expect(result.exitCode).toBe(0);
@@ -268,7 +248,7 @@ describe("installed commit-msg CLI resolution", () => {
     await installHook(fixture);
 
     const result = await attemptCommit(fixture, "validation cannot run", {
-      PATH: restrictedPath,
+      PATH: await restrictedGitPath(fixture.root),
     });
 
     expect(result.exitCode).toBe(1);
