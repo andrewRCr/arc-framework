@@ -296,8 +296,8 @@ a second, separate approval:
 
 > [!IMPORTANT]
 > `workflow-interlock` — Gate 2 (proceed-to-finalize): Only after Gate 1 clears. The steps below are
-> irreversible — the save, draft retirement (`notes-*` migration + draft removal), and the meta update. State that
-> finalize is about to run and await explicit approval before saving and updating the meta.
+> irreversible — draft retirement (`notes-*` migration + draft removal) and the meta update. State that finalize is
+> about to run and await explicit approval before starting them.
 
 1. **Audit the draft for reference content.** For a started design unit, run
    `arc repoint-design spec-finalized --audit-draft`. Audit the stored text in `draft.content` and retain its
