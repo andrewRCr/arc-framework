@@ -4137,3 +4137,22 @@
   small file system or a stubbed error.
 
 - _Captured during:_ a look at source copies left behind by ended checks.
+
+### `[ ]` **Let a check's kept source copy go when its plan never settles**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `eb46a532`
+
+- _Kind:_ Decide
+- _Area:_ Checks and hooks
+
+- _Observation:_ since #1629 a later check removes a copy once the adapter reports its plan settled. A plan whose
+  upload to another machine was cut off can stay "unknown" for good, so its copy, about 190 MB here, is never removed
+  and nothing says it is there. On 2026-12-24 eight of sixteen leftover copies were like this. Nothing in ARC reads a
+  copy again after the command that made it has ended: each check captures afresh under a new plan.
+
+- _Approach:_ decide between an age limit (remove the whole folder once its command has ended and nothing in it has been
+  used for some days), a line in `arc verify` that lists such copies and their size, or both. If a limit is chosen, the
+  README's rule that a person removes a copy only after the plan settles changes with it.
+
+- _Captured during:_ a question about moving temporary files from memory to disk.
