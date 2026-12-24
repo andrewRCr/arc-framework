@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { canonicalDigest, canonicalize } from "../../../../src/lib/kernel/index.js";
 import { RecordVersionSchema, recordReferences, type OwnerIdentity } from "../../../../src/lib/store/identity.js";
@@ -23,7 +23,7 @@ import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { boundaryV2Fixture } from "../../../fixtures/review-boundary.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
-const head = "a".repeat(40), base = "b".repeat(40), root = "/tree", branch = "topic/opaque";
+const head = "a".repeat(40), base = "b".repeat(40), root = resolve("/tree"), branch = "topic/opaque";
 const fs: ReviewReadinessFs = {
   stat: async path => {
     if (path !== root) throw new Error("Projected lifecycle state must not be inspected");
