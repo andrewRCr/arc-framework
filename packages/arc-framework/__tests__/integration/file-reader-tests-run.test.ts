@@ -55,7 +55,7 @@ it("passes, and says so, when no test names the changed file", async () => {
   expect(result.output).toContain("No unit test that reads files names a changed file.");
 }, nestedRunLimit(60_000));
 
-it("declares the check as increment feedback over the package and ARC Markdown", async () => {
+it("declares the check as increment feedback over every file but the tests' TypeScript and ARC's records", async () => {
   const declared = CheckDeclarationSchema.parse(load(await readFile(resolve(import.meta.dirname, "../../../../.arc/system/arc-checks.yml"), "utf8")));
   const check = declared.checks["test:changed:readers"];
   expect(check).toMatchObject({ mode: "files", increment: true, pass_paths: true, root: "." });
@@ -66,6 +66,8 @@ it("declares the check as increment feedback over the package and ARC Markdown",
   if (matched.status !== "known") throw new Error("Unable to match the check's inputs");
   const paths = matched.paths.map(({ path }) => path);
   expect(paths).toEqual(expect.arrayContaining(["packages/arc-framework/src/cli.ts", "packages/arc-framework/README.md",
-    "packages/arc-framework/templates/user/WORKING-MEMORY.md", "packages/arc-framework/init-recipe.json", ".arc/system/rules/DEV-RULES.ARC.md"]));
-  expect(paths.filter((path) => path.startsWith("packages/arc-framework/__tests__/"))).toEqual([]);
+    "packages/arc-framework/templates/user/WORKING-MEMORY.md", "packages/arc-framework/init-recipe.json", ".arc/system/rules/DEV-RULES.ARC.md",
+    ".arc/system/arc-checks.yml", ".husky/pre-commit", ".github/workflows/ci.yml", "package.json"]));
+  expect(paths.some((path) => /^packages\/arc-framework\/__tests__\/fixtures\/.*\.json$/u.test(path))).toBe(true);
+  expect(paths.filter((path) => /^packages\/arc-framework\/__tests__\/.*\.ts$|^\.arc\/(?:active|backlog|completed|user)\//u.test(path))).toEqual([]);
 });

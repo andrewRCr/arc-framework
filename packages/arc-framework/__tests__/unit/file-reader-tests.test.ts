@@ -19,6 +19,8 @@ describe("a test that reads files", () => {
     ["a folder holding the file", 'join(root, "src/scripts/review-gate")', "packages/arc-framework/src/scripts/review-gate/core/ports.ts"],
     ["a top folder, relative to the test", 'resolve(import.meta.dirname, "../../src")', "packages/arc-framework/src/lib/fs.ts"],
     ["a source file by its built extension", 'sourceOf("./handlers/init.js")', "packages/arc-framework/src/handlers/init.ts"],
+    ["a JavaScript file", 'join(root, "bin/arc.js")', "packages/arc-framework/bin/arc.js"],
+    ["a file at the repository's root", 'join(root, "package.json")', "package.json"],
   ])("is selected when it names %s", (_form, named, changed) => {
     expect(selects(reads(named), changed)).toBe(true);
   });
@@ -63,6 +65,8 @@ it.each([
   ["lib/store/command-boundary.test.ts", "packages/arc-framework/src/commands/added.ts"],
   ["decompose-command-mode.test.ts", "packages/arc-framework/arc/reference/QUICK-REFERENCE.template.md"],
   ["work-unit/verbs/stub.test.ts", "packages/arc-framework/arc/system/workflows/arc/draft-design.md"],
+  ["e2e-global-setup.test.ts", "package.json"],
+  ["status/schema.test.ts", "packages/arc-framework/__tests__/fixtures/session-envelope/session-init-orient.json"],
 ])("finds that %s reads %s", async (test, changed) => {
   expect(selects(await readFile(join(resolve(import.meta.dirname), test), "utf8"), changed)).toBe(true);
 });

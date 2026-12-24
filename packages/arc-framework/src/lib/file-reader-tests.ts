@@ -40,14 +40,14 @@ function namedPaths(source: string): NamedPath[] {
     // what follows a template's last value is the part that names a fixed path
     const fixed = literal.slice(literal.lastIndexOf("}") + 1).replace(/^\/|\/$/gu, "");
     const path = fixed.replace(RELATIVE_PREFIX, "");
-    // source files are named by their built extension in imports, and in the tests that list them
-    return { path: path.replace(/\.js$/u, ".ts"), relative: path !== fixed };
-    // the package folder holds every input, so naming it says nothing about what the test reads
+    return { path, relative: path !== fixed };
+    // the package folder holds most files, so naming it says nothing about what the test reads
   }).filter(({ path }) => path !== "" && path !== PACKAGE_DIRECTORY && !path.startsWith(".."));
 }
 
 function names({ path, relative }: NamedPath, file: string): boolean {
-  if (file === path || file.endsWith(`/${path}`)) return true;
+  // source files are named by their built extension in imports, and in the tests that list them
+  if ([path, path.replace(/\.js$/u, ".ts")].some((name) => file === name || file.endsWith(`/${name}`))) return true;
   // a lone word such as "src" is a folder only when it was written as a relative path
   return (relative || path.includes("/"))
     && (file.startsWith(`${path}/`) || file.startsWith(`${PACKAGE_DIRECTORY}/${path}/`));
