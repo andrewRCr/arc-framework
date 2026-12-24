@@ -419,7 +419,7 @@ short view of the project inbox.
 _Mode:_ `slice` through Phase 5 — closes on one entry carried from capture through triage, choosing, a start and a
 review.
 
-### `[ ]` **4.1 Waits, and what is ready — D2.4**
+### `[x]` **4.1 Waits, and what is ready — D2.4**
 
 - _Goal:_ "Can this start?" has the same answer wherever an entry is shown, offered or reviewed.
 
