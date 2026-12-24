@@ -4074,3 +4074,22 @@
 
 - _Captured during:_ a read-through of splitting a unit. Read in the code on 2026-12-23, not reproduced: reproduce it
   before fixing.
+
+### `[ ]` **Update a unit's Design field when an extraction takes its whole design file**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `8ad673d8`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+
+- _Observation:_ an extraction that keeps none of a design file leaves the meta's `Design` naming a file that's gone
+  (`prepareDecomposeExtraction` never writes it). The next `--preflight` refuses `planning-profile`, `arc view design`
+  shows the surviving half or nothing, and the activate and integrate workflows tell the agent to stop.
+  `extraction-scenario.test.ts` lands this and never checks `Design`. No unit in this repository has it today.
+
+- _Approach:_ write `Design` from what remains, or refuse the extraction with the choice to make. Extend that test to
+  check the field and the next `--preflight`.
+
+- _Captured during:_ a read-through of splitting a unit. Read in the code on 2026-12-23, not reproduced: reproduce it
+  before fixing.
