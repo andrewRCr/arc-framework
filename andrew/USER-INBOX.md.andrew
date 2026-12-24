@@ -1014,6 +1014,21 @@
   copy gets it. `integration/check-source-materialization.test.ts` fails on hosted Windows for this reason.
 - _Captured during:_ diagnosing the per-file Windows failures in the known-failures list (hosted run `51199414349`).
 
+### `[ ]` **Keep `arc sync` from pushing a reopened unit's branch ahead of its local read**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `f25f79ad`
+
+- _Observation:_ `review-orchestration-right-sizing`'s D1.14 has a reopened unit that kept its pull request read locally
+  before its push, and it secures that order in the workflows only (`run-errand`, `integrate-design-unit` Step 10). `arc
+  sync` pushes an ahead branch under `on-sync` with no read (`pushBranch`), so a sync run between a correction commit
+  and its read pushes first. The pull request is withdrawn from review at that point (D2.10), so what is lost is the
+  order of the read, not the read. That unit's session confirmed it does not guard this push.
+- _Approach:_ After `review-orchestration-right-sizing` lands: have `pushBranch` hold the push for a reopened unit whose
+  head has no local read, naming the read as the remedy, or record why the order no longer matters once the pull request
+  is withdrawn.
+- _Captured during:_ `autonomy-levels` draft-design, at its readiness review
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
