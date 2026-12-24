@@ -3,7 +3,7 @@ import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
 import { mkdtemp, readFile, rm, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createViewDependencies } from "../../../src/handlers/view.js";
 import { OwnerIdentitySchema, recordReferences, RecordReferenceSchema } from "../../../src/lib/store/identity.js";
 import { writeWorktreeOwnershipMarker, writeWorktreeMarker, resolveWorktreeMarkerPath } from "../../../src/lib/git/worktree-marker.js";
@@ -17,6 +17,8 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { recordKey } from "../../helpers/store/model.js";
+import { createClashDouble } from "../../helpers/store/clash-double.js";
+import type { StoreRecord } from "../../../src/lib/store/read.js";
 
 const folders: string[] = [];
 afterEach(async () => { await Promise.all(folders.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -25,8 +27,18 @@ async function fixture() {
   const h = createLifecycleHarness();
   const { exec } = scriptGitExec([{ match: { predicate: () => true }, responses: [{ failure: { exitCode: 128, stderr: "fatal: not a git repository" } }] }]);
   const deps = createViewDependencies(cwd, path => readFile(path, "utf8"), exec, "alice", h.store);
-  return { ...h, cwd, deps };
+  return { ...h, cwd, exec, deps };
 }
+
+function uidOf(record: StoreRecord): string {
+  const { owner } = record.reference;
+  if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored UID");
+  return owner.uid;
+}
+
+const viewMeta = (cwd: string, deps: ReturnType<typeof createViewDependencies>, forSlug: string, path = false) =>
+  runView({ cwd, project: false, identity: "alice", kind: "meta", forSlug, path }, {
+    resolveArtifact: input => resolveViewArtifact(input, deps), readFile: deps.readFile });
 
 it("names unbound recovery exits for an ambient view and resolves after binding", async () => {
   const f = await fixture(), meta = await f.seedMeta("demo", { owner: "alice" });
@@ -56,6 +68,107 @@ it.each(["former", "reused"] as const)("resolves a %s slug to the selected live 
   if (result.status === "resolved") expect(result.metaPath).toBe(join(f.cwd, `.arc/active/meta-${expected.reference.owner.name}.md`));
 });
 
+
+it("selects the exact unit a UID names when a live unit has taken its slug, and reports one that names nothing", async () => {
+  const f = await fixture(), first = await f.seedMeta("reused");
+  lifecycleSuccess(await f.store.write({ ...recordPut(first, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
+    provenance: { verb: "archive", lifecycleAction: "archive" } }));
+  await f.seedMeta("reused");
+  expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: uidOf(first) })).toMatchObject({ status: "resolved", slug: "reused",
+    location: "completed", artifactSource: { kind: "store", reference: first.reference } });
+  const missing = "11111111-2222-4333-8444-555555555555";
+  expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: missing })).toEqual({ status: "unavailable", slug: missing });
+});
+
+type ViewFixture = Pick<Awaited<ReturnType<typeof fixture>>, "cwd" | "deps">;
+
+const archive = async (f: Awaited<ReturnType<typeof fixture>>, unit: StoreRecord): Promise<void> => {
+  lifecycleSuccess(await f.store.write({ ...recordPut(unit, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
+    provenance: { verb: "archive", lifecycleAction: "archive" } }));
+};
+
+async function resolvedTarget(f: ViewFixture, forSlug: string) {
+  const target = await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: forSlug });
+  if (target.status !== "resolved") throw new Error("Expected a resolved unit");
+  return target;
+}
+
+/** lay a file with unsaved edits where this checkout keeps the selected unit's meta */
+async function layMeta(f: ViewFixture, forSlug: string): Promise<string> {
+  const { metaPath } = await resolvedTarget(f, forSlug);
+  await mkdir(dirname(metaPath), { recursive: true }); await writeFile(metaPath, "Unsaved edit\n");
+  return metaPath;
+}
+
+/** expect a UID to show the stored record and to give a path or editor consumer the command that shows it */
+async function expectStoredOnly(f: ViewFixture, unit: StoreRecord, content: string, kind = "meta"): Promise<void> {
+  const uid = uidOf(unit), launchEditor = vi.fn(async () => {});
+  const view = (destination: { path?: boolean; editor?: boolean; editorAllowed?: boolean }) =>
+    runView({ cwd: f.cwd, project: false, identity: "alice", kind, forSlug: uid, ...destination }, {
+      resolveArtifact: input => resolveViewArtifact(input, f.deps), readFile: f.deps.readFile, launchEditor });
+  const shown = await view({});
+  expect(shown).toMatchObject({ exitCode: 0, stdout: expect.stringContaining(content) });
+  expect(shown.stdout).not.toContain("Unsaved edit");
+  const refused = { exitCode: 1, stdout: "",
+    stderr: expect.stringContaining(`was selected by UID, which opens no file. Read it by rendering: arc view ${kind} --for ${uid}.`) };
+  expect(await view({ path: true })).toMatchObject(refused);
+  expect(await view({ editor: true, editorAllowed: true })).toMatchObject(refused);
+  expect(launchEditor).not.toHaveBeenCalled();
+}
+
+it.each(["active", "planned", "archived"] as const)("shows only the stored record for the UID of a unit that is %s, and opens its file by slug", async state => {
+  const f = await fixture(), unit = state === "planned"
+    ? await f.seedMeta("alpha", { owner: "alice", state: "Planning", currentWorkflow: null }, { kind: "backlog", commitment: "planned" })
+    : await f.seedMeta("alpha", { owner: "alice" });
+  if (state === "archived") await archive(f, unit);
+  const path = await layMeta(f, "alpha");
+  await expectStoredOnly(f, unit, "alice");
+  expect(await viewMeta(f.cwd, f.deps, "alpha")).toMatchObject({ exitCode: 0, stdout: expect.stringContaining("Unsaved edit") });
+  expect(await viewMeta(f.cwd, f.deps, "alpha", true)).toEqual({ stdout: `${path}\n`, stderr: "", exitCode: 0 });
+});
+
+it("shows each unit's own stored record by UID after an archived unit's slug is reused", async () => {
+  const f = await fixture(), first = await f.seedMeta("alpha", { owner: "alice" });
+  await archive(f, first);
+  const renewed = await f.seedMeta("alpha", { owner: "bob" });
+  for (const unit of [first, renewed]) await layMeta(f, uidOf(unit));
+  await expectStoredOnly(f, first, "alice");
+  await expectStoredOnly(f, renewed, "bob");
+});
+
+it("shows each unit's own stored record by UID while two live units share a slug", async () => {
+  const f = await fixture(), mine = await f.seedMeta("alpha", { owner: "alice" }), other = await f.seedMeta("beta", { owner: "bob" });
+  const store = createClashDouble(f.store, { slug: "alpha", holders: [mine.reference, other.reference] });
+  const clashed = { cwd: f.cwd, deps: createViewDependencies(f.cwd, file => readFile(file, "utf8"), f.exec, "alice", store) };
+  for (const unit of [mine, other]) await layMeta(clashed, uidOf(unit));
+  await expectStoredOnly(clashed, mine, "alice");
+  await expectStoredOnly(clashed, other, "bob");
+});
+
+it("shows only the stored cohort document for a member's UID", async () => {
+  const f = await fixture();
+  await f.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "group" })), "# Cohort: group\n\n**Purpose:** Deliver the group.\n");
+  const member = await f.seedMeta("alpha", { cohort: "group" }), options = { cwd: f.cwd, project: false, identity: "alice", kind: "cohort", forSlug: "alpha", path: true };
+  const held = await f.deps.readStoreArtifact?.({ kind: "cohort", project: false, identity: "alice", target: await resolvedTarget(f, "alpha") });
+  if (held?.status !== "found") throw new Error("Expected the cohort document's path");
+  await mkdir(dirname(held.path), { recursive: true }); await writeFile(held.path, "Unsaved edit\n");
+  await expectStoredOnly(f, member, "Deliver the group.", "cohort");
+  expect(await runView(options, { resolveArtifact: input => resolveViewArtifact(input, f.deps), readFile: f.deps.readFile }))
+    .toEqual({ stdout: `${held.path}\n`, stderr: "", exitCode: 0 });
+});
+
+it.each(["slug", "UID"] as const)("names the %s it was given in the design retry", async selector => {
+  const f = await fixture(), meta = await f.seedMeta("alpha", { design: ["spec-alpha.md"] }), list = f.store.list.bind(f.store);
+  f.store.list = async query => {
+    const listed = await list(query);
+    return query.owner === undefined || listed.status !== "ok" || listed.result.status !== "complete" ? listed : { status: "ok", result: {
+      ...listed.result, missed: true, diagnostics: [{ kind: "malformed", key: "design", condition: "The design is damaged.",
+        remedy: { text: "Repair it." } }] } };
+  };
+  const given = selector === "UID" ? uidOf(meta) : "alpha";
+  const artifact = await resolveViewArtifact({ cwd: f.cwd, project: false, identity: "alice", forSlug: given, kind: "design" }, f.deps);
+  expect(artifact).toMatchObject({ status: "error", message: expect.stringContaining(`retry arc view design --for ${given}.`) });
+});
 
 it("opens a completed work unit's projected meta by default", async () => {
   const f = await fixture(), meta = await f.seedMeta("archived", { state: "Shipped", currentWorkflow: null });

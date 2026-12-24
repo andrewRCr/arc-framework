@@ -54,8 +54,10 @@ route-discovered-work:
   host: this design unit
 ```
 
-On confirmation, carry out each outcome before activation. A `fold` amends the spec and carries what it changes into
-the task list and its success criteria. An outcome cannot hold a capture in this design unit.
+On confirmation, carry out each outcome before activation. A `fold` amends the spec and carries what it changes into the
+task list and its success criteria. A `fold` that changes the spec's scope or technical choices also [reruns
+create-spec's alignment checks][create-spec-rerun] before it is saved. An outcome cannot hold a capture in this design
+unit.
 
 Record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on first need. Record
 the source list, entry ID, and version with each rejection, dismissal, or fold in the notes. Run `arc check increment`
@@ -223,3 +225,4 @@ next task action is saved.
 [route-discovered-work]: ../../../methods/route-discovered-work.md
 [work-org-branching]: ../../../../reference/strategies/arc/strategy-work-organization.md#branching
 [dev-rules-discovered-routing]: ../../../../system/rules/DEV-RULES.ARC.md#discovered-work-routing
+[create-spec-rerun]: ../create-spec.md#rerun-on-amendment

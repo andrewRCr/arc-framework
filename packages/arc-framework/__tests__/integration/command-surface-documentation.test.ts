@@ -268,9 +268,10 @@ describe("documented command surface", () => {
 
   it.each(REFERENCES)("describes projection-first artifact rendering in the $label reference", async ({ path }) => {
     const content = await readFile(path, "utf8");
-    const view = referenceSection(content, "Artifact Viewing").split("`--for <slug>`")[1];
+    const view = referenceSection(content, "Artifact Viewing").split("`--for <slug|uid>`")[1];
     expect(view).toMatch(/renders?[^.]*projected file[^.]*local edits/iu);
     expect(view).toMatch(/render[^.]*stored content[^.]*omit[^.]*`--path`[^.]*`--editor`|omit[^.]*`--path`[^.]*`--editor`[^.]*render[^.]*stored content/iu);
+    expect(view, "a UID never opens a file").toMatch(/With a UID[^.]*stored content[^.]*`--path` and `--editor` refuse/u);
   });
 
   it("registers emitted corrective commands", () => {

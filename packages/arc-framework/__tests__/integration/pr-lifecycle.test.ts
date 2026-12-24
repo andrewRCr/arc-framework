@@ -543,10 +543,11 @@ describe("PR lifecycle and review contracts", () => {
   it("resumes planning from saved dispositions and fix checks using notes and available scratch reports", async () => {
     for (const base of [packageArc, projectArc]) {
       const method = await readFile(resolve(base, "system/methods/planning-review.md"), "utf8");
-      const findings = method.split("### Findings and pass record")[1]?.split("### ")[0]?.replace(/\s+/gu, " ") ?? "";
-      expect(findings).toMatch(/approved dispositions[^.]*fix.check[^.]*stop reason[^.]*notes/iu);
-      expect(findings).toContain("`arc save`");
-      expect(findings).toMatch(/(?:resume|resuming)[^.]*`arc view notes --for <slug>`[^.]*scratch reports/iu);
+      const notes = method.split("### The design unit's notes")[1]?.split("### ")[0]?.replace(/\s+/gu, " ") ?? "";
+      expect(notes).toMatch(/approved dispositions[^.]*fix.check[^.]*stop reason[^.]*notes/iu);
+      expect(notes).toContain("`arc save`");
+      expect(notes).toMatch(/(?:resume|resuming)[^.]*`arc view notes --for <slug>`[^.]*scratch reports/iu);
+      expect(notes).toMatch(/`re-entered` keeps its findings until the fresh loop's first pass has taken them/u);
     }
   });
 

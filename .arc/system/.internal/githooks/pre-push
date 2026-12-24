@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Git pre-push hook — declared push gate and advisory force-push warning.
 # Location: .arc/system/.internal/githooks/pre-push
 #

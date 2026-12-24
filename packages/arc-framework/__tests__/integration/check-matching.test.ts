@@ -12,7 +12,9 @@ import { matchTreeInputs, selectChangedInputs } from "../../src/lib/checks/match
 
 const io = { git: createExecaGitExec(), gitInput: createExecaGitExecInput() };
 const repositories: string[] = [];
-const files = ["root.ts", "src/a.ts", "src/deep/b.ts", "other/c.ts", "CAPS.ts", "name\n.ts"];
+const newlineNames = process.platform === "win32" ? [] : ["name\n.ts"];
+const rootFiles = ["root.ts", "CAPS.ts", ...newlineNames];
+const files = [...rootFiles, "src/a.ts", "src/deep/b.ts", "other/c.ts"];
 afterEach(async () => { vi.unstubAllEnvs(); await removeGitBackedDirs(repositories.splice(0)); });
 
 async function fixture(): Promise<{ cwd: string; tree: string }> {
@@ -26,7 +28,7 @@ async function fixture(): Promise<{ cwd: string; tree: string }> {
 }
 
 it.each([
-  { pattern: "*.ts", expected: ["root.ts", "CAPS.ts", "name\n.ts"] },
+  { pattern: "*.ts", expected: rootFiles },
   { pattern: "**/*.ts", expected: files },
   { pattern: "src/**", expected: ["src/a.ts", "src/deep/b.ts"] },
   { pattern: "src/**/b.ts", expected: ["src/deep/b.ts"] },
@@ -65,9 +67,9 @@ it("selects matching inputs even when their only change is deletion", async () =
 });
 
 it.each([
-  { variables: { GIT_LITERAL_PATHSPECS: "1" }, pattern: "*.ts", expected: ["root.ts", "CAPS.ts", "name\n.ts"] },
-  { variables: { GIT_GLOB_PATHSPECS: "1", GIT_LITERAL_PATHSPECS: "1" }, pattern: "*.ts", expected: ["root.ts", "CAPS.ts", "name\n.ts"] },
-  { variables: { GIT_NOGLOB_PATHSPECS: "1", GIT_GLOB_PATHSPECS: "1" }, pattern: "*.ts", expected: ["root.ts", "CAPS.ts", "name\n.ts"] },
+  { variables: { GIT_LITERAL_PATHSPECS: "1" }, pattern: "*.ts", expected: rootFiles },
+  { variables: { GIT_GLOB_PATHSPECS: "1", GIT_LITERAL_PATHSPECS: "1" }, pattern: "*.ts", expected: rootFiles },
+  { variables: { GIT_NOGLOB_PATHSPECS: "1", GIT_GLOB_PATHSPECS: "1" }, pattern: "*.ts", expected: rootFiles },
   { variables: { GIT_ICASE_PATHSPECS: "1" }, pattern: "caps.ts", expected: [] },
 ])("ignores caller pathspec variables $variables", async ({ variables, pattern, expected }) => {
   const { cwd, tree } = await fixture();
@@ -92,20 +94,21 @@ it("interprets a leading exclamation mark as an exclusion", async () => {
   const result = await matchTreeInputs(io, cwd, tree, ["**/*.ts", "!src/**"]);
   expect(result.status).toBe("known");
   if (result.status !== "known") throw new Error("Tree matching failed");
-  expect(result.paths.map(entry => entry.path).sort()).toEqual(["root.ts", "other/c.ts", "CAPS.ts", "name\n.ts"].sort());
+  expect(result.paths.map(entry => entry.path).sort()).toEqual([...rootFiles, "other/c.ts"].sort());
 });
 
-const explicitPaths = [...files, ".arc/active/current/meta-unit.md", ".arc/user/alice/INBOX.USER.md",
-  ".arc/completed/meta-old.md", "space name.md", "[literal].md", ":(glob)*.md"];
+const ordinaryMarkdown = ["space name.md", "[literal].md", ...(process.platform === "win32" ? [] : [":(glob)*.md"])];
+const activeMarkdown = [".arc/active/current/meta-unit.md", ".arc/user/alice/INBOX.USER.md", ...ordinaryMarkdown];
+const explicitPaths = [...files, ...activeMarkdown, ".arc/completed/meta-old.md"];
 const raw = createExecaRawGitExec();
 
 it.each([
   { inputs: ["**"], expected: explicitPaths },
-  { inputs: ["**/*.md", "!.arc/completed/**"], expected: explicitPaths.slice(6).filter(path => !path.includes("completed")) },
+  { inputs: ["**/*.md", "!.arc/completed/**"], expected: activeMarkdown },
   { inputs: ["src/**", "!src/deep/**"], expected: ["src/a.ts"] },
   { inputs: ["caps.ts"], expected: [] },
   { inputs: ["CAPS.ts"], expected: ["CAPS.ts"] },
-  { inputs: ["*.md"], expected: ["space name.md", "[literal].md", ":(glob)*.md"] },
+  { inputs: ["*.md"], expected: ordinaryMarkdown },
   { inputs: [], expected: [] },
 ])("matches an explicit list with $inputs", async ({ inputs, expected }) => {
   const { cwd } = await fixture();
@@ -181,5 +184,5 @@ it("ignores conflicting ambient pathspec policy for explicit lists", async () =>
   const { cwd } = await fixture();
   for (const name of ["GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"]) vi.stubEnv(name, "1");
   expect(await matchPathList({ git: raw }, cwd, explicitPaths, ["**/*.md", "!.arc/completed/**"]))
-    .toEqual({ status: "ok", paths: explicitPaths.slice(6).filter(path => !path.includes("completed")).sort() });
+    .toEqual({ status: "ok", paths: [...activeMarkdown].sort() });
 });

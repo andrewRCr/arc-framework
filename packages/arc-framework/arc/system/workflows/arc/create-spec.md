@@ -212,6 +212,11 @@ create-spec time the spec hasn't been approved yet.
 **On pass — cite the section by name** · `[invariant]`. Not "checked, passes" — "checked against § 2 Architecture
 Components — passes".
 
+## Rerun on amendment
+
+When an amendment changes the spec's scope or technical choices, in this workflow or a later stage, rerun both alignment
+checks above over the amended spec before saving it.
+
 ## Write and save the spec
 
 Select the template for the resolved form (and subtype) from the spec template family, and generate the spec
@@ -285,8 +290,8 @@ a second, separate approval:
 
 > [!IMPORTANT]
 > `workflow-interlock` — Gate 2 (proceed-to-finalize): Only after Gate 1 clears. The steps below are
-> irreversible — the save, draft retirement (`notes-*` migration + draft removal), and the meta update. State that
-> finalize is about to run and await explicit approval before saving and updating the meta.
+> irreversible — draft retirement (`notes-*` migration + draft removal) and the meta update. State that finalize is
+> about to run and await explicit approval before starting them.
 
 1. **Audit the draft for reference content.** For a started design unit, run
    `arc repoint-design spec-finalized --audit-draft`. Audit the stored text in `draft.content` and retain its

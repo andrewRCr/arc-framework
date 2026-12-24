@@ -16,7 +16,7 @@ const repository = resolve(import.meta.dirname, "../../../..");
 const roots: string[] = [];
 afterEach(async () => removeGitBackedDirs(roots.splice(0)));
 const fixtures = [
-  [".arc/active/current/deep/[probe]*.md", "MUL"],
+  [process.platform === "win32" ? ".arc/active/current/deep/[probe].md" : ".arc/active/current/deep/[probe]*.md", "MUL"],
   ["docs/plain.md", "MU"],
   [".arc/active/current/node_modules/probe.md", "L"],
   [".arc/active/current/.venv-test/probe.md", "L"],

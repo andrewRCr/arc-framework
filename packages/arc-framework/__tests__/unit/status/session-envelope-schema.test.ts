@@ -474,7 +474,7 @@ describe("session-init envelope schema", () => {
       "worktree identity",
       "orient",
       ["worktree", "value", "identity", "kind"],
-      "unknown",
+      "unregistered",
       "worktree.value.identity.kind",
     ],
     [

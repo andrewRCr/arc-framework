@@ -25,17 +25,22 @@ it.each(["default", "separate"] as const)("reads project identity beside an unde
   } });
 });
 
-it.each(["default", "separate"] as const)("ignores an undecodable foreign ref name during store capture in %s", async layout => {
-  const f = await createRefFixture({}, layout), record = await seed(f, f.reference("work-item/meta"));
-  const args = f.gitDir ? [`--git-dir=${f.gitDir}`] : [];
-  const uid = record.reference.owner.type !== "person" ? record.reference.owner.uid : undefined;
-  const tip = (await f.ports.exec("git", [...args, "rev-parse", `refs/arc/work/${uid}`])).stdout.trim();
-  const before = success(await f.store.version());
-  const input = Buffer.concat([Buffer.from("create refs/arc/foreign/"), Buffer.from([255]), Buffer.from(` ${tip}\n`)]);
-  await f.ports.rawExec([...args, "update-ref", "--stdin"], { input });
-  expect(success(await f.store.version())).toBe(before);
-  expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
-  expect(await f.store.list({ family: "work-item" })).toMatchObject({ status: "ok", result: {
-    status: "complete", missed: false, diagnostics: [], records: [expect.objectContaining({ reference: record.reference })],
-  } });
-});
+for (const layout of ["default", "separate"] as const) {
+  // macOS cannot create an undecodable loose-ref filename; reftable does not need one
+  it.skipIf(process.platform === "darwin" && layout === "default")(
+    `ignores an undecodable foreign ref name during store capture in ${layout}`, async () => {
+      const f = await createRefFixture({}, layout), record = await seed(f, f.reference("work-item/meta"));
+      const args = f.gitDir ? [`--git-dir=${f.gitDir}`] : [];
+      const uid = record.reference.owner.type !== "person" ? record.reference.owner.uid : undefined;
+      const tip = (await f.ports.exec("git", [...args, "rev-parse", `refs/arc/work/${uid}`])).stdout.trim();
+      const before = success(await f.store.version());
+      const input = Buffer.concat([Buffer.from("create refs/arc/foreign/"), Buffer.from([255]), Buffer.from(` ${tip}\n`)]);
+      await f.ports.rawExec([...args, "update-ref", "--stdin"], { input });
+      expect(success(await f.store.version())).toBe(before);
+      expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
+      expect(await f.store.list({ family: "work-item" })).toMatchObject({ status: "ok", result: {
+        status: "complete", missed: false, diagnostics: [], records: [expect.objectContaining({ reference: record.reference })],
+      } });
+    },
+  );
+}

@@ -101,10 +101,11 @@ it("refuses a missing required smudge tool and freezes caller-relative filter ou
 it("refuses flattened selected links and preserves links and executable modes after repair", async () => {
   const root = await createTempRepoCore({ prefix: "arc-source-selected-links-" });
   repositories.push(root);
+  const nativeModes = process.platform !== "win32";
   await writeFile(join(root, "script"), "#!/bin/sh\nexit 0\n");
   await symlink("script", join(root, "link"), "file");
   await git("git", ["add", "-A"], { cwd: root });
-  await git("git", ["update-index", "--chmod=+x", "script"], { cwd: root });
+  if (nativeModes) await git("git", ["update-index", "--chmod=+x", "script"], { cwd: root });
   await git("git", ["commit", "-m", "linked executable"], { cwd: root });
   await git("git", ["config", "core.symlinks", "false"], { cwd: root });
   const request = await resolveCheckRequest(git, root, { form: { kind: "pre-commit" } });
@@ -120,15 +121,17 @@ it("refuses flattened selected links and preserves links and executable modes af
     try {
       expect((await lstat(join(frozen.root, "link"))).isSymbolicLink()).toBe(true);
       expect(await readlink(join(frozen.root, "link"))).toBe("script");
-      expect((await lstat(join(frozen.root, "script"))).mode & 0o100).toBe(0o100);
+      if (nativeModes) expect((await lstat(join(frozen.root, "script"))).mode & 0o100).toBe(0o100);
     } finally { await frozen.remove(); }
-    // Git sets execute bits through the caller's umask; only the owner bit marks an executable entry.
-    const umask = process.umask(0o077);
-    try {
-      const restricted = await freezeSelectedSource(io, root, request.request, boundary);
-      try { expect((await lstat(join(restricted.root, "script"))).mode & 0o777).toBe(0o700); }
-      finally { await restricted.remove(); }
-    } finally { process.umask(umask); }
+    if (nativeModes) {
+      // Git sets execute bits through the caller's umask, so verify the owner's bit is sufficient
+      const umask = process.umask(0o077);
+      try {
+        const restricted = await freezeSelectedSource(io, root, request.request, boundary);
+        try { expect((await lstat(join(restricted.root, "script"))).mode & 0o777).toBe(0o700); }
+        finally { await restricted.remove(); }
+      } finally { process.umask(umask); }
+    }
   } finally { await boundary.remove(); }
 });
 

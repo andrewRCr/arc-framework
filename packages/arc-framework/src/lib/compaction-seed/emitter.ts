@@ -19,7 +19,7 @@ import type { StateVersion } from "../store/identity.js";
 import type { GitExec } from "../git/exec.js";
 import { join } from "node:path";
 
-import type { WorktreeIdentity } from "../git/worktree-identity.js";
+import type { WorktreeIdentityReading } from "../git/worktree-identity.js";
 import { atomicWriteJson } from "../fs.js";
 import { resolveLoadSetManifest } from "../load-set/projection.js";
 import type { LoadSetManifest } from "../load-set/types.js";
@@ -42,7 +42,7 @@ type SeedProbe<T> =
 export interface CompactionSeedEnvelope {
   identity: { identity: string | null };
   derivedLocusState: SeedProbe<DerivedLocusFrame>;
-  worktree: SeedProbe<{ branch: string | null; identity: WorktreeIdentity }>;
+  worktree: SeedProbe<{ branch: string | null; identity: WorktreeIdentityReading }>;
   active: SeedProbe<{
     path: string | null;
     sessionType: CompactionSeedSessionType | null;

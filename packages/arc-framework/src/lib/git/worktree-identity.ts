@@ -18,10 +18,16 @@
 
 import { z } from "zod";
 
-/** Strict physical-worktree identity shared by session envelope slots. */
+/** strict physical-worktree identity, once established */
 export const WorktreeIdentitySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("primary") }),
   z.strictObject({ kind: z.literal("linked"), path: z.string().min(1) }),
+]);
+
+/** strict reading of the physical worktree shared by session envelope slots, including one that established nothing */
+export const WorktreeIdentityReadingSchema = z.discriminatedUnion("kind", [
+  ...WorktreeIdentitySchema.options,
+  z.strictObject({ kind: z.literal("unknown") }),
 ]);
 
 import type { GitExec } from "./exec.js";
@@ -37,25 +43,28 @@ import { nativeGitPath } from "../local-path-identity.js";
 export type WorktreeIdentity = z.infer<typeof WorktreeIdentitySchema>;
 
 /**
- * Resolve whether the current session is in the primary or a linked worktree.
- *
- * Returns `{ kind: "primary" }` on any failure to resolve — the safe default
- * is "surface nothing" rather than a misleading worktree line.
- *
- * @param exec - Injectable command executor
- * @returns The worktree identity; `linked` carries the working-tree path
+ * what a session could read of its physical worktree. `unknown` means the check failed, so nothing that needs a
+ * confirmed primary may run on it.
  */
-export async function resolveWorktreeIdentity(exec: GitExec): Promise<WorktreeIdentity> {
+export type WorktreeIdentityReading = z.infer<typeof WorktreeIdentityReadingSchema>;
+
+/**
+ * resolve whether the current session is in the primary or a linked worktree
+ *
+ * @param exec - injectable command executor
+ * @returns the worktree identity, where `linked` carries the working-tree path, or `unknown` when Git answers any
+ * needed read with a failure or nothing
+ */
+export async function resolveWorktreeIdentity(exec: GitExec): Promise<WorktreeIdentityReading> {
   const commonDir = await revParse(exec, "--git-common-dir");
   const gitDir = await revParse(exec, "--git-dir");
 
-  // Equal (including both-null on failure) ⇒ primary; never surface.
-  if (commonDir === null || gitDir === null || commonDir === gitDir) {
-    return { kind: "primary" };
-  }
+  // two failed reads are equal too, so a failure is ruled out before the comparison
+  if (commonDir === null || gitDir === null) return { kind: "unknown" };
+  if (commonDir === gitDir) return { kind: "primary" };
 
   const toplevel = await revParse(exec, "--show-toplevel");
-  if (toplevel === null) return { kind: "primary" };
+  if (toplevel === null) return { kind: "unknown" };
   return { kind: "linked", path: nativeGitPath(toplevel) };
 }
 

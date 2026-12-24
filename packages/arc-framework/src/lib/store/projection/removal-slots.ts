@@ -2,7 +2,7 @@
 import type { ProjectionRemovalSlots } from "../../git/worktree-removal.js";
 import { passingProjectionRemovalSlots } from "../../git/worktree-removal.js";
 import type { ProjectionPersistContext } from "./removal-persist.js";
-import { checkProjectionRemoval } from "./removal-check.js";
+import { checkProjectionRemoval, holdsProjectionIndex } from "./removal-check.js";
 import { persistProjectionRemoval } from "./removal-persist.js";
 import { releaseProjectionRemoval } from "./removal-release.js";
 import { SlugSchema } from "../../kernel/index.js";
@@ -14,7 +14,7 @@ export interface ProjectionRemovalSlotInput extends Omit<ProjectionPersistContex
   readonly identity: string | null;
 }
 
-/** Compose all three removal slots over one command's Store. */
+/** Compose every removal slot over one command's Store. */
 export function createProjectionRemovalSlots(input: ProjectionRemovalSlotInput): ProjectionRemovalSlots {
   if (!input.store.capabilities.stateOffBranch) return passingProjectionRemovalSlots;
   const identity = SlugSchema.safeParse(input.identity);
@@ -24,5 +24,6 @@ export function createProjectionRemovalSlots(input: ProjectionRemovalSlotInput):
     check: async (checkout, disposition) => checkProjectionRemoval(await canonicalCheckout(checkout), context, disposition),
     persist: async checkout => persistProjectionRemoval(await canonicalCheckout(checkout), context),
     release: async (checkout, primary) => releaseProjectionRemoval(await canonicalCheckout(checkout), primary, context),
+    holds: async checkout => holdsProjectionIndex(await canonicalCheckout(checkout)),
   };
 }
