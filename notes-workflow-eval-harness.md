@@ -10,7 +10,7 @@
   the rubric methods and the trial records. It loaded no session files.
 - **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
   `1b77dd95ff75bd5aa4a743f807343e7955e44ce92c426b5628428e69d29ac768.md`, report
-  `80388f9f752be91705793bc5bcdda6b9071d7385d3f345967db9016e68477ed.md`.
+  `80388f9ff752be91705793bc5bcdda6b9071d7385d3f345967db9016e68477ed.md`.
 - **Result:** 18 findings, none refuted. Verified 2 critical, 12 major and 4 minor, against the reviewer's 5 critical
   and 13 major. Ten causes when findings that share one are counted once. Every finding's origin is the draft as
   reviewed.
@@ -43,8 +43,8 @@
   evidence), and the run on an API key (nothing lost; no run here needs one). That unit's draft holds all three in
   scope.
 - **Corrections made while folding,** each carrying out its approved action: the keys' re-read kept five of seven
-  later-pass entries, so the code shares are restated of 18 faults and 54 found-or-missed checks; with the shorter key a
-  second review adds a third of #1475's key, more than the fifth first reported; the batch total counts the judge's and
-  the slip check's calls, and the rows the trials alone; connectors are switched off by a setting, not by name.
+  later-pass entries, so the code shares are restated out of 18 faults; with the shorter key a second review adds a
+  third of #1475's key, more than the fifth first reported; the batch total counts the judge's and the slip check's
+  calls, and the rows the trials alone; connectors are switched off by a setting, not by name.
 - **Not yet decided:** the fix check on these changes, and the second complete pass. The pass record is written once the
   fix check is settled, since it carries each round's set.
