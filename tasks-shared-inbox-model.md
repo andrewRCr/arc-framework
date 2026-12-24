@@ -484,7 +484,7 @@ review.
 - _Goal:_ The queue never offers work that cannot start, says why it passed something over, and offers at once what a
   close has just unblocked.
 
-    - `[ ]` **4.4.a Pass over what is not ready**
+    - `[x]` **4.4.a Pass over what is not ready**
         - `inspectMember` in `offer.ts` finds each entry's home among open work, through `shareEntryReadings`.
         - The offer that a close prints does not look for an entry in flight yet, because its context names no checkout.
           4.4.b adds that with the ended Errand: `selectQueueExecutionOffer` passes it to `shareEntryReadings`.
