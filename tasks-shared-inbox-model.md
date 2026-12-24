@@ -533,7 +533,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 
 - _Goal:_ Housekeeping can say how the pool is moving, and a list says that it is filling up before a write is refused.
 
-    - `[ ]` **5.2.a Four reports with the review**
+    - `[x]` **5.2.a Four reports with the review**
         - `readReviewReports` in `review-reports.ts` uses the review's own readings, a new store read, `pastVersion`,
           and a form of `pastRemovals` that covers the project inbox and open units' lists. One that cannot be made is
           `null`, with a warning.
