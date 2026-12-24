@@ -216,9 +216,10 @@ readiness review is the first to read the repairs. The most serious comes first.
 - The grant and its record, the Errand level, the commit boundary, the `judgment` plan ask, the autonomy log and a
   queue's word are part 1's (`draft-autonomy-levels.md`). This unit adds what a grant covers in review, and writes the
   bound on fix-read rounds into the envelope part 1's record holds.
-- Part 1 keeps the merge ask's two answers for an undecided point and for a head no code review settled on, and the two
-  review break-outs that need no policy: a review source that is unavailable or ambiguous where the choice changes cost
-  or coverage, and a complete pass the lane's policy does not owe, or any pass once the ceiling is reached.
+- Part 1 keeps the merge ask's two answers for an undecided point and for a head with neither a settled code review nor
+  an accepted stop, and the two review break-outs that need no policy: a review source that is unavailable or ambiguous
+  where the choice changes cost or coverage, and a complete pass the lane's policy does not owe, or any pass once the
+  ceiling is reached.
 - A grant answers the text it was shown. One given before this unit lands covers no disposition and no reply on the
   host, and does not widen when this unit lands.
 - The decision on a finding left unfixed stays the person's. Nothing here lets a session decline, defer or regrade one
