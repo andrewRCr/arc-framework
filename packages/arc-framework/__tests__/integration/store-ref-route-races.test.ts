@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { appendEntry } from "../../src/lib/inbox/entry-text.js";
 import { prepareErrandAdoption } from "../../src/lib/inbox/errand-adoption.js";
-import { listErrandQueue, setErrandQueue } from "../../src/lib/inbox/queue.js";
+import { listErrandQueue } from "../../src/lib/inbox/queue.js";
 import { routeEntry } from "../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../src/lib/inbox/types.js";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { entry } from "../helpers/inbox-harness.js";
+import { personal, setQueue as setListedQueue } from "../helpers/inbox-queue.js";
 import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
 import { listed, listedEntry, moveRequest, remedyOf, saveList } from "../helpers/inbox-route.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -25,8 +26,8 @@ const ids = async (context: InboxContext, list: string): Promise<string[]> => (a
 
 async function inboxes() {
   const h = await createInboxRaceHarness();
-  const personal = await h.inbox("personal", `${entry(one, "One")}\n\n${entry(two, "Two")}`), project = await h.inbox("project", entry(three, "Three"));
-  return { h, personal: personal.reference, project: project.reference, unit: await h.workUnit("target") };
+  const inbox = await h.inbox("personal", `${entry(one, "One")}\n\n${entry(two, "Two")}`), project = await h.inbox("project", entry(three, "Three"));
+  return { h, personal: inbox.reference, project: project.reference, unit: await h.workUnit("target") };
 }
 
 function raced(h: Harness, options: Parameters<typeof raceWrites>[1]) {
@@ -37,9 +38,7 @@ function raced(h: Harness, options: Parameters<typeof raceWrites>[1]) {
 const other = (h: Harness): InboxContext => ({ ...h.context, store: h.other });
 
 async function setQueue(context: InboxContext, members: readonly string[]): Promise<void> {
-  const queue = await listErrandQueue(context);
-  if (queue.state === "refused") throw new Error(queue.reason);
-  expect(await setErrandQueue({ schemaVersion: 1, expectedVersion: queue.version, members: members.map(id => ({ inbox: "personal", id })) }, context)).toMatchObject({ state: "set" });
+  expect(await setListedQueue(context, personal(...members))).toMatchObject({ state: "set" });
 }
 
 describe("an unrelated change after a move's check", () => {

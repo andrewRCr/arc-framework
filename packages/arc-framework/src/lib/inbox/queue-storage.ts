@@ -16,24 +16,37 @@ import type { QueueMember } from "./queue.js";
 export interface StoredQueueMember extends QueueMember { raw: string }
 /** queue document and all exact mutation evidence */
 export interface QueueState { reference: RecordReference; saved: StoreRecord | null; members: StoredQueueMember[] }
-/** read and validate every member, including its list qualifier and fractional rank
+/** the queue's record at one version, whose members can be damaged while the record itself is readable */
+export interface QueueRecord extends Omit<QueueState, "members"> { members: InboxOutcome<StoredQueueMember[]> }
+/** read the person's own queue, keeping a damaged one's record so that a set can replace exactly what was read
  * @param context - store bound to the person whose queue is read
- * @param mode - whole-queue replacement may discard malformed members at the observed version
- * @returns complete rank-ordered queue or refusal
+ * @returns the record with its members, or why those cannot be read; or a refusal to read the record at all
  */
-export async function readQueueState(context: InboxContext, mode: "list" | "replace" = "list"): Promise<InboxOutcome<QueueState>> {
+export async function readQueueRecord(context: InboxContext): Promise<InboxOutcome<QueueRecord>> {
   const owner = OwnerIdentitySchema.safeParse({ type: "person", name: context.identity });
   if (!owner.success) return failure("identity-missing", "The queue requires an ARC identity.", "Configure your ARC identity, then retry.");
   const reference = recordReferences["personal/errand-queue"](owner.data);
   const read = await context.store.read({ reference });
-  if (read.status === "refused") return read.refusal.code === "not-found" ? { status: "ok", result: { reference, saved: null, members: [] } } : { status: "refused", refusal: withProvenance(read.refusal) };
+  if (read.status === "refused") return read.refusal.code === "not-found" ? { status: "ok", result: { reference, saved: null, members: { status: "ok", result: [] } } }
+    : { status: "refused", refusal: withProvenance(read.refusal) };
   const members = parseQueueMembers(read.result.content);
-  // a malformed queue reports the version it was read at, so a repair can replace exactly what was read
-  if (members.status === "refused" && mode === "list") return { status: "refused", refusal: { ...members.refusal, foundVersion: read.result.version } };
-  return { status: "ok", result: { reference: read.result.reference, saved: read.result, members: members.status === "ok" ? members.result : [] } };
+  return { status: "ok", result: { reference: read.result.reference, saved: read.result,
+    // a damaged queue reports the version it was read at, so a repair can name it
+    members: members.status === "ok" ? members : { status: "refused", refusal: { ...members.refusal, foundVersion: read.result.version } } } };
+}
+/** read and validate every member, including its list qualifier and fractional rank
+ * @param context - store bound to the person whose queue is read
+ * @returns complete rank-ordered queue or refusal
+ */
+export async function readQueueState(context: InboxContext): Promise<InboxOutcome<QueueState>> {
+  const read = await readQueueRecord(context);
+  if (read.status === "refused") return read;
+  const { members, ...record } = read.result;
+  return members.status === "refused" ? members : { status: "ok", result: { ...record, members: members.result } };
 }
 
-const REPAIR = "Read the queue with `arc errand queue --json`, then replace it with `arc errand queue set`, passing that refusal's `foundVersion` as `expectedVersion`.";
+const REPAIR = "Read the queue with `arc errand queue --json`, then replace it with `arc errand queue set`, passing that refusal's `foundVersion` as `expectedVersion`. "
+  + "No member of a damaged queue counts as already there, so give each one its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`.";
 
 function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
   const parsed = parseEntryList(content, "personal/errand-queue");
@@ -52,7 +65,7 @@ function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
 /** reassign minimal ranks and render the requested set while retaining unmodified entry bytes
  * @param state - existing queue at its observed record version
  * @param desired - requested whole-queue order
- * @param titles - current reference titles, keyed by qualified inbox ID
+ * @param titles - titles to write, keyed by qualified inbox ID; a member without one keeps the title it has
  * @returns new document text and its rank-ordered member result
  */
 export function renderQueueSet(state: QueueState, desired: readonly QueueReference[], titles: ReadonlyMap<string, string>): { content: string; members: StoredQueueMember[] } {

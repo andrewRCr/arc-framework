@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CLEARABLE_FIELDS, editEntries, readEntryEdits } from "../../../../src/lib/inbox/edit.js";
 import { readListEditRights } from "../../../../src/lib/inbox/edit-rights.js";
 import { resolveEntryList } from "../../../../src/lib/inbox/lists.js";
-import { listErrandQueue, setErrandQueue } from "../../../../src/lib/inbox/queue.js";
+import { listErrandQueue } from "../../../../src/lib/inbox/queue.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 import type { BatchInput } from "../../../../src/lib/store/write.js";
@@ -12,6 +12,7 @@ import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import { editListed, editOf, leftIn, type AskedEdit } from "../../../helpers/entry-in-place.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { setQueue } from "../../../helpers/inbox-queue.js";
 import { listed, listedEntry, moveRequest, printedRoute, saveLateEdit, saveList } from "../../../helpers/inbox-route.js";
 
 const one = "11111111", two = "22222222", three = "33333333";
@@ -87,7 +88,7 @@ Prose with  two spaces.
 
   it("changes an entry that waits in its person's own queue, which still holds it", async () => {
     const { h } = await inboxes();
-    expect(await setErrandQueue({ schemaVersion: 1, expectedVersion: null, members: [{ inbox: "personal", id: one }] }, h.context)).toMatchObject({ state: "set" });
+    expect(await setQueue(h.context, [{ inbox: "personal", id: one }])).toMatchObject({ state: "set" });
     expect(await editListed(h.context, "personal", one, { kind: "Fix" })).toMatchObject({ entries: [{ outcome: "edited" }] });
     expect(await listErrandQueue(h.context)).toMatchObject({ members: [{ id: one }] });
   });

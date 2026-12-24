@@ -7,13 +7,13 @@ import { rowsInList } from "../../src/lib/inbox/listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "../../src/lib/inbox/lists.js";
 import { findNamedEntry } from "../../src/lib/inbox/named-entry.js";
 import { readQueueState, type QueueState } from "../../src/lib/inbox/queue-storage.js";
-import { setErrandQueue } from "../../src/lib/inbox/queue.js";
 import { routeEntry } from "../../src/lib/inbox/route.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "../../src/lib/inbox/types.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../../src/lib/store/identity.js";
 import type { Mutation } from "../../src/lib/store/write.js";
 import { entry } from "../helpers/inbox-harness.js";
+import { personal as fromPersonal, setQueue } from "../helpers/inbox-queue.js";
 import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
 
@@ -221,8 +221,7 @@ describe("what does not go again", () => {
   it("leaves an entry that another session queues after the check, in a queue that did not exist until then", async () => {
     await expectObservationsToRefuse(async observations => {
       const { h } = await twoInboxes(entry(one, "One"));
-      const { store, context, writes } = raced(h, { observations, rival: async () => expect(await setErrandQueue({ schemaVersion: 1, expectedVersion: null,
-        members: [{ inbox: "personal", id: one }] }, { ...h.context, store: h.other })).toMatchObject({ state: "set" }) });
+      const { store, context, writes } = raced(h, { observations, rival: async () => expect(await setQueue({ ...h.context, store: h.other }, fromPersonal(one))).toMatchObject({ state: "set" }) });
       const settled = outcome(await run(move(await named(h.context, "personal", one), "project", context), store));
       return { writes, assertRefused: async () => {
         expect(settled).toMatchObject({ written: null, left: [{ refusal: { code: "entry-queued" } }] });

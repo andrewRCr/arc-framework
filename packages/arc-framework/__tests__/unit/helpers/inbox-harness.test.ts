@@ -1,15 +1,15 @@
 /** the in-memory inbox harness merges the queue as the shipped store does */
 import { expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
+import { personal, setQueue } from "../../helpers/inbox-queue.js";
 import { success, testProvenance } from "../../helpers/store/suite-tools.js";
-import { listErrandQueue, setErrandQueue } from "../../../src/lib/inbox/queue.js";
+import { listErrandQueue } from "../../../src/lib/inbox/queue.js";
 import { ConflictRecordSchema } from "../../../src/lib/store/conflict.js";
 
 it("keeps two sessions' different ranks for one queue member as a conflict about that member", async () => {
   const h = createInboxHarness();
   await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two")].join("\n\n"));
-  expect(await setErrandQueue({ schemaVersion: 1, expectedVersion: null,
-    members: ["11111111", "22222222"].map(id => ({ inbox: "personal", id })) }, h.context)).toMatchObject({ state: "set" });
+  expect(await setQueue(h.context, personal("11111111", "22222222"))).toMatchObject({ state: "set" });
   const listed = await listErrandQueue(h.context);
   if (listed.state === "refused") throw new Error(listed.reason);
   const reference = h.fixture.reference("personal/errand-queue");

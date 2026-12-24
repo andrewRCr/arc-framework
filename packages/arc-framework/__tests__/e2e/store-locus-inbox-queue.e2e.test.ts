@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { withoutEntry } from "../../src/lib/inbox/entry-text.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
 import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
@@ -28,8 +29,15 @@ function entry(member: Member, title: string): string {
 async function setQueue(root: string, members: Member[], exitCode = 0, expectedVersion?: string | null) {
   const listed = expectedVersion === undefined ? await listQueue(root) : null;
   if (listed?.state === "refused") throw new Error(listed.reason);
-  const result = await invoke(root, ["errand", "queue", "set", "-"], exitCode,
-    { stdin: JSON.stringify({ schemaVersion: 1, members, expectedVersion: listed === null ? expectedVersion : listed.version }) });
+  const seen = new Map<string, string>();
+  for (const list of ["personal", "project"] as const) {
+    const inbox = InboxResultSchema.parse(JSON.parse((await invoke(root, ["inbox", list, "--json"])).stdout));
+    if (inbox.state === "refused") throw new Error(inbox.reason);
+    for (const { id, version } of inbox.entries) seen.set(`${list}:${id}`, version);
+  }
+  const result = await invoke(root, ["errand", "queue", "set", "-"], exitCode, { stdin: JSON.stringify({ schemaVersion: 1,
+    members: members.map(member => ({ ...member, expectedVersion: seen.get(`${member.inbox}:${member.id}`) })),
+    expectedVersion: listed === null ? expectedVersion : listed.version }) });
   return ErrandQueueResultSchema.parse(JSON.parse(result.stdout));
 }
 
@@ -42,7 +50,7 @@ async function seedCaptures(root: string) {
   const personal = await readStoreRecord(root, identity, personalInbox);
   await seedStore(root, identity, [{ reference: personal.reference, expected: personal.version,
     content: `# User Inbox\n\n## Errand\n\n${entry(collision, "Same ID in personal")}\n${entry(conflicted, "Disputed plan")}\n${entry(later, "Next survey")}` },
-  { reference: projectInbox, content: `## Inbox\n\n${entry(chosen, "Selected survey")}` }]);
+  { reference: projectInbox, content: `## Inbox\n\n${entry(chosen, "Selected survey")}\n${entry(missing, "Withdrawn survey")}` }]);
 }
 
 it("refuses duplicate IDs unchanged, accepts repaired stdin, and starts only the selected eligible queue member", async () => {
@@ -64,11 +72,13 @@ it("refuses duplicate IDs unchanged, accepts repaired stdin, and starts only the
 
   const repaired = await setQueue(root, [missing, conflicted, chosen, later]);
   expect(repaired).toMatchObject({ state: "set", members: [
-    { ...missing, title: missing.id }, { ...conflicted, title: "Disputed plan" },
+    { ...missing, title: "Withdrawn survey" }, { ...conflicted, title: "Disputed plan" },
     { ...chosen, title: "Selected survey" }, { ...later, title: "Next survey" },
   ] });
   if (repaired.state === "refused") throw new Error(repaired.reason);
   const { members } = repaired;
+  const shared = await readStoreRecord(root, identity, projectInbox);
+  await seedStore(root, identity, [{ reference: shared.reference, expected: shared.version, content: withoutEntry(shared.content, "project-inbox/inbox", missing.id) }]);
   expect(await listQueue(root)).toMatchObject({ state: "listed", members });
   const ranks = members.map(({ rank }) => rank);
   expect(new Set(ranks).size).toBe(members.length);

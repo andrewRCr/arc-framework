@@ -12,7 +12,7 @@ import { settleStorePartialCapture } from "../../../src/handlers/errand-entry-st
 import { settlePartialErrandAtRuntime } from "../../../src/lib/errand/partial-settle-runtime.js";
 import { passingProjectionRemovalSlots } from "../../../src/lib/git/worktree-removal.js";
 import { listInbox } from "../../../src/lib/inbox/listing.js";
-import { setErrandQueue } from "../../../src/lib/inbox/queue.js";
+import { personal, setQueue } from "../../helpers/inbox-queue.js";
 import type { DerivedLocusFrame } from "../../../src/lib/locus/derived-reader.js";
 import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
@@ -140,7 +140,7 @@ it("closes with the next remaining capture when the queue becomes malformed as i
   const before = await listInbox({ list: "personal" }, h.context);
   if (before.state === "refused" || !before.entries[0]) throw new Error("Missing origin capture");
   const partial = await versionBoundPartial(before.entries[0].version);
-  expect((await setErrandQueue({ schemaVersion: 1, members: ids.map(id => ({ inbox: "personal", id })), expectedVersion: null }, h.context)).state).toBe("set");
+  expect((await setQueue(h.context, personal(...ids))).state).toBe("set");
 
   const queue = success(await h.context.store.read({ reference: h.fixture.reference("personal/errand-queue") }));
   const malformed = queue.content.replace(/- _Rank:_ `[^`]+`/u, "- _Rank:_ `bad rank`");

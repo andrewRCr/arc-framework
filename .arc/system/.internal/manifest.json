@@ -106,7 +106,7 @@
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
-      "pristine_hash": "94f70a719e264bcecfa334aed508c1439865894623cf54b2f47ca34c49b38a84"
+      "pristine_hash": "bd388f7ef6192cc01b109908f5110c7f309deab85ff96d25a17c459d838d407c"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -602,7 +602,7 @@
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
-      "pristine_hash": "5d5d21ab4089df2d080a0582a255199e62384bb29cb68c8c4297e45be01b0137"
+      "pristine_hash": "8a67a264764281afc4552bc96867ae26e14cf1b90bcf5a6f8729bf1e41d42b3e"
     },
     "system/workflows/arc/supplemental/integrate-external-content.md": {
       "classification": "Framework",

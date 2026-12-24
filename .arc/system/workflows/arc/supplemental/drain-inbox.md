@@ -47,7 +47,7 @@ such as another listing, at once. A remedy that would write before § 3, such as
 run it only once the Owner confirms it. Just before running a confirmed repair, read again: if the listing now succeeds,
 or refuses with a `foundVersion` other than the one the confirmed repair was read at, another session changed the
 queue, so bring it back to the Owner instead of writing. Otherwise pass that unchanged `foundVersion` as the repair's
-`expectedVersion`.
+`expectedVersion`, and give every member its entry's listed `version` as its own `expectedVersion`.
 
 A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
 already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
@@ -206,12 +206,17 @@ Write the changed queue with `arc errand queue set <file | ->`, keeping its memb
 approved Errand's entry once. Build the members from a queue read taken just before the set and pass that listing's
 `version` as `expectedVersion`, which every set carries (`null` when the listing found no queue). A `queue-changed`
 refusal means another session changed the queue after that read: read it again, rebuild the members from the new
-listing, keeping that session's changes, and set again:
+listing, keeping that session's changes, and set again. Each entry that joins carries the `version` its inbox listed as
+its own `expectedVersion`; a member already in the queue needs none:
 
 ```json
 {"schemaVersion":1,"expectedVersion":"<listed-version>",
- "members":[{"inbox":"personal","id":"<queued-id>"},{"inbox":"personal","id":"<new-id>"}]}
+ "members":[{"inbox":"personal","id":"<queued-id>"},
+  {"inbox":"personal","id":"<new-id>","expectedVersion":"<new-entry-version>"}]}
 ```
+
+An `entries-refused` refusal changes nothing and names in `left` each entry that could not join, with its remedy. Bring
+one whose text changed back to the Owner before queuing it at the version found.
 
 For a refused read, follow § 1. For a refused write, surface the condition and apply the reported remedy.
 Continue to dispatch when `set` or the remedy completes the queue update. When the remedy only clears the refusal,

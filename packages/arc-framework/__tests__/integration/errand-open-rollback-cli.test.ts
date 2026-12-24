@@ -13,9 +13,9 @@ it("returns the capture and retires the failed claim after actual Git provisioni
   const listed = await repairCli(f, ["errand", "queue", "--json"]);
   expect(listed).toMatchObject({ exitCode: 0, result: { state: "listed" } });
   const { version } = listed.result as { version: string | null };
-  expect(await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678" }], expectedVersion: version }) }))
-    .toMatchObject({ exitCode: 0, result: { state: "set", members: [{ inbox: "project", id: "12345678" }] } });
   const original = await cliRows(f, "project");
+  expect(await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678", expectedVersion: original[0]?.version }], expectedVersion: version }) }))
+    .toMatchObject({ exitCode: 0, result: { state: "set", members: [{ inbox: "project", id: "12345678" }] } });
   const store = f.h.context.store, batch = store.batch.bind(store);
   const lockHolder = "Existing Git ref-lock holder\n";
   // The claim batch supplies the newly minted branch before Git tries to create it.

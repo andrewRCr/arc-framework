@@ -1,0 +1,114 @@
+/** replace a person's queue whole: only as it was listed, and only with entries that are still as they were seen */
+import type { Remedy } from "../store/refusal.js";
+import { judgeCameBack } from "./came-back.js";
+import { listRecords, runDecision, type InboxDecision, type LeftEntry } from "./decision.js";
+import { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
+import type { PartialErrandRead } from "./in-flight-entry.js";
+import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
+import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
+import { findNamedEntry } from "./named-entry.js";
+import type { QueueReference } from "./queue-ranks.js";
+import { readQueueRecord, renderQueueSet, type QueueState, type StoredQueueMember } from "./queue-storage.js";
+import { failure } from "./refusals.js";
+import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
+
+/** a member as a set names it, with the version its entry was seen at, which only one that joins needs */
+export interface JoiningReference extends QueueReference { expectedVersion?: string | undefined }
+/** the whole queue in its new order, and the version it was listed at, null when there was none */
+export interface QueueReplacement { members: readonly JoiningReference[]; expectedVersion: string | null }
+
+/** every record a set is decided from; only the inboxes that members join from are read */
+interface QueueSetRecords { queue: QueueState; inboxes: ReadonlyMap<string, ResolvedEntryList>; partial: PartialErrandRead }
+/** a member that may be written, with its entry's title when it joins */
+interface JudgedMember { reference: QueueReference; title: string | null }
+interface PlannedQueue { members: StoredQueueMember[]; warnings: InboxWarning[] }
+type QueueDecision = InboxDecision<JoiningReference, QueueSetRecords, JudgedMember, PlannedQueue>;
+
+/** how to rebuild a set from the queue and the inboxes as they are now */
+export const REBUILD_QUEUE: Remedy = { argv: ["arc", "errand", "queue", "--json"],
+  text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion` (`null` when it listed no queue). "
+    + "Give each member that joins its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`." };
+
+/** replace the queue, going again only while no more than an inbox around an entry that joins has changed
+ * @param request - the new order, and the version it was built from
+ * @param context - the person's store, identity, clock and worktree
+ * @returns the queue as it was written, null when an entry that was to join was left; or why nothing was judged
+ */
+export async function replaceQueue(request: QueueReplacement, context: InboxContext): Promise<InboxOutcome<{
+  left: readonly LeftEntry<JoiningReference>[]; set: PlannedQueue & { version: string } | null }>> {
+  const decision: QueueDecision = {
+    entries: request.members, whenLeft: "write-nothing",
+    read: () => readSetRecords(request, context),
+    judge: (member, records) => judgeMember(member, records, context),
+    plan: (members, records) => ({ status: "ok", result: planSet(members, records) }),
+  };
+  const settled = await runDecision(decision, { store: context.store, provenance: () => ({ verb: "errand-queue-set", lifecycleAction: "set" }) });
+  if (settled.status === "refused") return changedQueueAtWrite(settled.refusal) ?? settled;
+  const { left, written } = settled.result;
+  if (written === null) return { status: "ok", result: { left, set: null } };
+  const version = written.batch?.writes[0]?.version;
+  if (version === undefined) throw new Error("a queue set writes its queue");
+  return { status: "ok", result: { left, set: { ...written.result, version } } };
+}
+
+async function readSetRecords({ members, expectedVersion }: QueueReplacement, context: InboxContext): ReturnType<QueueDecision["read"]> {
+  const read = await readQueueRecord(context);
+  if (read.status === "refused") return read;
+  const current = read.result.saved?.version ?? null;
+  if (current !== expectedVersion) return queueChanged(`The queue changed after the listing at version ${expectedVersion ?? "none"} was read; it is now at version ${current ?? "none"}.`);
+  // none of a damaged queue's members can be read as already there, so in its repair every one joins
+  const queue: QueueState = { ...read.result, members: read.result.members.status === "ok" ? read.result.members.result : [] };
+  const joining = members.filter(member => !isMember(queue, member)), inboxes = new Map<string, ResolvedEntryList>();
+  for (const inbox of new Set(joining.map(member => member.inbox))) {
+    const list = await resolveEntryList(inbox, context);
+    if (list.status === "refused") return list;
+    inboxes.set(inbox, list.result);
+  }
+  const partial: PartialErrandRead = joining.length === 0 ? { kind: "none" } : await readInFlight(context);
+  return { status: "ok", result: { records: { queue, inboxes, partial }, observed: [queue, ...[...inboxes.values()].flatMap(listRecords)] } };
+}
+
+function isMember({ members }: QueueState, { inbox, id }: QueueReference): boolean {
+  return members.some(member => member.id === id && member.inbox === inbox);
+}
+
+/** a member already there stays as it is, whatever has become of its entry; one that joins needs its entry as it was seen */
+async function judgeMember({ inbox, id, expectedVersion }: JoiningReference, { queue, inboxes, partial }: QueueSetRecords,
+  context: InboxContext): Promise<EntryVerdict<JudgedMember>> {
+  const reference = { inbox, id }, list = inboxes.get(inbox);
+  if (isMember(queue, reference) || list === undefined) return { status: "ok", result: { reference, title: null } };
+  if (expectedVersion === undefined) return failure("invalid-input", `Entry ${inbox}:${id} joins the queue without the version it was seen at.`,
+    `List it with \`arc inbox ${inbox} --json\`, and give its \`version\` as the member's \`expectedVersion\`.`);
+  const entry = { list: inbox, id, expectedVersion }, found = await findNamedEntry(entry, list, context);
+  if (found.status === "refused") return forQueue(found);
+  const inFlight = leaveInFlight(entry, { row: found.result, inbox }, partial);
+  if (inFlight !== null) return inFlight;
+  const settled = await judgeCameBack(entry, found.result, list, context);
+  return settled.status === "refused" ? settled : { status: "ok", result: { reference, title: settled.result.title } };
+}
+
+/** an entry that went to a work item cannot be queued from there, so its remedy is not to name it at its new home */
+function forQueue(verdict: LeftVerdict): LeftVerdict {
+  const { code, home } = verdict.refusal;
+  if (code !== "entry-gone" || home === undefined || home.list === "personal" || home.list === "project") return verdict;
+  return { status: "refused", refusal: { ...verdict.refusal,
+    remedy: { text: `Leave it out of the queue, which takes only entries in an inbox. \`arc inbox ${home.list}\` shows the list it went to.` } } };
+}
+
+function planSet(judged: readonly JudgedMember[], { queue, partial }: QueueSetRecords) {
+  const titles = new Map(judged.flatMap(({ reference: { inbox, id }, title }) => title === null ? [] : [[`${inbox}:${id}`, title] as const]));
+  const { content, members } = renderQueueSet(queue, judged.map(({ reference }) => reference), titles), unread = unreadInFlight(partial);
+  return { result: { members, warnings: unread === null ? [] : [unread] }, writes: [{ action: "put" as const, reference: queue.reference, content,
+    expected: queue.saved?.version ?? null, ...(queue.saved?.conflicts.length ? { resolves: queue.saved.conflicts } : {}) }] };
+}
+
+function queueChanged(condition: string): { status: "refused"; refusal: InboxRefusal } {
+  return { status: "refused", refusal: { code: "queue-changed", condition, remedy: REBUILD_QUEUE } };
+}
+
+/** the last attempt has no reading after it, so its write alone shows that the queue was what changed */
+function changedQueueAtWrite({ code, provenance }: InboxRefusal): ReturnType<typeof queueChanged> | null {
+  if (code !== "version-conflict" || provenance === undefined || !("code" in provenance) || provenance.code !== "version-conflict") return null;
+  return provenance.records.some(({ kind }) => kind === "personal/errand-queue")
+    ? queueChanged("Another session wrote the queue after this set read it, so the set did not take effect.") : null;
+}

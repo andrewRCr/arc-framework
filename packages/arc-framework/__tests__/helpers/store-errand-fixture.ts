@@ -105,6 +105,7 @@ export async function setProjectQueue(repo: ErrandRepository, ...ids: string[]):
   if (listed.state === "listed" && listed.version !== undefined) expectedVersion = listed.version;
   else if (listed.code === "record-malformed" && listed.foundVersion !== undefined) expectedVersion = listed.foundVersion;
   else throw new Error(`The queue listing refused: ${listed.reason ?? JSON.stringify(listed)}`);
-  await writeFile(path, JSON.stringify({ schemaVersion: 1, members: ids.map(id => ({ inbox: "project", id })), expectedVersion }));
+  const members = await Promise.all(ids.map(async id => ({ inbox: "project", id, expectedVersion: (await listCapture(repo, "project", id)).version })));
+  await writeFile(path, JSON.stringify({ schemaVersion: 1, members, expectedVersion }));
   expect(resultJson(await runArc(["errand", "queue", "set", path], repo.root))).toMatchObject({ state: "set" });
 }

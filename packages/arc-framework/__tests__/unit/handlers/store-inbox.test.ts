@@ -1,5 +1,8 @@
 /** Production adapters run the off-branch listing, mover, and queue services with explicit input sources. */
-import { describe, expect, it, vi } from "vitest";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createInboxHarness } from "../../helpers/inbox-harness.js";
 import { handleInbox } from "../../../src/handlers/inbox.js";
 import { handleRoute } from "../../../src/handlers/route.js";
@@ -88,13 +91,18 @@ it.each([
 describe("store entry command adapters", () => {
   it("inserts from explicit stdin, lists its ID/version, and sets/shows the qualified queue", async () => {
     const h = createInboxHarness(); const out = sink();
-    const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo", now: h.context.now, output: out.output, readStdin: async () => "### **Captured**\n\nWork" };
+    // a set reads the checkout's marker, and a Git directory lets it find the checkout without starting Git
+    const cwd = await mkdtemp(join(tmpdir(), "arc-queue-adapter-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    await mkdir(join(cwd, ".git"));
+    const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd, now: h.context.now, output: out.output, readStdin: async () => "### **Captured**\n\nWork" };
     await handleRoute(undefined, { to: "personal", section: "Errand" }, undefined, ports);
     expect(out.value().exit).toBe(0);
     const routed = JSON.parse(out.value().stdout) as { entryId: string };
     const listed = sink(); await handleInbox("personal", { json: true }, undefined, { ...ports, output: listed.output });
-    expect(JSON.parse(listed.value().stdout)).toMatchObject({ state: "listed", entries: [{ id: routed.entryId, version: expect.stringMatching(/^v1:/u) }] });
-    const queue = sink(); await handleErrandQueueSet("-", undefined, { ...ports, output: queue.output, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [{ inbox: "personal", id: routed.entryId }], expectedVersion: null }) });
+    const inbox = JSON.parse(listed.value().stdout) as { entries: { version: string }[] };
+    expect(inbox).toMatchObject({ state: "listed", entries: [{ id: routed.entryId, version: expect.stringMatching(/^v1:/u) }] });
+    const queue = sink(); await handleErrandQueueSet("-", undefined, { ...ports, output: queue.output, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [{ inbox: "personal", id: routed.entryId, expectedVersion: inbox.entries[0]?.version }], expectedVersion: null }) });
     expect(JSON.parse(queue.value().stdout)).toMatchObject({ state: "set", members: [{ id: routed.entryId }] });
     const show = sink(); await handleErrandQueue({ json: true }, undefined, { ...ports, output: show.output });
     expect(JSON.parse(show.value().stdout)).toMatchObject({ state: "listed", members: [{ id: routed.entryId, inbox: "personal" }] });

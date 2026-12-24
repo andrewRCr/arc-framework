@@ -1,11 +1,12 @@
 /** an entry's parts take its place together, with its ID on one of them and its dates on all */
 import { describe, expect, it } from "vitest";
 import { splitEntry, type EntrySplit, type EntrySplitResult } from "../../../../src/lib/inbox/split.js";
-import { listErrandQueue, setErrandQueue } from "../../../../src/lib/inbox/queue.js";
+import { listErrandQueue } from "../../../../src/lib/inbox/queue.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 import type { BatchInput } from "../../../../src/lib/store/write.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { setQueue } from "../../../helpers/inbox-queue.js";
 import { listed, listedEntry, moveRequest, printedRoute, saveLateEdit, saveList } from "../../../helpers/inbox-route.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 
@@ -77,7 +78,7 @@ describe("a split", () => {
 
   it("keeps the comments beside the parts, and leaves a queued entry's ID in the queue", async () => {
     const h = createInboxHarness(); await h.inbox("personal", entry(one, "One"));
-    expect(await setErrandQueue({ schemaVersion: 1, expectedVersion: null, members: [{ inbox: "personal", id: one }] }, h.context)).toMatchObject({ state: "set" });
+    expect(await setQueue(h.context, [{ inbox: "personal", id: one }])).toMatchObject({ state: "set" });
     const parts = PARTS.replace("\n\n### **Second**", "\n\n<!-- between -->\n\n### **Second**");
     partsOf(await splitEntry(await splitOf(h.context, "personal", one, parts), h.context));
     expect((await h.context.store.read({ reference: h.fixture.reference("personal/inbox") }))).toMatchObject({ result: { content: expect.stringContaining("First text.\n\n<!-- between -->\n\n### **Second**") } });

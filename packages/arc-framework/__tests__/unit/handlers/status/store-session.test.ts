@@ -4,7 +4,7 @@ import { createStoreSessionProbes, type StoreSessionContext } from "../../../../
 import { createLifecycleHarness } from "../../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
-import { setErrandQueue } from "../../../../src/lib/inbox/queue.js";
+import { personal, setQueue } from "../../../helpers/inbox-queue.js";
 import { readUserInboxFromStore } from "../../../../src/handlers/status/session-context.js";
 import { activeSessionInit, derivedFrameFromActive } from "../../../helpers/session-init-fixtures.js";
 import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
@@ -28,7 +28,7 @@ it("counts queued personal captures separately and includes the survivor slot", 
   const h = fixture();
   await h.seed(recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "alice" })),
     "## Errand\n\n### **Queued capture**\n- _Id:_ `abcdef12`\n- _Created:_ `2026-10-16`\n\nStored body.\n");
-  const queue = await setErrandQueue({ schemaVersion: 1, members: [{ inbox: "personal", id: "abcdef12" }], expectedVersion: null }, { store: h.store, identity: "alice", now: () => new Date("2026-10-16") });
+  const queue = await setQueue({ store: h.store, identity: "alice", now: () => new Date("2026-10-16") }, personal("abcdef12"));
   expect(queue.state).toBe("set");
   const result = await h.probes.inboxState("alice");
   expect(result).toMatchObject({ executeBoundCount: 1, routableCount: 0, survivors: [] });

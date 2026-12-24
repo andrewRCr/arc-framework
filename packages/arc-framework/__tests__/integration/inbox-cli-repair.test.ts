@@ -287,19 +287,21 @@ it("refuses duplicate queue IDs across inboxes and accepts a repaired single mem
   const f = await repairCliFixture(); const personal = await resolveEntryList("personal", f.h.context);
   if(personal.status !== "ok" || !personal.result.saved) throw new Error("No inbox");
   await editRecord(f, personal.result.saved, `## Work Unit\n\n${entry()}\n`);
-  const invoke = (members: { inbox: string; id: string }[]) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members, expectedVersion: null }) });
+  const invoke = (members: { inbox: string; id: string; expectedVersion?: string }[]) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members, expectedVersion: null }) });
   const before = success(await f.h.context.store.version());
   const member = { inbox: "project", id: "12345678" };
   expect(await invoke([member, { ...member, inbox: "personal" }])).toMatchObject({ exitCode: 1, result: { state: "refused", reason: expect.stringContaining("12345678") } });
   expect(success(await f.h.context.store.version())).toBe(before);
-  expect(await invoke([member])).toMatchObject({ result: { state: "set", members: [member] } });
+  const seen = (await cliRows(f, "project"))[0]?.version ?? "";
+  expect(await invoke([{ ...member, expectedVersion: seen }])).toMatchObject({ result: { state: "set", members: [member] } });
   expect(await repairCli(f, ["errand", "queue", "--json"])).toMatchObject({ result: { state: "listed", members: [member] } });
 }, 30000);
 
 it("repairs an admitted malformed queue rank with the command its listing advertises", async () => {
   const f = await repairCliFixture();
   const member = { inbox: "project", id: "12345678" };
-  const set = (expectedVersion: string | null) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [member], expectedVersion }) });
+  const seen = (await cliRows(f, "project"))[0]?.version;
+  const set = (expectedVersion: string | null) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ ...member, expectedVersion: seen }], expectedVersion }) });
   expect(await set(null)).toMatchObject({ result: { state: "set" } });
   const queue = await readQueueState(f.h.context);
   if (queue.status !== "ok" || !queue.result.saved) throw new Error("No queue");
@@ -384,7 +386,8 @@ it("refuses a full abandon collision, carries the survivor by its named repair, 
 it("abandons a partial Errand without changing its capture or queue", async () => {
   const f = await repairCliFixture("partial");
   await addBareRemote(f.cwd); await f.exec("git", ["push", "-u", "origin", "main"]);
-  await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678" }], expectedVersion: null }) });
+  const seen = (await cliRows(f, "project"))[0]?.version;
+  expect(await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678", expectedVersion: seen }], expectedVersion: null }) })).toMatchObject({ result: { state: "set" } });
   expect(await repairCli(f, ["errand", "open", "partial-abandon", "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
   const before = await cliRows(f, "project"), queue = await repairCli(f, ["errand", "queue", "--json"]);
   const abandoned = await repairCli(f, ["errand", "abandon", "partial-abandon", "--json"]);
