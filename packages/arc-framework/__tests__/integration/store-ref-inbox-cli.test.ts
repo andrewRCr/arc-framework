@@ -299,9 +299,10 @@ it("reads what a review asks about, in one session of the store, through the reg
   const traceFile = join(f.root, "review.json"), { exitCode, stdout } = await invoke(f, ["inbox", "project", "--review", "--json"], { traceFile });
   expect(exitCode).toBe(0);
   expect(assertSchemaAccepts(ProjectReviewResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-review", state: "read", list: "project",
-    entries: [{ id: "12345678", status: "ready", due: true, group: "long-overdue", pastRemovals: [{ from: { list: "project" }, reason: "Too small" }] }] });
+    entries: [{ id: "12345678", status: "ready", due: true, group: "long-overdue", pastRemovals: [{ from: { list: "project" }, reason: "Too small" }] }],
+    setApart: [], reports: { movement: { comparedWith: { version: "first" } }, declinedByOthers: [], waitingOnUnstarted: { count: 0 } } });
   const starts = (await trace(traceFile)).filter(({ event }) => event === "start"), count = (...words: string[]): number => starts.filter(({ argv }) => words.every(word => argv?.includes(word))).length;
-  expect([count("for-each-ref"), count("cat-file", "--batch"), count("rev-list")]).toEqual([1, 1, 1]);
+  expect([count("for-each-ref"), count("cat-file", "--batch"), count("rev-list")]).toEqual([1, 1, 4]);
   expect(await invoke(f, ["inbox", "project", "--review"])).toMatchObject({ exitCode: 0, stdout: expect.stringMatching(/^Project inbox review: 1 due\.\n\nMore than 30 days overdue, .+\n {2}\[ \] 12345678 [^]+Removed before: declined on /u) });
   expect(await invoke(f, ["inbox", "project", "--review", "--triage"])).toMatchObject({ exitCode: 1, stderr: expect.stringContaining("Use arc inbox project --review by itself, and arc inbox personal --triage for the triage.") });
 });

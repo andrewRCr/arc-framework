@@ -180,6 +180,8 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "First those more than 30 days overdue or without a date, then the others you captured, then the rest, each oldest first. "
         + "Past half of the most the list can hold, those not due yet follow, closest to their review first. "
         + "It leaves out the entries set apart, and one in your Errand queue that arc errand next would not pass over. --review goes with --json alone."],
+      ["Its reports:", "How many entries arrived and left in the last 30 days, or since a younger list was first saved. The entries you captured that someone else declined in that time. "
+        + "How many entries wait on design units that nobody has started, with the age of the oldest. The entries set apart, each with why."],
     ],
   },
   "route": {

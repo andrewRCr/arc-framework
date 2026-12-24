@@ -1618,7 +1618,7 @@ program
   .option("--area <name>", "Narrow the project inbox to one area")
   .option("--kind <kind>", "Narrow the project inbox to one kind: Fix, Improve, Find out or Decide")
   .option("--triage", "Read what a triage of the personal inbox plans from: its undecided entries, those set apart with why, and your queue")
-  .option("--review", "Read what a review of the project inbox asks about: each entry due for a person's answer, in the order to take them")
+  .option("--review", "Read what a review of the project inbox asks about: each entry due for a person's answer, in the order to take them, with four reports")
   .option("--json", "Emit the typed inbox listing")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, list: string, { triage, review, ...opts }: { target?: string; area?: string; kind?: string; triage?: boolean; review?: boolean; json?: boolean }) => {
     if (review === true) return (await import("./handlers/inbox-review.js")).handleInboxReview(list, { ...opts, triage }, context);

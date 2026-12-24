@@ -1,4 +1,4 @@
-/** the one read that a review of the project inbox asks from: which entries it returns, in which order, and what it costs */
+/** the one read that a review of the project inbox asks from: which entries it returns, in which order, what it reports, and what it costs */
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { resolveWorktreeMarkerPath } from "../../../../src/lib/git/worktree-marker.js";
@@ -56,17 +56,23 @@ describe("a review returns", () => {
 
   it("nothing while the inbox is empty, and says how full the list is", async () => {
     expect(await review(createInboxHarness().context)).toEqual({ schemaVersion: 1, mode: "inbox-review", state: "read", list: "project", entries: [],
-      removalsSince: "2025-08-05T12:00:00.000Z", size: { bytes: 0, maxBytes: PROJECTED_RECORD_MAX_BYTES } });
+      removalsSince: "2025-08-05T12:00:00.000Z", size: { bytes: 0, maxBytes: PROJECTED_RECORD_MAX_BYTES }, setApart: [],
+      reports: { since: "2026-01-02T12:00:00.000Z", movement: { arrived: 0, left: 0, comparedWith: null }, declinedByOthers: [], waitingOnUnstarted: { count: 0, oldestDate: null, oldestAgeDays: null } } });
   });
 
-  it("no entry the view sets apart: in flight, in conflict, or edited after it moved", async () => {
+  it("no entry the view sets apart, which it lists with why: in flight, in conflict, or edited after it moved", async () => {
     const h = createInboxHarness(); await h.inbox("personal", "");
-    const saved = await h.inbox("project", [A, B, C, D].map(id => aged(id, 100)).join("\n\n"));
+    // the review lists one set apart whether it is due or not
+    const saved = await h.inbox("project", [aged(A, 1), aged(B, 100), aged(C, 100), aged(D, 100)].join("\n\n"));
     const { version } = await listedEntry(h.context, "project", A);
     expect(await routeEntry(await moveRequest(h.context, "project", B, "personal", { section: "Errand" }), h.context)).toMatchObject({ state: "routed" });
     await saveLateEdit(h.context.store, saved, content => content.replace(`Entry ${B}`, "Late edit"));
     await conflictOn(h, C);
-    expect(await idsIn(await inPrimaryCheckout(h.context, partialErrandMarker("tidy", { originEntry: `project:${A}`, originEntryVersion: version })))).toEqual([D]);
+    const context = await inPrimaryCheckout(h.context, partialErrandMarker("tidy", { originEntry: `project:${A}`, originEntryVersion: version }));
+    const { entries, setApart } = await review(context), viewed = await readProjectInbox({ reviewAfterDays: 90 }, context);
+    expect(entries.map(({ id }) => id)).toEqual([D]);
+    expect(setApart.map(({ id, due, setApart: reasons }) => [id, due, reasons.map(({ kind }) => kind)]).sort()).toEqual([[A, false, ["in-flight"]], [B, true, ["survivor"]], [C, true, ["conflict"]]]);
+    expect(viewed.state === "listed" ? viewed.entries.filter(entry => "setApart" in entry) : null).toEqual(setApart);
   });
 
   it("the entries it can read beside a malformed one, which it names", async () => {
@@ -148,6 +154,36 @@ it("shows why an entry that came back was removed before, over two review period
     [A, [["personal", "declined", "Too small on 2026-01-31"], ["project", "declined", "Too small on 2025-08-06"]]], [B, []]]);
 });
 
+describe("the reports", () => {
+  it("say how the list moved, what others declined, and what waits on units that nobody has started", async () => {
+    const h = createInboxHarness(), unit = await h.workUnit("open", "alice", "active", aged(D, 5, by("test-user")));
+    await h.workUnit("planned", "test-user", "backlog", `${aged(E, 12)}\n\n${aged(F, 3)}`, "Planning"); await h.workUnit("building", "test-user", "active", aged(E, 40));
+    const at = (day: string): void => { setStoreClock(h.context.store, new Date(`${day}T12:00:00Z`)); }, alice = { ...h.context, identity: "alice" };
+    at("2026-01-01"); await h.inbox("project", [aged(A, 100, by("test-user")), aged(B, 100, by("test-user")), aged(C, 10)].join("\n\n"));
+    at("2026-01-10"); await removeListed(alice, "project", A, { reason: "Too small" });
+    at("2026-01-11"); await removeListed(alice, unit.reference.owner.name, D, { reason: "Out of scope" });
+    at("2026-01-12"); await removeListed(h.context, "project", B);
+    at("2026-01-13"); await saveList(h.context.store, h.fixture.reference("project-inbox/inbox"), content => `${content}\n${aged(F, 1)}\n`);
+    const { reports, warnings } = await review(h.context);
+    expect(reports).toMatchObject({ since: "2026-01-02T12:00:00.000Z", movement: { arrived: 1, left: 2, comparedWith: { version: "period-start", savedAt: "2026-01-01T12:00:00.000Z" } },
+      declinedByOthers: [{ id: D, reason: "Out of scope" }, { id: A, reason: "Too small" }], waitingOnUnstarted: { count: 2, oldestAgeDays: 12 } });
+    expect(warnings).toBeUndefined();
+  });
+
+  it("stop no review when one cannot be made, which a warning names", async () => {
+    const h = createInboxHarness(); await h.inbox("project", aged(A, 100));
+    h.context.store.pastVersion = async () => ({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "memory", condition: "The history is damaged.", remedy: { text: "Restore it." } } });
+    expect(await review(h.context)).toMatchObject({ entries: [{ id: A }], reports: { movement: null, declinedByOthers: [] }, warnings: [{ code: "report-unread", reason: expect.stringContaining("The history is damaged.") }] });
+  });
+
+  it("count an entry that the list's grammar refuses among those that arrived", async () => {
+    const h = createInboxHarness();
+    setStoreClock(h.context.store, new Date("2026-01-01T12:00:00Z")); await h.inbox("project", aged(A, 100));
+    setStoreClock(h.context.store, new Date("2026-01-20T12:00:00Z")); await saveList(h.context.store, h.fixture.reference("project-inbox/inbox"), content => `${content}\n${aged(B, null, { Created: "soon" })}\n`);
+    expect((await review(h.context)).reports.movement).toMatchObject({ arrived: 1, left: 0 });
+  });
+});
+
 describe("past half of what the list can hold", () => {
   /** save a list of these entries, filled up to exactly this many stored bytes by a character of more than one */
   async function filled(h: Harness, bytes: number, entries: readonly string[]): Promise<void> {
@@ -171,8 +207,9 @@ describe("past half of what the list can hold", () => {
 });
 
 describe("what it reads", () => {
-  it("is each record once, for any number of queued, waiting and conflicted entries, and nothing finished", async () => {
+  it("is each record once, for any number of queued, waiting and conflicted entries and for the reports, and nothing finished", async () => {
     const h = createInboxHarness(), unit = (await h.workUnit()).reference.owner.name; await h.workUnit("done", "test-user", "completed");
+    const planned = (await h.workUnit("planned", "test-user", "backlog", aged("11111111", 20), "Planning")).reference.owner.name;
     const saved = await h.inbox("project", [aged(A, 100), aged(B, 100, { "Waits on": `\`${unit}\`` }), aged(C, 100, { "Waits on": `\`${unit}\` and \`99999999\`` }), aged(D, 100), aged(E, 100), aged(F, 100)].join("\n\n"));
     expect(await routeEntry(await moveRequest(h.context, "project", D, unit), h.context)).toMatchObject({ state: "routed" });
     await saveLateEdit(h.context.store, saved, content => content.replace(`Entry ${D}`, "Late edit"));
@@ -182,7 +219,9 @@ describe("what it reads", () => {
     expect(await idsIn({ ...h.context, store })).toEqual([B, C]);
     const conflicts = reads.filter(read => read.includes("conflict-record"));
     expect(conflicts).toHaveLength(1);
-    expect(reads.filter(read => !conflicts.includes(read)).sort()).toEqual(["list personal/routing-receipt", "list project-inbox/inbox", "list project-inbox/routing-receipt", "openWork ", "pastRemovals ",
+    expect(reads.filter(read => !conflicts.includes(read)).sort()).toEqual(["list personal/routing-receipt", "list project-inbox/inbox", "list project-inbox/routing-receipt", "openWork ",
+      // the entries' own removals and the declines are searches of different lists and periods
+      "pastRemovals ", "pastRemovals ", `pastVersion project-inbox/inbox of ${saved.reference.owner.name}`, `read work-item/inbound of ${planned}`, `read work-item/meta of ${planned}`,
       "read personal/errand-queue of test-user", "read personal/inbox of test-user", `read work-item/meta of ${unit}`].sort());
   });
 

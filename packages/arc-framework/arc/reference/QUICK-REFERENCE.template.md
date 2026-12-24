@@ -309,7 +309,8 @@ arc inbox personal --target <slug> [--json]
 # with why, your queue, and the design units that entries name
 arc inbox personal --triage [--json]
 # Read what a review of the project inbox asks about — the entries due for an answer with their past removals, in the
-# order to take them, and past half of the list's size cap those not due yet
+# order to take them, and past half of the list's size cap those not due yet. It also reports the last 30 days' arrivals
+# and departures, your entries that others declined, what waits on unstarted design units, and what is set apart with why
 arc inbox project --review [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
   [--home-version <version>] [<options>]

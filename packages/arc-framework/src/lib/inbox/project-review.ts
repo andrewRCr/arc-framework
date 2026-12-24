@@ -7,8 +7,9 @@ import { findListingObstacle, namedMalformedEntry } from "./listing.js";
 import { inspectMember } from "./offer.js";
 import { PastRemovalSchema, searchRecentRemovals } from "./past-removals.js";
 import { entryDate } from "./pending.js";
-import { judgeProjectInbox, OpenEntrySchema, ProjectInboxResultSchema, type OpenEntry } from "./project-inbox.js";
+import { ApartEntrySchema, judgeProjectInbox, OpenEntrySchema, ProjectInboxResultSchema, type OpenEntry } from "./project-inbox.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
+import { readReviewReports, ReviewReportsSchema } from "./review-reports.js";
 import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
 
 /** how many days past its date an entry comes before the reader's own, whoever captured it */
@@ -31,6 +32,9 @@ export const ProjectReviewResultSchema = z.discriminatedUnion("state", [
     /** every entry to ask about, in the order to take them. those not due yet are there only while the list is past half its cap. */
     entries: z.array(ReviewEntrySchema),
     removalsSince: z.iso.datetime(),
+    /** the entries the view sets apart, due or not, each with why. no answer about one can be carried out until that is settled. */
+    setApart: z.array(ApartEntrySchema),
+    reports: ReviewReportsSchema,
     /** the list as stored, and the most that one list can hold */
     size: z.strictObject({ bytes, maxBytes: bytes }),
     /** the entries its grammar refuses, which nobody can be asked about until they are repaired */
@@ -43,7 +47,7 @@ export const ProjectReviewResultSchema = z.discriminatedUnion("state", [
 /** the registered review result */
 export type ProjectReviewResult = z.infer<typeof ProjectReviewResultSchema>;
 
-/** read what a review of the project inbox asks about. each record is read once, and no finished work or checkout.
+/** read what a review of the project inbox asks about and reports. each record is read once, and no finished work or checkout.
  * @param input - the project's review period, two of which the search for past removals covers
  * @param context - store, identity, clock and worktree
  */
@@ -56,12 +60,12 @@ export async function readProjectReview({ reviewAfterDays }: { reviewAfterDays: 
   if (found.status === "refused") return refuseReview(found.refusal);
   const { list, entries, malformed } = judged.result, size = { bytes: Buffer.byteLength(list.saved?.content ?? ""), maxBytes: PROJECTED_RECORD_MAX_BYTES };
   const open = entries.flatMap(entry => "status" in entry && (entry.due || size.bytes * 2 > size.maxBytes) ? [entry] : []);
-  const asked = await leaveOutOffered(open, queue, readings, context);
-  const warnings = [...judged.result.warnings, ...found.result.warnings, ...asked.warnings];
+  const [asked, made] = await Promise.all([leaveOutOffered(open, queue, readings, context), readReviewReports({ project: judged.result, work: readings }, context)]);
+  const warnings = [...judged.result.warnings, ...found.result.warnings, ...asked.warnings, ...made.warnings];
   return { schemaVersion: 1, mode: "inbox-review", state: "read", list: "project",
     entries: inReviewOrder(asked.entries, { reviewAfterDays, reader: context.identity })
       .map(entry => ({ ...entry, pastRemovals: found.result.removals.filter(({ id }) => id === entry.id) })),
-    removalsSince: found.result.since.toISOString(), size,
+    removalsSince: found.result.since.toISOString(), setApart: entries.flatMap(entry => "setApart" in entry ? [entry] : []), reports: made.reports, size,
     ...(malformed.length === 0 ? {} : { malformed: malformed.map(namedMalformedEntry) }), ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
