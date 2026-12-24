@@ -370,18 +370,10 @@ refusal fails without the observation wherever the store alone would merge the o
   name.
 
     - `[ ]` **3.6.a Entries, the queue and past removals**
-        - `arc inbox personal --triage` returns the undecided entries, the entries set apart with their reasons, and the
-          queue with its version and conflicts. It gives facts and no recommendation.
-        - Add the setting `inbox.review_after_days`, 90 by default. Follow `inbound.retriage_after_days` through
-          `schema.ts`, `validate.ts`, the packaged `arc-config.yml` and the tests that list every setting.
-        - The search for past removals covers two of those periods, once for the whole batch.
-        - Build `test-first` (one behavior at a time):
-            - an undecided entry comes with its version, its fields, whether it carries `Hold`, and its past removals
-            - an entry that is queued, in flight, edited after it moved, in conflict or malformed is set apart with that
-              reason
-            - an entry in flight whose Errand began before entries had IDs is matched by title
-            - a queue member whose entry is gone is listed with where the entry went
-            - a plain `arc inbox personal` returns and reads what it does today
+        - `readInboxTriage` in `triage.ts` makes the read, and `divideInbox` in `set-apart.ts` says why an entry of any
+          inbox is set apart. An entry carries every reason that applies.
+        - A damaged queue stops no triage: it comes back refused, and no entry is then called queued. A home whose record
+          cannot be read keeps its entry apart as `unknown`, where the plain listing refuses.
 
     - `[ ]` **3.6.b The units that entries name**
         - For each name in a `WU_Target` field, without any `(planned)` or `(provisional)` after it, give every open
