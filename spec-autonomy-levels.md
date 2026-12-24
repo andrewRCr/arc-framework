@@ -373,7 +373,6 @@ Two consequences:
 | ------------- | ------------------------------------------------------------------------------ |
 | `generation`  | a counter that rises at every change; the log says what each change was (D2.5) |
 
-
 - **`acts` is the authority, and `level` is its name.** A later change to what a level means widens no grant already
   given, since each act is listed in the text the person answered.
 - **A grant may name four acts that cannot be undone,** and this design builds the first three: publication; review
