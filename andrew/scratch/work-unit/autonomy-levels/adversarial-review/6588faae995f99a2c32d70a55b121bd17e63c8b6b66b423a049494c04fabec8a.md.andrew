@@ -1,0 +1,104 @@
+You are performing one fresh adversarial-review pass. This is pass one over a finished specification.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none.
+
+You are at the root of a disposable clone, detached at commit b8dca29c5bf14bc673142dc34ffe0ad80741e557 of `main`. All paths are relative to it.
+The planning files listed under Artifacts are copied in and belong to no commit.
+
+Goal:
+Attack the specification. Answer the gate question: is it ready to be approved as the design its task list will be
+built from and validated against?
+
+Rubric (read each method file before forming any finding):
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`
+- `.arc/system/methods/spec-review.md`, at the `detailed` form, whole: its common reader checks, coherence, grounding
+  through `.arc/system/methods/source-grounding.md` at `artifact` scope, ADR dispositions, and the `Novel` overlay.
+- Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model, mapped by each method's
+  own interpretation.
+
+Artifacts (read them directly before forming any finding):
+- The specification under audit: `.arc/active/current/spec-autonomy-levels.md`
+- Its upstream draft: `.arc/active/current/draft-autonomy-levels.md`. The spec delivers the draft's part 1 and states
+  the model for every level; the other parts belong to other design units.
+- Contracts the spec expects from work that has not shipped. They describe planned behavior and are not evidence of what
+  the code at this commit does:
+  - `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- Governing project text: `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`,
+  `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `.arc/system/workflows/arc/supplemental/run-errand.md`, and ADR-001, ADR-016, ADR-018, ADR-030, ADR-047 and ADR-049
+  under `.arc/reference/adr/`.
+- Source: `packages/arc-framework/src/`, with `lib/store/`, `lib/errand/`, `lib/inbox/`, `lib/config/`,
+  `lib/release/`, `lib/recover/`, `commands/agenda/`, `scripts/review-gate/` and `scripts/integration/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior findings.
+
+Prior findings and fixes:
+Recorded history, supplied as context and never as the search frontier. The draft had two review loops. These of its
+passages were changed after its last independent read, and no independent reader has read them since:
+- what suspends a grant, and the resume rule (§ The grant, invalidation)
+- the four limits and what would show each (§ The grant, what a grant guarantees)
+- the cost rule and its three instances (§ The grant, cost)
+- the commit-setting rule, its absent-only clause and the interim (§ Interlock composition, § The commit boundary,
+  § Errands)
+- the confirmation text's statement on commits (§ The grant)
+- the placement of each level against ADR-001's co-development principle (§ Interlock composition)
+- the log's entries for a span closed on a word given ahead, and for one closed because nothing changed (§ What a stop
+  hands the Owner)
+- the merge ask under an accepted stop (§ Errands, § What a stop hands the Owner)
+- the break-out exemption for an act a grant names (§ Kinds of stop)
+The specification itself has had no independent read.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Change no file under review and no source. Run focused, non-mutating
+probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
