@@ -417,10 +417,9 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
 
 #### D2.3 — What suspends a grant, and what ends it
 
-**A changed coordinate suspends it.** The coordinates are the terms D2.2 marks as
-suspending, and the project ceiling, which is read live. Each boundary and each acting command compares them with what
-it finds. A change the grant makes itself, such as the change request it opened, is recorded as its coordinate and is no
-change.
+**A changed coordinate suspends it.** The coordinates are the terms D2.2 marks as suspending, and the project ceiling,
+which is read live. Each boundary and each acting command compares them with what it finds. A change the grant makes
+itself, such as the change request it opened, is recorded as its coordinate and is no change.
 
 **A grant that stands but cannot be used holds everything.** That is one that is suspended, in conflict, or unreadable
 to this build. It releases nothing, and no act goes around it: each boundary and each acting command stops with the
@@ -572,10 +571,11 @@ commit that is the answer to its own ask. For publication it is the change gate'
 merge ask's, or a merge given ahead at the change gate that still stands. Without one the boundary stops with today's
 ask for that act, and shows what was done since the person last looked.
 
-- **An Errand that never had a grant** meets today's stops and no others. Nothing of it is committed before its change
-  gate, so at `publish` the boundary adds no stop. Its read finds nothing beside the Errand's record and writes nothing.
-- **An Errand whose grant ended partway** has only the answers in its log. Commits that the grant released were never
-  shown to the person, so its next boundary stops and shows them, `publish` included.
+- **An Errand that never had a grant** meets today's stops and no others. Its change gate or a look's ask has come
+  before publication, so at `publish` the boundary adds no stop. Its read finds nothing beside the Errand's record and
+  writes nothing.
+- **An Errand whose grant ended partway** has the answers in its log, which goes on recording them. What the run did
+  since the person last answered was never shown to them, so its next boundary stops and shows it, `publish` included.
 
 The workflow has one path for every case, reads the state, and holds no condition of its own.
 
@@ -883,7 +883,7 @@ person answers (D2.5).
 
 #### D3.10 — The merge ask
 
-A granted Errand's merge ask is composed by the `merge` boundary, in this order:
+The `merge` boundary composes the merge ask of a granted Errand, and of one whose grant has ended, in this order:
 
 1. **Whether review settled on this head,** where it did not (below).
 2. **What rides.** Each provisional decision, with what was undecided, chosen and set aside, and its commit.
@@ -996,7 +996,9 @@ rewrite, and an inbox capture for that rewrite records the change.
   the close's next entry. It dispatches on typed results and holds no condition about levels. It lands no larger than
   the size `lint:arc:read-budget` records for it.
 - **`drain-inbox`:** when it sets the queue, it offers the approval of the queued entries as a decision of its own.
-- **`session-recover`:** a recovery stop holds under every grant (D2.9).
+- **`session-recover`:** a recovery stop holds under every grant, and a granted Errand's plan and open span are read
+  before it resumes (D2.9).
+- **`init-design-unit`:** the ask before a promotion carries what an Errand's log still owes (D3.12).
 - **`strategy-session-operations`,** **`strategy-workflow-authoring`** and **`strategy-work-organization`:** the levels
   and the grant, beside the interlocks they release and the Errand class they apply to. The first two call the task
   interlock an invariant or always-stop today.
@@ -1139,8 +1141,8 @@ the text, the records and the sweep. Nothing offers a grant to a person until th
 ### Authority and trust
 
 - The person is the only source of a raise, and D2.8 states how much of that ARC can witness.
-- The CLI is the only reader that turns a grant into permission. A command that publishes, spends review or merges reads
-  the grant itself, since a session's report of a boundary's answer is not evidence.
+- The CLI is the only reader that turns a grant into permission. Each acting command reads the grant itself, since a
+  session's report of a boundary's answer is not evidence.
 - Every unreadable, missing or conflicting state releases nothing. That covers the grant, the log, the ceiling and a
   present setting.
 - The text a session relays is composed from stored titles, concerns and plans. An entry's title or text is quoted as
@@ -1165,8 +1167,8 @@ Every refusal names what was found, whether the run can go on, and the command t
 | a grant this build cannot read                                                             | updating the CLI                                                                 |
 | an answer a stop did not offer                                                             | the answers it offers                                                            |
 
-A run never becomes a dead end: ending the grant always works, and an Errand with none is at today's stops, each of
-which still works.
+A run never becomes a dead end: any grant this build can read can be ended, and an Errand with none is at today's stops,
+each of which still works.
 
 ### Performance
 
