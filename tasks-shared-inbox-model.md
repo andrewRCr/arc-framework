@@ -279,21 +279,10 @@ refusal fails without the observation wherever the store alone would merge the o
           needs no version.
 
     - `[ ]` **3.1.b Show conflicts and settle them by name**
-        - The listing gains `conflicts`. Each gives its conflict record's key as `id`, the entry it is about, and both
-          versions with their inbox, title and rank. One that is not about a single member names no entry and gives both
-          texts.
-        - The request gains `settles`. A set refuses with `queue-conflicted` while an open conflict is not named, and
-          with `queue-changed` when it names one that is no longer open.
-        - Build `test-first` (one behavior at a time):
-            - a conflict is recorded after the listing: the set refuses
-            - a conflict is open and not named: the set refuses and lists it
-            - a set that names every open conflict lands and settles them
-            - a conflict about the whole queue, left by a sync with a damaged one, is listed with both texts, and a set
-              that names it settles it
-            - a conflict record that cannot be read is listed with its reason and remedy, and blocks a set until
-              repaired
-            - a conflict record too damaged to say what it is about: the listing and the set give the store's refusal,
-              and work again once it is repaired
+        - `readQueueConflicts` in `queue-conflicts.ts` lists them, and a start can filter that list by entry. One that
+          cannot be read stops a set even when it is named.
+        - A conflict about a queue that has no record shows only once a set creates the queue. No command removes that
+          record.
 
     - `[ ]` **3.1.c Repair a damaged queue**
         - The refusal and the repair stay as they are, and the refusal also lists any conflicts. In a repair every
