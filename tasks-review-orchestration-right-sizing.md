@@ -1082,7 +1082,7 @@ under 39,000 bytes.
   dispatch table, while `prepare-design-unit` keeps only the private-delivery-plan route until the rebuild.
 
 - _Note:_ Phase 7's findings were re-checked and disposed: `notes-review-orchestration-right-sizing.md` § Phase 7's
-  entry re-check. Two of its rows are re-checked at the head after Task 6.6.R, before this task starts.
+  entry re-check. Each builder gets the current list of what every command returns.
 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
@@ -1104,6 +1104,8 @@ under 39,000 bytes.
           save before the close. Only the report's own approval and the second walk go.
         - Sizing, then the marks, then the launch: the unmet-criterion stop comes before admission, and a head moved
           after the marks takes the launch's re-marking remedy.
+        - The publication act is run as offered. At `commit-required` the design copy is staged and publication is not yet
+          claimed: under its own release the session runs the printed commit for that path alone, then the printed retry.
         - Release notes and completion content are composed before publication. Where the criteria walk recorded a
           deviation, a supersession or a deferral, the alignment check runs first and completion notes are required
           (D2.11), tested apart from a fix after publication (Task 7.1.b) and a Shipped unit's erratum.
@@ -1120,6 +1122,13 @@ under 39,000 bytes.
         - The push and the pull request, the checks on the published head, the merge and then the archive (A7), and a
           hand-resolved base merge read before its push where a read is owed and can run, otherwise by the hosted route
           or a stop (D1.14).
+        - A code read owed on the pull request: the opening's status names the hosted request, and a checkpoint reached
+          first stops at `review-closure-open` with `code-read-owed` and the same request. Either is sent whole, with its
+          input. A fix whose read needs the pull request takes the printed launch at the fix head, its pre-publication
+          re-entry and the interlocked push first. After the verdict and any response, status is read again. A held pass
+          the checkpoint names only in its text is read through current status.
+        - After review the tracked design copy alone is removed, committed and pushed under the interlocks; the removal
+          owes no read.
         - The landing's measures come from the transcript and command results: save each result as it comes, count each
           measure's identity once, keep an unavailable reason, and join check time to the trees the host's runs name.
         - A resumed push starts from the publication command, which runs closure and the comparison again, never
@@ -1177,6 +1186,10 @@ under 39,000 bytes.
     - A clean full Errand publishes on its change gate's approval with no ask of its own; a look with findings carries
       publication in its one ask. Its gates run through `arc check` with no forced run, as in Task 7.1.a.
 
+    - The hosted request comes whole from `arc review resolve` or the performed fix, with its vehicle and launch, and the
+      session pushes the named head under the push interlock before sending it. Another pass chosen at the merge ask is
+      recorded with status's `--additional-pass` and held at the act that owes it, or named in a stop.
+
     - Its first request is still composed whole before the publication push, until `review-request-contracts` lands. An
       author fix is committed on its approval before its read, and pushed at publication.
 
@@ -1203,6 +1216,8 @@ under 39,000 bytes.
         - `code-review-author`, `review-chunking` § Completeness and the seam, and `pull-request-format`: local gates,
           not CI, precede publication.
         - `code-review-standard`: the fix read for these vehicles in place of the predecessor range.
+        - A printed command runs with its entire input and the judgments it asks for; a hosted request or await action is
+          sent whole, never cut to a bare request or the owing launch's ID. A receipt alone discharges nothing.
         - The in-scope path applies to the author check in `code-review-author`, `code-review` and `review-triage` on a
           singleton; an Errand's keeps its approval.
         - The chunk gate and `review-chunking` read the same two trees and every conflicted path in selection, briefs,
@@ -1271,6 +1286,10 @@ under 39,000 bytes.
           repository's setting changes from `specs` to `none`. The runtime default comes from Task 6.2.a's schema
           change, checked three ways: an absent key resolves to `none`, an explicit `specs` stays, and this repository
           sets `none`.
+        - The strategy and the configuration text say who writes the design copy: with `none` the design stays in the store,
+          and with `specs` publication writes and stages one review copy from the launch's bound design, committing it
+          before the push or stopping for that commit. The attestation, re-export and no-layered-copy instructions go for
+          this route. Both shipped and local settings change from `specs`.
         - The configuration comment and both setup prompts state a hosted-only lane's later-read rule in place of
           "stops after a pass approves material fixes".
         - The coverage statement's regression case is a carried moved head, and the stop discipline's a late
