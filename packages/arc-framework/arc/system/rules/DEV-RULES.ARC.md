@@ -158,7 +158,8 @@ Class tags name the fire-site type; routing follows § Workflow class-tag routin
 
 - **Commit and push triggering** · `[configurable]`: follow `arc.commitInterlock` and `arc.pushInterlock`,
   both defaulting to `manual` — explicit approval before each commit, explicit invocation for each push.
-  Per-mode behavior lives in [process-task-loop][process-task-loop] and [session-handoff][session-handoff].
+  Per-mode behavior lives in [process-task-loop][process-task-loop] and [session-handoff][session-handoff];
+  `on-workflow` [includes `on-task-approval`][commit-release].
 
 - **Implied-approval scope** · Approval released at a structured approval gate — surfaced changes +
   `<Prefix> <Target>?` prompt (see [process-task-loop][process-task-loop] § Completion protocol) — covers
@@ -575,6 +576,7 @@ Load these documents when you reach the relevant work — not during session ini
 [config-arch]: ../../reference/strategies/arc/strategy-configurability-architecture.md
 [concurrent-work]: ../../reference/strategies/arc/strategy-concurrent-work.md
 [session-ops]: ../../reference/strategies/arc/strategy-session-operations.md
+[commit-release]: ../../reference/strategies/arc/strategy-session-operations.md#commit-interlock-release
 [process-task-loop]: ../../system/workflows/arc/process-task-loop.md
 [prepare-commits]: ../../system/workflows/arc/supplemental/prepare-commits.md
 [strategy-index]: ../../reference/strategies/STRATEGY-INDEX.md

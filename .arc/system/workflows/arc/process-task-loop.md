@@ -304,11 +304,14 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      - [ ] Quality request completed; enforcement passed and feedback failures reported
      - [ ] Completion note written and description updated to reflect actual work
      - [ ] Member report recorded and Success Criteria unchanged (when item 3 applied)
+     - [ ] Prompt's prefix read from the resolved `arc.commitInterlock`: `Proceed` or `Commit and proceed`
      - [ ] Ready to report completion to user
      ```
 
      - **Third**: **REPORT** completed work to the user with a summary of changes.
      - **Fourth**: ⛔ **MANDATORY STOP** - Wait for user approval before proceeding.
+       - **The commit waits for the answer:** whatever the commit setting, commit only after the user replies to this
+         report. Staging may come first, since some checks read the staged files.
        - **Structured prompt** — end the completion report with `<Prefix> <Target>?`:
            - **Prefix:** `Proceed` (default — `arc.commitInterlock: manual`) or
              `Commit and proceed` (when `arc.commitInterlock ∈ {on-task-approval, on-workflow}`).
