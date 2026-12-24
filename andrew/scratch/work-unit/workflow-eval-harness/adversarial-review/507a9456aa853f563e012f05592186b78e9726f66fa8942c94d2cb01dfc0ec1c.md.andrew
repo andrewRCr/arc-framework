@@ -1,0 +1,195 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of the changes made to planning artifacts after a review pass. The gate question: do the changes
+hold? Attack them on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes of the source.
+- propagation and completeness: that method's sweep, over everything the changes should have reached.
+- new failure: did a fix introduce a defect?
+
+Grade by two standing rules of this project's design reviews:
+- A wrong or incomplete claim about today's code, or about a recorded result, is critical or major only where a
+  decision in the draft would change if the claim were corrected. Otherwise report it as minor, as a correction.
+- Where the draft states a limit, something it does not do or cannot show, grade it as a stated limit: check that what
+  is lost, how often it bites and how it would be closed are stated and true. The limit itself is not a defect.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/draft-workflow-eval-harness.md`: the settled draft. Its earlier version, as the complete pass
+  reviewed it, is `review-probes/kept/draft-workflow-eval-harness.reviewed-at-pass-1.md`.
+- `.arc/backlog/planned/workflow-eval-coverage/draft-workflow-eval-coverage.md`: the draft of the later unit that the
+  draft says holds what it moves out. Its earlier version is
+  `review-probes/kept/draft-workflow-eval-coverage.reviewed-at-pass-1.md`.
+- `review-probes/evidence/notes-extract.md`: the parts of the unit's notes that the draft cites, as the changes left
+  them: the first trials' record, and the starting text for the scenarios' rules with the cases listed for the build's
+  tests. Their earlier version is `review-probes/kept/notes-extract.reviewed-at-pass-1.md`. The notes' record of
+  reviews is left out of both.
+- These are stored records copied into this clone, so Git history does not hold them.
+- Upstream chain: none. The draft is the first authored artifact of its design unit.
+- Key files, not necessarily complete:
+  - `review-probes/evidence/unit-scoped-review-inbound-98515d27.md` and
+    `review-probes/evidence/unit-scoped-review-inbound-d6e93e73.md`: the two entries in another unit's inbound list
+    that the draft cites by those ids, as they were routed.
+  - `packages/arc-framework/src/commands/agenda/context.ts`
+  - `packages/arc-framework/package.json`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `session-handoff.md` beside it
+  - `.arc/system/workflows/arc/process-task-loop.md`, `.arc/system/workflows/arc/create-spec.md` and
+    `.arc/system/workflows/arc/generate-tasks.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/system/methods/review-model.md` and `.arc/system/methods/adversarial-review.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - the merge histories of pull requests #1475, #1549 and #1562 in this repository's Git history
+  - `review-probes/evidence/`: records to check the draft's figures and claims against. They carry no authority over
+    the design. They hold:
+    - the first trials' rules and results (`rules-*.md`, `results-*.md`), each trial's score (`batch-1-scores.txt`),
+      the review answer keys (`key.json`), the cost analyses (`where-tokens-go.md`, `cost-view-table.md`,
+      `batch-1-cost-raw.txt`), a check of one plan review's unmatched findings (`plan1216-unmatched-findings.md`), the
+      text one trial was sent (`sent-plain.txt`), the coverage map (`coverage-map.tsv`), and the unit's inbound list as
+      it stood before it was drained (`inbound-before-drain.md`);
+    - the scripts that ran the first trials (`box.sh`, `batch.py`, `score.py`, `launch.sh`, `scenarios.py`), and the
+      package-manager and registry commands found in the first batch's session records
+      (`batch-1-package-commands.txt`);
+    - the two rehearsals of the trial boundary: their scripts (`rehearsal-box-token.sh`, `rehearsal-box-net.sh`,
+      `rehearsal-run.py`, each with the location of the private token file removed), their run logs
+      (`rehearsal-1-run.log`, `rehearsal-2-run.log`), the network filter's logs from the second
+      (`rehearsal-2-egress-*.log`), and the log of a dry check of the runner's container commands
+      (`rehearsal-podman.log`);
+    - the Python source of the Coder Eval runner at the pinned version, 0.12.20 (`coder_eval/`).
+    - the planning records the first trials' prepared two-task and resuming repositories hold
+      (`prepared-states-records.txt`), with the two-task job's spec (`prepared-two-task-spec.md`);
+    - the last message of each kept trial whose simulated person ended the dialog (`dialog-endings.txt`).
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Checked findings, as the complete pass reported them, each with its approved action and what changed:
+
+- F1 (critical): The spec experiment leaves its central success and failure cases for implementation
+  Reported locus: draft-workflow-eval-harness.md lines 149–157 and 267–281
+  Approved action: reject.
+  Changed: Nothing in either draft.
+- F2 (major): The promised scenario for every workflow stage omits task generation
+  Reported locus: draft-workflow-eval-harness.md lines 36–37, 96–106 and 149–157
+  Approved action: fix.
+  Changed: § Scenarios: the table gains a row, Task list from a settled spec, for `generate-tasks`; a new paragraph, The task-list scenario, follows the spec scenario's. § Scope, Where the work stands: the scenarios still to build are those that write a spec and a task list.
+- F3 (major): A regression listing does not retain an unambiguous previous result for later confirmation
+  Reported locus: draft-workflow-eval-harness.md lines 556–565, 576–586, 595–603 and 729–733
+  Approved action: fix.
+  Changed: § Regression between ARC versions: a sentence says a listing names the two results it compared and a rerun runs their two commits whenever it is chosen. § Runner, A run is built from the commit under test: the previous ARC for a rerun is the commit of the result that came before the release run, which a listing names. Notes, § Starting text for the scenarios' rules: a line for the spec on which of a scenario's runs count as its last result.
+- F4 (major): The reviewer-brief experiment still lacks a decision rule for verified findings outside the key
+  Reported locus: draft-workflow-eval-harness.md lines 193–211, 229–231, 252–259 and 269–293
+  Approved action: reject.
+  Changed: Nothing in either draft.
+- F5 (major): The records-based measures defer choices that determine what their rates mean
+  Reported locus: draft-workflow-eval-harness.md lines 121–126, 278–281, 293 and 778–779
+  Approved action: reject.
+  Changed: Nothing in either draft. Notes, § Starting text for the scenarios' rules: a new list, faults found by the fourth loop's pass, holds one entry for measures from records.
+- F6 (major): The simulator can record a necessary correction that the agent never receives
+  Reported locus: draft-workflow-eval-harness.md lines 529–542 and 645–651
+  Approved action: fix.
+  Changed: § The simulated person: a sentence says an ending that carries a correction, or an approval the agent was waiting for, voids the trial. § Scope, Where the work stands: the check of what an ending carries joins the third slip. Notes, the cases for the build's tests: one case added.
+- F7 (major): The trial boundary does not establish that private scenario facts stay out of the evaluated agent's inputs
+  Reported locus: draft-workflow-eval-harness.md lines 159–163, 529–540, 645–660 and 672–702
+  Approved action: fix.
+  Changed: § Runner, Validity checks: a call that read what its scenario hides from the agent joins what voids a trial, with a sentence on the task file and on reading each record for that call. Notes, the cases for the build's tests: one case added.
+- F8 (major): The order and threshold that stop a batch after consecutive invalid trials remain undecided
+  Reported locus: draft-workflow-eval-harness.md lines 645–651
+  Approved action: reject.
+  Changed: Nothing in either draft. Notes, the cases for the build's tests: the case for a run of void trials gains how many in a row stop a batch and whether the count carries over a restart.
+- F9 (major): The mixed three-trial gate can declare a passage faulty despite the standing agreement rule
+  Reported locus: draft-workflow-eval-harness.md lines 283–287, 312–317 and 369–375
+  Approved action: fix.
+  Changed: § Loaded text, after the table for later comparisons: a sentence says a full text that fails its gate with the three trials disagreeing is a lead. The screen's reading for one or two wrong of six is unchanged.
+- F10 (major): The review-case and answer-key policy is classified as tactical despite its substantive alternatives
+  Reported locus: draft-workflow-eval-harness.md lines 193–211 and 755
+  Approved action: fix.
+  Changed: § Decisions: a new row for the source of review cases and their keys' rule, covered by the harness ADR; the tactical row loses that item and its reference to § Scenarios.
+- F11 (minor): The resuming result describes six transferred items where the scorer checks five contents and one behavior
+  Reported locus: draft-workflow-eval-harness.md lines 261–264 and 444, and draft-workflow-eval-coverage.md lines 43–45
+  Approved action: fix.
+  Changed: § Pass marks and rules, What the resuming rule can decide: the pass is said to show only that the opening report carried what its scorer checked of one prepared handoff. § First results, The first batch: the resuming line says every check. `draft-workflow-eval-coverage.md`, The handoff removal test: the same sentence. Notes, the first batch's record: the resuming line names the six checks.
+- F12 (minor): The claim that repeated reviewers missed faults in every case does not hold for the revised 1475 key
+  Reported locus: draft-workflow-eval-harness.md lines 455–458
+  Approved action: fix.
+  Changed: § First results, The first batch: the sentence on faults that six reviews of each case missed is removed. Notes, § The review keys: two sentences give the entries no review found, case by case.
+- F13 (minor): The container-mode account overstates the runner's network and image requirements
+  Reported locus: draft-workflow-eval-harness.md lines 693–696
+  Approved action: fix.
+  Changed: § Runner, The runner's own container mode: the paragraph says the mode was tried with its network limited to the model's hosts and that rootless podman refuses that network setting; the sentence about the image is removed. The same clause is removed from the notes, in a part outside the extract.
+- F14 (minor): The native judge's reported cost share has no identifiable trial population in the supplied evidence
+  Reported locus: draft-workflow-eval-harness.md lines 642–644
+  Approved action: fix.
+  Changed: § Runner, A cheaper judge: the sentence on the tool's own judge's share of tokens is removed.
+
+The author's corrections made while checking the fixes against source: none.
+
+Other approved changes since the kept versions:
+
+- The notes' record of reviews, which is left out of the extract, was rewritten. It is a record of the review and no part of the design.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only, and read no file outside it. Write nothing except under `review-probes/`, and change no file
+  under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite. Start no trial and call no model.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
