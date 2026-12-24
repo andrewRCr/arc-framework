@@ -1009,7 +1009,7 @@ continuation, session start follows the split, and the asks read what they show 
       an Errand's reconcile count the overlap from the plan they merged by; every look after the first counts the
       overlapping base merges since the previous look, from stored base tips, the same after a restart.
 
-### `[ ]` **6.6 Landings end to end on each vehicle**
+### `[x]` **6.6 Landings end to end on each vehicle**
 
 - _Goal:_ Scripted landings show the sequence end to end on each vehicle and source configuration, and the
   review suites this unit rewrote or added hold time limits derived from their measured durations.
@@ -1056,7 +1056,7 @@ continuation, session start follows the split, and the asks read what they show 
           process, and was run once against a history that should fail it. The six paths found first were fixed here;
           Task 6.6.R carries the rest.
 
-    - `[ ]` **6.6.c Suite time limits**
+    - `[x]` **6.6.c Suite time limits**
         - `test-suite-contention-hardening` has not landed and has derived no margin yet, so the limits here are this
           unit's own. Each case of a review or candidate suite this unit added or largely rewrote (96 files) has a limit
           at least four times its slowest logged Linux duration, across every full run of the build: three for Windows,
