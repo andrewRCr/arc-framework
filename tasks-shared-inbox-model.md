@@ -203,7 +203,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
 - _Note:_ `removal.test.ts` expects a changed entry to be reported without a refusal. That changes with the design.
 
-    - `[ ]` **2.5.a Remove with a kind and a reason**
+    - `[x]` **2.5.a Remove with a kind and a reason**
         - `remove.ts` removes entries from one list on the runner. A request whose kind, reason or `--kept` is malformed
           refuses whole. An entry already gone is `entry-gone`, with exit code 1.
         - `folded` without `--kept` is accepted, since the command cannot tell a fold into text from an option left out.
