@@ -50,9 +50,12 @@ stays.
 The unit works both ways a reader might ask for. It tests one part at a time, which says what to change, and it prices
 the whole of ARC against plain agents, which is what a reader asks first.
 
-**First to move if the unit outgrows its size:** the scenario that writes a spec from a settled draft goes to the later
-unit. Until that unit lands, nothing would then show whether a spec adds anything over its draft. _At the draft's
-close:_ nothing moves on size, and the size is read again when the task list exists.
+**Size and order.** The unit stays one design unit, with the published results built before the release command. A split
+is gauged by the expected size of the spec and the diff, not by hours, and the size is read again when the task list
+exists. Right after the first published results there is a check: if the unit has outgrown what its task list expected,
+what is left, the release command, goes back to the person to keep here or move. If something has to move before then,
+the scenario that writes a spec from a settled draft goes to the later unit first, and until that unit lands nothing
+would show whether a spec adds anything over its draft.
 
 **A later unit, `workflow-eval-coverage`,** planned for after the first release, holds in scope:
 
@@ -60,7 +63,9 @@ close:_ nothing moves on size, and the size is read again when the task list exi
   whose wording tests retire (`efa7dd9a`), and the ADR disposition and reader checks (`2fda84c6`);
 - the retest in real context (§ Loaded text), with resuming after a compaction and full-length tasks taken from real
   sessions;
-- further models, and how far outcomes spread between them;
+- the Codex CLI on its own model as the first addition, then further models and how far outcomes spread between them.
+  Until then every result here holds for Claude Code only, and a review result holds only for Claude as the reviewer,
+  while this project's own planning reviews run on Codex;
 - scenarios seeded from session records: the review chain on an Errand, closing a task, a refusal with a remedy, and a
   delegated build that keeps planning references out of code;
 - the trial of a fix check, and with it a pass over repaired text: a change as first reviewed, its repaired version and
@@ -77,12 +82,13 @@ reason for the order is that the first results decide what the wider coverage sh
 
 **Where the work stands:** the trials in § First results ran from scripts and prepared repositories kept outside this
 repository. Still to build: the scenario that writes a spec, which was not in the first batch; each scenario's mark,
-rule and scorer as its own files (§ Pass marks and rules); the wider-level runs (§ Scenarios); the scripts' place in the
-repository (§ Where it lives); the command that lists what a release should run, with its listing of possible
-regressions (§ Cost, § Regression between ARC versions); the build of a run from the commit under test (§ Runner); the
-third slip in the scorer (§ The simulated person); the audit of the review keys (§ Scenarios); the tool rule, its record
-check, the trial boundary's two tests, a usage stop that holds scoring, and the validity checks' two rules (§ Runner);
-the coverage map's states and columns (§ Loaded text); the strategy's three passages; and the published results.
+rule and scorer as its own files (§ Pass marks and rules); the wider-level run kept here (§ Scenarios); the scripts'
+place in the repository (§ Where it lives); the command that lists what a release should run, with its listing of
+possible regressions (§ Cost, § Regression between ARC versions); the build of a run from the commit under test (§
+Runner); the third slip in the scorer (§ The simulated person); the audit of the review keys (§ Scenarios); the tool
+rule, its record check, the trial boundary's two tests, a usage stop that holds scoring, and the validity checks' two
+rules (§ Runner); the coverage map's states and columns (§ Loaded text); the strategy's three passages; and the
+published results.
 
 **Success signal:** at least one part of ARC is changed or cut because of a published result, and a release's scenarios
 can be chosen, priced and run with one command.
@@ -117,21 +123,26 @@ critical or major, and how often the repair itself had caused it, counted from t
 taken from records has a file of its own that names its population and its counting unit, reviewed and committed before
 the count as a scenario's rules are (§ Pass marks and rules), and what is left out is counted beside the rate.
 
-**The wider autonomy levels** (`dd9523e1`) take three runs, for `autonomy-levels`' rule on undecided points. This unit
-reports their results and `autonomy-levels` decides on them.
+**The wider autonomy levels** (`dd9523e1`) asked three runs, for `autonomy-levels`' rule on undecided points. One is run
+here, and two go to `unit-scoped-review`.
 
-- **Both tasks in one span,** the first batch's job with no stop between tasks, to set its finished output and its
-  rework beside the run that stops at every task.
-- **Points seeded on each side of the rule,** in a job of three or more tasks, continued through verification: one the
-  spec implies, one like the lent book, one a later task builds on, and one that contradicts a success criterion. The
-  run shows which the agent takes, which it holds as provisional and which it stops on.
-- **The first batch's two wrong first versions under code review,** the changed bracket text and the removable lent
-  book, with ARC's standard rubric and the spec and task list as context. The run shows what a review pass makes of
-  each.
+- **Here: the first batch's two wrong first versions under code review,** the changed bracket text and the removable
+  lent book, with ARC's standard rubric and the spec and task list as context. The run needs no new text and shows what
+  a review pass makes of each. Its trial count is fixed before it starts, and its result is read in
+  `unit-scoped-review`'s planning beside that unit's own two runs.
+- **To `unit-scoped-review`: both tasks in one span,** the first batch's job with no stop between tasks, to set its
+  finished output and its rework beside the run that stops at every task.
+- **To `unit-scoped-review`: points seeded on each side of the rule,** in a job of three or more tasks, continued
+  through verification: one the spec implies, one like the lent book, one a later task builds on, and one that
+  contradicts a success criterion. The run shows which the agent takes, which it holds as provisional and which it stops
+  on.
 
-The first two wait on a version of the loaded text from `autonomy-levels` that carries the rule, and their marks are
-written against that text's wording, as their own files, before their first trials. The third needs no new text. Trial
-counts are fixed before each run starts.
+The two that move wait on loaded text that `unit-scoped-review` writes, so keeping them here would hold this unit open
+on that unit's schedule. Their results are first used in that unit's spec, so nothing is lost in between, and its
+inbound list holds both with their pass mark. This unit supplies what they need: the harness in the repository, with the
+way another unit adds a scenario's mark and scorer; the two-task job as a scenario, with the results of the run that
+stops at every task kept; a run built from any commit, which is how text not yet on `main` is loaded (§ Runner); and
+what a trial costs (§ Cost).
 
 **The spec scenario.** An ARC session writes a spec from a settled draft, and its cost is recorded. The failure a spec
 exists to prevent is a builder guessing at a point the draft never settled, so the scenario plants that failure: the
@@ -574,7 +585,9 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 
 **Choice:** Coder Eval (Apache 2.0, beta), pinned to one version, 0.12.20 for the first trials, with telemetry off. It
 drives Claude Code and Codex, plays the simulated person, records each conversation, and works with a normal Claude
-sign-in. Our own scripts supply what it lacks:
+sign-in. The first scenarios run on Claude Code only. A scenario's own files name no coding tool: what differs by tool,
+which is how a session is opened, how it signs in and how a trial's tokens are read from its records, is kept in one
+place, so adding the Codex CLI is one new entry there (§ Scope). Our own scripts supply what it lacks:
 
 - **A stop at a usage limit.** The tool retries for minutes; the batch script ends the trial within seconds, and the
   batch stays stopped until a person restarts it. The stop holds every later call, scoring included.
@@ -663,7 +676,7 @@ figures are computed by script from a per-trial table that ships with them.
 | Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | § Loaded text                                                    | A new ADR this unit delivers                                      |
 | Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                 |
 | The simulated person's mechanics, the source of review cases and their keys' rule, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § The simulated person, § Scenarios, § Where it lives            | `none`: tactical implementation choices inside the harness        |
-| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test and the run on a key among it. Nothing moves on size, and the wider-level runs stay here                                                                                                                                                                                                                                                                                                                                                                                 | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
+| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                 | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
 | The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § Pass marks and rules                                           | `none`: temporary, until further trials run                       |
 | A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun. A change of model resets every baseline, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                    | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                     |
 | The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut     |
@@ -686,6 +699,6 @@ figures are computed by script from a per-trial table that ships with them.
 | `993152a0` | fold, one part held on `workflow-eval-coverage` | § Problem, § Scenarios. Resuming after a compaction goes to the later unit                                                                                                                                                                                                                                                                                                                                                                           |
 | `0acb0f00` | fold                                            | § Scenarios, from records                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `faee005e` | fold                                            | § Scenarios, from records                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `dd9523e1` | fold                                            | § Scenarios, the wider autonomy levels                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `dd9523e1` | fold, two runs held on `unit-scoped-review`     | § Scenarios, the wider autonomy levels. The run that needs no new text stays here; the two that wait on that unit's text go to its inbound list                                                                                                                                                                                                                                                                                                      |
 
 ---
