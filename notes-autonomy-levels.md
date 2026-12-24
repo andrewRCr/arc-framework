@@ -12,8 +12,9 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
-- **The project manager reads the limits' signs** at each inbox drain once part 1 has landed. The sign for a lost wait
-  cannot be counted today, since nothing records a `prepare` that answers for a look already pending.
+- **The limits' signs are read at each inbox drain** once part 1 has landed (`cohort-approval-flow-refinement.md`, §
+  Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
+  look already pending.
 
 ## What was cut from the first aim
 
