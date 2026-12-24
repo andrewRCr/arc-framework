@@ -4,6 +4,7 @@ import { deriveStoreInFlight } from "../../../src/lib/git/in-flight-store.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
+import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
 it("derives branchless and paused work from active placement, retaining local tips and old refs only as residue", async () => {
   const h = createLifecycleHarness();
@@ -43,9 +44,9 @@ it("names an unlinked suffixed Errand branch's residue by the slug before its su
     `refs/heads/fix/plain\t${"c".repeat(40)}`, ""].join("\n") }] }]);
   const result = await deriveStoreInFlight({ store: h.store, exec: fake.exec, identity: "test-user", teamMode: false, projectId: async () => "project" });
   expect(result.residue).toEqual(expect.arrayContaining([
-    { branch: "chore/fix-it-0a1b2c3d", slug: "fix-it", reason: "no-record-or-meta" },
-    { branch: "feat/fix-it-0a1b2c3d", slug: "fix-it-0a1b2c3d", reason: "no-record-or-meta" },
-    { branch: "fix/plain", slug: "plain", reason: "no-record-or-meta" },
+    { branch: "chore/fix-it-0a1b2c3d", slug: "fix-it", reason: "no-active-work" },
+    { branch: "feat/fix-it-0a1b2c3d", slug: "fix-it-0a1b2c3d", reason: "no-active-work" },
+    { branch: "fix/plain", slug: "plain", reason: "no-active-work" },
   ]));
 });
 it("reports an unlinked suffixed hotfix branch as residue with an inspection warning", async () => {
@@ -56,7 +57,7 @@ it("reports an unlinked suffixed hotfix branch as residue with an inspection war
   ] }]);
   const result = await deriveStoreInFlight({ store, exec: fake.exec, identity: "test-user", teamMode: false, projectId: async () => "project" });
   expect(result).toMatchObject({
-    residue: [{ branch, slug: "fix-it", reason: "no-record-or-meta" }],
+    residue: [{ branch, slug: "fix-it", reason: "no-active-work" }],
     warnings: [{ branch, code: "branch-residue" }],
   });
 });
@@ -67,5 +68,25 @@ it("keeps the full post-prefix name of nested branch residue", async () => {
     { stdout: `refs/heads/${branch}\t${"a".repeat(40)}\n` },
   ] }]);
   const result = await deriveStoreInFlight({ store, exec: fake.exec, identity: "test-user", teamMode: false, projectId: async () => "project" });
-  expect(result.residue).toEqual([{ branch, slug: "team/widget-deadbeef", reason: "no-record-or-meta" }]);
+  expect(result.residue).toEqual([{ branch, slug: "team/widget-deadbeef", reason: "no-active-work" }]);
+});
+it("says a branch's work may have ended, whether an Errand or a design unit that has ended links it", async () => {
+  const h = createLifecycleHarness();
+  const ended = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } as const;
+  const link = (ref: string) => ({ branches: [{ repository: "project", ref, linkedAs: "created" as const, excluded: [] }] });
+  await h.seedMeta("shipped", { state: "Shipped" }, ended, link("feat/shipped"));
+  const record = TransientIdentityRecordV3Schema.parse({ version: 3, slug: "fix-it", claimId: "a".repeat(32), createdAt: "2026-10-14T00:00:00Z", updatedAt: "2026-10-14T00:00:00Z",
+    kind: "errand", purpose: "errand", owner: "test-user", intent: "Fix", branch: "fix/fix-it-0a1b2c3d", state: "open", savedHead: null, changeRequest: null, origin: "description", originEntry: null });
+  await h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" })),
+    serializeTransientIdentityRecord(record), ended, link("fix/fix-it-0a1b2c3d"));
+  const branches = ["feat/shipped", "fix/fix-it-0a1b2c3d"];
+  const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [
+    { stdout: branches.map(branch => `refs/heads/${branch}\t${"a".repeat(40)}\n`).join("") },
+  ] }]);
+  const result = await deriveStoreInFlight({ store: h.store, exec: fake.exec, identity: "test-user", teamMode: false, projectId: async () => "project" });
+  expect(result.entries).toEqual([]);
+  expect(result.residue).toEqual([{ branch: "feat/shipped", slug: "shipped", reason: "no-active-work" },
+    { branch: "fix/fix-it-0a1b2c3d", slug: "fix-it", reason: "no-active-work" }]);
+  expect(result.warnings).toEqual(branches.map(branch => ({ code: "branch-residue", branch, rendered: `Branch ${branch} has no active `
+    + "work item or claim. Its work may have ended with commits kept on purpose, so check before deleting it." })));
 });
