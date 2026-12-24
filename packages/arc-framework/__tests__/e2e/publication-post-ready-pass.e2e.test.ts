@@ -3,12 +3,13 @@
 import { launchSizing } from "../helpers/review-protocol.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
@@ -103,9 +104,7 @@ async function attachOriginWithoutPr(root: string): Promise<Record<string, strin
   await git(root, ["remote", "add", "origin", OFFLINE_ORIGIN]);
   await git(root, ["config", `url.file://${remote}.insteadOf`, OFFLINE_ORIGIN]);
   await mkdir(bin);
-  const gh = join(bin, "gh");
-  const host = `#!/usr/bin/env node
-const fs = require("node:fs");
+  const body = `const fs = require("node:fs");
 const [command, verb] = process.argv.slice(2);
 const pr = ${JSON.stringify(join(bin, "pr-state"))};
 if (command === "pr" && verb === "view" && fs.existsSync(pr)) {
@@ -116,12 +115,8 @@ if (command === "pr" && verb === "view" && fs.existsSync(pr)) {
   console.log("[]");
 }
 `;
-  await writeFile(gh, host, { mode: 0o755 });
-  if (process.platform === "win32") {
-    await writeFile(join(bin, "gh.cjs"), host);
-    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
-  }
-  return { ...OFFLINE_ENV, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "node", body, basePath: process.env.PATH ?? "" });
+  return { ...OFFLINE_ENV, PATH };
 }
 
 function localPrepareRequest(policyJudgment?: Record<string, unknown>) {

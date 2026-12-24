@@ -1,5 +1,7 @@
 /** Worktree-first production evidence boundary. */
 
+import { join, resolve } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { GitProcessError } from "../../../src/lib/git/process-error.js";
@@ -86,11 +88,11 @@ describe("derived locus evidence", () => {
       kind: "complete",
       checkouts: [{
         checkoutPath: "/repo/demo",
-        archivedMetaRoots: [{ kind: "listed", path: "/repo/demo/.arc/completed" }],
+        archivedMetaRoots: [{ kind: "listed", path: join("/repo/demo", ".arc/completed") }],
         archivedMetas: [{
           kind: "read",
           name: "meta-demo.md",
-          path: "/repo/demo/.arc/completed/2026-q3/49_demo/meta-demo.md",
+          path: join("/repo/demo", ".arc/completed/2026-q3/49_demo/meta-demo.md"),
           text: archivedText,
         }],
       }],
@@ -98,12 +100,13 @@ describe("derived locus evidence", () => {
   });
 
   it("builds a free-primary entering frame without record, lock, or process commands", async () => {
+    const root = resolve("/repo");
     const exec: GitExec = async (_command, args) => {
       const rendered = args.join(" ");
       if (rendered === "worktree list --porcelain -z") {
         return {
           stdout: [
-            "worktree /repo",
+            `worktree ${root}`,
             `HEAD ${"a".repeat(40)}`,
             "branch refs/heads/main",
             "",
@@ -126,7 +129,7 @@ describe("derived locus evidence", () => {
 
     const frame = await readDerivedLocusFrame({
       identity: "andrew",
-      enteringCheckoutPath: "/repo",
+      enteringCheckoutPath: root,
       topology: evidence.topology,
       checkouts: evidence.checkouts,
       completed: evidence.completed,
@@ -146,7 +149,7 @@ describe("derived locus evidence", () => {
 
     expect(frame).toMatchObject({
       entering: { kind: "selected", row: { kind: "free-primary" } },
-      primaryAvailability: { kind: "free", checkoutPath: "/repo" },
+      primaryAvailability: { kind: "free", checkoutPath: root },
       identityDiscovery: { kind: "absent" },
       active: null,
     });

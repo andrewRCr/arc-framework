@@ -6,10 +6,12 @@ import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { runWithPath } from "../helpers/process-path.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
@@ -85,7 +87,8 @@ import { bindDeliveryReviewTerminusOffer, ReviewStatusCommandResultSchema } from
 import { readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import { deliveryStackPlanWithMemberTitlesFixture } from "../fixtures/delivery-plan.js";
 
-import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -96,7 +99,7 @@ const localCoverageChoicesTimeoutMs = 120_000;
 
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(cleanupTempDir));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 
@@ -736,7 +739,6 @@ async function installHostedRequestTestHost(
   terminalOutcome: "clean" | "findings" = "clean",
 ) {
   const fakeBin = join(harness.root, "fake-bin");
-  const fakeGh = join(fakeBin, "gh");
   const providerCalled = join(harness.root, "provider-called");
   const providerVerdict = join(harness.root, "provider-verdict");
   const firstPostedComment = join(harness.root, "provider-request-comment-41");
@@ -812,8 +814,7 @@ async function installHostedRequestTestHost(
   });
 
   await mkdir(fakeBin, { recursive: true });
-  await writeFile(fakeGh, [
-    "#!/bin/sh",
+  const body = [
     "case \"$1:$2\" in",
     "  pr:list)",
     "    case \"$8\" in",
@@ -880,8 +881,8 @@ async function installHostedRequestTestHost(
     "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
     "esac",
     "",
-  ].join("\n"), "utf8");
-  await chmod(fakeGh, 0o755);
+  ].join("\n");
+  await writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
   await git(harness.root, ["config", "remote.origin.url", "https://github.com/owner/repository.git"]);
   await git(harness.root, [
     "config",
@@ -892,6 +893,19 @@ async function installHostedRequestTestHost(
   return { fakeBin, providerCalled, providerVerdict };
 }
 
+/** run a handler in the harness's checkout with its fake host first on PATH */
+async function runAgainstHost(harness: FanOutHarness, fakeBin: string, run: () => Promise<void>): Promise<void> {
+  await runWithPath([fakeBin, process.env.PATH ?? ""].join(delimiter), async () => {
+    const previousCwd = process.cwd();
+    process.chdir(harness.root);
+    try {
+      await run();
+    } finally {
+      process.chdir(previousCwd);
+    }
+  });
+}
+
 async function requestThroughProductionHandler(
   harness: FanOutHarness,
   fakeBin: string,
@@ -899,21 +913,11 @@ async function requestThroughProductionHandler(
 ) {
   const output: string[] = [];
   const exitCodes: number[] = [];
-  const previousCwd = process.cwd();
-  const previousPath = process.env.PATH;
-  process.chdir(harness.root);
-  process.env.PATH = `${fakeBin}:${previousPath ?? ""}`;
-  try {
-    await handleReviewHostedRequest("-", {
-      readText: async () => JSON.stringify(request),
-      write: (text) => output.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-  } finally {
-    process.chdir(previousCwd);
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
-  }
+  await runAgainstHost(harness, fakeBin, () => handleReviewHostedRequest("-", {
+    readText: async () => JSON.stringify(request),
+    write: (text) => output.push(text),
+    setExitCode: (code) => exitCodes.push(code),
+  }));
   return { output: JSON.parse(output.join("")) as unknown, exitCodes };
 }
 
@@ -945,21 +949,11 @@ async function awaitThroughProductionHandler(
 ) {
   const output: string[] = [];
   const exitCodes: number[] = [];
-  const previousCwd = process.cwd();
-  const previousPath = process.env.PATH;
-  process.chdir(harness.root);
-  process.env.PATH = `${fakeBin}:${previousPath ?? ""}`;
-  try {
-    await handleReviewHostedAwait("-", {
-      readText: async () => JSON.stringify(request),
-      write: (text) => output.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-  } finally {
-    process.chdir(previousCwd);
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
-  }
+  await runAgainstHost(harness, fakeBin, () => handleReviewHostedAwait("-", {
+    readText: async () => JSON.stringify(request),
+    write: (text) => output.push(text),
+    setExitCode: (code) => exitCodes.push(code),
+  }));
   return { output: JSON.parse(output.join("")) as unknown, exitCodes };
 }
 
@@ -970,21 +964,11 @@ async function settleThroughProductionHandler(
 ) {
   const output: string[] = [];
   const exitCodes: number[] = [];
-  const previousCwd = process.cwd();
-  const previousPath = process.env.PATH;
-  process.chdir(harness.root);
-  process.env.PATH = `${fakeBin}:${previousPath ?? ""}`;
-  try {
-    await handleReviewHostedSettle("-", {
-      readText: async () => JSON.stringify(request),
-      write: (text) => output.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-  } finally {
-    process.chdir(previousCwd);
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
-  }
+  await runAgainstHost(harness, fakeBin, () => handleReviewHostedSettle("-", {
+    readText: async () => JSON.stringify(request),
+    write: (text) => output.push(text),
+    setExitCode: (code) => exitCodes.push(code),
+  }));
   return { output: JSON.parse(output.join("")) as unknown, exitCodes };
 }
 
@@ -1000,8 +984,7 @@ async function writeSettlementGhFake(
   const replyPath = join(harness.root, "settlement-reply");
   const resolvedPath = join(harness.root, "settlement-resolved");
   await mkdir(fakeBin, { recursive: true });
-  await writeFile(join(fakeBin, "gh"), [
-    "#!/usr/bin/env node",
+  const body = [
     "import { existsSync, writeFileSync } from 'node:fs';",
     `const replyPath = ${JSON.stringify(replyPath)};`,
     `const resolvedPath = ${JSON.stringify(resolvedPath)};`,
@@ -1028,8 +1011,8 @@ async function writeSettlementGhFake(
     "  pageInfo: { hasNextPage: false, endCursor: null } } } } } });",
     "else process.exit(1);",
     "",
-  ].join("\n"), "utf8");
-  await chmod(join(fakeBin, "gh"), 0o755);
+  ].join("\n");
+  await writeFakeProgram(fakeBin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body });
   return { fakeBin, replyPath, resolvedPath };
 }
 
@@ -2401,11 +2384,10 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const { harness, correctedTarget, local, fixedHead } = await createFixedLocalMemberReview();
     const { fakeBin } = await installHostedRequestTestHost(harness, undefined, "prior-top", fixedHead);
     await git(harness.root, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
-    const arc = join(fakeBin, "arc");
-    await writeFile(arc, `#!/bin/sh\nexec ${quoteShellArgument(process.execPath)} ${quoteShellArgument(CLI_PATH)} "$@"\n`);
-    await chmod(arc, 0o755);
+    const PATH = await writeFakeProgram(fakeBin, "arc", { runtime: "shell", basePath: process.env.PATH ?? "",
+      body: `exec ${quoteShellArgument(process.execPath)} ${quoteShellArgument(CLI_PATH)} "$@"\n` });
     const run = promisify(execFile);
-    const env = { ...process.env, PATH: `${fakeBin}${delimiter}${process.env.PATH ?? ""}`, FORCE_COLOR: "" };
+    const env = { ...process.env, PATH, FORCE_COLOR: "" };
     for (const route of [["--target", JSON.stringify(correctedTarget)], ["--work-unit", harness.plan.workUnitId]]) {
       const offered = await run(process.execPath, [CLI_PATH, "review", "status", ...route], { cwd: harness.root, env });
       const selection = ReviewStatusCommandResultSchema.parse(JSON.parse(offered.stdout));

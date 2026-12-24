@@ -7,6 +7,7 @@ import {
 } from "../../../../../src/scripts/review-gate/policy/pre-publication-delivery-targets.js";
 import { deliveryThreeMemberStackPlanFixture } from "../../../../fixtures/delivery-plan.js";
 import { nativeListingRefusal } from "../../../../fixtures/native-refusal.js";
+import { fixturePath } from "../../../../helpers/fixture-path.js";
 
 const oid = (character: string): string => character.repeat(40);
 
@@ -46,7 +47,7 @@ function dependencies(failure?: EvidenceFailure): PreBindingDeliveryReviewTarget
         : plan),
       resolveMember: vi.fn(async () => ({ status: "ok" as const, value: null })),
       inspectCheckout: vi.fn(async (path) => {
-        const chunkKey = path.split("/").at(-1);
+        const chunkKey = fixturePath(path).split("/").at(-1);
         const candidate = coordinates.get(`refs/arc/delivery-candidates/${plan.planId}/${chunkKey}`);
         if (candidate === undefined) return null;
         if (failure === "dirty" && chunkKey === "first") {

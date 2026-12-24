@@ -58,7 +58,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from
 import { assertEvidenceBoundReviewExecutionAdmission } from
   "../../src/scripts/review-gate/policy/review-policy-evidence.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 async function recordHostedPendingRequest(
@@ -117,7 +117,7 @@ const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {

@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import type { GitExec } from "../../../src/lib/git/exec.js";
@@ -12,7 +14,7 @@ const beforeHead = "a".repeat(40);
 const beforeTree = "b".repeat(40);
 const currentHead = "c".repeat(40);
 const currentTree = "d".repeat(40);
-const gatePath = "/repo/.git/arc/delivery-gates/plan/member";
+const gatePath = resolve("/repo/.git/arc/delivery-gates/plan/member");
 
 function gateExec(input: {
   readonly dirty?: boolean;

@@ -62,6 +62,6 @@ describe("reconcileRenameUserWorkspaceDirectory", () => {
     await mkdir(destination);
 
     await expect(reconcileRenameUserWorkspaceDirectory(fs, { source, destination }))
-      .rejects.toThrow(new RegExp(`${source}.*${destination}`));
+      .rejects.toThrow(`${source}, ${destination}`);
   });
 });

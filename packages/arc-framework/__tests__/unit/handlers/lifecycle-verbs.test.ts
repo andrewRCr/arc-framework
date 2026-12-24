@@ -6,6 +6,7 @@
  * inputs and refuses (without dispatching) when a required input is absent.
  */
 
+import { join, resolve } from "node:path";
 import { makeInteractionContext } from "../../helpers/interaction-context.js";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { assertSchemaRefuses } from "../../helpers/schema-assertion.js";
@@ -45,6 +46,11 @@ function holdPrivateDeliveryPlan() {
     .mockResolvedValue({ status: "planned", plan: deliveryStackPlanForWorkUnitFixture("foo") });
 }
 
+const REPO_ROOT = resolve("/repo");
+const REPOS_ROOT = resolve("/repos");
+const PRIMARY_ROOT = join(REPOS_ROOT, "myrepo");
+const SPAWNED_ROOT = join(REPOS_ROOT, "myrepo-feat-foo");
+
 const mockLogError = vi.fn();
 const mockLogInfo = vi.fn();
 const mockNote = vi.fn();
@@ -56,8 +62,8 @@ const mockCreateUserIOContext = vi.fn();
 const mockSpinnerStart = vi.fn();
 const mockSpinnerStop = vi.fn();
 const mockResolveUserIdentity = vi.fn<(exec?: unknown) => Promise<string>>(async () => "andrew");
-const mockRequireArcProjectRoot = vi.fn<(startDir?: string) => string | null>(() => "/repo");
-const mockResolveArcRoot = vi.fn<(startDir?: string) => string | null>(() => "/repo");
+const mockRequireArcProjectRoot = vi.fn<(startDir?: string) => string | null>(() => REPO_ROOT);
+const mockResolveArcRoot = vi.fn<(startDir?: string) => string | null>(() => REPO_ROOT);
 vi.mock("@clack/prompts", () => ({
   intro: vi.fn(),
   outro: vi.fn(),
@@ -77,10 +83,11 @@ vi.mock("../../../src/handlers/shared.js", () => ({
 // The store arm reads the checkout's worktree topology ahead of the case's own Git calls, so its executors answer that
 // read before delegating to the case's mock; the in-repo arm gets the case's mock itself.
 const topology = vi.hoisted(() => {
-  const listing = `worktree /repo\0HEAD ${"a".repeat(40)}\0branch refs/heads/feat/foo\0\0`;
   type Call = [string, readonly string[], ...unknown[]];
   const exec = (delegate: (...call: Call) => unknown) => async (...call: Call) =>
-    call[1][0] === "worktree" && call[1][1] === "list" ? { stdout: listing, stderr: "" } : delegate(...call);
+    call[1][0] === "worktree" && call[1][1] === "list"
+      ? { stdout: `worktree ${REPO_ROOT}\0HEAD ${"a".repeat(40)}\0branch refs/heads/feat/foo\0\0`, stderr: "" }
+      : delegate(...call);
   return { exec };
 });
 vi.mock("../../../src/lib/io-context.js", () => ({
@@ -135,14 +142,14 @@ function configResult(protection: "full" | "partial" = "partial") {
 }
 
 vi.mock("../../../src/lib/paths.js", () => ({
-  getArcTemplatePath: () => "/arc",
-  getInternalTemplatePath: () => "/tpl",
+  getArcTemplatePath: () => resolve("/arc"),
+  getInternalTemplatePath: () => resolve("/tpl"),
   resolveArcRoot: (startDir?: string) => mockResolveArcRoot(startDir),
 }));
 
 vi.mock("../../../src/lib/git/worktree-roster.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../src/lib/git/worktree-roster.js")>(),
-  resolvePrimaryWorktreePath: async () => "/repos/myrepo",
+  resolvePrimaryWorktreePath: async () => PRIMARY_ROOT,
 }));
 
 const mockParseMetaRecord = vi.fn((): {
@@ -495,8 +502,8 @@ beforeEach(async () => {
   await bindWorkUnit();
   process.exitCode = undefined;
   mockResolveUserIdentity.mockResolvedValue("andrew");
-  mockRequireArcProjectRoot.mockReturnValue("/repo");
-  mockResolveArcRoot.mockReturnValue("/repo");
+  mockRequireArcProjectRoot.mockReturnValue(REPO_ROOT);
+  mockResolveArcRoot.mockReturnValue(REPO_ROOT);
   mockReadActiveMetaCandidates.mockResolvedValue({ candidates: [{ filename: "meta-foo.md" }] });
   mockReadFile.mockResolvedValue("{}");
   mockResolveTaskListPath.mockReturnValue(".arc/active/tasks-foo.md");
@@ -527,7 +534,7 @@ beforeEach(async () => {
     status: "materialized",
     branch: "feat/foo",
     inPlace: false,
-    worktreePath: "/repos/myrepo-feat-foo",
+    worktreePath: SPAWNED_ROOT,
     advisories: [],
   });
   mockRunActivate.mockResolvedValue({ status: "activated", outcome: okOutcome, metaPath: ".arc/active/meta-foo.md" });
@@ -836,7 +843,7 @@ describe("handleMaterialize", () => {
     expect(mockSpinnerStart).toHaveBeenCalledWith("Spawning materialize worktree...");
     expect(mockSpinnerStop).toHaveBeenCalledWith("Worktree ready.");
     expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("Worktree:    /repos/myrepo-feat-foo"),
+      expect.stringContaining(`Worktree:    ${SPAWNED_ROOT}`),
       "Materialized",
     );
     expect(mockNote).toHaveBeenCalledWith(
@@ -852,7 +859,7 @@ describe("handleMaterialize", () => {
       status: "materialized",
       branch: "feat/foo",
       inPlace: true,
-      worktreePath: "/repo",
+      worktreePath: REPO_ROOT,
       advisories: [],
     });
 
@@ -872,7 +879,7 @@ describe("handleMaterialize", () => {
     expect(mockSpinnerStart).toHaveBeenCalledWith("Materializing in place...");
     expect(mockSpinnerStop).toHaveBeenCalledWith("Materialize complete.");
     expect(mockNote).toHaveBeenCalledWith(
-      expect.stringContaining("Worktree:    /repo"),
+      expect.stringContaining(`Worktree:    ${REPO_ROOT}`),
       "Materialized (in place)",
     );
     expect(mockNote).toHaveBeenCalledWith(
@@ -1571,7 +1578,7 @@ describe("handleAttest", () => {
         ".arc/active/meta-foo.md",
         ".arc/system/.internal/candidates/foo.boundary.json",
       ],
-      { cwd: "/repo" },
+      { cwd: REPO_ROOT },
     );
   });
 
@@ -1641,7 +1648,7 @@ describe("handleAttest", () => {
         ".arc/active/meta-foo.md",
         ".arc/system/.internal/candidates/foo.boundary.json",
       ],
-      { cwd: "/repo" },
+      { cwd: REPO_ROOT },
     );
   });
 

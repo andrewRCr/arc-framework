@@ -1,10 +1,10 @@
 /** Native observations distinguish discovery, assigned files and worker-produced completion. */
-import { rm } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { makeNativeShardFixture } from "../helpers/native-shard-fixture.js";
 import { readNativeShardObservations, type NativeMember } from "../helpers/native-shard-observer.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const identities = (members: readonly NativeMember[]) => members.map(member => JSON.stringify(member)).sort();
 
@@ -40,5 +40,5 @@ it("observes native discovery and actual assignments without executing pre-parse
       }
     }
     expect(identities(assigned.flat())).toEqual(identities(expected));
-  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+  } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(90_000));

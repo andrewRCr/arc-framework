@@ -10,6 +10,7 @@ import { resolveRenameSubject, assertRenameSubjectPreconditions } from "../../sr
 import { validateMetaFieldBlockShape } from "../../src/lib/active/meta-reader.js";
 import { TRANSITIONS } from "../../src/lib/work-unit/lifecycle-transitions.js";
 import { resolveStartDispatch } from "../../src/commands/start.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 const position = (entry: ReturnType<Awaited<ReturnType<typeof lifecycleRepository>>["get"]>) => entry ? { phase: entry.phase, location: entry.location } : null;
 
@@ -105,7 +106,7 @@ describe("lifecycle verb query differentials", () => {
     }
     actual.sort((a, b) => a.dependent.localeCompare(b.dependent));
     expect(actual).toEqual(old);
-    expect(actual.filter((row) => row.authority !== "shared-visible" && row.currentTreePath !== undefined).map((row) => relative(h.root, row.currentTreePath ?? "")))
+    expect(actual.filter((row) => row.authority !== "shared-visible" && row.currentTreePath !== undefined).map((row) => toForwardSlash(relative(h.root, row.currentTreePath ?? ""))))
       .toEqual(transformDependentMutationExclusions(h.composedLegacy, "origin", h.root));
     const advisories = findIntegratingDependentAdvisories(h.composedLegacy, "origin");
     expect(advisories.map((row) => row.dependent)).toEqual(actual.filter((row) => row.authority === "coordination-only").map((row) => row.dependent));

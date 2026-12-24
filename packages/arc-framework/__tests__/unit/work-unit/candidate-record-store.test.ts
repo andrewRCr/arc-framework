@@ -24,6 +24,7 @@ import {
 } from "../../../src/lib/work-unit/candidate-record-store.js";
 import { serializeCandidateManagedRecord } from
   "../../../src/lib/work-unit/candidate-attestation.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 function record(): CandidateManagedRecordV1 {
   const subject = createCandidateSubjectSnapshot([
@@ -195,11 +196,11 @@ function memoryFs(): CandidateRecordStoreFs {
   const files = new Map<string, string>();
   return {
     readFile: async (path) => {
-      const content = files.get(path);
+      const content = files.get(fixturePath(path));
       if (content !== undefined) return content;
       throw Object.assign(new Error("missing"), { code: "ENOENT" });
     },
-    writeFile: async (path, content) => { files.set(path, content); },
+    writeFile: async (path, content) => { files.set(fixturePath(path), content); },
     withLock: async (_path, action) => action(),
   };
 }

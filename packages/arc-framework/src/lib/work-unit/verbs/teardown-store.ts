@@ -1,7 +1,7 @@
 /** End-rule ref-set cleanup over version-bound operational retirement evidence. */
 import { ownerHolderRequest, type HoldingCheckoutResult } from "../locus-ports.js";
 import { resolve } from "node:path";
-import { assessReapSafety, isLandedInBase, isContainedIn } from "../../git/branch-containment.js";
+import { isHeldLocally, isLandedInBase, isContainedIn, readAdvertisedTip } from "../../git/branch-containment.js";
 import { deleteRemoteBranch } from "../mutators/reconcile-branch.js";
 import { localLifecycleTip, resolveLifecycleBaseWithSource } from "../../git/lifecycle-ref-refresh.js";
 import { decodeWorktreeMarkerOwnership, readWorktreeMarker, removeWorktreeMarker, resolveWorktreeMarkerPath, type WorktreeMarker } from "../../git/worktree-marker.js";
@@ -169,6 +169,16 @@ async function releaseSelectedHusk(ctx: Bound, selected: SelectedStoreRetirement
     evidence: ctx.evidence, stamp: marker.marker.husk, revalidateSelection: selected.revalidate });
 }
 
+/** a commit made while the checkout was on no branch goes with it, so base or a local branch has to hold it first */
+async function requireHeldCommit(ctx: Bound, path: string): Promise<void> {
+  // a checkout on a branch always passes, because that branch holds its commit
+  const head = await localLifecycleTip(ctx.exec, path, "HEAD");
+  if (head === null || await isHeldLocally(ctx.exec, head, ctx.baseOid)
+    || await isLandedInBase(ctx.exec, head, ctx.baseOid, recordedLanding(ctx))) return;
+  throw new Error(`The checkout at ${path} is on no branch, and ARC could not confirm that base or a local branch holds its commit ${head}. `
+    + "Run git switch -c <name> in that checkout to keep it, then retry teardown.");
+}
+
 async function retireHolder(ctx: Bound, invokingPath: string, selected?: SelectedStoreRetirementHusk): Promise<string | null> {
   const path = selected?.path ?? await holdingCheckout(ctx);
   if (path === null) return null;
@@ -186,9 +196,13 @@ async function retireHolder(ctx: Bound, invokingPath: string, selected?: Selecte
       ctx.notices.push(`Released checkout ${path}; its files were retained.`);
       return null;
     }
+    // a selected husk's own evidence already covers its commit
+    if (selected === undefined) await requireHeldCommit(ctx, path);
     const self = await isSelfTeardown(path, invokingPath);
     if (self) ctx.chdir(ctx.primaryPath);
-    const removed = await removeWorktreeCheckout({ exec: ctx.exec, checkoutPath: path, primaryWorktreePath: ctx.primaryPath, slots: ctx.projectionRemovalSlots, folderExists: (target) => fs.directoryExists(target) });
+    const removed = await removeWorktreeCheckout({ exec: ctx.exec, checkoutPath: path, primaryWorktreePath: ctx.primaryPath, slots: ctx.projectionRemovalSlots, folderExists: (target) => fs.directoryExists(target),
+      // saving the checkout's files takes time, and a commit could be made in it meanwhile
+      beforeRetire: () => selected === undefined ? requireHeldCommit(ctx, path) : selected.revalidate() });
     if (removed.kind === "refused") throw new Error(describeRemovalRefusal(removed.check));
     if (removed.kind === "failed") throw new Error(`Checkout removal failed at ${removed.step}: ${removed.detail}`);
     if (self) ctx.notices.push(`The invoking shell or agent session is now in a deleted directory; start any next command from ${ctx.primaryPath}.`);
@@ -233,16 +247,20 @@ async function prepareCreatedBranch(ctx: Bound, branch: string): Promise<boolean
   }
   return true;
 }
+const UNCONFIRMED_LANDING = "ARC could not confirm that its commits landed in base";
+function recordedLanding(ctx: Bound): string | undefined { return ctx.evidence.record.links?.landingCommit?.sha; }
 async function reapRetiringBranch(ctx: Bound, link: RetirementLink, generation: RetiringGeneration): Promise<{ local: boolean; remote: boolean }> {
   return locked(ctx, async () => {
     if (!await mayRetireBranch(ctx, link)) return { local: false, remote: false };
     const branch = workBranchName(link.ref);
     const local = await localLifecycleTip(ctx.exec, ctx.cwd, `refs/heads/${branch}`), tracking = await localLifecycleTip(ctx.exec, ctx.cwd, `refs/remotes/origin/${branch}`);
     if (local !== generation.localHead || tracking !== generation.trackingHead) throw new Error("The retiring branch ref generation changed; retry teardown.");
-    const landed = tracking === null || await isLandedInBase(ctx.exec, tracking, ctx.baseOid);
+    const landed = tracking === null || await isLandedInBase(ctx.exec, tracking, ctx.baseOid, recordedLanding(ctx));
     if (ctx.evidence.rule === "landed" && local !== null) {
-      const safety = await assessReapSafety(ctx.exec, { branch, base: ctx.baseOid });
-      if (!safety.safe) { ctx.notices.push(`Kept ${branch}: ${safety.reason}`); return { local: false, remote: false }; }
+      if (!await isLandedInBase(ctx.exec, `refs/heads/${branch}`, ctx.baseOid, recordedLanding(ctx))) {
+        ctx.notices.push(`Kept ${branch}: ${UNCONFIRMED_LANDING}; delete it by hand if its work is already there.`);
+        return { local: false, remote: false };
+      }
     }
     if (!await prepareCreatedBranch(ctx, branch)) return { local: false, remote: false };
     const remote = await reapRetiringRemote(ctx, branch, landed, generation.localHead);
@@ -273,13 +291,6 @@ async function hasOrigin(ctx: Bound): Promise<boolean> {
   const remotes = await ctx.exec("git", ["remote"], { cwd: ctx.cwd });
   return remotes.stdout.split(/\s+/u).includes("origin");
 }
-async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
-  const ref = `refs/heads/${branch}`;
-  const advertised = await ctx.exec("git", ["ls-remote", "origin", ref], { cwd: ctx.cwd });
-  // ls-remote matches the tail of each ref name, so a branch named archive/refs/heads/main also answers for main
-  const row = advertised.stdout.split(/\r?\n/u).map((line) => line.split("\t")).find(([, name]) => name === ref);
-  return row?.[0] || null;
-}
 async function originUrls(ctx: Bound, flags: string[]): Promise<string[]> {
   // spaces around a URL name another repository, so only the final line ending is dropped
   const listed = await ctx.exec("git", ["remote", "get-url", ...flags, "origin"], { cwd: ctx.cwd, preserveOutput: true });
@@ -294,7 +305,7 @@ async function unboundLanding(ctx: Bound): Promise<string | null> {
   // a pushurl or pushInsteadOf sends the deletion to another repository, whose branch can hold the same tip the lease expects
   if (!await pushesWhereItFetches(ctx)) return "origin does not push to exactly the one URL it fetches from, so its landing where the deletion would go is unproven; delete it there by hand once it has landed";
   // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
-  if (await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
+  if (await readAdvertisedTip(ctx.exec, "origin", ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
   return null;
 }
 
@@ -311,14 +322,15 @@ async function readRetiringGeneration(ctx: Bound, retiring: string | null): Prom
   if (retiring === null) return { localHead: null, trackingHead: null, container: null };
   const localHead = await localLifecycleTip(ctx.exec, ctx.primaryPath, `refs/heads/${retiring}`);
   const trackingHead = await localLifecycleTip(ctx.exec, ctx.primaryPath, `refs/remotes/origin/${retiring}`);
+  // a landed end keeps what only origin's copy holds, because that copy can be gone after the next prune
   const container = localHead !== null ? { ref: `refs/heads/${retiring}`, oid: localHead }
-    : trackingHead !== null ? { ref: `refs/remotes/origin/${retiring}`, oid: trackingHead } : null;
+    : trackingHead !== null && ctx.evidence.rule === "discard" ? { ref: `refs/remotes/origin/${retiring}`, oid: trackingHead } : null;
   return { localHead, trackingHead, container };
 }
 
 async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, localHead: string | null): Promise<{ deleted: boolean; keepTracking: boolean }> {
   if (ctx.evidence.rule === "landed" && !landed) {
-    ctx.notices.push(`Kept origin/${branch}: its commits have not landed in base.`);
+    ctx.notices.push(`Kept origin/${branch}: ${UNCONFIRMED_LANDING}.`);
     return { deleted: false, keepTracking: true };
   }
   if (!await hasOrigin(ctx)) return { deleted: false, keepTracking: false };
@@ -327,7 +339,7 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
     ctx.notices.push(`Kept origin/${branch}: the ${ctx.baseBranch} base could not be refreshed from origin, so its landing there is unproven; retry teardown once origin answers.`);
     return { deleted: false, keepTracking: true };
   }
-  const advertised = await advertisedTip(ctx, branch);
+  const advertised = await readAdvertisedTip(ctx.exec, "origin", branch);
   if (advertised === null) return { deleted: false, keepTracking: false };
   const unbound = ctx.evidence.rule === "landed" ? await unboundLanding(ctx) : null;
   if (unbound !== null) {
@@ -335,10 +347,10 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
     return { deleted: false, keepTracking: true };
   }
   const safe = ctx.evidence.rule === "discard" ? localHead !== null && await isContainedIn(ctx.exec, advertised, localHead)
-    : await isLandedInBase(ctx.exec, advertised, ctx.baseOid);
+    : await isLandedInBase(ctx.exec, advertised, ctx.baseOid, recordedLanding(ctx));
   if (!safe) {
     ctx.notices.push(`Kept origin/${branch}: ${ctx.evidence.rule === "discard"
-      ? "its advertised tip is not contained in the retiring local branch" : "its commits have not landed in base"}.`);
+      ? "its advertised tip is not contained in the retiring local branch" : UNCONFIRMED_LANDING}.`);
     return { deleted: false, keepTracking: true };
   }
   const result = await deleteRemoteBranch(ctx.exec, "origin", branch, advertised);

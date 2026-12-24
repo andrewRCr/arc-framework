@@ -53,14 +53,14 @@ import { composeDeliveryMemberTarget } from
   "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import type { ReviewResult } from
   "../../src/scripts/review-gate/core/review-result.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 describe("review contribution applicability against Git", () => {

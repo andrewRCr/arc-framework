@@ -3,7 +3,8 @@
 import { pullRequestRun } from "../helpers/github-published-checks.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { mkdir, writeFile } from "node:fs/promises";
-import { delimiter, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleReviewChecksAwait, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewStatus } from "../../src/handlers/review.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
@@ -38,7 +39,7 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec, execFileAsync } from "../helpers/integration.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { seedHostedReviewLaunch, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { completeHostedReview } from "../../src/lib/git/hosted-review-starting-point.js";
 import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
@@ -52,7 +53,7 @@ const claimId = "0123456789abcdef0123456789abcdef";
 const hostedFailureReason = "provider-supplemental-marker-unattributed";
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 const IDENTITY = SlugSchema.parse("andrew");
@@ -84,9 +85,9 @@ async function git(root: string, args: readonly string[]): Promise<string> {
   return (await execFileAsync("git", [...args], { cwd: root })).stdout.trim();
 }
 
-async function withHost<T>(bin: string, run: () => Promise<T>): Promise<T> {
+async function withHost<T>(hostPath: string, run: () => Promise<T>): Promise<T> {
   const prior = process.env.PATH;
-  process.env.PATH = `${bin}${delimiter}${prior ?? ""}`;
+  process.env.PATH = hostPath;
   try {
     return await run();
   } finally {
@@ -113,8 +114,7 @@ async function installHost(root: string, headSha: string, remote: string, branch
   const runs = event === null ? [] : [pullRequestRun({
     event, head_sha: headSha, pull_requests: [{ number: pullRequest, head: { sha: headSha }, base: { repo: { id: 49 } } }],
   })];
-  const host = `#!/usr/bin/env node
-const args = process.argv.slice(2);
+  const body = `const args = process.argv.slice(2);
 const command = args.slice(0, 2).join(" ");
 const print = value => console.log(JSON.stringify(value));
 if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)} });
@@ -137,12 +137,7 @@ else if (command === "api --paginate")
   print(args.some(arg => arg.includes("/actions/runs?")) ? ${JSON.stringify([{ workflow_runs: runs }])} : [[]]);
 else { console.error("unexpected host invocation:", ...args); process.exitCode = 1; }
 `;
-  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
-  if (process.platform === "win32") {
-    await writeFile(join(bin, "gh.cjs"), host);
-    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
-  }
-  return bin;
+  return await writeFakeProgram(bin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body });
 }
 
 async function recordHostedReview(root: string, base: string, head: string, outcome: ReviewOutcome, branch: string,
@@ -329,8 +324,8 @@ async function reviewedErrand(
   const publish = await options.arrange?.(root);
   const headSha = await git(root, ["rev-parse", "HEAD"]);
   await git(root, ["push", "origin", branch]);
-  const bin = await installHost(root, headSha, remote, branch);
-  await withHost(bin, async () => {
+  const hostPath = await installHost(root, headSha, remote, branch);
+  await withHost(hostPath, async () => {
     if (carrier === "hosted") await recordHostedReview(root, base, headSha, options.outcome ?? "clean", branch, options.recordStartingPoint);
     else await recordLocalReview(root, options.localStatus);
   });
@@ -339,7 +334,7 @@ async function reviewedErrand(
     wrap: (exec: GitExecLike) => GitExecLike = (exec) => exec,
     current: typeof target = target,
     options: { additionalPass?: string; source?: string } = {},
-  ) => withHost(bin, async () => {
+  ) => withHost(hostPath, async () => {
     const output: string[] = [];
     const exits: number[] = [];
     await handleReviewStatus({ target: JSON.stringify(current), ...options }, undefined, {
@@ -370,7 +365,7 @@ async function reviewedErrand(
     return { ...target, headSha: reconciled };
   };
   return { root, base, target, paths, status, publish, reconcile,
-    awaitChecks: async (expectedExitCode = 0) => withHost(bin, async () => {
+    awaitChecks: async (expectedExitCode = 0) => withHost(hostPath, async () => {
       const result = await runHandlerAt(root, () => handleReviewChecksAwait({ repository, pullRequest: String(pullRequest), headSha,
         timeoutMs: "1500", pollIntervalMs: "100" }, {
         readTimingSettings: async () => ({ "review.checks_await_timeout_seconds": "30", "review.checks_await_initial_poll_interval_seconds": "1" }),

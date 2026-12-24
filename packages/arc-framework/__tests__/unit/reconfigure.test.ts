@@ -7,7 +7,7 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock atomicWriteJson — unit tests use virtual IO
@@ -27,6 +27,9 @@ import type { PlannedRemoval } from "../../src/lib/manifest/plan.js";
 import type { RemovalDecision } from "../../src/prompts/removal-prompts.js";
 import { createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
+import { fixturePath } from "../helpers/fixture-path.js";
+
+const PROJECT_ROOT = resolve("/project");
 
 // --- Helpers ---
 
@@ -87,6 +90,8 @@ async function mockIO(
   currentFiles: Record<string, string> = {},
 ): Promise<FixtureIO> {
   const templateDir = await createTestPackage(templateFiles);
+  const arcDir = join(PROJECT_ROOT, ".arc");
+  const installed = new Set(Object.keys(manifest.files).map((key) => join(arcDir, key)));
   const manifestJson = JSON.stringify(manifest);
   const pristineJson = JSON.stringify(pristineStore);
   const absent = (): NodeJS.ErrnoException => Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -97,17 +102,14 @@ async function mockIO(
       if (path.endsWith("manifest.json")) return manifestJson;
       if (path.endsWith("pristine.json")) return pristineJson;
       if (path.endsWith(".gitignore")) throw absent();
-      // Current file reads (path includes .arc/ prefix from arcDir join)
       for (const [key, val] of Object.entries(currentFiles)) {
-        if (path.endsWith(key)) return val;
+        if (path === join(arcDir, key)) return val;
       }
-      // An .arc/ file the manifest does not list is not installed yet
-      const installed = /\/\.arc\/(.+)$/u.exec(path)?.[1];
-      if (installed !== undefined && !(installed in manifest.files)) throw absent();
+      // an .arc file the manifest does not list is not installed yet
+      if (path.startsWith(arcDir + sep) && !installed.has(path)) throw absent();
       if (path.startsWith(templateDir + sep)) return readFile(path, "utf-8");
-      // Fallback current file reads
       for (const [key, val] of Object.entries(templateFiles)) {
-        if (path.endsWith(key)) return val;
+        if (path === join(arcDir, key)) return val;
       }
       // Default: return simple content for any .arc/ file read
       return "file content";
@@ -183,7 +185,7 @@ describe("runReconfigure", () => {
 
     try {
       await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: minimalRecipe,
@@ -213,7 +215,7 @@ describe("runReconfigure", () => {
     const io = await mockIO(manifest, pristineStore, templateFiles);
 
     await runReconfigure({
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
       recipe: minimalRecipe,
@@ -243,11 +245,11 @@ describe("runReconfigure", () => {
     io.writeFile = async (path, content) => { written.set(path, content); };
 
     await runReconfigure({
-      cwd: "/project", io, templateDir: io.templateDir, recipe: minimalRecipe,
+      cwd: PROJECT_ROOT, io, templateDir: io.templateDir, recipe: minimalRecipe,
       newInstallConfig: { project_name: "Test Project", pm_mode: "none", tools: ["claude"], team_mode: false },
     });
 
-    expect(written.get(join("/project", ".ignore")) ?? "").toContain(ARC_IGNORE_BLOCK);
+    expect(written.get(join(PROJECT_ROOT, ".ignore")) ?? "").toContain(ARC_IGNORE_BLOCK);
   });
 
   it("produces correct file additions when switching to arc-in-git", async () => {
@@ -265,7 +267,7 @@ describe("runReconfigure", () => {
     const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const result = await runReconfigure({
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
       recipe: modeRecipe,
@@ -289,7 +291,7 @@ describe("runReconfigure", () => {
     const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const result = await runReconfigure({
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
       recipe,
@@ -328,7 +330,7 @@ describe("runReconfigure", () => {
     ]);
 
     const result = await runReconfigure({
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
       recipe,
@@ -363,7 +365,7 @@ describe("runReconfigure", () => {
     );
 
     const result = await runReconfigure({
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
       recipe,
@@ -397,7 +399,7 @@ describe("runReconfigure", () => {
     const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const result = await runReconfigure({
-      cwd: "/project",
+      cwd: PROJECT_ROOT,
       io,
       templateDir: io.templateDir,
       recipe: minimalRecipe,
@@ -434,7 +436,7 @@ describe("runReconfigure", () => {
       );
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: literalClaims(["reference/QUICK-REFERENCE.template.md"], "Configurable"),
@@ -475,7 +477,7 @@ describe("runReconfigure", () => {
       );
 
       await expect(runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: literalClaims(["reference/QUICK-REFERENCE.template.md"], "Configurable"),
@@ -507,7 +509,7 @@ describe("runReconfigure", () => {
       );
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: literalClaims(["reference/README.template.md"]),
@@ -549,7 +551,7 @@ describe("runReconfigure", () => {
       );
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: literalClaims(["reference/README.md"]),
@@ -573,7 +575,7 @@ describe("runReconfigure", () => {
       const manifest = makeManifest({ files: { [outputPath]: entry } });
       const io = await mockIO(manifest, {}, { "reference/PROJECT-PRD.template.md": "# PRD\n" });
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: literalClaims(["reference/PROJECT-PRD.template.md"], "Scaffolded"),
@@ -602,7 +604,7 @@ describe("runReconfigure", () => {
       const io = await mockIO(manifest, pristineStore, templateFiles);
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: modeRecipe,
@@ -629,7 +631,7 @@ describe("runReconfigure", () => {
       const io = await mockIO(manifest, pristineStore, templateFiles);
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe,
@@ -677,7 +679,7 @@ describe("runReconfigure", () => {
       );
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: literalClaims(["reference/QUICK-REFERENCE.template.md"], "Configurable"),
@@ -701,7 +703,7 @@ describe("runReconfigure", () => {
       const io = await mockIO(manifest, pristineStore, templateFiles);
 
       await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe,
@@ -735,7 +737,7 @@ describe("runReconfigure", () => {
       const io = await mockIO(manifest, pristineStore, templateFiles);
 
       const result = await runReconfigure({
-        cwd: "/project",
+        cwd: PROJECT_ROOT,
         io,
         templateDir: io.templateDir,
         recipe: minimalRecipe,
@@ -781,7 +783,7 @@ describe("runReconfigure refusals before writing", () => {
       ...io,
       exec: vi.fn(async (_command: string, args: readonly string[]) => ({
         stdout: args.includes("status")
-          ? entries.filter((entry) => args.includes(entry.slice(3))).map((entry) => `${entry}\0`).join("")
+          ? entries.filter((entry) => args.map(fixturePath).includes(entry.slice(3))).map((entry) => `${entry}\0`).join("")
           : "",
         stderr: "",
       })),
@@ -790,7 +792,7 @@ describe("runReconfigure refusals before writing", () => {
 
   function reconfigure(io: FixtureIO, dryRun = false): ReturnType<typeof runReconfigure> {
     return runReconfigure({
-      cwd: "/project", io, templateDir: io.templateDir, recipe: modeRecipe, newInstallConfig: toArcInGit, dryRun,
+      cwd: PROJECT_ROOT, io, templateDir: io.templateDir, recipe: modeRecipe, newInstallConfig: toArcInGit, dryRun,
     });
   }
 
@@ -812,7 +814,7 @@ describe("runReconfigure refusals before writing", () => {
       whatHappened: "reconfigure would rewrite files that have uncommitted changes",
       whatToDo: "Commit or stash these changes, then retry `arc init --reconfigure`.",
     });
-    const statusArgs = vi.mocked(dirty.exec).mock.calls[0]?.[1];
+    const statusArgs = vi.mocked(dirty.exec).mock.calls[0]?.[1].map(fixturePath);
     expect(statusArgs).toEqual(expect.arrayContaining([
       ".arc/system/arc-config.yml", ".arc/reference/TECHNICAL-OVERVIEW.md", ".arc/system/.internal/manifest.json",
     ]));
@@ -849,7 +851,7 @@ describe("runReconfigure refusals before writing", () => {
       ],
     );
     const toNone = (io: FixtureIO, action: "remove" | "keep"): ReturnType<typeof runReconfigure> => runReconfigure({
-      cwd: "/project", io, templateDir: io.templateDir, recipe: setup.recipe,
+      cwd: PROJECT_ROOT, io, templateDir: io.templateDir, recipe: setup.recipe,
       newInstallConfig: { ...setup.manifest.install_config, pm_mode: "none" }, resolveRemovals: decide(action),
     });
     const editedOverview = async (): Promise<FixtureIO> => withStatus(

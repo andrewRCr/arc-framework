@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import {
@@ -32,9 +32,10 @@ async function createFixture(): Promise<Fixture> {
 
 describe("resolveMarkerPath", () => {
   it("returns `.arc/user/{identity}/.internal/release-setup.json` under cwd", () => {
-    const path = resolveMarkerPath({ cwd: "/repo", identity: "alice" });
+    const cwd = resolve("/repo");
+    const path = resolveMarkerPath({ cwd, identity: "alice" });
 
-    expect(path).toBe("/repo/.arc/user/alice/.internal/release-setup.json");
+    expect(path).toBe(join(cwd, ".arc", "user", "alice", ".internal", "release-setup.json"));
   });
 });
 

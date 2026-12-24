@@ -15,10 +15,12 @@ import { selectsCandidateLineageCase, type CandidateLineagePartition } from "./c
 import { makeInteractionContext } from "./interaction-context.js";
 import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+import { writeFakeProgram } from "./fake-program.js";
 import { promisify } from "node:util";
 
 import { afterAll, afterEach, describe, expect, it as vitestIt, onTestFinished, vi } from "vitest";
@@ -95,11 +97,12 @@ import { createIntegrationMergeDependencies } from "../../src/scripts/integratio
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 import type { MergeMethodResolveResult } from "../../src/scripts/review-gate/merge-method.js";
 import { deliveryThreeMemberStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { runHandlerAt, type HandlerRunResult } from "../helpers/handler.js";
+import { runHandlerAt, runInProcessAt, type HandlerRunResult } from "../helpers/handler.js";
 import {
   cleanupTempDir,
   createTempRepo,
 } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   copyPreparedRepository,
   prepareRepositoryTemplate,
@@ -120,7 +123,7 @@ import type {
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
-import { withInRepoStore } from "./in-repo-store-override.js";
+import { useInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "./store/seed-store.js";
 import { seedReviewBaseRemote } from "./review-base-remote.js";
 import { seedPrivateDeliveryPlan } from "./store/private-delivery-plan.js";
@@ -140,7 +143,20 @@ function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }
 
+/**
+ * the running case's signal, which only that case's own calls can read
+ *
+ * a case cut at its time limit runs on beside the next one, so a variable they shared would hold the other's signal.
+ */
+const caseSignal = new AsyncLocalStorage<AbortSignal | undefined>();
+
+/** end a case that runs on past its time limit before it starts anything else, so its repository is released */
+function stopIfCut(): void {
+  caseSignal.getStore()?.throwIfAborted();
+}
+
 async function git(cwd: string, args: string[]): Promise<string> {
+  stopIfCut();
   const { stdout } = await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd });
   return stdout.trim();
 }
@@ -151,8 +167,9 @@ function optionValue(args: readonly string[], option: string): string | undefine
 }
 
 /** Drive CLI-produced option values through their public handler seam. */
-async function runArc(args: string[], cwd: string): Promise<HandlerRunResult> {
-  if (suiteMode === "e2e") return runBuiltArc(args, cwd);
+async function runArc(args: string[], cwd: string, env?: Readonly<Record<string, string>>): Promise<HandlerRunResult> {
+  stopIfCut();
+  if (suiteMode === "e2e") return runBuiltArc(args, cwd, env === undefined ? undefined : { env });
   return runHandlerAt(cwd, async () => {
     const command = args.join(" ");
     if (command === "init --yes --name example") {
@@ -180,7 +197,7 @@ async function runArc(args: string[], cwd: string): Promise<HandlerRunResult> {
       return;
     }
     throw new Error(`Unsupported handler command: ${command}`);
-  });
+  }, { signal: caseSignal.getStore(), ...(env === undefined ? {} : { env }) });
 }
 
 /** Drive an explicit-stdin CLI request through the matching public handler seam. */
@@ -190,6 +207,7 @@ async function runArcWithStdin(
   input: string,
   options: HandlerInvocationOptions = {},
 ): Promise<HandlerRunResult> {
+  stopIfCut();
   if (suiteMode === "e2e") return runBuiltArcWithStdin(args, cwd, input, options);
   return runHandlerAt(cwd, async () => {
     const path = args.filter((arg) => arg !== "-").join(" ");
@@ -215,7 +233,7 @@ async function runArcWithStdin(
       return;
     }
     throw new Error(`Unsupported handler command: ${path}`);
-  }, { env: options.env });
+  }, { env: options.env, signal: caseSignal.getStore() });
 }
 
 interface Envelope {
@@ -307,24 +325,30 @@ function onStore(): boolean {
 
 function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
   const store = onStore();
-  const prepared = initializedTemplates.get(store) ?? prepareRepositoryTemplate(initializedShape, async () => {
+  // every case shares the template, so the case that happens to build it must not end the build when it is cut
+  const prepared = initializedTemplates.get(store) ?? caseSignal.run(undefined, () => prepareRepositoryTemplate(initializedShape, async () => {
     const root = await createTempRepo("arc-candidate-lineage-template-");
-    const initialized = await runArc(["init", "--yes", "--name", "example"], root);
+    // the build outlives a cut case, so it names its store rather than reading the next case's override
+    const initialized = await runArc(["init", "--yes", "--name", "example"], root, { [IN_REPO_STORE_OVERRIDE]: store ? "" : "1" });
     expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
     await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
     await git(root, ["commit", "-m", "install ARC"]);
     return root;
-  });
+  }));
   initializedTemplates.set(store, prepared);
   return prepared;
 }
 
 afterAll(async () => {
-  await Promise.all([...initializedTemplates.values()].map(async (template) => cleanupTempDir((await template).root)));
+  // a template whose setup failed must not keep the others from removal, and its failure stays reported
+  const templates = await Promise.allSettled([...initializedTemplates.values()]);
+  await removeGitBackedDirs(templates.flatMap(template => template.status === "fulfilled" ? [template.value.root] : []));
+  const failed = templates.flatMap(template => template.status === "rejected" ? [template.reason] : []);
+  if (failed.length > 0) throw new AggregateError(failed, "A store template failed to initialize.");
 });
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => cleanupTempDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 function envelope(result: HandlerRunResult): Envelope {
@@ -877,13 +901,12 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await git(root, ["config", `url.file://${remote}.insteadOf`, origin]);
     await git(root, ["remote", "add", "origin", origin]);
     await mkdir(bin);
-    const host = join(bin, "gh");
-    await writeFile(host, ["#!/bin/sh", 'case "$1:$2" in',
+    const body = ['case "$1:$2" in',
       `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
       "pr:list) printf '%s\\n' '[]' ;;",
-      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-    await chmod(host, 0o755);
-    vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
+      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+    const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+    vi.stubEnv("PATH", PATH);
     onTestFinished(() => { vi.unstubAllEnvs(); });
   }
 
@@ -1452,13 +1475,8 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
  * passed root, which the subprocess verbs satisfy by construction and an in-process call does not.
  */
 async function inRepository<T>(root: string, run: () => Promise<T>): Promise<T> {
-  const previous = process.cwd();
-  process.chdir(root);
-  try {
-    return await run();
-  } finally {
-    process.chdir(previous);
-  }
+  stopIfCut();
+  return runInProcessAt(root, run, caseSignal.getStore());
 }
 
 async function composeLineageReview(
@@ -1800,8 +1818,11 @@ export function registerCandidateLineageSuite(mode: CandidateLineageSuiteMode, p
     timeout?: number,
   ) => {
     const selected = selectsCandidateLineageCase(mode, name, partition);
-    if (selected) vitestIt(name, IN_REPO_SUBJECTS.has(name) ? async () => withInRepoStore(async () => handler()) : handler,
-      timeout);
+    if (!selected) return;
+    vitestIt(name, ({ signal }) => caseSignal.run(signal, async () => {
+      if (IN_REPO_SUBJECTS.has(name)) useInRepoStore();
+      await handler();
+    }), timeout);
   }) as typeof vitestIt;
   registerReviewFixCandidateLineage(it);
   registerReviewBearingIntegration(it);

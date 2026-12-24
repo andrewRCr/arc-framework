@@ -1,7 +1,8 @@
 /** Default integration adapters preserve native project repair before opening review-family readers. */
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { handleIntegrationCheckpoint, handleIntegrationMerge } from "../../src/handlers/integration.js";
@@ -56,7 +57,7 @@ async function fixture() {
   const pull = { number: 42, state: "open", merged: false, draft: false, mergeable: true, mergeable_state: "clean", merge_commit_sha: mergeCommit,
     head: { ref: "topic/opaque", sha: head, repo: { full_name: "owner/repo" } },
     base: { ref: "main", sha: base, repo: { full_name: "owner/repo" } } };
-  await writeFile(join(bin, "gh"), ["#!/bin/sh", 'printf "%s %s\\n" "$1" "$2" >> "$0.calls"', 'case "$1:$2" in',
+  const body = ['printf "%s %s\\n" "$1" "$2" >> "$0.calls"', 'case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify([candidate])}' ;;`,
     "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
@@ -64,8 +65,8 @@ async function fixture() {
     `api:repos/owner/repo/commits/${mergeCommit}) printf '%s\\n' '${JSON.stringify({ sha: mergeCommit, parents: [{ sha: base }, { sha: head }] })}' ;;`,
     `api:repos/owner/repo/branches/main) printf '%s\\n' '{}' ;;`,
     `api:repos/owner/repo) printf '%s\\n' '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}' ;;`,
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-  await chmod(join(bin, "gh"), 0o755);
+    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+  await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
   return { ...h, cwd, primary, bin, checkpoint };
 }
 

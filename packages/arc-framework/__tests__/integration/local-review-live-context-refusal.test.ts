@@ -12,7 +12,7 @@ import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/po
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
 import { execFileAsync, makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 // The refusals over committed metas and in-repo identity refs are the in-repo implementation's own reads.
@@ -23,7 +23,7 @@ const branch = "chore/context-refusal";
 const claimId = "0123456789abcdef0123456789abcdef";
 const identityRef = "refs/arc/user/andrew/errands";
 const projectRoot = resolve(import.meta.dirname, "../../../..");
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
 async function git(root: string, args: string[]): Promise<string> {
   return (await execFileAsync("git", args, { cwd: root })).stdout.trim();

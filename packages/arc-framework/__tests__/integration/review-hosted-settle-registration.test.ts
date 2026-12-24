@@ -10,11 +10,11 @@ import { createGhChangeRequestResolutionPort } from "../../src/scripts/review-ga
 import { resolveLocalChangeRequest } from "../../src/scripts/review-gate/change-request.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { HostedSettleCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
 describe("hosted fix settlement with repository ancestry", () => {
   it.each(["ancestor", "diverged", "missing"])("routes a host's %s head through the public handler", async scenario => {

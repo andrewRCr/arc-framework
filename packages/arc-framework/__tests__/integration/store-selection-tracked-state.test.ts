@@ -7,6 +7,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { createStore, selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
 import { bindProjectionFanOut, disposeProjectionFanOut } from "../../src/lib/store/projection/fan-out-binding.js";
@@ -14,7 +15,8 @@ import { locateProjection } from "../../src/lib/store/projection/location.js";
 import { beginProjectionCommand } from "../../src/lib/store/projection/process-state.js";
 import { findTrackedStateRoots } from "../../src/lib/store/selection.js";
 import type { StoreResult } from "../../src/lib/store/refusal.js";
-import { cleanupTempDir, commitAll, createTempRepo, makeGitExec, makeGitExecInput } from "../helpers/integration.js";
+import { commitAll, createTempRepo, makeGitExec, makeGitExecInput } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { testStorePorts } from "../helpers/store/in-repo-ports.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
 
@@ -61,7 +63,7 @@ async function expectNoStoreWrites(root: string): Promise<void> {
 
 const provenance = { verb: "test", lifecycleAction: "update" };
 
-afterEach(async () => { await Promise.all(cleanup.splice(0).map((dir) => cleanupTempDir(dir))); });
+afterEach(async () => { await removeGitBackedDirs(cleanup.splice(0)); });
 
 describe("the tracked-state refusal", () => {
   it.each(STATE_ROOTS)("refuses at first use, before any store write, over a tree tracking %s",
@@ -260,7 +262,7 @@ async function refusedStatus(root: string): Promise<string> {
   return refusal.refusal.remedy.text;
 }
 
-it("migrates a base that still tracks state by following the refusal", async () => {
+it("migrates a base that still tracks state by following the refusal", async ({ signal }) => {
   const parent = await mkdtemp(join(tmpdir(), "arc-hand-migration-"));
   cleanup.push(parent);
   const { origin, cloneA: base, cloneB: next, cleanup: cleanupClones } = await setupMultiClone({ parent,
@@ -311,10 +313,11 @@ it("migrates a base that still tracks state by following the refusal", async () 
   await git(base, "add", "-f", "--", ".arc/user/README.md");
   await git(base, "add", "-A");
   const cliBin = resolve(import.meta.dirname, "../../../../node_modules/.bin");
-  const hookGitOptions = { cwd: base, env: { ...process.env, PATH: `${cliBin}${delimiter}${process.env.PATH ?? ""}` } };
-  const installCommit = await execFileAsync("git", [
+  // the hooks a commit and a push run can outlast the time limit, so the test's signal stops them with their Git
+  const gitWithHooks = createExecaGitExec(undefined, { ...process.env, PATH: `${cliBin}${delimiter}${process.env.PATH ?? ""}` });
+  const installCommit = await gitWithHooks("git", [
     "commit", "-m", "chore: install ARC", "-m", "Context: standalone (maintenance)",
-  ], hookGitOptions);
+  ], { cwd: base, signal });
   expect(installCommit.stdout + installCommit.stderr).toContain("Pre-commit checks PASSED");
   expect(installCommit.stdout + installCommit.stderr).toContain("Commit validation PASSED");
   const { files: installed }: { files: Record<string, unknown> } =
@@ -324,7 +327,7 @@ it("migrates a base that still tracks state by following the refusal", async () 
   expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS, ...localFiles)).toBe("");
 
   expect(remedy).toContain("publish the base with `git push` and the store with `arc sync`");
-  await execFileAsync("git", ["push"], hookGitOptions);
+  await gitWithHooks("git", ["push"], { cwd: base, signal });
   await arcOk(base, ["sync"]);
   await git(next, "pull", "--ff-only");
   expect(await git(next, "show", "HEAD:.arc-legacy/active/record.md")).toBe("tracked state");

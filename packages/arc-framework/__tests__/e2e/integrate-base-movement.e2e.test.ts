@@ -19,10 +19,11 @@ import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   advanceBase,
   arrangeBranchSide,
@@ -30,6 +31,7 @@ import {
   writeUnavailableBaseReadShim,
   type BaseMovementKind,
 } from "../helpers/base-advance.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
@@ -70,10 +72,7 @@ function sharedSurface(edits: { readonly first?: string; readonly last?: string 
 }
 
 afterEach(async () => {
-  while (cleanups.length > 0) {
-    const path = cleanups.pop();
-    if (path !== undefined) await cleanupTempDir(path);
-  }
+  await removeGitBackedDirs(cleanups.splice(0));
 });
 
 const META = `${makeMetaFixture(WORK_UNIT, {
@@ -99,7 +98,7 @@ async function installHost(
   repository: string,
   remote: string,
   predecessor: { readonly ref: string; readonly head: string; readonly number: number } | null,
-): Promise<{ bin: string; headFile: string }> {
+): Promise<{ PATH: string; headFile: string }> {
   const bin = join(repository, ".arc-fixture", "bin");
   const headFile = join(repository, ".arc-fixture", "head-sha");
   // The host remembers its own merge: exact confirmation re-reads the pull request and requires it to report
@@ -113,9 +112,10 @@ async function installHost(
     state: "MERGED", baseRefName: "main", headRefName: predecessor.ref, headRefOid: predecessor.head,
   };
   await mkdir(bin, { recursive: true });
-  const host = `#!/usr/bin/env node
-const fs = require("node:fs");
-const runGit = (...args) => require("node:child_process").execFileSync("git",
+  const basePath = process.env.PATH ?? "";
+  const body = `const fs = require("node:fs");
+const git = ${JSON.stringify(resolveRealProgram("git", basePath))};
+const runGit = (...args) => require("node:child_process").execFileSync(git,
   ["--git-dir", ${JSON.stringify(remote)}, ...args], { encoding: "utf8" }).trim();
 const args = process.argv.slice(2);
 const command = args.slice(0, 2).join(" ");
@@ -176,17 +176,12 @@ else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}/merge") {
 }
 else { console.error("Unexpected host invocation:", ...args); process.exitCode = 1; }
 `;
-  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
-  if (process.platform === "win32") {
-    await writeFile(join(bin, "gh.cjs"), host);
-    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
-  }
-  return { bin, headFile };
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "node", basePath, body });
+  return { PATH, headFile };
 }
 
 interface LandingFixture {
   readonly repository: string;
-  readonly bin: string;
   readonly env: Record<string, string>;
   readonly publication: unknown;
   readonly readiness: unknown;
@@ -315,7 +310,7 @@ async function publishedAtLanding(
   };
   await publishHead();
   const env = {
-    PATH: `${host.bin}${delimiter}${process.env["PATH"] ?? ""}`,
+    PATH: host.PATH,
     GIT_TERMINAL_PROMPT: "0",
   };
 
@@ -349,7 +344,7 @@ async function publishedAtLanding(
   await publishHead();
   await git(repository, ["push", "-u", "origin", HEAD_REF]);
 
-  return { repository, bin: host.bin, env, implementationHead, predecessorHead,
+  return { repository, env, implementationHead, predecessorHead,
     publication: options.humanPublication === true ? published.stdout + published.stderr
       : options.acceptedStop === true ? JSON.parse(published.stdout) as unknown : undefined,
     readiness: options.acceptedStop === true ? JSON.parse(reviewed.stdout) as unknown : undefined };
@@ -723,7 +718,7 @@ describe("the checkpoint's own base read", () => {
 
     const result = await runCheckpoint(fixture, {
       ...fixture.env,
-      PATH: `${shimDir}${delimiter}${fixture.bin}${delimiter}${process.env["PATH"] ?? ""}`,
+      PATH: [shimDir, fixture.env.PATH].join(delimiter),
       [shim.armVariable]: "1",
     });
 

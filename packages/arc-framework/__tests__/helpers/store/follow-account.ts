@@ -62,7 +62,7 @@ export async function advanceFollowAccount(f: Awaited<ReturnType<typeof followAc
   const current = join(f.h.a.root, "account-current-home.git");
   await f.h.a.exec("git", ["init", "--bare", current]);
   expect(await invokeStoreMigrate(["--to", current], f.h.ports)).toMatchObject({ status: "ok" });
-  await writeFile(f.h.follower.config, `storage.backing_repository: ${JSON.stringify(current)}\n`);
+  await writeFile(f.h.follower.config, `storage.backing_repository: '${current}'\n`);
   return current;
 }
 

@@ -1,7 +1,8 @@
 /** Native local review defaults publish portable results from their authenticated checkout owner. */
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { launchSizing } from "../helpers/review-protocol.js";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
@@ -66,17 +67,12 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   const bin = join(cwd, ".arc/system/.internal/host-bin");
   await mkdir(bin, { recursive: true });
-  const gh = "#!/usr/bin/env node\nconst a=process.argv.slice(2);\n"
+  const body = "const a=process.argv.slice(2);\n"
     + "if(a[0]==='pr'&&a[1]==='list') console.log('[]');\n"
     + "else if(a[0]==='repo'&&a[1]==='view') console.log(JSON.stringify({nameWithOwner:'owner/repository'}));\n"
     + "else {console.error('Unexpected gh invocation',a);process.exit(1);}\n";
-  await writeFile(join(bin, "gh"), gh);
-  await chmod(join(bin, "gh"), 0o755);
-  if (process.platform === "win32") {
-    await writeFile(join(bin, "gh.cjs"), gh);
-    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
-  }
-  vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
+  const hostPath = await writeFakeProgram(bin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body });
+  vi.stubEnv("PATH", hostPath);
   onTestFinished(() => { vi.unstubAllEnvs(); });
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");

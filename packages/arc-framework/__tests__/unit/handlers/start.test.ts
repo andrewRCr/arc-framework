@@ -9,8 +9,14 @@
  * the resume verb, and the shared helpers are mocked at the module seam.
  */
 
+import { join, resolve } from "node:path";
 import { makeInteractionContext } from "../../helpers/interaction-context.js";
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
+
+const REPO_ROOT = resolve("/repo");
+const REPOS_ROOT = resolve("/repos");
+const PRIMARY_ROOT = join(REPOS_ROOT, "myrepo");
+const WIDGET_ROOT = join(REPOS_ROOT, "myrepo.plan-widget");
 
 // --- Mocks ---
 
@@ -123,7 +129,7 @@ vi.mock("../../../src/lib/git/worktree-roster.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/lib/git/worktree-roster.js")>();
   return {
     ...actual,
-    resolvePrimaryWorktreePath: async () => "/repos/myrepo",
+    resolvePrimaryWorktreePath: async () => PRIMARY_ROOT,
   };
 });
 
@@ -138,7 +144,7 @@ vi.mock("../../../src/handlers/shared.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../src/handlers/shared.js")>(),
   resolveUserIdentity: async () => "andrew",
   isHandledError: () => false,
-  requireArcProjectRoot: () => "/repo",
+  requireArcProjectRoot: () => REPO_ROOT,
   resolveCurrentBranchName: async () => "feat/widget",
 }));
 
@@ -152,7 +158,7 @@ vi.mock("../../../src/lib/io-context.js", () => ({
   }),
 }));
 
-vi.mock("../../../src/lib/paths.js", () => ({ getInternalTemplatePath: () => "/tmpl" }));
+vi.mock("../../../src/lib/paths.js", () => ({ getInternalTemplatePath: () => resolve("/tmpl") }));
 
 const { handleStart } = await import("../../../src/handlers/start.js");
 
@@ -225,7 +231,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
 
     await handleStart("widget", { new: true }, makeTestContext());
@@ -264,7 +270,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
 
     await handleStart("widget", { new: true }, makeTestContext());
@@ -335,7 +341,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
     mockExec.mockImplementation(async (_cmd, args) => {
       if (args[0] === "rev-parse" && String(args[1]).endsWith("^{commit}")) {
@@ -355,7 +361,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
 
     await handleStart("widget", { new: true }, makeTestContext());
@@ -369,7 +375,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
     mockExec.mockImplementation(async (_cmd, args) => {
       if (args[0] === "rev-parse" && String(args[1]).endsWith("^{commit}")) {
@@ -391,7 +397,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
     mockExec.mockImplementation(async (_cmd, args) =>
       args[0] === "rev-parse" ? { stdout: "abc1234\n", stderr: "" } : { stdout: "", stderr: "" },
@@ -402,7 +408,7 @@ describe("handleStart — dispatch orchestration", () => {
     expect(mockExec).toHaveBeenCalledWith(
       "git",
       ["add", ".arc/active/meta-widget.md", ".arc/backlog/ROADMAP.md"],
-      { cwd: "/repos/myrepo.plan-widget" },
+      { cwd: WIDGET_ROOT },
     );
     expect(mockExec).toHaveBeenCalledWith(
       "git",
@@ -413,17 +419,17 @@ describe("handleStart — dispatch orchestration", () => {
         "-m",
         "Context: meta-widget.md (activation)",
       ],
-      { cwd: "/repos/myrepo.plan-widget" },
+      { cwd: WIDGET_ROOT },
     );
     expect(mockExec).toHaveBeenCalledWith(
       "git",
       ["push", "-u", "origin", "plan/widget"],
-      { cwd: "/repos/myrepo.plan-widget" },
+      { cwd: WIDGET_ROOT },
     );
     expect(mockLog.info).toHaveBeenCalledWith("Committed abc1234 and pushed plan/widget.");
     expect(mockNote).toHaveBeenCalledWith(
       expect.stringContaining(
-        "Primary — start a fresh session in `/repos/myrepo.plan-widget` with your harness of choice, " +
+        `Primary — start a fresh session in \`${WIDGET_ROOT}\` with your harness of choice, ` +
           "then invoke `arc-session`",
       ),
       "Next session",
@@ -448,7 +454,7 @@ describe("handleStart — dispatch orchestration", () => {
       fs: mockBaseFs,
       oracle: expect.objectContaining({ baseBranch: "main" }),
     }));
-    expect(mockBaseReadFile).toHaveBeenCalledWith("/repo/.arc/backlog/planned/widget/meta-widget.md");
+    expect(mockBaseReadFile).toHaveBeenCalledWith(join(REPO_ROOT, ".arc/backlog/planned/widget/meta-widget.md"));
     expect((mockNote.mock.calls[0]?.[1] as string)).toBe("Graduated");
   });
 
@@ -458,7 +464,7 @@ describe("handleStart — dispatch orchestration", () => {
       status: "graduated",
       branch: "plan/widget",
       metaPath: ".arc/active/meta-widget.md",
-      worktreePath: "/repos/myrepo.plan-widget",
+      worktreePath: WIDGET_ROOT,
       outcome: { status: "ok", advisories: [] },
     });
     mockExec.mockImplementation(async (_cmd, args) => {
@@ -518,7 +524,7 @@ describe("handleStart — dispatch orchestration", () => {
       status: "graduated",
       branch: "plan/widget",
       metaPath: ".arc/active/meta-widget.md",
-      worktreePath: "/repos/myrepo.plan-widget",
+      worktreePath: WIDGET_ROOT,
       outcome: { status: "ok", advisories: [] },
     });
     mockExec.mockImplementation(async (_cmd, args) =>
@@ -530,7 +536,7 @@ describe("handleStart — dispatch orchestration", () => {
     expect(mockExec).toHaveBeenCalledWith(
       "git",
       ["add", ".arc/active/meta-widget.md", ".arc/backlog/ROADMAP.md"],
-      { cwd: "/repos/myrepo.plan-widget" },
+      { cwd: WIDGET_ROOT },
     );
     expect(mockExec).toHaveBeenCalledWith(
       "git",
@@ -541,17 +547,17 @@ describe("handleStart — dispatch orchestration", () => {
         "-m",
         "Context: meta-widget.md (activation)",
       ],
-      { cwd: "/repos/myrepo.plan-widget" },
+      { cwd: WIDGET_ROOT },
     );
     expect(mockExec).toHaveBeenCalledWith(
       "git",
       ["push", "-u", "origin", "plan/widget"],
-      { cwd: "/repos/myrepo.plan-widget" },
+      { cwd: WIDGET_ROOT },
     );
     expect(mockLog.info).toHaveBeenCalledWith("Committed def5678 and pushed plan/widget.");
     expect(mockNote).toHaveBeenCalledWith(
       expect.stringContaining(
-        "Primary — start a fresh session in `/repos/myrepo.plan-widget` with your harness of choice, " +
+        `Primary — start a fresh session in \`${WIDGET_ROOT}\` with your harness of choice, ` +
           "then invoke `arc-session`",
       ),
       "Next session",
@@ -643,7 +649,7 @@ describe("handleStart — dispatch orchestration", () => {
     });
     mockRunCreateNew.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repos/myrepo.plan-widget", branch: "plan/widget", wuName: "widget" },
+      value: { worktreePath: WIDGET_ROOT, branch: "plan/widget", wuName: "widget" },
     });
 
     await handleStart("widget", {}, makeTestContext());
@@ -687,7 +693,7 @@ describe("handleStart — dispatch orchestration", () => {
     });
     mockRunColdStart.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repo", branch: "feat/widget", wuName: "widget" },
+      value: { worktreePath: REPO_ROOT, branch: "feat/widget", wuName: "widget" },
     });
 
     await handleStart("widget", { here: true, yes: true }, makeTestContext({ yes: "compatibility" }));
@@ -729,7 +735,7 @@ describe("handleStart — dispatch orchestration", () => {
   it("`--here` with no name cold-starts in place, bypassing dispatch", async () => {
     mockRunColdStart.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repo", branch: "feat/widget", wuName: "widget" },
+      value: { worktreePath: REPO_ROOT, branch: "feat/widget", wuName: "widget" },
     });
 
     await handleStart(undefined, { here: true }, makeTestContext());
@@ -742,7 +748,7 @@ describe("handleStart — dispatch orchestration", () => {
   it("`--here` with a whitespace-only name treats it as omitted and cold-starts in place", async () => {
     mockRunColdStart.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repo", branch: "feat/widget", wuName: "widget" },
+      value: { worktreePath: REPO_ROOT, branch: "feat/widget", wuName: "widget" },
     });
 
     await handleStart("   ", { here: true }, makeTestContext());
@@ -755,7 +761,7 @@ describe("handleStart — dispatch orchestration", () => {
     mockResolveStartDispatch.mockReturnValue({ arm: "create-new" });
     mockRunColdStart.mockResolvedValue({
       ok: true,
-      value: { worktreePath: "/repo", branch: "feat/widget", wuName: "widget" },
+      value: { worktreePath: REPO_ROOT, branch: "feat/widget", wuName: "widget" },
     });
 
     await handleStart("widget", { here: true }, makeTestContext());

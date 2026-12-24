@@ -9,9 +9,9 @@ import { withReviewReport } from "../fixtures/review-report-input.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 
 import { execFile } from "node:child_process";
-import { access, chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
@@ -25,6 +25,7 @@ import {
   runArcWithStdin,
 } from "./helpers.js";
 import { advanceBaseStep, movementPaths } from "../helpers/base-advance.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import {
   copyPreparedRepository,
@@ -35,6 +36,7 @@ import { inProcessReview, localReviewResult, type PreparedLocalReview } from "..
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import { responsePolicyRequest, responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { readErrandRoutedObligation } from "../../src/scripts/review-gate/status-errand.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
 import { renderQueueSet } from "../../src/lib/inbox/queue-storage.js";
@@ -221,8 +223,9 @@ async function setPartialProtection(cwd: string): Promise<void> {
   await writeFile(path, updated, "utf-8");
 }
 
-async function createBareRemote(cwd: string, suffix: string): Promise<string> {
+async function createBareRemote(cwd: string, suffix: string, roots?: string[]): Promise<string> {
   const remoteDir = `${cwd}-${suffix}.git`;
+  roots?.push(remoteDir);
   await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remoteDir]);
   await git(cwd, ["remote", "add", "origin", remoteDir]);
   await git(cwd, ["push", "-u", "origin", "main"]);
@@ -242,18 +245,21 @@ async function invokeReview(cwd: string, command: string[], request: unknown): P
   return JSON.parse(result.stdout.trim()) as ReviewEnvelope;
 }
 
+// in each block below, every test copies the repository its hook made into a variable of its own: a test cut at its
+// time limit runs on beside the next one, and the block's variable would by then name the next test's repository
 describe("arc errand merge", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized");
+    createdTmpDir = await initializedRepository("initialized");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("refuses an invalid lane through the built destructive command boundary", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArcWithStdin(
       ["errand", "merge", "example", "-", "--json"],
       tmpDir,
@@ -292,7 +298,7 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
   branchFile: string;
   ghDir: string;
   remoteDir: string;
-  env: Record<string, string>;
+  env: { PATH: string; ARC_TEST_MERGED_BRANCH_FILE: string };
 }> {
   const remoteDir = `${cwd}-${slug}-remote.git`;
   const ghDir = await mkdtemp(join(tmpdir(), "arc-gh-"));
@@ -309,8 +315,7 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
   const exactArgs = "pr list --repo owner/repo --state merged --head $head --limit 2 --json baseRefName,headRefName,headRefOid";
   const lifecycleArgs = "pr list --repo owner/repo --state all --head $head --limit 100"
     + " --json number,state,baseRefName,headRefName,headRefOid,reviewDecision";
-  const script = [
-    "#!/bin/sh",
+  const body = [
     "set -eu",
     'head=""; previous=""',
     'for argument in "$@"; do',
@@ -331,11 +336,8 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
     "esac",
     "",
   ].join("\n");
-  await writeFile(join(ghDir, "gh"), script, "utf-8");
-  await chmod(join(ghDir, "gh"), 0o755);
-  return { branchFile, ghDir, remoteDir, env: {
-    PATH: `${ghDir}:${process.env.PATH ?? ""}`, ARC_TEST_MERGED_BRANCH_FILE: branchFile,
-  } };
+  const PATH = await writeFakeProgram(ghDir, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return { branchFile, ghDir, remoteDir, env: { PATH, ARC_TEST_MERGED_BRANCH_FILE: branchFile } };
 }
 
 /** Record the opened checkout's exact branch before subsequent steps can switch away from it. */
@@ -346,17 +348,18 @@ function recordMergedBranch(branchFile: string): { command: readonly string[] } 
 }
 
 describe("arc errand check", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized");
+    createdTmpDir = await initializedRepository("initialized");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("reports no overlap as JSON when no other work unit is in flight", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(
       ["errand", "check", "--target", "docs/x.md", "--json"],
       tmpDir,
@@ -449,7 +452,7 @@ describe("arc review respond for an Errand", () => {
   });
 
   afterEach(async () => {
-    await Promise.all(dirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(dirs.splice(0));
   });
 
   /** Open a full-protection Errand whose committed change carries one reviewed major finding. */
@@ -749,17 +752,18 @@ describe("arc errand JSON topology failures", () => {
 });
 
 describe("arc errand leave", () => {
-  let repository: string;
+  let createdRepository: string;
 
   beforeEach(async () => {
-    repository = await initializedRepository("initialized-and-committed");
+    createdRepository = await initializedRepository("initialized-and-committed");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(repository);
+    await cleanupTempDir(createdRepository);
   });
 
   it("exposes exact foreign-generation confirmation on the owning verb", async () => {
+    const repository = createdRepository;
     const result = await runArc(["errand", "leave", "--help"], repository);
 
     expect(result.exitCode).toBe(0);
@@ -767,6 +771,7 @@ describe("arc errand leave", () => {
   });
 
   it("refuses partial mode through the shared JSON result", async () => {
+    const repository = createdRepository;
     const result = await runArc([
       "errand", "leave", "anything", "--state", "paused", "--json",
     ], repository);
@@ -780,6 +785,7 @@ describe("arc errand leave", () => {
   });
 
   it("refuses a blank base before attempting to leave", async () => {
+    const repository = createdRepository;
     await setFullProtection(repository);
     const configPath = join(repository, ".arc", "system", "arc-config.yml");
     const config = await readFile(configPath, "utf-8");
@@ -802,17 +808,18 @@ describe("arc errand leave", () => {
 });
 
 describe("arc errand open", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("exposes JSON output and branch-type selection", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(["errand", "open", "--help"], tmpDir);
 
     expect(result.exitCode).toBe(0);
@@ -821,6 +828,7 @@ describe("arc errand open", () => {
   });
 
   it("redirects a nested Errand open through the active Errand's leave boundary", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -846,6 +854,7 @@ describe("arc errand open", () => {
   });
 
   it("leaves the free primary to another session when --isolate provisions a transient", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -874,13 +883,13 @@ describe("arc errand open", () => {
     } finally {
       if (spawnedPath !== null) {
         await git(tmpDir, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-        await cleanupTempDir(spawnedPath);
       }
-      await cleanupTempDir(remoteDir);
+      await removeGitBackedDirs([spawnedPath, remoteDir].filter((path) => path !== null));
     }
   });
 
   it("reports an open Errand's edit to another checkout's check, never to its own", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -911,13 +920,13 @@ describe("arc errand open", () => {
     } finally {
       if (spawnedPath !== null) {
         await git(tmpDir, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-        await cleanupTempDir(spawnedPath);
       }
-      await cleanupTempDir(remoteDir);
+      await removeGitBackedDirs([spawnedPath, remoteDir].filter((path) => path !== null));
     }
   });
 
   it("refuses --isolate under partial protection with a retry that opens the free primary", async () => {
+    const tmpDir = createdTmpDir;
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "track initialized project"]);
     const remoteDir = await createBareRemote(tmpDir, "partial-isolate-remote");
@@ -953,6 +962,7 @@ describe("arc errand open", () => {
     },
     { operation: "errand-close", args: ["errand", "close", "bad slug", "--json"] },
   ])("returns one JSON $operation result when command input is invalid", async ({ operation, args }) => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(args, tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -965,6 +975,7 @@ describe("arc errand open", () => {
   });
 
   it("cuts a warm continuation Errand from the freshly synchronized remote base", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await setBasePullAlways(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -997,6 +1008,7 @@ describe("arc errand open", () => {
   });
 
   it("rejects unsupported branch types before mutation", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "open", "new-thing", "--type", "feat"], tmpDir);
@@ -1007,21 +1019,22 @@ describe("arc errand open", () => {
 });
 
 describe("arc errand open over the in-repo store", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   // Reading an Errand through `arc status <slug>` is the in-repo store's; the store resolves the slug to the Errand's
   // record and refuses it as no work unit.
   useInRepoStoreForEach();
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("does not flag a just-opened errand branch as no-record-or-meta residue on status <slug>", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -1054,21 +1067,22 @@ describe("arc errand open over the in-repo store", () => {
 });
 
 describe("tracked ROADMAP regen with errand records", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   // Regenerating a tracked ROADMAP is the in-repo store's; the store keeps no ROADMAP to regenerate.
   useInRepoStoreForEach();
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("arc-in-git-and-committed");
-    await setFullProtection(tmpDir);
+    createdTmpDir = await initializedRepository("arc-in-git-and-committed");
+    await setFullProtection(createdTmpDir);
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("does not flag a just-opened errand branch as residue in the regen advisory", async () => {
+    const tmpDir = createdTmpDir;
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
     const remoteDir = await createBareRemote(tmpDir, "roadmap-remote");
@@ -1098,6 +1112,7 @@ describe("tracked ROADMAP regen with errand records", () => {
   });
 
   it("still flags a record-less typed branch as residue (fail-safe preserved)", async () => {
+    const tmpDir = createdTmpDir;
     await git(tmpDir, ["switch", "-c", "chore/no-record"]);
 
     const stub = await runArc(
@@ -1110,17 +1125,18 @@ describe("tracked ROADMAP regen with errand records", () => {
 });
 
 describe("arc errand close", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("completes a clean full-protection Errand that has no tracked change", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "operational-only";
     const offeredTitle = "Run the next queued Errand";
     await setFullProtection(tmpDir);
@@ -1152,6 +1168,7 @@ describe("arc errand close", () => {
   });
 
   it("retains the merged-change-request requirement when a full-protection Errand has a commit", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "tracked-change";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1179,6 +1196,7 @@ describe("arc errand close", () => {
   });
 
   it("closes a pushed partial Errand and releases its primary occupancy", async () => {
+    const tmpDir = createdTmpDir;
     const remoteDir = `${tmpDir}-remote.git`;
     const offeredTitle = "Run the next partial-mode Errand";
     await execFileAsync("git", ["init", "--bare", remoteDir]);
@@ -1220,6 +1238,7 @@ describe("arc errand close", () => {
     ["all", "100", "number,state,baseRefName,headRefName,headRefOid,reviewDecision"],
     ["all", "100", "number,state,baseRefName,headRefName,headRefOid,reviewDecision,mergeCommit"],
   ])("reports only the seeded generation for PR queries with state %s (%s, %s)", async (state, limit, fields) => {
+    const tmpDir = createdTmpDir;
     const branch = "chore/repair-12345678";
     await seedOpenV3Errand(tmpDir, "repair", branch);
     const head = (await git(tmpDir, ["rev-parse", branch])).trim();
@@ -1240,6 +1259,7 @@ describe("arc errand close", () => {
   });
 
   it("finalizes an ordinary v3 Errand from exact merged host truth", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3";
     const branch = `chore/${slug}`;
     await setFullProtection(tmpDir);
@@ -1271,6 +1291,7 @@ describe("arc errand close", () => {
   });
 
   it("prunes a stale remote-tracking ref when the merged Errand head is already gone", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3-host-deleted-head";
     const branch = `chore/${slug}`;
     const trackingRef = `refs/remotes/origin/${branch}`;
@@ -1304,6 +1325,7 @@ describe("arc errand close", () => {
   });
 
   it("refuses an occupied Errand after its checkout leaves the exact branch", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3-from-base";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1329,6 +1351,7 @@ describe("arc errand close", () => {
   });
 
   it("settles its occupied primary checkout before terminal finalization", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3-occupied-primary";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1355,6 +1378,7 @@ describe("arc errand close", () => {
   });
 
   it("retains terminal state when its occupied checkout is dirty", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3-dirty-primary";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1390,6 +1414,7 @@ describe("arc errand close", () => {
   });
 
   it("removes its occupied spawned checkout before terminal finalization", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3-occupied-spawn";
     let spawnedPath: string | null = null;
     await setFullProtection(tmpDir);
@@ -1430,24 +1455,22 @@ describe("arc errand close", () => {
     } finally {
       if (spawnedPath !== null) {
         await git(tmpDir, ["worktree", "remove", "--force", spawnedPath]).catch(() => undefined);
-        await cleanupTempDir(spawnedPath);
       }
-      await cleanupTempDir(host.ghDir);
-      await cleanupTempDir(host.remoteDir);
+      await removeGitBackedDirs([spawnedPath, host.ghDir, host.remoteDir].filter((path) => path !== null));
     }
   });
 
   it.runIf(process.platform !== "win32")(
     "completes the close when the checkout leaves base during ref teardown",
     async () => {
+      const tmpDir = createdTmpDir;
       const slug = "merged-v3-displaced-during-teardown";
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-teardown-displacement-"));
       const triggerPath = join(gitDir, "switch-after-ref-fetch");
       const blockedPath = `${triggerPath}.blocked`;
       const switchedPath = `${triggerPath}.switched`;
-      const realGit = (await execFileAsync("sh", ["-c", "command -v git"])).stdout.trim();
-      const gitWrapper = [
-        "#!/bin/sh",
+      const realGit = resolveRealProgram("git", process.env.PATH ?? "").split(sep).join("/");
+      const body = [
         "set -eu",
         "if [ -f \"$ARC_TEST_GIT_SWITCH_TRIGGER\" ] && [ \"$#\" -eq 4 ] \\",
         "    && [ \"$1\" = fetch ] && [ \"$2\" = -- ] && [ \"$3\" = origin ]; then",
@@ -1466,14 +1489,13 @@ describe("arc errand close", () => {
         "exec \"$ARC_TEST_REAL_GIT\" \"$@\"",
         "",
       ].join("\n");
-      await writeFile(join(gitDir, "git"), gitWrapper, "utf-8");
-      await chmod(join(gitDir, "git"), 0o755);
       await setFullProtection(tmpDir);
       await git(tmpDir, ["add", "-A"]);
       await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
       await git(tmpDir, ["branch", "feat/displaced"]);
       const host = await createMergedGhFixture(tmpDir, slug);
       try {
+        const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
           { env: host.env, timeout: 60_000 });
@@ -1493,7 +1515,7 @@ describe("arc errand close", () => {
         ], tmpDir, {
           env: {
             ...host.env,
-            PATH: `${gitDir}:${host.env.PATH}`,
+            PATH,
             ARC_TEST_GIT_SWITCH_TRIGGER: triggerPath,
             ARC_TEST_GIT_SWITCH_BLOCKED: blockedPath,
             ARC_TEST_GIT_SWITCHED: switchedPath,
@@ -1524,15 +1546,15 @@ describe("arc errand close", () => {
   ])(
     "finishes when a linked checkout switches onto the branch at its local delete, naming a restore that keeps its edits ($change)",
     async ({ slug, tracked }) => {
+      const tmpDir = createdTmpDir;
       const linkedBranch = "feat/local-delete-race";
       const linkedDir = `${tmpDir}-local-delete-race`;
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-local-delete-switch-"));
       const triggerPath = join(gitDir, "switch-before-local-delete");
       const blockedPath = `${triggerPath}.blocked`;
       const switchedPath = `${triggerPath}.switched`;
-      const realGit = (await execFileAsync("sh", ["-c", "command -v git"])).stdout.trim();
-      const gitWrapper = [
-        "#!/bin/sh",
+      const realGit = resolveRealProgram("git", process.env.PATH ?? "").split(sep).join("/");
+      const body = [
         "set -eu",
         "if [ -f \"$ARC_TEST_GIT_SWITCH_TRIGGER\" ] && [ \"$#\" -eq 4 ] \\",
         "    && [ \"$1\" = update-ref ] && [ \"$2\" = -d ] \\",
@@ -1546,8 +1568,6 @@ describe("arc errand close", () => {
         "exec \"$ARC_TEST_REAL_GIT\" \"$@\"",
         "",
       ].join("\n");
-      await writeFile(join(gitDir, "git"), gitWrapper, "utf-8");
-      await chmod(join(gitDir, "git"), 0o755);
       await setFullProtection(tmpDir);
       await writeFile(join(tmpDir, "notes.txt"), "base\n", "utf-8");
       await git(tmpDir, ["add", "-A"]);
@@ -1557,6 +1577,7 @@ describe("arc errand close", () => {
       const baseHead = (await git(tmpDir, ["rev-parse", "HEAD"])).trim();
       const host = await createMergedGhFixture(tmpDir, slug);
       try {
+        const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
           { env: host.env, timeout: 60_000 });
@@ -1585,7 +1606,7 @@ describe("arc errand close", () => {
         ], tmpDir, {
           env: {
             ...host.env,
-            PATH: `${gitDir}:${host.env.PATH}`,
+            PATH,
             ARC_TEST_GIT_SWITCH_TRIGGER: triggerPath,
             ARC_TEST_GIT_SWITCH_BLOCKED: blockedPath,
             ARC_TEST_GIT_SWITCHED: switchedPath,
@@ -1618,13 +1639,11 @@ describe("arc errand close", () => {
         expect((await git(linkedDir, ["diff", "--name-only"])).trim()).toBe("notes.txt");
         await expect(readFile(notes, "utf-8")).resolves.toMatch(/displaced edit\n$/u);
       } finally {
-        await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {
-          await cleanupTempDir(linkedDir);
-          await git(tmpDir, ["worktree", "prune"]);
-        });
-        await cleanupTempDir(gitDir);
-        await cleanupTempDir(host.ghDir);
-        await cleanupTempDir(host.remoteDir);
+        const removed = await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).then(
+          () => true, () => false,
+        );
+        await removeGitBackedDirs([linkedDir, gitDir, host.ghDir, host.remoteDir]);
+        if (!removed) await git(tmpDir, ["worktree", "prune"]);
       }
     },
   );
@@ -1632,6 +1651,7 @@ describe("arc errand close", () => {
   it.runIf(process.platform !== "win32")(
     "retains a merged Errand checked out by a registered linked worktree",
     async () => {
+      const tmpDir = createdTmpDir;
       const slug = "merged-v3-linked-worktree-occupancy";
       const captureTitle = "Retain linked worktree occupancy";
       const linkedDir = `${tmpDir}-errand-occupancy`;
@@ -1666,17 +1686,17 @@ describe("arc errand close", () => {
         const description = await readStoreRecord(tmpDir, IDENTITY, recordReferences["work-item/description"](errand.owner));
         expect(description.content).toContain(`**${captureTitle}**`);
       } finally {
-        await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {
-          await cleanupTempDir(linkedDir);
-          await git(tmpDir, ["worktree", "prune"]);
-        });
-        await cleanupTempDir(host.ghDir);
-        await cleanupTempDir(host.remoteDir);
+        const removed = await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).then(
+          () => true, () => false,
+        );
+        await removeGitBackedDirs([linkedDir, host.ghDir, host.remoteDir]);
+        if (!removed) await git(tmpDir, ["worktree", "prune"]);
       }
     },
   );
 
   it("refuses base-context finalization when the checkout marker is malformed", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "merged-v3-malformed-marker";
     const markerPath = join(tmpDir, ".arc", "system", ".internal", "worktree-marker.json");
     await setFullProtection(tmpDir);
@@ -1706,6 +1726,7 @@ describe("arc errand close", () => {
   });
 
   it("refuses merged v3 finalization from outside its occupied checkout", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "occupied-v3";
     const observerDir = `${tmpDir}-observer`;
     await setFullProtection(tmpDir);
@@ -1734,13 +1755,16 @@ describe("arc errand close", () => {
       });
       expectOpenErrand(await readErrand(tmpDir, slug), openedClaimId(opened.results[0]));
     } finally {
-      await git(tmpDir, ["worktree", "remove", "--force", observerDir]);
-      await cleanupTempDir(host.ghDir);
-      await cleanupTempDir(host.remoteDir);
+      try {
+        await git(tmpDir, ["worktree", "remove", "--force", observerDir]);
+      } finally {
+        await removeGitBackedDirs([observerDir, host.ghDir, host.remoteDir]);
+      }
     }
   });
 
   it("is a clean no-op when no record exists for the slug", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "close", "never-opened"], tmpDir);
@@ -1749,6 +1773,7 @@ describe("arc errand close", () => {
   });
 
   it("rejects the removed --force option before mutating a v3 tail", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await seedAwaitingV3Errand(tmpDir, "exact-tail");
 
@@ -1761,17 +1786,19 @@ describe("arc errand close", () => {
   });
 
   it("refuses an awaiting v3 tail before host access when origin is absent", async () => {
+    const tmpDir = createdTmpDir;
     const ghDir = await mkdtemp(join(tmpdir(), "arc-gh-unexpected-"));
     const marker = join(ghDir, "called");
-    await writeFile(join(ghDir, "gh"), "#!/bin/sh\nprintf called > \"$GH_CALLED\"\nexit 99\n", "utf-8");
-    await chmod(join(ghDir, "gh"), 0o755);
+    const PATH = await writeFakeProgram(ghDir, "gh", {
+      runtime: "shell", basePath: process.env.PATH ?? "", body: 'printf called > "$GH_CALLED"\nexit 99\n',
+    });
     await setFullProtection(tmpDir);
     await seedAwaitingV3Errand(tmpDir, "unconfigured-tail");
     try {
       const result = await runArc(
         ["errand", "close", "unconfigured-tail", "--json"],
         tmpDir,
-        { env: { PATH: `${ghDir}:${process.env.PATH ?? ""}`, GH_CALLED: marker } },
+        { env: { PATH, GH_CALLED: marker } },
       );
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(1);
@@ -1788,6 +1815,7 @@ describe("arc errand close", () => {
   });
 
   it("archives the originating capture with the Errand when opened with --from-inbox (the producer→drain leg)", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -1824,6 +1852,7 @@ describe("arc errand close", () => {
   });
 
   it("returns pure JSON errors for missing and malformed inbox link evidence", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await seedCapture(tmpDir, "Other capture", "0a1b2c3d");
 
@@ -1851,18 +1880,19 @@ describe("arc errand close", () => {
 });
 
 describe("arc errand abandon", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
-    await setFullProtection(tmpDir);
+    createdTmpDir = await initializedRepository("initialized-and-committed");
+    await setFullProtection(createdTmpDir);
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("retires a preserved identity-only claim and reaps its zero-delta branch", async () => {
+    const tmpDir = createdTmpDir;
     await seedOpenV3Errand(tmpDir, "discard");
 
     const result = await runArc([
@@ -1882,6 +1912,7 @@ describe("arc errand abandon", () => {
   });
 
   it("preserves a branch with a committed result outside base", async () => {
+    const tmpDir = createdTmpDir;
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
     const remoteDir = await createBareRemote(tmpDir, "abandon-unique-remote");
@@ -1908,6 +1939,7 @@ describe("arc errand abandon", () => {
   });
 
   it("retains the originating capture and leaves no branch residue for the next session", async () => {
+    const tmpDir = createdTmpDir;
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
     const remoteDir = await createBareRemote(tmpDir, "abandon-capture-remote");
@@ -1938,6 +1970,7 @@ describe("arc errand abandon", () => {
   });
 
   it("returns one JSON error when the configured base is empty", async () => {
+    const tmpDir = createdTmpDir;
     const configPath = join(tmpDir, ".arc", "system", "arc-config.yml");
     const config = await readFile(configPath, "utf-8");
     const updated = config.replace("branch.base: main", "branch.base: '   '");
@@ -1956,6 +1989,7 @@ describe("arc errand abandon", () => {
   });
 
   it("returns one JSON error when abandon input is invalid", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(["errand", "abandon", "bad slug", "--json"], tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -1968,6 +2002,7 @@ describe("arc errand abandon", () => {
   });
 
   it("abandons a clean partial Errand and releases its primary occupancy", async () => {
+    const tmpDir = createdTmpDir;
     const remoteDir = `${tmpDir}-remote.git`;
     await execFileAsync("git", ["init", "--bare", remoteDir]);
     try {
@@ -2002,17 +2037,18 @@ describe("arc errand abandon", () => {
 });
 
 describe("arc errand retire", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   it("is no longer a registered independent identity transition", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(["errand", "retire", "anything"], tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -2021,20 +2057,20 @@ describe("arc errand retire", () => {
 });
 
 describe("arc errand promote", () => {
-  let tmpDir: string;
-  let remoteDir: string | null;
+  let createdTmpDir: string;
+  const roots: string[] = [];
 
   beforeEach(async () => {
-    remoteDir = null;
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
+    roots.push(createdTmpDir);
   });
 
   afterEach(async () => {
-    if (remoteDir !== null) await cleanupTempDir(remoteDir);
-    await cleanupTempDir(tmpDir);
+    await removeGitBackedDirs(roots.splice(0));
   });
 
   it("exposes exact foreign-generation confirmation on promotion", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(["errand", "promote", "--help"], tmpDir);
 
     expect(result.exitCode).toBe(0);
@@ -2042,6 +2078,7 @@ describe("arc errand promote", () => {
   });
 
   it("refuses under partial protection", async () => {
+    const tmpDir = createdTmpDir;
     const result = await runArc(["errand", "promote", "anything", "--floor", "scale", "--json"], tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -2054,6 +2091,7 @@ describe("arc errand promote", () => {
   });
 
   it("requires --floor — the crossed floor is the agent's judgment", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "promote", "growing", "--name", "growth"], tmpDir);
@@ -2062,6 +2100,7 @@ describe("arc errand promote", () => {
   });
 
   it("returns one typed JSON error when --floor is missing", async () => {
+    const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "promote", "growing", "--name", "growth", "--json"], tmpDir);
@@ -2078,12 +2117,13 @@ describe("arc errand promote", () => {
   });
 
   it("settles its promotion in one write, keeping the checkout for the new work unit", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "growing";
     const markerPath = join(tmpDir, ".arc", "system", ".internal", "worktree-marker.json");
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    remoteDir = await createBareRemote(tmpDir, "promotion");
+    await createBareRemote(tmpDir, "promotion", roots);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: 60_000 });
@@ -2134,23 +2174,23 @@ describe("arc errand promote", () => {
 });
 
 describe("arc errand promote over the in-repo store", () => {
-  let tmpDir: string;
-  let remoteDir: string | null;
+  let createdTmpDir: string;
+  const roots: string[] = [];
 
   // Committing a promotion's receipt before retiring the Errand is the in-repo store's; the store settles in its write.
   useInRepoStoreForEach();
 
   beforeEach(async () => {
-    remoteDir = null;
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
+    roots.push(createdTmpDir);
   });
 
   afterEach(async () => {
-    if (remoteDir !== null) await cleanupTempDir(remoteDir);
-    await cleanupTempDir(tmpDir);
+    await removeGitBackedDirs(roots.splice(0));
   });
 
   it("commits its exact receipt before retiring identity and primary occupancy", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "growing";
     const promote = [
       "errand", "promote", slug, "--name", "growth", "--type", "feat", "--floor", "scale", "--json",
@@ -2158,7 +2198,7 @@ describe("arc errand promote over the in-repo store", () => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    remoteDir = await createBareRemote(tmpDir, "promotion");
+    await createBareRemote(tmpDir, "promotion", roots);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const prepared = await runArcAnchoredSequence([
@@ -2216,14 +2256,14 @@ describe("arc errand promote over the in-repo store", () => {
 });
 
 describe("the Errand close boundary after the base advances", () => {
-  let tmpDir: string;
+  let createdTmpDir: string;
 
   beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed");
   });
 
   afterEach(async () => {
-    await cleanupTempDir(tmpDir);
+    await cleanupTempDir(createdTmpDir);
   });
 
   /**
@@ -2232,7 +2272,7 @@ describe("the Errand close boundary after the base advances", () => {
    * The branch carries a commit, which is what puts the close on its ordinary path: the base pin sits behind a
    * no-op shortcut that only an Errand level with its base ever reaches.
    */
-  async function errandAwaitingClose(slug: string): Promise<{
+  async function errandAwaitingClose(tmpDir: string, slug: string): Promise<{
     ghDir: string;
     remoteDir: string;
     env: Record<string, string>;
@@ -2257,8 +2297,9 @@ describe("the Errand close boundary after the base advances", () => {
   }
 
   it("closes the Errand after an advance sharing no path with it", async () => {
+    const tmpDir = createdTmpDir;
     const slug = "close-base-advanced";
-    const host = await errandAwaitingClose(slug);
+    const host = await errandAwaitingClose(tmpDir, slug);
     const before = await git(tmpDir, ["rev-parse", "refs/remotes/origin/main"]);
     try {
       // The advance is its own step ahead of the close. The sequence joins steps with `&&`, so it completes

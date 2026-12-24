@@ -1,10 +1,11 @@
 /** Real Git and filesystem hooks for the tracked store's shared contract suite. */
-import { mkdir, writeFile, chmod } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { onTestFinished } from "vitest";
 import { KIND_REGISTRY, RecordReferenceSchema, StateVersionSchema, type RecordReference } from "../../../src/lib/store/index.js";
 import { withTrackedWriteLock, TRACKED_WRITE_LOCK_FILENAME } from "../../../src/lib/store/tracked-lock.js";
 import { inRepoStore } from "./in-repo-ports.js";
+import { denyRead } from "../deny-read.js";
 import { resolveCheckoutGitDir } from "../../../src/lib/git/exec.js";
 import { acquireAdvisoryLock, releaseAdvisoryLock, type AdvisoryLockHandle } from "../../../src/lib/advisory-lock.js";
 import { resolveArcPath } from "../../../src/lib/layout/index.js";
@@ -58,9 +59,9 @@ export async function createInRepoFixture(): Promise<ConformanceFixture> {
   h.ports.locks.tracked = (operation) => withTrackedWriteLock({ exec: h.exec, checkoutRoot: h.root, options: { maxWaitMs: 100 } }, operation);
   const store = inRepoStore(h.ports);
   let held: AdvisoryLockHandle | undefined;
-  const denied = new Set<string>();
+  const denied: Array<() => Promise<void>> = [];
   const repairs = new Map<string, () => Promise<void>>();
-  onTestFinished(async () => { if (held) await releaseAdvisoryLock(held); for (const path of denied) await chmod(path, 0o755); topology.restore(); });
+  onTestFinished(async () => { if (held) await releaseAdvisoryLock(held); for (const restore of denied.splice(0).reverse()) await restore(); topology.restore(); });
   const pathFor = (reference: RecordReference) => {
     const role = KIND_REGISTRY[reference.kind].inRepo.address;
     if (reference.kind === "work-item/companion") return join(h.root, `.arc/active/${String(reference.key)}-${reference.owner.name}.md`);
@@ -103,9 +104,9 @@ export async function createInRepoFixture(): Promise<ConformanceFixture> {
       const path = pathFor(reference);
       if (kind === "family-unreadable") {
         const root = reference.kind === "cohort/document" ? join(h.root, resolveArcPath({ kind: "placement-root", tier: "planned" })) : dirname(path);
-        await chmod(root, 0); denied.add(root); return;
+        denied.push(await denyRead(root)); return;
       }
-      if (kind === "unreadable") { await chmod(path, 0); return; }
+      if (kind === "unreadable") { denied.push(await denyRead(path)); return; }
       if (kind === "malformed") { await writeFile(path, "invalid machine JSON"); return; }
       if (kind === "key-mismatch") { await writeFile(path, inRepoContent(RecordReferenceSchema.parse({ ...reference, owner: { ...reference.owner, name: "wrong-owner" } }))); return; }
       throw new Error(`Unproducible tracked fault ${kind}`);

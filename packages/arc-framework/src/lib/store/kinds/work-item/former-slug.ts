@@ -7,12 +7,13 @@ import { brokenRule } from "../rule-support.js";
 import { inFlightItemOfGroup } from "../../../layout/index.js";
 import { acquiresSlug } from "./slug-acquisition.js";
 import { isCompletedWorkItemTie, readSlugHistory } from "../../slug-history.js";
+import { uidFormCondition } from "../../uid-form-name.js";
 
 const rule = "work-item.former-slug";
 const remedy = "Choose an unused slug or restore the identity lookup, then retry the write.";
 
 /** Check that a newly acquired name is not another generation's former name, a cohort's name, a folder that groups
- * in-flight work items, or completed history that still has open conflicts.
+ * in-flight work items, the form of a UID, or completed history that still has open conflicts.
  * @param input - Proposed write and both read views.
  * @returns Every former-slug violation, including unavailable identity evidence.
  */
@@ -26,6 +27,11 @@ export async function checkFormerSlug(input: WriteCheckInput): Promise<readonly 
   if (inFlightItemOfGroup(name) !== null) return [brokenRule(rule, `Slug \`${name}\` names the folder that groups in-flight work items of one kind.`,
     "Choose another slug, then retry the write.")];
   const result = await input.before.lookup({ kind: "slug", slug: name });
+  const uidForm = uidFormCondition(name);
+  // a promoted Errand's metadata is a new record under the name its owner already holds
+  if (uidForm !== undefined && !(result.status === "ok" && sameOwner(result.result.reference.owner, input.reference.owner))) {
+    return [brokenRule(rule, uidForm, "Choose another slug, then retry the write.")];
+  }
   // Completed work items still holding this as their current name are history, not a name another generation keeps.
   if (result.status === "refused") return result.refusal.code === "not-found" ? []
     : isCompletedWorkItemTie(result.refusal) && result.refusal.tie?.name === "current" ? checkCompletedHistory(input, result.refusal.candidates)

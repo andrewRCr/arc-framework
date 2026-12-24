@@ -23,6 +23,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = resolve(HERE, "race-worker.ts");
@@ -76,6 +77,7 @@ export async function runRound(
 
   const children: ChildProcess[] = [];
   const results: Promise<WorkerResult>[] = [];
+  let outputDeadline: ReturnType<typeof setTimeout> | undefined;
   try {
     const done = new Array<boolean>(workers.length).fill(false);
     workers.forEach((args, index) => {
@@ -85,26 +87,67 @@ export async function runRound(
       const fullArgs = [...args.slice(0, 3), barrierDir, String(index), ...args.slice(3)];
       const { child, result } = spawnWorker(fullArgs);
       children.push(child);
-      // Account on settle either way — a worker that fails during setup (a rejected
-      // spawn) must still count as done, so the readiness wait surfaces its failure
-      // through Promise.all rather than mistaking it for a never-arriving straggler.
-      results.push(result.finally(() => { done[index] = true; }));
+      // a worker that exits or cannot start can no longer arrive at the barrier
+      const markDone = () => { done[index] = true; };
+      child.once("exit", markDone);
+      child.once("error", markDone);
+      void result.catch(() => {});
+      results.push(result);
     });
 
-    await waitForReady(barrierDir, workers.length, done, readyTimeoutMs, pollMs);
+    outputDeadline = setTimeout(() => {
+      for (const child of children) {
+        if (child.exitCode === null && child.signalCode === null) continue;
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      }
+    }, readyTimeoutMs);
+    const unready = await waitForReady(barrierDir, workers.length, done, readyTimeoutMs, pollMs)
+      .then(() => undefined, (error: unknown) => error instanceof Error ? error : new Error(String(error)));
+    if (unready !== undefined) {
+      // a worker that already failed is the round's failure, not its slower peer's time limit, so it carries neither
+      // that limit nor its message, which a failure report reads as a time limit
+      const failed = await failedBeforeBarrier(results, done);
+      if (failed === undefined) throw unready;
+      throw new Error(`true-race worker ${String(failed.index)} ${failed.outcome} before the barrier `
+        + `while a peer never reached it:\n${failed.output}`);
+    }
     await writeFile(join(barrierDir, "go"), "1", "utf-8");
     return await Promise.all(results);
   } finally {
-    // Reap any worker still running. A barrier timeout (or an early bail) leaves
-    // workers spinning on `awaitGo`, and removing barrierDir below would strand
-    // them — the `go` file can never appear. Kill first, then drain every
-    // settlement so a killed worker on the bail path is not an unhandled rejection.
+    clearTimeout(outputDeadline);
+    // workers still waiting for `go` would be stranded when the barrier directory is removed
     for (const child of children) {
       if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      child.stdout?.destroy();
+      child.stderr?.destroy();
     }
     await Promise.allSettled(results);
     await rm(barrierDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * the first worker that exited nonzero or could not start before the barrier, read within a bounded wait for its
+ * output to close
+ */
+async function failedBeforeBarrier(
+  results: readonly Promise<WorkerResult>[], done: readonly boolean[],
+): Promise<{ index: number; outcome: string; output: string } | undefined> {
+  for (const [index, result] of results.entries()) {
+    if (!done[index]) continue;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // a worker that could not start wrote no output, so its launch error stands in for it
+    const failure = result.then(({ exitCode, stderr }) => exitCode === 0 ? undefined
+      : { outcome: `exited ${String(exitCode)}`, output: stderr },
+    (error: unknown) => ({ outcome: "could not start",
+      output: error instanceof Error ? error.message : String(error) }));
+    const settled = await Promise.race([failure,
+      new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, 2_000); })]);
+    clearTimeout(timer);
+    if (settled !== undefined) return { ...settled, index };
+  }
+  return undefined;
 }
 
 /**
@@ -167,7 +210,7 @@ async function waitForReady(
     }
     if (accounted === count) return;
     if (Date.now() >= deadline) {
-      throw new Error(
+      throw new TestTimeLimitError(
         `true-race barrier timed out after ${String(timeoutMs)}ms: `
         + `worker(s) ${missing.join(", ")} never reached the barrier (no ready marker, not exited)`,
       );

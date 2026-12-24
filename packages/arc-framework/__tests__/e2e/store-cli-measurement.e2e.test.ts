@@ -3,9 +3,11 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { expectedRejection } from "../helpers/expected-rejection.js";
 import { measureStoreCli, type GitStart } from "../helpers/store/measure-cli.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 import { cleanupTempDir, commitAll, createTempRepo, git } from "./helpers.js";
 
 const SESSION_STATUS = ["status", "--session-init", "--json"];
@@ -62,5 +64,18 @@ it.each([
 ])("reports the command output when the $phase run fails", async ({ warmUp, args, output }) => {
   const cwd = await createTempRepo("arc-measure-cli-error-");
   onTestFinished(() => cleanupTempDir(cwd));
-  await expect(measureStoreCli(args, { cwd, channels: [], timeout: CALL_LIMIT, warmUp })).rejects.toThrow(output);
+  expect(await expectedRejection(measureStoreCli(args, { cwd, channels: [], timeout: CALL_LIMIT, warmUp })))
+    .toHaveProperty("message", expect.stringMatching(output));
+}, CLI_FAILURE_TIMEOUT);
+
+it.each([
+  { phase: "warm-up", warmUp: true },
+  { phase: "measured", warmUp: false },
+])("reports the $phase run's time limit as the named error", async ({ phase, warmUp }) => {
+  const cwd = await createTempRepo("arc-measure-cli-limit-");
+  onTestFinished(() => cleanupTempDir(cwd));
+  const error: unknown = await measureStoreCli(SESSION_STATUS, { cwd, channels: [], timeout: 1, warmUp })
+    .catch((cause: unknown) => cause);
+  expect(error).toBeInstanceOf(TestTimeLimitError);
+  expect(error).toHaveProperty("message", expect.stringContaining(`${phase} failed (over its 1ms limit)`));
 }, CLI_FAILURE_TIMEOUT);

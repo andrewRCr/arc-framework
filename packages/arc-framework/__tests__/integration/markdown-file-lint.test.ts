@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { MARKDOWN_SELECTION } from "../../src/lib/markdown/selection.js";
@@ -61,7 +62,7 @@ afterAll(async () => {
 });
 
 async function lint(paths: string[]) {
-  return execa("npm", ["run", "-s", "lint:md:file", "--", ...paths], {
+  return execaWithTimeLimit("npm", ["run", "-s", "lint:md:file", "--", ...paths], {
     cwd: root, reject: false, timeout: 30_000, env: { FORCE_COLOR: "0" },
   });
 }
@@ -74,7 +75,7 @@ function lintedFileCount(stdout: string): number | null {
 }
 
 async function lintFileEntry(paths: string[]) {
-  return execa(process.execPath, ["--import", "tsx", "packages/arc-framework/src/scripts/lint-markdown-file.ts", ...paths], {
+  return execaWithTimeLimit(process.execPath, ["--import", "tsx", "packages/arc-framework/src/scripts/lint-markdown-file.ts", ...paths], {
     cwd: root, reject: false, timeout: 30_000, env: { FORCE_COLOR: "0" },
   });
 }
@@ -242,7 +243,7 @@ it("refuses an untracked executable config before native lint runs", async () =>
 });
 
 it.each(["audit:tables", "audit:emphasis"])("%s rejects a final symlink and audits its regular target", async script => {
-  const run = (path: string) => execa("npm", ["run", "-s", script, "--", path], {
+  const run = (path: string) => execaWithTimeLimit("npm", ["run", "-s", script, "--", path], {
     cwd: root, reject: false, timeout: 30_000, env: { FORCE_COLOR: "0" },
   });
   const refused = await run("docs/contained-link.md");

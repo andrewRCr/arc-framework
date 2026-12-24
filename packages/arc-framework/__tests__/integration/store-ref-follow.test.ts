@@ -124,7 +124,7 @@ it("finishes its recorded losing move before answering a due follow", async () =
   } })).rejects.toThrow("Paused losing copy");
   expect((await invokeStoreMigrate(["--to", h.to], h.ports)).status).toBe("ok");
   expect(success(await h.b.store.pull()).states).toContainEqual(expect.objectContaining({ status: "moved" }));
-  await writeFile(config, `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`);
+  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
   expect((await invokeStoreMigrate([], ports)).status).toBe("ok");
   expect((await h.b.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect(await invokeStoreMigrate([], ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
