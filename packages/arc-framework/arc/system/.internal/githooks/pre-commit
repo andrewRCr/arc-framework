@@ -69,28 +69,35 @@ staged_files=$(git -c core.quotepath=false diff --cached --name-only --diff-filt
 added_lines() ( # <paths, one per line> [<commit to compare with, HEAD by default>]
     [ -n "$1" ] || exit 0
     set -o pipefail  # one failed read would hide every file, so it must fail the caller
-    git -c core.quotepath=false diff --cached -U0 --no-renames --no-color --no-ext-diff --no-textconv --submodule=short \
-        --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMR ${2+"$2"} | LC_ALL=C awk '
-        function count(range, parts) { return split(range, parts, ",") > 1 ? parts[2] : 1 }
-        NR == FNR { listed[$0]; next }
-        removed > 0 || added > 0 {
-            mark = substr($0, 1, 1)
-            if (mark == "\\") next
-            if (mark != "+") removed--
-            if (mark != "-") added--
-            if (mark == "+" && path in listed) print path "\t" (++number) "\t" $0
-            next
-        }
-        /^@@ / { removed = count($2); added = count($3); next }
-        /^\+\+\+ / {
-            path = substr($0, 7); sub(/\t$/, "", path); number = 0
-            if (path in listed) print path "\t" (++number) "\t" $0
-        }
-    ' <(printf '%s\n' "$1") - || {
-        echo "Error: could not read the staged changes; stage the files again and retry" >&2
-        exit 1
-    }
+    # a project's text conversion can fail, as when its program is not installed; the stored text is read then
+    for conversion in --textconv --no-textconv; do
+        lines=$(git -c core.quotepath=false diff --cached -U0 --no-renames --no-color --no-ext-diff "$conversion" \
+            --submodule=short --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMRT ${2+"$2"} | LC_ALL=C awk '
+            function count(range, parts) { return split(range, parts, ",") > 1 ? parts[2] : 1 }
+            NR == FNR { listed[$0]; next }
+            removed > 0 || added > 0 {
+                mark = substr($0, 1, 1)
+                if (mark == "\\") next
+                if (mark != "+") removed--
+                if (mark != "-") added--
+                if (mark == "+" && path in listed) print path "\t" (++number) "\t" $0
+                next
+            }
+            /^@@ / { removed = count($2); added = count($3); next }
+            /^\+\+\+ / {
+                path = substr($0, 7); sub(/\t$/, "", path); number = 0
+                if (path in listed) print path "\t" (++number) "\t" $0
+            }
+        ' <(printf '%s\n' "$1") -) && { printf '%s\n' "$lines"; exit 0; }
+    done
+    echo "Error: could not read the staged changes; stage the files again and retry" >&2
+    exit 1
 )
+
+# keep the added lines of the listed files
+lines_of() { # <paths, one per line>
+    LC_ALL=C awk -F'\t' 'NR == FNR { listed[$0]; next } $1 in listed' <(printf '%s\n' "$1") -
+}
 
 # keep the added lines whose text matches the pattern, after any sed edits to that text
 matching_lines() { # <extended pattern> [<sed argument>...]
@@ -136,8 +143,10 @@ fi
 # ============================================================================
 # CHECK[large-files]: Large file check (prevent accidental commits)
 # ============================================================================
-large_files=$(git -c core.quotepath=false diff --cached --raw --no-abbrev --diff-filter=ACMR | \
-    awk -F'\t' '{ split($1, entry, " "); if (entry[2] != "160000") print entry[4] "\t" $NF }' | \
+# each staged file's stored object and path; a submodule stores none
+staged_blobs=$(git -c core.quotepath=false diff --cached --raw --no-abbrev --diff-filter=ACMR | \
+    awk -F'\t' '{ split($1, entry, " "); if (entry[2] != "160000") print entry[4] " " $NF }')
+large_files=$(printf '%s\n' "$staged_blobs" | \
     git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | \
     awk '$1 == "blob" && $2 > 1048576' | while read -r _ size file; do  # 1MB
     if command -v numfmt >/dev/null 2>&1; then
@@ -179,16 +188,22 @@ done
 # ============================================================================
 # CHECK[merge-conflict-markers]: Check for common merge conflict markers
 # ============================================================================
-staged_paths=()
-while IFS= read -r -d '' file; do
-    staged_paths+=("$file")
-done < <(git diff --cached --name-only -z --diff-filter=ACMR)
-
-# 100 files to a search, since Windows limits a command line to 32,767 characters
-conflict_markers=$(for ((first = 0; first < ${#staged_paths[@]}; first += 100)); do
-    git -c core.quotepath=false --literal-pathspecs grep --cached --no-color --no-recurse-submodules \
-        -lE '^(<<<<<<<|=======|>>>>>>>)' -- "${staged_paths[@]:first:100}" || [ $? -eq 1 ] || exit 1
-done)
+# text no staged file holds, so a line starting with it names the file whose text follows
+boundary="arc-staged-$$-$RANDOM$RANDOM$RANDOM"
+conflict_markers=$(set -o pipefail
+    printf '%s\n' "$staged_blobs" | git cat-file --batch="$boundary %(rest)" | \
+    LC_ALL=C awk -v boundary="$boundary " '
+        NR == FNR { if ($0 != "") unread[substr($0, index($0, " ") + 1)]; next }
+        index($0, boundary) == 1 { file = substr($0, length(boundary) + 1); found = 0; delete unread[file]; next }
+        !found && /^(<<<<<<<|=======|>>>>>>>)/ { print file; found = 1 }
+        END {
+            for (file in unread) {
+                print "Error: could not read staged file " file "; stage it again and retry" > "/dev/stderr"
+                failed = 1
+            }
+            exit failed + 0
+        }
+    ' <(printf '%s\n' "$staged_blobs") -) || exit 1
 
 if [ -n "$conflict_markers" ]; then
     echo -e "${RED}Error: Merge conflict markers found in:${NC}"
@@ -213,11 +228,11 @@ debug_patterns=(
 
 debug_test_patterns=$(arc_config_get "hooks.test_patterns" "__tests__/|\.test\.|\.spec\.|/test/|/tests/")
 
-debug_candidates=$(printf '%s\n' "$staged_files" | \
-    grep -v "^\.arc/" | \
-    grep -v "^packages/.*/arc/" | \
-    grep -vE "$debug_test_patterns" || true)
-debug_lines=$(added_lines "$debug_candidates" | grep -aF "$(printf '%s\n' "${debug_patterns[@]}")" || true)
+code_files=$(printf '%s\n' "$staged_files" | grep -v "^\.arc/" | grep -v "^packages/.*/arc/" || true)
+code_lines=$(added_lines "$code_files")
+debug_candidates=$(printf '%s\n' "$code_files" | grep -vE "$debug_test_patterns" || true)
+debug_lines=$(printf '%s\n' "$code_lines" | grep -aF "$(printf '%s\n' "${debug_patterns[@]}")" | \
+    lines_of "$debug_candidates")
 
 for pattern in "${debug_patterns[@]}"; do
     [ -n "$debug_lines" ] || break
@@ -265,13 +280,11 @@ meta_ref_patterns=$(arc_config_get "hooks.meta_ref_patterns" "[Tt]ask [0-9]+\.[0
 # already on HEAD or MERGE_HEAD stays out of scope; author-written
 # conflict resolutions and extra edits remain.
 merge_head=$(git rev-parse -q --verify MERGE_HEAD 2>/dev/null || true)
-meta_candidates=$(printf '%s\n' "$staged_files" | \
-    grep -v "^\.arc/" | \
-    grep -v "^packages/.*/arc/" | \
+meta_candidates=$(printf '%s\n' "$code_files" | \
     grep -v "^README\.md" | \
     grep -vE '(^|/)(\.[a-z]*ignore|\.gitattributes)$|\.snap$' | \
     grep -vE "\.($skip_extensions)$" || true)
-meta_lines=$(added_lines "$meta_candidates")
+meta_lines=$(printf '%s\n' "$code_lines" | lines_of "$meta_candidates")
 if [ -n "$merge_head" ] && [ -n "$meta_lines" ]; then
     incoming_lines=$(added_lines "$meta_candidates" "$merge_head")
     meta_lines=$(LC_ALL=C awk -F'\t' '
@@ -305,8 +318,7 @@ broad_refs=$(printf '%s' "$meta_lines" | matching_lines "$meta_ref_patterns" | \
         -e 's/Context: ((tasks|draft|spec|meta)-[A-Za-z0-9-]+\.md|standalone|integration|contribution) \(([^()]|\([^()]*\))+\)//g')
 if [ -n "$broad_refs" ]; then
     broad_files=$(printf '%s\n' "$meta_candidates" | grep -vE "$test_patterns" || true)
-    broad_refs=$(LC_ALL=C awk -F'\t' 'NR == FNR { listed[$0]; next } $1 in listed' \
-        <(printf '%s\n' "$broad_files") <(printf '%s\n' "$broad_refs"))
+    broad_refs=$(printf '%s\n' "$broad_refs" | lines_of "$broad_files")
 fi
 
 # each file's strict references, then its broad ones, in the staged order
@@ -388,11 +400,11 @@ fi
 # resolve from the source file's directory (not cwd). A movable artifact under
 # .arc/active/ or .arc/backlog/ may carry no relative link at all.
 link_candidates=()
-for ((i = 0; i < ${#staged_paths[@]}; i++)); do
-    case "${staged_paths[i]}" in
-        *.md) link_candidates+=("${staged_paths[i]}") ;;
+while IFS= read -r -d '' file; do
+    case "$file" in
+        *.md) link_candidates+=("$file") ;;
     esac
-done
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
 
 if [ "${#link_candidates[@]}" -gt 0 ]; then
     if ! link_output=$(bash "$(dirname "$0")/../scripts/validate-links.sh" --staged "${link_candidates[@]}" 2>&1); then

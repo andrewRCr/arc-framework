@@ -104,8 +104,8 @@ extract_links() { # reads each source's text after a line `<marker> <source>`
             printf "%s%s", definitions, inline
             for (i = 1; i <= usages; i++) {
                 if (tolower(usage[i]) in defined) continue
-                # only the ASCII letters are folded here, so the caller compares any other reference again
-                if (usage[i] ~ /[^\001-\177]/) printf "%s", labels
+                # only the ASCII letters are folded here, so the caller compares again when either side has others
+                if ((usage[i] labels) ~ /[^\001-\177]/) printf "%s", labels
                 print "R " source " " usage[i]
             }
             definitions = inline = labels = ""; usages = fenced = 0; split("", defined)
@@ -200,9 +200,21 @@ target_exists() {
     esac
 }
 
+# leave an operand's folder in `folder` and its file name in `name`
+# whether a backslash separates folders depends on the system, which `dirname` and `basename` know
+split_operand() {
+    case "$1" in
+        *\\*) folder=$(dirname -- "$1"); name=$(basename -- "$1") ;;
+        */*) folder="${1%/*}"; name="${1##*/}" ;;
+        *) folder=.; name="$1" ;;
+    esac
+    [ -n "$folder" ] || folder=/
+}
+
 # determine if an operand is a source whose links are checked
 is_checked_source() {
-    if [ "$staged" = 0 ] && [ ! -f "$1" ]; then return 1; fi
+    # an empty file has no links, and `awk` would not report opening it
+    if [ "$staged" = 0 ] && { [ ! -f "$1" ] || [ ! -s "$1" ]; }; then return 1; fi
     case "$1" in *.md) ;; *) return 1 ;; esac
 
     # Skip template source files. Their links use post-install-relative
@@ -210,7 +222,8 @@ is_checked_source() {
     # `[ARCHIVE_PATH]` placeholders) that resolve at install destination,
     # not at storage location. Install-integration tests validate the
     # rendered output.
-    case "${1##*/}" in
+    split_operand "$1"
+    case "$name" in
         *.template.md|template-*.md) return 1 ;;
     esac
 
@@ -247,17 +260,19 @@ find_staged_blobs() {
 
 # print each source's text after a line `<marker> <source>`
 read_sources() {
-    local i
+    local i file
+    local operands=()
     if [ "$staged" = 1 ]; then
         for ((i = 0; i < ${#sources[@]}; i++)); do
             [ -z "${blobs[i]:-}" ] || printf '%s %s\n' "${blobs[i]}" "$i"
         done | git cat-file --batch="$marker %(rest)"
     else
-        for ((i = 0; i < ${#sources[@]}; i++)); do
-            printf '%s %s\n' "$marker" "$i"
-            cat -- "${sources[i]}" || return 1
-            echo
+        for file in "${sources[@]}"; do
+            # `awk` would read a bare `a=b.md` as setting a variable
+            if [[ "$file" =~ ^[A-Za-z_][A-Za-z_0-9]*= ]]; then file="./$file"; fi
+            operands+=("$file")
         done
+        LC_ALL=C awk -v marker="$marker" 'FNR == 1 { print marker " " source++ } { print }' "${operands[@]}"
     fi
 }
 
@@ -364,15 +379,15 @@ for record in $records; do
         entered="$index"
         labels=""
         source_file="${sources[index]}"
-        case "$source_file" in */*) source_dir="${source_file%/*}" ;; *) source_dir=. ;; esac
+        split_operand "$source_file"
         if [ "$staged" = 1 ]; then
-            normalize_path "$repo_root/$source_dir"
+            normalize_path "$repo_root/$folder"
             source_dir="$normalized"
         else
-            source_dir=$(cd "${source_dir:-/}" && pwd -P)
+            source_dir=$(cd "$folder" && pwd -P)
         fi
         movable=0
-        if is_movable "$source_dir/${source_file##*/}"; then movable=1; fi
+        if is_movable "$source_dir/$name"; then movable=1; fi
     fi
     case "$kind" in
         L) labels+="$value"$'\n' ;;
