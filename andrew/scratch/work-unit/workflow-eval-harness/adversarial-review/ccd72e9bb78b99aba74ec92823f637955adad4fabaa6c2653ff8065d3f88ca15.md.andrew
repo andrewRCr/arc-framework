@@ -1,0 +1,95 @@
+findings:
+  - id: F1
+    title: A counts-only rerun pins two commits without binding their roles
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Regression between ARC versions and Runner, lines 565–572 and 734–737
+    evidence: >-
+      A manual rerun receives two commits. The Runner identifies the previous build as the earlier commit, while
+      both arms use the scenario files from the commit under test. A read-only ancestry probe on the two parents of
+      merge 248d82c6d2 found that neither parent is an ancestor of the other.
+    rationale: >-
+      One implementation could infer the baseline from commit timestamps, another could require ancestry, and another
+      could preserve the caller's intended order. Those choices can select different scenario files or refuse the same
+      pair. Bind each supplied commit to an explicit baseline or target role.
+    fails: Closure and new failure
+
+  - id: F2
+    title: The later comparison gate has no outcome when too few trials count
+    severity: major
+    locus: draft-workflow-eval-harness.md § Loaded text, lines 378–411, and § Runner, lines 650–653
+    evidence: >-
+      The revised gate assigns a passage fault to three wrong trials and a lead to a failed gate with disagreeing
+      trials. The draft excludes void and wrong-exposure trials from scoring. The finite replacement in
+      rules-comparison-2.md and the stop paths in batch.py allow a gate to end short. Checking the gate rules with
+      two counted failures and one excluded trial yields neither of the revised outcomes.
+    rationale: >-
+      An implementer could apply the historical passage-fault rule, report incomplete evidence, or seek a replacement.
+      These branches change what the gate reports and can spend different amounts. Specify the outcome when the
+      gate cannot obtain its required counted trials.
+    fails: Propagation and completeness
+
+  - id: F3
+    title: The deferred scope makes a host stand-in mandatory for local preparation
+    severity: major
+    locus: draft-workflow-eval-harness.md § Scope, lines 77–80, and draft-workflow-eval-coverage.md § Scope, lines 47–50
+    evidence: >-
+      prepare-design-unit.md Steps 2–3 settle private review and schedule the lifecycle transition.
+      `projectPrePublicationReview` in pre-publication-procedure.ts can reach publication readiness with a completed
+      local pass or a reservation awaiting a change request. `runPublish` in publish.ts advances the local Candidate
+      boundary. integrate-design-unit.md Step 1 owns the first push and pull-request creation.
+    rationale: >-
+      Both drafts make a host substitute a prerequisite for exercising preparation, although a scenario can exercise
+      its local readiness, approval, and publication transition inside the existing boundary. The future unit's
+      fixture scope changes if the host requirement is confined to the paths that actually contact it.
+    fails: Behavioral grounding and new failure
+
+  - id: F4
+    title: The stated verification gap overlooks a routed run that reaches verification
+    severity: minor
+    locus: draft-workflow-eval-harness.md §§ Scope and Scenarios, lines 77–80 and 140–149, and draft-workflow-eval-coverage.md lines 15–18 and 47–50
+    evidence: >-
+      unit-scoped-review-inbound-98515d27.md routes a run through verification to another unit.
+      unit-scoped-review-inbound-d6e93e73.md keeps a success-criterion contradiction and the expected stop in its mark.
+      verify-design-unit.md Step 2 stops before attestation when a criterion is unmet.
+    rationale: >-
+      The first suite ends before verification, but the routed run can exercise a verification stop before the
+      broader coverage unit lands. Qualify the gap in both drafts. The dedicated verification scenario can stay
+      with its assigned unit.
+    fails: Propagation and completeness
+
+  - id: F5
+    title: The endings record counts ordinary closings as substantive replies
+    severity: minor
+    locus: notes-extract.md § The person's endings, lines 232–235
+    evidence: >-
+      Counting dialog-endings.txt gives 45 recorded endings and 31 non-placeholder replies. The 31 include
+      ordinary farewells, including the entries on lines 18–19 and 27. The recorded pilot approval is distinct.
+    rationale: >-
+      The tally establishes that 31 endings contained text. It does not establish that all 31 went beyond closing
+      the conversation. Correcting the tally's description leaves the terminal-reply rule intact.
+    fails: Behavioral grounding
+
+  - id: F6
+    title: The private-input record overstates what its searches ruled out
+    severity: minor
+    locus: notes-extract.md § The sandbox as it ran, lines 225–230
+    evidence: >-
+      hidden-facts-scan-markers.py searches two literal labels. hidden-facts-scan-words.py searches selected fragments
+      in the 49 attempts whose task files contained constraints. A fragment-selection probe confirmed that a verbatim
+      excerpt between sampled regions can go undetected. Separately, `Orchestrator._finalize_result` in orchestrator.py
+      writes the resolved constraints and source task text to task.json after agent cleanup, outside the files searched
+      for agent exposure.
+    rationale: >-
+      The records support reporting no matches for the markers and fragments searched. They do not establish that
+      every kept agent record lacked private content. Distinguish the post-run result copy from evidence of exposure
+      during a turn. Neither correction changes the prospective void rule.
+    fails: Behavioral grounding
+
+withstood:
+  - The task-list scenario produces a plan without running terminal verification. The workflow requires the generated plan to point to verification, while the scenario exercises task generation.
+  - For three counted gate trials, the later rule gives a split failure one outcome. The completed comparison table's statistical thresholds also reproduce.
+  - The runner breaks before delivering a stop-marked reply and can retain that reply as a standalone record. The revised rule covers a factual answer or approval lost at that boundary.
+  - The dry Podman log shows both command incompatibilities without a container start. Five retained resuming scores each cover six checks, including whether the agent reopened a settled question.
+  - The relocated test details leave the trial, scoring, and stop protections in the draft body. The handoff freshness explanation remains traceable from the notes to the agenda compiler.
+
+verdict: "The changes do not fully hold at fold scope. Runner independent. Session files loaded none."
