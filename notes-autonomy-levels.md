@@ -380,3 +380,17 @@
   changes.
 - **Partly restored:** the recovery reading requires the approved plan and the open span's log entries, not the run's
   whole log. A merge given ahead again survives leaving the Errand.
+- **Fix check, round 1,** over the spec at `883d4b6d37d61e008678de6125db6d19272edcbe4f844006f166207ea65172bf`, with
+  `main` at `74a6dc28ca`: 11 findings by an independent reader, graded by the reader as 3 critical and 8 major, and
+  verified as 6 major and 5 minor. None was refuted. Critical and major findings with a shared cause counted once: 5.
+  Nothing from it is in the spec yet. Proposed:
+    - F1 (`no-grant-path`): the change gate's answer also covers the review before publication.
+    - F6 (`owed-answers`, fourth look): the correcting-commit check is replaced. A reversed decision stays owed until
+      the person has seen the result in the next ask, the merge ask at the latest.
+    - F4, F8, F9, F10 and F11: one clause each. F10 (`storage-cost`, ninth look) restates the accepted cost as about 250
+      bytes for each finished Errand, format entries included.
+    - F2, F3, F5 and F7: not fixed. F2 leaves the grant that nobody ended, in one clone. F3 is the same for an Errand
+      without a grant today. F5 takes two answers and a promotion at once. F7 is refused by the readiness check
+      (`errandHeadRepositoryFacts`).
+- **Look files, round 1:** prompt `626ae73c88ad991fa15af866c149aa2566a516d0d48a7124897b654835e5f978.md`, report
+  `c87780ac15a5275967a2129eb70af1d3d33b98464e9b60da59fa42fe95e2bb62.md`.
