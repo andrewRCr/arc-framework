@@ -515,7 +515,7 @@ grant.
 - **A reversal is direction, like any answer, and nothing is owed after it.** The session carries it out and logs what
   it did, and the next ask leads with that.
 - **A reversal gives no merge and no promotion with it.** It ends a merge given ahead, and an answer that holds one
-  takes neither. The correction is made first, and then that ask comes back (D3.10 to D3.12).
+  takes neither. The correction is made first, and then the merge or the promotion is asked for again (D3.10 to D3.12).
 - **An answer names what it answers,** and `arc autonomy answer` refuses a question that already has one. Where two
   still arrive together both stand, so an end among them ends the grant and a reversal among them is carried out.
 - **Both hold whatever has become of the grant:** suspended, ended or replaced. An Errand with a log and no grant leads
