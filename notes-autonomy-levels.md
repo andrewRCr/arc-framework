@@ -268,4 +268,4 @@
 - **The limits' signs, after the route-out check:** the project manager reads each countable sign at each inbox drain
   once part 1 has landed, from a record part 1's spec names. The lost wait's sign cannot be counted today, since nothing
   records a `prepare` that answers for a look already pending, and the draft now says so in place of claiming a count.
-- **Settled version:** `8c5b99f235d8ee0e0a41b16b636b6aa30ec996d781f6828991189aa4da996689`.
+- **Settled version:** `4b831f8e5236f62ba7a6d44e0c9ebbba5fd1cee19b4e1b288e0e98f4223de8cd`.
