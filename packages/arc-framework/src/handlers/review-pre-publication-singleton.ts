@@ -25,7 +25,7 @@ import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-laun
 import { readLandingReads } from "../scripts/review-gate/runtime/landing-reads.js";
 import { admitReturnedCriteria, criteriaFindingsRemedy, criteriaFixReadRemedy, criteriaReturnRemedy, publicationCriteriaAct,
   withoutReturnedRead } from "./review-pre-publication-criteria.js";
-import { localReadStep, pendingReviewStep, readUnitLaunches, type UnitLaunches } from "./review-pre-publication-step.js";
+import { launchStep, localReadStep, pendingReviewStep, readUnitLaunches, type UnitLaunches } from "./review-pre-publication-step.js";
 import { closureStopOffer } from "../scripts/review-gate/review-resolve-continuations.js";
 import { recordReturnedRead } from "./publication-criteria-act.js";
 import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-additional-pass.js";
@@ -70,6 +70,8 @@ interface CallRemedies {
   findings?(blocker: CriteriaBlocker): ReviewContinuation;
   /** the local code read a blocker names, complete where the Owner holds a whole pass */
   localRead(remedy: string, complete: boolean): ReviewContinuation;
+  /** the launch at a published head whose owed read only the pull request can run */
+  pullRequestRead(): ReviewContinuation;
   /** the call again, with its judgments */
   reentry(): ReviewContinuation;
 }
@@ -86,6 +88,9 @@ function closureRemedies(message: string, workUnit: string, closure: ReviewClosu
   if (stop !== undefined) return { remedy: stop, retry: call.reentry() };
   if (blocker !== undefined && "laterRead" in blocker && blocker.laterRead?.kind === "local") {
     return { remedy: call.localRead(blocker.remedy, blocker.kind === "additional-pass-owed"), retry: call.reentry() };
+  }
+  if (blocker !== undefined && "laterRead" in blocker && blocker.laterRead?.kind === "hosted") {
+    return { remedy: call.pullRequestRead(), retry: call.reentry() };
   }
   return { remedy: spineRemedy(message, blocker?.remedy ?? "Supply current review facts and retry pre-publication",
     ["arc", "review", "pre-publication", workUnit]) };
@@ -118,6 +123,8 @@ function callRemedies(input: Pick<SingletonPrePublicationInput, "judgment" | "ow
     criteria: blocker => claimed ? criteriaRecordRemedy(owner.name, blocker) : criteriaReturnRemedy(argv(), blocker),
     ...(claimed || codeOpen ? {} : { findings: blocker => criteriaFindingsRemedy(blocker, launches.readsLocally) }),
     localRead: (remedy, complete) => localReadStep(remedy, { judgment, launches }, complete),
+    pullRequestRead: () => launchStep("The read this head owes runs on the pull request, and starts from a launch here, "
+      + "which takes a fix round's reference where the session holds one.", { judgment, launches }),
     reentry: () => reviewContinuation({ invariant: "The obligation this refusal reports first has its result.",
       correction: "Then re-enter pre-publication", argv: argv() }),
   };
@@ -136,7 +143,9 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
   const saved = snapshot.boundary?.schemaVersion === 3 ? snapshot.boundary : null;
   const carriesReadiness = saved !== null && saved.locus !== "review-pending" && saved.headSha === headSha
     && saved.readinessBinding === progress.digest;
+  // a published unit has the pull request a read can run on, whether or not this head has reached it
   const closureInput = { cwd, exec, store, reads: input.reads, owner, workUnit, repositoryId, act: "publish" as const, expectedHeadSha: headSha,
+    hasPullRequest: published,
     hostedReservationHead: saved?.reservation?.target.kind === "pinned-head" ? saved.headSha : undefined };
   const returned = await admitReturnedCriteria(input, await readSingletonLandingClosure(closureInput));
   if (returned.status === "refused") return returned;

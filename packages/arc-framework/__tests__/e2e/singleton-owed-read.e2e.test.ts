@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow } from "../helpers/landing-reads.js";
 import { changedPath, commitsFix, marks, mergeAtCheckpoint, passReviewed, publicationAsk, publicationOf, publish, reads, singleton,
-  type Fixture } from "../helpers/landing-singleton.js";
+  slug, type Fixture } from "../helpers/landing-singleton.js";
 
 // each case took 3 to 25 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
 const testTimeout = 240_000;
@@ -67,6 +67,21 @@ it("re-enters publication with the author's judgments given again as it does wit
   const entered = await d.enter(f.prePublication);
   expect(entered, JSON.stringify(entered)).toMatchObject({ state: "act-ready", nextAction: "push", locus: "publication-claimed" });
   expect(await publicationOf(f)).toEqual({ ...approved, headSha: await f.head() });
+}, testTimeout);
+
+it("leads a fresh session at a published fix head to the pull request that reads it, not to a stop alone", async () => {
+  const { f, d, values, answers } = await fixedAfterPublication();
+  // the session that recorded the fix ended before its launch, so the next one enters by the unit's name alone
+  const entered = await d.enter(["review", "pre-publication", slug], undefined, 1);
+  expect(entered, JSON.stringify(entered)).toMatchObject({ error: { code: "review-closure-open" },
+    closure: { blockers: [{ kind: "code-fix-read-owed", laterRead: { kind: "hosted", sources: ["codex-pr"] } }, { kind: "code-read-owed" }] },
+    remedy: { argv: ["arc", "review", "launch", "-"], stdin: { purpose: "follow-up" } } });
+  const opened = await reopen(d, entered, values);
+  const status = await d.next(opened) ?? {};
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required", nextAction: "review-hosted-request" });
+  const verdict = await follow(d, await d.enter(["review", "hosted", "request", "-"], status.action), { values, before: answers });
+  expect(verdict, JSON.stringify(verdict)).toMatchObject({ state: "clean" });
+  expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(await f.head());
 }, testTimeout);
 
 it("takes a launch's owed sources for that launch's head alone, before a pull request exists", async () => {

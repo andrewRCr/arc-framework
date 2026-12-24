@@ -125,7 +125,19 @@ export function pendingReviewStep(input: { policy: ReviewResolveEnvelope | null;
   const { invocation } = laneJudgments(judgment);
   // the launch routes by the project's order on its own, so an explicit choice that waits for the pull request goes with it
   const codeSource = policy.state === "awaiting-change-request" && invocation?.mode === "force" ? { codeSource: invocation.sourceId } : {};
-  return reviewContinuation({ invariant: "Review at this head starts from its launch, which records the author's criteria walk.",
-    correction: "Launch it", argv: LAUNCH_ARGV, stdin: { ...launchMembers(judgment, launches), ...codeSource },
+  return launchStep("Review at this head starts from its launch, which records the author's criteria walk.", input, codeSource);
+}
+
+/**
+ * the launch at this head, which records the author's marks and what the pull request still owes a read.
+ *
+ * @param invariant - What the head owes.
+ * @param call - The call's judgments, and the unit's launches.
+ * @param codeSource - The reader the call chose over the project's order, if any.
+ */
+export function launchStep(invariant: string, call: { judgment: ReviewPrePublicationJudgment; launches: UnitLaunches },
+  codeSource: { codeSource?: string } = {}): ReviewContinuation {
+  return reviewContinuation({ invariant, correction: "Launch it", argv: LAUNCH_ARGV,
+    stdin: { ...launchMembers(call.judgment, call.launches), ...codeSource },
     supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }] });
 }
