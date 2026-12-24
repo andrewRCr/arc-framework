@@ -72,10 +72,10 @@
 - **Why a run can move by leaving and resuming with no further rule:** an Errand's record, grant and log share one ref,
   so a clone that sees the Errand left has its whole log. Not moving the merge given with a queue's approval to
   `errand-merge-release` was decided with this set, since nothing serious is left open in it.
-- **Older builds:** no check guards against one, by the project's compatibility rule before its first public release. A
-  checkout runs the build of its own branch (the package is linked into `node_modules`), so an Errand's checkout never
-  runs an older one by itself. The one rule that still rests on them is that leaving an Errand ends a merge given ahead
-  (D3.11).
+- **Older builds:** the check for a stop that an older build made was taken out because it did not work, and the limit
+  is stated instead (§ Rollout and compatibility). Here a checkout runs the build of its own branch (the package is
+  linked into `node_modules`), so an Errand's checkout never runs an older one by itself. The one rule that rests on
+  this case alone is that leaving an Errand ends a merge given ahead (D3.11). Whether to keep that rule is open.
 - **The rounds' files,** with the look files below: round 1's report
   `653f2d0a7d814cf3ed0eb3e7a31ac351d73cebfc307c72417a6f491e18b69b82.md`; round 2's prompt
   `97ca6ebdb04734a01e1f4f036607fefa06f35dcc5627ef5ba421d76edd272b05.md` and report
