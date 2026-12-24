@@ -366,19 +366,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.5's audit, 2026-12-23
 
     - `[ ]` **4.5.a Dispatch the run**
-        - The throwaway commit switches the lift on in the class function, ten times capped, with `nestedRunLimit`
-          capped again after its ×3. It replaces every test job in `full-portability.yml` with the planned jobs, each
-          running `test:full` with `--shard=1/1` and `ARC_PORTABILITY_RECORD`, so its record names a shard. Each job
-          uploads under an artifact name of its own, platform and job, since every job's record names shard 1 and a
-          run refuses a second artifact of one name; 4.3's reader keys on it.
-        - Each planned job reads its files and full names from the plan file the commit carries and starts
-          `test:full`'s tier script with them as an argument list, through no shell, since selected names hold quotes
-          and non-ASCII characters that shell quoting or `npm run`'s `cmd.exe` on Windows could alter. When a Windows
-          runner is free before the dispatch, one job's launch lists exactly its planned cases there.
-        - The same commit rewires the check job that needs the shard matrix and adjusts the workflow contract tests it
-          breaks and any test that pins an unlifted value, so it passes its commit and push gates; all of it stays on
-          the throwaway branch.
-        - `gh workflow run full-portability.yml --ref <throwaway-branch>`.
+        - The throwaway commit `20000fbbdf` on `throwaway/lifted-limit-run` switches the lift on and replaces
+          `full-portability.yml`'s test jobs with the plan's 13 Windows jobs. Each job starts `test:full`'s tier
+          script from the committed plan through no shell (`src/scripts/lifted-run-job.ts`) and uploads
+          `full-portability-report-<os>-<job>-<attempt>` with a record naming shard 1 of 1.
+        - The check job now needs the planned jobs and fails on their unknown shard names; the workflow contract tests
+          and the unit test that pinned an unlifted value are adjusted on that branch alone.
+        - Dispatched as `51599563685`, planned again first with the 12-24 nightly; the plan, its checks and the run
+          are in `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
     - `[ ]` **4.5.b Read and reconcile the outcomes**
         - Each outcome as § 7 "Outcomes" reads it, reconciled with the plan by platform, file, full name, number of
