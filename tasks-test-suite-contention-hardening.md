@@ -385,7 +385,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   suspected hang hiding its 26 cases (A4). macOS and Linux had nothing to lift. The audit and the reasoning are in
   `notes-test-suite-contention-hardening.md` § Task 4.5's audit, 2026-12-23, and § Amendment A4.
 
-### `[ ]` **4.6 Route each unresolved case and suite hook as a suspected hang — § 10**
+### `[x]` **4.6 Route each unresolved case and suite hook as a suspected hang — § 10**
 
 - _Goal:_ Every case and suite hook the lifted run left unresolved reaches whoever fixes hangs at the routing stage then
   in force, with a known-failures entry that names it.
