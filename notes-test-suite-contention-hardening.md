@@ -421,6 +421,64 @@ stops on. Context for the build:
   fewer failed tests than there are failed rows, leaves both lists. A5 counts a failed row as explained only by a failed
   test of its name in the same archive's record with an error of its own, one for each row, and 5.1.R builds it.
 
+## Task 5.2's audit, 2026-12-24
+
+Full depth at `50df43c7b0`, by a fresh headless Codex reviewer with the records copied in: 13 major and 3 minor
+findings. Four (G1, M1, M2, O1) went to A8 (§ Amendment A8). Nine majors and one minor are build notes for 5.2 below,
+with no spec change; two minors are context. The reviewer's probes ran the locked `@vitest/runner` 4.1.12 on small
+fixtures and scanned 3,604 test files; counts of source positions are not counts of hosted misattribution.
+
+- **Locations on every row** (U1). `addRow` in `samples.ts` keeps a location only on a failure or a pass with a
+  duration, though Vitest's JSON reporter writes one on a skipped row too (`JsonReporter.onTestRunEnd`). Keep the
+  location of every row of the locating run, skipped, pending, todo and durationless ones included, apart from the
+  samples, so a case behind a suite hook's stop still maps. Never make up a duration or an outcome.
+- **A conditional class** (D1). A class argument that is a conditional, or a binding with more than one class call among
+  its leaves, is listed with every candidate, kept from any lowering, and never evaluated on the machine running the
+  script: `registerCases` in `__tests__/e2e/store-cli-counts.e2e.test.ts` (one `it` choosing 3,000,000 or 2,760,000 ms
+  on the same platform), `__tests__/integration/store/projection/removal-archive.test.ts:242`, and the four
+  `store-ref-projection-*-fixture.test.ts` initializers, 900 s against 300 s in the checkouts one.
+- **One name at two calls** (I1). Rows group by file and full name (`addRow`; `classifyRecord` and `setApart` in
+  `timeouts.ts`), so two calls registering one title share a history. The fit's per-case ratios keep that grouping (A5);
+  declaration maxima count only rows the mapping attributes, a name the locating run holds at more than one location is
+  listed (A8), and every declaration such a row could reach is kept from lowering. An `it.each` with one title at one
+  call (`commit-check-config-parity.test.ts:35`) is one location and maps.
+- **A default's inheritors, by call** (I2). For a call that declares no limit under a project default, keep the project,
+  the default's site in `vitest.config.ts` and the call, so a case that needs more takes an explicit class at its call
+  (§ 1.4), every case one call generates coalesced first; a sibling call and the config stay as they are
+  (`agenda-handoff-history.test.ts:47` and `:133`). Six projects share three `testTimeout` sites, so a lowering of one
+  checks every project and case that inherits it; reread the config with the source.
+- **Today's Windows ×3** (I3). 92 calls take `nestedRunLimit(timeLimit(...))` (`__tests__/helpers/call-limit.ts`), 30 s
+  on Linux and macOS and 90 s on Windows. Map each to its class argument and to the outer call, with today's effective
+  values by platform, so the first derivation folds the ×3 once, holds an unresolved Windows case at 90 s rather than 30
+  s, and leaves no ×3 over a fitted class. `NESTED_CALL_LIMIT` in helper options is a separate helper limit.
+- **Every use of a shared constant** (I4). Index uses from the source, across importers, re-exports and aliases, hooks
+  and helpers included, apart from which rows matched: `LIFECYCLE_TIMEOUT_MS` in `store-lifecycle-fixture.ts` has 39
+  case calls in 17 files, `SESSION_COMMAND_TIMEOUT_MS` 23 in six and `ERRAND_TIMEOUT_MS` 14 in four. A declaration with
+  a use that is unresolved or cannot be bounded takes no lowering, checked in effective milliseconds under the factors
+  to be written; a known mixed binding blocks raises too; a same-spelling constant elsewhere is a different declaration.
+- **Fixtures from the runner** (T1). The lint rule (`eslint/time-limit-class.ts`) knows names, not targets. Test the
+  mapping on rows the real runner and reader produce from fixture files, through mapping, the fit, the rewrite and a
+  second collection: multiline and same-line calls, `.each`, `.for`, `.runIf`, `.skip`, aliases such as `localIt` and
+  `sigtermIt` (`gate-qualification.test.ts`), `test`, option and positional limits, a named body, an inherited nested
+  suite with an override. Resolve a location by line and column against the binding, assert every untouched neighbour,
+  and list a location inside a body or outside the file.
+- **The head and the reread** (C1). `apiRun` and `apiNight` in `github.ts` drop `head_sha`, and `selectRuns` keeps only
+  the ID. Carry each run's head through scheduled, named, deduplicated and replayed reads, compare the source at the
+  locating run's head with the source read, and before writing reread every file read and the table: on a change,
+  withhold the dependent edits together and refit; on a partial write, stop and reconcile from a fresh read. `timeLimit`
+  reads the table once at load (`__tests__/helpers/time-limit.ts`).
+- **A disposition per listed group** (S1). The list says, per group, the origin, file and full name, the source
+  candidates, the reason, the measurements and any holds, and the session gives each group a disposition, no edit
+  included. A checked literal (`unscaledTimeLimit`, § 1.9) stays as it is, and the inherited-default probe in
+  `__tests__/unit/test-timeout-metadata.test.ts` is no declaration.
+- **One disposition per input** (C2, minor). As a completion check, every observation, by run, archive, file and row,
+  reaches one declaration or one listing, and every declaration has one disposition, compared after the input is
+  shuffled.
+- **Context** (G2, G3, minor). `main`'s shard action at `66c4003482` passed no location flag, which matters no more once
+  only the locating run's locations are read. `conformance-registration.test.ts` imports `registerStoreConformanceSuite`
+  and never registers its suite (it throws on invalid declarations first), so counting importers would count one file
+  too many.
+
 ## Lifted-limit run
 
 **The plan** (4.4, planned again before the dispatch), at `51f9e5732f` with the lift on: every class-routed limit
@@ -1467,5 +1525,36 @@ Found by 5.1's audit. Depth `medium`: a contained set of decisions the fit needs
   a set order, classed or literal on either side. Also fixed: a capped case's remedy at the dispatch, a replay that
   could read an uncommitted known-failures entry, the new criteria missing from the task list, and § 6's promise that
   samples always raise. Cut again: the same three descriptions of today's code. Stop reason: `owner-accepted`.
+
+## Amendment A8: one locating run, unlocated wrapper rows and durable references, 2026-12-24
+
+Found by 5.2's audit. Design arm, superseding part of § 8.5 ¶1; depth `medium`, three decisions the mapping needs before
+it is built.
+
+- **One locating run** (M1, M2). § 8.5 read each row's location from its own run and listed a row whose file changed
+  since. All four branch-head dispatches carry their own locations, and 389 test files changed between them and
+  `50df43c7b0`; at 57 old call positions a differently titled test now sits, so the old locations would map samples to
+  the wrong calls, while listing every changed file would list most of the first derivation's Linux samples. Each row
+  now maps through its file's and full name's row in one locating run, the whole-suite dispatch at the edited head for
+  the first derivation and the newest night after it, which the table records for replay. Because no other run's
+  location is read, whether an older run requested locations no longer matters. Superseded, in § 8.5 ¶1: "A row from a
+  run without locations matches a located row by file and full name. A row with no location, a row whose file or wrapper
+  source changed since the run that located it, and a row whose call the script does not recognize are listed for the
+  session instead of edited." Set aside: each row's own location with a changed-source check (most of the window
+  listed), and old locations re-anchored by text (a rename or a moved call would be bridged by guesswork).
+- **A one-limit wrapper's unlocated rows** (G1; the Owner sent it to the gate on 2026-12-18). Vitest gave none of the 26
+  projection-burst cases a location (`findTestFileStackTrace` accepts only a frame in the test file, and the suite's
+  cases register later), so the wrapper list mapped none. A wrapper entry now maps an unlocated row only in a file whose
+  one registration is a single call to that wrapper, which registers every case under its one declaration. The mixed
+  helpers stay listed every run: `registerDeliveryPositionSuite` and `registerCandidateLineageSuite`, about 81 rows a
+  platform in six files (one delivery file mixes 30, 60 and 240 s), beside the conformance rows, at one read per family;
+  § 8.2's "expected rarely" now says so. Set aside: a file-wide fallback, which would collapse a mixed file's limits.
+- **Durable references** (O1). Floors and ordered pairs must survive the first bulk edit's line shifts. The table names
+  a named constant by its file and binding, an unnamed call by its file and its cases' full names; a reference that
+  resolves to no declaration or to more than one stops the change it guards and is listed. Set aside: a source position,
+  which one inserted import moves.
+- **Sweep.** 5.2.R builds all three. 5.3 records the locating run among the runs it records, and 5.3, 5.4, 5.R2 and 6.3
+  read declarations through 5.2.R's references, so their text stands. Criterion 15, mirrored in the task list, checks
+  A8, and 5.6 revalidates it with A5 to A7.
 
 ---
