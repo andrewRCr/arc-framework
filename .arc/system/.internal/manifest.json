@@ -502,7 +502,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/archive-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "0b7de7540745e592d1cd602e38dedbe20ce6da5b6a77c026992de6a399a036e7"
+      "pristine_hash": "59e6584ee05f57748ddb286e7f8c6db4ccd98de185f36740db2e218cfbf38449"
     },
     "system/workflows/arc/design-unit-lifecycle/deactivate-design-unit.md": {
       "classification": "Framework",

@@ -205,7 +205,7 @@ describe("store archive finalize fields", () => {
     const workflow = await readFile(new URL("../../../../arc/system/workflows/arc/design-unit-lifecycle/archive-design-unit.md", import.meta.url), "utf8");
     expect(ParsedMetaRecordSchema.parse(saved.fields).prUrl).toBeNull();
     const backfill = workflow.slice(workflow.indexOf("Omit it when"), workflow.indexOf("`--completed` defaults"));
-    expect(backfill).toMatch(/Owner[\s\S]*archive\s+report\s+names[\s\S]*`arc edit <path>`[\s\S]*`PR URL`[\s\S]*`arc save`[\s\S]*`arc view meta --for \{name\}`/u);
+    expect(backfill).toMatch(/Owner[\s\S]*`arc view meta --for \{name\} --path`[\s\S]*`arc edit <path>`[\s\S]*`PR URL`[\s\S]*`arc save`[\s\S]*`arc view meta --for \{name\}`/u);
     expect(backfill).toMatch(/refuses[\s\S]*surface[\s\S]*remedy[\s\S]*remedy\s+saves[\s\S]*verif(?:y|ication)/iu);
     expect(backfill).toMatch(/report\s+if\s+the\s+URL\s+is\s+still\s+missing/u);
 
