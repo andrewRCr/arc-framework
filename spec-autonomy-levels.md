@@ -395,7 +395,7 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
 | Who reviews it: the review policy's version, the configured sources, and any source the person chose for this Errand                 | a change suspends                                      |
 | The most review it may spend: the pass ceiling as it stood                                                                           | a cap: the lower of it and the current setting applies |
 | The merge's conditions, where the merge is given ahead                                                                               | a change brings the merge ask (D3.11)                  |
-| At `design-delegated`, which a later design builds: the spec, by its digest, once the person has approved it                         | a change after that suspends                           |
+| At `design-delegated`, which a later design builds: each spec of the unit, by its digest, once the person has approved it            | a change after that suspends                           |
 
 - **`acts` is the authority, and `level` is its name.** A later change to what a level means widens no grant already
   given, since each act is listed in the text the person answered.
@@ -478,7 +478,8 @@ cannot classify breaks out (D3.9). A break-out leaves the grant in force and hol
   the merge. A call that finds its act already admitted writes an entry too, naming the same target.
 - **The commit and push commands do the same once they are always on.** Until then the `commit` boundary writes the
   entry, which says that the commit was released and not that it landed, and a push the grant releases follows that
-  commit. A push the grant does not release, such as a checkpoint's, goes by the push setting alone.
+  commit. A commit or push the grant does not release, such as a handoff checkpoint's, goes by its own rule alone (D1.5,
+  D3.6).
 - **Any other `continue` that is never used leaves no entry,** since nothing happened. The next session asks the
   boundary again.
 - **Inside one clone a repeated or concurrent call proves the act already landed or refuses.** The commands that open
@@ -496,7 +497,7 @@ batch.
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `deviation` | the agent classified a signal, corrected something inside the concern, chose a reading, met a stall, or took a provisional decision                                              |
 | `stop`      | the run stopped: the boundary or break-out, the level, who imposed it, and whether it carried a decision                                                                         |
-| `answer`    | the person answered: the stop or the provisional decision it names, and what they said                                                                                           |
+| `answer`    | the person answered: the stop, the provisional decision or the reversal it names, and what they said                                                                             |
 | `act`       | an act was released under the grant (D2.4), a commit, a push and a base reconcile included                                                                                       |
 | `change`    | the grant was given, suspended, resumed, moved or ended, or its merge given ahead was: the grant, the verb and the reason                                                        |
 | `close`     | the span closed: on the person's merge approval, on a merge given ahead, on proof that nothing changed, or because the Errand was abandoned or promoted or its start rolled back |
@@ -508,9 +509,9 @@ grant.
 - **While a stop is unanswered, nothing is released.** A boundary asked again returns the same stop, in any session,
   until it has its answer.
 - **A provisional decision leads the next ask,** and is owed until the person confirms it. One they reverse stays owed
-  until they have seen the result. The next ask, the merge ask at the latest, leads with that result as a question of
-  its own: the correction, or that the choice was dropped before it was committed. No merge goes ahead before they have
-  answered (D2.4).
+  until they have seen the result: the correction, or that the choice was dropped before it was committed. The session
+  logs that result as a deviation, and the next ask, the merge ask at the latest, leads with it. Their answer names the
+  reversal, and one that sends the result back is another reversal. No merge goes ahead before that answer (D2.4).
 - **An answer names what it answers,** and `arc autonomy answer` refuses a question that already has one. Where two
   still arrive together both stand, so an end among them ends the grant and a reversal among them holds the merge until
   its result is answered for.
@@ -540,7 +541,7 @@ asks a person to take it on trust.
 | `arc autonomy set`      | gives, resumes, moves or ends a grant, for the current Errand or for named queue entries; clears a conflict on one (D2.3) |
 | `arc autonomy boundary` | answers continue, stop or break-out at `commit`, `publish` or `merge`                                                     |
 | `arc autonomy note`     | logs a deviation, a provisional decision or a stall, or raises a break-out the agent found                                |
-| `arc autonomy answer`   | records the person's answer to a stop or a provisional decision, and what the run does next                               |
+| `arc autonomy answer`   | records the person's answer to a stop, a provisional decision or the result of a reversal, and what the run does next     |
 | `arc autonomy show`     | shows a work item's level, grant and log, a finished one's included                                                       |
 
 - **Every verb takes `--json`,** as every state-touching Errand command does.
@@ -768,9 +769,10 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 
 `arc errand open --from-inbox` reads the entry's grant with the entry (`prepareErrandAdoption`).
 
-- **When the entry and every other term match,** the open's own batch writes the Errand's grant under its new claim and
-  this clone, and removes the entry grant. It moves once, with its other terms as they were approved (D2.2). The merge's
-  conditions are not compared here: a change to them leaves the grant whole and brings the merge ask (D3.11).
+- **When the entry and every term whose change suspends still match,** the open's own batch writes the Errand's grant
+  under its new claim and this clone, and removes the entry grant. It moves once, with its other terms as they were
+  approved (D2.2). The pass ceiling and the merge's conditions are not compared here. A change to either leaves the
+  grant whole and has the effect D2.2 gives it.
 - **An approval withdrawn or replaced during the start refuses the whole open,** since its batch removes the entry grant
   at the exact version it read (`prepareCapturedWrites`) and only while no conflict stands beside it
   (`checkRecordObservations`). An entry reordered or edited in that moment counts as changed just after the start, as
@@ -779,9 +781,9 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
   of the grant is read from it.
 - **The open makes a raise's own checks,** protection and the ceiling. Where either forbids a grant, the Errand opens
   with none and says why.
-- **When the entry or another term does not match,** such as a base branch or a review source changed while the entry
-  waited, the Errand opens with no grant. The result shows what changed since the approval, with a new confirmation, so
-  one answer settles whether the grant still stands. Until then the Errand keeps today's stops.
+- **When the entry or one of those terms does not match,** such as a base branch or a review source changed while the
+  entry waited, the Errand opens with no grant. The result shows what changed since the approval, with a new
+  confirmation, so one answer settles whether the grant still stands. Until then the Errand keeps today's stops.
 - **An open that fails after its claim and rolls back** ends the grant and closes its log, as an abandon does, and the
   entry goes back with no grant. An open that keeps its claim keeps its grant, and a retry goes on with it.
 - **An Errand opened from several entries has no grant.** No command makes such a start today, and the change that adds
