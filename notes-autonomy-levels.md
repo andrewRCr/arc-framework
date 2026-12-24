@@ -271,4 +271,4 @@
 - **After the approval:** the draft's readiness line reads formalization-ready. The first two wider-level eval runs
   moved from `workflow-eval-harness` to `unit-scoped-review`, which holds them as its inbound entry `98515d27`, and two
   sentences of § Grooming Status say so. The third run stays with `workflow-eval-harness`.
-- **Settled version:** `4b831f8e5236f62ba7a6d44e0c9ebbba5fd1cee19b4e1b288e0e98f4223de8cd`.
+- **Settled version:** `0d3e4d5b2e06396a6850978e52bd568dfb49b44c0faf01e0b383125c2cf89118`.
