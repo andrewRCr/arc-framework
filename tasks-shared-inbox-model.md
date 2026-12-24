@@ -166,7 +166,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
   finished units. The first move that finds 500 old receipts takes about 0.2 s longer, and one that finds 2,000 about
   3 s.
 
-### `[ ]` **2.3 Several moves in one request — D1.2, D1.6, D1.10**
+### `[x]` **2.3 Several moves in one request — D1.2, D1.6, D1.10**
 
 - _Goal:_ A triage's moves land in one write, and an entry that changed stays behind without stopping the rest.
 
