@@ -605,11 +605,15 @@ Cases for the build's tests of the batch script's controls, from the reviews:
 - a usage stop holds every later call, scoring included;
 - a check that returns no answer voids its trial;
 - an interrupted or void trial's recorded tokens stay in the batch's total when the trial runs again, and a call cut off
-  before its use was written is the one thing the count misses;
-- the stop for a run of void trials, in the order trials end, with the slip check made at each trial's end, and after a
-  restart;
+  before its use was written is the one thing the count misses, which adds up over a batch's interruptions;
+- the stop for a run of void trials, with the slip check made at each trial's end, and after a restart; when trials run
+  together a trial ends once for the runner and again when its slip check returns, and the spec says which event orders
+  the count;
 - a run of no-answers from the judge stops the scoring;
 - the slip check reads each message as the runner delivered it, beside the person's answer, and skips a last message the
   dialog ended on before the person was asked;
 - one trial for each invocation of the runner, in its own sandbox and admitted by the cap, with an invocation whose
-  record shows more than one void whole.
+  record shows more than one void whole; the runner multiplies an invocation's trials by task files, variants, a
+  dataset's rows, and repeats or its simulation's own trial count;
+- a person's turn that came back as an error and no reply voids the trial, though the runner counts a failure only when
+  the person's call raises one.
