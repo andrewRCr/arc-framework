@@ -711,7 +711,7 @@ spec. The meta carries the full chain end-to-end.
 | `draft-*` | `**Origin:**` (default `[Internal]`)                                         | `**Purpose:**` follows as document thesis |
 | `spec-*`  | `**Origin:**` (default `[Internal]`)                                         | `**Purpose:**` follows as document thesis |
 | `tasks-*` | `**Design:**` (the upstream spec artifact)                                   | (no thesis — derived execution surface)   |
-| `notes-*` | (none — companion to the entire design unit; no formal upstream)             | (free-form content)                       |
+| `notes-*` | (none — companion to the entire design unit; no formal upstream)             | (what was decided and why, for a reader)  |
 
 ### Bounded duplication and drift cost
 
