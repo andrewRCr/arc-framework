@@ -7,6 +7,7 @@ import { InboxWarningSchema, type InboxContext, type InboxRefusal, type InboxWar
 import { resolveEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { acceptsEntries } from "./admission.js";
+import { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
 import { runDecision, type InboxDecision } from "./decision.js";
 import { readEntryOptions, type EntryOptions } from "./entry-options.js";
 import type { EntryRefusal } from "./left-entry.js";
@@ -67,8 +68,9 @@ async function insertEntry({ to, section, content, from, expectedVersion, homeVe
   const asked = readEntryOptions(options);
   if (asked.status === "refused") return routeRefusal(asked.refusal);
   const settled = await runRoute(insertDecision({ to, content, options: asked.result, ...(section === undefined ? {} : { section }) }, context), context);
-  return settled.status === "refused" ? routeRefusal(settled.refusal)
-    : routed({ ...settled.result, state: "routed" }, [...settled.result.warnings, ...fillingListWarnings(settled.batch)]);
+  if (settled.status === "refused") return routeRefusal(settled.refusal);
+  const areas = asked.result.area === undefined ? areasIn(content) : [asked.result.area];
+  return routed({ ...settled.result, state: "routed" }, [...settled.result.warnings, ...await unlistedAreaWarnings(areas, context), ...fillingListWarnings(settled.batch)]);
 }
 
 async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
@@ -79,7 +81,7 @@ async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, sect
   if (settled.status === "refused") return routeRefusal(settled.refusal);
   const moved = settled.result.moved.get(request);
   if (moved === undefined) throw new Error(`${request.list}:${request.id} was neither moved nor left`);
-  return routed(moved, [...settled.result.warnings, ...fillingListWarnings(settled.batch)]);
+  return routed(moved, [...settled.result.warnings, ...await unlistedAreaWarnings([options.area], context), ...fillingListWarnings(settled.batch)]);
 }
 
 /** move the entries named, in one write and in the order given. each that cannot move is left where it is and named, and
@@ -100,7 +102,8 @@ export async function routeEntries(moves: readonly MoveRequest[], context: Inbox
     const { state, ...place } = moved;
     return { id: move.id, list: move.list, outcome: state, ...place };
   });
-  const warnings = [...written?.result.warnings ?? [], ...fillingListWarnings(written?.batch)];
+  const areas = moves.filter(move => written?.result.moved.has(move)).map(({ options }) => options.area);
+  const warnings = [...written?.result.warnings ?? [], ...await unlistedAreaWarnings(areas, context), ...fillingListWarnings(written?.batch)];
   return { schemaVersion: 1, mode: "route", state: "settled", entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { fillingListWarnings } from "../store/filling-lists.js";
 import { entryEditStep } from "../store/pre-flip-steps.js";
+import { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
 import { runDecision, type InboxDecision } from "./decision.js";
 import { refusedRequest, RefusedRequestSchema } from "./entry-set-result.js";
 import { unreadInFlight } from "./in-flight-check.js";
@@ -10,7 +11,7 @@ import type { EntryRefusal } from "./left-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { readParts } from "./split-parts.js";
-import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxRow } from "./types.js";
+import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxRow, type InboxWarning } from "./types.js";
 import { warnOfWaits } from "./wait-warnings.js";
 
 /** the entry to split, and the parts as Markdown entries */
@@ -26,7 +27,7 @@ export const EntrySplitResultSchema = z.discriminatedUnion("state", [
 /** the registered split result */
 export type EntrySplitResult = z.infer<typeof EntrySplitResultSchema>;
 
-type SplitParts = Omit<Extract<EntrySplitResult, { state: "split" }>, "schemaVersion" | "mode" | "state" | "list">;
+interface SplitParts { entries: z.infer<typeof PartSchema>[]; warnings: InboxWarning[] }
 
 /** split one entry where it is. every part lands in one write, or none does.
  * @param split - the entry, the version its decider saw, and its parts
@@ -39,7 +40,7 @@ export async function splitEntry(split: EntrySplit, context: InboxContext): Prom
   const { left: [left], written } = settled.result;
   if (left !== undefined) return refused(left.refusal);
   if (written === null) throw new Error("a split that leaves nothing has a result");
-  const { entries } = written.result, warnings = [...written.result.warnings ?? [], ...fillingListWarnings(written.batch)];
+  const { entries } = written.result, warnings = [...written.result.warnings, ...await unlistedAreaWarnings(areasIn(split.parts), context), ...fillingListWarnings(written.batch)];
   return { schemaVersion: 1, mode: "entry-split", state: "split", list: split.list, entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
@@ -58,9 +59,8 @@ function splitDecision(split: EntrySplit, context: InboxContext): InboxDecision<
       const placed = (landed.get(split) ?? []).map(({ id, title, version, fields }) => ({ id: id ?? "", title, version, wait: fields["Waits on"] }));
       // a part that keeps the wait of the entry it came from sets none
       const waits = placed.map(({ id, wait }) => ({ list: split.list, id, line: wait === row.fields["Waits on"] ? undefined : wait }));
-      const warnings = [...(unread === null ? [] : [unread]), ...await warnOfWaits(waits, context)];
       return { status: "ok", result: { writes, left, result: { entries: placed.map(({ id, title, version }) => ({ id, title, version })),
-        ...(warnings.length === 0 ? {} : { warnings }) } } };
+        warnings: [...(unread === null ? [] : [unread]), ...await warnOfWaits(waits, context)] } } };
     },
   };
 }

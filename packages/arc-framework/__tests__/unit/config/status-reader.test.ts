@@ -53,8 +53,8 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
 
   // Keep this expected count hand-maintained: a catalog addition or omission must not
   // change both sides of the completeness check.
-  it("enumerates the 37 agent-consumable keys", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(37);
+  it("enumerates the 38 agent-consumable keys", () => {
+    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(38);
   });
 
   it("excludes all hooks.* keys", () => {
@@ -187,6 +187,7 @@ describe("readConfigSettings — user-supplied values", () => {
       "inbound.retriage_after_entries: 8",
       "inbound.retriage_after_days: 20",
       "inbox.review_after_days: 60",
+      "inbox.areas: [Tests and CI, Review]",
       "pause.review_after_days: 6",
       "integration.stale_after_days: 5",
     ].join("\n");
@@ -213,6 +214,7 @@ describe("readConfigSettings — user-supplied values", () => {
     expect(result.settings["session.init_pull.base"]).toBe("always");
     expect(result.settings["sync.auto_pull"]).toBe("true");
     expect(result.settings["archive.cadence"]).toBe("manual");
+    expect(result.settings["inbox.areas"]).toBe("[Tests and CI, Review]");
     expect(result.settings["storage.track_design_docs"]).toBe("none");
     expect(result.settings["layout.active"]).toBe("flat");
     expect(result.settings["inbox.remind_after_days"]).toBe("7");

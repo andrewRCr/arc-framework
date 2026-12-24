@@ -6,7 +6,8 @@ export { divideInbox, SetApartReasonSchema, type DividedInbox, type SetApartEntr
 export { describeHome, EntryHomeSchema, openWorkLookup, readOpenUnit, type EntryHome, type OpenUnitRead, type OpenWorkLookup } from "./open-work-lookup.js";
 export { NamedUnitSchema, readNamedUnits, type NamedUnit } from "./named-units.js";
 export { firstSentence, OPENING_MAX_CHARACTERS, openingSentence, readOpening } from "./opening.js";
-export { readReviewAfterDays } from "./settings.js";
+export { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
+export { readAreas, readReviewAfterDays } from "./settings.js";
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 export { routeEntries, routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";

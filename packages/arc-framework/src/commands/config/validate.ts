@@ -7,6 +7,8 @@ import {
   ArcConfigSchema,
   CONFIG_VALIDATION_FIELDS,
   getArcConfigField,
+  TEXT_LIST_FORM,
+  textListNames,
   type ArcConfigKey,
 } from "../../lib/config/schema.js";
 
@@ -277,6 +279,16 @@ function renderOptionalInteger(
   }
 }
 
+function renderAreas(output: ValidationOutput, values: Readonly<Record<string, string>>, invalidKeys: ReadonlySet<ArcConfigKey>): void {
+  const key = "inbox.areas", value = values[key];
+  if (value === undefined) return;
+  if (invalidKeys.has(key)) {
+    error(output, `${key} must be ${TEXT_LIST_FORM} (got '${value}')`);
+  } else {
+    pass(output, `${key} lists ${textListNames(value).join(", ") || "no areas"}`);
+  }
+}
+
 function exitCode(output: ValidationOutput): 0 | 1 | 2 {
   if (output.errors > 0) return 2;
   if (output.warnings > 0) return 1;
@@ -333,6 +345,7 @@ export async function validateConfigFile(
   for (const key of OPTIONAL_INTEGER_KEYS) {
     renderOptionalInteger(output, key, values, invalidKeys);
   }
+  renderAreas(output, values, invalidKeys);
 
   for (const key of occurrences) {
     if (!KNOWN_CONFIG_KEYS.has(key)) {

@@ -16,6 +16,7 @@ export type ArcConfigFieldPolicy =
   }
   | { readonly kind: "unsigned-safe-integer" }
   | { readonly kind: "registry-id-list" }
+  | { readonly kind: "text-list" }
   | {
     readonly kind:
       | "pattern"
@@ -85,7 +86,7 @@ function booleanField<const Key extends string>(key: Key, defaultValue: "false" 
 
 type StringFieldPolicyKind = Exclude<
   ArcConfigFieldPolicy["kind"],
-  "enum" | "boolean-token" | "positive-safe-integer" | "unsigned-safe-integer" | "registry-id-list"
+  "enum" | "boolean-token" | "positive-safe-integer" | "unsigned-safe-integer" | "registry-id-list" | "text-list"
 >;
 
 function stringField<const Key extends string, Schema extends z.ZodType<string>>(
@@ -181,6 +182,34 @@ function registryIdListField<const Key extends string, Schema extends z.ZodType<
     defaultValue,
     quotedEmpty,
     policy: { kind: "registry-id-list" },
+  } satisfies ArcConfigFieldDescriptor<Key>;
+}
+
+// a name may hold spaces and an apostrophe, but no character that a list, a quoted value or an entry's field is written with
+const TEXT_LIST_SEGMENT = "\\s*(?:[^\\s,`'\"\\[\\]][^,`\\[\\]]*)?";
+/** A list of free text: names in brackets, separated by commas. */
+export const TextListSchema = z.string().regex(new RegExp(`^\\[${TEXT_LIST_SEGMENT}(?:,${TEXT_LIST_SEGMENT})*\\]$`, "u"));
+
+/** How to write a list of free text, for the message that refuses one. */
+export const TEXT_LIST_FORM = "names in brackets with a comma between them and no quotes or backticks around them, such as [Tests and CI, Review], or [] for none";
+
+/**
+ * Read the names a free-text list holds.
+ *
+ * @param value - A value that `TextListSchema` accepts
+ * @returns Each name once, without the space around it, in the order written
+ */
+export function textListNames(value: string): string[] {
+  return [...new Set(value.slice(1, -1).split(",").map(name => name.trim()).filter(name => name !== ""))];
+}
+
+function textListField<const Key extends string>(key: Key) {
+  return {
+    key,
+    schema: TextListSchema,
+    defaultValue: "[]",
+    quotedEmpty: "invalid",
+    policy: { kind: "text-list" },
   } satisfies ArcConfigFieldDescriptor<Key>;
 }
 
@@ -288,6 +317,7 @@ export const ARC_CONFIG_FIELDS = [
   enumField("layout.active", ["nested", "flat"], "nested"),
   positiveSafeIntegerField("inbox.remind_after_days", "1", 1),
   positiveSafeIntegerField("inbox.review_after_days", "90", 1),
+  textListField("inbox.areas"),
   positiveSafeIntegerField("inbound.retriage_after_entries", "10", 1),
   positiveSafeIntegerField("inbound.retriage_after_days", "30", 1),
   positiveSafeIntegerField("pause.review_after_days", "14", 1),

@@ -99,6 +99,7 @@ function buildSettings(overrides: SettingsOverrides = {}): ResolvedSettingsResul
   const settings: ConfigSettings = {
     "inbox.remind_after_days": "1",
     "inbox.review_after_days": "90",
+    "inbox.areas": "[]",
     "inbound.retriage_after_entries": "10",
     "inbound.retriage_after_days": "30",
     "pause.review_after_days": "14",

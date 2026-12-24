@@ -1,30 +1,20 @@
 /** the triage read at the command's boundary: its text and JSON, the setting it takes, and the requests it refuses */
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it } from "vitest";
 import { handleInboxTriage } from "../../../src/handlers/inbox-triage.js";
 import { InboxTriageResultSchema } from "../../../src/lib/inbox/triage.js";
 import { readReviewAfterDays } from "../../../src/lib/inbox/settings.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { inboxListStep } from "../../../src/lib/store/pre-flip-steps.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
+import { configuredCheckout } from "../../helpers/inbox-settings.js";
 import { personal, seedQueue } from "../../helpers/inbox-queue.js";
 import { setStoreClock } from "../../helpers/inbox-triage.js";
 import { listedEntry } from "../../helpers/inbox-route.js";
 import { removeListed } from "../../helpers/entry-removal.js";
 import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
-import { makeTempRoot } from "../../helpers/temp-repo.js";
 
+const configured = async (content?: string): Promise<string> => (await configuredCheckout(content)).root;
 const A = "aaaaaaaa", B = "bbbbbbbb";
-
-/** a folder with a configuration, as the command's checkout */
-async function configured(content?: string): Promise<string> {
-  const root = await makeTempRoot("arc-triage-config-");
-  onTestFinished(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, ".git")); await mkdir(join(root, ".arc/system"), { recursive: true });
-  if (content !== undefined) await writeFile(join(root, ".arc/system/arc-config.yml"), content);
-  return root;
-}
 
 async function run(store: Store, cwd: string, list = "personal", options: { target?: string; json?: boolean } = {}) {
   let stdout = "", stderr = "", exit = -1;
@@ -55,7 +45,7 @@ it("covers two of the periods the project's configuration sets", async () => {
 
 it.each([["no configuration", undefined, 90], ["no value", "inbox.review_after_days:\n", 90], ["a value that is refused", "inbox.review_after_days: soon\n", 90],
   ["a value", "inbox.review_after_days: 30\n", 30]])("takes the review period from %s", async (_case, content, days) => {
-  expect(await readReviewAfterDays({ checkout: { root: await configured(content), exec: async () => { throw new Error("Git was started"); } } })).toBe(days);
+  expect(await readReviewAfterDays({ checkout: await configuredCheckout(content) })).toBe(days);
 });
 
 it.each([["project", {}], ["personal", { target: "example" }]])("refuses a triage of %s with %o, before any read", async (list, options) => {

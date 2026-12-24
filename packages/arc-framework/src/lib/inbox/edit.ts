@@ -4,6 +4,7 @@ import { localCalendarDate } from "../local-calendar-date.js";
 import { fillingListWarnings } from "../store/filling-lists.js";
 import { changeEntryFields, type EntryField } from "../store/kinds/entry-fields.js";
 import { entryEditStep } from "../store/pre-flip-steps.js";
+import { unlistedAreaWarnings } from "./area-warnings.js";
 import { runDecision, type DecisionPlan, type InboxDecision } from "./decision.js";
 import { applyEntryOptions, EntryOptionsSchema, keepsEntryOptions, pickEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
 import { withEntryText } from "./entry-body.js";
@@ -68,7 +69,8 @@ export async function editEntries(edits: readonly EntryEdit[], context: InboxCon
     if (stayed === undefined) throw new Error(`${entry.list}:${entry.id} was neither edited nor left`);
     return leftEntryResult(entry, stayed.refusal);
   });
-  const warnings = written === null || written.batch === null ? [] : [...written.result.warnings, ...fillingListWarnings(written.batch)];
+  const areas = named.filter(entry => written?.result.edited.has(entry)).map(({ edit }) => edit.area);
+  const warnings = [...written === null || written.batch === null ? [] : written.result.warnings, ...await unlistedAreaWarnings(areas, context), ...fillingListWarnings(written?.batch)];
   return { schemaVersion: 1, mode: "entry-edit", state: "settled", entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 

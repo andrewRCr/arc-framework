@@ -329,6 +329,11 @@ inbox.remind_after_days: 1
 # covers two of these periods. Applies only where operational state is kept off the branch.
 inbox.review_after_days: 90
 
+# The parts of the project that entries are sorted by: names in brackets with a comma between them, as in
+# [Tests and CI, Review], or [] for none. A command that gives an entry another area writes it all the same, and warns
+# with this list. Write the whole list on one line.
+inbox.areas: []
+
 # --- Inbound ---
 
 # Session-init recommends that owners re-triage their current design unit when its
