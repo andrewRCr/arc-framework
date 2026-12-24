@@ -413,6 +413,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   them, never breaks the ceiling, a floor or an ordered helper pair, and lists what it cannot make consistent; a timeout
   raises nothing and is flagged or listed by the timer that ended it.
 
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.1's audit, 2026-12-24, and § Amendments A5
+  to A7
+
     - `[ ]` **5.1.a Fit factors and classes**
         - Build `test-first` (one behavior at a time):
             - § 1.1's factor per platform, Linux's for a platform with none
@@ -425,12 +428,37 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Build `test-first` (one behavior at a time):
             - § 1.8 and § 8.2: a class or factor only rises, and helper classes and the hook class never change
             - § 8.2 "Fail closed": a write only under one consistent set of factors, the rest listed
+            - a factor that is not finite and above zero, or an effective limit that is not a whole millisecond above
+              zero, listed, never written
 
     - `[ ]` **5.1.c Read timeouts without raising**
         - Build `test-first` (one behavior at a time):
             - each rule of § 6 "Timeouts"
             - a helper stop whose record does not identify the limit, as `exec-file-with-time-limit.ts`'s error names
-              only the command, lists the case and run for a session to identify it
+              only the command, lists the case and run for a session to identify it, with the time-limit error's own
+              message; a suite's or file's stop listed the same way, and a time limit among the record's run errors with
+              its run, archive, source and message
+
+    - `[ ]` **5.1.R Build A5's arithmetic and reading rules (A5)**
+        - Build `test-first` (one behavior at a time):
+            - § 1.1's nearest-rank percentile of the per-case ratios, each taken before cases group by declaration
+            - each class's value the bottom class's times the class ratio to its power, rounded up to a whole
+              millisecond, and each factor stored rounded up to two decimal places, every effective limit taken from the
+              stored values through the runtime's own function
+            - a limit covering a sample with the margin when it is at least the sample times the margin, equality
+              counting
+            - § 6: a case's stop read against the limit its message names, on its platform
+            - § 6: a failed row explained only by a failed test of its name in the same archive's record with an error
+              of its own, one for each row; any other kept off the come-down list, held in the first derivation and
+              listed for a session
+
+    - `[ ]` **5.1.R2 Raise a declaration too slow for the ceiling to the highest class it allows (A6)**
+        - Build `test-first` (one behavior at a time):
+            - § 1.7: a declaration needing more than the highest class the ceiling allows on every platform takes that
+              class and is listed as too slow, the one write that does not cover its samples
+            - § 8.2: every other write still covers its samples, and no effective limit passes the ceiling
+            - a time limit a too-slow declaration reaches listed for the known-failures list under its too-slow capture,
+              never flagged as a hang
 
 ### `[ ]` **5.2 Map each row to its declaration — § 8.5**
 
@@ -439,12 +467,18 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - A name at the call resolves through its bindings to the class call that sets it, in whatever file: the
       store-lifecycle E2E cases' `LIFECYCLE_TIMEOUT_MS` comes from `store-lifecycle-fixture.ts`. That file joins the
-      check that the source is unchanged since the locating run.
+      check that the source is unchanged since the locating run, which reads each run's head commit; the run reader does
+      not keep it today (`notes-test-suite-contention-hardening.md` § Task 5.1's audit, 2026-12-24).
     - Build `test-first` (one behavior at a time):
         - each mapping rule of § 8.5, the wrapper list and the nearest enclosing suite's limit included
         - a name resolved through an import to another file's declaration
         - a name that does not resolve to one place, a changed binding file, and each case § 8.5 lists, listed instead
           of edited
+        - a binding that also sets a hook's, suite's or helper's limit, as `TIMING_TIMEOUT_MS` in
+          `store-ref-projection-timing.test.ts` does, listed instead of edited
+        - a declaration with a use whose rows are listed takes no lowering, and the listing names it
+        - before writing, the source and the table reread, and any write they no longer support withheld and listed;
+          expected rarely, at a comparison and a refit each
         - a declaration's class rewritten to the highest any of its rows needs, upward only outside the first
           derivation
 
@@ -457,6 +491,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - § 8.6's record: every run ID and attempt read with its platform, the settings and the source revision
         - each reviewed input with the source revision its change was made against, since the change that sets it
           cannot name its own commit
+        - the script reading the known-failures list and the source as the revision it records holds them, and stopping
+          when the working copy of any file it reads differs from that revision
         - a replay from the prior table, the reviewed inputs, the revision and the runs reproduces the raises,
           recomputing only case classes and factors
 
@@ -511,6 +547,25 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - Each changed file's tests pass in every tier that runs them.
 
+### `[ ]` **5.R2 Keep the limits that must outlast a helper's — § 1.6, § 8.3, § 8.4 (A7)**
+
+- _Goal:_ Every ordered pair, each side a classed limit or a limit a test checks, is a reviewed input in the table and
+  keeps its order on every platform its test runs, in the first derivation and under every raise and lowering (A7).
+
+    - `[ ]` **5.R2.a Keep every ordered pair in the fit**
+        - Build `test-first` (one behavior at a time):
+            - a raise or a factor that would put a pair's effective values out of order on any platform its test runs,
+              listed instead of written (§ 8.2)
+            - a pair with a limit a test checks (§ 1.9) on one side, compared with that literal value
+
+    - `[ ]` **5.R2.b Find the pairs and set their first classes**
+        - A search of the source finds each pair of limits a test needs in a set order, in either direction: the
+          readiness case in `race-process-time-limits.test.ts` and the `afterAll` in `removal-sweep.ts` over a helper's
+          limit, and the preparation poll in `gate-qualification.test.ts` under its fixed controller deadline, among
+          them; each goes into the table's reviewed inputs beside the helper pair.
+        - Build `test-first`: the first derivation keeps each pair in order, a classed outer at least one class above a
+          classed inner, and lists a pair no class keeps in order (§ 8.3).
+
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
@@ -542,8 +597,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   listed suspected hangs.
 
     - `gh workflow run full-portability.yml --ref <branch>` at 5.5's head.
-    - A time limit there is met by an evidenced move or a suspected-hang listing in a revision parent of this phase, and
-      the dispatch runs again.
+    - A time limit there is met by an evidenced move, a suspected-hang listing or, for a case listed as too slow, a
+      known-failures entry under its capture (A6) in a revision parent of this phase, and the dispatch runs again.
     - § 15's count runs on this task's first dispatch, before any remedy or rerun, beside 5.5.a's and the same counts
       on `main`'s nightlies in the window, into the notes' § Amendment A3 (A3). A failure traced to a waiting turn
       whose caller passed no signal takes § 15's default through the amendment gate; one traced to another mechanism is
@@ -716,6 +771,20 @@ behavior under test and their Git process starts counted, and each fix found is 
   Windows and macOS in `notes-test-suite-contention-hardening.md`, each failure it traces to a cut case fixed at its
   mechanism or brought to the amendment gate, each unresolved one recorded as unresolved, and a platform whose records
   do not show its cases ran recorded as not counted (A3).
+
+- `[ ]` Each case a selected suite hook hid in both lifted runs, that hook ending at its capped lifted limit each time,
+  is recorded by name as hidden behind it, and the hook is routed as a suspected hang (A4).
+
+- `[ ]` The derivation script's tests hold each factor to the nearest-rank percentile of its platform's per-case ratios,
+  stored rounded up to two decimal places; each class's value to a whole millisecond; each class, apart from a
+  declaration too slow for the ceiling, to an effective limit at least its slowest sample times the margin; and each
+  case stop to the limit its message names (A5).
+
+- `[ ]` The derived table writes a declaration too slow for the ceiling at the highest class it allows on every platform
+  and lists it as too slow to fit, and no effective limit exceeds the ceiling (A6).
+
+- `[ ]` The table records every ordered pair, and in the derived table each pair's effective values keep their order on
+  every platform its test runs (A7).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
