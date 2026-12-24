@@ -4436,3 +4436,25 @@
 - _Do with it:_ `14b4df78`, the same misleading result for tracked Markdown that isn't staged. One Errand.
 
 - _Captured during:_ `autonomy-levels` create-spec, 2026-12-24.
+
+### `[ ]` **Read only folder metadata when a projection refresh follows a close**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `6b9c5287`
+
+- _Kind:_ Improve
+- _Area:_ Storage and sync
+
+- _Observation:_ a third reader with the shape of `baaa3168` and `14bc02d5`. When an archive ref has moved, which every
+  close does, a projection refresh asks for the changes since it last ran (`refreshProjectionRoot`,
+  `lib/store/projection/refresh.ts`) and names no records. `scanEndRefs` (`lib/store/ref/changes-ends.ts`) then reads
+  the archive's change window with no path limit, and `captureChangeWindow` (`lib/store/ref/changes-graph.ts`) loads
+  every object in the tree of each revision in the window and of its parents. So one close reads the whole quarter
+  before `readEndSnapshots` narrows to metadata. It grows with every item finished in the quarter, in a command that
+  `DEV-RULES.PROJECT` § Cost at scale names. Traced in the code and not measured.
+- _Approach:_ build it with `baaa3168` and `14bc02d5`, as one Errand. Read the folders' metadata first, then only the
+  folders that changed, and keep today's refusals. Test that the objects and bytes read by a refresh after one close
+  stay the same as unrelated finished items are added; a count of processes would not show it. While there, check what
+  a full rebuild reads, since `planProjectionRebuild` also lists finished items.
+- _Related:_ `autonomy-levels` part 1 archives two more records for each Errand and relies on all three.
+- _Captured during:_ `autonomy-levels` specification review.
