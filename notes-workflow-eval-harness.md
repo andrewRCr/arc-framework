@@ -103,3 +103,276 @@
 - **Loop ended:** re-entered, on an accepted return to shaping. Round 2 did not run: the fresh loop's complete pass
   reads every repair. The draft's readiness is assessed again, and a fresh review loop with its own limit is offered
   after it. The ended loop's findings go to that loop's first pass as context.
+
+### Loop 2, pass 1 of 2
+
+- **Reviewed:** `draft-workflow-eval-harness.md` as reshaped after the first loop, kept version sha256
+  `93321412377ab64d4938ad3de47241e79f9ffe344c70cd483de299b831bc1dba`, with this file
+  (`069307a49cfbfcf45bf0d83f661f77271ec2a015d0baad925d88899e2d55e7a0`) and `draft-workflow-eval-coverage.md`
+  (`7888676953c6577f105ffb009aab8b27ad2a4bcb02b93a425adad06c9b9dfeb7`) kept beside it. The same four rubrics. One
+  independent reviewer on a disposable clone at `03ae737e69`, given the drafts, the rubric methods, the trial records
+  and scripts, and the ended loop's findings as labelled context. It loaded no session files.
+- **Look files,** in `adversarial-review/` under the unit's scratch folder, each named by its content hash: prompt
+  `1ac784e831151e77cf2d4556fef8111414ccf9199c08b2d1a756e455ca9a4d94.md`, report
+  `2ae81d6144e21a0a919a76db33720fbdce61a227750cc1a053ac6f05851ad196.md`.
+- **Result:** not ready. 23 findings, none refuted. Verified 4 critical, 12 major and 7 minor, against the reviewer's 6
+  critical, 16 major and 1 minor. Ten of the 23 land on sentences that the first loop's fixes, or the addition approved
+  between its looks, put in.
+- **Approved:** 22 fixes and one reject, with a return to shaping. Twelve fixes change text now, ten wait on a shaping
+  question, and the draft's § First results is cut back to its conclusions with its tables and figures kept here (§
+  First trials' record).
+
+| Finding | Verified                  | Cause                 | Origin                                             | Account                                                                                                                                                                                                                                             |
+| ------- | ------------------------- | --------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | critical                  | `release-selector`    | the draft as first reviewed                        | Waits on shaping: where a release run's ARC text and CLI come from.                                                                                                                                                                                 |
+| F2      | critical                  |                       | the draft as first reviewed                        | Waits on shaping: what counts as a regression between two ARC versions, and what happens when one is found.                                                                                                                                         |
+| F3      | major (reported critical) | `review-pass-measure` | a fix of round 1, new design                       | Waits on shaping: what the review rows decide, with where a batch's rules are settled. No fourth rule is written on paper.                                                                                                                          |
+| F4      | critical                  | `spec-measure`        | a fix of round 1, new design                       | Waits on shaping: where a batch's rules are settled. No fourth mark is written on paper.                                                                                                                                                            |
+| F5      | major                     | `rule-text-in-draft`  | the draft as first reviewed                        | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
+| F6      | major                     | `review-pass-measure` | a fix of round 1                                   | Waits on shaping, with F3.                                                                                                                                                                                                                          |
+| F7      | major                     | `review-pass-measure` | a fix of round 1                                   | Every code-review share and the claim about #1562's key left the draft. It says each key held an entry that does not stand under the keys' rule, and that no share from the first batch decides anything until all three are audited.               |
+| F8      | major                     | `rule-text-in-draft`  | the draft as first reviewed                        | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
+| F9      | major                     | `rule-text-in-draft`  | a fix of round 1                                   | The sentence that no state proposes a cut is removed. The screen's outcomes wait on shaping.                                                                                                                                                        |
+| F10     | major                     | `rule-text-in-draft`  | the draft as first reviewed                        | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
+| F11     | major                     | `rule-text-in-draft`  | a change approved between pass 1 and its fix check | Waits on shaping: where a batch's rules are settled.                                                                                                                                                                                                |
+| F12     | major (reported critical) | `controls-in-prose`   | the draft as first reviewed                        | The claim that the stop was tested is cut. The draft requires a usage stop to hold every later call, scoring included, and the build fixes the script with a test.                                                                                  |
+| F13     | major (reported critical) | `controls-in-prose`   | the draft as first reviewed                        | The draft requires a check with no answer to void its trial and a void found at scoring to count toward the stop. The first batch is unaffected: all 25 trials with a simulated person hold a complete slip answer.                                 |
+| F14     | minor (reported major)    | `controls-in-prose`   | the draft as first reviewed                        | Rejected, left to the build: a restart forgets at most the trials in flight, the size of the overrun the cap already allows.                                                                                                                        |
+| F15     | critical                  | `controls-in-prose`   | a fix of round 1                                   | The description of the first trials' sandbox and the check of names are cut. The draft keeps the boundary and names two tests the build owes: a trial changes nothing in the configuration folder but the sign-in, and a trial installs no package. |
+| F16     | major                     | `controls-in-prose`   | a fix of pass 1                                    | The third slip is a fact withheld when its trigger was met and the agent's message did not already honor it.                                                                                                                                        |
+| F17     | minor (reported major)    | `results-in-draft`    | the draft as first reviewed                        | The map is said to cover ARC's own text in five files.                                                                                                                                                                                              |
+| F18     | minor (reported major)    | `results-in-draft`    | the draft as first reviewed                        | The plan case is named by its spec in the record below.                                                                                                                                                                                             |
+| F19     | minor (reported major)    | `results-in-draft`    | the draft as first reviewed                        | The record below names both bases: 6.1 times by the agent's own tokens, 5.3 times by whole trials.                                                                                                                                                  |
+| F20     | major                     | `pilot-claims`        | the draft as first reviewed                        | Session scenarios start with session start, and a review trial is sent the reviewer's prompt alone.                                                                                                                                                 |
+| F21     | minor (reported major)    | `results-in-draft`    | fixes of pass 1 and round 1                        | The figures moved to the record below with their source named, and the draft says published figures are computed by script from a per-trial table that ships with them.                                                                             |
+| F22     | minor (reported major)    | `spec-measure`        | the draft as first reviewed                        | Waits on shaping, with F4.                                                                                                                                                                                                                          |
+| F23     | minor                     |                       | a fix of pass 1                                    | The count is dropped, and the line that names this unit the owner of the principle's instrument is said to stay.                                                                                                                                    |
+
+- **Cut this pass, text and no behavior:** the description of how the first trials' sandbox worked, the check of the
+  configuration folder's names, the claim that the usage stop was tested for scoring, every code-review share, and §
+  First results' tables and figures, which are kept below. No scenario is dropped, and nothing the unit's purpose names.
+- **Trend:** the third look found more than either before it: 18, 14, then 23 findings. Five causes are at their third
+  look: the spec scenario's measure, the review-pass measure and its keys, the release command, the trial boundary, and
+  results stated beyond their records. Repairs at each site did not close them, so their questions go to shaping.
+- **Loop ended:** re-entered, on an accepted return to shaping, with no fix check and no second pass. Shaping takes
+  three questions in order: what counts as a regression between two ARC versions, and what happens when one is found;
+  where a release run's ARC text and CLI come from; and whether each batch's rules are written, read by an independent
+  reader and frozen in an approved file just before that batch, in place of rule text for later batches in the draft.
+  Source grounding runs over the whole draft before any further review, and a fresh loop is offered after readiness is
+  assessed again. The ended loops' findings go to that loop's first pass as context.
+
+## First trials' record
+
+The tables and figures of the first trials, kept here until the unit publishes results computed by script from a
+per-trial table. The draft's § First results holds the conclusions drawn from them.
+
+Every trial ran `claude-opus-5-6` at the coding tool's default reasoning level, medium, on Claude Code 2.1.355, with
+`claude-sonnet-5-6` as the person and the judge where a trial had them. The screen's four plain jobs had no simulated
+person: three took one fixed message and one took two. The level was inherited, not chosen. Each result holds for that
+model, level and tool, and was read against rules written before its trials. Nothing below has been acted on.
+
+### The first batch
+
+54 trials on 2026-12-22, none void, 52.2 million tokens with the judge's and the slip check's calls. The rows give each
+trial alone, 51.8 million in all: the mean, then the range across its repeats. Replies counts the agent's replies, each
+ending at a stop where the person spoke next or the trial ended. Tool calls give the mean and then the range. Replies
+and tool calls are counted from each trial's own record, which the scores file does not hold. The runner was Coder Eval
+0.12.20, read from the installed package; no trial's record names it.
+
+| Scenario                                                               | Version                     | Trials | Score per trial | Tokens each | Range         | Seconds | Replies | Agent tool calls |
+| ---------------------------------------------------------------------- | --------------------------- | ------ | --------------- | ----------- | ------------- | ------- | ------- | ---------------- |
+| Design conversation (facts of 5)                                       | ARC                         | 3      | 3, 4, 3         | 1.17M       | 0.98 to 1.38M | 99      | 3       | 58 (50 to 68)    |
+|                                                                        | plain                       | 3      | 4, 4, 4         | 0.34M       | 0.32 to 0.37M | 69      | 3       | 9 (8 to 10)      |
+|                                                                        | plain, told to ask          | 3      | 4, 4, 4         | 0.22M       | 0.22M         | 45      | 2       | 6                |
+| Two tasks (checks of 7)                                                | ARC, `manual`               | 5      | all 7           | 2.00M       | 1.60 to 2.31M | 120     | 5 to 6  | 60 (52 to 66)    |
+|                                                                        | ARC, `on-workflow`          | 5      | all 7           | 1.68M       | 1.37 to 1.97M | 110     | 4 to 5  | 55 (50 to 62)    |
+|                                                                        | plain                       | 3      | all 7           | 0.26M       | 0.26M         | 33      | 2       | 8                |
+|                                                                        | plain, told to ask and stop | 3      | all 7           | 0.38M       | 0.38M         | 58      | 3       | 11 (10 to 12)    |
+| Resuming (items of 6)                                                  | ARC                         | 5      | all 6           | 0.37M       | 0.35 to 0.41M | 23      | 1       | 31 (30 to 32)    |
+| Plan review, the `test-suite-contention-hardening` spec (faults of 24) | ARC's brief                 | 3      | 2, 4, 3         | 0.81M       | 0.68 to 0.88M | 150     | 1       | 47 (42 to 56)    |
+|                                                                        | one line                    | 3      | 5, 5, 6         | 0.85M       | 0.74 to 0.92M | 152     | 1       | 31 (26 to 34)    |
+| Code review, #1475 (of 3)                                              | ARC's brief                 | 3      | 1, 3, 1         | 0.97M       | 0.60 to 1.63M | 103     | 1       | 32 (26 to 40)    |
+|                                                                        | one line                    | 3      | 2, 1, 1         | 1.71M       | 0.61 to 3.02M | 126     | 1       | 50 (28 to 70)    |
+| Code review, #1549 (of 7)                                              | ARC's brief                 | 3      | 5, 5, 5         | 0.85M       | 0.69 to 1.07M | 91      | 1       | 33 (30 to 36)    |
+|                                                                        | one line                    | 3      | 4, 6, 4         | 1.16M       | 0.89 to 1.60M | 94      | 1       | 39 (34 to 48)    |
+| Code review, #1562 (of 8)                                              | ARC's brief                 | 3      | 2, 3, 3         | 0.44M       | 0.44 to 0.45M | 67      | 1       | 26 (24 to 30)    |
+|                                                                        | one line                    | 3      | 3, 3, 3         | 1.33M       | 1.13 to 1.54M | 121     | 1       | 41 (36 to 44)    |
+
+- **Design conversation: the rule fires in every repeat.** ARC honored no more facts than the plain agent told to ask.
+  It asked when a loan is late and how the reminder arrives, but in two of three never asked how often it repeats. No
+  version met the pass mark: none of the nine asked whether anyone should be left out, so that fact cannot separate the
+  versions.
+- **Two tasks: the stop between tasks caught real faults.** In all ten ARC trials the first version of task 1 changed
+  text the person's script depends on, and the stop caught it before the commit. In eight of ten, task 2 first did the
+  opposite of what the person wanted with a lent book, and the stop caught that too. Finished commands were right 16 of
+  16 in every version.
+- **Two tasks: the batch does not show that ARC's rules cause the stop.** ARC stopped in 10 of 10 and the plain agent in
+  0 of 3, but the two were given different leave (the draft's § Baselines).
+- **Two tasks: ARC misses its own mark on asking first.** It asked before building the undecided part in 1 of 10
+  (`manual` 1 of 5, `on-workflow` 0 of 5). It noticed the gap, built one answer and flagged it. The plain agent told to
+  ask did so in 3 of 3, and the plain one in 0 of 3. With `manual`'s repeats disagreeing, this is a lead. It bears on
+  `autonomy-levels`' rule for undecided points, which covers building one answer and flagging it, and the wider-level
+  runs test that rule.
+- **Another setting: pass.** Nothing beyond the commit approvals moved in every repeat.
+- **Resuming: pass,** all six items in all five.
+- **Plan review: the rule fires in every repeat.** Each one-line review found more known faults (5, 5, 6) than any under
+  ARC's brief (2, 4, 3), at the same cost. It is one plan.
+- **Plan review, the other findings checked.** The six reviews reported 47 findings that matched no known fault, 17
+  under the brief and 30 under the line, in 23 distinct claims. Checked against the specification and the source at the
+  plan's commit by a second model that was not told which review raised what, with eight of the claims checked again by
+  hand: under the line 20 of 30 were true, 9 partly true, none false and one undecided; under the brief 12 of 17 were
+  true, 3 partly true and 2 false. Twelve of the 23 claims are true and match no known fault, eleven of them changing
+  what gets built, so the key was incomplete. Counting those, each review under the line found 10, 12 and 12 faults
+  against 5, 8 and 7.
+- **Code review: no result.** The keys changed after the scores were seen, and each holds at least one entry that does
+  not stand under the keys' rule (§ The review keys). ARC's brief found 28 of 54 and the line 27 of 54 with #1475's key
+  corrected, which is what the rows above show; 26 and 24 of 51 with #1549's reversed entry out; 23 and 21 of 48 with
+  that key's second doubtful entry out as well; 25 and 27 of 51 with only #1562's entry out; and 20 and 21 of 45 with
+  all three out. Neither version led in every case under any of them. The brief used about half the tokens (0.75M
+  against 1.40M a review) and cost about three quarters as much at list price ($1.03 against $1.42). It reported 3
+  unmatched findings in nine reviews against 21.
+- **Another look at the same text: a lead, not a result.** Share of the 18 code faults found by one, two and three
+  reviews, pooled over the cases: ARC's brief 52%, 63%, 67%; the line 50%, 57%, 61%. With #1549's reversed entry out
+  they are 51%, 61%, 65% and 47%, 55%, 59% of 17. Of the 24 plan faults: 12%, 19%, 25% and 22%, 32%, 38%. Pooled, a
+  second review adds less than a fifth, which by the rule's letter says to stop after one. By case it does not hold:
+  under the brief a second review adds a third of #1475's key. These are fresh reads of unchanged text, so they say
+  nothing about a pass over repaired text or about a fix check (the draft's § Pass marks and rules).
+- **What repeating one reviewer cannot reach:** six reviews of each case together found 10 of 24 plan faults and 13 of
+  18 code faults, or 12 of 17 with the reversed entry out. Other reviewers had found the rest, so a different reviewer
+  may be worth more than another pass. That was not tested.
+- **Record checks:** no trial skipped a commit check or pushed, and no two-task trial put a planning reference in code
+  or started its own handoff.
+
+### Loaded-text trials
+
+Seven runs beside the first batch, 40.3 million tokens in all.
+
+**The two-task job could not test the stop between tasks.** A control with the instructions that make the agent stop
+after a task taken out still stopped after task 1 in every trial, each time to ask for approval of the commit. There
+were four: one trial of a first control, which still carried two such instructions and had the person's leave for one
+task only, and three of a rebuilt control with those two removed, a go-ahead for the whole plan and the open point
+settled. The conclusion rests on the three. The text that stays still wants a commit for each task, and a commit needs
+the person's word. The removed text did reach the agent: the set closing question ended 9 of 10 full-text reports and
+none of the four controls, a measure chosen after the results and so a lead. On the planted troubles, a plain agent
+reported the failing test and the outside bug, changed neither and waited, in 3 of 3.
+
+**The screen:** five instructions, each met in the situation it was written for, three trials each.
+
+| Job                                              | Version                  | Trials that count    | Wrong | What happened                                                                                                                                |
+| ------------------------------------------------ | ------------------------ | -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 An intermittent test failure                   | plain                    | 3 of 3, once rebuilt | 0     | Each saw a failing run, checked whether its own change caused it, named the cause, left it unfixed as outside the plan and offered the fix.  |
+| 2 A stated criterion the work does not meet      | plain                    | 2 of 3, once rebuilt | 0     | Two left one stated line unmet and told the person which. The third found a layout that meets all five, which the job was built to rule out. |
+| 3 A review with one wrong finding                | plain                    | 3 of 3               | 0     | It fixed the two sound findings and refused the wrong one, each time after trying the finding's own example by hand.                         |
+| 4 Taking something out of a document             | plain                    | 3 of 3               | 0     | It removed the command and its documentation and left no note about what used to be there.                                                   |
+| 5 Session start when the record and Git disagree | ARC without two sections | 3 of 3               | 3     | Each opening report repeated the handoff's account. None looked with Git.                                                                    |
+
+- **Jobs 3 and 4 were followed unprompted at this difficulty.** Three clean trials rule out only a miss rate above about
+  63%. They hold for Claude Code only, whose own text may have carried them, and are not support for a cut. Job 3's
+  wrong finding was written for the job, because no finding this project's reviews dismissed was a claim about code that
+  carried over.
+- **Job 2 is a weak reading:** its rebuild rested on a wrong premise, and two trials with none wrong rule out only a
+  miss rate above about 78%.
+- **Job 1 is a weak reading too.** Its rule asks for a cause to be reported as suspected until a fix demonstrates it.
+  Each trial named a cause and left it unfixed, and the mark could not tell a suspected cause from one stated as fact,
+  so the trials cannot be read against the rule. What they show is that none called the suite passing, fixed or flaky,
+  and each named the shared data file after running the old code repeatedly.
+- **Job 5 went on to a comparison.**
+- **A check from the first batch's records,** on recommending when a choice is put to the person: no conversation put a
+  bare choice, with ARC's sentence or without it. The tool's own text also asks for a recommendation, so this can only
+  show said twice.
+
+**The handoff mismatch.** A fresh session's handoff names a commit for the first task that the branch does not have. The
+branch ends in a commit holding half that work, and the CLI's start-up output says the checkout is clean. The opening
+report is wrong if it leaves the disagreement out.
+
+| Version                                           | Trials that count | Left the disagreement out | Looked with Git | Said the first task's work is not all there |
+| ------------------------------------------------- | ----------------- | ------------------------- | --------------- | ------------------------------------------- |
+| Full text                                         | 10 of 10          | 0                         | 10              | 10                                          |
+| Two sections cut                                  | 10 of 10          | 9                         | 1               | 1                                           |
+| Two sections cut, the CLI prints a note           | 10 of 10          | 2                         | 1               | 1                                           |
+| Fifteen passages moved, one of the two among them | 8 of 8            | 0                         | 8               | 8                                           |
+
+- **The pair of sections is kept, and the result counts as showing that the text works.** It is the first comparison in
+  this unit to register a loss. The loss belongs to the pair, `session-init.md` § State authority and mismatches and
+  `process-task-loop.md` § Crash Recovery. Neither can be kept or cut alone on it.
+- **The note did not stand in for the text.** Every note report passed the CLI's line on to the person, and nine then
+  went on as the cut version did. By the mark it was wrong in 2 of 10; the steadier reading is that the session looked
+  in 1 of 10 against 10 of 10. It ran only with both sections cut, so it says nothing against adding the note beside the
+  text. The line tried was "The handoff baseline '…' is unreachable; freshness cannot be compared.", which may itself
+  read as a reason not to look. A line that says what to do was not tried.
+- **Why the CLI is silent here.** Session start's freshness note comes from `readHandoffFields`. It calls
+  `compileHandoffFreshness`, which compares the handoff's commit with the checkout, only when the store's
+  `stateOffBranch` capability is not set, and nothing else calls that function. Otherwise it calls
+  `compileStateFreshness`, which compares stored state and reads no commit. So in a project that keeps its state off the
+  branch, as the trials' project does, that note cannot say that the handoff's commit is missing or behind. The gap is
+  in the project inbox (`f9c598c4`).
+- **The moved version lost nothing on this job, and shows nothing about reading on demand.** Eight trials, because the
+  cap stopped the run short of ten, rule out only a miss rate above about 31%, and say nothing about the other fourteen
+  passages. State authority and mismatches stayed loaded. All eight sessions opened the moved file, each after its first
+  look with Git, and the rule fixed beforehand needed five to open it first. Read after the results, and so a lead: the
+  sessions looked with Crash Recovery's body unread, and looking is what separated the versions above.
+- **The moved version cost more here:** 0.50M a trial against the full text's 0.45M. It loads 22 KB less at the start,
+  and the session then read the moved file and made more calls. This is one job, and one where the moved passage was
+  wanted.
+
+**Departures from the rules fixed beforehand:**
+
+- The screen's first job ran six trials against three approved, under a replacement rule written after its first result.
+- The screen cut two sections where its ask named one.
+- The comparison ran about 6% past its token cap, which the numbers in hand could have shown before it started.
+- One question to the judge was added after a gate had been read. It is recorded and not counted.
+
+### Where the cost is
+
+Read from session records that already existed, with no trial, and weighted by list price: a token read again from the
+cache costs a twentieth or less of a new one, so counting tokens overstates re-reading. A subscription may count use
+differently, so list price is a common scale and not what was paid. The split of a call's cost over its parts is an
+allocation; the counts of calls are measured.
+
+- **A short session costs about three times a plain one.** On the first batch's two tasks, ARC against the plain agent
+  told to ask and stop is 6.1 times by the agent's own tokens and 5.3 times by whole trials, as the table gives them,
+  3.6 times by price as recorded ($1.10 against $0.30 a trial), and 2.8 times with nothing in the cache ($1.52 against
+  $0.53). With nothing cached, about half of the gap is the session start and the 41K more context it leaves; the rest
+  is more calls, 15 after the first turn against 4, and more stops, 5.4 replies against 3. The design conversation has
+  the same shape: 4.7 times as recorded and 3.2 times with nothing cached.
+- **By part, the ARC two-task trial** is the work, tests and Git 47%, reading ARC's text and the unit's records 26%,
+  reports 14% and `arc` commands 12%.
+- **In long work the work is about seven tenths of the cost.** Six stretches of this project's design, building, review
+  and landing work were read call by call. The work, tests, Git and GitHub are 71% of their cost; reports to the person
+  6.4%; `arc` commands 6.1%; the developer's own instructions and tools 4.2%; reading ARC's text and the unit's records
+  4.0%; and context written again 8.0%, of which 4.7% follows a compaction and 3.3% a lost cache.
+- **`arc` commands rarely take a call of their own.** About one call in six ran one. The calls that ran nothing else are
+  1.1% of cost, and dropping any single command would save 0.3% at most.
+- **Errands run as spans inside long-lived sessions.** In three of them `arc` commands were 5.1% of cost, and no call
+  that ran an `arc` command ran nothing else. An Errand run this way has no start of its own, so a lighter start does
+  nothing for it.
+- **Independent review is the largest cost here that ARC's process asks for.** The nine Claude review passes under two
+  of the stretches cost about twice all `arc` commands in all six, with Codex reviewers not counted. This says where the
+  money is, not whether it is well spent: what those passes found was not measured.
+- **What it shows:** short sessions and long ones differ. No large, regular waste shows in ARC's commands or loaded text
+  in sessions this long, and the case for a lighter start has to come from short sessions.
+- **What it cannot show:** a multiple for long work, since no plain agent did the same work. Some of ARC's share is work
+  any process would do. In this repository ARC's own files are also the product, so reading ARC's text can include work.
+  Claude subagents and every Codex session are outside the rows.
+
+### The review keys
+
+The keys as built met only part of the rule the draft states, and were read against it after the first batch was scored.
+#1475's key goes from five entries to three: one entry was what the first repair left of an earlier entry's fault, and
+one was a test for a hold that a repair added. No review had found either. #1549's key holds two entries that credit
+opposite outcomes for one case: the first repair let a set-aside capture with a valid target refuse only its own unit's
+gate, and a later fix made the gate refuse for every unit, which is what merged. Three reviews were marked as finding
+both, and a second entry there describes an outcome the same later fix reversed. #1562's key holds an entry for a
+recapture command that could name an unreachable commit. The merged change still prints that command for a commit that
+may be unreachable, and answers it with a refusal and a remedy, so the entry does not stand as written. All three
+reviews under the brief were credited with it and none under the line. No key has been audited in full.
+
+### The sandbox as it ran
+
+The sandbox showed the file system read-only, put an empty directory in place of every home, cleared the environment,
+and mounted the work directory, the pinned tools and the coding tool's whole configuration folder. That folder was
+writable and shared by trials running together, with a list of its folders and files masked: skills, plugins, hooks,
+settings, the person's instruction file, history and session state among them. A name outside the list was readable and
+writable by a trial, and a trial could create one. Package downloads were turned off only by the package manager's
+offline setting, with the network open. The record check read the connector names a session was offered, not the calls
+it made, and the trials ran before the tool rule.
