@@ -14,6 +14,14 @@ import { createSessionStatusContext } from "../../src/handlers/status/session-co
 import { composeSessionInitStatus } from "../../src/handlers/status.js";
 
 import { runStaleWorktreeSweep } from "../../src/lib/session-init/stale-worktree-sweep.js";
+import { compileCleanupOrientation } from "../../src/commands/agenda/cleanup.js";
+import { createAgendaFixtureInput } from "../helpers/agenda-fixtures.js";
+import { StaleWorktreeSweepResultSchema } from "../../src/lib/session-init/stale-worktree-sweep-schema.js";
+import { readStoreRetirementEvidence } from "../../src/lib/work-unit/store-retirement-evidence.js";
+import { runTeardownForOperand } from "../../src/handlers/teardown-operand.js";
+import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
+import { makeHuskStamp } from "../helpers/worktree-husk-fixture.js";
+import { PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { createProjectionRemovalSlots } from "../../src/lib/store/projection/removal-slots.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
@@ -143,3 +151,81 @@ async function cleanupEvidence(cwd: string) {
   return sessionCleanupBaseEvidence(await createSessionRemoteContextReader({ cwd, exec: makeGitExec(cwd),
     execInput: makeGitExecInput(cwd), remoteSyncEnabled: async () => true })());
 }
+
+/** a teardown that stopped before its projection release: stamped, detached and still locked, with its index in place */
+async function unreleasedHusk() {
+  const h = await target(); await rm(h.held);
+  await writeFile(join(h.root, ".arc/system/arc-config.yml"), "branch.base: main\nbranch.protection: full\nsession.remote_sync: disabled\n");
+  await h.exec("git", ["commit", "-am", "Turn remote sync off"]);
+  const terminal = await readStoreRetirementEvidence(h.store, h.meta.reference);
+  if (terminal.evidence.kind !== "shipped") throw new Error("Expected a shipped retirement");
+  await h.exec("git", ["switch", "--detach", h.workOid], { cwd: h.checkout });
+  const subject = boundWorkUnitSubject(h.meta);
+  await writeWorktreeMarker(h.checkout, { ...h.marker, spawnedByArc: true, husk: { sha: h.workOid, at: "2026-10-14T00:00:00Z", subject,
+    branch: "feat/demo", authorization: "merged-preserved", remoteRef: null, evidence: { ...terminal.evidence, baseProofOid: h.baseOid } } });
+  await h.exec("git", ["worktree", "lock", "--reason", PROJECTION_LOCK_REASON, h.checkout]);
+  h.ctx.readMarker = readWorktreeMarker;
+  return { ...h, uid: subject.uid, slots: createProjectionRemovalSlots({ store: h.store, identity: "test-user" }) };
+}
+
+async function sweptHusk(h: Awaited<ReturnType<typeof target>>, path = h.checkout) {
+  const slot = (await compose(h)).sweep;
+  if (!slot?.ok) throw new Error(`Expected the sweep: ${JSON.stringify(slot)}`);
+  return StaleWorktreeSweepResultSchema.parse(slot.value).worktrees.find(report => report.worktreePath === path);
+}
+
+it("shows the exact retry for an unfinished projection release without remote evidence, and the retry removes the husk", async () => {
+  const h = await unreleasedHusk();
+  const husk = await sweptHusk(h);
+  expect(husk).toMatchObject({ kind: "husk", decision: { action: "blocked", reason: "evidence-unavailable" }, unfinishedRelease: true,
+    actions: [{ argv: ["arc", "teardown", h.uid, "--husk", h.checkout] }] });
+  const [, , name, , huskPath] = husk?.actions?.[0]?.argv ?? [];
+  if (name === undefined) throw new Error("Expected the retry's subject");
+  expect(await runTeardownForOperand(h.ctx, { name, base: "main", huskPath })).toMatchObject({ status: "torn-down", worktreeRemoved: h.checkout });
+  expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
+}, 60_000);
+
+it("offers no retry without remote evidence for a husk whose projection release finished", async () => {
+  const h = await unreleasedHusk();
+  expect(await h.slots.release(h.checkout, false)).toEqual({ kind: "released" });
+  const husk = await sweptHusk(h);
+  expect(husk).toMatchObject({ kind: "husk", decision: { action: "blocked", reason: "evidence-unavailable" } });
+  expect(husk).not.toHaveProperty("unfinishedRelease");
+  expect(husk?.actions).toBeUndefined();
+}, 60_000);
+
+/** the switch session start prints for a moved husk, split into the arguments a shell would pass Git */
+async function printedSwitch(h: Awaited<ReturnType<typeof target>>, path: string): Promise<string[]> {
+  const surfaces = compileCleanupOrientation(createAgendaFixtureInput(await compose(h), { signals: { next: true } }));
+  const text = surfaces.flatMap(surface => surface.steps).map(step => step.type === "render" ? step.text : "").join("\n");
+  const command = text.split("`").find(part => part.startsWith("git -C ") && part.includes(" switch ") && part.includes(path));
+  if (command === undefined) throw new Error(`Expected the printed switch: ${text}`);
+  return [...command.matchAll(/'([^']*)'|(\S+)/gu)].map(match => match[1] ?? match[2] ?? "").slice(1);
+}
+
+it("returns a manual husk's moved HEAD through the printed switch, which refuses to overwrite an ignored file", async () => {
+  const h = await target(), path = join(h.root, "checkout-pre-store"), local = join(path, "work");
+  await h.exec("git", ["worktree", "add", "--detach", path, h.workOid]);
+  await ensureWorktreeMarkerIgnored(path, h.exec, nodeWorktreeMarkerIgnoreFs);
+  const subject = { kind: "work-unit" as const, name: "before-the-store" };
+  await writeWorktreeMarker(path, { spawnedByArc: true, wuName: subject.name, createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z",
+    husk: makeHuskStamp({ sha: h.workOid, at: "2026-10-14T00:00:00Z", subject, branch: "feat/before-the-store" }) });
+  await h.exec("git", ["rm", "--cached", "work"], { cwd: path });
+  await writeFile(join(path, ".gitignore"), "/work\n", { flag: "a" });
+  await h.exec("git", ["commit", "-am", "Only this checkout holds me"], { cwd: path });
+  await writeFile(local, "My local notes.\n");
+  const current = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: path })).stdout;
+  expect(await sweptHusk(h, path)).toMatchObject({ kind: "husk", stamp: { kind: "manual-only", reason: "pre-store-husk" },
+    movedHead: { stamped: h.workOid, current } });
+  await h.exec("git", ["branch", "kept", current], { cwd: path });
+
+  const args = await printedSwitch(h, path);
+  await expect(h.exec("git", args)).rejects.toThrow();
+  expect(await readFile(local, "utf8")).toBe("My local notes.\n");
+  await rm(local);
+  await h.exec("git", args);
+  const returned = await sweptHusk(h, path);
+  expect(returned).toMatchObject({ kind: "husk" });
+  expect(returned).not.toHaveProperty("movedHead");
+}, 60_000);

@@ -19,6 +19,8 @@ export interface ProjectionRemovalSlots {
   persist: (checkout: string) => Promise<{ kind: "persisted" } | { kind: "refused"; remedy: Remedy }>;
   /** Accept a stamped detached checkout; repeat safely after success or an ambiguous failure. */
   release: (checkout: string, isPrimary: boolean) => Promise<{ kind: "released" } | { kind: "refused"; remedy: Remedy }>;
+  /** whether the checkout still holds a projection's index, its files or not; absent where none is ever laid */
+  holds?: (checkout: string) => Promise<boolean>;
 }
 /** Default hooks preserve behavior before projection installation. */
 export const passingProjectionRemovalSlots: ProjectionRemovalSlots = {
