@@ -358,7 +358,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   Linux have none. The unit tier passes under the lift with one test adjusted. The plan, its budgets and what it
   leaves uncounted are in `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
-### `[ ]` **4.5 Run the lifted-limit run and reconcile it with its plan — § 7**
+### `[x]` **4.5 Run the lifted-limit run and reconcile it with its plan — § 7**
 
 - _Goal:_ Every planned case ends with a recorded outcome — sized, failing an assertion, or unresolved at the cap — and
   every planned suite hook with each phase's result, with nothing left inconclusive.
@@ -373,7 +373,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Dispatched as `51599563685`, planned again first with the 12-24 nightly; the plan, its checks and the run
           are in `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
-    - `[ ]` **4.5.b Read and reconcile the outcomes**
+    - `[x]` **4.5.b Read and reconcile the outcomes**
         - Both runs reconcile with the plan, each planned case once and none unplanned. The first run's launcher lacked
           `npm run`'s PATH, so `8bada63965` gives each job that PATH and `51613506052`, the whole plan again, is the
           measurement; each case's and the hook's outcome are in `notes-test-suite-contention-hardening.md`
