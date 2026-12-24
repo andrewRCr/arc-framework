@@ -1,0 +1,140 @@
+You are performing one fresh adversarial-review pass. This one is a fix check: an independent review of the repairs made
+to a specification after its first review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate.
+
+You are at the root of a disposable clone, detached at commit a6f32667c21a08a12d1fbdd31c0f96cc0d02e846 of `main`. All paths are relative
+to it. The planning files and everything under `review-inputs/` are copied in and belong to no commit.
+
+Goal:
+Attack the repairs. Answer the gate question: does each repair resolve its finding without breaking something else, so
+that the change may stand?
+
+Rubric, four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+- propagation and completeness — that method's sweep;
+- new failure — did a fix introduce a defect?
+Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (read them directly before forming any finding):
+- The specification before and after the repairs: `review-inputs/spec-before.md` and `review-inputs/spec-after.md`. The
+  second is also in place at `.arc/active/current/spec-autonomy-levels.md`.
+- Two entries written with the repairs: `review-inputs/routed-project-inbox-entry.md`, for the project inbox, and
+  `review-inputs/routed-errand-queue-lists-entry.md`, for the unit whose draft is
+  `review-inputs/draft-errand-queue-lists.md`.
+- Its upstream draft: `.arc/active/current/draft-autonomy-levels.md`.
+- Contracts the specification expects from work that has not shipped. They describe planned behavior and are not evidence
+  of what the code at this commit does:
+  - `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- Governing project text: `.arc/reference/PROJECT-PRD.md`, `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md` and `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Source: `packages/arc-framework/src/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings as reported are in `review-inputs/pass-1-findings.yaml`. Each was approved for a fix, with this action:
+
+- F1 · fix · D2.3 to D2.6, D3.9: State one rule: what the person owes an answer to is held in the log, not the grant. Every boundary and every command that publishes, spends review or merges reads it first, and an unanswered stop releases nothing. Each `continue` is seen in the log as the act it released.
+- F2 · fix · D2.8, Alternatives: State once everything your answer covers: which work, what it says, the acts, where it publishes, who reviews it and the spending cap. The text shows all of it, the ID covers all of it, and the table says how each is compared later.
+- F3 · fix · D2.3, D3.4, D3.5: Under an entry's grant, the concern is the entry's text as the person approved it, and wording the session adds is no part of it. The start also compares where it publishes and who reviews it. If either changed while the entry waited, it opens with no grant and asks once.
+- F4 · fix · D3.5: Cut the rule and its test. A start from several entries has no grant until `errand-queue-lists`, which adds such starts, settles how approvals combine. That question goes to its inbound list.
+- F5 · fix · D3.4, success criterion 11: Say what the check does: an entry whose text differs from what the person approved starts with no grant.
+- F6 · fix · D3.5: The head is the first entry the offer finds ready, with skipped ones reported as today. The start that follows a close reads the queue again and opens only that entry. An Errand you name yourself isn't affected.
+- F7 · fix · D3.5, D3.12: Treat it as an abandon: the grant ends, its log closes, and the entry is offered again without one. A start that keeps its claim keeps its grant, and a retry continues it.
+- F8 · fix · D2.8, D3.6: Word it as what it is: commits and branch pushes are part of the run, your settings on this machine hold them for now, and a change to those settings or the always-on commit command releases them with no further question.
+- F9 · fix · D2.4, Prerequisites: Follow the commit command's design once it lands: it checks the grant and writes the entry, like the other acting commands. Until then the boundary writes it, and the entry says the commit was released, not that it landed.
+- F10 · fix · D2.4, D2.6, D3.7: Cut that option: a grant is whole, and the merge given ahead is the only part you can take back by itself. A command run under a grant passes the grant's number to the next command its result names.
+- F11 · fix · D2.3, success criterion 9, Refusals and recovery: A conflict ends the grant, and nothing is resumed. A new approval settles it: the text shows both sides, the log keeps the entries from both, and a merge given ahead ends. `arc autonomy set` writes this itself, as the queue command already does for its own record.
+- F12 · fix · D3.11, D3.12: Leaving an Errand counts as a stop, so it ends a merge given ahead. You can give it again when you resume.
+- F13 · fix · D2.3, D2.7, D3.8, D3.12: The rule from F1 covers it: a provisional decision stays owed whatever happens to the grant, and leads your next ask. If the Errand becomes a design unit, that result lists them.
+- F14 · fix · D1.3, D2.7, D3.3, D3.9, success criterion 6: Without a grant, overlap stays advice and publication adds no stop of its own. The plan question comes only when the session recommends a run. Otherwise the Errand works as it does today.
+- F15 · fix · D2.7, D3.6, D3.8, success criteria 13 and 18: Where work is uncommitted, the range runs to the working files and the report says so. A provisional decision is shown by its files, answered first, then committed on its own. Both criteria follow, base merges included.
+- F16 · fix · Prerequisites, D2.4: Add it to what this design expects: the command takes a request already open at the branch's head as the one it opened, and never opens a second.
+- F17 · fix · D2.11, success criterion 19: Cut the claim back: each sign says where to look, and none is a count. The four limits stay as they are.
+- F18 · fix · D2.10, Prerequisites, success criterion 17: Cut the list of places and keep the project's rule. The measurement covers a close and a rebuild, and counts objects and bytes as well as processes. The prerequisite covers any archive read that grows, this one included.
+- F19 · fix · D2.9, success criterion 16: Say it. The page shows the grant, any unanswered stop and any provisional decision, and names `arc autonomy show` for the rest. If the grant can't be read, it says so and nothing is released. The recovery audit doesn't compare it, since the boundary reads it live.
+- F20 · fix · D1.1, D1.2, D1.4, D2.2: Say that through `merge-ready` a level releases only progress stops, and the top two release design stops as well. `implementation` shows its review terms when set and needs no confirmation, as the draft had it.
+- F21 · fix · D3.8, D4.2: Add it: under a grant, a point that passes the three tests is settled provisionally and brought to your next ask. Every other uncertain requirement still stops.
+- F22 · fix · D4.4: The new record also covers the Errand's two positions and approval through the queue. The rest is stated as detail with no record. If ADR-018 has been replaced by then, the cross-reference goes in its replacement.
+Another approved change:
+- D3.9: a movement of the head, as well as of the base, that review's and the reconcile's rules cannot classify breaks
+  out.
+- Success criterion 6 reads "the same stops as before this change, apart from being offered a run".
+- The unit stays whole, and D4.5 gives the reason approval through the queue stays with it.
+- Two entries routed: the archive read of a projection refresh to the project inbox, and how several approvals combine
+  to `errand-queue-lists`.
+
+The author's corrections while landing these:
+- D2.3: `arc autonomy set task` also settles a sync conflict, and the generation rises above both sides.
+- D2.3: an entry's grant in conflict is not used until its entry is approved again.
+- D2.6: the verb table follows the repairs to D2.2 and D2.3.
+- D2.9: `arc status` also shows the line when something is owed and no grant is in force.
+- D3.3: if the person asks for a run the session did not recommend, the session brings its plan then.
+- D3.6: the boundary and the commit command take the commit rule from one place.
+- D3.9: a start with a grant opens the Errand first and then makes the overlap read, before anything is built.
+- D4.4: the new record also covers that what is owed outlives a grant.
+- D4.2: the `run-errand` line follows the change to D3.3.
+- § Alternatives, § Refusals and recovery, § Testing, § Rollout and § User-facing impact follow the repairs.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Change no file under review and no source. Run focused, non-mutating
+probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under
+`review-probes/`, and say for each claim whether it was probed or traced.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, and which earlier finding's repair it concerns; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
