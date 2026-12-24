@@ -817,6 +817,26 @@ timeout, are known failures already on `main`, whose nightly `50019012247` fails
 lifted-limit run (4.4, 4.5) with no change now. A later run on the branch that fails them the same way needs no stop;
 a change in how they fail does.
 
+## Phase 4's platform run, 2026-12-24
+
+Phase 4's 186 changed and importing test files at `50df43c7b0`, on the Windows and macOS pair. One dispatch
+(`51628984851`) planned a single shard a platform from recorded times that covered 24 of the files and ran past the
+60-minute job limit on both, so the files went again as a first third and three re-split batches, one at a time.
+
+- **macOS** passed in all four, apart from one `integrate-base-movement.e2e.test.ts` timeout in batch 1.
+- **Windows, first third** (`51640027123`, 62 files): cancelled at the job limit, so those files have no Windows result.
+- **Windows, batch 1** (`51649747590`, 41 files): ten failures `main`'s nightly `51431944110` shares, two in
+  `hook-manager-push.e2e.test.ts` whose text differs from `main`'s only in a temporary directory's random name, and four
+  `integrate-base-movement.e2e.test.ts` timeouts. Its non-time-limit failures leave it outside the rerun rule.
+- **Windows, batch 2** (`51654886452`, 42 files): time limits only, rerun once; the same cases failed again. Six match
+  `main`'s nightly, `markdown-file-lint.test.ts`'s setup hook is the listed one, and two passed in that nightly:
+  `git-ssh-prompt-precedence.test.ts`'s 2 s Git command limit and one `pre-publication-correction-proof.test.ts` case's
+  60 s limit, both unchanged from `main` but for their class names.
+- **Windows, batch 3** (`51660192676`, 41 files): eight time limits, rerun once; the rerun failed 37, 30 of them cases
+  that passed on one attempt and failed on the other at the same head.
+- **Reading.** Every Windows failure the branch could own is a time limit at today's value, varying between attempts:
+  the failure this unit derives limits for. The cases that failed twice go to the Owner under the rerun rule.
+
 ## Interim classes
 
 Task 2.1.a, at `fce9843b53`. A syntax scan of `__tests__/` (fixtures aside) and `vitest.config.ts` read every case,
