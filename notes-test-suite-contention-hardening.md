@@ -430,10 +430,11 @@ skipped behind `markdown-file-lint.test.ts`'s file-level `beforeAll`, which ende
 both its jobs, its teardown then failing on `EBUSY` removing the fixture. The launcher started the tier script without
 the `node_modules/.bin` directories `npm run` puts ahead of PATH, so `arc` was missing wherever a case or a fixture's
 hook looks for it there. Four of the six failures are that alone: `verify-integrity.test.ts`'s clean-install cases end
-on `exec: arc: not found`. A fixture's installed pre-commit hook that finds no `arc` skips `arc check pre-commit`, so a
-pass whose fixture commits through those hooks may have run short or passed only for that. The run is kept as raw
-evidence; the measurement is the second dispatch, the whole plan again with the launcher giving its child the PATH
-`npm run` gives `test:full`. Read from the first run, for the second to confirm or correct:
+on `exec: arc: not found`, and on Linux without `arc` on PATH the first launcher fails the same four the same way
+while the fixed one passes all seven. A fixture's installed pre-commit hook that finds no `arc` skips `arc check
+pre-commit`, so a pass whose fixture commits through those hooks may have run short or passed only for that. The run is
+kept as raw evidence; the measurement is the second dispatch, the whole plan again with the launcher giving its child
+the PATH `npm run` gives `test:full`. Read from the first run, for the second to confirm or correct:
 
 - `session-envelope-compat.e2e.test.ts`'s added case ran 42 s, past its 30 s, and failed its golden on three paths
   written with backslashes (the compaction seed's and `WORKING-MEMORY.md`'s), so on Windows it fails, not hangs.
