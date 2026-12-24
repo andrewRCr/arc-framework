@@ -6,10 +6,10 @@
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
 **Readiness:** maturing. An independent review of the reshaped draft found it not ready, and three questions went back
-to shaping. What counts as a regression between two ARC versions is settled but for two points (§ Regression between ARC
-versions). Still open: where a release run's ARC text and CLI come from, and whether a batch's rules are settled in this
-draft or in a file fixed just before the batch. The findings that wait on them are in `notes-workflow-eval-harness.md`.
-The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
+to shaping. Two are settled: what counts as a regression between two ARC versions (§ Regression between ARC versions),
+and which build a run uses (§ Runner). Still open: whether a batch's rules are settled in this draft or fixed just
+before the batch. The findings that wait on them are in `notes-workflow-eval-harness.md`. The runner is chosen, and the
+first batch, a screen and two comparisons have run (§ First results).
 
 ---
 
@@ -75,11 +75,12 @@ reason for the order is that the first results decide what the wider coverage sh
 
 **Where the work stands:** the trials in § First results ran from scripts and prepared repositories kept outside this
 repository. Still to build: the scenario that writes a spec, which was not in the first batch; the wider-level runs (§
-Scenarios); the scripts' place in the repository (§ Where it lives); the command that lists what a release should run (§
-Cost); the third slip in the scorer (§ The simulated person); the audit of the review keys (§ Scenarios); the tool rule,
-its record check, the trial boundary's two tests, a usage stop that holds scoring, and the validity checks' two rules (§
-Runner); the coverage map's states and columns (§ Loaded text); the strategy's three passages; and the published
-results.
+Scenarios); the scripts' place in the repository (§ Where it lives); the command that lists what a release should run,
+with its listing of possible regressions (§ Cost, § Regression between ARC versions); the build of a run from the commit
+under test (§ Runner); the third slip in the scorer (§ The simulated person); the audit of the review keys (§
+Scenarios); the tool rule, its record check, the trial boundary's two tests, a usage stop that holds scoring, and the
+validity checks' two rules (§ Runner); the coverage map's states and columns (§ Loaded text); the strategy's three
+passages; and the published results.
 
 **Success signal:** at least one part of ARC is changed or cut because of a published result, and a release's scenarios
 can be chosen, priced and run with one command.
@@ -520,18 +521,17 @@ plain agent was told to do both, so stopping after the first task could not be c
 ## Regression between ARC versions
 
 A release run is read against the same scenario's last result only when both ran on the same model and reasoning level.
-A scenario that met its mark in every repeat at its last result, and misses it in two of three repeats now, is listed as
-a possible regression. The listing decides nothing. It offers a rerun of the previous ARC and the changed one side by
-side, and only that rerun can show a regression. The command reports and holds nothing: what to do with the release is
-the person's decision.
+A check that held in every repeat at that result, and fails in two of three repeats now, is listed as a possible
+regression. A check is one scored item of a scenario's mark: a fact honored, a scripted check, an item of the opening
+report, a known fault found. The listing decides nothing. It offers a rerun of the previous ARC and the changed one side
+by side, and only that rerun can show a regression. The rerun is one of this unit's comparisons, ten trials a side and
+read by the comparison's rules (§ Loaded text), with anything smaller reported as counts. It is listed with its price
+like any due scenario and runs only when the person chooses. The command reports and holds nothing: what to do with the
+release is the person's decision.
 
-Two limits follow. A change of model or reasoning level resets every baseline, so no regression is called across it. And
-three repeats catch only a large drop.
-
-_Open:_ the size of the rerun, and whether the listing reads a scenario's whole mark or each check in it. By whole
-marks, two of the seven scenarios could be listed after the first batch, resuming and the other setting: the design
-conversation and the two tasks did not meet theirs, the two review rows have no mark that is met or missed, and the spec
-scenario is not built.
+Three limits follow. A change of model or reasoning level resets every baseline, so no regression is called across it.
+Three repeats catch only a large drop. And the review rows' faults count as checks only once their keys are audited (§
+Scenarios).
 
 ## Cost
 
@@ -556,9 +556,9 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
 - **Reasoning levels stay at each tool's default,** whatever that is, so a result describes ARC as people get it and not
-  one person's settings. Each result records the model, the level, the tool's version and the runner's, and trials that
-  differ in the model or the level are never compared. Results from different versions of the tool are shown side by
-  side with both versions named, and never pooled.
+  one person's settings. Each result records the model, the level, the tool's version, the runner's and the ARC commit
+  it was built from, and trials that differ in the model or the level are never compared. Results from different
+  versions of the tool are shown side by side with both versions named, and never pooled.
 - **Measured size:** in rehearsal, a plain agent's conversation took 0.3 to 0.4 million tokens, an ARC conversation 1.1
   to 1.7 million, a resumed session 0.4 million, and a review of a real change 0.6 to 1.3 million, most of it context
   read again. Since then: a screen trial on a plain agent 0.13 to 0.21 million, an ARC session start scored on its
@@ -624,6 +624,12 @@ time limit.
 half-set-up ARC would measure an installation nobody runs. An ARC trial of a session scenario starts as a person would,
 with session start, so the rules load. A review trial is sent the reviewer's prompt alone, with no project settings and
 no ARC command, and later review runs keep to that.
+
+**A run is built from the commit under test.** The CLI is packed from that commit and installed as a user would install
+it. Every starting repository is rebuilt with that build, the reviewer's prompt is read from that commit's text, and
+each result records the commit. The previous ARC, for a regression rerun, is the commit in the scenario's last result.
+The first trials did not meet this: their one build's commit went unrecorded, the resume scenario's repository was a
+copied tree, and the reviewer's prompt was a fixed copy.
 
 ## Where it lives
 
