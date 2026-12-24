@@ -69,7 +69,7 @@ The cohort is cut around the autonomy-levels model. Each unit builds one part of
 ### Shared contracts
 
 - **The model is `autonomy-levels`'.** One level for each work unit, the kinds of stop a level releases, the grant and
-  the autonomy log are defined in `draft-autonomy-levels.md`. Every member uses that vocabulary and mints no parallel
+  the autonomy log are defined in `spec-autonomy-levels.md`. Every member uses that vocabulary and mints no parallel
   term.
 - **A level releases only the stops it names.** Commits follow the level from `phase` up, review and publication follow
   it at the upper levels, and a merge approval is never a level's to give. Each owning controller still decides target
