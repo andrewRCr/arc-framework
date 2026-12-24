@@ -518,7 +518,7 @@ _Exit criterion:_ In both protection modes, one entry goes from capture through 
 and a review, and still has its first `Created`, its `Captured by`, and in `Reviewed` the date of the last answer. A
 triage of a mixed batch moves only what the design lets go ahead and stops once for the rest.
 
-### `[ ]` **5.1 The review read — D3.2, D3.3**
+### `[x]` **5.1 The review read — D3.2, D3.3**
 
 - _Goal:_ Housekeeping gets every project entry nobody has answered about for the review period, in the order to take
   them, and none whose answer could not be carried out.
