@@ -431,7 +431,7 @@ review.
 
 - _Goal:_ A person sees from one screen what is ready, what waits and why, what needs a decision and what cannot start.
 
-    - `[ ]` **4.3.a A status for each entry**
+    - `[x]` **4.3.a A status for each entry**
         - `readProjectInbox` in `project-inbox.ts`. `isDueForReview` and `entryAgeDays` in `pending.ts` count from `Reviewed`,
           else from `Created`. `due` goes by the dates alone, so an entry set apart can be due.
         - `entry-readings.ts` is now the one reader of open work, for waits, the offer, the triage and the view.
