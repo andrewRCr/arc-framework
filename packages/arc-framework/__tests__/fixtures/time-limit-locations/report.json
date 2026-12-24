@@ -1,0 +1,423 @@
+{
+  "testResults": [
+    {
+      "name": "packages/arc-framework/__tests__/fixtures/time-limit-locations/cases.test.ts",
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "same-line call",
+          "status": "passed",
+          "title": "same-line call",
+          "failureMessages": [],
+          "location": {
+            "line": 8,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "first on its line",
+          "status": "passed",
+          "title": "first on its line",
+          "failureMessages": [],
+          "location": {
+            "line": 9,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "second on its line",
+          "status": "passed",
+          "title": "second on its line",
+          "failureMessages": [],
+          "location": {
+            "line": 9,
+            "column": 36
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "test call",
+          "status": "passed",
+          "title": "test call",
+          "failureMessages": [],
+          "location": {
+            "line": 10,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "multiline call",
+          "status": "passed",
+          "title": "multiline call",
+          "failureMessages": [],
+          "location": {
+            "line": 11,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "options first",
+          "status": "passed",
+          "title": "options first",
+          "failureMessages": [],
+          "location": {
+            "line": 16,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "array each a",
+          "status": "passed",
+          "title": "array each a",
+          "failureMessages": [],
+          "location": {
+            "line": 20,
+            "column": 3
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "array each b",
+          "status": "passed",
+          "title": "array each b",
+          "failureMessages": [],
+          "location": {
+            "line": 20,
+            "column": 3
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "one-line each 1",
+          "status": "passed",
+          "title": "one-line each 1",
+          "failureMessages": [],
+          "location": {
+            "line": 21,
+            "column": 16
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "one-line each 2",
+          "status": "passed",
+          "title": "one-line each 2",
+          "failureMessages": [],
+          "location": {
+            "line": 21,
+            "column": 16
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "template each 1",
+          "status": "passed",
+          "title": "template each 1",
+          "failureMessages": [],
+          "location": {
+            "line": 20,
+            "column": 2
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "template each 2",
+          "status": "passed",
+          "title": "template each 2",
+          "failureMessages": [],
+          "location": {
+            "line": 20,
+            "column": 2
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "for 1",
+          "status": "passed",
+          "title": "for 1",
+          "failureMessages": [],
+          "location": {
+            "line": 27,
+            "column": 15
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "for 2",
+          "status": "passed",
+          "title": "for 2",
+          "failureMessages": [],
+          "location": {
+            "line": 27,
+            "column": 15
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "run if",
+          "status": "passed",
+          "title": "run if",
+          "failureMessages": [],
+          "location": {
+            "line": 28,
+            "column": 18
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "skip if",
+          "status": "passed",
+          "title": "skip if",
+          "failureMessages": [],
+          "location": {
+            "line": 29,
+            "column": 20
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "skipped",
+          "status": "skipped",
+          "title": "skipped",
+          "failureMessages": [],
+          "location": {
+            "line": 30,
+            "column": 4
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "concurrent",
+          "status": "passed",
+          "title": "concurrent",
+          "failureMessages": [],
+          "location": {
+            "line": 31,
+            "column": 4
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "chained modifiers 1",
+          "status": "skipped",
+          "title": "chained modifiers 1",
+          "failureMessages": [],
+          "location": {
+            "line": 32,
+            "column": 20
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "local alias",
+          "status": "passed",
+          "title": "local alias",
+          "failureMessages": [],
+          "location": {
+            "line": 33,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "local alias each 1",
+          "status": "passed",
+          "title": "local alias each 1",
+          "failureMessages": [],
+          "location": {
+            "line": 34,
+            "column": 21
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "local alias each 2",
+          "status": "passed",
+          "title": "local alias each 2",
+          "failureMessages": [],
+          "location": {
+            "line": 34,
+            "column": 21
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "named body",
+          "status": "passed",
+          "title": "named body",
+          "failureMessages": [],
+          "location": {
+            "line": 36,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "helper registered in a local function",
+          "status": "passed",
+          "title": "helper registered in a local function",
+          "failureMessages": [],
+          "location": {
+            "line": 38,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "packages/arc-framework/__tests__/fixtures/time-limit-locations/only.test.ts",
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "only",
+          "status": "passed",
+          "title": "only",
+          "failureMessages": [],
+          "location": {
+            "line": 6,
+            "column": 4
+          }
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "left out by only",
+          "status": "skipped",
+          "title": "left out by only",
+          "failureMessages": [],
+          "location": {
+            "line": 7,
+            "column": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "packages/arc-framework/__tests__/fixtures/time-limit-locations/suites.test.ts",
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "suite with a limit"
+          ],
+          "fullName": "suite with a limit inherits the suite limit",
+          "status": "passed",
+          "title": "inherits the suite limit",
+          "failureMessages": [],
+          "location": {
+            "line": 7,
+            "column": 3
+          }
+        },
+        {
+          "ancestorTitles": [
+            "suite with a limit"
+          ],
+          "fullName": "suite with a limit declares its own",
+          "status": "passed",
+          "title": "declares its own",
+          "failureMessages": [],
+          "location": {
+            "line": 8,
+            "column": 3
+          }
+        },
+        {
+          "ancestorTitles": [
+            "suite with a limit",
+            "nested without a limit"
+          ],
+          "fullName": "suite with a limit nested without a limit inherits through the nested suite",
+          "status": "passed",
+          "title": "inherits through the nested suite",
+          "failureMessages": [],
+          "location": {
+            "line": 10,
+            "column": 5
+          }
+        },
+        {
+          "ancestorTitles": [
+            "suite with a limit",
+            "nested override"
+          ],
+          "fullName": "suite with a limit nested override inherits the override",
+          "status": "passed",
+          "title": "inherits the override",
+          "failureMessages": [],
+          "location": {
+            "line": 13,
+            "column": 5
+          }
+        },
+        {
+          "ancestorTitles": [
+            "suite without a limit"
+          ],
+          "fullName": "suite without a limit inherits the project default",
+          "status": "passed",
+          "title": "inherits the project default",
+          "failureMessages": [],
+          "location": {
+            "line": 17,
+            "column": 3
+          }
+        },
+        {
+          "ancestorTitles": [
+            "suite each 1"
+          ],
+          "fullName": "suite each 1 case in each suite",
+          "status": "passed",
+          "title": "case in each suite",
+          "failureMessages": [],
+          "location": {
+            "line": 20,
+            "column": 3
+          }
+        },
+        {
+          "ancestorTitles": [
+            "suite each 2"
+          ],
+          "fullName": "suite each 2 case in each suite",
+          "status": "passed",
+          "title": "case in each suite",
+          "failureMessages": [],
+          "location": {
+            "line": 20,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "name": "packages/arc-framework/__tests__/fixtures/time-limit-locations/wrapped.test.ts",
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "registered now",
+          "status": "passed",
+          "title": "registered now",
+          "failureMessages": [],
+          "location": {
+            "line": 4,
+            "column": 1
+          }
+        },
+        {
+          "ancestorTitles": [
+            "registered later"
+          ],
+          "fullName": "registered later case in a helper's suite",
+          "status": "passed",
+          "title": "case in a helper's suite",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}
