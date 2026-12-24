@@ -464,6 +464,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each row reaches the one declaration its registering source establishes at the head the script reads, or is
   listed for the session, and each declaration's class is rewritten to the highest any of its rows needs.
 
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.2's audit, 2026-12-24, and § Amendment A8
+
     - A name at the call resolves through its bindings to the class call that sets it, in whatever file: the
       store-lifecycle E2E cases' `LIFECYCLE_TIMEOUT_MS` comes from `store-lifecycle-fixture.ts`. That file joins the
       check that the source is unchanged since the locating run, which reads each run's head commit; the run reader does
@@ -480,6 +482,21 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           expected rarely, at a comparison and a refit each
         - a declaration's class rewritten to the highest any of its rows needs, upward only outside the first
           derivation
+
+    - `[ ]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
+        - Build `test-first` (one behavior at a time):
+            - § 8.5: each row mapped through its file's and full name's row in the one locating run, the whole-suite
+              dispatch at the head for the first derivation and the newest night read for a later one, that run named in
+              the output for the table to record; a row's own location from another run never read
+            - a row the locating run lacks, holds at more than one location, or holds with no location no wrapper maps,
+              listed; a row whose file, wrapper source or binding file changed since the locating run's head, listed
+            - an unlocated row mapped through a wrapper-list entry only in a file whose one registration is a single
+              call to that wrapper, which registers every case under its one declaration, as the projection-burst files'
+              calls do; the delivery-position and candidate-lineage suites' rows listed
+            - § 8.6: each declaration a floor, a pair or another reviewed input concerns named by its file and binding,
+              or for an unnamed call by its file and its cases' full names; after a line shift the reference still
+              resolves, and one that resolves to no declaration or to more than one stops the change it guards and is
+              listed
 
 ### `[ ]` **5.3 Record the derivation in the table and replay it — § 2, § 8.6**
 
@@ -784,6 +801,10 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - `[ ]` The table records every ordered pair, and in the derived table each pair's effective values keep their order on
   every platform its test runs (A7).
+
+- `[ ]` A row maps through its locating run's row of the same file and full name, a row that run lacks or cannot place
+  is listed, a one-limit wrapper maps its unlocated rows, and a table reference that resolves to no declaration or to
+  more than one stops the change it guards (A8).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
