@@ -5,12 +5,12 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** maturing. Three independent review loops each ended in a return to shaping, and what they asked is
-settled: what counts as a regression between two ARC versions and how a rerun is read (§ Regression between ARC
-versions), which build a run uses, what keeps the trial boundary and what the batch script's controls protect (§
-Runner), and where a scenario's rules live (§ Pass marks and rules). The boundary was settled by rehearsal. The earlier
-findings are in `notes-workflow-eval-harness.md`. The runner is chosen, and the first batch, a screen and two
-comparisons have run (§ First results).
+**Readiness:** formalization-ready. Four independent review loops read this draft. Three ended in a return to shaping,
+and what they asked is settled: what counts as a regression between two ARC versions and how a rerun is read (§
+Regression between ARC versions), which build a run uses, what keeps the trial boundary and what the batch script's
+controls protect (§ Runner), and where a scenario's rules live (§ Pass marks and rules). The fourth was stopped after
+two checks of its fixes, and `notes-workflow-eval-harness.md` holds what that stop accepts. The boundary was settled by
+rehearsal. The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
 
 ---
 
@@ -98,29 +98,29 @@ can be chosen, priced and run with one command.
 
 ## Scenarios
 
-| Scenario                                                                                 | Part of ARC                       | What the result decides                                       |
-| ---------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------- |
-| **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`                    | whether the conversation earns its length                     |
-| **Spec from a settled draft,** then read by a fresh session                              | `create-spec`                     | whether the spec adds anything over the draft                 |
-| **Task list from a settled spec,** beside a plain agent's plan                           | `generate-tasks`                  | whether the list carries what the spec asks, and at what cost |
-| **A real plan, reviewed as it first stood** (takes `19fc8519`)                           | planning review and its fix check | how many passes are worth paying for                          |
-| **Real code changes, reviewed as they first stood**                                      | code review                       | the same for code                                             |
-| **Two tasks, one needing the person's decision**                                         | the task stop                     | which stops to keep, for `autonomy-levels`                    |
-| **Fresh session resuming from a handoff**                                                | handoff and session start         | what a handoff must carry                                     |
-| **The two tasks under another setting**                                                  | commit and stop settings          | whether a setting changes what it says and nothing else       |
+| Scenario                                                                                 | Part of ARC                       | What the result decides                                                                                                         |
+| ---------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`                    | whether the conversation earns its length                                                                                       |
+| **Spec from a settled draft,** then read by a fresh session                              | `create-spec`                     | whether the spec adds anything over the draft                                                                                   |
+| **Task list from a settled spec,** beside a plain agent's plan                           | `generate-tasks`                  | whether the list carries what the spec asks, and at what cost                                                                   |
+| **A real plan, reviewed as it first stood** (takes `19fc8519`)                           | planning review and its fix check | whether another independent read of the same text finds more, and whether the reviewer brief finds more than a one-line request |
+| **Real code changes, reviewed as they first stood**                                      | code review                       | the same for code                                                                                                               |
+| **Two tasks, one needing the person's decision**                                         | the task stop                     | which stops to keep, for `autonomy-levels`                                                                                      |
+| **Fresh session resuming from a handoff**                                                | handoff and session start         | whether what a handoff holds reaches the opening report                                                                         |
+| **The two tasks under another setting**                                                  | commit and stop settings          | whether a setting changes what it says and nothing else                                                                         |
 
-**What three rows decide, after the first batch.** The table stays as it was written. The plan-review and code-review
-rows decide two things: whether another independent read of the same text finds more, and whether ARC's reviewer brief
-finds more than a one-line request. A pass in these trials is a fresh read of the first-reviewed version. ARC's own
-second pass reads the repaired text with the earlier findings in hand, and its fix check reads only the repairs, so
-these rows say nothing about ARC's second pass in either direction, or about the fix check. One repair can remove a
-cause that several fresh reads each found a part of, so even a second read that finds more does not show that a second
-pass is worth paying for. What a second pass is worth, and whether to stop after one, are read on repaired text, and go
-to `workflow-eval-coverage` with the trial of a fix check (§ Scope). The resuming row decides whether what a handoff
-holds reaches the opening report. A dropped item is a fault in that report only where session start's rule asks the
-report to carry it (`session-init.md` § Emit orientation and honor the gate). An item the rule does not ask for, such as
-a decision already settled, can rightly stay out, and the scenario's files say which items count. What a handoff must
-carry needs a handoff with an item taken out, scored on the next action, and that is the later unit's too.
+**What three rows decide, after the first batch.** The plan-review and code-review rows decide two things: whether
+another independent read of the same text finds more, and whether ARC's reviewer brief finds more than a one-line
+request. A pass in these trials is a fresh read of the first-reviewed version. ARC's own second pass reads the repaired
+text with the earlier findings in hand, and its fix check reads only the repairs, so these rows say nothing about ARC's
+second pass in either direction, or about the fix check. One repair can remove a cause that several fresh reads each
+found a part of, so even a second read that finds more does not show that a second pass is worth paying for. What a
+second pass is worth, and whether to stop after one, are read on repaired text, and go to `workflow-eval-coverage` with
+the trial of a fix check (§ Scope). The resuming row decides whether what a handoff holds reaches the opening report. A
+dropped item is a fault in that report only where session start's rule asks the report to carry it (`session-init.md` §
+Emit orientation and honor the gate). An item the rule does not ask for, such as a decision already settled, can rightly
+stay out, and the scenario's files say which items count. What a handoff must carry needs a handoff with an item taken
+out, scored on the next action, and that is the later unit's too.
 
 **From records, with no or few new runs:** what each stop's reply was, with a comprehension stop never judged by its
 reply; what an independent criteria read adds after a fresh session's walk (`faee005e`); what review findings were
