@@ -27,7 +27,12 @@ The first unit's results decide what this one tests first.
   again, apart from what the summary and the coding tool's own instructions carry. Restoring the stored state of a past
   moment is its hard part. It is built once the first unit's screen yields a candidate whose error would be costly. With
   it come resuming after a compaction, and full-length tasks taken from real sessions.
-- **Further models,** and how far outcomes spread between them, with ARC's steps and with only a goal and criteria.
+- **The Codex CLI, then further models.** The Codex CLI on its own model is the first addition, since ARC ships skills
+  and hooks for it that no trial has exercised. Then further models, and how far outcomes spread between them, with
+  ARC's steps and with only a goal and criteria. Until then every result of the first unit holds for Claude Code only,
+  and its review results hold only for Claude as the reviewer, while this project's own planning reviews run on Codex.
+  The first unit keeps what differs by coding tool in one place, so the addition is one new entry there. A Codex run's
+  sign-in is traced before its first trial, as the Claude one was.
 - **Scenarios seeded from session records.**
 - **The trial of a fix check, and of a pass over repaired text:** a change as first reviewed, its repaired version and
   the approved fixes, scored against what the recorded fix-check round and the next complete pass accepted. The first
