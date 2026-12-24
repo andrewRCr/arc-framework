@@ -410,7 +410,7 @@ review.
   wait means that its wait looks over. A date no calendar has is unknown. The warning also covers a past date, an entry
   not found and text that cannot be checked. A wait set by saving the projected file is not warned about.
 
-### `[ ]` **4.2 The opening sentence, kinds and areas — D2.3**
+### `[x]` **4.2 The opening sentence, kinds and areas — D2.3**
 
 - _Goal:_ An entry in the project inbox says in its first sentence what goes wrong and for whom, and its labels put it
   with related work.
@@ -423,7 +423,7 @@ review.
         - `schema.ts` has a `text-list` policy, and `unlistedAreaWarnings` in `area-warnings.ts` compares names
           exactly. A project with no list gets no warning, nor does `arc save` give one. The list goes on one line.
 
-    - `[ ]` **4.2.c The template for a project inbox entry**
+    - `[x]` **4.2.c The template for a project inbox entry**
         - `entryTemplate` in `route-template.ts`. The personal lists keep the three fields, and their templates do not offer
           them.
 
