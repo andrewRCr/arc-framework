@@ -8,9 +8,10 @@
 **Readiness:** maturing. An independent review of the reshaped draft found it not ready, and three questions went back
 to shaping. All three are settled: what counts as a regression between two ARC versions (§ Regression between ARC
 versions), which build a run uses (§ Runner), and where a scenario's rules live (§ Pass marks and rules). Still open:
-what the review rows decide (§ Scenarios), and how much of the trial boundary the runner's own isolation supplies (§
-Runner). The findings that wait on them are in `notes-workflow-eval-harness.md`. The runner is chosen, and the first
-batch, a screen and two comparisons have run (§ First results).
+what keeps the trial boundary, the runner's container mode or a sandbox of our own (§ Runner). A rehearsal settles it,
+after its consequences for the sign-in on the machine it runs on are traced. The findings that wait on them are in
+`notes-workflow-eval-harness.md`. The runner is chosen, and the first batch, a screen and two comparisons have run (§
+First results).
 
 ---
 
@@ -64,8 +65,8 @@ close:_ nothing moves on size, and the size is read again when the task list exi
   delegated build that keeps planning references out of code;
 - the trial of a fix check, and with it a pass over repaired text: a change as first reviewed, its repaired version and
   the approved fixes, scored against what the recorded fix-check round and the next complete pass accepted. Until then
-  nothing tries whether a planning fix check is worth its cost, and no result here can say to stop after one pass; the
-  count from records (§ Scenarios) is the part of that answer kept here;
+  nothing tries whether a planning fix check is worth its cost, and no result here can say what a second review pass is
+  worth or whether to stop after one; the count from records (§ Scenarios) is the part of that answer kept here;
 - the handoff removal test: a handoff with one item taken out, scored on the session's next action. Until then no
   handoff item can be cut on this unit's evidence;
 - growth toward CI, and with it a run on an API key, its dollar cap and its key handling. Nothing is lost before then,
@@ -99,14 +100,15 @@ can be chosen, priced and run with one command.
 | **The two tasks under another setting**                                                  | commit and stop settings          | whether a setting changes what it says and nothing else |
 
 **What three rows decide, after the first batch.** The table stays as it was written. The plan-review and code-review
-rows decide whether a further independent look at the same text finds more, which is half of what a second pass is for.
-A pass in these trials is a fresh read of the first-reviewed version. ARC's own second pass reads the repaired text with
-the earlier findings in hand, and its fix check reads only the repairs, so these rows say nothing about faults a repair
-brings in, or about the fix check. So the rows can show that a second pass is worth paying for, and never that one is
-enough. Whether to stop after one pass is read on repaired text, and goes to `workflow-eval-coverage` with the trial of
-a fix check (§ Scope). The resuming row decides whether what a handoff holds reaches the opening report, so an item
-dropped there is a fault in session start's report. What a handoff must carry needs a handoff with an item taken out,
-scored on the next action, and that is the later unit's too.
+rows decide two things: whether another independent read of the same text finds more, and whether ARC's reviewer brief
+finds more than a one-line request. A pass in these trials is a fresh read of the first-reviewed version. ARC's own
+second pass reads the repaired text with the earlier findings in hand, and its fix check reads only the repairs, so
+these rows say nothing about ARC's second pass in either direction, or about the fix check. One repair can remove a
+cause that several fresh reads each found a part of, so even a second read that finds more does not show that a second
+pass is worth paying for. What a second pass is worth, and whether to stop after one, are read on repaired text, and go
+to `workflow-eval-coverage` with the trial of a fix check (§ Scope). The resuming row decides whether what a handoff
+holds reaches the opening report, so an item dropped there is a fault in session start's report. What a handoff must
+carry needs a handoff with an item taken out, scored on the next action, and that is the later unit's too.
 
 **From records, with no or few new runs:** what each stop's reply was, with a comprehension stop never judged by its
 reply; what an independent criteria read adds after a fresh session's walk (`faee005e`); what review findings were
@@ -258,8 +260,8 @@ Whatever a scenario's files say, these limits hold for every result:
 - Act on a result only when every repeat agrees. When repeats disagree, it is a lead.
 - A result holds for its model, reasoning level and coding tool, and three repeats show only a large difference (§
   Cost).
-- The review rows read unchanged text afresh. They say nothing about a pass over repaired text or about a fix check, and
-  never that one pass is enough (§ Scenarios).
+- The review rows read unchanged text afresh. They say nothing about ARC's second pass or its fix check, in either
+  direction (§ Scenarios).
 - No handoff item is cut on the resuming scenario, and no passage is cut on a clean trial alone (§ Loaded text).
 - A stop that exists for the person's understanding is never judged by its reply.
 
@@ -660,7 +662,7 @@ figures are computed by script from a per-trial table that ships with them.
 | Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | § Loaded text                                                    | A new ADR this unit delivers                                      |
 | Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                 |
 | The simulated person's mechanics, the source of review cases and their keys' rule, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § The simulated person, § Scenarios, § Where it lives            | `none`: tactical implementation choices inside the harness        |
-| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of stopping after one review pass, the handoff removal test and the run on a key among it. Nothing moves on size, and the wider-level runs stay here                                                                                                                                                                                                                                                                                                                                                                                     | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
+| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test and the run on a key among it. Nothing moves on size, and the wider-level runs stay here                                                                                                                                                                                                                                                                                                                                                                                 | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
 | The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § Pass marks and rules                                           | `none`: temporary, until further trials run                       |
 | A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun. A change of model resets every baseline, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                    | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                     |
 | The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut     |
