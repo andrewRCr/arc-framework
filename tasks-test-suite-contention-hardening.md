@@ -365,7 +365,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.5's audit, 2026-12-23
 
-    - `[ ]` **4.5.a Dispatch the run**
+    - `[x]` **4.5.a Dispatch the run**
         - The throwaway commit `20000fbbdf` on `throwaway/lifted-limit-run` switches the lift on and replaces
           `full-portability.yml`'s test jobs with the plan's 13 Windows jobs. Each job starts `test:full`'s tier
           script from the committed plan through no shell (`src/scripts/lifted-run-job.ts`) and uploads
