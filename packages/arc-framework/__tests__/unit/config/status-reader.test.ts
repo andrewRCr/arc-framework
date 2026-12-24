@@ -7,8 +7,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import { AGENT_CONSUMABLE_KEYS, readConfigSettings } from "../../../src/lib/config/status-reader.js";
@@ -467,6 +467,14 @@ describe("readConfigSettings — storage.track_design_docs", () => {
       expect(result.defaultsApplied).not.toContain("storage.track_design_docs");
       expect(result.warnings).toHaveLength(0);
     }
+  });
+
+  it.each(["packages/arc-framework/arc", ".arc"])("reads an explicit none from %s", async (tree) => {
+    const repository = resolve(import.meta.dirname, "../../../../..");
+    await writeFile(fixture.configPath, await readFile(join(repository, tree, "system", "arc-config.yml"), "utf8"));
+    const result = await readConfigSettings(fixture.root);
+    expect(result.settings["storage.track_design_docs"]).toBe("none");
+    expect(result.defaultsApplied).not.toContain("storage.track_design_docs");
   });
 });
 

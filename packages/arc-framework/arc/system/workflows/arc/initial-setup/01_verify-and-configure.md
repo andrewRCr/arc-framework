@@ -175,10 +175,14 @@ These choices are independent. Standard review is on by default, and the merge l
     - **Turning it off.** `review.standard_sources: []` turns standard review off. A review already under way can still
       stop the work: run it, cancel it or answer it. A design unit that holds a stored hosted reservation keeps it.
     - **Hosted sources.** Add `coderabbit-pr` or `codex-pr` to the same list. Each needs its provider and a pull
-      request. Hosted sources run complete passes first or after a converged look. Keep `delegated-agent` for fix
-      checks; without it the lane stops after a pass approves material fixes.
+      request, so a hosted first pass reads the published change. Hosted sources run complete passes first or after a
+      converged look.
+    - **Later reads.** A fix, or a moved head or base that changes what would land, can call for another read.
+      `delegated-agent` makes it where it is listed and can run. Otherwise it is a complete hosted pass on the pull
+      request, counted against `review.standard_max_passes`, where one can be requested, or a stop the Owner accepts.
+      A fix to a success criterion is read locally by the criteria reader, whatever the list holds.
     - **Private delivery plans.** Before the first review, choose `[]`, at any review scope, or list a hosted source
-      ahead of `delegated-agent` and run the review whole-target.
+      ahead of `delegated-agent` and run the review whole-target. There only `delegated-agent` checks a fix.
     - **Access.** Local review needs an origin that names a repository, reachable from this machine, and an
       authenticated `gh`, since it looks up the branch's pull requests.
 - **Draft-state merge lock** — set `merge.lock: draft` in project config (or leave `none`) when you want
@@ -268,10 +272,14 @@ These repository choices are independent. Standard review is on by default, and 
     - **Turning it off.** `review.standard_sources: []` turns standard review off. A review already under way can still
       stop the work: run it, cancel it or answer it. A design unit that holds a stored hosted reservation keeps it.
     - **Hosted sources.** Add `coderabbit-pr` or `codex-pr` to the same list. Each needs its provider and a pull
-      request. Hosted sources run complete passes first or after a converged look. Keep `delegated-agent` for fix
-      checks; without it the lane stops after a pass approves material fixes.
+      request, so a hosted first pass reads the published change. Hosted sources run complete passes first or after a
+      converged look.
+    - **Later reads.** A fix, or a moved head or base that changes what would land, can call for another read.
+      `delegated-agent` makes it where it is listed and can run. Otherwise it is a complete hosted pass on the pull
+      request, counted against `review.standard_max_passes`, where one can be requested, or a stop the Owner accepts.
+      A fix to a success criterion is read locally by the criteria reader, whatever the list holds.
     - **Private delivery plans.** Before the first review, choose `[]`, at any review scope, or list a hosted source
-      ahead of `delegated-agent` and run the review whole-target.
+      ahead of `delegated-agent` and run the review whole-target. There only `delegated-agent` checks a fix.
     - **Access.** Local review needs an origin that names a repository, reachable from this machine, and an
       authenticated `gh`, since it looks up the branch's pull requests.
 - **Draft-state merge lock** — set `merge.lock: draft` (or leave `none`) for draft-PR structural hold; use

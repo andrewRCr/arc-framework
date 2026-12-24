@@ -203,15 +203,18 @@ platform.type: github
 # An Errand under branch.protection: partial is not reviewed.
 # [] turns standard review off. A review already under way can still stop the work: run it, cancel it or
 # answer it. A design unit that holds a stored hosted reservation keeps it.
-# Hosted sources are opt-in: add coderabbit-pr or codex-pr. Each needs its provider and a pull request.
-# They run complete passes first or after a converged look.
-# delegated-agent runs fix checks. Without it, review stops after a pass approves material fixes.
+# Hosted sources are opt-in: add coderabbit-pr or codex-pr. Each needs its provider and a pull request, so a
+# hosted first pass reads the published change. They run complete passes first or after a converged look.
+# A fix, or a moved head or base that changes what would land, can call for another read. delegated-agent makes it
+# where it is listed and can run. Otherwise it is a complete hosted pass on the pull request, counted against the
+# ceiling, where one can be requested, or a stop you accept. A fix to a success criterion is read locally by the
+# criteria reader, whatever this list holds.
 # With private delivery plans, choose before the first review: [] at any review scope, or a hosted source
-# listed ahead of delegated-agent with the review run whole-target.
+# listed ahead of delegated-agent with the review run whole-target. There only delegated-agent checks a fix.
 # Local review needs an origin that names a repository, reachable from here, and an authenticated gh.
 review.standard_sources: [delegated-agent]
 
-# Positive safe-integer ceiling for complete passes. Fix checks and delta checks run outside it.
+# Positive safe-integer ceiling for complete passes. A local read of a fix or a difference runs outside it.
 # Exceeding the ceiling requires explicit approval for the named pass.
 review.standard_max_passes: 2
 
@@ -302,11 +305,14 @@ archive.cadence: with-integration
 
 # --- Design export ---
 
-# Export the stored specification into the code repository for pull-request review.
+# Commit a review copy of a design unit's design to its branch, so the pull request shows it.
 # Applies only where operational state is kept off the branch, which in-repo state already tracks.
-#   specs - Write and stage the spec at attestation and after a review fix. (default)
-#   none  - Keep design documents exclusively in operational storage.
-storage.track_design_docs: specs
+#   none  - Keep the design in the store, which gives it to local reviewers. (default)
+#   specs - Publication writes and stages one copy at .arc/specs/<slug>/spec-<slug>.md, a PRD and then its RFC where
+#           the design has both, and commits it before the push. Under a manual commit interlock it stops for you to
+#           commit that file alone and publish again. Edit the stored design, never the copy, which integration
+#           removes after review. Under a private delivery plan, attestation writes the copy instead.
+storage.track_design_docs: none
 
 # --- Active layout ---
 
