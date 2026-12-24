@@ -57,7 +57,7 @@ const tiers = [
 it.each(tiers)("selects configured tier %s", (tier, args) => {
   expect(localVitestTierArguments(tier)).toEqual(args);
 });
-const e2e = (name: string) => `/package/__tests__/e2e/${name}`;
+const e2e = (name: string) => fileURLToPath(new URL(`../e2e/${name}`, import.meta.url));
 const specifications = ["a.test.ts", "b.test.ts", "c.test.ts"]
   .map((name) => ({ moduleId: e2e(name) }) as TestSpecification);
 it("runs only the requested E2E specifications, in native order, when every requested path is one", () => {

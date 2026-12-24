@@ -38,7 +38,9 @@ tail.
 ### 1) Push the branch and open the PR
 
 On entry or after handoff, run `arc status {name} --json`. An `active` unit returns to
-[`prepare-design-unit.md`](prepare-design-unit.md). For `integrating` or `shipped`, resume below.
+[`prepare-design-unit.md`](prepare-design-unit.md). On a resume, name the unit by its UID, found as
+[`archive-design-unit.md`][archive-design-unit] Step 1 describes, in this step's `arc status` and `arc view` commands and
+in Step 11's teardown.
 
 On interruption, re-enter delivery status only through the public typed protocol. Resume an operation with its
 self-contained handle; never reconstruct status from workflow prose or narrative meta fields.
@@ -706,10 +708,8 @@ here at teardown once the archive and any reported cohort Closeout are complete.
 archived the unit when its merge was confirmed.
 
 After archival and delivery closeout succeed, run `arc teardown <design-unit-name>` under the pre-merge
-`integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 10) leaves: it
-runs post-merge, since a merged branch can only be reaped once its PR lands. The verb resolves the shipped
-design unit's branch and composes the cleanup deterministically, presence-guarded throughout — a resume after partial
-teardown skips completed steps:
+`integration-interlock` approval. The verb resolves the shipped design unit's branch and composes the cleanup
+deterministically, presence-guarded throughout — a resume after partial teardown skips completed steps:
 
 - reaps the merged branch with a **merged-safe** delete, once its commits have provably landed in the base — so squash
   and rebase ships are handled where a reachability-from-base delete would refuse, and never a force delete. A copy on

@@ -24,7 +24,7 @@ export interface StatusCliOptions {
 
 /** Validated composite status mode and optional subject. */
 export const StatusCommandInputSchema = z.object({
-  slug: SlugSchema.optional(),
+  slug: z.union([SlugSchema, z.uuid()]).optional(),
   sessionInit: z.boolean().optional(),
   sessionHandoff: z.boolean().optional(),
   recover: z.boolean().optional(),
