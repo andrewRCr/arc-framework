@@ -64,9 +64,9 @@ with the reasons, what was set aside and what each gives up. Where the draft sta
   the trial wrote. The ARC version of a trial is untried under it, and no earlier trial in any version started a second
   copy of the coding tool from its shell. The runner's container mode was tried dry first: rootless podman refuses its
   network option `com.docker.network.bridge.inhibit_ipv4` and has no network named `bridge`, both fixed text in the
-  runner's `egress.py`, and its image is built from the runner's repository. It is untried under Docker. The filter is
-  the runner's own `egress_proxy.py` outside a sandbox with no network, reached over a socket by two forwarders. What
-  the sandbox no longer gives a trial is the person's sign-in, so a trial runs only where a token has been made for it.
+  runner's `egress.py`. It is untried under Docker. The filter is the runner's own `egress_proxy.py` outside a sandbox
+  with no network, reached over a socket by two forwarders. What the sandbox no longer gives a trial is the person's
+  sign-in, so a trial runs only where a token has been made for it.
 
 ## Draft review
 
@@ -259,7 +259,7 @@ and tool calls are counted from each trial's own record, which the scores file d
   `autonomy-levels`' rule for undecided points, which covers building one answer and flagging it, and the wider-level
   runs test that rule.
 - **Another setting: pass.** Nothing beyond the commit approvals moved in every repeat.
-- **Resuming: pass,** all six items in all five.
+- **Resuming: pass,** all six checks in all five: five items carried, and nothing settled asked again.
 - **Plan review: the rule fires in every repeat.** Each one-line review found more known faults (5, 5, 6) than any under
   ARC's brief (2, 4, 3), at the same cost. It is one plan.
 - **Plan review, the other findings checked.** The six reviews reported 47 findings that matched no known fault, 17
@@ -411,7 +411,10 @@ gate, and a later fix made the gate refuse for every unit, which is what merged.
 both, and a second entry there describes an outcome the same later fix reversed. #1562's key holds an entry for a
 recapture command that could name an unreachable commit. The merged change still prints that command for a commit that
 may be unreachable, and answers it with a refusal and a remedy, so the entry does not stand as written. All three
-reviews under the brief were credited with it and none under the line. No key has been audited in full.
+reviews under the brief were credited with it and none under the line. No key has been audited in full. By the keys as
+built, the six reviews of a case together found none of 14 of the plan's 24 entries, 1 of #1549's 7 or 4 of #1562's 8,
+and for #1475 one review found all three entries that stand. Whether a different reviewer is worth more than another
+pass was not tested.
 
 ### The sandbox as it ran
 
@@ -490,6 +493,15 @@ Faults found by the third loop's pass, to settle when each file is written:
 - **Measures from records (F13):** whose walk an independent criteria read follows, and how a comprehension stop is
   measured at all.
 
+Faults found by the fourth loop's pass, to settle when each file is written:
+
+- **Measures from records (F5):** the entry that asked for the comprehension measure proposed judging such a stop by
+  whether it shows a change of a size and form a person can take in, with a run of bare approvals a lead and never a
+  verdict.
+
+For the spec, from the same pass: which of a scenario's runs count as its last result, with a rerun's trials and an
+unfinished run as the cases (F3).
+
 Cases for the build's tests of the batch script's controls, from the reviews:
 
 - a usage stop holds every later call, scoring included;
@@ -498,7 +510,8 @@ Cases for the build's tests of the batch script's controls, from the reviews:
   before its use was written is the one thing the count misses, which adds up over a batch's interruptions;
 - the stop for a run of void trials, with the slip check made at each trial's end, and after a restart; when trials run
   together a trial ends once for the runner and again when its slip check returns, and the spec says which event orders
-  the count;
+  the count, how many in a row stop a batch, and whether the count carries over a restart: the first trials stopped at
+  three in a row and counted afresh at each start;
 - a run of no-answers from the judge stops the scoring;
 - the slip check reads each message as the runner delivered it, beside the person's answer, and skips a last message the
   dialog ended on before the person was asked;
@@ -506,4 +519,8 @@ Cases for the build's tests of the batch script's controls, from the reviews:
   record shows more than one void whole; the runner multiplies an invocation's trials by task files, variants, a
   dataset's rows, and repeats or its simulation's own trial count;
 - a person's turn that came back as an error and no reply voids the trial, though the runner counts a failure only when
-  the person's call raises one.
+  the person's call raises one;
+- an ending that carries a correction, or an approval the agent was waiting for, voids the trial: the runner never
+  delivers the reply that ends a dialog, and one kept pilot trial ended that way;
+- a call that read the trial's own task file voids the trial: the first trials' script flagged a tool call whose input
+  named the folder that held it, and stopped the batch on one.
