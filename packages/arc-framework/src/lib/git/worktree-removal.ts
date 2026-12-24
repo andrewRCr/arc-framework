@@ -106,10 +106,10 @@ export async function removeWorktreeCheckout(options: RemoveWorktreeCheckoutOpti
     // removing the checkout would lose a commit made since the check that no branch holds
     const changed = describeCheckoutChange(options.checkoutPath, checked, await readRegistration(options.exec, options.checkoutPath));
     if (changed !== null) return await relock(options, unlocked, { kind: "failed", step, detail: changed });
-    // last, because nothing has saved the files of a folder that has just returned
-    if (options.onlyMissing && await (options.folderExists ?? folderExists)(options.checkoutPath)) {
-      return await relock(options, unlocked,
-        { kind: "failed", step, detail: `Checkout folder has returned at ${options.checkoutPath}; its registration was left intact.` });
+    // last, because a missing folder had no files to save, so one that has returned since holds files nothing saved
+    if (check.kind === "missing" && await (options.folderExists ?? folderExists)(options.checkoutPath)) {
+      return await relock(options, unlocked, { kind: "failed", step,
+        detail: `Checkout folder has returned at ${options.checkoutPath}; its registration was left intact.${options.onlyMissing ? "" : " Retry to save its files and remove it."}` });
     }
     await options.exec("git", ["worktree", "remove", options.checkoutPath], { cwd: options.primaryWorktreePath });
     return { kind: check.kind === "missing" ? "pruned" : "removed" };
@@ -206,7 +206,10 @@ async function folderExists(path: string): Promise<boolean> {
 async function readRegistration(exec: GitExec, path: string) {
   const { stdout } = await exec("git", ["worktree", "list", "--porcelain", "-z"]);
   // on Windows, Git and the caller can spell one path in different letter case, which relative ignores
-  return parseGitWorktreePorcelainZ(stdout).find((entry) => relative(entry.path, path) === "");
+  const matches = parseGitWorktreePorcelainZ(stdout).filter((entry) => relative(entry.path, path) === "");
+  // names that differ only in bytes that aren't UTF-8 decode alike, and Git may remove the one ARC didn't read
+  if (matches.length > 1) throw new Error(`Git lists more than one checkout as ${path}; rename one with git worktree move`);
+  return matches[0];
 }
 function statusPaths(stdout: string): string[] {
   return [...new Set(stdout.split("\n").filter((line) => line !== "").flatMap((line) => {

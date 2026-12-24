@@ -112,6 +112,19 @@ describe("physical removal", () => {
     expect(result).toMatchObject({ kind: "failed", step: "remove", detail: expect.stringMatching(/no longer lists a checkout at \/checkout.*git worktree list.*retry/su) });
     expect(f.state()).toMatchObject({ registered: true, unlocked: false });
   });
+  it("refuses before saving when Git lists two checkouts at one path", async () => {
+    const f = fixture();
+    const exec: GitExec = async (file, args, options) => { const { stdout } = await f.exec(file, args, options); return { stdout: args[1] === "list" ? stdout + stdout.replace("abc", "other") : stdout }; };
+    expect(await removeWorktreeCheckout({ ...f, exec })).toMatchObject({ kind: "refused", check: { reason: "unobservable", detail: expect.stringMatching(/more than one checkout as \/checkout.*git worktree move/su) } });
+    expect(f.state()).toEqual({ registered: true, persisted: false, unlocked: false });
+  });
+  it("keeps and relocks a missing checkout whose folder returns during the last listing", async () => {
+    const f = fixture({ present: false, lock: PROJECTION_LOCK_REASON }); let present = false;
+    const exec: GitExec = async (file, args, options) => { const result = await f.exec(file, args, options); if (args[1] === "list" && f.state().unlocked) present = true; return result; };
+    expect(await removeWorktreeCheckout({ ...f, exec, folderExists: async () => present }))
+      .toMatchObject({ kind: "failed", step: "remove", detail: expect.stringMatching(/folder has returned at \/checkout.*retry/isu) });
+    expect(f.state()).toEqual({ registered: true, persisted: false, unlocked: false });
+  });
   it("refuses with the listing's own error when the checkout's commit can't be read first", async () => {
     const f = fixture(); let listings = 0;
     const exec: GitExec = async (file, args, options) => { if (args[1] === "list" && ++listings === 1) throw Error("listing failed"); return f.exec(file, args, options); };
