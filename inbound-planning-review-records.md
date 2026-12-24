@@ -101,3 +101,23 @@
   them: at the unit's close, after a set time, or never with a stated reason. Prefer a default a person can override. If
   they must stay, say how a pull and session start avoid paying for them as units accumulate.
 - _Captured during:_ the Errand that stops session start listing ended units' scratch folders.
+
+### `[ ]` **Take in the notes rule that landed, and close the gap it leaves for a later review**
+
+- _Shapes:_ `the notes rule this draft changes, and the reader of a unit's review records`
+- _Created:_ `2026-12-24`
+- _Id:_ `757c6690`
+
+- _Observation:_ `planning-review.md` now says what a notes file is for (#1620). While a review loop runs, its history
+  stays in the notes under one heading. When the loop ends, that history is cut to the decisions it settled. A later
+  review that needs earlier findings takes them from the kept reports, and where those are out of reach, as after a
+  handoff to someone else, it runs without them and says so.
+
+- _What it means here:_ the draft was written against the old rule, which kept the history in the notes for good. The
+  stored record is now the only place a later review could read an earlier loop's findings and stop reason from any
+  machine, so that reader is what closes the gap.
+
+- _Approach:_ reground the draft's notes passages on the new rule, and state as an outcome that a later review finds
+  earlier findings without the notes or a local report.
+
+- _Captured during:_ the notes rule's landing, 2026-12-24.
