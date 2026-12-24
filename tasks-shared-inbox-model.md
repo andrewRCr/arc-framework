@@ -485,15 +485,9 @@ review.
   close has just unblocked.
 
     - `[ ]` **4.4.a Pass over what is not ready**
-        - `inspectMember` passes over an entry whose status is not ready and one in flight in this clone, and gives the
-          reason. `arc errand next` and the session agenda name every member passed over before the one offered.
-        - The offer's other checks stop reading finished work (`openErrandHolding`, `markSurvivors`), by using the
-          open-work read.
-        - Build `test-first` (one behavior at a time):
-            - a member that waits, needs a decision or needs a look is passed over with its reason
-            - a member whose wait is over is offered
-            - when open work cannot be read, a member that depends on it is passed over and the offer says so
-            - a person can still start any of them by name
+        - `inspectMember` in `offer.ts` finds each entry's home among open work, through `shareEntryReadings`.
+        - The offer that a close prints does not look for an entry in flight yet, because its context names no checkout.
+          4.4.b adds that with the ended Errand: `selectQueueExecutionOffer` passes it to `shareEntryReadings`.
 
     - `[ ]` **4.4.b Treat the closing Errand as ended**
         - The next offer is chosen before the Errand is retired, in the full close (`prepareInbox`) and the partial one
