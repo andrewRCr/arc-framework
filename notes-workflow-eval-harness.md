@@ -46,5 +46,9 @@
   later-pass entries, so the code shares are restated out of 18 faults; with the shorter key a second review adds a
   third of #1475's key, more than the fifth first reported; the batch total counts the judge's and the slip check's
   calls, and the rows the trials alone; connectors are switched off by a setting, not by name.
-- **Not yet decided:** the fix check on these changes, and the second complete pass. The pass record is written once the
-  fix check is settled, since it carries each round's set.
+- **Added after the pass, as its own approved change:** a count from stored review records of how often a planning fix
+  check found something critical or major, and how often the repair had caused it (§ Scenarios, from records). It keeps
+  here part of what the fix-check trial's move defers.
+- **Approved next:** fix check round 1 on these changes, and draft-readiness pass 2 once the rounds converge. The pass-2
+  approval is not usable until the response to pass 1 is complete. The pass record is written once the fix check is
+  settled, since it carries each round's set.
