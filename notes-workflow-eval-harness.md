@@ -179,7 +179,18 @@
   read as mutation testing reads a surviving mutant, preregistration by commit, and Fisher's exact test for the
   comparison's two decisive rows. The runner's own features come before a script of ours, and the first trials' scripts
   are compared with what the runner ships before the draft says how the trial boundary is built.
-- **Open:** what the review rows decide, and how much of the trial boundary the runner's own isolation supplies.
+- **What the review rows decide, a cut:** two things, whether another independent read of the same text finds more, and
+  whether the reviewer brief finds more than a one-line request. They say nothing about a second pass in either
+  direction, because one repair can remove a cause that several fresh reads each found a part of. What is lost: this
+  unit can no longer show that a second pass is worth paying for, which the first loop's fix check had left it able to.
+  `workflow-eval-coverage` holds the question with its trial on repaired text, and its draft says so.
+- **What the runner ships:** read against the runner at 0.12.20, its own variants, repeats, second grading and no-tools
+  judge replace what the first trials' scripts did for those. A stop and a token cap that span a batch, the check on
+  what the simulated person said, the check of the judge's quotes and the release listing stay ours, because the runner
+  has none.
+- **Open:** what keeps the trial boundary. The runner's container mode gives each trial its own copy of the
+  configuration folder and a model-only network, which are the two things the first trials' sandbox lacked. A rehearsal
+  settles whether it works with the normal sign-in, and runs only after its consequences for that sign-in are traced.
 
 ## First trials' record
 
