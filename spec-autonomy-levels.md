@@ -379,7 +379,7 @@ Two consequences:
 | `coordinates`  | the terms below whose change suspends it                                                            |
 | `id`           | its own ID, which every log entry about it names. Resuming keeps it, and a new raise draws another  |
 | `clone`        | the one clone that runs it (D2.3); none on an entry grant                                           |
-| `generation`   | a number that rises with each change to it; none on an entry grant                                  |
+| `generation`   | the ID of the log entry for its last change (D2.5); none on an entry grant                          |
 
 **What the person's answer covers.** These are its terms, stated here once. The confirmation's text shows every one, its
 ID covers every one (D2.8), and a start carries them over from an entry's grant, with the new claim as the work (D3.5).
@@ -425,10 +425,12 @@ the suspension it answers. Where one has changed and stays changed, resuming is 
 names the change, and nothing else of the grant carries over. Reopening a work item for a correction keeps its level,
 since the reopen is itself a stop.
 
-**One clone runs a granted Errand at a time.** The grant names it by the ID ARC already gives each clone
-(`getOrCreateMachineId`), which its linked worktrees share. In any other clone each acting command and each verb that
-writes the grant or the log refuses, names the clone that runs it, and offers the move. Two verbs work anywhere: `show`,
-and `set task`, which only takes authority away and takes hold where the run is at that clone's next sync.
+**One clone runs a granted Errand at a time:** the one where the grant was given, or where a start opened the Errand
+with it. The grant names it by the ID ARC already gives each clone (`getOrCreateMachineId`), which its linked worktrees
+share. In any other clone each acting command and each verb that writes the grant or the log refuses, names the clone
+that runs it, and offers the move. Two verbs work anywhere: `show`, and `set task`, which only takes authority away.
+From another clone `set task` writes the end to the log alone, and it takes hold where the run is at that clone's next
+sync.
 
 A run moves in one of two ways:
 
@@ -440,11 +442,13 @@ A run moves in one of two ways:
   confirmation, which names both clones, since what the first clone has not synced cannot be known. A merge given ahead
   does not carry over. Log entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
 
+**An end in the log ends the grant it names,** whichever version of the grant a sync keeps. A new raise logs the end of
+the grant it replaces. So nothing brings an ended or a replaced grant back.
+
 **A grant in conflict releases nothing.** A sync that finds two versions keeps the published one and stores the other
-beside it (`reconcileSyncRecords`), which takes a move of the second kind or a `task` from another clone. A new approval
-or `task` clears the conflict in its own write, as the queue command does for its record (`setErrandQueue`). An end in
-the log ends the grant it names, whichever version is kept, so discarding a conflict brings no ended grant back. An
-entry grant in conflict is not used until its entry is approved again.
+beside it (`reconcileSyncRecords`), which only a move of the second kind can cause. A new approval or `task` clears the
+conflict in its own write, as the queue command does for its record (`setErrandQueue`). An entry grant in conflict is
+not used until its entry is approved again.
 
 Nothing else suspends or ends one by itself. A moved head or base is review's and the reconcile's to judge, and one they
 cannot classify breaks out (D3.9). A break-out leaves the grant in force and holds the run until it is answered (D2.5).
@@ -486,7 +490,7 @@ batch.
 | `stop`      | the run stopped: the boundary or break-out, the level, who imposed it, and whether it carried a decision                                                                         |
 | `answer`    | the person answered: the stop or the provisional decision it names, and what they said                                                                                           |
 | `act`       | an act was released under the grant (D2.4), a commit and a base reconcile included                                                                                               |
-| `change`    | the grant was given, suspended, resumed or ended, or its merge given ahead was: the grant, the verb and the reason                                                               |
+| `change`    | the grant was given, suspended, resumed, moved or ended, or its merge given ahead was: the grant, the verb and the reason                                                        |
 | `close`     | the span closed: on the person's merge approval, on a merge given ahead, on proof that nothing changed, or because the Errand was abandoned or promoted or its start rolled back |
 
 **What the person owes an answer to is held here, and not in the grant.** Two things are owed: an answer to a stop, and
@@ -1133,8 +1137,9 @@ pays for finding none. Session start and status on any other checkout do nothing
 - **The model:** a table test over kinds of stop, levels and settings, against the boundary's answer for each.
 - **Suspension:** each coordinate changed and changed back, then the resume.
 - **Moving a run:** left in one clone and resumed in another, with a merge given ahead and with a stop unanswered; moved
-  without leaving, then a late entry from the first clone; each acting command and writing verb in the clone the grant
-  does not name; and `task` from another clone, synced in either order, with the conflict left, cleared and discarded.
+  without leaving, then a late entry from the first clone, synced in either order, with the conflict left, cleared and
+  discarded; each acting command and writing verb in the clone the grant does not name; and `task` from another clone,
+  before and after a sync.
 - **What is owed:** an unanswered stop and a provisional decision, each read by another session, and again after the
   grant is suspended, ended and replaced, against each boundary, each acting command and today's merge ask; and a merge
   refused until a provisional decision has its answer.
@@ -1199,8 +1204,8 @@ term.
    word. Left changed, it needs a new confirmation that names the change.
 9. A granted Errand runs in one clone. In another, each acting command and each verb that writes the grant or the log
    refuses, apart from `task`. Left and resumed there, the run goes on with its whole log. Moved without leaving, it
-   needs a new confirmation. A grant ended in either clone stays ended after a sync, also once a conflict on it is
-   discarded.
+   needs a new confirmation. After a sync, a grant ended or replaced in either clone stays so, also once a conflict on
+   it is discarded.
 10. Each command that publishes, spends review or merges refuses while a stop is unanswered, when given the generation
     of a grant that is missing, ended, suspended or replaced, and when told of no grant while one stands. It succeeds
     after the condition is repaired.
