@@ -523,17 +523,11 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 - _Goal:_ Housekeeping gets every project entry nobody has answered about for the review period, in the order to take
   them, and none whose answer could not be carried out.
 
-    - `arc inbox project --review` returns every due entry with its past removals. First come those more than 30 days
-      overdue, then those the reader captured, then the rest, each oldest first.
-    - Past half of `PROJECTED_RECORD_MAX_BYTES` it also returns the entries not yet due, closest to their review date
-      first and marked as such.
-    - Build `test-first` (one behavior at a time):
-        - every entry the view calls due is returned, and no other
-        - the order holds for overdue entries, the reader's own and other people's
-        - an entry the view sets apart is left out
-        - an entry in the reader's queue is left out when the offer would not pass over it, and returned when it would
-        - a removed entry that came back shows its earlier reason
-        - a list just under half the cap returns only due entries, and one just over returns both groups
+    - `readProjectReview` in `project-review.ts` shares the view's judgment, the offer's `inspectMember` and the triage's
+      search for removals. No record is read twice.
+    - An entry without a date comes first of all, because time would never move it up. A damaged queue stops no review:
+      every entry stays, with a warning.
+    - The result also gives each entry's place in the order, `not-due` included, and the list's size beside its cap.
 
 ### `[ ]` **5.2 The reports and the size warning — D3.3, D3.4**
 
