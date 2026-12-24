@@ -3076,12 +3076,36 @@ unanswered look at the head stays open on an empty source list, old attempts on 
       verification task voided them all, and a hosted-only singleton's follow-up request looped on "marks must cover
       every criterion". Marks now stand by criterion identity (locus, heading path, ordinal, text digest), as the spec
       identifies a criterion;
-    - in progress: a clean returned bounded criteria read clears its fix read at publication with no further ask (SC3,
-      D1.7); and under a `manual` commit interlock, publication's design-copy commit keeps its own release stop (D2.4,
-      SC1), returned as the commit with a retry, as the opening's push is.
+    - a clean returned bounded criteria read clears its fix read at publication with no further ask (SC3, D1.7), and
+      the checkpoint names the same record remedy;
+    - under a `manual` commit interlock, publication's design-copy commit keeps its own release stop (D2.4, SC1),
+      returned as the commit with a retry, as the opening's push is.
 - **Left as they are, for the review after Task 7.6:** the publication and merge asks are not typed as Owner decisions
-  (`awaits`), so the driver keys them on the next action; local preparation is named only in prose; status's payload
-  actions name no argv, and status is outside the continuation inventory (19 of its arms would class as uncontinued).
+  (`awaits`), so the driver keys them on the next action; status's payload actions name no argv, and status is outside
+  the continuation inventory (19 of its arms would class as uncontinued). Local preparation, first left here too, is
+  named by Task 6.6.R.
+
+#### A11 — a landing's printed steps run on every vehicle and source setting (2026-12-24)
+
+- **What the matrix showed.** 12 of its 17 cells pass. Five fail on four gaps, and about ten more printed steps are
+  refused as printed or named only in prose. Each was traced to its cause in the source before any fix was proposed.
+- **The gate's read: step 2, the task arm.** D2.12 (a command line with its input), D2.2's rows, D1.7, D1.11, D1.12,
+  SC5, SC10, SC11 and § Testing's vehicle matrix already require each outcome, and the settled design would have
+  produced it. Tasks 6.1 to 6.3 did not derive these paths. No statement in the spec changes.
+- **The four that change what a command accepts, stores or holds:** a hosted-only singleton's fix after publication (its
+  claim and reservation still name the old head); an unavailable local reader beside a hosted one at pre-publication; an
+  additional pass chosen at a singleton's publication ask, replayed over before it is stored; and an Errand's held pass
+  sent to a reader that cannot run. The first one's order is read from the source, not run, so the build probes it first
+  and stops if it needs a new record or field.
+- **The printed steps** are listed in the task. Naming a singleton's local read or launch was first left for the review
+  after Task 7.6, since it changes what the re-entry means; it is taken now, with the re-entry kept as the return.
+- **Left as they are:** another pass at an Errand's merge ask, which `run-errand` names and which records; one sizing
+  call before the walk; and a bounded criteria read returned at an older head, which can clear its fix read at the
+  publication ask but not at the checkpoint, which still wants a read at the fix head.
+- **Still held:** whether an Errand is asked the two answers after publication at all (§ Task 6.1.c). Until then the
+  printed reply names what the command requires.
+- **Phase 7.** Its entry re-check took Task 6.6 to add tests only. The design copy, the owed read and the list of what
+  each command now returns are re-checked at the head after Task 6.6.R.
 
 #### The merges of `main` at `4be5266c65` and `43e4dcda7b` (2026-12-23)
 
