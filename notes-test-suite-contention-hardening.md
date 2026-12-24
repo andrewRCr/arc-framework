@@ -389,6 +389,38 @@ focused on whether each planned case runs as planned and its outcome reads right
 - The throwaway commit is made and pushed from a disposable clone with push enabled for that branch alone, and its
   commit and push hooks run there.
 
+## Task 5.1's audit, 2026-12-24
+
+Full-depth audit of 5.1 against the code at `50df43c7b0`, with inbound `6d42736d`'s first item (a case can end before
+the helper it waits on) as an input. Three of its fourteen findings reach the spec, as A5 to A7 (§ Amendments A5 to A7),
+and `6d42736d`'s first item closes on A7. One goes to 5.2's task: `TIMING_TIMEOUT_MS` in
+`store-ref-projection-timing.test.ts` sets the limit at two case calls and four hook calls, which register 19 cases and
+six hooks, so a raise written there would move the hooks too. Cut: examples in the spec that later moves made stale,
+which change no task, and a repeated name both listed and red, which the known-failures check already turns red and 4.6
+stops on. Context for the build:
+
+- **Platform names.** The reader names platforms `Windows`, `macOS` and `Linux`; `effectiveTimeLimit` in
+  `src/lib/test-cost/time-limit.ts` takes them as `process.platform` names them and falls back to Linux's factor for any
+  other name. Every effective limit the script compares goes through that function with `win32`, `darwin` or `linux` and
+  the values as stored, so the fit and the runtime agree to the millisecond.
+- **No zero timer.** A passing row can carry a duration of 0, and Vitest's `withTimeout` and the execution helpers treat
+  a limit of 0 as none. A factor that is not finite and above zero, or an effective limit that is not a whole
+  millisecond above zero, is listed, never written; a factor itself is a multiplier, stored to two decimals (A5).
+- **The fit's input.** 5.1 computes over a supplied set of declarations, each with its current class, its kind (case,
+  suite, project default, helper or hook), the cases mapped to it, its floors and its ordered pairs; its tests build
+  them as fixtures, and 5.2 fills them from the source. Ratios come per case, before cases group by declaration, and one
+  test runs from `readDerivation`'s output through the decisions in shuffled input order. 5.2's changed-source check
+  needs each run's head commit, which `apiRun` in `github.ts` does not read today.
+- **Which limit stopped.** A stop keeps only the first line of its first error (`firstLine` in `timeouts.ts`), so a
+  helper's stop inside a setup error loses the message that names its limit. 5.1.c keeps the time-limit error's own
+  message, and lists a suite's or file's stop as it lists a helper's whose record does not identify the declaration. A
+  time limit among the record's run errors (`runErrors` in `src/lib/portability-record.ts`) names no task, so it is
+  listed with its run, archive, source and message. Nothing picks a declaration by duration alone.
+- **An unmatched failure.** `setApart` in `timeouts.ts` sets aside a failed report row whose record lacks its name, but
+  a failed row whose record holds the name only on a passing test, or on a failed test with no error of its own, or on
+  fewer failed tests than there are failed rows, leaves both lists. A5 counts a failed row as explained only by a failed
+  test of its name in the same archive's record with an error of its own, one for each row, and 5.1.R builds it.
+
 ## Lifted-limit run
 
 **The plan** (4.4, planned again before the dispatch), at `51f9e5732f` with the lift on: every class-routed limit
@@ -1371,5 +1403,69 @@ Set aside: a third run at the same lift, which repeats the hook's stop; lifting 
 tenfold test both hang calls share; and timing setup's steps on Windows now, which is the hang fixer's diagnosis.
 Accepted risk: on Windows the 26 keep a limit derived from other platforms' samples until the hook's fix lands and the
 nightlies run them.
+
+## Amendments A5 to A7: the fit's arithmetic, the ceiling and ordered limits, 2026-12-24
+
+Found by 5.1's audit. Depth `medium`: a contained set of decisions the fit needs before it is built.
+
+- **A5, the fit's arithmetic and reading** (spec-depth; work in 5.1.R). § 1.1 named the percentile and the margin but
+  not how either applies, and the same samples gave different numbers under readings the text allowed: the 75th
+  percentile of the ratios 1 and 3 is 3 by nearest rank and 2.5 interpolated, and a 20% margin over a 1,000 ms sample
+  needs 1,200 ms if it multiplies the sample and 1,250 ms if it reserves a share of the limit. Nearest rank keeps each
+  factor a measured ratio; the margin multiplies the sample, equality counting; a factor is stored rounded up to two
+  decimals, so the reviewed diff reads plainly and rounding only raises. A class's value is the bottom class's times the
+  class ratio to its power, rounded up to a whole millisecond: a fractional value (100 × 3.83⁵ is 82,412.648 ms) would
+  let `effectiveTimeLimit`'s six-decimal normalization round a product down (208,504 ms at a factor of 2.53, where
+  208,505 is its ceiling), and rounding each class from the one below drifts (82,426 ms against 82,413 at the fifth
+  step, enough to move a case to another class). § 6 compared a case's stop with its class, which a raise within the
+  window can move above the limit the stop met, so an old stop at a since-raised limit would read as a hang; the stop is
+  now read against the limit its message names. In a report with a record, a failed row counts as explained only by a
+  failed test of its name in the same archive's record with an error of its own, one for each row; any other is read as
+  a failure no record classifies, which keeps it off the come-down list and holds it at today's limit in the first
+  derivation. Set aside: an interpolated percentile, a margin as a reserved share of the limit, and a ladder rounded
+  step by step.
+- **A6, a declaration too slow for the ceiling** (design; work in 5.1.R2). It supersedes, in § 8.2 ¶2, "one set of
+  factors under which every class it writes covers its samples with the margin and every floor, the ceiling and every
+  ordered helper pair hold, in whole milliseconds (1.1)", which § 1.7's "keeps the top class and is listed as too slow
+  to fit" contradicted for a declaration below the top. Such a declaration now takes the highest class the ceiling
+  allows and is listed as too slow, the one write that does not cover its samples, in a raise and in the first
+  derivation (§ 8.3) alike. Too slow counts from that class, so a case needing more than it but less than the ceiling,
+  where the next class would break the ceiling, is too slow as well. A time limit it still reaches has no evidenced move
+  or hang listing to meet it, since no higher class is legal and the case is not hung, so it goes on the known-failures
+  list under its too-slow capture, which also lets 5.6's dispatch run again. Set aside: leaving it unwritten, which
+  keeps a lower limit it would end at every night until a session acts.
+- **A7, limits in a set order** (spec-depth; work in 5.R2). § 1.6 kept only helper pairs in order. The readiness case in
+  `race-process-time-limits.test.ts` waits for `readOnlyGitEndpoint`'s 5 s readiness limit to reject; sized from passes
+  of about 5.1 s it could land in the helper's class and end before the rejection it checks. The 90 s `afterAll` in
+  `removal-sweep.ts` has to outlast the 60 s `SWEEP_BUDGET_MS`, so the sweep names each path still in use, and rounding
+  both up could give them one class. The other way round, the classed 8 s preparation poll in
+  `gate-qualification.test.ts` has to end before its unscaled 10 s controller deadline, which a class of 25.6 s would
+  pass. So a pair is any two limits a test needs in a set order, each side classed or a limit a test checks, compared on
+  every platform its test runs; a literal side is compared as it stands, since a case with no sample on a platform has
+  nothing there to keep it above a fixed wait. The pairs join the helper pair as reviewed inputs in the table, and 5.R2
+  finds the rest by a search of the source in both directions. The come-down list and a session's lowering check every
+  pair too. Set aside: listing every case whose class falls below any helper it calls, which needs a call graph the
+  script does not have. Accepted risk: a hang inside such a helper ends at the case's limit and is flagged as a
+  suspected hang, not listed as the helper's.
+- **Sweep.** 5.1.R builds A5; 5.1.R2 builds A6 in the fit, and 5.4's § 8.3 rules carry it into the first derivation, 5.6
+  into its remedies; 5.R2 builds A7, and 6.3's § 8.4 list carries the pair check into what could come down. 5.2 lists a
+  limit shared with a hook, suite or helper, gives a declaration with an unresolved use no lowering, and rereads the
+  source and table before writing; 5.3 stops when a file the script reads differs from the revision it records. Success
+  criteria 12 to 14, mirrored in the task list beside A4's criterion 11, check the amendments, and 5.6 revalidates all
+  three.
+- **Independent pass 1** (amendment rubric, a fresh headless Codex reviewer, against `50df43c7b0` with the records
+  copied in): nine major and five minor findings. Fixed: a guard that rejected fractional factors; fractional class
+  values; A6's exception missing from § 8.3 and criterion 12; A7's undefined result for a literal inner limit; a
+  lowering that could break a pair; an unmatched failure the spec did not protect; a shared declaration written while
+  one of its uses was unresolved, or after its source changed; time limits among a record's run errors; the corrective
+  work placed in ordinary tasks instead of corrective ones; § 14's stop wording; and a miscount of `TIMING_TIMEOUT_MS`'s
+  uses. Cut: three descriptions of today's code in older text that change no task.
+- **Independent pass 2** (the same rubric and reviewer, over the repairs): seven major and three minor findings. Three
+  causes had then drawn a finding in three looks running, across the audit and both passes: the ladder's rounding, what
+  explains a failed row, and which limits form a pair. Each was settled in one rule rather than patched again: the power
+  formula for class values, a failed test with an error of its own for each failed row, and a pair as any two limits in
+  a set order, classed or literal on either side. Also fixed: a capped case's remedy at the dispatch, a replay that
+  could read an uncommitted known-failures entry, the new criteria missing from the task list, and § 6's promise that
+  samples always raise. Cut again: the same three descriptions of today's code. Stop reason: `owner-accepted`.
 
 ---
