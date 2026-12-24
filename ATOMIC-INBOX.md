@@ -4122,3 +4122,27 @@
 
 - _Captured during:_ a read-through of how checkouts are removed. Read in the code on 2026-12-23, not reproduced:
   reproduce it before fixing.
+
+### `[ ]` **Keep another writer's change when a file that isn't Markdown is saved or emptied**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `8197a5c5`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+
+- _Observation:_ a stale save of a projected file that isn't Markdown can drop another writer's change without a word
+  (`stampless.ts`) when this worktree has recorded no earlier take-in of it. Emptying such a file empties the stored
+  record everywhere, while emptying a Markdown one is ignored. It covers files in a person's scratch folder and extra
+  files in a unit's folder.
+
+- _Read beside_ the entry on a save from an editor that didn't reload (`b96cb483`). This repository's editor tests
+  found that Zed never reloads a file changed on disk, so a stale save is ordinary use there, and advice to reload
+  doesn't help.
+
+- _Approach:_ decide it with that entry: the same notice or conflict should cover both kinds of file, and an emptied
+  file should need confirming whatever its type. An archived spec accepted the first case; say in a current document
+  which losses are accepted.
+
+- _Captured during:_ a read-through of how edits are saved. Read in the code on 2026-12-23, not reproduced: reproduce
+  it before fixing.
