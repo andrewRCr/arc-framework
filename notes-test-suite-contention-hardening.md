@@ -424,6 +424,26 @@ commit on `51f9e5732f` that carries the lift, the plan above, the planner and th
 `full-portability-report-Windows-<job>-1`. Its check job does not know the planned jobs' shard names, so the run
 concludes failure whatever its cases do; 4.5.b reads the jobs' reports and records, not the conclusion.
 
+**What it showed, and why it does not stand** (4.5.b): the 13 jobs ended within about 20 minutes, and every planned
+case appears once in its job's report, with no unplanned case run: 69 passed, 6 failed an assertion, and 26 were
+skipped behind `markdown-file-lint.test.ts`'s file-level `beforeAll`, which ended at its capped lifted limit of 100 s in
+both its jobs, its teardown then failing on `EBUSY` removing the fixture. The launcher started the tier script without
+the `node_modules/.bin` directories `npm run` puts ahead of PATH, so `arc` was missing wherever a case or a fixture's
+hook looks for it there. Four of the six failures are that alone: `verify-integrity.test.ts`'s clean-install cases end
+on `exec: arc: not found`. A fixture's installed pre-commit hook that finds no `arc` skips `arc check pre-commit`, so a
+pass whose fixture commits through those hooks may have run short or passed only for that. The run is kept as raw
+evidence; the measurement is the second dispatch, the whole plan again with the launcher giving its child the PATH
+`npm run` gives `test:full`. Read from the first run, for the second to confirm or correct:
+
+- `session-envelope-compat.e2e.test.ts`'s added case ran 42 s, past its 30 s, and failed its golden on three paths
+  written with backslashes (the compaction seed's and `WORKING-MEMORY.md`'s), so on Windows it fails, not hangs.
+- `store-ref-processes.test.ts`'s four-writer case ran 70 s and failed on a write refused as `lock-held` after the
+  store's own 10 s lock wait, which the lift does not reach.
+- `markdown-file-lint.test.ts`'s setup copies part of the tree into a temporary root with `node_modules` linked as a
+  junction and runs `git add .` there with no ignore file; Git walking the junction on Windows would explain a setup past
+  100 s and a teardown that finds the fixture still held. Suspected, not shown.
+- All 13 `local-vitest-related.test.ts` cases passed, at 147 to 287 s against their 90 s.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
