@@ -3765,3 +3765,21 @@
   stay the same as unrelated finished items are added. The store's rules on concurrent writes don't change.
 - _Related:_ `autonomy-levels` part 1 would archive two more records for each finished work item, so it relies on this.
 - _Captured during:_ `autonomy-levels` draft-readiness review.
+
+### `[ ]` **Read only folder metadata when a diverged archive quarter is merged**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `14bc02d5`
+
+- _Kind:_ Improve
+- _Area:_ Storage and sync
+
+- _Observation:_ the same repair as `baaa3168`, in a second reader. When an archive quarter's ref has diverged,
+  `mergeArchiveTree` (`lib/store/ref/sync-archive.ts`) loads every blob of up to three quarter trees (base, local and
+  incoming) before it selects folders. The cost is bounded by the quarter and grows with each item finished in it. The
+  current quarter held 1,814 blobs and 46.7 MB on 2026-12-23.
+- _Approach:_ build it with `baaa3168`, as one Errand. `readEndSnapshots` (`lib/store/ref/changes-ends.ts`) already
+  reads only metadata files, and says folders decode from those alone. Check what the merge needs of the folders it
+  keeps, and keep today's refusals. Test that the blobs read stay the same as unrelated finished items are added.
+- _Related:_ `autonomy-levels` part 1 relies on both.
+- _Captured during:_ `autonomy-levels` draft-readiness review.
