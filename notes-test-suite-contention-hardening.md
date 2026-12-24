@@ -443,7 +443,8 @@ or correct:
   store's own 10 s lock wait, which the lift does not reach.
 - `markdown-file-lint.test.ts`'s setup copies part of the tree into a temporary root with `node_modules` linked as a
   junction and runs `git add .` there with no ignore file; Git walking the junction on Windows would explain a setup
-  past 100 s and a teardown that finds the fixture still held. Suspected, not shown.
+  past 100 s and a teardown that finds the fixture still held; the per-file queue's `a105b969` found the same in
+  `markdown-fix.e2e.test.ts`'s copy of this setup.
 - All 13 `local-vitest-related.test.ts` cases passed, at 147 to 287 s against their 90 s.
 
 **The second run** (4.5.b), `51613506052`: every job's report and record came back, the records naming shard 1 of 1
@@ -507,8 +508,12 @@ Each file's sized cases in the second run, with the original limits its planned 
 **Routing** (4.6): the known-failures change has landed and its verification Errand is open, so a suspected hang goes
 to its per-file queue. `markdown-file-lint.test.ts`'s file-level hook enters `portability-known-failures.json` as a
 Windows `file` entry with `cause` `per-file` and `text` `Hook timed out in`, the part of its message that stays the same
-from run to run; the queue receives it with both lifted runs, `main`'s runs where it stops at 10 s (`51431944110`,
-`51553991889`), its 26 hidden cases and the suspected cause above. Neither assertion failure needs routing: the
+from run to run. The queue already holds it as the project inbox's `a105b969`, next for the Codex runner, with the
+cause above confirmed in `markdown-fix.e2e.test.ts`'s same setup, held 130 s in `git add` alone until `node_modules`
+went into the fixture's `.git/info/exclude`; the fix changes only that setup. Once it lands, the base merge that brings
+it drops this file's entry, and the 26 cases take their Windows samples from the runs after it; until then the hook
+stays unresolved. The queue also has both lifted runs, `main`'s runs where it stops at 10 s (`51431944110`,
+`51553991889`) and its 26 hidden cases. Neither assertion failure needs routing: the
 four-writer case fails on the text of its listed `per-file` entry, and the backslashed envelope paths are the
 redacted-separator mismatch `main` fixed in `c2e2290887`, which also took that file's Windows entries off the list.
 
