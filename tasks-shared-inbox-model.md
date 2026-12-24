@@ -201,8 +201,6 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
 - _Goal:_ Every removal by command, from any of the three kinds of list, has a reason that the entry's ID finds later.
 
-- _Note:_ `removal.test.ts` expects a changed entry to be reported without a refusal. That changes with the design.
-
     - `[x]` **2.5.a Remove with a kind and a reason**
         - `remove.ts` removes entries from one list on the runner. A request whose kind, reason or `--kept` is malformed
           refuses whole. An entry already gone is `entry-gone`, with exit code 1.
@@ -219,12 +217,10 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           planted 4,921 commits a search takes about 37 ms.
 
     - `[ ]` **2.5.c Retire `arc user inbox-remove`**
-        - Remove the command, its handler, its input schema, its help and the messages that print it
-          (`inboxRemoveByIdStep`), and move its tests to `arc entry remove`. Where state is kept in checkout files it
-          only refuses today, so nothing is lost there.
-        - Name `arc entry remove` in its place, at the steps that name the old command in `create-spec.md`,
-          `activate-design-unit.md`, `verify-design-unit.md` and `route-discovered-work.md`. Change only the command
-          here; Phase 5 rewrites the steps.
+        - The command, its handler, schema and help are gone, with `inboxRemoveByIdStep` and the ID form of
+          `removeInboxEntry`. The removal by title, for state kept in checkout files, stays.
+        - Two texts beyond the list named it: `drain-inbox.md`, which now also takes a queued capture off the queue first,
+          and the 0.1.0 notes in `changelog/versions.json`. `draft-design.md` names no removal command.
 
 ## **Phase 3:** The queue and Errand starts
 
