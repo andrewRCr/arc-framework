@@ -158,11 +158,31 @@ For a determinacy confirmation without a stored draft, settle and return the fin
 pass. For other planning passes, record each pass with `arc review adversarial record` following
 [Pass record][pass-record], including for a stub groomed before its start.
 
-Keep each pass's number, approved dispositions and their accounts, fix-check findings and decisions, stop reason,
-and scratch report paths in the unit's notes. Persist the notes and reports with `arc save` at the caller's save
-point. To resume, read the unit's notes with `arc view notes --for <slug>` and consult the scratch reports when available.
-
 An accepted return to shaping ends the loop as `re-entered`; the caller owns authoring, readiness, and the fresh loop.
+
+### The design unit's notes
+
+`notes-{name}.md` is for someone who wants to understand the work, during it or years later: what was decided and why,
+what was tried and didn't work, what was measured, and the known limits. How the work was run doesn't belong in it: who
+approved what and when, review rounds, session events, scratch paths, or file hashes. An approval still in force, such
+as a deferred review or an [execution relaxation][sub-agent-scope], stays until it ends.
+
+**While a review runs, its history is the exception.** Keep each pass's number, approved dispositions and their
+accounts, fix-check findings and decisions, stop reason, and scratch report paths under one heading in the notes.
+Persist the notes and reports with `arc save` at the caller's save point. To resume, read the unit's notes with
+`arc view notes --for <slug>` and consult the scratch reports when available.
+
+**When the review ends, cut that history.** Once each pass that takes a record has one and no pass or round is offered
+or running, leave only the decisions it settled, each with its reason, the options it rejected, and any risk accepted
+when it stopped. Drop what the artifact itself now says. Two things wait:
+
+- a loop that ended as `re-entered` keeps its findings until the fresh loop's first pass has taken them as
+  `prior-findings`, or until that loop is declined;
+- a fix-check round that no pass record holds keeps its findings and answers until the [notes cleanup][notes-cleanup],
+  since a written record takes no additions.
+
+A later review that needs earlier findings, such as an amendment's, takes them from the [kept reports][pass-record].
+Where those are out of reach, as after a handoff to someone else, it runs without them and says so.
 
 ### Post-settle reread
 
@@ -196,5 +216,7 @@ Return corrections and unresolved decisions to the caller's existing iteration a
 [exit-gate]: adversarial-review.md#exit-gate
 [fold-verification]: adversarial-review.md#fold-verification
 [pass-record]: adversarial-review.md#pass-record
+[sub-agent-scope]: ../rules/DEV-RULES.ARC.md#sub-agent-scope
+[notes-cleanup]: ../workflows/arc/supplemental/clean-design-unit.md#notes-file-consolidation
 
 [suite-coherence]: ../workflows/arc/generate-tasks.md#final-suite-coherence-pass-once-after-all-phases

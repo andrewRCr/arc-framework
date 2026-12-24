@@ -138,9 +138,10 @@ the command existed.
 follows the meta's `Design` list: the first entry with a Purpose field, or the first readable entry when none has one.
 `--path` prints the selected file's absolute path; `--editor` or `-e` opens that same real file in the configured editor.
 
-`--for <slug>` resolves the design unit by its current or a former slug in the store. The command renders the
-projected file in this checkout when present, including local edits. `--path` and `--editor` require that file. If the
-projection is absent, omit `--path` and `--editor` to render the stored content. `session-notes` reads the design unit's
+`--for <slug|uid>` resolves the design unit by its current or a former slug, or by its UID, in the store. With a slug,
+the command renders the projected file in this checkout when present, including local edits. `--path` and `--editor`
+require that file. If the projection is absent, omit `--path` and `--editor` to render the stored content. With a UID,
+it always renders the stored content, and `--path` and `--editor` refuse. `session-notes` reads the design unit's
 session context from its meta. `inbox --project` selects the shared project inbox.
 
 Use a non-empty `ARC_EDITOR` to supply an editor command, including arguments and shell expansion. Otherwise ARC
@@ -189,7 +190,7 @@ by design, not a missing ceremony.
 
 ```bash
 # Resolve one design unit's lifecycle state — (phase, location), derived enum, predicates, dep-edges
-arc status <slug> [--json]
+arc status <slug|uid> [--json]
 
 # Create a backlog stub at a committed tier — no ceremony (judgment-light; required fields per strategy-work-organization.md § Stub required fields)
 # Planned requires --class <Light|Heavy|Novel>. Use provisional when Class is unresolved.

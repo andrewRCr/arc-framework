@@ -589,11 +589,11 @@ If the task or design inventory drifted, run `arc delivery plan abandon --json` 
 Never patch the machine-owned snapshot or publish stale authoring state.
 
 Run [planning-review's post-settle reread][planning-reread] over the settled task list, then run `arc check increment`
-and report its result at the pre-save approval.
+and report its result at the approval below.
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop after the pre-save checklist passes. Surface the task list location for review;
-> await direction before the save and the meta update.
+> await approval before the meta update.
 
 After approval, run [planning-review's post-settle reread][planning-reread] as the final review before the save. If
 authored text changed after the first request, including this reread, run `arc check increment` again. Then save the
