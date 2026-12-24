@@ -590,9 +590,10 @@ Anything else the first trials' scripts do is held to the same test before it mo
 runner ships it, the runner's is used, and a script that stays says what the runner lacks. Read against the runner at
 0.12.20, three things those scripts did are the runner's own: versions that differ in the prompt or the settings, which
 are its experiment variants, with a version that has its own starting repository as a task of its own; repeats; and
-grading a finished run again. The runner also ships a judge with no tools, so the judge above keeps only what that one
-lacks, the check of its quotes. The runner has no stop or budget that spans a batch, no check of what its simulated
-person said, and no comparison of a finished run with an earlier one, so those stay ours.
+grading a finished run again. The runner's own judge with no tools calls the API with a key
+(`_resolve_direct_judge_transport`), which a run on the normal sign-in does not have, so the judge above stays ours. The
+runner has no stop or budget that spans a batch, no check of what its simulated person said, and no comparison of a
+finished run with an earlier one, so those stay ours.
 
 If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
