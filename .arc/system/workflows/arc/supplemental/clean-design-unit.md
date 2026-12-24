@@ -28,8 +28,8 @@ contents over a session log is not reference-ready.
 
 **Step 1: Cut to what that reader needs.**
 
-1. Read the whole file first. Leave the history of a planning review that is still running. An ended one, whatever its
-   stop reason, goes by the next two steps.
+1. Read the whole file first. Leave the history of a planning review that is still running, and any approval still in
+   force. An ended review, whatever its stop reason, goes by the next two steps.
 2. Keep each decision with its reason, rejected option, failed attempt, finding, measurement, and limit. State it once,
    in its most complete version, at its final outcome.
 3. Remove who approved what and when, review rounds and their finding tables, session events, scratch paths, file

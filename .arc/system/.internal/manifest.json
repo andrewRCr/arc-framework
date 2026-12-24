@@ -106,7 +106,7 @@
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
-      "pristine_hash": "46e502e4d4ce41cf285ffb1416ae4309c1fba056886ba1b67f5dc4888844e3de"
+      "pristine_hash": "1e8f437a9112f1ca3bd7cb6981e393095e2502e327499ab28ef95212a64a2e64"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -410,7 +410,7 @@
     },
     "system/methods/planning-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "edbd63f13d55632119b128ec55fc51713ea55e7bdedd9c005272cad64b381b0a"
+      "pristine_hash": "e80b6ef4b53639871414c48b31075d7b26b71daa0816794957b0f598aa6d811e"
     },
     "system/methods/pull-request-format.md": {
       "classification": "Configurable",
@@ -566,7 +566,7 @@
     },
     "system/workflows/arc/process-task-loop.md": {
       "classification": "Framework",
-      "pristine_hash": "0483b9e3f07987d59bf43977fb942ea20468295a924158b83e99656f145b8a70"
+      "pristine_hash": "e87418cf6f2a2e3b3339124fb1904b1eea224a6378b235d66deb189e9ba9de55"
     },
     "system/workflows/arc/session-lifecycle/session-handoff.md": {
       "classification": "Framework",
@@ -594,7 +594,7 @@
     },
     "system/workflows/arc/supplemental/clean-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "3bacbc2417f87fdb35b34ef8ff54d396e726fffb8ae65673d2991cd9de391394"
+      "pristine_hash": "404ac226ac96a2391c2ad8643447d440d1a1f222d54a169eb4f00bf9bd52f1de"
     },
     "system/workflows/arc/supplemental/deliver-stack.md": {
       "classification": "Framework",
