@@ -30,7 +30,9 @@ const apiNightly = apiRun.pick({ head_sha: true }).extend({
   conclusion: z.string(),
 });
 const apiArtifact = z.object({ name: z.string(), expired: z.boolean() });
-const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable() });
+const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable(), id: z.number().int().positive().optional() });
+const apiAnnotation = z.object({ message: z.string().nullable() });
+const partialReport = z.object({ unfinishedFiles: z.array(z.string()).optional() });
 
 const wholeSuiteJob = apiJob.extend({ started_at: z.string().nullable(), status: z.string() });
 const earlierNightly = apiRun.pick({ status: true, conclusion: true, run_attempt: true }).extend({
@@ -58,6 +60,7 @@ export interface PortabilityPort {
   isAncestor(ancestor: string, head: string): boolean;
   changedFiles(from: string, to: string): readonly string[];
   addedFiles(from: string, to: string): readonly string[];
+  annotations(jobId: number): readonly string[];
 }
 
 /** read whole-suite evidence with the job state and list needed to check a run */
@@ -77,31 +80,85 @@ type CommandResult = { exitCode: 0; output: string } | { exitCode: 1; error: str
 
 class DispatchRefusal extends Error {}
 
-function dispatchArtifacts(port: PortabilityPort, id: string, run: Run): { artifacts: ReportArtifact[]; failedJobs: ReportArtifact[] } {
+/** a named-files job with the report it uploaded, if any */
+interface TargetedJob extends Pick<ReportArtifact, "os" | "shard" | "attempt"> {
+  readonly job: Job;
+  readonly report: ReportArtifact | undefined;
+}
+
+type DispatchEvidence = Pick<Comparison, "branch" | "branchArtifacts" | "failedJobs" | "stoppedJobs">;
+
+function targetedJobs(jobs: readonly Job[], artifacts: readonly ReportArtifact[]): TargetedJob[] {
+  return jobs.flatMap(job => {
+    const [, runner, shard] = /^Portability targeted \((windows-latest|macos-latest), (\d+)\)$/u.exec(job.name) ?? [];
+    if (shard === undefined) return [];
+    const os = runner === "windows-latest" ? "Windows" : "macOS";
+    const report = artifacts.find(item => item.os === os && item.shard === shard && item.attempt === job.attempt);
+    return [{ os, shard, attempt: job.attempt, job, report }];
+  });
+}
+
+function refuseMissingReports(id: string, artifacts: readonly ReportArtifact[], jobs: readonly Job[], targeted: readonly TargetedJob[]): void {
+  const lost = targeted.find(({ job, report }) => failed(job) && report === undefined);
+  if (lost !== undefined) {
+    throw new DispatchRefusal(`Dispatch ${id} has no report for ${lost.job.name}, attempt ${lost.attempt}. ${dispatchRemedy}`);
+  }
+  if (artifacts.length > 0) return;
+  // GitHub lists a job the run skipped too
+  if (jobs.some(job => job.name.startsWith("Measure full portability") && job.conclusion !== "skipped")) {
+    throw new DispatchRefusal(`Dispatch ${id} ran the whole suite, not named files. Read the summary of its Check full portability job, `
+      + `or run npm run -s portability:check -- ${id}.`);
+  }
+  if (!targeted.some(({ job }) => job.conclusion === "cancelled")) {
+    throw new DispatchRefusal(`Dispatch ${id} has no named-files reports. ${dispatchRemedy}`);
+  }
+}
+
+function failed(job: Job): boolean { return job.conclusion === "failure" || job.conclusion === "timed_out"; }
+
+/** GitHub concludes a job at its time limit as cancelled, like one a person or a newer run stopped, and annotates why */
+function stopCause(port: PortabilityPort, { id, conclusion }: Job): string {
+  if (conclusion !== "cancelled") return "The job failed before all its files ran.";
+  const cause = id === undefined ? undefined : port.annotations(id).find(message => /maximum execution time|cancel/iu.test(message));
+  return cause === undefined ? "The job was cancelled." : `The job was stopped. GitHub says: ${cause.trim().replace(/\.?$/u, ".")}`;
+}
+
+function unfinishedFiles(report: ReportArtifact, reports: ReadonlyMap<string, string>): string[] {
+  const { unfinishedFiles: names = [] } = partialReport.parse(JSON.parse(reports.get(report.name) ?? "{}"));
+  return names.map(name => name.replaceAll("\\", "/").replace(/^.*(?=packages\/arc-framework\/)/u, ""));
+}
+
+function dispatchEvidence(port: PortabilityPort, id: string, run: Run): DispatchEvidence {
   const artifacts = port.artifacts(id).flatMap(({ name, expired }) => {
     const report = reportArtifact(name, "dispatch");
     if (report === undefined) return [];
     if (expired) throw new DispatchRefusal(`Dispatch ${id} has an expired report (${name}). ${dispatchRemedy}`);
     return [report];
   });
-  const failedJobs: ReportArtifact[] = [];
-  for (const job of port.jobs(id, run.run_attempt)) {
-    const match = /^Portability targeted \((windows-latest|macos-latest), (\d+)\)$/u.exec(job.name);
-    if (!match || (job.conclusion !== "failure" && job.conclusion !== "timed_out")) continue;
-    const platform = match[1] === "windows-latest" ? "Windows" : "macOS";
-    const report = artifacts.find(item => item.os === platform && item.shard === match[2] && item.attempt === job.attempt);
-    if (report === undefined) {
-      throw new DispatchRefusal(`Dispatch ${id} has no report for ${job.name}, attempt ${job.attempt}. ${dispatchRemedy}`);
-    }
-    failedJobs.push(report);
-  }
-  if (artifacts.length === 0) throw new DispatchRefusal(`Dispatch ${id} has no named-files reports. ${dispatchRemedy}`);
-  return { artifacts, failedJobs };
+  const jobs = port.jobs(id, run.run_attempt);
+  const targeted = targetedJobs(jobs, artifacts);
+  refuseMissingReports(id, artifacts, jobs, targeted);
+  const { reports, branch } = readDispatch(port, id, artifacts);
+  // a later attempt of a job runs all its files again, so only its last attempt can leave files without a result
+  const last = targeted.filter(item => !targeted.some(other => other.os === item.os && other.shard === item.shard && other.attempt > item.attempt));
+  const stopped = last.flatMap(item => {
+    const files = item.report === undefined ? undefined : unfinishedFiles(item.report, reports);
+    return item.job.conclusion === "cancelled" || (failed(item.job) && files !== undefined && files.length > 0) ? [{ ...item, files }] : [];
+  });
+  return {
+    branch,
+    branchArtifacts: artifacts,
+    failedJobs: targeted.flatMap(({ job, report }) => failed(job) && report !== undefined && !stopped.some(item => item.report === report) ? [report] : []),
+    stoppedJobs: stopped.map(({ os, shard, attempt, job, files }) => ({ os, shard, attempt, cause: stopCause(port, job),
+      ...(files === undefined ? {} : { unfinishedFiles: files }) })),
+  };
 }
 
-function readDispatch(port: PortabilityPort, id: string, artifacts: readonly ReportArtifact[]): ReportIndex {
+function readDispatch(port: PortabilityPort, id: string, artifacts: readonly ReportArtifact[]): { reports: ReadonlyMap<string, string>; branch: ReportIndex } {
   try {
-    return indexReports(artifacts, port.download(id, artifacts));
+    // asked for no artifact by name, the download would fetch them all
+    const reports = artifacts.length === 0 ? new Map<string, string>() : port.download(id, artifacts);
+    return { reports, branch: indexReports(artifacts, reports) };
   } catch (error) {
     throw new Error(`Cannot read dispatch ${id} reports. ${errorMessage(error)} ${dispatchRemedy}`, { cause: error });
   }
@@ -154,18 +211,15 @@ export function portabilityVerdict(id: string, port: PortabilityPort): Portabili
     throw new DispatchRefusal(`Run ${id} is not a dispatch of ci.yml. Pass the run ID of a ci.yml dispatch made with portability_files.`);
   }
   if (run.status !== "completed") throw new DispatchRefusal(`Dispatch ${id} is ${run.status}. Wait for it to complete and retry.`);
-  const { artifacts: branchArtifacts, failedJobs } = dispatchArtifacts(port, id, run);
-  const branch = readDispatch(port, id, branchArtifacts);
+  const evidence = dispatchEvidence(port, id, run);
   port.fetchMain();
   const mergeBase = port.mergeBase(run.head_sha);
   const selected = port.nightlies().find(nightly => port.isAncestor(nightly.head, run.head_sha));
   const rows = compareReports({
     branchRunId: id,
-    branch,
-    branchArtifacts,
-    failedJobs,
+    ...evidence,
     addedFiles: new Set(port.addedFiles(mergeBase, run.head_sha)),
-    ...(selected === undefined ? {} : { nightly: readNightly(port, selected, mergeBase, branch) }),
+    ...(selected === undefined ? {} : { nightly: readNightly(port, selected, mergeBase, evidence.branch) }),
   });
   const counts = { "branch's": 0, "pre-existing": 0, unattributed: 0 };
   for (const row of rows) counts[row.verdict]++;
@@ -216,8 +270,8 @@ function command(program: "gh" | "git", args: readonly string[], timeout?: numbe
     ...(timeout === undefined ? {} : { timeout }) });
 }
 
-function ghApi(endpoint: string, flags: readonly string[] = [], timeout?: number): unknown {
-  return JSON.parse(command("gh", ["api", `${actions}/${endpoint}`, ...flags], timeout)) as unknown;
+function ghApi(endpoint: string, flags: readonly string[] = [], timeout?: number, base = actions): unknown {
+  return JSON.parse(command("gh", ["api", `${base}/${endpoint}`, ...flags], timeout)) as unknown;
 }
 
 function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>, timeout?: number): T[] {
@@ -302,6 +356,8 @@ export const checkout: WholeSuitePort = {
   isAncestor,
   changedFiles: (from, to) => diffNames(from, to, ["--no-renames"]),
   addedFiles: (from, to) => diffNames(from, to, ["--diff-filter=A", "--find-renames"]),
+  annotations: jobId => z.array(apiAnnotation).parse(ghApi(`${jobId}/annotations`, [], undefined, "repos/{owner}/{repo}/check-runs"))
+    .flatMap(({ message }) => message === null ? [] : [message]),
 };
 
 if (await isMainModule(import.meta, process.argv[1])) {

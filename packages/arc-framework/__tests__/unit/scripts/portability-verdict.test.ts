@@ -38,8 +38,9 @@ function testCase(status: Assertion["status"] = "failed", failure = "Error: expe
   };
 }
 
-function report(cases: readonly Assertion[] = [testCase()], file = sample): string {
+function report(cases: readonly Assertion[] = [testCase()], file = sample, unfinishedFiles?: readonly string[]): string {
   return JSON.stringify({
+    unfinishedFiles,
     testResults: [{ name: file, status: cases.some(test => test.status === "failed") ? "failed" : "passed", message: "", assertionResults: cases }],
   });
 }
@@ -73,6 +74,7 @@ function fakePort(options: {
     isAncestor: vi.fn<PortabilityPort["isAncestor"]>(() => true),
     changedFiles: vi.fn<PortabilityPort["changedFiles"]>(() => []),
     addedFiles: vi.fn<PortabilityPort["addedFiles"]>(() => []),
+    annotations: vi.fn<PortabilityPort["annotations"]>(() => []),
     ...overrides,
   } satisfies PortabilityPort;
 }
@@ -318,6 +320,57 @@ describe("portability case attribution", () => {
       }],
       counts: { "branch's": 0, "pre-existing": 0, unattributed: 1 },
     });
+  });
+});
+
+describe("jobs that stopped early", () => {
+  const winJob = (attempt = 1, conclusion = "cancelled") =>
+    ({ name: "Portability targeted (windows-latest, 1)", conclusion, attempt, id: 40 + attempt });
+  const limit = "The job has exceeded the maximum execution time of 1h0m0s";
+  const left = "packages/arc-framework/__tests__/integration/slow.test.ts";
+  const row = { verdict: "unattributed", os: "Windows", file: "(job)", fullName: "Portability targeted, shard 1, attempt 1" };
+
+  it("names the time limit and the files left, beside the failures the partial report holds", () => {
+    const partial = report([testCase()], sample, [`D:\\a\\arc-framework\\arc-framework\\${left.replaceAll("/", "\\")}`]);
+    const port = fakePort({ branch: { [win]: partial, [mac]: report([testCase("passed")]) },
+      overrides: { jobs: () => [winJob()], annotations: vi.fn(() => ["Node.js 20 is deprecated", limit]) } });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { os: "Windows", file: sample, fullName: testCase().fullName },
+      { ...row, reason: `The job was stopped. GitHub says: ${limit}. Files without a result (1): ${left}. Dispatch those again, in a smaller run.` },
+    ]);
+    expect(port.annotations).toHaveBeenCalledExactlyOnceWith(41);
+  });
+
+  it("reports a stopped job that left no report, even when no job left one", () => {
+    const port = fakePort({ branch: {}, overrides: { jobs: () => [winJob()] } });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { ...row, reason: "The job was cancelled. It left no report, so none of its files has a result. Dispatch them again." },
+    ]);
+    expect(port.download).not.toHaveBeenCalled();
+  });
+
+  it("names the files a crashed job left instead of saying its report is empty", () => {
+    const port = fakePort({ branch: { [win]: report([testCase("passed")], sample, [left]) }, overrides: { jobs: () => [winJob(1, "failure")] } });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { ...row, reason: expect.stringMatching(/^The job failed before all its files ran\. Files without a result \(1\)/u) },
+    ]);
+    expect(port.annotations).not.toHaveBeenCalled();
+  });
+
+  it("drops a stopped attempt once a later one ran every file, but keeps an earlier crash in view", () => {
+    const branch = { [win]: report([testCase("passed")], sample, [left]), "portability-files-report-Windows-1-2": report([testCase("passed")], sample, []) };
+    const rows = (conclusion: string) => portabilityVerdict(branchId, fakePort({ branch,
+      overrides: { jobs: () => [winJob(1, conclusion), winJob(2, "success")] } })).rows;
+    expect(rows("cancelled")).toEqual([]);
+    expect(rows("failure")).toMatchObject([{ ...row, reason: expect.stringContaining("records no failing case or file") }]);
+  });
+
+  it("sends a whole-suite run to its own summary, and is not misled by a skipped whole-suite job", () => {
+    const measured = (conclusion: string) => ({ name: "Measure full portability (windows-latest, 1/14)", conclusion, attempt: 1 });
+    expect(runPortabilityVerdict([branchId], fakePort({ branch: {}, overrides: { jobs: () => [measured("failure")] } }))).toMatchObject({
+      exitCode: 1, error: expect.stringMatching(/ran the whole suite.*Check full portability.*portability:check -- 101/u),
+    });
+    expect(runPortabilityVerdict([branchId], fakePort({ branch: {}, overrides: { jobs: () => [measured("skipped"), winJob()] } })).exitCode).toBe(0);
   });
 });
 

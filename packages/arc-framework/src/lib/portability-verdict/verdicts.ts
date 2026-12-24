@@ -19,12 +19,20 @@ export interface VerdictRow {
   changedFiles?: readonly string[];
 }
 
+/** a job that stopped before all its files ran, with GitHub's reason and the files left, when they are known */
+export interface StoppedJob extends Pick<ReportArtifact, "os" | "shard" | "attempt"> {
+  readonly cause: string;
+  readonly unfinishedFiles?: readonly string[];
+}
+
 export interface Comparison {
   branchRunId: string;
   branch: ReportIndex;
   branchArtifacts: readonly ReportArtifact[];
   /** The report artifacts of the branch run's failed jobs. */
   failedJobs: readonly ReportArtifact[];
+  /** the branch run's jobs that stopped before all their files ran */
+  stoppedJobs: readonly StoppedJob[];
   addedFiles: ReadonlySet<string>;
   nightly?: {
     id: string;
@@ -35,7 +43,8 @@ export interface Comparison {
   };
 }
 
-const timingFiles = new Set([
+/** the timing suites, whose files run one at a time after a run's other files */
+export const timingFiles: ReadonlySet<string> = new Set([
   "packages/arc-framework/__tests__/integration/store-ref-timing.test.ts",
   "packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts",
 ]);
@@ -109,7 +118,17 @@ function compareCase(test: ReportCase, comparison: Comparison): Finding {
   return compareWithNightly(test, comparison.nightly);
 }
 
-/** Return a row per failing case or file, with the run IDs used for comparison. */
+function stoppedReason({ cause, unfinishedFiles }: StoppedJob): string {
+  if (unfinishedFiles === undefined) return `${cause} It left no report, so none of its files has a result. Dispatch them again.`;
+  if (unfinishedFiles.length === 0) return `${cause} Every file it was given has a result.`;
+  return `${cause} Files without a result (${unfinishedFiles.length}): ${unfinishedFiles.join(", ")}. Dispatch those again, in a smaller run.`;
+}
+
+function jobRow({ os, shard, attempt }: Pick<ReportArtifact, "os" | "shard" | "attempt">): Pick<VerdictRow, "os" | "file" | "fullName"> {
+  return { os, file: "(job)", fullName: `Portability targeted, shard ${shard}, attempt ${attempt}` };
+}
+
+/** return a row per failing case or file and per job without full results, with the run IDs used for comparison */
 export function compareReports(comparison: Comparison): VerdictRow[] {
   const runIds = {
     branchRunId: comparison.branchRunId,
@@ -124,7 +143,8 @@ export function compareReports(comparison: Comparison): VerdictRow[] {
   }));
   const jobs = comparison.failedJobs.filter(job => !comparison.branch.failedReports.has(job.name)).map(job => ({
     ...unattributed("The job failed, but its report records no failing case or file. Read the job's log for the run-level error."),
-    os: job.os, file: "(job)", fullName: `Portability targeted, shard ${job.shard}, attempt ${job.attempt}`, ...runIds,
+    ...jobRow(job), ...runIds,
   }));
-  return [...cases, ...files, ...jobs];
+  const stopped = comparison.stoppedJobs.map(job => ({ ...unattributed(stoppedReason(job)), ...jobRow(job), ...runIds }));
+  return [...cases, ...files, ...jobs, ...stopped];
 }

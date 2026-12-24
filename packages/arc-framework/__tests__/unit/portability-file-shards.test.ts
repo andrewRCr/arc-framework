@@ -1,21 +1,74 @@
-import { describe, expect, it } from "vitest";
-import { excludedShards, fileWeight, planPlatformShards, PORTABILITY_SHARDS, SHARD_BUDGET_MS } from "../helpers/portability-file-shards.js";
+/** shard plans for a named-file portability run, from nightly times and recorded durations */
+import { describe, expect, it, vi } from "vitest";
+import { describePlan, excludedShards, namedDurations, namedFiles, planPlatformShards, PORTABILITY_SHARDS, readNightlyTimes,
+  SHARD_BUDGET_MS } from "../helpers/portability-file-shards.js";
+import { readResultsDurations } from "../helpers/heavy-first-sequencer.js";
 
-const store = "packages/arc-framework/__tests__/integration/store-ref-a.test.ts";
-const unit = "packages/arc-framework/__tests__/unit/a.test.ts";
+const root = "packages/arc-framework/";
+const store = "__tests__/integration/store-ref-a.test.ts";
+const timing = "__tests__/integration/store-ref-timing.test.ts";
+const burst = "__tests__/integration/store-ref-bursts.test.ts";
+const minute = 60_000;
+const none = new Map<string, number>();
 
-describe("named-file portability shards", () => {
-  it("weighs a file by its recording under any project, scaling a serial project, and by its tier's estimate otherwise", () => {
-    const recorded = new Map<string, unknown>([["integration:__tests__/integration/store-ref-a.test.ts", 60_000],
-      ["integration-timing:__tests__/integration/store-ref-timing.test.ts", 10_000], ["unit:__tests__/unit/b.test.ts", "x"]]);
-    expect(fileWeight("__tests__/integration/store-ref-a.test.ts", recorded)).toBe(60_000);
-    expect(fileWeight("__tests__/integration/store-ref-timing.test.ts", recorded)).toBe(30_000);
-    expect(fileWeight("__tests__/unit/b.test.ts", recorded)).toBe(7);
-    expect(fileWeight("__tests__/e2e/c.test.ts", recorded)).toBe(12_739);
+/** files with one nightly time each, as dispatched and planned */
+function timed(times: Readonly<Record<string, number>>, recorded = new Map<string, unknown>()) {
+  return namedFiles(Object.keys(times).map((file) => root + file), recorded, new Map(Object.entries(times)));
+}
+
+function heavy(count: number, each: number) {
+  return timed(Object.fromEntries(Array.from({ length: count }, (_, index) => [`__tests__/integration/h${String(index)}.test.ts`, each])));
+}
+
+describe("a named file's time", () => {
+  it("comes from the nightly, then from the recording, and is unknown when neither ran the file's tests", () => {
+    const recorded = new Map<string, unknown>([[`integration:${store}`, 1000], ["unit:__tests__/unit/b.test.ts", 2000], ["e2e:__tests__/e2e/c.e2e.test.ts", "x"]]);
+    expect(namedFiles([store, "__tests__/unit/b.test.ts", "__tests__/e2e/c.e2e.test.ts"].map((file) => root + file), recorded,
+      new Map([[store, 9000], ["__tests__/unit/b.test.ts", 0]]))).toEqual([
+      { file: store, project: "integration", ms: 9000 },
+      { file: "__tests__/unit/b.test.ts", project: "unit", ms: 2000 },
+      { file: "__tests__/e2e/c.e2e.test.ts", project: "e2e", ms: undefined },
+    ]);
   });
 
+  it("reaches the shards under every project that could run the file", () => {
+    const durations = readResultsDurations(namedDurations(timed({ [timing]: 5000 })));
+    expect(durations.get(`integration-timing:${timing}`)).toBe(5000);
+    expect(namedDurations(namedFiles([root + store], new Map(), none))).toBe('{"results":[]}');
+  });
+});
+
+describe("main's nightly times", () => {
+  const report = (name: string, ms: number) => JSON.stringify({ testResults: [{ name, startTime: 100, endTime: 100 + ms }] });
+  const port = (reports: Readonly<Record<string, string>>, expired = false) => ({
+    nightlies: () => [{ id: "9", head: "a", conclusion: "cancelled" }, { id: "8", head: "b", conclusion: "failure" }, { id: "7", head: "c", conclusion: "success" }],
+    artifacts: vi.fn(() => Object.keys(reports).map((name) => ({ name, expired }))),
+    download: vi.fn(() => new Map(Object.entries(reports))),
+  });
+
+  it("come from the newest run that was not cancelled, per platform, taking a file's longest time", () => {
+    const source = port({
+      "full-portability-report-Windows-1-1": report(`D:\\a\\arc\\packages\\arc-framework\\${store.replaceAll("/", "\\")}`, 700),
+      "full-portability-report-Windows-1-2": report(`D:/a/arc/${root}${store}`, 900),
+      "full-portability-report-macOS-timing-1": report(`/Users/runner/${root}${timing}`, 300),
+      "full-portability-report-Linux-timing-1": "not read",
+    });
+    const { id, times } = readNightlyTimes(source);
+    expect(id).toBe("8");
+    expect(source.artifacts).toHaveBeenCalledExactlyOnceWith("8");
+    expect([...times.Windows]).toEqual([[store, 900]]);
+    expect([...times.macOS]).toEqual([[timing, 300]]);
+  });
+
+  it("are refused by name when no run or no report is left to read", () => {
+    expect(() => readNightlyTimes({ ...port({}), nightlies: () => [] })).toThrow("main has no completed nightly run.");
+    expect(() => readNightlyTimes(port({ "full-portability-report-Windows-1-1": "{}" }, true))).toThrow("Nightly 8 has no report left to read.");
+  });
+});
+
+describe("named-file portability shards", () => {
   it("gives a light selection one shard per platform and excludes the rest", () => {
-    const plan = planPlatformShards([unit, store], new Map(), "Windows");
+    const plan = planPlatformShards(namedFiles([root + store, `${root}__tests__/unit/a.test.ts`], new Map(), none), "Windows");
     expect(plan.shards).toBe(1);
     expect(excludedShards([plan, { ...plan, platform: "macOS" }])).toEqual([
       ...[2, 3, 4, 5, 6, 7].map((shard) => ({ os: "windows-latest", shard })),
@@ -23,17 +76,32 @@ describe("named-file portability shards", () => {
     ]);
   });
 
-  it("adds shards as recorded time grows, never past the job's count or the number of files", () => {
-    const heavy = (count: number) => Array.from({ length: count }, (_, index) => `packages/arc-framework/__tests__/integration/h${String(index)}.test.ts`);
-    const recording = (files: readonly string[], each: number) =>
-      new Map<string, unknown>(files.map((file) => [`integration:${file.slice("packages/arc-framework/".length)}`, each]));
-    const three = heavy(3);
-    expect(planPlatformShards(three, recording(three, SHARD_BUDGET_MS * 0.9), "macOS").shards).toBe(3);
-    const two = heavy(2);
-    expect(planPlatformShards(two, recording(two, SHARD_BUDGET_MS * 5), "macOS").shards).toBe(2);
-    const many = heavy(40);
-    const plan = planPlatformShards(many, recording(many, SHARD_BUDGET_MS), "Windows");
+  it("adds shards as file time grows, never past the job's count or the number of files", () => {
+    expect(planPlatformShards(heavy(3, SHARD_BUDGET_MS * 0.9), "macOS").shards).toBe(3);
+    expect(planPlatformShards(heavy(2, SHARD_BUDGET_MS * 5), "macOS").shards).toBe(2);
+    const plan = planPlatformShards(heavy(40, SHARD_BUDGET_MS), "Windows");
     expect(plan).toMatchObject({ shards: PORTABILITY_SHARDS, estimateMs: 40 * SHARD_BUDGET_MS });
     expect(excludedShards([plan])).toEqual([]);
+  });
+
+  it("times a shard by its runner's workers, its longest file and its serial files one after another", () => {
+    const six = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`__tests__/unit/f${String(index)}.test.ts`, 3 * minute]));
+    expect(planPlatformShards(timed(six), "Windows")).toMatchObject({ shards: 1, slowestMs: 6 * minute });
+    expect(planPlatformShards(timed(six), "macOS")).toMatchObject({ shards: 1, slowestMs: 9 * minute });
+    expect(planPlatformShards(timed({ ...six, [store]: 10 * minute }), "Windows").slowestMs).toBe(10 * minute);
+    expect(planPlatformShards(timed({ ...six, [timing]: 4 * minute }), "Windows")).toMatchObject({ shards: 1, slowestMs: 10 * minute });
+  });
+
+  it("gives a burst file a shard of its own", () => {
+    const recorded = new Map<string, unknown>([[`integration-bursts:${burst}`, 1]]);
+    const files = timed({ [burst]: 15 * minute, ...Object.fromEntries(Array.from({ length: 3 }, (_, index) => [`__tests__/unit/f${String(index)}.test.ts`, 9 * minute])) }, recorded);
+    expect(planPlatformShards(files, "Windows")).toMatchObject({ shards: 2, slowestMs: 15 * minute });
+  });
+
+  it("warns only when a shard's own time would reach the limit, however much file time the run holds", () => {
+    const log = (times: ReturnType<typeof timed>) => describePlan(planPlatformShards(times, "Windows"), times);
+    expect(log(heavy(40, 10 * minute))).toEqual([expect.stringMatching(/^Windows: 40 files, 0 without a recorded time, about 400\.0 min of file time, 7 shards/u)]);
+    expect(log(timed({ [timing]: 39 * minute }))).toHaveLength(1);
+    expect(log(timed({ [timing]: 56 * minute }))).toEqual([expect.any(String), expect.stringMatching(/^::warning::Windows's slowest shard should take about 56\.0 min/u)]);
   });
 });

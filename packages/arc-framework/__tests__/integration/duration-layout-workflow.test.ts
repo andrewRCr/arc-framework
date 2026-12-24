@@ -276,9 +276,16 @@ it("plans a named-file run's shards in setup from each platform's recorded durat
     if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
     run: "node --import tsx packages/arc-framework/__tests__/helpers/portability-file-shards.ts " +
       "packages/arc-framework/.test-cost-runs/duration-input",
-    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
+    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}", GH_TOKEN: "${{ github.token }}" },
   });
   const job = value.jobs["portability-cross-platform"];
+  const select = job?.steps.find((entry) => entry.name === "Select duration input");
+  expect(select?.env).toEqual({ NAMED_FILES: "${{ inputs.portability_files != '' && 'true' || '' }}" });
+  for (const [named, input] of [["true", "Windows/named-files.json"], ["", "integration.json"]] as const) {
+    const { stdout } = await execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", select?.run ?? "exit 1"],
+      { cwd: tmpdir(), env: { NAMED_FILES: named, RUNNER_OS: "Windows", GITHUB_OUTPUT: "/dev/null" } });
+    expect(stdout.trim()).toBe(`Duration input: ${input}`);
+  }
   expect(job?.["timeout-minutes"]).toBe(60);
   expect(job?.strategy?.matrix.exclude)
     .toBe("${{ fromJSON(inputs.portability_files && needs.setup.outputs.portability_files_exclude || '[]') }}");
@@ -307,13 +314,13 @@ it("runs a named-file shard in one direct runner call with its per-case report a
   const files = Array.from({ length: 330 }, (_, index) => `packages/${String(index).padStart(3, "0")}/${"x".repeat(48)}.test.ts`);
   const stub = 'node() { [ "$1 $2 $3" = "--import tsx packages/arc-framework/src/scripts/run-focused-tests.ts" ] || return 2; ' +
     'shift 3; printf "%s\\n" "$*"; [ "$FAIL" -eq 0 ]; }';
-  const run = (list: readonly string[], failure: number) => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
-    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(" "), SHARD: "2/3", FAIL: String(failure) }, reject: false });
-  for (const failure of [0, 1]) {
-    const result = await run(files, failure);
+  const run = (list: readonly string[], failure: number, separator = " ") => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
+    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(separator), SHARD: "2/3", FAIL: String(failure) }, reject: false });
+  for (const [failure, separator] of [[0, " "], [1, " "], [0, "\n"]] as const) {
+    const result = await run(files, failure, separator);
     expect(result.exitCode, result.stderr).toBe(failure);
     expect(result.stdout.split(/\r?\n/u)).toEqual([`${files.join(" ")} --shard=2/3 --reporter=default ` +
-      "--reporter=github-actions --reporter=json --outputFile=portability-files-report.json"]);
+      "--reporter=github-actions --reporter=./src/lib/running-json-reporter.ts --outputFile=portability-files-report.json"]);
   }
   const long = Array.from({ length: 500 }, (_, index) => files[index % files.length] ?? "");
   const refused = await run(long, 0);
