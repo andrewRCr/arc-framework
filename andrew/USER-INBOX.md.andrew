@@ -987,6 +987,24 @@
   `src/scripts/review-gate/policy/local-evaluator-instructions.ts`, `src/scripts/review-gate/core/evaluator-disclosure.ts`
 - _Captured during:_ Errand `status-uid-operand`
 
+### `[ ]` **Stop an expired, never-run local review from binding its pass's coverage**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `e49d0980`
+
+- _Observation:_ A local review prepared at one head and never run ends as `stale-target` when the head moves. It still
+  binds its logical pass's coverage at every later head, so after an unrun fix check `arc review local prepare` offers
+  only a complete pass and then refuses it: "local review coverage differs from the shared logical pass". `arc review
+  local cancel` leaves an ended review alone, and hosted requests use the same comparison, so the lane can never record
+  a complete review again. #1428's rule (`53d20d6ef5`) exempts only `terminal-failure` attempts at another head.
+- _Approach:_ In `coverageBindingAttempts` (`policy/local-review-coverage-selection.ts`), also leave out `stale-target`
+  attempts from another head that produced no review, keeping an attempt at the current head binding. Test the sequence:
+  prepare a fix check, commit again without running it, then prepare the complete pass. Check first whether
+  `review-orchestration-right-sizing` already replaces this code.
+- _Captured during:_ the Errand `settled-source-copies`, where one more commit after a recorded fix round caused it.
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/policy/local-review-coverage-selection.ts`,
+  `packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-prepare.test.ts`
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
