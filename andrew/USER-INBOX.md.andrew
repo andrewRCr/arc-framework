@@ -974,6 +974,22 @@
   there is no terminal; put the message check's own reason on the remedy's line.
 - _Captured during:_ `review-orchestration-right-sizing`, committing Task 6.1.d.
 
+### `[ ]` **Report a design unit's UID in `arc status <slug|uid> --json`**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `29a36d63`
+
+- _Observation:_ `arc status` and `arc view --for` accept a UID, and the archive and integration workflows resume an
+  archived unit by it, but `arc status --json` leaves it out of its result, whether the unit was named by slug or by UID.
+  The workflows therefore take the UID from an archive refusal or from `arc locus --json`, which lists only units held
+  by a checkout. When neither has it, the archive workflow falls back to the slug, which can select another unit once
+  the name is reused.
+- _Approach:_ add the selected unit's `uid` to the lifecycle status result, then have `archive-design-unit.md` Step 1
+  take the UID from there. Asked by slug, status still answers for whichever unit holds the name now, so the check that
+  it is the right unit stays.
+- _Files:_ `src/handlers/status/lifecycle.ts`, `archive-design-unit.md` Step 1
+- _Captured during:_ Errand `status-uid-operand`
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
