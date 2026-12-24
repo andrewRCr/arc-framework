@@ -3764,3 +3764,23 @@
   `planning-review.md` too, so this follows both.
 
 - _Captured during:_ `autonomy-levels`' draft-readiness review.
+
+### `[ ]` **Prove that a merge names the head and method it was approved for**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `de1305cb`
+
+- _Kind:_ Fix
+- _Area:_ Tests and CI
+
+- _Observation:_ `mergePinned` (`scripts/integration/merge-composition.ts`) sends GitHub `sha=` and `merge_method=`,
+  so GitHub refuses a pull request whose head has moved. No test would fail if either were dropped:
+  `merge-composition.test.ts` ignores the arguments, and so does the fake `gh` in the end-to-end tests. A delivery's
+  separate merge has the `sha=` test (`hosts/github.test.ts`).
+
+- _Approach:_ assert both arguments in the unit test, and show that it fails with each one removed. Tests only.
+
+- _Sequencing:_ after `review-orchestration-right-sizing`, which changes this file, and before `errand-merge-release`,
+  where no person looks at the head again before the merge.
+
+- _Captured during:_ a read-through of the merge path on 2026-12-23.
