@@ -1115,7 +1115,7 @@ under 39,000 bytes.
   A pass past the ceiling, taken in a look's ask, is held for the change instead of being asked for again, and a session
   that resumes at a published fix goes to the hosted pass it owes, not to an accepted stop alone.
 
-### `[ ]` **7.2 The Errand's review before publication — D2.1, D2.12**
+### `[x]` **7.2 The Errand's review before publication — D2.1, D2.12**
 
 - _Goal:_ A full Errand's push moves behind its review, with the code pass reading its local head and the push and
   pull request coming at publication, which the change gate releases after a clean look and a look's ask carries
