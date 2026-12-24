@@ -310,8 +310,8 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
 
      - **Third**: **REPORT** completed work to the user with a summary of changes.
      - **Fourth**: ⛔ **MANDATORY STOP** - Wait for user approval before proceeding.
-       - **The commit waits for the answer:** under every commit setting, commit only after the user replies. Staging may
-         come first, since some checks read the staged files.
+       - **The commit waits for the answer:** whatever the commit setting, commit only after the user replies to this
+         report. Staging may come first, since some checks read the staged files.
        - **Structured prompt** — end the completion report with `<Prefix> <Target>?`:
            - **Prefix:** `Proceed` (default — `arc.commitInterlock: manual`) or
              `Commit and proceed` (when `arc.commitInterlock ∈ {on-task-approval, on-workflow}`).

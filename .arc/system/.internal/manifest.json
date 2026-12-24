@@ -566,7 +566,7 @@
     },
     "system/workflows/arc/process-task-loop.md": {
       "classification": "Framework",
-      "pristine_hash": "10609bc06468ee5cf2fa0364b3b67cf9b987dc0bc92bb4b8bbcb6df425167438"
+      "pristine_hash": "1fc1b75d3f3367c4e5234874f92e0fa185ba456c3541c8352e60e250d8f16684"
     },
     "system/workflows/arc/session-lifecycle/session-handoff.md": {
       "classification": "Framework",
