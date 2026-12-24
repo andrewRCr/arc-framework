@@ -608,6 +608,9 @@ specification closely. Builds are delegated where the work allows. This session 
 - 5.2.b is built but for the Errand commands. Each writes an inbox and drops the write's result: a start (task 3.2), an
   abandon (3.4.b) and a partial close (3.4.c). Each calls `fillingListWarnings` (`lib/store/filling-lists.ts`) with that
   result. A list that passes 80% only in a pull's merge warns at its next write.
+- Task 3.4.b's tests also take the two cases of inbound entry `d12a933d`, where another clone's change arrives through the
+  abandon's own pull: an entry that the plan never saw is returned, and an edited one comes back with its new text. Remove
+  the entry when 3.4.b closes.
 
 ### Small points for the guidance
 
