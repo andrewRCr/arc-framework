@@ -3,7 +3,7 @@
 ## Status
 
 Accepted · Amended 2026-03-05 (governance, directory, invocation corrections) · Amended 2026-03-17 (universal-first
-generation model)
+generation model) · Amended 2026-12-24 (agents may start the three session skills)
 
 ## Context
 
@@ -210,6 +210,17 @@ tracks both framework skills and integrated skills with the same update mechanic
   de facto standards across Claude Code, VS Code/Copilot, and Cursor — but not part of the agentskills.io spec.
   Tools that don't recognize these fields default to auto-loading all skills, which may cause unintended context
   consumption. ARC mitigates this by keeping skill dispatchers lightweight (~100 tokens each).
+
+**Amendment (2026-12-24):** Agents may start `arc-session`, `arc-commit` and `arc-handoff`: all three ship with
+`disable-model-invocation: false`. This replaces the `true` that Context gives for them and that Part 3's example shows.
+The rest of the decision stands.
+
+- **`arc-commit` and `arc-handoff`:** saying "let's hand off" is the usual way in, and it works only if the agent can
+  start the skill. An agent still doesn't begin a handoff unasked.
+- **`arc-session`:** typing it is the intended way to start a session. An agent may start it when asked to, such as by a
+  person's own startup instructions, and blocking that would gain nothing.
+- **Context cost:** `true` was chosen to save context. Leaving the skills open to agents costs each session their names
+  and descriptions, which Context puts at about 100 tokens each.
 
 ---
 

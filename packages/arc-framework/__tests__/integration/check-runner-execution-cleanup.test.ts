@@ -38,6 +38,23 @@ it.each(["capture-plan", "preflight"] as const)("reports failed local cleanup af
   await repaired.execution.close();
 });
 
+it("starts no adapter when the capture cannot be labelled with its plan, and releases it", async () => {
+  const fixture = await selectedExecutionFixture(directories);
+  let launched = false;
+  const io = { ...fixture.io, launch: () => { launched = true; throw new Error("The adapter must not start"); },
+    source: { ...fixture.io.source, files: { ...fixture.io.source.files, createDirectory: async () => {
+      const directory = await fixture.io.source.files.createDirectory();
+      await writeFile(join(directory, "capture-plan.json"), "occupied");
+      return directory;
+    } } } };
+  const result = await prepareSelectedCheckExecution(fixture.input, io);
+  expect(result).toMatchObject({ status: "unavailable", origin: "inputs",
+    reason: expect.stringMatching(/could not be labelled with their plan; repair temporary storage access and retry/u) });
+  expect(launched).toBe(false);
+  expect(fixture.captures).not.toEqual([]);
+  for (const directory of fixture.captures) await expect(access(directory)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
 it("attributes a synchronous launch refusal to the runner and releases the capture no process owns", async () => {
   const fixture = await selectedExecutionFixture(directories);
   const result = await prepareSelectedCheckExecution(fixture.input, { ...fixture.io, launch: () => {

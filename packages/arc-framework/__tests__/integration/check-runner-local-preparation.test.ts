@@ -18,6 +18,13 @@ const directories: string[] = [];
 const localIt = it.runIf(process.platform === "linux");
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
+/** the example's answer about one plan, with its exit code */
+async function askExample(operation: "--inspect" | "--settle", planId: string, stateRoot: string): Promise<{ code: unknown; answer: unknown }> {
+  const { code, stdout } = await execFileAsync(process.execPath, [example, operation, planId, "--state-root", stateRoot])
+    .then(result => ({ code: 0, stdout: result.stdout }), (error: { code: unknown; stdout: string }) => error);
+  return { code, answer: JSON.parse(stdout) };
+}
+
 async function alive(pid: number): Promise<boolean> {
   const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "");
   return stat !== "" && !["Z", "X"].includes(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[0]!);
@@ -72,7 +79,34 @@ localIt.each(["cancel", "lost frontend"] as const)("settles or retains preparati
   }
 }, 15000);
 
-localIt("refuses a state root others can write, prepares after repair and settles an unrecorded plan", async () => {
+localIt("does not report a plan settled while its adapter has yet to record it", async () => {
+  const fixture = await selectedExecutionFixture(directories);
+  const stateRoot = join(fixture.root, "adapter.secret");
+  const gate = join(fixture.root, "record.secret");
+  // the recovery notice is delivered, but the adapter goes on only once the gate opens
+  const wrapper = `
+    const fs=require('node:fs'),write=process.stdout.write.bind(process.stdout);
+    process.stdout.write=(text,done)=>write(text,error=>{const timer=setInterval(()=>{if(fs.existsSync(${JSON.stringify(gate)})){clearInterval(timer);done(error);}},10);});
+    process.argv.splice(1,0,${JSON.stringify(example)},'--state-root',${JSON.stringify(stateRoot)});
+    import(${JSON.stringify(exampleURL.href)});
+  `;
+  const attempt = prepareSelectedCheckExecution({ ...fixture.input,
+    configuration: { file: fixture.input.configuration.file, argv: [process.execPath, "-e", wrapper] } }, fixture.io);
+  const answers: unknown[] = [];
+  const ask = async () => { answers.push(await askExample("--inspect", attempt.planId, stateRoot)); };
+  try {
+    await expect.poll(() => attempt.retained?.recovery, { timeout: 5000 }).toContain(attempt.planId);
+    await ask();
+  } finally {
+    await writeFile(gate, "record");
+    const result = await attempt;
+    if (result.status === "ready") await ask().finally(() => result.execution.close());
+  }
+  expect(answers).toEqual([{ code: 1, answer: { planId: attempt.planId, status: "unknown", workers: [] } },
+    { code: 1, answer: { planId: attempt.planId, status: "active", workers: [] } }]);
+}, 15000);
+
+localIt("refuses a state root others can write, prepares after repair and calls an unrecorded plan settled only when told to settle it", async () => {
   const fixture = await createRunnerCheckRepository(directories);
   const prepare = (stateRoot: string) => prepareSelectedCheckExecution({ ...fixture.input, configuration: {
     ...fixture.input.configuration, argv: [process.execPath, example, "--state-root", stateRoot] } }, fixture.io);
@@ -87,8 +121,8 @@ localIt("refuses a state root others can write, prepares after repair and settle
   if (repaired.status !== "ready") throw new Error(repaired.reason);
   await expect(repaired.execution.close()).resolves.toMatchObject({ status: "closed" });
   const unrecorded = randomUUID();
-  for (const operation of ["--inspect", "--settle"]) {
-    const result = await execFileAsync(process.execPath, [example, operation, unrecorded, "--state-root", fixture.stateRoot]);
-    expect(JSON.parse(result.stdout)).toEqual({ planId: unrecorded, status: "settled", workers: [] });
+  for (const stateRoot of [fixture.stateRoot, join(fixture.root, "never-created")]) {
+    expect(await askExample("--inspect", unrecorded, stateRoot)).toEqual({ code: 1, answer: { planId: unrecorded, status: "unknown", workers: [] } });
+    expect(await askExample("--settle", unrecorded, stateRoot)).toEqual({ code: 0, answer: { planId: unrecorded, status: "settled", workers: [] } });
   }
 });

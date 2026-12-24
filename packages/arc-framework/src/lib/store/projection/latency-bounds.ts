@@ -96,7 +96,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
           medianMs: { linux: 2000, darwin: 4680, win32: 8932 },
         },
         large: {
-          counts: { gitStarts: 108, decodes: 16216, metadataParses: 8024, contentParses: 2358 },
+          counts: { gitStarts: 108, decodes: 14716, metadataParses: 8024, contentParses: 2358 },
           medianMs: { linux: 13062, darwin: 12270, win32: 21733 },
         },
       },
@@ -108,7 +108,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
           medianMs: { linux: 2000, darwin: 3285, win32: 8598 },
         },
         large: {
-          counts: { gitStarts: 106, decodes: 15849, metadataParses: 8007, contentParses: 2355 },
+          counts: { gitStarts: 106, decodes: 14349, metadataParses: 8007, contentParses: 2355 },
           medianMs: { linux: 12761, darwin: 12380, win32: 20994 },
         },
       },

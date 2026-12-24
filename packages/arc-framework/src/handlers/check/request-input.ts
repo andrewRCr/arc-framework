@@ -81,5 +81,9 @@ export const checkInputPolicyDeclarations: readonly CommandInputDeclaration[] = 
       { acquisition: "subprocess", schemaOwnership: "none", cancellation: "not-applicable",
         automation: { noInput: "same", flags: [], acceptedSyntax: [] },
         mutationBoundary: "prepared check runner protocol", subprocess: "explicit-stdin" }),
+    declareInteractionSite({ file: "lib/checks/runner/plan-status.ts", kind: "subprocess", callee: "execa", occurrence: 1 },
+      { acquisition: "subprocess", schemaOwnership: "none", cancellation: "not-applicable",
+        automation: { noInput: "same", flags: [], acceptedSyntax: [] },
+        mutationBoundary: "check runner plan status question", subprocess: "close-stdin" }),
   ],
 }));
