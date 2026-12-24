@@ -659,8 +659,10 @@ give a recommendation. It says nothing on skipping hooks or on amending. So a ru
 shown as said twice, and a result holds for Claude Code only.
 
 **Load:** a trial can download nothing, since the registry is outside its hosts, and the whole batch runs under one
-memory cap. In rehearsal, reviewers of real changes installed ARC's dependencies to run its tests, and one started the
-whole integration suite and hung until its time limit.
+memory cap. A review case's repository carries no installed dependencies, so a reviewer in a trial reads the change and
+cannot run the project's tests, as the first batch's reviewers could not. In rehearsal, reviewers of real changes
+installed ARC's dependencies to run its tests, and one started the whole integration suite and hung until its time
+limit.
 
 **The practice project is a finished installation:** project brief, rules and checks filled in and setup complete. A
 half-set-up ARC would measure an installation nobody runs. An ARC trial of a session scenario starts as a person would,
