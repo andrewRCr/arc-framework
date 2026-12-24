@@ -462,9 +462,10 @@ another, can still use its captured inputs. Other fields may accompany these two
 { "planId": "PLAN_UUID", "status": "settled" }
 ```
 
-For any other state, including a plan whose record is missing while its work could still be running, print another
-status or exit nonzero. The question must change nothing. ARC closes stdin, discards stderr, waits at most ten seconds
-and ends the question sooner when its own checks finish. It asks only the exact command that ran the plan.
+For any other state, print another status or exit nonzero. That includes a plan the adapter has no record of: it may not
+be recorded yet, or the same command may keep its records elsewhere, as under another home or working directory. The
+question must change nothing. ARC closes stdin, discards stderr, waits at most ten seconds and ends the question sooner
+when its own checks finish. It asks only the exact command that ran the plan.
 
 Supporting the question is optional, since the copy stays whenever ARC gets no settled answer. An adapter without it
 should refuse the argument.

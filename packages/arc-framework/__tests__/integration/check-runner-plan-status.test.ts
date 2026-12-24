@@ -69,12 +69,21 @@ it("drops the question at once when its command is ready to finish, along with a
   directories.push(cwd);
   const adapter = join(cwd, "adapter.cjs");
   await writeFile(adapter, `const child=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"});
-require("node:fs").writeFileSync("started.tmp",String(child.pid));require("node:fs").renameSync("started.tmp","started");setInterval(()=>{},1000);`);
-  const question = isRunnerPlanSettled({ argv: [process.execPath, adapter], planId, cwd, signal: controller.signal });
-  await expect.poll(() => readFile(join(cwd, "started"), "utf8").catch(() => ""), { timeout: 10_000 }).toMatch(/^\d+$/u);
-  controller.abort();
-  await expect(question).resolves.toBe(false);
-  if (process.platform === "win32") return;
-  const child = Number(await readFile(join(cwd, "started"), "utf8"));
-  await expect.poll(() => { try { process.kill(child, 0); return true; } catch { return false; } }, { timeout: 5000 }).toBe(false);
+require("node:fs").writeFileSync("started.tmp",JSON.stringify([process.pid,child.pid]));require("node:fs").renameSync("started.tmp","started");setInterval(()=>{},1000);`);
+  // Windows ends a Node process's children along with it, but not those of a command wrapper
+  await writeFile(join(cwd, "adapter.cmd"), `@"${process.execPath}" "%~dp0adapter.cjs" %*\r\n`);
+  const argv = process.platform === "win32" ? [process.env.ComSpec ?? "cmd.exe", "/d", "/c", "adapter.cmd"] : [process.execPath, adapter];
+  const question = isRunnerPlanSettled({ argv, planId, cwd, signal: controller.signal });
+  let started: number[] = [];
+  const running = () => started.filter(pid => { try { return process.kill(pid, 0); } catch { return false; } });
+  try {
+    await expect.poll(() => readFile(join(cwd, "started"), "utf8").catch(() => ""), { timeout: 10_000 }).not.toBe("");
+    started = JSON.parse(await readFile(join(cwd, "started"), "utf8")) as number[];
+    controller.abort();
+    await expect(question).resolves.toBe(false);
+    await expect.poll(running, { timeout: 5000 }).toEqual([]);
+  } finally {
+    controller.abort();
+    for (const pid of running()) process.kill(pid, "SIGKILL");
+  }
 }, 30_000);

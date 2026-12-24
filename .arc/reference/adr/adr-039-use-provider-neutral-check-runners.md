@@ -152,7 +152,8 @@ process and, before its adapter starts, its plan. A later routed command removes
 adapter was started for it, or if the adapter command that ran the plan reports it settled. That question is optional
 and stays outside the wire protocol: the configured command with `--inspect` and the plan ID, answered on stdout. A
 new field in the recovery notification was the alternative, but earlier ARC builds would refuse it under the strict
-version-one messages. Without a settled answer the capture stays, so lost transport still proves nothing.
+version-one messages. An adapter that has no record of the plan must not call it settled, since the same command can keep
+its records elsewhere. Without a settled answer the capture stays, so lost transport still proves nothing.
 
 ---
 

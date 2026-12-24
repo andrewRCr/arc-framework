@@ -152,17 +152,17 @@ it("does not fail a request whose search for abandoned copies fails", async () =
   await expect(control.finish(false)).resolves.toEqual([]);
 }, 30_000);
 
-it.each([["SIGHUP", true], ["SIGTERM", false]] as const)("after %s alone, stops a stuck adapter and then exits by itself: %s", async (signal, escalates) => {
+it.each([[["SIGHUP"], true], [["SIGINT", "SIGHUP"], true], [["SIGHUP", "SIGINT"], true], [["SIGTERM"], false]] as const)("after %j alone, stops a stuck adapter and then exits by itself: %s", async (signals, escalates) => {
   const fixture = await selectedExecutionFixture(directories);
   const control = createCheckRunnerRequestControl({ sweep: async () => undefined });
-  const before = new Set(process.listeners(signal));
+  const before = new Set(process.listeners(signals[0]));
   // it settles only when released, and outlasts being stopped
   const stuck = `process.on("SIGTERM",()=>require("node:fs").writeFileSync(${JSON.stringify(join(fixture.stateRoot, "terminated"))},"ignored"));`
     + preparedAdapterScript("cancel-ready", undefined, fixture.stateRoot).replace("if(mode==='cancel-ready'&&waitingPreparation)", "if(false)");
   const attempt = control.prepare({ ...fixture.input, configuration: { ...fixture.input.configuration,
     argv: [process.execPath, "-e", stuck] } }, fixture.io);
-  const listener = process.listeners(signal).find(candidate => !before.has(candidate));
-  if (listener === undefined) throw new Error(`Expected the request's ${signal} listener`);
+  const listener = process.listeners(signals[0]).find(candidate => !before.has(candidate));
+  if (listener === undefined) throw new Error(`Expected the request's ${signals[0]} listener`);
   const original = process.kill.bind(process);
   const raised: unknown[] = [];
   vi.spyOn(process, "kill").mockImplementation((pid, sent) => {
@@ -175,16 +175,16 @@ it.each([["SIGHUP", true], ["SIGTERM", false]] as const)("after %s alone, stops 
   const { pid } = JSON.parse(await waitForRunnerObservation(join(fixture.stateRoot, "preparing"))) as { pid: number };
   try {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    listener(signal);
+    for (const signal of signals) listener(signal);
     await waitForRunnerObservation(join(fixture.stateRoot, "cancel"));
     vi.advanceTimersByTime(29_999);
     expect(messages.join("")).not.toContain("Stopping local adapters");
     vi.advanceTimersByTime(1);
     expect(messages.join("").includes("Stopping local adapters")).toBe(escalates);
     vi.advanceTimersByTime(30_000);
-    expect(raised).toEqual(escalates ? [signal] : []);
+    expect(raised).toEqual(escalates ? ["SIGHUP"] : []);
     vi.advanceTimersByTime(300_000);
-    expect(raised).toEqual(escalates ? [signal] : []);
+    expect(raised).toEqual(escalates ? ["SIGHUP"] : []);
   } finally {
     vi.useRealTimers();
     original(pid, "SIGKILL");

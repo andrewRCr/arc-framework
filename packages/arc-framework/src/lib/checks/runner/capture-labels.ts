@@ -17,8 +17,8 @@ export type CaptureOwner = Pick<z.infer<typeof OwnerLabelSchema>, "pid" | "proce
 /** the adapter attempt allowed to use a captured folder, by its plan and the adapter's complete literal argv */
 export interface CapturePlan { readonly planId: string; readonly adapter: readonly string[] }
 
-/** a labelled folder; one without a plan never reached an adapter */
-export interface LabelledCapture { readonly directory: string; readonly owner: CaptureOwner; readonly plan?: CapturePlan }
+/** a captured folder and the process that made it */
+export interface LabelledCapture { readonly directory: string; readonly owner: CaptureOwner }
 
 /** create a private folder for captured inputs, labelled with its owner before anything else is written */
 export async function createLabelledCapture(root: string = tmpdir()): Promise<string> {
@@ -38,11 +38,25 @@ export async function labelCapturePlan(directories: readonly string[], plan: Cap
   await Promise.all(directories.map(directory => writeLabel(directory, PLAN_LABEL, { version: 1, planId: plan.planId, adapter: plan.adapter })));
 }
 
-/** list the folders whose labels can be trusted and read; every other folder is left out */
+/** list the folders whose owner label can be trusted and read; every other folder is left out */
 export async function listLabelledCaptures(root: string): Promise<LabelledCapture[]> {
   const names = (await readdir(root)).filter(name => name.startsWith(CAPTURE_PREFIX));
   const found = await Promise.all(names.map(name => readLabelledCapture(join(root, name)).catch(() => undefined)));
   return found.filter(capture => capture !== undefined);
+}
+
+/**
+ * read the attempt that may use a folder, or nothing when no adapter was started for it.
+ * the owner can still record one while it runs, so only an ended owner's answer is final.
+ */
+export async function readCapturePlan(directory: string): Promise<CapturePlan | undefined> {
+  const label = await readLabel(directory, PLAN_LABEL).catch((cause: unknown) => {
+    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw cause;
+  });
+  if (label === undefined) return undefined;
+  const { planId, adapter } = PlanLabelSchema.parse(label);
+  return { planId, adapter };
 }
 
 /** remove a folder's contents before its labels, so an interrupted removal can still be recognized and finished */
@@ -55,13 +69,7 @@ export async function removeLabelledCapture(directory: string): Promise<void> {
 async function readLabelledCapture(directory: string): Promise<LabelledCapture | undefined> {
   if (!await isPrivateDirectory(directory)) return undefined;
   const { pid, processScope, processInstance } = OwnerLabelSchema.parse(await readLabel(directory, OWNER_LABEL));
-  const label = await readLabel(directory, PLAN_LABEL).catch((cause: unknown) => {
-    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw cause;
-  });
-  const plan = label === undefined ? undefined : PlanLabelSchema.parse(label);
-  return { directory, owner: { pid, processScope, processInstance },
-    ...(plan === undefined ? {} : { plan: { planId: plan.planId, adapter: plan.adapter } }) };
+  return { directory, owner: { pid, processScope, processInstance } };
 }
 
 /** a shared temporary folder can hold folders and links other people made, whose labels prove nothing */

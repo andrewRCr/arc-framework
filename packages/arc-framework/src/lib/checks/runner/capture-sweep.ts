@@ -2,7 +2,7 @@
 import { tmpdir } from "node:os";
 import { isAdvisoryHolderAbandoned } from "../../advisory-lock.js";
 import { NATIVE_LEASE_PROCESS } from "../../lease-process.js";
-import { listLabelledCaptures, removeLabelledCapture, type CapturePlan, type LabelledCapture } from "./capture-labels.js";
+import { listLabelledCaptures, readCapturePlan, removeLabelledCapture, type CapturePlan, type LabelledCapture } from "./capture-labels.js";
 import { isRunnerPlanSettled } from "./plan-status.js";
 
 const CONCURRENT_QUESTIONS = 4;
@@ -14,12 +14,16 @@ export interface CaptureSweepInput {
   readonly signal: AbortSignal;
 }
 
-/** temporary folder, owner liveness and adapter question boundaries */
+/** temporary folder, owner liveness, adapter question and starting plan boundaries */
 export interface CaptureSweepIO {
   readonly root: string;
   readonly isProcessAlive?: (pid: number) => boolean;
   readonly settled: typeof isRunnerPlanSettled;
+  readonly random?: () => number;
 }
+
+/** a folder whose owner has ended; one without a plan never reached an adapter */
+interface AbandonedCapture { readonly directory: string; readonly plan: CapturePlan | undefined }
 
 interface AbandonedPlan { readonly plan: CapturePlan; readonly directories: string[] }
 
@@ -36,9 +40,9 @@ export async function sweepAbandonedCaptures(input: CaptureSweepInput,
     processScope: await NATIVE_LEASE_PROCESS.resolveProcessScope(),
     ...(io.isProcessAlive === undefined ? {} : { isProcessAlive: io.isProcessAlive }) };
   const captures = await listLabelledCaptures(io.root).catch((): LabelledCapture[] => []);
-  const abandoned = captures.filter(capture => isAdvisoryHolderAbandoned(capture.owner, observer));
+  const abandoned = await withPlans(captures.filter(capture => isAdvisoryHolderAbandoned(capture.owner, observer)));
   await removeAll(abandoned.filter(capture => capture.plan === undefined).map(capture => capture.directory), input.signal);
-  const plans = [...groupByPlan(abandoned, input.adapter)];
+  const plans = fromRandomStart([...groupByPlan(abandoned, input.adapter)], io.random ?? Math.random);
   await Promise.all(Array.from({ length: CONCURRENT_QUESTIONS }, async () => {
     for (let next = plans.shift(); next !== undefined && !input.signal.aborted; next = plans.shift()) {
       const settled = await io.settled({ argv: next.plan.adapter, planId: next.plan.planId, cwd: input.cwd, signal: input.signal })
@@ -48,7 +52,22 @@ export async function sweepAbandonedCaptures(input: CaptureSweepInput,
   }));
 }
 
-function groupByPlan(captures: readonly LabelledCapture[], adapter: readonly string[]): Iterable<AbandonedPlan> {
+/** read the plans of folders whose owner has ended; a label that cannot be read proves nothing, so its folder stays */
+async function withPlans(captures: readonly LabelledCapture[]): Promise<AbandonedCapture[]> {
+  const read = await Promise.all(captures.map(async ({ directory }) => {
+    try { return { directory, plan: await readCapturePlan(directory) }; }
+    catch { return undefined; }
+  }));
+  return read.filter(capture => capture !== undefined);
+}
+
+/** a fixed order would let the same slow answers keep every later plan from being asked about */
+function fromRandomStart<T>(items: readonly T[], random: () => number): T[] {
+  const start = Math.floor(random() * items.length);
+  return [...items.slice(start), ...items.slice(0, start)];
+}
+
+function groupByPlan(captures: readonly AbandonedCapture[], adapter: readonly string[]): Iterable<AbandonedPlan> {
   const plans = new Map<string, AbandonedPlan>();
   for (const { directory, plan } of captures) {
     if (plan === undefined || !sameCommand(plan.adapter, adapter)) continue;

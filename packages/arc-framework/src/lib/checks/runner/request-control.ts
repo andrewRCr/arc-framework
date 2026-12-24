@@ -108,11 +108,12 @@ class RunnerRequestControl implements CheckRunnerRequestControl {
   private cancel(owned: OwnedAttempt): void { void owned.attempt.cancel().catch(() => undefined); }
 
   private readonly onSignal = (signal: NodeJS.Signals) => {
+    // even as a repeat, a closed terminal means that nothing can interrupt ARC again
+    if (signal === "SIGHUP") this.unattended ??= setInterval(() => { this.interrupt(signal); }, UNATTENDED_STEP_MS);
     const now = this.now();
     // npm passes on a signal that a terminal or a time limit already sent to its whole process group, so one arrives twice
     if (this.interrupts > 0 && now - this.interruptedAt < REPEATED_INTERRUPT_MS) return;
     this.interruptedAt = now;
-    if (signal === "SIGHUP") this.unattended ??= setInterval(() => { this.interrupt(signal); }, UNATTENDED_STEP_MS);
     this.interrupt(signal);
   };
 

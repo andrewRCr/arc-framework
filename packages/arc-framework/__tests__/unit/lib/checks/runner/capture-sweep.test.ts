@@ -1,6 +1,8 @@
 /** only folders whose owner is gone, and whose plan never launched or has settled, are removed */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeFileSync } from "node:fs";
 import { access, chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLabelledCapture, labelCapturePlan } from "../../../../../src/lib/checks/runner/capture-labels.js";
@@ -70,6 +72,36 @@ describe("folders left by a process that is gone", () => {
     await sweep(io);
     expect(await present(directory)).toBe(true);
     expect(io.settled).not.toHaveBeenCalled();
+  });
+
+  it("asks about a plan its owner recorded just before it ended", async () => {
+    const directory = await capture();
+    const io = boundary({ settled: vi.fn<CaptureSweepIO["settled"]>().mockResolvedValue(false), isProcessAlive: () => {
+      writeFileSync(join(directory, "capture-plan.json"), JSON.stringify({ version: 1, planId, adapter }), { mode: 0o600 });
+      return false;
+    } });
+    await sweep(io);
+    expect(io.settled).toHaveBeenCalledOnce();
+    expect(await present(join(directory, "root", "source.txt"))).toBe(true);
+  });
+
+  it("gives every plan a turn while the first questions never finish", async () => {
+    const plans = Array.from({ length: 5 }, () => randomUUID());
+    for (const plan of plans) await capture({ planId: plan, adapter });
+    const asked = new Set<string>();
+    for (const start of [0, 0.2]) {
+      const controller = new AbortController();
+      const question: CaptureSweepIO["settled"] = async ({ planId: plan, signal }) => {
+        asked.add(plan);
+        return await new Promise<boolean>(resolve => { signal.addEventListener("abort", () => { resolve(false); }, { once: true }); });
+      };
+      const settled = vi.fn(question);
+      const sweeping = sweep(boundary({ settled, random: () => start }), controller.signal);
+      await expect.poll(() => settled.mock.calls.length).toBe(4);
+      controller.abort();
+      await sweeping;
+    }
+    expect([...asked].sort()).toEqual([...plans].sort());
   });
 
   it("still finishes the other plans when one question fails", async () => {

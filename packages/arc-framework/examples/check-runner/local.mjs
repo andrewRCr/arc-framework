@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { childDirectory, childEnvironment, readChildNotice, verifyInputs } from "./local-inputs.mjs";
-import { executeChild, IncompleteExecutionError, inspectAttempt, ownerRecord, runWorker } from "./local-process.mjs";
+import { executeChild, IncompleteExecutionError, inspectAttempt, ownerRecord, runWorker, unrecordedAttempt } from "./local-process.mjs";
 import { qualifyNodeRuntime } from "./local-runtime.mjs";
 
 /**
@@ -47,8 +47,8 @@ async function main() {
   if (asked >= 0) {
     const planId = args[asked + 1];
     if (planId === undefined || !/^[0-9a-f-]{36}$/u.test(planId)) throw new Error("Supply the caller's plan UUID");
-    const result = await ownedStateRoot(stateRoot, false) ? await inspectAttempt(join(stateRoot, planId), args[asked] === "--settle")
-      : { planId, status: "settled", workers: [] };
+    const settle = args[asked] === "--settle";
+    const result = await ownedStateRoot(stateRoot, false) ? await inspectAttempt(join(stateRoot, planId), settle) : unrecordedAttempt(planId, settle);
     process.stdout.write(`${JSON.stringify(result)}\n`);
     process.exitCode = result.status === "settled" ? 0 : 1;
     return;
@@ -135,7 +135,8 @@ async function main() {
       await reply(request, { status: "ready", planId: plan.planId, contextId: state.contextId, sourceDigest: plan.source.digest,
         capabilities: { runGroup: false }, runtime: state.runtime });
     } catch (error) {
-      if (acquired && state.directory !== undefined) await rm(state.directory, { recursive: true, force: true });
+      // once the conversation has ended, only this record can tell a later question that the attempt settled
+      if (acquired && !state.ended && state.directory !== undefined) await rm(state.directory, { recursive: true, force: true });
       state.directory = undefined;
       await reply(request, { status: "unavailable", planId: plan.planId, reason: error instanceof Error ? error.message : String(error),
         remedy: "Repair the local adapter or captured inputs and retry with a fresh attempt.", settled: true });

@@ -39,6 +39,9 @@ async function setup(options: { command: string; files?: number; runtime?: strin
 }
 
 const copies = async (at: Setup) => (await readdir(at.captures)).filter(name => name.startsWith("arc-check-source-"));
+/** ARC labels its copy before capturing anything into it, and leaves one without a label alone */
+const labelled = async (at: Setup) => (await Promise.all((await copies(at)).map(name =>
+  readFile(join(at.captures, name, "capture-owner.json"), "utf8").catch(() => "")))).some(label => label.endsWith("}"));
 const start = (at: Setup, id: string) => startRunnerCli(at.root, at.environment, ["check", "run", id, "--json"]);
 
 async function until(cli: RunnerCli, ready: () => Promise<boolean>): Promise<void> {
@@ -82,7 +85,7 @@ linux("after a hard kill while the adapter prepares", async () => {
 linux("after a hard kill while its source is captured", async () => {
   const at = await setup({ command: "process.exit(0)", files: 3000 });
   const cli = start(at, "held");
-  await until(cli, async () => (await copies(at)).length > 0);
+  await until(cli, () => labelled(at));
   cli.interrupt("SIGKILL");
   await cli.completed;
   await expect(readdir(join(at.home, "state"))).rejects.toMatchObject({ code: "ENOENT" });
