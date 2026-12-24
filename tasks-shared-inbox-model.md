@@ -369,7 +369,7 @@ refusal fails without the observation wherever the store alone would merge the o
 - _Goal:_ A triage plans from one read that says what it needs about each entry, the queue and the units that entries
   name.
 
-    - `[ ]` **3.6.a Entries, the queue and past removals**
+    - `[x]` **3.6.a Entries, the queue and past removals**
         - `readInboxTriage` in `triage.ts` makes the read, and `divideInbox` in `set-apart.ts` says why an entry of any
           inbox is set apart. An entry carries every reason that applies.
         - A damaged queue stops no triage: it comes back refused, and no entry is then called queued. A home whose record
