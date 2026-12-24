@@ -47,7 +47,7 @@
 - _Created:_ `2026-12-23`
 - _Id:_ `e965717d`
 
-- _Observation:_ The autonomy-levels model leaves five things to this unit's spec, written in
+- _Observation:_ The autonomy-levels model leaves eight things to this unit's spec, written in
   `draft-autonomy-levels.md`, which is retired when that unit's spec is created, and in this unit's draft, § Tasks
   inside a span. (1) This unit's spec waits for an eval run of a level across both tasks of `workflow-eval-harness`'s
   two-task job, with its pass mark fixed first: the same finished result as the run that stops at every task, with the
@@ -64,6 +64,12 @@
   and a commit whose copy key could not be computed (`computeCopyKeys`). (5) What closes a task and advances the cursor
   where no commit carries it: a task with no tracked change, which the model closes as `--state-only` does today, a
   split whose close rides its last commit, a deferred task, the verification task that stays open through the reads, and
-  a span under `arc.commitInterlock: manual` that ends uncommitted.
+  a span under an `arc.commitInterlock: manual` someone chose, which ends where its first commit is due. (6) How a
+  handoff's checkpoint commit honors a named exception's held path: the checkpoint stages the dirty files and commits
+  with plain `git`, while the path check sits at the commit command. Part 1 offers no named exceptions, so the question
+  arrives with their use. (7) Which answer restores a held task after a break-out, given that a break-out leaves the
+  grant in force and only a changed authority coordinate suspends it. (8) Where an `implementation` span stops for its
+  first commit under a chosen `manual`, since the reads it runs bind a committed head
+  (`review-orchestration-right-sizing`'s spec).
 - _Approach:_ Settle each in this unit's spec. The eval run comes first, since its result can change the level's design.
 - _Captured during:_ `autonomy-levels` draft-design, at readiness
