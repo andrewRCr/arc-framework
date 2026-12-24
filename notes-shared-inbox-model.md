@@ -516,8 +516,10 @@ specification closely. Builds are delegated where the work allows. This session 
 
 - **Covers:** Phases 1 to 6. Each task is committed and closed by itself once its checks pass. It ends before Phase 7.
 - **Stops that stay:**
-    - before 3.2: check whether `review-orchestration-right-sizing` has landed, message project-manager.ARC, and bring
-      the Owner the choice. Nothing past 3.1 starts before the answer.
+    - 3.2 to 3.5: these wait until `review-orchestration-right-sizing` lands, because both units rewrite the Errand
+      open, close and abandon code. The tasks that do not overlap go first: 3.6, 4.1, 4.2, 4.3, 4.4.a, 5.1 and 5.2,
+      except the abandon's warning in 5.2.b, which waits for 3.4.b. Then merge `main`, and take 3.2 to 3.5, 3.7, 4.4.b,
+      4.4.c, 4.5 and the rest.
     - 5.6.a: raising a row of today's commands in `store-cli-counts.e2e.test.ts`.
     - 6.4.b: the Owner reads the drafted opening sentences before they are saved.
     - 6.4.c: deleting working-memory entry `a84df9d5`, and queuing the two entries that wait for a date.
