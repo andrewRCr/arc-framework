@@ -121,17 +121,23 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 **1.1 Classes and factors.**
 
 - A **class** is a named base value in milliseconds, set for Linux. About four classes replace today's roughly 17
-  values. They sit a fixed ratio apart (the class ratio), the bottom class at the smallest limit in use today.
+  values. They sit a fixed ratio apart (the class ratio), the bottom class at the smallest limit in use today. The class
+  k steps above the bottom one has the bottom class's value times the class ratio to the power k, rounded up to a whole
+  millisecond, so rounding never accumulates (A5).
 - Each platform has one **factor**. Linux's is 1. Windows' and macOS's are each a chosen percentile of that platform's
   per-case ratios. A case's ratio is its slowest passing duration on the platform over its slowest passing duration on
   Linux, across the runs read, counted only for a case that passed on both and whose Linux duration is above the Linux
-  floor, since a tiny denominator makes a wild ratio. A platform with no factor takes Linux's.
+  floor, since a tiny denominator makes a wild ratio. A platform with no factor takes Linux's. The percentile is the
+  nearest rank: of the platform's n ratios in ascending order, the one at rank ⌈p × n⌉ for the percentile p, so a factor
+  is always a measured ratio. A factor is stored rounded up to two decimal places, and every effective limit uses the
+  stored value (A5).
 - A declaration's **effective limit** on a platform is its class's value times that platform's factor, rounded up to a
   whole millisecond. That one value is used everywhere: at run time, in the fit, and against the ceiling, floors and
   helper order.
 - A case's class is the smallest whose effective limit on every platform covers that platform's slowest passing sample
-  with the margin. The tail of ratios the percentile leaves out so lands a case in a higher class instead of raising
-  the factor for every case. A case with no Linux sample is sized on its other platforms alone.
+  with the margin. A limit covers a sample with the margin when it is at least the sample times the margin, a multiplier
+  above 1 (A5). The tail of ratios the percentile leaves out so lands a case in a higher class instead of raising the
+  factor for every case. A case with no Linux sample is sized on its other platforms alone.
 
 **1.2 The fit's named settings.** The Linux floor, the percentile, the class ratio, the margin and the number of nights
 read, beside the near-limit share (§ 9), the ceiling's share of the job (1.7), the re-derivation cadence (§ 8.7) and
@@ -188,6 +194,15 @@ process or a limit in code a test generates for its child, is a named class time
 - A helper in a separate worker process takes the class its parent passes. Two limits that must keep their order take
   named classes in that order, which a common factor preserves: `BARRIER_WAIT_TIMEOUT_MS` (30 s) in
   `__tests__/e2e/race-worker.ts` must outlast `DEFAULT_READY_TIMEOUT_MS` (20 s) in `__tests__/e2e/true-race.ts`.
+- Two limits that a test's result or its cleanup needs in a set order form an ordered pair (A7), each side a classed
+  limit or a limit a test checks (1.9). A case's, suite's or hook's limit can have to outlast a helper's: the readiness
+  case in `__tests__/integration/helpers/race-process-time-limits.test.ts` over the 5 s readiness limit
+  `readOnlyGitEndpoint` gives its Git daemon, and the `afterAll` in `__tests__/helpers/removal-sweep.ts` over
+  `SWEEP_BUDGET_MS` in `__tests__/helpers/temp-repo.ts`. A classed limit can have to stay under a fixed one: the 8 s
+  preparation poll in `__tests__/integration/gate-qualification.test.ts` under its unscaled 10 s controller deadline.
+  Every ordered pair, the helper pair above included, is a reviewed input in the table (§ 2). On every platform its test
+  runs, a pair's effective values keep their order, and the first derivation sets a classed outer declaration at least
+  one class above a classed inner one (8.3).
 - A limit inside code a test generates for its child process, such as the 10 s harness limit in
   `__tests__/integration/dev-build-managed-run.test.ts`, takes a class the test passes into the generated code.
 - The evidence probes' four Git calls pass `AbortSignal.timeout` into `createExecaGitExec`: one in
@@ -201,18 +216,20 @@ process or a limit in code a test generates for its child, is a named class time
 
 **1.7 The ceiling.** No effective limit on any platform exceeds a set share of the nightly job's 150-minute limit
 (`timeout-minutes: 150` in `/.github/workflows/full-portability.yml`), and the classes stop there. A case slower than
-the top class adds a class in the reviewed diff, within the ceiling. A case whose samples need more than the ceiling
-keeps the top class and is listed as too slow to fit, for a session to capture to be split or sped up. The script
-never writes a table that breaks the ceiling (8.2). A shard that still ends at the job limit writes no shard record
-(§ 13); the derivation reads no samples from it.
+the top class adds a class in the reviewed diff, within the ceiling. A declaration whose samples need more than the
+highest class the ladder allows, the last whose effective limit on every platform stays within the ceiling, takes that
+class and is listed as too slow to fit, for a session to capture to be split or sped up (A6). A time limit such a
+declaration still reaches is listed in the known-failures list under that capture (A6). The script never writes a table
+that breaks the ceiling (8.2). A shard that still ends at the job limit writes no shard record (§ 13); the derivation
+reads no samples from it.
 
 **1.8 Movement.**
 
 - The script raises a declaration's class or a platform's factor when one sample needs it, and never lowers one.
 - It lists what could come down (§ 8.4). A session lowers from that list in a reviewed change, re-checking the effective
-  limits that result, every class and factor it lowers taken together, against the samples of every case they reach.
-  The first derivation is such a change: it sets each declaration's class from its samples, below today's value where
-  they allow (§ 8.3).
+  limits that result, every class and factor it lowers taken together, against the samples of every case they reach and
+  against every ordered pair (1.6, A7). The first derivation is such a change: it sets each declaration's class from its
+  samples, below today's value where they allow (§ 8.3).
 - Outside the script, a declaration moves to a slower class only in an ordinary reviewed change that carries the case's
   measured durations (an evidenced move). A move up stands, since the script never lowers.
 - A declaration the first derivation protects with a floor (8.3) carries it in the table: its effective limit on the
@@ -236,9 +253,9 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
   scaling or lifting it, so a helper typed to take `TimeLimit` still accepts it. The lint rule accepts it only under its
   disable comment (§ 4).
 - **The table.** A checked-in data file beside the module holds each class's Linux value, each platform's factor, the
-  hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the reviewed inputs each with the
-  source revision its change was made against (8.6), and the derivation record: each run ID and attempt read with its
-  platform, and the source revision the table was derived at.
+  hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the ordered pairs (1.6, A7), the
+  reviewed inputs each with the source revision its change was made against (8.6), and the derivation record: each run
+  ID and attempt read with its platform, and the source revision the table was derived at.
 - **The lift.** The class function is the one place a lift applies: under a lift it returns ten times its value, capped
   by the lift cap. Only the lifted run's throwaway branch switches the lift on (§ 7); `main` carries no lift switch.
   Until the first derivation, `nestedRunLimit` applies the cap again after its Windows ×3, so no lifted limit exceeds
@@ -335,19 +352,23 @@ rules' tests.
   error names: a case limit (`Test timed out in <n>ms.`), a hook limit (`Hook timed out in <n>ms.` or the around-hook
   message), or a helper's limit (`TestTimeLimitError` anywhere along its cause chain). A timeout never raises a class:
     - a stop at a helper's or a hook's own limit lists that limit for an evidenced move;
-    - a stop at the case's limit, while the case's passing runs fit its class with the margin, flags the case as a
-      suspected intermittent hang (§ 10); when they do not fit, the samples raise the class themselves;
+    - a stop at the case's limit, while the case's passing runs on that platform fit the limit it stopped at, which its
+      message names, with the margin, flags the case as a suspected intermittent hang (§ 10); when they do not fit, the
+      samples enter the fit, which raises the class or, at the highest class the ceiling allows, lists the case as too
+      slow (1.7, A5, A6);
     - a stop at the case's limit with no passing sample on that platform among the runs read flags the case as a
       suspected hang, and raises nothing;
     - a case the known-failures list holds with an entry its time-limit error matches (§ 13) is never flagged;
     - a case with a timeout among the runs read is never listed to come down;
     - flags and listings come from Windows and macOS only, since the known-failures list has no Linux entries; a Linux
       timeout only keeps its case off the come-down list.
-- **Reports without the record.** A failed row in a report without a shard record, from a run before the record lands
-  or from the timing jobs, which write none (§ 13), cannot be classified. It only keeps its case off the come-down list
-  and, in the first derivation, at today's effective limit or above; it flags no hang and lists no helper or hook
-  limit. A case that times out only in such runs is flagged by a later derivation if it recurs. Reading those runs'
-  error text as a second classifier is set aside.
+- **Reports without the record.** A failed row in a report without a shard record, from a run before the record lands or
+  from the timing jobs, which write none (§ 13), cannot be classified. It only keeps its case off the come-down list
+  and, in the first derivation, at today's effective limit or above; it flags no hang and lists no helper or hook limit.
+  A case that times out only in such runs is flagged by a later derivation if it recurs. Reading those runs' error text
+  as a second classifier is set aside. In a report with a record, a failed row counts as explained only by a failed test
+  of its file and full name in the same archive's record with an error of its own, one such test for each failed row;
+  any other failed row is read the same way and listed for a session to reread the report and the record (A5).
 - **Grouping.** Rows group by file and full name. Rows one `it.each` registers under one title share its declaration,
   whose class covers the slowest of them; task location cannot tell them apart, since each reports the `it.each` call. A
   renamed case starts a new history.
@@ -420,7 +441,8 @@ It recomputes each factor and raises it when the percentile rises. It leaves hel
 
 **Fail closed.** The script writes a change only when it can establish it exactly: each row's declaration, uniquely,
 from the registering source as it stands (8.5); and one set of factors under which every class it writes covers its
-samples with the margin and every floor, the ceiling and every ordered helper pair hold, in whole milliseconds (1.1).
+samples with the margin, apart from a declaration too slow for the ceiling, which takes the highest class the ceiling
+allows (1.7, A6), and every floor, the ceiling and every ordered pair (1.6, A7) hold, in whole milliseconds (1.1).
 Whatever it cannot make consistent it leaves unwritten and lists for the session. The store conformance rows, which
 carry no location, are expected on that list at every run, at one session read for the shared declarations they reach;
 other listed items are expected rarely, each costing a read.
@@ -430,7 +452,8 @@ dispatch at the head it edits (8.5) and the lifted run, the last three by run ID
 factors with derived ones, folds in `nestedRunLimit`'s ×3, and proposes every named setting's default. It may set a
 class below today's value, as a reviewed lowering (1.8). Its rules:
 
-- a declaration with samples takes the smallest class that covers them on every platform with the margin;
+- a declaration with samples takes the smallest class that covers them on every platform with the margin, or, when no
+  class within the ceiling does, the highest the ceiling allows (1.7, A6);
 - where the lifted run left a case unresolved on a platform, its declaration takes the smallest class that covers every
   passing sample on every platform with the margin and, times that platform's factor, is at least today's effective
   limit there, `nestedRunLimit`'s ×3 included; the table records that limit as the declaration's floor on that
@@ -440,6 +463,8 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
 - a declaration with no sample on any platform, skipped or failing for another reason everywhere, keeps today's value
   rounded up to a class;
 - a declaration that registers several cases takes the highest class any of them needs;
+- a classed declaration in an ordered pair takes a class that keeps the pair in order on every platform its test runs, a
+  classed outer at least one class above a classed inner, and one that no class keeps in order is listed (1.6, A7);
 - each helper class takes today's value rounded up to a class, each project default as 1.4 states, and every project's
   `hookTimeout` the hook class, at least the lifted limits its suite hooks finished under (1.5).
 
@@ -447,7 +472,8 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
 
 - what could come down: declarations, project defaults and factors whose samples over the nights read would fit
   something lower with the margin, leaving out any case with a timeout among the runs read, or with a failure in a
-  report without the shard record, and any lowering that would take a declaration below its floor (1.8);
+  report without the shard record, and any lowering that would take a declaration below its floor (1.8) or break an
+  ordered pair (1.6, A7);
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
 - cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
@@ -467,12 +493,12 @@ locations from a whole-suite dispatch of `full-portability.yml` at the head it e
 merge, so the list stays small; the script rewrites the class at each declaration, upward only outside the first
 derivation, to the highest any of its rows needs.
 
-**8.6 Reproducibility.** Helper classes, the hook class, the floors and evidenced moves are reviewed inputs: the script
-never derives them. The table records each with the source revision the change that set it was made against, since a
-change cannot name its own commit, beside the runs read, the settings and the source revision. A replay takes the
-reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case classes and factors:
-given the prior table, the reviewed inputs, that revision and those runs, the script reproduces its raises and its
-lists while the runs' report artifacts are kept (`retention-days: 90` in
+**8.6 Reproducibility.** Helper classes, the hook class, the floors, the ordered pairs (A7) and evidenced moves are
+reviewed inputs: the script never derives them. The table records each with the source revision the change that set it
+was made against, since a change cannot name its own commit, beside the runs read, the settings and the source revision.
+A replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case
+classes and factors: given the prior table, the reviewed inputs, that revision and those runs, the script reproduces its
+raises and its lists while the runs' report artifacts are kept (`retention-days: 90` in
 `/.github/actions/full-portability-shard/action.yml`). Edits a session made for rows the script listed (8.5) and its
 lowerings from the list are not the script's, and their reviewed diffs name them.
 
@@ -600,19 +626,20 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
 
 The new ADR records: a limit is a hang detector; every limit is a named class times a derived factor per platform, Linux
 the reference at factor 1, measured in the nightly's Linux leg; a factor is a percentile of per-case ratios above a
-Linux floor, a case's class covers its slowest sample on every platform with the margin, classes stop at a share of the
-job, a project default is the floor for the cases that inherit it, and a declaration registering many cases takes the
-highest class any of them needs; a session re-derives with a script, never at run time, from each case's passing runs in
-the nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a session
-lowers from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed diff,
-and the table records its runs, settings, source revision and reviewed inputs so the script reproduces it while the
-reports are kept; a case moves to a slower class only with measured evidence in a reviewed change, never to clear a red
-run; every helper limit is a named class times the factor, hooks take one hook class, and a limit a test checks keeps
-its literal value; a timeout never raises a class: one at a helper's or hook's limit puts that limit up for review, and
-a case that ends at its case limit while its passing runs fit its class, or does not finish under a lifted limit, is
-investigated as a hang; each nightly publishes its near-limit cases, which prompts re-derivation; the lint rule and the
-type check enforce named classes. It names the alternatives weighed and how this differs from common practice: deriving
-each first class, and requiring evidence to move one.
+Linux floor, a case's class covers its slowest sample on every platform with the margin, or, too slow for that, takes
+the highest class the ceiling allows (A6), classes stop at a share of the job, a project default is the floor for the
+cases that inherit it, and a declaration registering many cases takes the highest class any of them needs; a session
+re-derives with a script, never at run time, from each case's passing runs in the nightly reports, raising a class or
+factor on one sample that needs it and never lowering one, while a session lowers from the script's list in a reviewed
+change, with the fit's settings named and changed only in a reviewed diff, and the table records its runs, settings,
+source revision and reviewed inputs so the script reproduces it while the reports are kept; a case moves to a slower
+class only with measured evidence in a reviewed change, never to clear a red run; every helper limit is a named class
+times the factor, hooks take one hook class, and a limit a test checks keeps its literal value; a timeout never raises a
+class: one at a helper's or hook's limit puts that limit up for review, and a case that ends at its case limit while its
+passing runs fit the limit it ended at (A5), or does not finish under a lifted limit, is investigated as a hang; each
+nightly publishes its near-limit cases, which prompts re-derivation; the lint rule and the type check enforce named
+classes. It names the alternatives weighed and how this differs from common practice: deriving each first class, and
+requiring evidence to move one.
 
 ### 15. Cut cases
 
@@ -805,6 +832,15 @@ This change lands when:
 11. **A case the lifted run could not reach is recorded as hidden** (A4): each case a selected suite hook hid in both
     runs, that hook ending at its capped lifted limit each time, is recorded by name as hidden behind it, and the hook
     is routed as a suspected hang.
+12. **The fit's arithmetic is the stated one** (A5): the script's tests hold each factor to the nearest-rank percentile
+    of its platform's per-case ratios, stored rounded up to two decimal places; each class's value to a whole
+    millisecond; each class, apart from a declaration too slow for the ceiling (A6), to an effective limit at least its
+    slowest sample times the margin; and each case stop to the limit its message names.
+13. **A declaration too slow for the ceiling takes the top class** (A6): the derived table writes it at the highest
+    class within the ceiling on every platform and lists it as too slow to fit, and no effective limit exceeds the
+    ceiling.
+14. **Ordered limits stay in order** (A7): the table records every ordered pair, and in the derived table each pair's
+    effective values keep their order on every platform its test runs.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -839,3 +875,9 @@ the Linux leg's shard count.
   _Supersedes:_ § Non-Goals ¶1, ¶2. _Trigger:_ 4.2 door. _Work:_ 5.R. _Revalidated:_ pending → 5.6.
 - **A4** — 2026-12-24 — spec-depth: a case hidden in both lifted runs by a suite hook at its cap closes as hidden.
   _Supersedes:_ none. _Trigger:_ 4.5.b must-stop. _Work:_ none. _Revalidated:_ pending → 5.6.
+- **A5** — 2026-12-24 — spec-depth: the fit states its arithmetic, reads a stop by its limit and an unmatched failure
+  as unclassified. _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.1.R. _Revalidated:_ pending → 5.6.
+- **A6** — 2026-12-24 — design: a declaration too slow for the ceiling takes the top class and is listed.
+  _Supersedes:_ § 8.2 ¶2. _Trigger:_ 5.1 door. _Work:_ 5.1.R2. _Revalidated:_ pending → 5.6.
+- **A7** — 2026-12-24 — spec-depth: two limits a test needs in a set order form an ordered pair the fit keeps.
+  _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.R2. _Revalidated:_ pending → 5.6.
