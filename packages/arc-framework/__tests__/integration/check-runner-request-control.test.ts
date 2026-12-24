@@ -187,7 +187,7 @@ it.each([[["SIGHUP"], true], [["SIGINT", "SIGHUP"], true], [["SIGHUP", "SIGINT"]
     expect(raised).toEqual(escalates ? ["SIGHUP"] : []);
   } finally {
     vi.useRealTimers();
-    original(pid, "SIGKILL");
+    try { original(pid, "SIGKILL"); } catch { /* Windows cannot ignore a stop, so the adapter has already ended there */ }
     await attempt;
     await control.finish(false);
   }
