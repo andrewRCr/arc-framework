@@ -4342,3 +4342,29 @@
   test that every form the method lists passes the check.
 
 - _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
+
+### `[ ]` **Catch method declarations that are missing, unused or misspelled**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `3009fb6c`
+
+- _Kind:_ Fix
+- _Area:_ Checks and hooks
+- _Waits on:_ `review-orchestration-right-sizing` and `shared-inbox-model`, which rewrite some of these workflows
+
+- _Observation, mismatches the audit passes:_ `session-handoff.template.md` uses `commit-footer` and doesn't declare it.
+  `prepare-design-unit.md` and `verify-design-unit.md` declare it and never use it, and `verify-design-unit.md` uses
+  `validate-criteria` undeclared. `prepare-design-unit.md` also commits the review copy without giving a message or a
+  footer. `audit-method-triggers.ts` checks only that each method can be reached, and it doesn't read skills.
+
+- _Observation, projects' own files:_ `strategy-workflow-authoring.md` says the hooks check that declared names are real
+  methods. A misspelled name in a project's own workflow, or in a method it has edited, was read to pass. Reproduce
+  this one first.
+
+- _Approach:_ compare each workflow's declarations with the methods its body names, in both directions, and check names
+  in project files. Correct the workflows above. If a full comparison brings too many false reports, say what the audit
+  can't see in the strategy instead.
+
+- _Also:_ no test would fail if the task interlock's callout were deleted from `process-task-loop.md`; add one.
+
+- _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
