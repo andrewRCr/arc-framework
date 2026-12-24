@@ -39,7 +39,7 @@ it("prints each group, why an entry is set apart, and the queue with its version
   const queue = await seedQueue(h.context, personal(B, "cccccccc")), { version } = await listedEntry(h.context, "personal", A);
   expect(await run(h.context.store, await configured())).toEqual({ exit: 0, stderr: "", stdout: [
     "Undecided: 1", `  ${A} ${version} Concern (Hold)`, "Set apart: 1", `  ${B} Other: in your Errand queue`,
-    `Queue: 2, at version ${queue.version}`, `  personal:${B} ${B}`, "  personal:cccccccc cccccccc (gone: nothing records where it went)", ""].join("\n") });
+    `Queue: 2, at version ${queue.version}`, `  personal:${B} ${B}`, "  personal:cccccccc cccccccc (gone: nothing records where it went)", "Units named: 0", ""].join("\n") });
 });
 
 it("covers two of the periods the project's configuration sets", async () => {
@@ -70,6 +70,14 @@ it("names the step to take while state is not off the branch, in its own shape",
   const result = await run(store, await configured(), "personal", { json: true });
   expect(result.exit).toBe(1);
   expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(result.stdout))).toMatchObject({ state: "refused", code: "unsupported", remedy: { text: inboxListStep("personal") } });
+});
+
+it("prints each unit named, with what is open under the name", async () => {
+  const h = createInboxHarness(), unit = await h.workUnit(), { name } = unit.reference.owner;
+  await h.inbox("personal", [name, "never-was"].map((target, index) => entry(String(index + 1).repeat(8)).replace("- _Id:_", `- _WU_Target:_ \`${target}\`\n- _Id:_`)).join("\n\n"));
+  expect((await run(h.context.store, await configured())).stdout.split("Units named: 2\n")[1]).toBe([`  ${name}, named by 11111111`,
+    `    design unit ${name} (owned by test-user; active; scope window unknown: activated; without its checkout here, whether verification began cannot be read; ask arc status ${name} --json)`,
+    "  never-was, named by 22222222: no open work has this name", ""].join("\n"));
 });
 
 it("prints an entry's past removals under it", async () => {

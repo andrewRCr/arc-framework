@@ -2,6 +2,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { InboxTriageResultSchema } from "../../src/lib/inbox/triage.js";
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
@@ -12,6 +13,8 @@ import { recordReferences } from "../../src/lib/store/identity.js";
 import { entryVersion } from "../../src/lib/store/kinds/entry-fields.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
+import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+import { removalRecord, removeEntries, seedList } from "../helpers/store/removal-writes.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -243,4 +246,28 @@ it.each(["default", "separate"] as const)("stops inbox when a reader discards a 
   expect.soft(first.exitCode).toBe(1);
   expect(JSON.parse(first.stdout)).toMatchObject({ state: "refused", code: "store-moved",
     provenance: { class: "recoverable", store: expect.any(String) } });
+});
+
+it("reads all that a triage plans from through the registered command", async () => {
+  const f = await fixture(), unit = f.reference("work-item/meta"), { name } = unit.owner;
+  await seed(f, unit, makeMetaFixture(name, { owner: "alice", state: "Active" }));
+  const list = await seedList(f, "project-inbox/inbox", ["12345678"]);
+  await removeEntries(f, list, [removalRecord(list.reference, "12345678", { reason: "Too small" })]);
+  await seed(f, f.reference("personal/inbox"), `## Work Unit\n${capture.replace("WU_Target: example", `_WU_Target:_ \`${name}\``)}\n`);
+  const { exitCode, stdout } = await invoke(f, ["inbox", "personal", "--triage", "--json"]);
+  expect(exitCode).toBe(0);
+  expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(stdout))).toMatchObject({ state: "read", undecided: [{ id: "12345678", pastRemovals: [{ from: { list: "project" }, reason: "Too small" }] }],
+    setApart: [], queue: { state: "listed", version: null, members: [] }, units: [{ name, entries: ["12345678"], state: "open", items: [{ type: "work-unit", owner: "alice", ask: `arc status ${name} --json` }] }] });
+  const text = await invoke(f, ["inbox", "personal", "--triage"]);
+  expect(text).toMatchObject({ exitCode: 0, stdout: expect.stringMatching(/^Undecided: 1\n {2}12345678 v1:[0-9a-f]{16} Concern\n {4}Removed before: declined on /u) });
+});
+
+it("refuses a triage in its own shape when the store moved while it was read", async () => {
+  const f = await fixture();
+  const { exitCode, stdout } = await invoke(f, ["inbox", "personal", "--triage", "--json"], { wrap: handle => ({ ...handle, close: async () => {
+    await handle.close();
+    return { code: "store-moved", class: "recoverable", condition: "The store's location moved.", remedy: { text: "Run the command again." }, store: "elsewhere" };
+  } }) });
+  expect(exitCode).toBe(1);
+  expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-triage", state: "refused", code: "store-moved" });
 });

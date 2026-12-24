@@ -49,6 +49,8 @@ function triageLines(result: TriageRead): string[] {
     `Set apart: ${result.setApart.length}`,
     ...result.setApart.map(entry => `  ${entry.id === undefined ? "" : `${entry.id} `}${entry.title}: ${entry.reasons.map(describeReason).join("; ")}`),
     ...queueLines(result.queue),
+    `Units named: ${result.units.length}`,
+    ...result.units.flatMap(unitLines),
   ];
 }
 
@@ -67,6 +69,19 @@ function queueLines(queue: TriageRead["queue"]): string[] {
   if (queue.state === "refused") return [`Queue: it cannot be read, so no entry is known to be queued. ${queue.reason} ${queue.remedy.text}`, ...conflicts];
   return [`Queue: ${queue.members.length}${queue.version === null ? "" : `, at version ${queue.version}`}`,
     ...queue.members.map(({ inbox, id, title, gone }) => `  ${inbox}:${id} ${title}${gone === undefined ? "" : ` (gone: ${describeGone(gone)})`}`), ...conflicts];
+}
+
+function unitLines({ name, entries, state, items }: TriageRead["units"][number]): string[] {
+  const none = { open: "", "not-open": "no open work has this name", unknown: "some open work cannot be read, so whether this is open is not known" }[state];
+  return [`  ${name}, named by ${entries.join(", ")}${none === "" ? "" : `: ${none}`}`, ...items.map(item => `    ${describeItem(item)}`)];
+}
+
+function describeItem({ type, name, owner, state, scopeWindow, ask, unread }: TriageRead["units"][number]["items"][number]): string {
+  const kind = { "work-unit": "design unit", cohort: "cohort", errand: "Errand", "partial-errand": "partial Errand" }[type];
+  const facts = [...(owner === null ? [] : [`owned by ${owner}`]), ...(state === undefined ? [] : [state]),
+    ...(scopeWindow === undefined ? [] : [`scope window ${scopeWindow.window ?? "unknown"}: ${scopeWindow.reason}`]),
+    ...(ask === undefined ? [] : [`ask ${ask}`]), ...(unread === undefined ? [] : [`its record cannot be read: ${unread}`])];
+  return `${kind} ${name}${facts.length === 0 ? "" : ` (${facts.join("; ")})`}`;
 }
 
 function describeGone({ moved, removals }: NonNullable<Extract<TriageRead["queue"], { state: "listed" }>["members"][number]["gone"]>): string {

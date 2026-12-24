@@ -168,7 +168,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     ],
     notes: [
       ["The triage read:", "The undecided entries, each with its past removals from either inbox. The entries set apart, each with why: queued, in flight, edited after it moved, in conflict, or malformed. "
-        + "Your Errand queue, with where each member went whose entry is gone. "
+        + "Your Errand queue, with where each member went whose entry is gone. Each design unit an entry names, with its owner, state and scope window. "
         + "The search for past removals covers two periods of inbox.review_after_days."],
     ],
   },

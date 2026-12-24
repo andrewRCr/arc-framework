@@ -8,6 +8,7 @@ import { readInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
+import { NamedUnitSchema, readNamedUnits } from "./named-units.js";
 import { describeHome, EntryHomeSchema, openWorkLookup } from "./open-work-lookup.js";
 import { describeRemoval, PastRemovalSchema } from "./past-removals.js";
 import { QueueConflictSchema } from "./queue-conflicts.js";
@@ -39,6 +40,8 @@ export const InboxTriageResultSchema = z.discriminatedUnion("state", [
     undecided: z.array(ReadableEntrySchema.extend({ pastRemovals: z.array(PastRemovalSchema) })),
     setApart: z.array(z.union([ReadableEntrySchema.extend({ reasons }), MalformedEntrySchema.extend({ reasons })])),
     queue: TriageQueueSchema, removalsSince: z.iso.datetime(),
+    /** each name that a well-formed entry gives as its target, queued entries and those set apart included */
+    units: z.array(NamedUnitSchema),
     /** what could not be read, so that nothing here speaks for it */
     warnings: z.array(InboxWarningSchema).optional() }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("inbox-triage"), state: z.literal("refused"), code: z.string(), reason: z.string(),
@@ -71,10 +74,12 @@ export async function readInboxTriage({ reviewAfterDays }: { reviewAfterDays: nu
   if (divided.status === "refused") return refuseTriage(divided.refusal);
   const described = await describeQueue(queue, { personal: inbox.result, removals: found.result.removals, reads }, context);
   if (described.status === "refused") return refuseTriage(described.refusal);
-  const warnings = [...unreadPartial(partial), ...found.result.warnings];
+  const named = await readNamedUnits(inbox.result.rows, reads.work);
+  if (named.status === "refused") return refuseTriage(named.refusal);
+  const warnings = [...unreadPartial(partial), ...found.result.warnings, ...named.result.warnings];
   return { schemaVersion: 1, mode: "inbox-triage", state: "read", list: "personal",
     ...withQueued(divided.result, described.result, found.result.removals), queue: described.result,
-    removalsSince: found.result.since.toISOString(), ...(warnings.length === 0 ? {} : { warnings }) };
+    removalsSince: found.result.since.toISOString(), units: named.result.units, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
 /** render a triage read that could not be made

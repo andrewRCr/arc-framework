@@ -302,7 +302,7 @@ arc base sync [--json]
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
 # Read what a triage of your personal inbox plans from — its undecided entries with their past removals, those set apart
-# with why, and your queue
+# with why, your queue, and the design units that entries name
 arc inbox personal --triage [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
   [--home-version <version>] [<options>]

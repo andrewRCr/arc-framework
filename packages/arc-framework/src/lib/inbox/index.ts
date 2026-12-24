@@ -4,6 +4,7 @@ export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContex
 export { readInboxTriage, InboxTriageResultSchema, type InboxTriageResult } from "./triage.js";
 export { divideInbox, SetApartReasonSchema, type DividedInbox, type SetApartEntry, type SetApartReads, type SetApartReason } from "./set-apart.js";
 export { describeHome, EntryHomeSchema, openWorkLookup, readOpenUnit, type EntryHome, type OpenUnitRead, type OpenWorkLookup } from "./open-work-lookup.js";
+export { NamedUnitSchema, readNamedUnits, type NamedUnit } from "./named-units.js";
 export { readReviewAfterDays } from "./settings.js";
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 export { routeEntries, routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
