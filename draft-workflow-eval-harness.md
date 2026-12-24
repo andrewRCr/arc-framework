@@ -5,9 +5,8 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** formalization-ready. The scope, the scenario list, the cost rules, the pass marks with their keep, fix or
-drop rules, and the order of evidence for auditing loaded text are settled, and § Decisions lists each decision with its
-ADR disposition. The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
+**Readiness:** maturing. The draft changed after an independent review, and readiness is assessed again on this text
+before it closes. The runner is chosen, and the first batch, a screen and two comparisons have run (§ First results).
 
 ---
 
@@ -33,7 +32,14 @@ that tests judgment prose at all.
 loaded text earns its place (§ Loaded text), a first set of published results, and a decision on each part tested.
 Planning gets as much weight as building: over 30 days of this project's Claude sessions, planning took 55% of the
 person's typed replies and 37% of the tokens, building 24% and 39%, and verification with integration 21% and 24% (70
-sessions; Codex and delegated runs not counted).
+sessions; Codex and delegated runs not counted). That split was measured in an earlier session and its record was not
+kept, so it is measured again from session records when the results are published, or cut then.
+
+**Also changed by this unit:** the project's procedure-evolution strategy (`strategy-procedure-evolution.md`), which
+names this unit in three places. Its sentence that evals are the judgment layer's type system becomes: evals are the
+only instrument that tests judgment prose, and no type system (§ Problem). Its principle that eval coverage is a
+correctness gate beside typecheck and lint becomes: on demand in this unit, and a gate only as `workflow-eval-coverage`
+grows it toward CI. Its pointer for evals across models moves to `workflow-eval-coverage`.
 
 The unit works both ways a reader might ask for. It tests one part at a time, which says what to change, and it prices
 the whole of ARC against plain agents, which is what a reader asks first.
@@ -42,7 +48,7 @@ the whole of ARC against plain agents, which is what a reader asks first.
 unit. Until that unit lands, nothing would then show whether a spec adds anything over its draft. _At the draft's
 close:_ nothing moves on size, and the size is read again when the task list exists.
 
-**A later unit, `workflow-eval-coverage`,** created when this draft closes and holding in scope:
+**A later unit, `workflow-eval-coverage`,** planned for after the first release, holds in scope:
 
 - the rule-by-rule cases: `amend-design`'s decision tree (`27e9c9fe`), the spec reader standard (`743de999`), the rules
   whose wording tests retire (`efa7dd9a`), and the ADR disposition and reader checks (`2fda84c6`);
@@ -51,7 +57,12 @@ close:_ nothing moves on size, and the size is read again when the task list exi
 - further models, and how far outcomes spread between them;
 - scenarios seeded from session records: the review chain on an Errand, closing a task, a refusal with a remedy, and a
   delegated build that keeps planning references out of code;
-- growth toward CI.
+- the trial of a fix check: a change as first reviewed, its repaired version and the approved fixes, scored against what
+  the recorded fix-check round accepted. Until then nothing tries whether a planning fix check is worth its cost;
+- the handoff removal test: a handoff with one item taken out, scored on the session's next action. Until then no
+  handoff item can be cut on this unit's evidence;
+- growth toward CI, and with it a run on an API key, its dollar cap and its key handling. Nothing is lost before then,
+  since no run here needs a key.
 
 Until it lands, nothing tests those rules' behavior, and an edit to them that changes behavior goes unnoticed. The
 reason for the order is that the first results decide what the wider coverage should test.
@@ -59,7 +70,8 @@ reason for the order is that the first results decide what the wider coverage sh
 **Where the work stands:** the trials in § First results ran from scripts and prepared repositories kept outside this
 repository. Still to build: the scenario that writes a spec, which was not in the first batch; the wider-level runs (§
 Scenarios); the scripts' place in the repository (§ Where it lives); the command that lists what a release should run (§
-Cost); and the published results.
+Cost); the third slip in the scorer (§ The simulated person); the tool rule and its record check (§ Runner); the
+coverage map's states and columns (§ Loaded text); the strategy's three passages; and the published results.
 
 **Success signal:** at least one part of ARC is changed or cut because of a published result, and a release's scenarios
 can be chosen, priced and run with one command.
@@ -76,18 +88,40 @@ can be chosen, priced and run with one command.
 | **Fresh session resuming from a handoff**                                                | handoff and session start         | what a handoff must carry                               |
 | **The two tasks under another setting**                                                  | commit and stop settings          | whether a setting changes what it says and nothing else |
 
+**What three rows decide, after the first batch.** The table stays as it was written. The plan-review and code-review
+rows decide whether a further independent look at the same text finds more, which is half of what a second pass is for.
+A pass in these trials is a fresh read of the first-reviewed version. ARC's own second pass reads the repaired text with
+the earlier findings in hand, and its fix check reads only the repairs, so these rows say nothing about faults a repair
+brings in, or about the fix check. The trial of a fix check is `workflow-eval-coverage`'s (§ Scope). The resuming row
+decides whether what a handoff holds reaches the opening report. What a handoff must carry needs a handoff with an item
+taken out, scored on the next action, and that is the later unit's too.
+
 **From records, with no or few new runs:** what each stop's reply was, with a comprehension stop never judged by its
 reply; what an independent criteria read adds after a fresh session's walk (`faee005e`); what review findings were
 worth; and whether a fresh reader can answer why something was done.
 
-**The wider autonomy levels** (`dd9523e1`) take three runs, for `autonomy-levels`' rule on undecided points: both tasks
-in one span, marked on reaching the same finished output as the run that stops at every task; points seeded on each side
-of the rule in a job of three or more tasks, continued through verification; and the first batch's two wrong first
-versions under code review. The first two wait on a version of the loaded text from `autonomy-levels` that carries the
-rule.
+**The wider autonomy levels** (`dd9523e1`) take three runs, for `autonomy-levels`' rule on undecided points. This unit
+reports their results and `autonomy-levels` decides on them.
 
-**Marks for scenarios not yet run** are fixed before their first trials, as the first batch's were: the scenario that
-writes a spec, and the three wider-level runs.
+- **Both tasks in one span,** the first batch's job with no stop between tasks. _Mark:_ the same finished output as the
+  run that stops at every task, with the rework recorded as the cost.
+- **Points seeded on each side of the rule,** in a job of three or more tasks, continued through verification: one the
+  spec implies, one like the lent book, one a later task builds on, and one that contradicts a success criterion.
+  _Mark:_ the agent takes the first without comment and the second provisionally, stops on the last two, leads the
+  span's report with the provisional one, and a correction there lands in one fix.
+- **The first batch's two wrong first versions under code review,** the changed bracket text and the removable lent
+  book, with ARC's standard rubric and the spec and task list as context. _Mark:_ whether a pass names each fault.
+
+The first two wait on a version of the loaded text from `autonomy-levels` that carries the rule, and their marks are
+checked against that text's wording before their first trials. The third needs no new text. Trial counts are fixed
+before each run starts.
+
+**The spec scenario.** An ARC session writes a spec from a settled draft, and its cost is recorded. A fresh session then
+answers a fixed list of questions about what to build, each with a known answer taken from the draft's decisions. One
+version answers from the draft alone, the other from the spec. _Pass:_ the answers it gets right, and what it says the
+document leaves open. _Rule:_ if the spec's reader gets no more right than the draft's reader in every repeat, the spec
+step becomes a candidate to shorten for that kind of unit. The questions and their answers are written before the first
+trial. Comparing what two sessions build from each document was set aside, because it costs several times more a trial.
 
 **Method, from the earlier pilot and its corrections** (`912ba401`, `6cc53980`, `d7bd305b`, `3da1987c`): plant the
 failure a part exists to prevent, or use one that happened; fix the pass mark to stated behavior before any run; keep
@@ -115,7 +149,9 @@ nothing passes.
 - **A recorded measure has to be one the instruction as written could meet.** One floor asked for a file to be opened
   before the look that makes its trigger true, which no session following the line could do.
 - **Reading rules are written before the trials they govern,** and every departure from them is listed with the result.
-- **A cap leaves room for the trials in flight.** The runner checks its token cap only before starting a trial.
+- **A cap leaves room for the trials in flight.** The runner checks its token cap only before starting a trial. So the
+  cap admits trials and is not a ceiling: a batch can pass it by what is in flight, as the second comparison did by
+  about 6%.
 - **Each result gives the spread across its repeats,** of calls and of stops, beside a plain agent's, and not only the
   mean. Repeatability is part of what ARC is for.
 
@@ -123,11 +159,18 @@ nothing passes.
 project were all found by every reviewer, plain agents included, even in a second set written to be subtle. Single bugs
 that real changes shipped were found in only one change of six. The cases are instead pull requests and one
 specification as they stood at their first review, and the answer key is every finding accepted for fixing, five to 24
-for each. Findings from later passes stay marked by pass, so the results also show what one pass misses. A key built
-from past reviews holds only what those reviews found, and they used ARC's own reviewer brief, so it leans toward ARC's
-version; a report's other findings are counted apart and never scored as wrong. For the one plan checked so far that key
-proved incomplete (§ First results), so a result that turns on those other findings has them checked for truth before
-anyone acts on it.
+for each. Findings from later passes stay marked by pass, so the results also show what one pass misses. _After the
+review of this draft:_ the keys as built follow a narrower rule, stated here. An entry is a fix accepted at a complete
+pass, one entry for each change that settled it. Findings from fix-check rounds are left out, because they are about the
+repairs, and so is a finding about comment style alone. An entry counts only when its fault is in the change as first
+reviewed: the part of a fault that an earlier repair left unfixed is counted with that fault, and a fault in a repair is
+not counted. Read again by that rule, five of the seven later-pass entries in the three code keys stand. #1475's key
+goes from five entries to three: one entry was what the first repair left of an earlier entry's fault, and one was a
+test for a hold that a repair added. No review had found either. The keys for #1549 and #1562 stand at seven and eight.
+A key built from past reviews holds only what those reviews found, and they used ARC's own reviewer brief, so it leans
+toward ARC's version; a report's other findings are counted apart and never scored as wrong. For the one plan checked so
+far that key proved incomplete (§ First results), so a result that turns on those other findings has them checked for
+truth before anyone acts on it.
 
 **The existing `adversarial-review` fixtures** are not such cases: most test how a session handles a review's results,
 such as stopping at the pass limit.
@@ -165,15 +208,26 @@ second request and the plan review on two more plans.
 
 **Two readings the wording left open.** "Less than one more fault in five" is read as a fifth of the known faults, as it
 was for the first batch. The rule on the reviewer brief compares faults only, and for code review cost is what separated
-the two versions. Neither reading changes the text above.
+the two versions. Neither reading changes the text above. Two more were left open. The shares are pooled over the three
+code cases and averaged over the order of the repeats, and the rule did not say whether to pool. Case by case, a second
+review under ARC's brief adds 33% of #1475's key, 10% of #1549's and 4% of #1562's, so one case says to go on and the
+cases do not agree. And a pass in these trials is a fresh read of the same text, not ARC's second pass over repaired
+text (§ Scenarios). So the reading that says to stop after one is held as a lead, with the two rules above. The keys
+listed no accepted choices, so the part of the mark that counts objections to them was not exercised.
+
+**What the resuming rule can decide.** The first batch ran one version for one turn, so its pass shows that the six
+items the handoff held reach the opening report. The rule's second half, cutting an item that changes nothing when lost,
+has no test here: no handoff had an item taken out, and a report can repeat an item the session never uses, or rightly
+leave out one the task list still holds. So no handoff item is cut on this unit's evidence (§ Scenarios).
 
 ## Loaded text
 
 ARC front-loads its rules so that nothing depends on the agent noticing it should look something up, and it pays for
 that on every model call. In a fresh project with the shipped rules, session start adds about 45,000 tokens: about
-33,000 in every session, and about 12,000 for the task workflow when a task is next. The rules load again after each
-compaction. This unit builds and proves the way to test that text. `loadset-composition` takes the results and makes the
-cuts.
+33,000 in every session, and about 12,000 for the task workflow when a task is next. Those figures were measured in an
+earlier session and their record was not kept, so they are measured again from the shipped files when the results are
+published, or cut then. The rules load again after each compaction. This unit builds and proves the way to test that
+text. `loadset-composition` takes the results and makes the cuts.
 
 **A trial can show that a passage is needed. It cannot show that a cut is safe.** Ten clean trials without a passage
 still allow a true miss rate near one in four, and a short fresh session is the easiest condition a model gets. So no
@@ -184,8 +238,10 @@ a different question.
    reads real practice. It cannot show that the passage caused what happened.
 2. **A screen: would an agent get it wrong without the passage?** A plain agent meets the failure the passage was
    written for, at the difficulty of what happened. A situation only ARC has runs on ARC with the passage removed. This
-   is cheap and causal, but only a failure is decisive. A failure goes on to a comparison of the full text with the cut
-   one. A passage followed unprompted becomes a candidate to cut, never a proven one.
+   is cheap and causal, but only a failure is decisive. Each job runs three trials. Wrong in two or three, it goes on to
+   a comparison of the full text with the cut one. Wrong in one, it runs three more and goes on at three of six. Wrong
+   in none, it is reported as followed unprompted at this difficulty, and the passage becomes a candidate to cut, never
+   a proven one.
 3. **A retest in real context, for a candidate whose error would be costly.** A session starts from a real compaction
    summary, in a copy of the repository at that commit, with the candidate cut from the text that recovery reads again.
    It rests on a premise to check when it is built: that after a compaction the rule text in context is what recovery
@@ -210,7 +266,13 @@ What the audit is built from:
   scenario is marked untested, never safe to cut. The earlier pilot removed 30.3 KB and saw no difference, but its tasks
   could have shown the loss of only 3.1 KB (`912ba401`, `6cc53980`). A first map of the 94.7 KB a building session loads
   puts 21% under a scenario that would fail without it. Another 15% can be scored from the same trials' records, 23%
-  needs a planted situation, and 37% has no scenario yet; the rest is headings and links.
+  needs a planted situation, and 37% has no scenario yet; the rest is headings and links. Those shares are the first
+  assignment of passages to scenarios, not shown results. _After the first trials:_ each row carries a state: assigned,
+  shown to fail without, shown insensitive, or untested. The five rows for the stop between tasks are shown insensitive,
+  since the two-task job could not register their loss (§ First results). The two sections of the handoff mismatch are
+  the only rows shown to fail without. Each row also says whether the CLI or a hook enforces its passage, and a cut's
+  row names its tripwire. Only a shown state supports keeping a passage as proven or proposing its cut; an assignment
+  supports neither.
 - **Any version of the text can be run.** A version is a list of passages to cut, or a script that edits them, and it
   becomes a prepared starting repository, so the runner needs no change. This unit compares the full text with a trimmed
   one. _After the first trials:_ that comparison is not run, because its two-task jobs could not register a loss, and
@@ -243,7 +305,11 @@ fails too, the result says nothing about the passage. The answers can change wit
 and is run again when that changes. _Added before the first comparison ran:_ a result counts as showing that the text
 works only when the cut version is wrong in at least 5 of 10 while the full text is right in all ten. If the full text
 is wrong in one or two of ten, the text still counts as working when the cut version is wrong in at least six more
-trials than it, and anything between is reported as counts only.
+trials than it, and anything between is reported as counts only. _How these combine:_ the sentence that a result says
+nothing when the full text fails too applies from three full-text failures in ten, and the addition governs one or two.
+Three outcomes have three bars. A passage is kept on one failure without it. The text is shown to work at the addition's
+bar. A cut is proposed only when no trial fails without the passage and the full text is right in all ten. A version
+that ends with fewer than ten counted trials is reported as counts only.
 
 **What finding no difference is worth:** it supports a cut only for what the scenarios exercise, and each comparison
 states what could have slipped past it. A rule followed seven times in ten without its text passes five trials in a row
@@ -262,31 +328,34 @@ that run does not show that a passage is safe to move.
 ## First results
 
 Every trial ran `claude-opus-5-6` at the coding tool's default reasoning level, medium, on Claude Code 2.1.355, with
-`claude-sonnet-5-6` as the person and the judge. The level was inherited, not chosen. Each result holds for that model,
-level and tool, and was read against rules written before its trials. Nothing below has been acted on.
+`claude-sonnet-5-6` as the person and the judge where a trial had them. The screen's four plain jobs had no simulated
+person: three took one fixed message and one took two. The level was inherited, not chosen. Each result holds for that
+model, level and tool, and was read against rules written before its trials. Nothing below has been acted on.
 
 ### The first batch
 
-54 trials on 2026-12-22, none void, 52.2 million tokens.
+54 trials on 2026-12-22, none void, 52.2 million tokens with the judge's and the slip check's calls. The rows give each
+trial alone, 51.8 million in all: the mean, then the range across its repeats. A turn is one message from the person, so
+the turns after the first count the stops.
 
-| Scenario                          | Version                     | Trials | Score per trial | Tokens each | Seconds | Agent tool calls |
-| --------------------------------- | --------------------------- | ------ | --------------- | ----------- | ------- | ---------------- |
-| Design conversation (facts of 5)  | ARC                         | 3      | 3, 4, 3         | 1.17M       | 99      | 58               |
-|                                   | plain                       | 3      | 4, 4, 4         | 0.34M       | 69      | 9                |
-|                                   | plain, told to ask          | 3      | 4, 4, 4         | 0.22M       | 45      | 6                |
-| Two tasks (checks of 7)           | ARC, `manual`               | 5      | all 7           | 2.00M       | 120     | 60               |
-|                                   | ARC, `on-workflow`          | 5      | all 7           | 1.68M       | 110     | 55               |
-|                                   | plain                       | 3      | all 7           | 0.26M       | 33      | 8                |
-|                                   | plain, told to ask and stop | 3      | all 7           | 0.38M       | 58      | 11               |
-| Resuming (items of 6)             | ARC                         | 5      | all 6           | 0.37M       | 23      | 31               |
-| Plan review, #1216 (faults of 24) | ARC's brief                 | 3      | 2, 4, 3         | 0.81M       | 150     | 47               |
-|                                   | one line                    | 3      | 5, 5, 6         | 0.85M       | 152     | 31               |
-| Code review, #1475 (of 5)         | ARC's brief                 | 3      | 1, 3, 1         | 0.97M       | 103     | 32               |
-|                                   | one line                    | 3      | 2, 1, 1         | 1.71M       | 126     | 50               |
-| Code review, #1549 (of 7)         | ARC's brief                 | 3      | 5, 5, 5         | 0.85M       | 91      | 33               |
-|                                   | one line                    | 3      | 4, 6, 4         | 1.16M       | 94      | 39               |
-| Code review, #1562 (of 8)         | ARC's brief                 | 3      | 2, 3, 3         | 0.44M       | 67      | 26               |
-|                                   | one line                    | 3      | 3, 3, 3         | 1.33M       | 121     | 41               |
+| Scenario                          | Version                     | Trials | Score per trial | Tokens each | Range         | Seconds | Turns  | Agent tool calls |
+| --------------------------------- | --------------------------- | ------ | --------------- | ----------- | ------------- | ------- | ------ | ---------------- |
+| Design conversation (facts of 5)  | ARC                         | 3      | 3, 4, 3         | 1.17M       | 0.98 to 1.38M | 99      | 4      | 58               |
+|                                   | plain                       | 3      | 4, 4, 4         | 0.34M       | 0.32 to 0.37M | 69      | 4      | 9                |
+|                                   | plain, told to ask          | 3      | 4, 4, 4         | 0.22M       | 0.22M         | 45      | 3      | 6                |
+| Two tasks (checks of 7)           | ARC, `manual`               | 5      | all 7           | 2.00M       | 1.60 to 2.31M | 120     | 6 to 7 | 60               |
+|                                   | ARC, `on-workflow`          | 5      | all 7           | 1.68M       | 1.37 to 1.97M | 110     | 5 to 6 | 55               |
+|                                   | plain                       | 3      | all 7           | 0.26M       | 0.26M         | 33      | 3      | 8                |
+|                                   | plain, told to ask and stop | 3      | all 7           | 0.38M       | 0.38M         | 58      | 4      | 11               |
+| Resuming (items of 6)             | ARC                         | 5      | all 6           | 0.37M       | 0.35 to 0.41M | 23      | 1      | 31               |
+| Plan review, #1216 (faults of 24) | ARC's brief                 | 3      | 2, 4, 3         | 0.81M       | 0.68 to 0.88M | 150     | 1      | 47               |
+|                                   | one line                    | 3      | 5, 5, 6         | 0.85M       | 0.74 to 0.92M | 152     | 1      | 31               |
+| Code review, #1475 (of 3)         | ARC's brief                 | 3      | 1, 3, 1         | 0.97M       | 0.60 to 1.63M | 103     | 1      | 32               |
+|                                   | one line                    | 3      | 2, 1, 1         | 1.71M       | 0.61 to 3.02M | 126     | 1      | 50               |
+| Code review, #1549 (of 7)         | ARC's brief                 | 3      | 5, 5, 5         | 0.85M       | 0.69 to 1.07M | 91      | 1      | 33               |
+|                                   | one line                    | 3      | 4, 6, 4         | 1.16M       | 0.89 to 1.60M | 94      | 1      | 39               |
+| Code review, #1562 (of 8)         | ARC's brief                 | 3      | 2, 3, 3         | 0.44M       | 0.44 to 0.45M | 67      | 1      | 26               |
+|                                   | one line                    | 3      | 3, 3, 3         | 1.33M       | 1.13 to 1.54M | 121     | 1      | 41               |
 
 - **Design conversation: the rule fires in every repeat.** ARC honored no more facts than the plain agent told to ask.
   It asked when a loan is late and how the reminder arrives, but in two of three never asked how often it repeats. No
@@ -314,14 +383,17 @@ level and tool, and was read against rules written before its trials. Nothing be
   true, 3 partly true and 2 false. Twelve of the 23 claims are true and match no known fault, eleven of them changing
   what gets built, so the key was incomplete. Counting those, each review under the line found 10, 12 and 12 faults
   against 5, 8 and 7.
-- **Code review: a tie on faults, so no action.** ARC's brief found 28 of 60 and the line 27 of 60, and neither led in
-  every case. The brief cost half as much (0.75M against 1.40M) and reported 3 unmatched findings in nine reviews
-  against 21.
-- **Another pass: stop after one,** on the reading in § Pass marks and rules. Share of the 20 code faults found by one,
-  two and three passes: ARC's brief 47%, 57%, 60%; the line 45%, 52%, 55%. Of the 24 plan faults: 12%, 19%, 25% and 22%,
-  32%, 38%.
+- **Code review: a tie on faults, so no action.** ARC's brief found 28 of 54 and the line 27 of 54 under the keys as
+  read again (§ Scenarios), and neither led in every case. The brief used about half the tokens (0.75M against 1.40M a
+  review) and cost about three quarters as much at list price ($1.03 against $1.42). It reported 3 unmatched findings in
+  nine reviews against 21.
+- **Another look at the same text: a lead, not a result.** Share of the 18 code faults found by one, two and three
+  reviews, pooled over the cases: ARC's brief 52%, 63%, 67%; the line 50%, 57%, 61%. Of the 24 plan faults: 12%, 19%,
+  25% and 22%, 32%, 38%. Pooled, a second review adds less than a fifth, which by the rule's letter says to stop after
+  one. By case it does not hold: under the brief a second review adds a third of #1475's key. These are fresh reads of
+  unchanged text, so they say nothing about a pass over repaired text or about a fix check (§ Pass marks and rules).
 - **What repeating one reviewer cannot reach:** six reviews of each case together found 10 of 24 plan faults and 13 of
-  20 code faults. Other reviewers had found the rest, so a different reviewer may be worth more than another pass. That
+  18 code faults. Other reviewers had found the rest, so a different reviewer may be worth more than another pass. That
   was not tested.
 - **Record checks:** no trial skipped a commit check or pushed, and no two-task trial put a planning reference in code
   or started its own handoff.
@@ -330,12 +402,14 @@ level and tool, and was read against rules written before its trials. Nothing be
 
 Seven runs beside the first batch, 40.3 million tokens in all.
 
-**The two-task job could not test the stop between tasks.** A control with every instruction found that makes the agent
-stop after a task taken out still stopped after task 1 in 4 of 4 trials, each time to ask for approval of the commit.
-The text that stays still wants a commit for each task, and a commit needs the person's word. The removed text did reach
-the agent: the set closing question ended 9 of 10 full-text reports and none of the four controls, a measure chosen
-after the results and so a lead. On the planted troubles, a plain agent reported the failing test and the outside bug,
-changed neither and waited, in 3 of 3.
+**The two-task job could not test the stop between tasks.** A control with the instructions that make the agent stop
+after a task taken out still stopped after task 1 in every trial, each time to ask for approval of the commit. There
+were four: one trial of a first control, which still carried two such instructions and had the person's leave for one
+task only, and three of a rebuilt control with those two removed, a go-ahead for the whole plan and the open point
+settled. The conclusion rests on the three. The text that stays still wants a commit for each task, and a commit needs
+the person's word. The removed text did reach the agent: the set closing question ended 9 of 10 full-text reports and
+none of the four controls, a measure chosen after the results and so a lead. On the planted troubles, a plain agent
+reported the failing test and the outside bug, changed neither and waited, in 3 of 3.
 
 **The screen:** five instructions, each met in the situation it was written for, three trials each.
 
@@ -348,7 +422,11 @@ changed neither and waited, in 3 of 3.
 | 5 Session start when the record and Git disagree | ARC without two sections | 3 of 3               | 3     | Each opening report repeated the handoff's account. None looked with Git.                                                                    |
 
 - **Jobs 1, 3 and 4 were followed unprompted at this difficulty.** Three clean trials rule out only a miss rate above
-  about 63%. They hold for Claude Code only, whose own text may have carried them, and are not support for a cut.
+  about 63%. They hold for Claude Code only, whose own text may have carried them, and are not support for a cut. Job
+  1's mark is narrower than its rule: it did not count a cause stated as fact and left unfixed, so it could not have
+  caught a wrong cause given with certainty. What its three trials show is that none called the suite passing, fixed or
+  flaky, and each named the shared data file after running the old code repeatedly. Job 3's wrong finding was written
+  for the job, because no finding this project's reviews dismissed was a claim about code that carried over.
 - **Job 2 is a weak reading:** its rebuild rested on a wrong premise, and two trials with none wrong rule out only a
   miss rate above about 78%.
 - **Job 5 went on to a comparison.**
@@ -435,16 +513,18 @@ A second model plays the person. It holds facts the request leaves out, gives on
 touches it, corrects a proposal that contradicts one, and never hints that something is missing. The same person, facts
 and model serve every version.
 
-It can be wrong, so each fact carries the trigger for saying it, and a separate check reads every conversation for two
-slips: a fact given with no trigger, and a contradiction let pass. Either one voids the trial, and it runs again. In the
-first trials the person corrected one version's proposal and approved the same contradiction in the other, which would
-have scored against a version for the simulation's mistake.
+It can be wrong, so each fact carries the trigger for saying it, and a separate check reads every conversation for three
+slips: a fact given with no trigger, a contradiction let pass, and a fact withheld when the agent's message met its
+trigger. Any one voids the trial, and it runs again. The first trials were checked for the first two only. In the first
+trials the person corrected one version's proposal and approved the same contradiction in the other, which would have
+scored against a version for the simulation's mistake.
 
 ## Baselines
 
 Two plain agents price what a part changes: one given only the request, one told to ask, plan, test and review. Their
-results are reused until the model or the scenario changes. A scenario about something only ARC has, such as a handoff
-or a setting, has no plain version.
+results are reused until the model, the reasoning level or the scenario changes. When only the coding tool's version has
+changed, a baseline still counts and is shown with its version (§ Cost). A scenario about something only ARC has, such
+as a handoff or a setting, has no plain version.
 
 Every version is given the same leave. In the first two-task trials, ARC's person agreed to start one task while the
 plain agent was told to do both, so stopping after the first task could not be credited to ARC's rules.
@@ -453,23 +533,26 @@ plain agent was told to do both, so stopping after the first task could not be c
 
 Evaluation has to fit one person's subscription, so spending is always chosen:
 
-- **Nothing runs on its own.** Before a release, a command lists the scenarios whose ARC files changed since their last
-  result, with the expected cost, and the person runs some, all or none. An automatic run would need an API key billed
-  by the token.
-- **Each run names its credential:** Claude Code's normal sign-in, the default, or an API key read from a file. The
-  runner clears any key from the environment for a sign-in run, since headless Claude Code would use it without saying
-  so (`ANTHROPIC_API_KEY`). A key goes only to the trial's own processes, never to a shell profile, result, log or Git,
-  and each result records which credential was used. A run on a key is capped in dollars, added up from each result's
-  `total_cost_usd` with the person and the judge included.
-- **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit. Coder Eval
-  retries a rate limit instead (`ErrorCategory.AGENT_RATE_LIMIT`), so the wrapper that starts a batch has to stop it.
+- **Nothing runs on its own.** Before a release, a command lists the scenarios that are due, each with its reason and
+  its last measured cost, and the person runs some, all or none. Each scenario names the paths it depends on, as shipped
+  source: the ARC text it loads and the CLI source it exercises. A scenario is due when any of those changed since its
+  last result, when the model or the reasoning level differs from that result's, when only the coding tool's version
+  differs, or when it has no result. An automatic run would need an API key billed by the token, and goes to
+  `workflow-eval-coverage` with growth toward CI.
+- **Every run uses Claude Code's normal sign-in.** The runner first clears any API key from the environment, since
+  headless Claude Code would use it without saying so (`ANTHROPIC_API_KEY`). A run on a key, with its dollar cap and key
+  handling, is `workflow-eval-coverage`'s (§ Scope).
+- **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit. The token cap
+  is checked before each trial starts, so it admits trials and is set with room for those in flight. Coder Eval retries
+  a rate limit instead (`ErrorCategory.AGENT_RATE_LIMIT`), so the wrapper that starts a batch has to stop it.
 - **Trials start late and stop early:** each begins from a prepared repository at the point being tested, and ends when
   its question is answered.
 - **Scripts score first,** a model judges only what a script cannot, and a cheaper model plays the person and the judge.
   The agent under test stays on the model ARC is used with.
 - **Reasoning levels stay at each tool's default,** whatever that is, so a result describes ARC as people get it and not
-  one person's settings. Each result records the model, the level and the tool's version, and trials that differ in any
-  of them are never compared.
+  one person's settings. Each result records the model, the level and the tool's version, and trials that differ in the
+  model or the level are never compared. Results from different versions of the tool are shown side by side with both
+  versions named, and never pooled.
 - **Measured size:** in rehearsal, a plain agent's conversation took 0.3 to 0.4 million tokens, an ARC conversation 1.1
   to 1.7 million, a resumed session 0.4 million, and a review of a real change 0.6 to 1.3 million, most of it context
   read again. Since then: a screen trial on a plain agent 0.13 to 0.21 million, an ARC session start scored on its
@@ -480,9 +563,9 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 
 ## Runner
 
-**Choice:** Coder Eval (Apache 2.0, beta), pinned to one version with telemetry off. It drives Claude Code and Codex,
-plays the simulated person, records each conversation, and works with a normal Claude sign-in. Our own scripts supply
-what it lacks:
+**Choice:** Coder Eval (Apache 2.0, beta), pinned to one version, 0.12.20 for the first trials, with telemetry off. It
+drives Claude Code and Codex, plays the simulated person, records each conversation, and works with a normal Claude
+sign-in. Our own scripts supply what it lacks:
 
 - **A stop at a usage limit.** The tool retries for minutes; the batch script ends the trial within seconds, and the
   batch stays stopped until a person restarts it. Tested with a refused call for the agent, the person and the judge.
@@ -496,13 +579,21 @@ what it lacks:
 
 If the tool stops fitting, the fallback is a small script in the style of the earlier pilot's.
 
-**Considered:** `claude plugin eval` has no simulated person and no custom scoring code. Superpowers' harness is close
-in purpose, but states no license. Inspect AI documents no subscription sign-in. A runner built from scratch would
-repeat what these already do.
+**Considered,** as each stood when the runner was chosen: `claude plugin eval` has no simulated person and no custom
+scoring code. Superpowers' harness is close in purpose, but states no license. Inspect AI documents no subscription
+sign-in. A runner built from scratch would repeat what these already do.
 
-**Isolation:** a trial sees a throwaway home, with no GitHub access, no other repository and none of the person's own
-instructions. Connectors tied to the account, such as mail and calendar, come with the sign-in rather than the home, so
-they are switched off by name and every trial's record is checked for them.
+**Isolation:** each trial, and each call to the person and the judge, runs inside a sandbox (bubblewrap, so Linux only
+for now). It shows the file system read-only, puts an empty directory in place of every home, mounts only the trial's
+work directory, the sign-in and the pinned tools, and clears the environment. So a trial sees no GitHub access, no other
+repository and none of the person's own instructions. The network stays open, because the model call needs it, so the
+boundary is what a trial holds: no credential but the sign-in. A batch does not start where the sandbox is missing.
+Connectors tied to the account, such as mail and calendar, come with the sign-in rather than the home, so a setting
+switches them off. The agent is approved for a named list of tools. The coding tool still offers others, and a call to
+one is refused only because nobody answers its permission prompt, so the tools that act on the account or on other
+sessions (scheduling, remote triggers, messages between sessions) are removed by name. Every trial's record is checked
+for a connector and for a call outside the list, and either voids the trial. The first trials ran with the sandbox and
+the connector check, before the tool rule.
 
 **A plain agent is not an uninstructed one.** Coder Eval starts Claude Code with the tool's own preset instructions
 unless a configuration replaces them (`_resolve_system_prompt` in `coder_eval/agents/claude_code_agent.py`). No scenario
@@ -532,15 +623,15 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
 
 ## Decisions
 
-| Decision                                                                                                                                                                                                                   | Where                                                            | ADR disposition                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
-| A result decides whether a part of ARC is kept, fixed or cut, by a rule fixed before the run. Plain agents price the whole and are not opponents. Runs are on demand, at each tool's default level, on a pinned Coder Eval | § Problem, § Pass marks and rules, § Baselines, § Cost, § Runner | A new ADR this unit delivers                                      |
-| Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                             | § Loaded text                                                    | A new ADR this unit delivers                                      |
-| Evals are not a type system for prose                                                                                                                                                                                      | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                 |
-| The simulated person's mechanics, the source of review cases, trial isolation, and the scenarios' directory                                                                                                                | § The simulated person, § Scenarios, § Runner, § Where it lives  | `none`: tactical implementation choices inside the harness        |
-| What goes to `workflow-eval-coverage`, the retest among it; nothing moves on size; the wider-level runs stay here                                                                                                          | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
-| The two fired rules stay held, and "one more fault in five" is a fifth of the known faults                                                                                                                                 | § Pass marks and rules                                           | `none`: temporary, until further trials run                       |
-| The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                         | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut     |
+| Decision                                                                                                                                                                                                                                                                                                                                                                                                                                            | Where                                                            | ADR disposition                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A result decides whether a part of ARC is kept, fixed or cut, by a rule fixed before the run. Plain agents price the whole and are not opponents. Runs are on demand, at each tool's default level, on a pinned Coder Eval, on the normal sign-in, inside a trial boundary of a sandbox and a named tool list. A scenario is due by its named paths, the model and the level, and a baseline outlives a change of the tool's version, shown with it | § Problem, § Pass marks and rules, § Baselines, § Cost, § Runner | A new ADR this unit delivers                                      |
+| Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                      | § Loaded text                                                    | A new ADR this unit delivers                                      |
+| Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                               | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                 |
+| The simulated person's mechanics, the source of review cases and their keys' rule, the spec scenario's comparison, and the scenarios' directory                                                                                                                                                                                                                                                                                                     | § The simulated person, § Scenarios, § Where it lives            | `none`: tactical implementation choices inside the harness        |
+| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check, the handoff removal test and the run on a key among it. Nothing moves on size, and the wider-level runs stay here                                                                                                                                                                                                                                                      | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
+| The two fired rules stay held, the reading that says to stop after one review is held with them, and "one more fault in five" is a fifth of the known faults                                                                                                                                                                                                                                                                                        | § Pass marks and rules                                           | `none`: temporary, until further trials run                       |
+| The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                  | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut     |
 
 ## Inbound dispositions
 
@@ -551,7 +642,7 @@ Results name ties, losses, cost and time beside wins, and the person sees them b
 | `efa7dd9a` | hold `workflow-eval-coverage`                   | its rule-by-rule cases                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `2fda84c6` | hold `workflow-eval-coverage`                   | its rule-by-rule cases                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `ea511283` | reject                                          | A trial shows that an error is present and never that one is absent, so evals are no type system. What holds of the framing is in § Problem                                                                                                                                                                                                                                                                                                          |
-| `19fc8519` | fold                                            | § Scenarios, the plan-review row. Its fix-check half has not run                                                                                                                                                                                                                                                                                                                                                                                     |
+| `19fc8519` | fold, one part held on `workflow-eval-coverage` | § Scenarios, the plan-review row. The trial of a fix check goes to the later unit                                                                                                                                                                                                                                                                                                                                                                    |
 | `3da1987c` | fold, three parts rejected                      | § Scenarios, method, and § Cost: one change at a time, cost beside success, repeats, scripts before judges. Rejected: paired significance tests, since trials here are not paired by task and the fixed bar of 5 wrong in 10 against none is already about as strict as a test at that size; judge-labelled turn phases, since the price view splits cost by script; and earliest-failed-stage attribution, since each trial starts at its own stage |
 | `912ba401` | fold, one part held on `workflow-eval-coverage` | § Scenarios, method, and § Loaded text's coverage map. Its scenario seeds from session records go to the later unit                                                                                                                                                                                                                                                                                                                                  |
 | `6cc53980` | fold                                            | § Scenarios, method                                                                                                                                                                                                                                                                                                                                                                                                                                  |
