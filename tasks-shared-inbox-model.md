@@ -419,7 +419,7 @@ review.
         - `openingSentence` in `opening.ts`. A sentence ends at `.`, `!` or `?` before a space, unless the next word starts
           in lower case. No command calls it before the project inbox view does.
 
-    - `[ ]` **4.2.b The project's list of areas**
+    - `[x]` **4.2.b The project's list of areas**
         - `schema.ts` has a `text-list` policy, and `unlistedAreaWarnings` in `area-warnings.ts` compares names
           exactly. A project with no list gets no warning, nor does `arc save` give one. The list goes on one line.
 
