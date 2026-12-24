@@ -13,6 +13,7 @@ export const refRefusalExclusions: FixtureDeclarations["refusalExclusions"] = {
   "unsupported:projection-admission": "Ref batches replay prepared projection decisions at serialized publication.",
   "unsupported:open-work": "Ref storage returns all open work from its live refs' metadata.",
   "unsupported:past-removals": "Ref storage records removals on its commits and searches them.",
+  "unsupported:past-version": "Ref storage finds a version by the time of its commit.",
   "unsupported:batch-observations": "Ref batches validate read observations atomically with their writes.",
   "unsupported:personal-history": "Ref storage records personal history.",
   "unsupported:links-write": "Ref storage writes work-item links.",

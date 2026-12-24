@@ -127,6 +127,14 @@ describe.each(["default", "separate"] as const)("read-source store (%s)", (layou
     expect(removals.map(({ removal }) => removal.id)).toEqual(["aaaaaaaa"]);
   });
 
+  it("finds a past version on the upstream's line alone", async () => {
+    const h = await sourceFixture(layout), savedBy = new Date(Date.now() + 86_400_000);
+    if (!h.source.pastVersion || !h.b.store.pastVersion) throw new Error("Expected a search for a past version");
+    success(await h.b.store.pull());
+    expect(success(await h.source.pastVersion({ reference: h.reference, savedBy }))).toMatchObject({ state: "saved", version: { content: "Upstream notes.\n" } });
+    expect(success(await h.b.store.pastVersion({ reference: h.reference, savedBy }))).toMatchObject({ state: "saved", version: { content: "Local notes.\n" } });
+  });
+
   it("retains the source version without replacing the main store's version", async () => {
     const h = await sourceFixture(layout);
     success(await h.b.store.pull());

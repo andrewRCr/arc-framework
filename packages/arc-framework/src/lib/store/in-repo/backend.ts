@@ -43,6 +43,8 @@ export function createInRepoBackend(ports: StorePorts): Store {
       "The interim backend cannot return every open item in one read", "Look each name up, or use an off-branch backend.")),
     pastRemovals: () => runOperation(() => unsupported("past-removals",
       "The interim backend records no reason for a removal", "Read the list file's own history, or use an off-branch backend.")),
+    pastVersion: () => runOperation(() => unsupported("past-version",
+      "The interim backend cannot find a record's version by its time", "Read the file's own history, or use an off-branch backend.")),
     push: () => runOperation(async () => { await refuseIfImported(context); return (await import("./sync.js")).pushInRepo(context); }),
     pull: () => runOperation(async () => { await refuseIfImported(context); return (await import("./pull.js")).pullInRepo(context); }),
     maintain: () => Promise.resolve({ status: "ok", result: { measurements: null } }),

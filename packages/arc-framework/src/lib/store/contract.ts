@@ -8,6 +8,7 @@ import { BatchCreationReceiptSchema } from "./creation-receipt.js";
 import type { LookupInput, LookupResult } from "./lookup.js";
 import type { OpenWork } from "./open-work.js";
 import type { PastRemovals, PastRemovalsInput } from "./past-removals.js";
+import type { PastVersion, PastVersionInput } from "./past-version.js";
 import type { ListingOutcome, ListInput, ReadInput, StoreCapabilities, StoreRecord } from "./read.js";
 import type { StoreResult } from "./refusal.js";
 import type { PullInput, PullResult, PushInput, PushResult, MaintainResult } from "./sync.js";
@@ -62,6 +63,8 @@ export interface Store {
   openWork?(): Promise<StoreResult<OpenWork>>;
   /** Return the entry removals recorded with a reason, naming what could not be searched. Never reads another person's inbox. */
   pastRemovals?(input: PastRemovalsInput): Promise<StoreResult<PastRemovals>>;
+  /** Return what a record held at a time in the past, or its first version when it has none that old. */
+  pastVersion?(input: PastVersionInput): Promise<StoreResult<PastVersion>>;
   /** Publish every eligible family and retain independent failures. */
   push(input?: PushInput): Promise<StoreResult<PushResult>>;
   /** Fetch and merge state without publishing it. */
@@ -72,4 +75,4 @@ export interface Store {
 
 /** Read operations available over another remote's state. */
 export type ReadOnlyStore = Pick<Store, "capabilities" | "read" | "readMany" | "list" | "version" | "history" | "changes" | "lookup" | "lookupSlugs"
-  | "openWork" | "pastRemovals">;
+  | "openWork" | "pastRemovals" | "pastVersion">;

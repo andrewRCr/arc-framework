@@ -34,6 +34,24 @@ export async function historyRefRecord(context: RefBackendContext, input: { refe
 /** Resolve record history solely against the caller's immutable namespace capture. */
 export async function readCapturedRefHistory(context: RefBackendContext, requested: RecordReference,
   tips: ReadonlyMap<string, string>): Promise<StoreResult<HistoryEntry[]>> {
+  const evidence = new StoreCreationReceiptReader();
+  const located = await locateRecordHistory(context, requested, tips, evidence);
+  if (located.status === "refused") return located;
+  const { reference, home, tip } = located.result;
+  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips) : { status: "ok", result: [] };
+}
+
+/** where a record's versions are: its resolved reference, and the ref that holds them, live or retained. a ref that does not exist has no tip. */
+export interface RecordHistoryLocation { readonly reference: RecordReference; readonly home: StoredRecordHome; readonly tip: string | undefined }
+
+/**
+ * find the ref that holds a record's versions, in one capture of the refs
+ * @param requested - the record, its owner by name or UID
+ * @param tips - the capture, retained history included
+ * @param evidence - the reader of creation receipts that the caller's own reads share
+ */
+export async function locateRecordHistory(context: RefBackendContext, requested: RecordReference,
+  tips: ReadonlyMap<string, string>, evidence: StoreCreationReceiptReader): Promise<StoreResult<RecordHistoryLocation>> {
   const key = checkRefKey(requested, context.registry, false);
   if (key) return { status: "refused", refusal: key };
   const resolved = await resolveReadReference(context, requested, tips);
@@ -46,14 +64,12 @@ export async function readCapturedRefHistory(context: RefBackendContext, request
     if (admitted.status === "refused") return admitted;
     reference = admitted.result;
   }
-  const evidence = new StoreCreationReceiptReader();
   const archived = await resolveArchivedReferences(context, [reference], tips, evidence);
   if (archived.status === "refused") return archived;
   const retired = archived.result.length ? { status: "ok" as const, result: null } : await retiredHistoryHome(context, reference, tips);
   if (retired.status === "refused") return retired;
   const home = retired.result ?? expandStoredPath(reference, { registry: context.registry, history: archived.result.length > 0 });
-  const tip = tips.get(home.ref);
-  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips) : { status: "ok", result: [] };
+  return { status: "ok", result: { reference, home, tip: tips.get(home.ref) } };
 }
 
 /** Read a record log using the immutable metadata landed in every historical commit. */

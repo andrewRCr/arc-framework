@@ -17,7 +17,7 @@ function interpose(store: Store, overrides: Partial<Store>): Store {
   } });
 }
 
-it("forwards each batch, the read of open work and the search for removals unchanged without capturing fan-out authority", async () => {
+it("forwards each batch, the read of open work and the searches for removals and a past version unchanged without capturing fan-out authority", async () => {
   const fixture = createReferenceFixture();
   const reference = fixture.reference("work-item/meta");
   const slug = SlugSchema.parse(reference.owner.name);
@@ -27,7 +27,10 @@ it("forwards each batch, the read of open work and the search for removals uncha
   const openWork = { status: "ok" as const, result: { items: [], unread: [] } };
   const pastRemovals = { status: "ok" as const, result: { removals: [], unitsWithoutHistory: [], unread: [], personalSearched: true } };
   const since = { lists: "inboxes" as const, since: new Date(0) };
+  const pastVersion = { status: "ok" as const, result: { state: "never-saved" as const } };
+  const past = { reference, savedBy: new Date(0) };
   const source: Store = interpose(fixture.store, {
+    pastVersion: vi.fn(async function (this: Store) { expect(this).toBe(source); return pastVersion; }),
     pastRemovals: vi.fn(async function (this: Store) { expect(this).toBe(source); return pastRemovals; }),
     openWork: vi.fn(async function (this: Store) { expect(this).toBe(source); return openWork; }),
     readMany: vi.fn(async function (this: Store) { expect(this).toBe(source); return records; }),
@@ -39,6 +42,8 @@ it("forwards each batch, the read of open work and the search for removals uncha
   expect(await wrapped.openWork?.()).toBe(openWork);
   expect(await wrapped.pastRemovals?.(since)).toBe(pastRemovals);
   expect(source.pastRemovals).toHaveBeenCalledExactlyOnceWith(since);
+  expect(await wrapped.pastVersion?.(past)).toBe(pastVersion);
+  expect(source.pastVersion).toHaveBeenCalledExactlyOnceWith(past);
   expect(source.readMany).toHaveBeenCalledExactlyOnceWith({ references: [reference] });
   expect(source.lookupSlugs).toHaveBeenCalledExactlyOnceWith({ slugs });
   expect(capture).not.toHaveBeenCalled();

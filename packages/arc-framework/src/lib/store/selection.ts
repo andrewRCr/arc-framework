@@ -104,6 +104,6 @@ export function refusingStore(refusal: StoreRefusal): Store {
   return { capabilities: { stateOffBranch: true }, read: refused, list: refused, write: refused, batch: refused,
     readMany: ({ references }) => Promise.resolve(references.map(result)),
     lookupSlugs: ({ slugs }) => Promise.resolve(slugs.map(result)),
-    openWork: refused, pastRemovals: refused,
+    openWork: refused, pastRemovals: refused, pastVersion: refused,
     version: refused, history: refused, changes: refused, lookup: refused, push: refused, pull: refused, maintain: refused };
 }

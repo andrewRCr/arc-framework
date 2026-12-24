@@ -159,6 +159,14 @@ async function selectCapableBackend(fixture: ConformanceFixture, repairs: Repair
       return store.pastRemovals({ lists: "all", ids: ["12345678"] });
     } };
   }
+  if (caseId === "unsupported:past-version") {
+    repairs.set(caseId, async () => { switched = true; });
+    return { run: async () => {
+      const selected = switched ? capable : fixture;
+      if (!selected.store.pastVersion) throw new Error("Expected a search for a past version");
+      return selected.store.pastVersion({ reference: selected.reference("project-inbox/inbox"), savedBy: new Date(0) });
+    } };
+  }
   let migrated = capable.reference("work-item/meta");
   const tracked = fixture.reference("work-item/meta");
   let current = caseId === "unsupported:completed-create" ? undefined : await seed(fixture, tracked);

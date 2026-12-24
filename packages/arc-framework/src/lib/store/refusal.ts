@@ -26,6 +26,7 @@ export const UNSUPPORTED_CASES = {
   "projection-admission": "terminal",
   "open-work": "terminal",
   "past-removals": "terminal",
+  "past-version": "terminal",
   "personal-history": "terminal",
   "links-write": "terminal",
   "placement-move": "terminal",

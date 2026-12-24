@@ -108,6 +108,17 @@ it("resets before the search for removals and refreshes after it", async () => w
   expect(await config()).toBe(2);
 }));
 
+it("resets before the search for a past version and refreshes after it", async () => withCommandScope(async scope => {
+  const fixture = createReferenceFixture(), { reference, content } = await seedList(fixture, "project-inbox/inbox", ["12345678"]);
+  const reset = vi.spyOn(scope.batchReader, "reset");
+  const readConfig = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1).mockResolvedValue(2);
+  const key = {}, config = () => scope.remember(key, "config", readConfig);
+  expect(await config()).toBe(1);
+  expect(await scope.wrapStore(fixture.store).pastVersion?.({ reference, savedBy: new Date() })).toMatchObject({ status: "ok", result: { state: "saved", version: { content } } });
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(await config()).toBe(2);
+}));
+
 it("answers empty batches without yielding readers, calling the store, or refreshing configuration", async () => withCommandScope(async (scope, commandStore) => {
   const reset = vi.spyOn(scope.batchReader, "reset");
   const readMany = vi.fn(async () => []), lookupSlugs = vi.fn(async () => []);

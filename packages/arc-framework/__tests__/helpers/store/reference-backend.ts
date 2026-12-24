@@ -2,7 +2,7 @@
 
 import type {
   BatchInput, BatchResult, ChangesInput, HistoryEntry, ListInput, ListingOutcome, LookupInput,
-  LookupResult, OpenWork, PastRemovals, PastRemovalsInput, ReadInput, RecordReference, StateVersion, Store, StoreRecord, StoreResult,
+  LookupResult, OpenWork, PastRemovals, PastRemovalsInput, PastVersion, PastVersionInput, ReadInput, RecordReference, StateVersion, Store, StoreRecord, StoreResult,
   PullInput, PullResult, PushInput, PushResult, MaintainResult, WriteInput, WriteResult,
 } from "../../../src/lib/store/index.js";
 import { currentStateVersion, type MemoryState } from "./model.js";
@@ -14,6 +14,7 @@ import { batchReference, writeReference } from "./write.js";
 import { lookupReference } from "./lookup.js";
 import { openWorkReference } from "./open-work.js";
 import { pastRemovalsReference } from "./past-removals.js";
+import { pastVersionReference } from "./past-version.js";
 import { pullReference, pushReference } from "./sync.js";
 
 /** Runtime configuration shared by reopened instances and the in-memory remote. */
@@ -88,6 +89,9 @@ export class ReferenceBackend implements Store {
 
   /** Return the recorded removals a search asks for. */
   async pastRemovals(input: PastRemovalsInput): Promise<StoreResult<PastRemovals>> { return pastRemovalsReference(this.context, input); }
+
+  /** Return what a record held at a time in the past. */
+  async pastVersion(input: PastVersionInput): Promise<StoreResult<PastVersion>> { return pastVersionReference(this.context, input); }
 
   /** Publish eligible families against the injected in-memory remote. */
   async push(input?: PushInput): Promise<StoreResult<PushResult>> {

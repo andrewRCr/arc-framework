@@ -144,6 +144,11 @@ function readOperations({ stateOffBranch, batchedReads }: LazyStoreOptions, get:
       if (!store.pastRemovals) throw new Error("The store backend does not implement pastRemovals");
       return store.pastRemovals(input);
     },
+    pastVersion: async (input) => {
+      const store = await get();
+      if (!store.pastVersion) throw new Error("The store backend does not implement pastVersion");
+      return store.pastVersion(input);
+    },
     ...batchedReads && {
       readMany: async (input) => {
         if (input.references.length === 0) return [];
