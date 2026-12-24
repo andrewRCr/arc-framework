@@ -64,6 +64,7 @@ function okConfig(): Probe<ConfigStatusResult> {
         "storage.track_design_docs": "specs",
         "layout.active": "nested",
         "inbox.remind_after_days": "1",
+        "inbox.review_after_days": "90",
         "inbound.retriage_after_entries": "10",
         "inbound.retriage_after_days": "30",
         "pause.review_after_days": "14",
@@ -279,7 +280,7 @@ describe("buildStatusSummary — full mode", () => {
   it("delegates each slot to its probe's formatter", () => {
     const summary = buildStatusSummary(makeFullResult());
     // Config formatter: "N agent-consumable settings"
-    expect(summary).toContain("36 agent-consumable settings");
+    expect(summary).toContain("37 agent-consumable settings");
     // Active formatter: "0 active work units"
     expect(summary).toContain("0 active design units");
   });

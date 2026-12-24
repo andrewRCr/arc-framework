@@ -8,8 +8,8 @@ import type { CommandInputRegistration } from "../lib/command-input/registry.js"
 /** Personal/project/work-item list selector; generation IDs are admitted by store lookup. */
 const list = z.string().min(1);
 const file = z.string().min(1);
-/** A selected inbox and its optional target and output mode. */
-export const InboxInputSchema = z.strictObject({ list, target: SlugSchema.optional(), json: z.boolean().optional() });
+/** A selected inbox with its optional target, the triage read in place of a listing, and the output mode; the handler refuses a target with a triage. */
+export const InboxInputSchema = z.strictObject({ list, target: SlugSchema.optional(), triage: z.boolean().optional(), json: z.boolean().optional() });
 /** Move source fields are optional in the insertion form, and a request file stands alone; the handler refuses a mix. */
 export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-9a-f]{8}$/u).optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(), to: list.optional(), section: z.string().min(1).optional(), file: file.optional() });
 /** One entry by its ID, list and version, or a request file alone; the handler refuses a mix. */
@@ -37,7 +37,7 @@ export const CohortRemoveInputSchema = CohortCloseInputSchema.clone();
 
 /** Canonical schemas for each invocable command path. */
 export const storeCommandInputRegistrations = [
-  { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.json": "json" } },
+  { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.triage": "triage", "option.json": "json" } },
   { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.section": "section", "option.file": "file" } },
   { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },

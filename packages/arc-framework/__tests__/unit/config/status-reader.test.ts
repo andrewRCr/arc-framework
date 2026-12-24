@@ -53,8 +53,8 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
 
   // Keep this expected count hand-maintained: a catalog addition or omission must not
   // change both sides of the completeness check.
-  it("enumerates the 36 agent-consumable keys", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(36);
+  it("enumerates the 37 agent-consumable keys", () => {
+    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(37);
   });
 
   it("excludes all hooks.* keys", () => {
@@ -186,6 +186,7 @@ describe("readConfigSettings — user-supplied values", () => {
       "inbox.remind_after_days: 7",
       "inbound.retriage_after_entries: 8",
       "inbound.retriage_after_days: 20",
+      "inbox.review_after_days: 60",
       "pause.review_after_days: 6",
       "integration.stale_after_days: 5",
     ].join("\n");

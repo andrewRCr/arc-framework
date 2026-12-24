@@ -56,6 +56,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "inbound-back-pressure",
   "inbox-result",
   "inbox-state",
+  "inbox-triage-result",
   "install-claims",
   "lane-progress-state",
   "load-set-audit-verdict",

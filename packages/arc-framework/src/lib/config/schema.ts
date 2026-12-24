@@ -287,6 +287,7 @@ export const ARC_CONFIG_FIELDS = [
   enumField("storage.track_design_docs", ["none", "specs"], "specs"),
   enumField("layout.active", ["nested", "flat"], "nested"),
   positiveSafeIntegerField("inbox.remind_after_days", "1", 1),
+  positiveSafeIntegerField("inbox.review_after_days", "90", 1),
   positiveSafeIntegerField("inbound.retriage_after_entries", "10", 1),
   positiveSafeIntegerField("inbound.retriage_after_days", "30", 1),
   positiveSafeIntegerField("pause.review_after_days", "14", 1),

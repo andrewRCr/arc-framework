@@ -34,14 +34,17 @@ function emitQueue(result: ErrandQueueResult, json: boolean, ports: InboxHandler
   const output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
-  else if (result.state === "refused") output.stderr(`${[`Error [${result.code}]: ${result.reason} ${result.remedy.text}`, ...(result.conflicts ?? []).map(describeConflict)].join("\n")}\n`);
+  else if (result.state === "refused") output.stderr(`${[`Error [${result.code}]: ${result.reason} ${result.remedy.text}`, ...(result.conflicts ?? []).map(describeQueueConflict)].join("\n")}\n`);
   else {
     const members = result.members.map((member) => `${member.inbox}:${member.id} ${member.title}`);
-    output.stdout(`${[...members.length ? members : ["The execution queue is empty."], ...(result.state === "listed" ? result.conflicts : []).map(describeConflict)].join("\n")}\n`);
+    output.stdout(`${[...members.length ? members : ["The execution queue is empty."], ...(result.state === "listed" ? result.conflicts : []).map(describeQueueConflict)].join("\n")}\n`);
   }
 }
 
-function describeConflict(conflict: QueueConflict): string {
+/** say in one line what an open conflict of the queue is about
+ * @param conflict - the conflict as the queue lists it
+ */
+export function describeQueueConflict(conflict: QueueConflict): string {
   if ("reason" in conflict) return `Conflict ${conflict.id} cannot be read: ${conflict.reason} ${conflict.remedy.text}`;
   if (!("entry" in conflict)) return `Conflict ${conflict.id} is about the whole queue. \`arc errand queue --json\` gives both texts.`;
   const [current, incoming] = [conflict.current, conflict.incoming].map(side => "text" in side ? "text that is no readable member" : `${side.inbox}:${conflict.entry} ${side.title}, rank ${side.rank}`);

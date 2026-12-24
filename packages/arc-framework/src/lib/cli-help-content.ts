@@ -159,6 +159,19 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "These modes are mutually exclusive."],
     ],
   },
+  "inbox": {
+    summary: COMMAND_SUMMARIES["inbox"],
+    examples: [
+      ["arc inbox personal", "List your personal inbox"],
+      ["arc inbox personal --target my-unit --json", "List your entries that name a design unit"],
+      ["arc inbox personal --triage --json", "Read everything a triage plans from"],
+    ],
+    notes: [
+      ["The triage read:", "The undecided entries, each with its past removals from either inbox. The entries set apart, each with why: queued, in flight, edited after it moved, in conflict, or malformed. "
+        + "Your Errand queue, with where each member went whose entry is gone. "
+        + "The search for past removals covers two periods of inbox.review_after_days."],
+    ],
+  },
   "route": {
     summary: COMMAND_SUMMARIES["route"],
     examples: [

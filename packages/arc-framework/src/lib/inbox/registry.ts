@@ -2,6 +2,7 @@
 import type { KernelRegistry } from "../kernel/index.js";
 import { EntryEditRequestSchema, EntryEditResultSchema } from "./edit.js";
 import { InboxResultSchema } from "./types.js";
+import { InboxTriageResultSchema } from "./triage.js";
 import { RouteResultSchema } from "./route.js";
 import { RouteRequestSchema } from "./route-request.js";
 import { EntrySplitResultSchema } from "./split.js";
@@ -13,6 +14,7 @@ import { ErrandQueueResultSchema, ErrandQueueSetRequestSchema } from "./queue.js
  */
 export function registerInboxSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(InboxResultSchema, { id: "inbox-result", version: 1, migrationPosture: "strict-current" });
+  registry.register(InboxTriageResultSchema, { id: "inbox-triage-result", version: 1, migrationPosture: "strict-current" });
   registry.register(RouteResultSchema, { id: "route-result", version: 1, migrationPosture: "strict-current" });
   registry.register(RouteRequestSchema, { id: "route-request", version: 1, migrationPosture: "strict-current", authored: "request" });
   registry.register(ErrandQueueResultSchema, { id: "errand-queue-result", version: 1, migrationPosture: "strict-current" });

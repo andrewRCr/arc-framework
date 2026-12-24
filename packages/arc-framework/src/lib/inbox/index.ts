@@ -1,6 +1,10 @@
 /** public entry-list, routing, survivor, and queue services over the storage contract */
 export { listInbox, rowsInList } from "./listing.js";
 export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
+export { readInboxTriage, InboxTriageResultSchema, type InboxTriageResult } from "./triage.js";
+export { divideInbox, SetApartReasonSchema, type DividedInbox, type SetApartEntry, type SetApartReads, type SetApartReason } from "./set-apart.js";
+export { describeHome, EntryHomeSchema, openWorkLookup, readOpenUnit, type EntryHome, type OpenUnitRead, type OpenWorkLookup } from "./open-work-lookup.js";
+export { readReviewAfterDays } from "./settings.js";
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 export { routeEntries, routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";

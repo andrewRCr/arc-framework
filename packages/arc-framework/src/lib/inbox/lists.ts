@@ -131,7 +131,11 @@ async function primaryByUid(uid: string, context: InboxContext): Promise<InboxOu
   return retiredDestination(normalized, absent.refusal, context);
 }
 
-function decodeErrand(record: StoreRecord): { owner?: string; state: string } | null {
+/** read an Errand's identity record
+ * @param record - the Errand's primary record
+ * @returns its fields, or null when they cannot be read or belong to another kind of work
+ */
+export function decodeErrand(record: StoreRecord): { owner?: string; state: string } | null {
   try {
     const parsed = TransientIdentityRecordSchema.safeParse(JSON.parse(record.content));
     return parsed.success && parsed.data.kind === "errand" && parsed.data.purpose === "errand" ? parsed.data : null;

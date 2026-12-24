@@ -420,6 +420,9 @@ arc base sync [--json]
 # entries with id, from, expectedVersion, to, and section, homeVersion, kind, area, waitsOn, shapes, opening or decided
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
+# Read what a triage of your personal inbox plans from — its undecided entries with their past removals, those set apart
+# with why, and your queue
+arc inbox personal --triage [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
   [--home-version <version>] [<options>]
 arc route --file <file|->

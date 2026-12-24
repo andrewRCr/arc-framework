@@ -324,6 +324,11 @@ layout.active: nested
 # to a per-user config substrate later.
 inbox.remind_after_days: 1
 
+# Review period, in whole days. An entry in the project inbox is due for review once this many days have passed since a
+# person last answered about it, or since its capture when nobody has. The search for earlier removals of an entry
+# covers two of these periods. Applies only where operational state is kept off the branch.
+inbox.review_after_days: 90
+
 # --- Inbound ---
 
 # Session-init recommends that owners re-triage their current design unit when its

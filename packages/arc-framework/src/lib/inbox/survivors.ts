@@ -2,7 +2,7 @@
 import { acceptsEntries } from "./admission.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
-import { readRoutingReceipts, latestReceiptFrom, listCoordinate, sameRoutingList, type RoutingCoordinate } from "./receipts.js";
+import { leavingReceipt, readRoutingReceipts, type RoutingCoordinate } from "./receipts.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 
 /** finds the list that a receipt names, or null when a retired work item had it, which takes nothing more. one that reads only
@@ -29,8 +29,8 @@ export function anyHome(context: InboxContext): HomeReader {
  */
 export async function homeLeftFor(receipts: readonly RoutingReceipt[], entryId: string, list: ResolvedEntryList,
   readHome: HomeReader): Promise<InboxOutcome<{ coordinate: RoutingCoordinate; home: ResolvedEntryList } | null>> {
-  const here = listCoordinate(list), receipt = latestReceiptFrom(receipts, entryId, here);
-  if (receipt === null || !sameRoutingList(receipt.source, here) || sameRoutingList(receipt.destination, here)) return { status: "ok", result: null };
+  const receipt = leavingReceipt(receipts, entryId, list);
+  if (receipt === null) return { status: "ok", result: null };
   const home = await readHome(receipt.destination.list);
   if (home.status === "refused") return home;
   return { status: "ok", result: home.result === null || acceptsEntries(home.result).status === "refused" ? null : { coordinate: receipt.destination, home: home.result } };

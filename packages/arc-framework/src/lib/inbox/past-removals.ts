@@ -2,7 +2,7 @@
 import { z } from "zod";
 import type { KernelRegistry } from "../kernel/index.js";
 import { EntryIdSchema, StoredUidSchema, type RecordReference } from "../store/identity.js";
-import type { PastRemovals, PastRemovalsInput } from "../store/past-removals.js";
+import type { PastRemoval, PastRemovals, PastRemovalsInput } from "../store/past-removals.js";
 import { RemedySchema } from "../store/refusal.js";
 import { RemovalKindSchema } from "../store/removal-record.js";
 import { failure, withProvenance } from "./refusals.js";
@@ -11,7 +11,7 @@ import type { InboxContext, InboxOutcome, InboxRefusal } from "./types.js";
 /** a list as commands name it, with the UID or the person that tells it from another of that name */
 const ListSchema = z.strictObject({ list: z.string().min(1), uid: StoredUidSchema.optional(), identity: z.string().min(1).optional() });
 /** one removed entry, under the title and list name it had then */
-const PastRemovalSchema = z.strictObject({
+export const PastRemovalSchema = z.strictObject({
   id: EntryIdSchema, title: z.string(), from: ListSchema, kind: RemovalKindSchema, reason: z.string(), removedAt: z.iso.datetime(),
   removedBy: z.string().min(1), capturedBy: z.string().min(1).optional(), kept: ListSchema.extend({ id: EntryIdSchema }).optional(),
 });
@@ -73,10 +73,16 @@ function searchInput({ ids, since }: { readonly ids: readonly string[]; readonly
 function searchedResult({ removals, unitsWithoutHistory, unread, personalSearched }: PastRemovals, ids: readonly string[]): EntryRemovalsResult {
   const seen = new Set(removals.map(({ removal }) => removal.id));
   return { schemaVersion: 1, mode: "entry-removals", state: "searched",
-    removals: removals.map(({ removal: { list, kept, ...removal }, removedAt }) => ({ ...removal, from: namedList(list),
-      removedAt: removedAt.toISOString(), ...kept && { kept: { ...namedList(kept.list), id: kept.id } } })),
+    removals: removals.map(describeRemoval),
     notFound: [...new Set(ids)].filter(id => !seen.has(id)),
     unitsWithoutHistory: [...unitsWithoutHistory], unread: [...unread], personalSearched };
+}
+
+/** describe a removal as results print it, with each list under the name commands take
+ * @param removal - the removal as the store found it
+ */
+export function describeRemoval({ removal: { list, kept, ...removal }, removedAt }: PastRemoval): z.infer<typeof PastRemovalSchema> {
+  return { ...removal, from: namedList(list), removedAt: removedAt.toISOString(), ...kept && { kept: { ...namedList(kept.list), id: kept.id } } };
 }
 
 function namedList({ kind, owner }: RecordReference): z.infer<typeof ListSchema> {

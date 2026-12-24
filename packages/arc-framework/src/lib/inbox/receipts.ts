@@ -70,6 +70,16 @@ export function latestReceiptFrom(receipts: readonly RoutingReceipt[], entryId: 
   return receipts.filter((receipt) => receipt.entryId === entryId && (sameRoutingList(receipt.source, list) || sameRoutingList(receipt.destination, list)))
     .reduce<RoutingReceipt | null>((latest, receipt) => latest === null || Date.parse(receipt.time) > Date.parse(latest.time) ? receipt : latest, null);
 }
+/** find the move that took an entry out of a list
+ * @param receipts - complete receipt reading
+ * @param entryId - the entry's identity in that list
+ * @param list - the list
+ * @returns its latest receipt there when that one names another place, or null when no receipt says that it left
+ */
+export function leavingReceipt(receipts: readonly RoutingReceipt[], entryId: string, list: ResolvedEntryList): RoutingReceipt | null {
+  const here = listCoordinate(list), latest = latestReceiptFrom(receipts, entryId, here);
+  return latest !== null && sameRoutingList(latest.source, here) && !sameRoutingList(latest.destination, here) ? latest : null;
+}
 /** read one entry's latest receipt across the person's and project inbox refs
  * @param entryId - list-local identity
  * @param list - list being inspected
