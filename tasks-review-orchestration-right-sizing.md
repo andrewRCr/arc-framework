@@ -1112,6 +1112,8 @@ under 39,000 bytes.
   found something major could land once that finding's fix read clean. The merge's closure now reports the complete pass
   still owed, on an Errand too. A step that approves or records a fix now prints input its command accepts, with the
   lane's request whole, and a fix made after publication is asked its two questions at an unpushed head as well.
+  A pass past the ceiling, taken in a look's ask, is held for the change instead of being asked for again, and a session
+  that resumes at a published fix goes to the hosted pass it owes, not to an accepted stop alone.
 
 ### `[ ]` **7.2 The Errand's review before publication — D2.1, D2.12**
 
