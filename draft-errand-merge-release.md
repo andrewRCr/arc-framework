@@ -1,6 +1,6 @@
 # Draft: Errand Merge Release
 
-- **Origin:** extracted from `autonomy-levels` on 2026-12-23. `draft-autonomy-levels.md` holds the model this unit
+- **Origin:** extracted from `autonomy-levels` on 2026-12-23. `spec-autonomy-levels.md` holds the model this unit
   serves.
 - **Cohort:** `approval-flow-refinement`
 - **Purpose:** Let a person give an Errand's merge approval ahead of time, at its change gate, with the CLI checking the
@@ -36,9 +36,9 @@ on). The merge still has to be the person's own decision. What can change is whe
 
 The merge approval is the person's, and they may give it before the head exists. A host's auto-merge is the familiar
 form of it. The first step, at an Errand's change gate, is this unit's to build. The second, at a queue's approval,
-lands with `autonomy-levels`' part 1 (`draft-autonomy-levels.md`, § Errands) under the same decision record (§ The
-decision record). If this unit has not landed when that work reaches the second step, the step moves here as this unit's
-last task.
+lands with `autonomy-levels`' part 1 (`spec-autonomy-levels.md`, D3.11) under the same decision record (§ The decision
+record). If this unit has not landed when that work reaches the second step, the step moves here as this unit's last
+task.
 
 - **At the change gate, for one Errand.** The ask a person already answers offers it and says that it may be the last
   ask for that Errand. The session offers it only where the change already passes the path and size conditions. It needs
@@ -47,22 +47,22 @@ last task.
   lose it into a merge nor invent it. Any later ask in the run ends it unless the person repeats it there: a findings
   ask can carry it for after the fixes.
 - **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open, as
-  review itself answers for that head from the looks it credits with coverage (`draft-autonomy-levels.md`, § Errands):
-  never the session's statement, never a recorded outcome alone, and never the obligation's state, which reads settled
-  when review is switched off (`readErrandRoutedObligation`); required checks green; no conflict with the base; no
-  review the host requires missing; no file in the paths the project names; at most the size the project sets, 400
-  changed lines to start; and an overlap read of other in-flight work that is complete and clean
-  (`detectForeignArtifactOverlap`; `draft-autonomy-levels.md`, § Detecting a break-out). What makes that read complete
-  is open (§ Planning Continuity), and the rule it must meet is positive evidence: for every other in-flight work item,
-  at every tip this clone can see for it, a path read that loses nothing, all on one observation. Anything the read
-  cannot show fails the condition, and movement after the last observation is stated as a limit. The read rests on the
-  repairs to today's overlap read (project inbox `eaf24b5e`): this step is switched on only after they land, and this
-  unit's spec takes them if they have not. Any failure brings today's merge ask, with the condition named.
-  `merge-confirmation` adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each
-  merge made this way records the word it relied on and the evidence for each condition.
+  review itself answers for that head from the looks it credits with coverage (`spec-autonomy-levels.md`, D3.10): never
+  the session's statement, never a recorded outcome alone, and never the obligation's state, which reads settled when
+  review is switched off (`readErrandRoutedObligation`); required checks green; no conflict with the base; no review the
+  host requires missing; no file in the paths the project names; at most the size the project sets, 400 changed lines to
+  start; and an overlap read of other in-flight work that is complete and clean (`detectForeignArtifactOverlap`;
+  `spec-autonomy-levels.md`, § Prerequisites and D3.9). What makes that read complete is open (§ Planning Continuity),
+  and the rule it must meet is positive evidence: for every other in-flight work item, at every tip this clone can see
+  for it, a path read that loses nothing, all on one observation. Anything the read cannot show fails the condition, and
+  movement after the last observation is stated as a limit. The read rests on the repairs to today's overlap read
+  (project inbox `eaf24b5e`): this step is switched on only after they land, and this unit's spec takes them if they
+  have not. Any failure brings today's merge ask, with the condition named. `merge-confirmation` adds one more condition
+  when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records the word it
+  relied on and the evidence for each condition.
 - **Stopping it.** The person withdraws the word at any time, which stops the next merge and never one the merge command
-  has already admitted (`draft-autonomy-levels.md`, § The grant), and a suspended grant releases nothing, which is how a
-  hold on a project's merges applies.
+  has already admitted (`spec-autonomy-levels.md`, D2.11), and a suspended grant releases nothing, which is how a hold
+  on a project's merges applies.
 - **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
   requests, and every answer was yes. No run of CI on the base branch failed after them, and no later fault has been
   traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those 70
