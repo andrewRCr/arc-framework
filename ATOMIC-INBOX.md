@@ -4302,3 +4302,22 @@
 - _Not here:_ removing `Next Task` and `Last Completed`, which `handoff-optimization` holds.
 
 - _Captured during:_ a read of the live units' records on 2026-12-24.
+
+### `[ ]` **Give a contributor their own brief after a compaction, as session start does**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `e93cfc93`
+
+- _Kind:_ Fix
+- _Area:_ Session start and status
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `lib/recover/page.ts`
+
+- _Observation:_ `compileManifestReads` (`commands/agenda/reads.ts`) adds `AGENT-BRIEF.CONTRIBUTOR.md` to the reads at
+  session start when the role is contributor. The recovery page builds its list without it, calls that list the
+  complete recovery read, and tells the agent to read no other instruction file. So after a compaction a contributor's
+  session works without its own brief. Read in the code, not reproduced.
+
+- _Approach:_ build both lists from one function that knows the role. Test the recovery page for a contributor and for a
+  maintainer.
+
+- _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
