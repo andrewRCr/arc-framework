@@ -5,9 +5,9 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** maturing. The draft was reshaped after an independent review and its fix check, and readiness is assessed
-again on this text before a fresh review reads it. The runner is chosen, and the first batch, a screen and two
-comparisons have run (§ First results).
+**Readiness:** formalization-ready on the author's assessment. The draft was reshaped after an independent review and
+its fix check, and no independent review has read this text yet. The runner is chosen, and the first batch, a screen and
+two comparisons have run (§ First results).
 
 ---
 
