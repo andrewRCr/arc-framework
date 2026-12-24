@@ -467,8 +467,8 @@ with no run errors, and every planned case appears once in its job's report, wit
   `.arc/.hidden/temp-probe.md`, `.git/administration.md`, `docs/git-admin-link.md`, `../outside.md`,
   `docs/directory-link.md`, `docs/escaping-link.md`); `keeps contained symlink lint reads available with
   --allow-ignored`; `lints a contained regular-file symlink`; the two `refuses a symlink with an invalid read target …`
-  cases (`docs/directory-link.md`, `docs/escaping-link.md`); `refuses an ignored pattern-character filename and lints it
-  after repairing its ignore`; `lints only the exact tracked and untracked filenames containing pattern characters`;
+  cases (`docs/directory-link.md`, `docs/escaping-link.md`); `refuses an ignored pattern-character filename and lints
+  it after repairing its ignore`; `lints only the exact tracked and untracked filenames containing pattern characters`;
   the two `refuses a new nested selector and resumes after repair` cases (`Git-ignored=false`, `Git-ignored=true`);
   `refuses an untracked executable config before native lint runs`; and `audit:tables` and `audit:emphasis`'s `…
   rejects a final symlink and audits its regular target`.
@@ -503,6 +503,14 @@ Each file's sized cases in the second run, with the original limits its planned 
 | `integration/store-ref-remote-ended.test.ts`           |      1 |      66 | 60                  |
 | `integration/store-selection-tracked-state.test.ts`    |      1 |     238 | 90                  |
 | `integration/store-tracked-history.test.ts`            |      2 |   41–49 | 30                  |
+
+**Routing** (4.6): the known-failures change has landed and its verification Errand is open, so a suspected hang goes
+to its per-file queue. `markdown-file-lint.test.ts`'s file-level hook enters `portability-known-failures.json` as a
+Windows `file` entry with `cause` `per-file` and `text` `Hook timed out in`, the part of its message that stays the same
+from run to run; the queue receives it with both lifted runs, `main`'s runs where it stops at 10 s (`51431944110`,
+`51553991889`), its 26 hidden cases and the suspected cause above. Neither assertion failure needs routing: the
+four-writer case fails on the text of its listed `per-file` entry, and the backslashed envelope paths are the
+redacted-separator mismatch `main` fixed in `c2e2290887`, which also took that file's Windows entries off the list.
 
 ## Task-list review, loop 1
 
