@@ -466,7 +466,8 @@ cannot classify breaks out (D3.9). A break-out leaves the grant in force and hol
   Errand reads the log and the grant of the Errand in hand, whether or not it was told of one, and makes the boundary's
   comparison.
     - While a stop is unanswered it refuses (D2.5), apart from a commit call that carries that stop's own answer (D3.6).
-      The merge command also refuses while a provisional decision has no answer.
+      The merge command also refuses while a provisional decision has no answer, and refuses any merge given ahead once
+      the log holds a reversal (D2.5).
     - Given a generation, it refuses unless that is the generation of a grant in force that names this clone.
     - Given none, it refuses while a grant stands, usable or not (D2.3). Where none stands it runs on the person's
       approval for that act (D2.7).
@@ -514,8 +515,10 @@ grant.
   ahead before then (D2.4).
 - **A reversal is direction, like any answer, and nothing is owed after it.** The session carries it out and logs what
   it did, and the next ask leads with that.
-- **A reversal gives no merge and no promotion with it.** It ends a merge given ahead, and an answer that holds one
-  takes neither. The correction is made first, and then the merge or the promotion is asked for again (D3.10 to D3.12).
+- **Once a decision has been reversed, the Errand's merge always takes its own ask.** A reversal ends a merge given
+  ahead, and none can be given after it, by a queue's approval, at a change gate or at a later stop.
+- **An answer that reverses a decision gives no promotion with it.** The correction is made first, and then the
+  promotion is asked for again (D3.12).
 - **An answer names what it answers,** and `arc autonomy answer` refuses a question that already has one. Where two
   still arrive together both stand, so an end among them ends the grant and a reversal among them is carried out.
 - **Both hold whatever has become of the grant:** suspended, ended or replaced. An Errand with a log and no grant leads
@@ -556,7 +559,7 @@ asks a person to take it on trust.
 - **`answer` admits only the answers its stop offered,** which the stop's own result lists as commands. A break-out
   offers going on under the same grant or ending it, and the continuation says which applies. A held act offers its
   approval, a riding decision its confirmation or reversal, and a suspension its resume. Any of them may end the grant.
-  With a reversal it takes no merge and no promotion (D2.5).
+  It takes no merge and no promotion in an answer that reverses a decision, and no merge ahead after one (D2.5).
 
 #### D2.7 — What a boundary returns
 
@@ -935,21 +938,21 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 **The merge command checks the shipped conditions at the exact head,** and three more:
 
 - nothing is owed (D2.5), so no provisional decision still waits for an answer;
-- the log holds no stop and no reversal that was not in it when the merge was given;
+- the log holds no reversal (D2.5), and no stop that was not in it when the merge was given;
 - the paths and the size limit the project sets are the ones the confirmation showed. A later change to either, looser
   or stricter, brings the merge ask.
 
 An accepted stop is not a settled review, so a head that has only that brings the merge ask.
 
 **A stop ends the merge given ahead,** and says so. The person may repeat it in the same answer, for after what they
-just decided, unless that answer reverses a decision (D2.5). Leaving the Errand is no stop (`arc errand leave`): the log
+just decided, unless a decision has been reversed (D2.5). Leaving the Errand is no stop (`arc errand leave`): the log
 goes with it (D2.3), so the merge still stands when the Errand resumes. Any failed condition brings the merge ask, with
 the condition named.
 
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
 and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate needs
 no grant. It passes the shipped conditions alone, any later ask in the run ends it unless the person repeats it there,
-and what an earlier grant left owed holds it like any merge (D2.4). Both leave the same record.
+and an earlier grant's log holds it too, for what is still owed and for a reversal (D2.4). Both leave the same record.
 
 #### D3.12 — How a run ends
 
@@ -1180,6 +1183,7 @@ Every refusal names what was found, whether the run can go on, and the command t
 | an act or a log entry in a clone the grant does not name                                   | leaving the Errand there and resuming it here, or moving it on the person's word |
 | an act while a stop is unanswered                                                          | that stop, with the answers it offers                                            |
 | a merge or a promotion while a provisional decision is owed                                | that decision, to confirm or reverse                                             |
+| a merge given ahead once a decision has been reversed                                      | the correction, and then the merge ask                                           |
 | a merge or a promotion in an answer that reverses a decision                               | the correction, and then that ask again                                          |
 | a grant this build cannot read                                                             | updating the CLI                                                                 |
 | an answer a stop did not offer                                                             | the answers it offers                                                            |
@@ -1219,8 +1223,9 @@ pays for finding none. Session start and status on any other checkout do nothing
   withdrawn between the start's read and its claim, an approval that gains a conflict there, and a queue reordered or an
   entry edited between a close and the start.
 - **The merge ask:** each review answer in D3.10, with and without something riding.
-- **A merge given ahead:** each condition failed in turn; a path or size limit changed after the confirmation; and one
-  given at a change gate, with no log and with the log of an ended grant.
+- **A merge given ahead:** each condition failed in turn; a path or size limit changed after the confirmation; one given
+  at a change gate, with no log and with the log of an ended grant; and one given again after a reversal, at the next
+  stop and at a change gate, before the correction and after it, each refused.
 - **Whole runs,** end to end against a test host: a `determinate` Errand from an approved entry, a `judgment` Errand
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
@@ -1289,7 +1294,7 @@ term.
 13. Every provisional decision in a log leads the next ask, whether or not the grant still stands, with its commit or,
     where commits are held, its files. It takes its own answer. No merge and no promotion goes ahead before it has one.
     An answer that reverses a decision gives neither with it, and the ask that follows leads with what was done about
-    it.
+    it. From then on the merge takes its own ask.
 14. A path another in-flight work item touches stops the run once, and an overlap read that could not settle appears in
     the merge ask.
 15. `autonomy.ceiling: task` refuses a new grant, suspends a live one, and leaves an approved entry's grant unused.
