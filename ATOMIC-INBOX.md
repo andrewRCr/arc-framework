@@ -3851,3 +3851,21 @@
 
 - _Captured during:_ a read-through of how edits are saved on 2026-12-23. Read in the code and its test, not
   reproduced.
+
+### `[ ]` **Refuse to take in a file that isn't valid UTF-8, and leave its bytes alone**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `0949e410`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+
+- _Observation:_ write-back decodes a file with `toString("utf8")` (`captureWriteBackFile` in
+  `lib/store/projection/write-back.ts`), so each byte it can't read becomes a replacement character, first in the
+  store and then in the file, with no word. `adoption-verdict.ts` and `materialization-file.ts` decode the same way.
+
+- _Approach:_ decode strictly and refuse, naming the file and the remedy, with nothing written. Check whether the
+  other two readers can also write what they decoded. Test with a Latin-1 file: the refusal, the untouched bytes, and
+  a save that works once the file is converted.
+
+- _Captured during:_ a read-through of how edits are saved on 2026-12-23. Read in the code, not reproduced.
