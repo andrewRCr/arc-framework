@@ -170,18 +170,10 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
 - _Goal:_ A triage's moves land in one write, and an entry that changed stays behind without stopping the rest.
 
-    - `arc route --file <file>` takes a JSON request, and `-` reads standard input. Each entry gives its source,
-      version, destination and section, with the options of a single move, `--home-version` included.
-    - Plan every move over one reading of each list, so that several moves to one list become one change to it.
-    - The result names each entry with its outcome and, for one that was left, its code, reason, remedy and any version
-      found. The exit code is nonzero when any entry was left. An entry that is `already-home` counts as done or is left
-      by the rule for one move.
-    - Build `test-first` (one behavior at a time):
-        - a set where one entry changed moves the others and names that one
-        - a request that names one entry twice refuses, and nothing is written
-        - two entries that would bring one ID to one list both fail with `id-clash`
-        - one list can be the source of some moves and the destination of others
-        - a set that would take a list past its size cap writes nothing
+- _Outcome:_ `route-place.ts` tries the moves in the order given over a draft of each list (`list-draft.ts`). A move that
+  does not fit is left, and the rest are planned again without it. `routeEntry` is a set of one, and `prepareEntryMove`
+  serves starts, links, returns and added entries. An entry moves at most once in a request. `readCommandFile` is in
+  `handlers/command-file.ts` for every command that takes a file.
 
 ### `[x]` **2.4 Edit and split an entry where it is — D1.6, D1.10**
 
