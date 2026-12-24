@@ -4368,3 +4368,24 @@
 - _Also:_ no test would fail if the task interlock's callout were deleted from `process-task-loop.md`; add one.
 
 - _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
+
+### `[ ]` **Correct shipped guidance that names missing folders or lists only part of a set**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `9dae3945`
+
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
+
+- _Observation:_
+    - `arc/system/README.md` ships and names `agent/`, `commands/` and `githooks/`, which aren't there.
+    - The trigger table in `strategy-session-operations.md` lists fewer than half of the methods.
+    - The interlock types are listed in two ways.
+    - Three `.template.md` workflows have nothing to fill in, so they needn't be templates.
+    - Nothing shipped links to `add-agent.md` or `maintain-project-docs.md`.
+    - `audit-domain-rules.ts` appears to check files the package doesn't have, so it would always pass.
+
+- _Approach:_ check each before changing it. Fix or remove the wrong text, and link the two workflows or drop them. For
+  the table, point at the methods folder unless the full list earns its place.
+
+- _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
