@@ -1,0 +1,101 @@
+findings:
+  - id: F1
+    title: Criterion 10 still requires another approval for a fix read the Owner already authorized
+    severity: major
+    locus: "review-inputs/spec-after.md D2.7, Testing, and criterion 10"
+    evidence: >-
+      Traced. D2.7 at lines 576–587 lets a look's answer cover the next act. Criterion 10 at lines 1273–1276
+      still requires the Owner to be shown the released commit and answer before any further review spend or
+      publication. The planned right-sizing spec D2.5–D2.6 includes the fix read in the look's approval.
+      The shipped `createFixAuthorization` in
+      `packages/arc-framework/src/scripts/review-gate/core/fix-authorization.ts:38` takes the pre-fix head,
+      and `persistErrandResponse` in `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts:1224`
+      binds the resulting head after the fix.
+    rationale: >-
+      Approve a fix and its read in a look, commit the fix under the grant, then end the grant before the read
+      starts. The Owner has approved the read but could not have been shown the resulting commit at that look.
+      D2.7 releases the read and criterion 10 holds it. The withdrawal tests cover the first-review cases and
+      leave this existing-answer case undecided.
+    fails: "Propagation and completeness for round 2 F1 and the D2.7 correction."
+
+  - id: F2
+    title: A renewed advance merge can pass before the reversal it depends on
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.5, D3.10–D3.11, and Testing"
+    evidence: >-
+      Traced. D2.5 clears what is owed as soon as the reversal is answered. D3.11 permits renewing the advance
+      merge in that answer. Its listed checks can all pass on the same settled head that still contains the
+      reversed choice. The planned `draft-errand-merge-release.md` checks review, checks, conflicts, host
+      approvals, paths, size and overlap at the observed head. None of those establishes that a reversal ran.
+      In `packages/arc-framework/src/scripts/integration/errand-merge.ts:1124`, probed
+      `validateErrandMergeBinding` with schema and result adapters in
+      `review-probes/round-3-source-probes.mjs`. The comparison accepts matching coordinates and rejects a
+      moved head. It supplies no evidence about the correction.
+    rationale: >-
+      Start with a clean, reviewed head whose only remaining decision is a provisional choice. In the merge
+      ask, the Owner reverses it and renews the merge for after the correction. If the session stops after
+      recording that reply, the old head can still satisfy D3.11 on re-entry. Conversely, following D3.10's
+      unconditional instruction to ask again defeats the approved advance-merge path even after the fix
+      and its read. The spec needs to say when the renewed approval becomes usable and when the next merge ask
+      is required.
+    fails: "Closure and new failure for round 2 F2, the D3.11 correction, and the approved repeat-with-reversal path."
+
+  - id: F3
+    title: A reversal first given in the promotion reply can leave with the Errand
+    severity: major
+    locus: "review-inputs/spec-after.md D2.5, D3.12 Promoted to a design unit, D4.2, and criterion 13"
+    evidence: >-
+      Traced. D3.12 makes the promotion ask carry unanswered provisional decisions and the work done about
+      reversals. The stated refusal lasts only until the outstanding questions have answers. D2.5 clears the
+      provisional question on the reversal itself. In
+      `packages/arc-framework/src/lib/errand/promote-store.ts:68`, `replace` cuts the new branch at the current
+      Errand tip, and `promotionMeta` at line 108 produces a generic next action. The existing
+      `init-design-unit.md` promotion path stabilizes the checkout before cutting the branch and then enters
+      planning or task backfill.
+    rationale: >-
+      If the Owner first reverses a committed choice in the promotion reply, the ask they just saw could not
+      have reported the correction. The stated CLI guard now permits the cut, and the receiving workflow has
+      no actionable correction. The spec needs a promotion sequence that performs and shows the correction
+      while the Errand still owns it, including when the reversal arrives in the promotion reply.
+    fails: "Closure and propagation and completeness for round 2 F4 after F2 removed the result's answer."
+
+  - id: F4
+    title: The interim still ties branch-push permission to the commit settings
+    severity: major
+    locus: "review-inputs/spec-after.md D2.4, D3.6 The interim, and D3.7"
+    evidence: >-
+      D2.4 now puts a push of the Errand's own branch under the push setting. D3.6 still says a grant releases
+      a push only where the person also chose `arc.pushInterlock: on-workflow` alongside the commit-side
+      prerequisites. Probed `resolveReleaseRouting` in
+      `packages/arc-framework/src/lib/release/routing.ts:57` and `checkInterlock` in
+      `packages/arc-framework/src/lib/release/interlock-validation.ts:108` with
+      `review-probes/round-3-source-probes.mjs`. With opt-in enabled, commits on `manual` and pushes on
+      `on-workflow`, the task commit routes raw and the workflow push routes to the wrapper and passes its
+      interlock. Traced `runReleasePush` to the same check in
+      `packages/arc-framework/src/handlers/release/push.ts:283`.
+    rationale: >-
+      A person can approve a held commit and already have workflow pushes enabled. D2.4 lets the push follow
+      its setting, while D3.6 can be read to stop again because the commit setting is manual. The branch-push
+      rule needs to agree across both passages throughout the interim rollout.
+    fails: "Propagation and completeness for round 2 F5."
+
+withstood:
+  - >-
+    Round 2 F1's hosted-only case has a route after publication. Probed `sourceDiagnostic` before and after
+    a pull-request target exists and traced the first hosted request through `resolveReviewPolicy` and
+    `run-errand.md` § Ship. D2.7 now lets the open request's review admission obtain the missed change-gate
+    answer through `publish`.
+  - >-
+    Round 2 F3's dropped-only-edit case can close on unchanged-base proof. Probed `closeOrdinaryErrand`
+    with injected ports and traced `resolveCloseChangeRequest`. Reversing and dropping the edit leaves no
+    further answer due under D2.5, so this route can retire the Errand without a merge ask.
+  - >-
+    The ordinary merge still binds to the approved head, as probed in `validateErrandMergeBinding`. The
+    approval of the reversal's result that round 2 F2 challenged has been removed.
+  - >-
+    The exact-target push replay issue in round 2 F5 is removed from autonomy admission and logging.
+    Probed `pushWorktreeBranch` with an injected executor and traced the release wrapper. It pushes the
+    branch by name. The commit can become grant-aware before the push wrapper changes without leaving
+    a missing autonomy check or log entry on that push.
+
+verdict: "Andrew, four defects remain in the repairs as written (scope fold, runner independent, no session files loaded)."
