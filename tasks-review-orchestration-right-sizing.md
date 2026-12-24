@@ -1081,86 +1081,30 @@ under 39,000 bytes.
 - _Goal:_ A singleton runs one workflow to the publication ask and one after it, each under 39,000 bytes with no
   dispatch table, while `prepare-design-unit` keeps only the private-delivery-plan route until the rebuild.
 
-- _Note:_ Phase 7's findings were re-checked and disposed: `notes-review-orchestration-right-sizing.md` § Phase 7's
-  entry re-check. Each builder gets the current list of what every command returns.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[ ]` **7.1.a The workflow to the publication ask**
-        - First list the prose rechecks and stops in the texts it replaces, each classed as CLI-enforced (dropped; the
-          verb's result governs), host-enforced (kept as the host's) or the Owner's authority (kept) (D2.12).
-        - The gates, the author's check on the in-scope path, the criteria walk as a mark, one evidence pointer and any
-          named deviation per criterion with an unmet criterion stopping there, the launch and both reads, the look's
-          ask, and the fixes with their reads.
-        - The verification task holds the reads owed before publication and their fixes' reads, and closes at the
-          publication ask; a hosted code pass and its fixes belong to the workflow after publication. The verification
-          report is not a stop; verification that changed tracked files keeps its approval before the reads.
-        - Verification's own commits are committed on that approval without closing the task. The publication act that
-          records a clean returned read closes it, a read already recorded or skipped leaves the close explicit, and
-          either way `arc task close <id> --commit <sha>` captures those commits once, a retry included.
-        - The verification record keeps capture routing from both inboxes, held entries included, with `_Captures:_`
-          reasons saved before a removal and a fold taken through an amendment; the cleanup; the intent check; and a
-          save before the close. Only the report's own approval and the second walk go.
-        - Sizing, then the marks, then the launch: the unmet-criterion stop comes before admission, and a head moved
-          after the marks takes the launch's re-marking remedy.
-        - The publication act is run as offered. At `commit-required` the design copy is staged and publication is not yet
-          claimed: under its own release the session runs the printed commit for that path alone, then the printed retry.
-        - Release notes and completion content are composed before publication. Where the criteria walk recorded a
-          deviation, a supersession or a deferral, the alignment check runs first and completion notes are required
-          (D2.11), tested apart from a fix after publication (Task 7.1.b) and a Shipped unit's erratum.
-        - The gates run through `arc check` with no forced run, so a pass for identical content counts (D2.6);
-          `verify-design-unit`'s `arc check gate merge --force` is not carried over.
-        - A base conflict before the first publication ask: the resolution and the alternatives set aside go to the
-          Owner before its commit, then the comparison, the read it calls for, and the publication ask again (Task
-          3.5).
-        - Rewrites the singleton's steps in place in `verify-design-unit`, with a private delivery plan's entry, return,
-          correction and terminal steps kept, and takes over the singleton's part of `prepare-design-unit`.
+        - `verify-design-unit` carries a singleton from its cleanup to a claimed publication: clean and check, size,
+          walk, notes, both reads, the one ask, fixes, marks again, publish. The boundary is the claim, so a stop for
+          the design copy's commit stays here. Its step comes from `integrationBoundary.locus`, since nothing prints
+          one.
+        - The step no result names is written as an event: every fix owes the marks again once its reads are done. After
+          a clean criteria read that publication records, they are written after the claim and before the push.
+        - `prepare-design-unit` serves only a private delivery plan.
 
     - `[ ]` **7.1.b The workflow after publication**
-        - First list the prose rechecks and stops in `integrate-design-unit`, classed as in Task 7.1.a.
-        - The push and the pull request, the checks on the published head, the merge and then the archive (A7), and a
-          hand-resolved base merge read before its push where a read is owed and can run, otherwise by the hosted route
-          or a stop (D1.14).
-        - A code read owed on the pull request: the opening's status names the hosted request, and a checkpoint reached
-          first stops at `review-closure-open` with `code-read-owed` and the same request. Either is sent whole, with its
-          input. A fix whose read needs the pull request takes the printed launch at the fix head, its pre-publication
-          re-entry and the interlocked push first. After the verdict and any response, status is read again. A held pass
-          the checkpoint names only in its text is read through current status.
-        - After review the tracked design copy alone is removed, committed and pushed under the interlocks; the removal
-          owes no read.
-        - The landing's measures come from the transcript and command results: save each result as it comes, count each
-          measure's identity once, keep an unavailable reason, and join check time to the trees the host's runs name.
-        - A resumed push starts from the publication command, which runs closure and the comparison again, never
-          from a bare push. A conflict it finds before the first push takes Task 7.1.a's route: the resolution and
-          the alternatives set aside go to the Owner before its commit, then any owed read, and the publication ask
-          again.
-        - A fix after publication that changes a shipped outcome or adds a deferral runs the alignment check and
-          refreshes the release notes and the pull request's description (D2.11). The fixes come from the checkpoint's
-          `reviewFacts.landingFixes`, even where completion notes already exist.
-        - After the merge, its `closeout` and `close` effects and their remedies are followed, with no second closeout or
-          close call.
-        - Rewrites `integrate-design-unit` in place for a singleton, with the private route's steps kept, and lands it
-          under 39,000 bytes with its read-budget exception dropped. `deliver-stack` has a few bytes of room, so a flag
-          added there is paid for there.
+        - `integrate-design-unit` starts from a claimed publication and lands at 36,430 bytes, with no exception in the
+          read budget. A push, a resumed one included, starts from the publication command. Its notes steps run for a
+          singleton only after a fix that changes a shipped outcome or adds a deferral.
+        - The private plan's member reviews and Candidate actions moved to two sections of `prepare-design-unit`, each
+          called from one step and returning to it. On a singleton the merge's landing link and closeout settle before
+          the archive; a private plan keeps the archive first.
+        - A conflict before the first push asks for publication again. Once publication is claimed, no command records
+          that second answer: the text holds the push for it.
 
     - `[ ]` **7.1.c The routes into them**
-        - `process-task-loop`'s route after the last task, with the review terms at its approval.
-        - `session-init`, `session-recover` and `strategy-session-operations`: the route to the two workflows with no
-          Candidate, and § Disposition-Approval Release scoped to the vehicle: on these vehicles an approved push waits
-          for its release at publication, and a stack member keeps today's rule.
-        - In every text Tasks 7.1 to 7.3 write, a step that reads a result's fields runs its command with `--json`,
-          retries, printed commands and the private route's steps included, since review and landing results print text.
-        - Each rewrite in Tasks 7.1 to 7.4 runs and updates the tests that read its text, split by vehicle, before
-          Task 7.6.
-        - `strategy-work-organization`'s state table and the QUICK-REFERENCE template's lifecycle lines point a
-          singleton to its publication workflow.
-        - Every reference to the workflows they replace and their step anchors, in templates, stage generation,
-          lifecycle workflows, methods and handoff, resolves after staging. The task template's verification task and
-          this list's Phase 8 point to the singleton's first workflow, since a singleton has no `arc attest` after
-          Phase 4.
-        - The read budget is checked from the staged tree: each new workflow is under 39,000 bytes, asserted on its
-          own, and the budget record's entries are reconciled for files that move.
+        - The task loop shows the review terms with the last implementation report and names the verification task next.
+          Session start, handoff, the strategies, the quick reference and the lifecycle workflows follow the same split,
+          and `singleton-route-texts.test.ts` checks the resume table against `routeWorkUnit`.
+        - `generate-tasks`, `session-recover` and the templates already pointed to the right place.
 
 ### `[ ]` **7.2 The Errand's review before publication — D2.1, D2.12**
 
@@ -1168,91 +1112,36 @@ under 39,000 bytes.
   pull request coming at publication, which the change gate releases after a clean look and a look's ask carries
   after findings, while § Ship — partial protection is unchanged.
 
-    - `run-errand` § Ship — full protection, and `code-review` § Errand stop; `run-errand` lands no larger than its
-      recorded size.
-
-    - A full Errand's routes: a local read before the push, a hosted pass after the pull request opens, review off, and
-      a zero-pass accepted stop, with a pending review and a held pass owed at the acts that owe them. The review terms
-      come at the change gate.
-
-    - A hand-resolved base merge follows Task 3.5.b; the early-exit checkpoint push stays under the push interlock; the
-      landing report gives the landing's measures.
-
-    - First list the prose rechecks and stops in § Ship — full protection, classed as in Task 7.1.a.
-
-    - Step 5's recheck under an accepted stop is the closure and comparison `arc review resolve` states at the merge
-      ask (Task 3.1.c), and Step 6's is the merge verb's (`mergeErrand`, D1.7); host blockers stay.
-
-    - A clean full Errand publishes on its change gate's approval with no ask of its own; a look with findings carries
-      publication in its one ask. Its gates run through `arc check` with no forced run, as in Task 7.1.a.
-
-    - The hosted request comes whole from `arc review resolve` or the performed fix, with its vehicle and launch, and the
-      session pushes the named head under the push interlock before sending it. Another pass chosen at the merge ask is
-      recorded with status's `--additional-pass` and held at the act that owes it, or named in a stop.
-
-    - Its first request is still composed whole before the publication push, until `review-request-contracts` lands. An
-      author fix is committed on its approval before its read, and pushed at publication.
-
-    - `unreported / complete` with its note is a finished check state; a configured check that has not reported stays
-      pending. The merge's `close` effect is followed, with no second close, and measures are taken as in Task 7.1.b.
+- _Outcome:_ `run-errand` composes its review request at the change gate's head, reads locally where it can, and pushes
+  when it publishes; the push and merge acts say what is owed after that. The text states how its five judgments become
+  the first request, which no command or shipped text did, and `run-errand-review-request.test.ts` holds that to the
+  policy. The request leaves out `scopeSelection`: an Errand is always read whole. The file drops from 43,787 to 37,682
+  bytes, so its read-budget exception goes, and `code-review` § Errand stop is gone into § Stop line.
 
 ### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.12, D2.13**
 
 - _Goal:_ Each review method says what the design says and leaves to the CLI what it carries, so the text that
   remains is judgment.
 
-- _Approach:_ Scope each change to the vehicle or activity it governs; a stack member's instructions and planning
-  review's rounds and approvals stay.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[ ]` **7.3.a The code-review family**
-        - `code-review`: the findings round's one ask and the hand dispatch removed (a private delivery plan keeping
-          it); § Author check on the in-scope path; § Chunk gate sized and bound by the comparison's difference and
-          each conflicted path.
-        - `code-review` § Stop line and § Errand stop: their prose rechecks and stops listed and classed as in Task
-          7.1.a; the accepted stop replaces them, and a finding posted later on the pull request no longer voids it.
-        - `code-review-author`, `review-chunking` § Completeness and the seam, and `pull-request-format`: local gates,
-          not CI, precede publication.
-        - `code-review-standard`: the fix read for these vehicles in place of the predecessor range.
-        - A printed command runs with its entire input and the judgments it asks for; a hosted request or await action is
-          sent whole, never cut to a bare request or the owing launch's ID. A receipt alone discharges nothing.
-        - The in-scope path applies to the author check in `code-review-author`, `code-review` and `review-triage` on a
-          singleton; an Errand's keeps its approval.
-        - The chunk gate and `review-chunking` read the same two trees and every conflicted path in selection, briefs,
-          seam and aggregate, and refuse an omission.
-        - `assess-evidence-applicability` and its callers no longer offer to judge ordinary head movement; a stack
-          member's typed judgment stays.
-        - `classify-review-risk` and the convergence text left in `code-review` follow the lane the CLI reports, and
-          `unreported / complete` reads as a finished check state.
+        - `code-review` § Following a printed step is the one procedure for running what a result names, and § Stop line
+          the one place for the accepted stop; the workflows link both. A read the comparison orders is sized,
+          partitioned and aggregated by its two trees and every conflicted path. `assess-evidence-applicability` serves
+          only a private delivery plan.
 
     - `[ ]` **7.3.b The review model and its rounds**
-        - `review-model`: fix reads, the lane's end, the recurrence count beside § Trend, and § Successor passes on
-          reading a planning review's counts (cut-back, a bar that does not scale, counts read by origin).
-        - `adversarial-review` § Fold verification: a finding that only adds a member to a list a stated rule
-          governs is fixed by naming the rule or completing the list from it, and the recommendation is to stop, in
-          `review-model`'s recommendation too.
-        - `review-triage` (one ask, fix reads under the review terms), `review-response` (no verification scope per
-          fix, a fix that grows) and `disposition-report` (the next look and the ceiling choice): one combined report
-          for both reads, answered by reference, with no second criteria prompt.
-        - `review-triage` and `planning-review` already carry the findings rule and how an accepted or
-          left-to-the-build finding is recorded; their text stands.
+        - `review-model` holds the lane's bar, a fix's read, the recurrence stop and reading a planning review's counts
+          by origin; `review-triage` § One ask for a look holds the combined ask. `review-response` gives the four
+          answers to a fix that grows, and `init-design-unit`'s promotion path says what stops an Errand's promotion.
 
     - `[ ]` **7.3.c The criteria read**
-        - `verification-review` and `validate-criteria`: the criteria read by default, the identity digest the
-          launch computes, and each entry's named deviation, or none.
-        - `adversarial-review` § Pass record: a criteria record is written at the first ask after its read returns,
-          or after publication when it returns, before the merge ask, with its launch as its identity; one with
-          findings is recorded at its dispositions ask whenever it returns. It lands no larger than its recorded size.
-        - Re-entry follows the launch's `criteriaMarking` and an amendment's scope: every criterion after an ordered or
-          bounded fix read, and only the changed ones at a fixed head. `amend-design`'s per-fix scope lines change with
-          it.
+        - `validate-criteria` § The walk a launch binds holds the short walk, its order with the sizing, and when to
+          walk again. No scenario had shown the marks written again after a clean bounded criteria read: the singleton
+          grid now does, through to the merge ask.
 
     - `[ ]` **7.3.d The lifecycle methods**
-        - `archive-design-unit`: completion notes only on a deviation (A7 leaves its errata convention as it is).
-        - `reopen-design-unit`: a no-task reopen resumes at the reads.
-        - `deactivate-design-unit`: a partial-scope deferral is resolved before the same route is taken.
+        - `archive-design-unit` states when completion notes are owed, `reopen-design-unit` resumes at the reads and
+          asks for publication again, and `deactivate-design-unit` defers the unstarted tasks before the ordinary route.
 
 ### `[ ]` **7.4 Rules, strategies and the throughline's shipped home — D1.2, D1.7, D1.9, D1.14, D2.3, D2.4**
 
@@ -1260,40 +1149,18 @@ under 39,000 bytes.
   `strategy-integration` carries the throughline, the rule for a moved head, its four limits and the two residual races
   without depending on the ADR.
 
-- _Note:_ Workflows, methods and framework rules change in the package source and reach this repository's copy by the
-  sync, covering the source or template, its rendered copy and the manifest, with project overrides kept;
-  `DEV-RULES.PROJECT` changes in this repository's copy only.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[ ]` **7.4.a The rule files**
-        - `DEV-RULES.ARC` § Review finding mutation guard (the author check takes the in-scope path) and
-          § Review-Increment Invariant (a hand-resolved merge read before its push where D1.14 owes one that can run).
-          The invariant's return on a gate failure takes § Quality gate failure's in-scope test: only a red gate with no
-          in-scope fix is a stop.
-        - `DEV-RULES.PROJECT` § Hosted CI before verification attests: the hand dispatch goes, except for a unit with
-          a private delivery plan.
-        - They land with the workflow cutover, before the first run of the new workflows; the Errand's author check
-          keeps its disposition approval, and the settled-design-unit exception and the Owner's gate for a design
-          question stay.
+        - `DEV-RULES.ARC` takes the author check on a singleton as work under way, reads a hand-resolved merge before
+          its push where a read is owed and can run, and returns a fix round to the approver on a red gate only when no
+          in-scope fix exists. It lands at 37,861 bytes. In `DEV-RULES.PROJECT` only a private delivery plan dispatches
+          CI by hand.
 
     - `[ ]` **7.4.b The strategies and the configuration**
-        - `strategy-integration`: the throughline, each fix getting the read the comparison calls for; the rule for a
-          moved head with its four limits and the two residual races; the statement that head movement does not by
-          itself void prior coverage and the stop discipline where integration runs, each with its regression case.
-        - `strategy-state-storage` and `arc-config.yml`: `storage.track_design_docs` defaults to `none`; this
-          repository's setting changes from `specs` to `none`. The runtime default comes from Task 6.2.a's schema
-          change, checked three ways: an absent key resolves to `none`, an explicit `specs` stays, and this repository
-          sets `none`.
-        - The strategy and the configuration text say who writes the design copy: with `none` the design stays in the store,
-          and with `specs` publication writes and stages one review copy from the launch's bound design, committing it
-          before the push or stopping for that commit. The attestation, re-export and no-layered-copy instructions go for
-          this route. Both shipped and local settings change from `specs`.
-        - The configuration comment and both setup prompts state a hosted-only lane's later-read rule in place of
-          "stops after a pass approves material fixes".
-        - The coverage statement's regression case is a carried moved head, and the stop discipline's a late
-          reviewable difference at the same head whose continuation refuses the merge.
+        - `strategy-integration` holds the throughline, the comparison, its four limits, the two races and where
+          integration stops, with no mention of an ADR. Existing tests already prove both regression cases, so none was
+          added.
+        - `storage.track_design_docs` is `none` in the shipped settings and in this repository's. The manifest's hash
+          for the settings file is kept by hand: no script records it and no check catches a stale one.
 
 ### `[ ]` **7.5 The throughline ADR and the ADR-029 and ADR-034 amendments**
 
@@ -1303,20 +1170,12 @@ under 39,000 bytes.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[ ]` **7.5.a The throughline ADR**
-        - What must hold, the sequence for one change, and who decides, with the alternatives turned down, and each
-          decision the design lists for it; a fix's read is the read the comparison calls for.
+        - ADR-051, Land Changes Through One Head-Bound Sequence. It is `Proposed`; the change that completes this unit
+          accepts it.
 
     - `[ ]` **7.5.b The amendments**
-        - ADR-029: the author check's path and a lane that ends by itself under its third item; the hand-resolved
-          merge's terms, with D1.14's condition on its read; the displacement of its second item's bounded
-          applicability judgment, and of item 5's exclusion of a fix-carry proof, for an Errand and a singleton; why the
-          delivery design held an unproved residual for the Owner's `covered` selection, and that a mandatory read of an
-          unproved difference meets the same concern.
-        - ADR-034: its 2026-09-10 amendment's per-fix verification scope, displaced for an Errand and a singleton.
+        - ADR-029 and ADR-034 each carry a dated amendment pointing to ADR-051.
 
 ### `[ ]` **7.R The verification text names each check by what the session did — D2.3 (A8)**
 
