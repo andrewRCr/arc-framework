@@ -4170,3 +4170,30 @@
 
 - _Captured during:_ a read-through of how edits are saved. Read in the code on 2026-12-23, not reproduced: reproduce
   it before fixing.
+
+### `[ ]` **Finish the Errand commands' stops with what happened and what to do**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `9c7b566b`
+
+- _Kind:_ Fix
+- _Area:_ Errands and inbox
+- _Waits on:_ `shared-inbox-model` and `review-orchestration-right-sizing`, which both change `handlers/errand.ts`
+
+- _Queue place:_ a full-protection open refused after its claim loses the entry's place in the queue without saying
+  so; `errand-open-rollback-cli.test.ts` asserts the emptied queue.
+
+- _Open or not:_ a partial open whose queue drop is refused exits 1 without saying the Errand is open. The same code
+  (`locus.errand-open.inbox`) also means nothing opened, a retry says to settle or leave, and `leave` refuses under
+  partial.
+
+- _Close:_ an Errand closed on an unchanged base whose last write fails can't be finished by close or abandon; opening
+  the same slug again recreates the branch, and then close works. Close on a pull request that hasn't merged says
+  "unverifiable", not that it isn't merged yet.
+
+- _Promotion:_ afterwards no file or command shows the original entry's text, though the store keeps it.
+
+- _Approach:_ recheck each once both units below have landed, since they change these commands, then fix what is left.
+
+- _Captured during:_ a read-through of the Errand commands. Read in the code on 2026-12-23, not reproduced: reproduce
+  it before fixing.
