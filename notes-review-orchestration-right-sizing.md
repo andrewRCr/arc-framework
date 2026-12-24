@@ -2817,6 +2817,29 @@ and no stored field beyond D1.16's table, since a launch and an accepted stop bo
 - **Covered as written:** D1, O3, S2, I2, I4, I5, Q1 (6.3.c's last bullet with the errata convention, cut by A7 the
   same day), Minor 1–3, and the other four proposed-answer rows. Each Phase 6 builder gets the re-check report.
 
+#### Phase 7's entry re-check (2026-12-24)
+
+- **What it was.** A headless Codex reviewer re-checked Phase 7's 30 findings against the code with Phase 6 built
+  through Task 6.5, at `5c6fb1aba3`: 6 hold, 19 hold in a changed form, 3 are covered as written and 2 no longer arise.
+  The author read each fix's deciding claim at its source.
+- **Taken as task text in 7.1 to 7.6,** none of it an amendment, since the spec already states each outcome:
+    - results print text, so a step that reads fields asks for `--json`;
+    - `integrate-design-unit` is the second workflow, since Task 6.4 kept the files. It is 13,283 bytes over the limit
+      and carries the private route as well, so its size is the phase's hardest limit;
+    - both workflows are rewritten in place, because a private delivery plan still runs through the same files;
+    - verification's commits, captures and completion facts, the landing's measures, and the merge's own closeout;
+    - which failure needs a new decision, the hosted-only setup text, and what the segment check must record;
+    - smaller fixes for rare cases: judging ordinary movement, a late criteria read with findings, a partial scope, the
+      order around a hand-resolved merge, chunk coverage, the list rule's second home, and the deletion case.
+- **Not taken.** A handoff's push before publication is deferred, with `arc sync`'s branch push, to its own capture. An
+  exempt projection with no routing facts is won't fix: nothing produces it.
+- **Held until Task 6.6.R lands.** The re-check took Task 6.6 to add tests only. These are re-checked at that head:
+    - the design copy, now with a commit stop: `strategy-state-storage` and the configuration text say publication
+      commits the one copy where a project opts in, and the blanket re-export instruction goes (Task 7.4.b);
+    - a code read owed on the pull request: the whole printed action is run with its input, and the checkpoint's first
+      stop is `review-closure-open` with `code-read-owed` (Tasks 7.1.b, 7.2 and 7.3.a);
+    - the list of what each command now returns, which goes to each builder.
+
 #### `main` merged before Phase 6's build (2026-12-22)
 
 `main` at `549e998efe` is merged before Task 6.1, so the Phase 6 build reads #1571's archive order (A7) and
