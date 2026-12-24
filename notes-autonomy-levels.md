@@ -212,15 +212,15 @@
   `draft-errand-review-release.md`; item 7 of `e965717d` on `unit-scoped-review`'s list;
   `draft-interlock-release-refinement.md`, where the always-on commit command now lands before the first public release,
   and entry `35dda44c` on its list, which also asks whether that command can land alone; the same statement in
-  `cohort-approval-flow-refinement.md`; and capture `f25f79ad`. The Errand that narrows the archive reads (project inbox
-  `baaa3168`) takes the divergent quarter merge with it.
+  `cohort-approval-flow-refinement.md`; and capture `f25f79ad`. One Errand narrows both archive reads (project inbox
+  `baaa3168` and `14bc02d5`).
 - **Corrections while folding:** the fourth limit, two clones at work on one subject, is corrected with the three the
-  check named. The double start's loss cites what the code does: where base has moved over a path the Errand changed,
-  the merge's safety evidence does not carry and a fresh approval is owed (`reduceEvidenceApplicability`). § Errands'
-  list of what a grant covers gains the interim clause, the confirmation text says before the answer whether commits
-  will still stop, and § Grooming Status, § Staging and § Open Questions follow the decisions. In
-  `draft-interlock-release-refinement.md` the sentence on the routing field's removal after a release speaks of that
-  removal alone.
+  check named. The double start keeps the loss the pass stated, a second landing included. The narrowing proposed with
+  the set did not hold: a merge given ahead is bound to no head, a grant covers a typed base reconcile, and a run that
+  has landed is no longer in flight for the overlap read to see. § Errands' list of what a grant covers gains the
+  interim clause, the confirmation text says before the answer whether commits will still stop, and § Grooming Status, §
+  Staging and § Open Questions follow the decisions. In `draft-interlock-release-refinement.md` the sentence on the
+  routing field's removal after a release speaks of that removal alone.
 - **Stop reason: accepted by decision.** The stop was set with the pass's dispositions, before the check ran: one check
   of the fixes, then no further review of this draft. The signal is sustained non-convergence, and the bar is not met,
   since no complete pass has come back without a critical or major finding. A second complete pass and a return to
@@ -250,6 +250,10 @@
 
 - **Read:** the settled draft's design sections, whole, for passages that restate a rule the last repairs changed. This
   reread is the only read the fix check's repairs have had after they landed.
+- **Two repairs brought back to what was approved.** The sentence placing the levels against P2 calls `phase`, `segment`
+  and `implementation` a departure P2 judges too loose and no longer presents them as the deferred review P2 names; it
+  also follows § The grant's own wording on raises. And the double start keeps the loss the pass stated, as the
+  fix-check entry records.
 - **Five corrections, each a sibling of a rule already settled:** § Grooming Status says the person's answer that no
   review is needed is asked only where there is neither a settled code review nor an accepted stop; its Next line names
   the accepted stop among what the readiness ask carries; § Staging says the first success signal is met in full only
@@ -260,4 +264,5 @@
   empty and each decision carries its record. The cost of added work is stated as the project's rule with three known
   reads, and its measurement is part 1's spec's first obligation before any grant or log is archived. The
   proportionality read over the settled draft found no mechanism without a goal, a boundary or an observed failure
-  behind it.
+  behind it. Both reads are the author's.
+- **Settled version:** `PENDING`.
