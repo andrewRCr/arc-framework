@@ -43,10 +43,11 @@ async function ownedStateRoot(stateRoot, create) {
 async function main() {
   const stateOption = args.indexOf("--state-root");
   const stateRoot = stateOption < 0 ? join(homedir(), ".cache", "arc-local-check-runner") : args[stateOption + 1] ?? "";
-  if (args[0] === "--inspect" || args[0] === "--settle") {
-    const planId = args[1];
+  const asked = args.findIndex(argument => argument === "--inspect" || argument === "--settle");
+  if (asked >= 0) {
+    const planId = args[asked + 1];
     if (planId === undefined || !/^[0-9a-f-]{36}$/u.test(planId)) throw new Error("Supply the caller's plan UUID");
-    const result = await ownedStateRoot(stateRoot, false) ? await inspectAttempt(join(stateRoot, planId), args[0] === "--settle")
+    const result = await ownedStateRoot(stateRoot, false) ? await inspectAttempt(join(stateRoot, planId), args[asked] === "--settle")
       : { planId, status: "settled", workers: [] };
     process.stdout.write(`${JSON.stringify(result)}\n`);
     process.exitCode = result.status === "settled" ? 0 : 1;

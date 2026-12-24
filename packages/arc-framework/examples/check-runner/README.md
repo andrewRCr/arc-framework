@@ -100,7 +100,8 @@ Supervisors record process identity before accepting work. Cancel/EOF stops owne
 even after the original process exits or output pipes close. Termination escalates after one second. Inspect reports
 `settled` only after the protocol owner and execution groups stop. If work remains active, retain source and explicit
 files, settle and inspect again. Only then remove retained captures and leftover recovered records or retry explicitly.
-A cancellation acknowledgement alone is not settlement.
+A cancellation acknowledgement alone is not settlement. Other options may come before `--inspect`, because a later ARC
+command adds it to the configured command to learn whether it can remove captures that a killed one left.
 
 Completed native failures are reported when known while remaining required output/descendants settle. Later
 cancellation cannot replace them. Missing required output or terminal delivery leaves execution incomplete.
@@ -109,7 +110,7 @@ records introduce no automatic reconnect, replacement execution or ARC job datab
 
 ## Implementation size
 
-The four runtime modules and their declaration companion total 856 lines, including comments and blank lines and
+The four runtime modules and their declaration companion total 857 lines, including comments and blank lines and
 excluding READMEs:
 
 | Module              | Responsibility                                  |

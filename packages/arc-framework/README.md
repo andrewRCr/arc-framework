@@ -428,7 +428,10 @@ settlement/normal closure is uncertain even if no check outcome arrived. Never-s
 Cancellation acknowledges receipt only. Before context, use plan UUID; after ready, include context. The outstanding
 prepare/run request must still settle. Stdin EOF has the same descendant/output settlement obligation. A second
 explicit interruption may terminate the local adapter, but does not prove remote work stopped. A third stops ARC
-without waiting and names the retained plans.
+without waiting and names the retained plans. SIGINT, SIGTERM and a closed terminal's SIGHUP each count as an
+interruption. Signals less than one second after a counted one repeat it, since npm passes on a signal that already
+reached its whole process group. A closed terminal can send no more of them, so ARC takes the second and third steps
+itself, 30 seconds apart, while work remains unsettled.
 
 On POSIX, ARC starts the adapter in its own session and process group, so a terminal interrupt reaches ARC alone and
 becomes cancellation. On Windows the adapter shares ARC's console and also receives Ctrl+C; it must not exit before the
@@ -440,6 +443,31 @@ and remote execution, or launch replacement work after uncertainty. Admission, c
 preparation and compatible fallback remain provider-owned. A configured adapter may decline placement; ARC does not
 silently bypass it. Any provider fallback must preserve fixed inputs and applicable qualification and execute each
 planned invocation at most once.
+
+### Report a plan's status
+
+A command that is killed can leave its captured inputs behind. The next command that uses an adapter looks for them
+beside its own checks. It removes the copies whose owning process is gone and that no adapter was started for. To have
+it also remove copies whose plan has settled, support one question outside the conversation: the configured command
+with `--inspect` and the plan UUID added at the end.
+
+```sh
+team-check-runner --profile development --inspect PLAN_UUID
+```
+
+Print one JSON object to stdout and exit zero only when the plan is settled: nothing it started, on this machine or
+another, can still use its captured inputs. Other fields may accompany these two.
+
+```json
+{ "planId": "PLAN_UUID", "status": "settled" }
+```
+
+For any other state, including a plan whose record is missing while its work could still be running, print another
+status or exit nonzero. The question must change nothing. ARC closes stdin, discards stderr, waits at most ten seconds
+and ends the question sooner when its own checks finish. It asks only the exact command that ran the plan.
+
+Supporting the question is optional, since the copy stays whenever ARC gets no settled answer. An adapter without it
+should refuse the argument.
 
 ## Run or adapt the standalone example
 
@@ -472,7 +500,8 @@ Recovery notifications provide the exact command. The default state root is `~/.
 current user and writable by no one else. Private attempt records identify ownership, not
 reusable passes. Supervisors record identity before accepting work, stop process groups on cancel/EOF and await
 descendants even after the original process exits or closes pipes. Termination escalates after one second. Inspect must
-report settled before retained captures are removed; recovered leftover records may then be removed manually.
+report settled before retained captures are removed, by hand or by a later command; recovered leftover records may then
+be removed manually.
 
 The example separates conversation, input verification and environment, process supervision and recovery, and
 runtime qualification into four `.mjs` modules. Its [implementation-size table][local-example] includes the declaration

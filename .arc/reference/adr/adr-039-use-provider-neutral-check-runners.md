@@ -146,6 +146,14 @@ provider's recovery burden are accepted consequences of qualifying inputs and li
 **Correction (2026-10-27):** The 510-line figure above predates later review fixes to the standalone example, whose
 four files now stay under 600 lines. The package and example READMEs state that bound instead of an exact count.
 
+**Amendment (2026-12-24):** Retained captures piled up because nothing looked at them again: most belonged to plans
+that had since settled, or to commands that ended before starting an adapter. Each capture now names its owning
+process and, before its adapter starts, its plan. A later routed command removes a capture whose owner is gone if no
+adapter was started for it, or if the adapter command that ran the plan reports it settled. That question is optional
+and stays outside the wire protocol: the configured command with `--inspect` and the plan ID, answered on stdout. A
+new field in the recovery notification was the alternative, but earlier ARC builds would refuse it under the strict
+version-one messages. Without a settled answer the capture stays, so lost transport still proves nothing.
+
 ---
 
 [cargo]: https://doc.rust-lang.org/cargo/reference/config.html#targettriplerunner
