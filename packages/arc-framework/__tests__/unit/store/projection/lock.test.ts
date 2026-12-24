@@ -8,7 +8,7 @@ import { acquireAdvisoryLock, releaseAdvisoryLockConfirmed, type AdvisoryLockHan
 import { ADVISORY_LEASE_DURATION_MS, ADVISORY_LEASE_RENEW_INTERVAL_MS } from "../../../../src/lib/renewable-lease.js";
 import type { ProjectionLocation } from "../../../../src/lib/store/projection/location.js";
 import {
-  PROJECTION_LOCK_FILE, SIBLING_LOCK_WAIT_MS, withProjectionLock,
+  describeProjectionLockHolder, PROJECTION_LOCK_FILE, SIBLING_LOCK_WAIT_MS, withProjectionLock,
 } from "../../../../src/lib/store/projection/lock.js";
 
 let gitDir: string;
@@ -174,6 +174,26 @@ describe("the projection lock", () => {
       .toEqual({ status: "held", holder });
     held.release();
     await held.done;
+  });
+
+  it("names the holder when creating its own lock file uses up the wait", async () => {
+    const held = await hold();
+    // the clock passes the deadline while the waiter's first create runs, so the wait ends before it reads any holder
+    let readings = 0;
+    const slowCreate = { now: () => (++readings > 3 ? 1_000 : 0) };
+    const waited = await withProjectionLock(location, async () => "ran", { maxWaitMs: 50 }, slowCreate);
+    expect(waited).toEqual({ status: "held", holder: expect.objectContaining({ pid: process.pid }) });
+    readings = 0;
+    const absent = async (): Promise<string> => { throw Object.assign(new Error("gone"), { code: "ENOENT" }); };
+    expect(await withProjectionLock(location, async () => "ran", { maxWaitMs: 50 }, { ...slowCreate, readFile: absent }))
+      .toEqual({ status: "held", holder: null });
+    held.release();
+    await held.done;
+  });
+
+  it.each([null, "unreadable"] as const)("says a command holds the lock when the holder read is %s", (holder) => {
+    expect(describeProjectionLockHolder(holder)).toBe("Another command holds the projection lock.");
+    expect(describeProjectionLockHolder({ pid: 7, acquiredAt: 1 })).toBe('Projection lock held by {"pid":7,"acquiredAt":1}.');
   });
 
   it("ends the operation at its next step, reported, when a renewal finds the Git directory removed", async () => {

@@ -1,10 +1,10 @@
 /** The projection lock: one per worktree, serializing the projection's reads and writes in it. */
 import { randomBytes } from "node:crypto";
-import { link, unlink, writeFile } from "node:fs/promises";
+import { link, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  acquireAdvisoryLock, AdvisoryLockTimeoutError, releaseAdvisoryLockConfirmed, renewAdvisoryLock,
-  type AdvisoryLockContention, type AdvisoryLockHandle, type AdvisoryLockHolder, type AdvisoryLockOptions,
+  acquireAdvisoryLock, AdvisoryLockTimeoutError, classifyAdvisoryLockRead, releaseAdvisoryLockConfirmed, renewAdvisoryLock,
+  type AdvisoryLockContention, type AdvisoryLockHandle, type AdvisoryLockOptions,
 } from "../../advisory-lock.js";
 import { createAtomicFileCreator } from "../../fs.js";
 import { NATIVE_LEASE_PROCESS, type LeaseProcessDependencies } from "../../lease-process.js";
@@ -25,10 +25,13 @@ export interface ProjectionLockSession {
   readonly step: () => Promise<void>;
 }
 
+/** the holder a wait saw, or null when it read none */
+export type SeenHolder = AdvisoryLockContention["holder"] | null;
+
 /** How a guarded operation ended. */
 export type ProjectionLockResult<T> =
   | { readonly status: "done"; readonly value: T }
-  | { readonly status: "held"; readonly holder: AdvisoryLockHolder | "unreadable" | null }
+  | { readonly status: "held"; readonly holder: SeenHolder }
   | { readonly status: "gone" }
   | { readonly status: "lost"; readonly report: string }
   | { readonly status: "mismatch"; readonly partition: string; readonly report: string }
@@ -117,20 +120,34 @@ async function acquire(
   lockPath: string, lockFiles: LockFiles, options: { readonly maxWaitMs?: number }, deps: ProjectionLockDependencies,
 ): Promise<AdvisoryLockHandle | ProjectionLockResult<never>> {
   const processScope = await deps.resolveProcessScope();
-  let lastSeen: AdvisoryLockContention["holder"] | null = null;
+  // the wait's callback writes it, so it is read through an object rather than a narrowed local
+  const seen: { holder: SeenHolder } = { holder: null };
   try {
     return await acquireAdvisoryLock(lockPath, {
       ...lockFiles, ...(options.maxWaitMs === undefined ? {} : { maxWaitMs: options.maxWaitMs }),
       exclusiveCreate: (path, content) => lockFiles.exclusiveCreate(path, content).catch(rethrowCreateError),
       pid: deps.pid, processInstance: deps.processInstance, processScope,
       leaseDurationMs: ADVISORY_LEASE_DURATION_MS, now: deps.now,
-      onWait: ({ holder }) => { lastSeen = holder; },
+      onWait: ({ holder }) => { seen.holder = holder; },
     });
   } catch (error) {
-    if (error instanceof AdvisoryLockTimeoutError) return { status: "held", holder: lastSeen };
+    if (error instanceof AdvisoryLockTimeoutError) return { status: "held", holder: seen.holder ?? await readHolder(lockPath, lockFiles) };
     if (isGone(error)) return { status: "gone" };
     throw error;
   }
+}
+
+/** read who holds the lock once, for a wait that its first create used up before anything read the holder */
+async function readHolder(lockPath: string, lockFiles: LockFiles): Promise<SeenHolder> {
+  const read = lockFiles.readFile ?? ((path: string) => readFile(path, "utf8"));
+  const found = classifyAdvisoryLockRead(await read(lockPath).then((text) => ({ text }), (error: unknown) => ({ error })));
+  return typeof found === "object" || found === "unreadable" ? found : null;
+}
+
+/** name the lock's holder, or say only that a command holds it when no holder could be read */
+export function describeProjectionLockHolder(holder: SeenHolder): string {
+  return holder === null || holder === "unreadable" ? "Another command holds the projection lock."
+    : `Projection lock held by ${JSON.stringify(holder)}.`;
 }
 
 /** Raised by a step taken after the lease was lost, ending the operation there. */
