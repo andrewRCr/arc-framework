@@ -3919,3 +3919,31 @@
 
 - _Captured during:_ a read-through of how work ends on two machines. Read in the code on 2026-12-23, not reproduced:
   reproduce it before fixing.
+
+### `[ ]` **Keep one damaged unit record from stopping every other unit**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `e7c64e6a`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+
+- _Observation:_ one unit record that doesn't parse, or has an open conflict, an unknown State, a malformed Pause or a
+  bad Cohort path, stops every task close and most lifecycle moves on every unit (`requireCompleteInventory`),
+  archived records included. One that doesn't parse also stops most Errand commands, `open` and `merge` among them
+  (`acquireDerivedLocusEvidence`). The refusal names the record but no command.
+
+- _No repair inside ARC:_ `projection/rights.ts` refuses the hand edit of a record that doesn't parse, because it
+  can't read the owner, while its remedy says to make that edit. The likely cause is a record written by another
+  build. A checkout whose own record is damaged would probably fail at the start of every command with a raw schema
+  error (`addCurrentCohortCopies`); `--skip-projection` avoids it.
+
+- _Smaller:_ a pull that fast-forwards onto a damaged record says nothing (`observeSyncChecks` runs only on a merge),
+  and `arc task close` hides the reason when the damaged record is its own unit's (`createTaskCommandContext`).
+
+- _Approach:_ refuse only the act that needs the damaged record; name the command that clears each kind; give a record
+  that doesn't parse one supported repair. Test each kind, an unreadable archived meta over the ref store and
+  `--discard` on an archived unit's conflict.
+
+- _Captured during:_ a read-through of how stored records are read. Read in the code on 2026-12-23, not reproduced:
+  reproduce it before fixing.
