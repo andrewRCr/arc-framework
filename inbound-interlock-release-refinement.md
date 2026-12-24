@@ -72,11 +72,11 @@
 - _Approach:_ where a commit waits on a person's approval, the commit command refuses unless the call carries their
   answer, as an argument of the commit call and not a step before it, and records it. `autonomy-levels` says where a
   commit waits (at `task`, and for an Errand with no grant; from `phase` up commits precede the span's gate, and a
-  ceremony's commit follows from the decision that started the ceremony) and what the record is (the stop entry of its
-  autonomy log, in `draft-autonomy-levels.md` § What a stop hands the Owner). Settle with that unit where the answer is
-  recorded if this lands before its log exists. Settle too where a `partial` Errand's answer is recorded: it has no
-  stored claim to hold an autonomy log (`claimLookupCandidates`), so either the record has another home or `partial` is
-  exempt, with what is then lost stated. It adds a little to this unit's first size of 6 to 10 hours.
+  ceremony's commit follows from the decision that started the ceremony) and what the record is (the `answer` entry of
+  its autonomy log, in `spec-autonomy-levels.md`, D2.5). Settle with that unit where the answer is recorded if this
+  lands before its log exists. Settle too where a `partial` Errand's answer is recorded: it has no stored claim to hold
+  an autonomy log (`claimLookupCandidates`), so either the record has another home or `partial` is exempt, with what is
+  then lost stated. It adds a little to this unit's first size of 6 to 10 hours.
 - _Captured during:_ `autonomy-levels` draft-design, placing this unit's old draft
 
 ### `[ ]` **Settle five gaps beside the always-on commands**
