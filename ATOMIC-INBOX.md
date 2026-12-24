@@ -3821,3 +3821,33 @@
   is still removed. The check runs at session start too, so it must add no work that grows with history.
 
 - _Captured during:_ a read-through of checkout removal on 2026-12-23.
+
+### `[ ]` **Tell the person when a save from an editor that didn't reload removes someone else's lines**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `b96cb483`
+
+- _Kind:_ Decide
+- _Area:_ Storage and sync
+
+- _Observation, a silent drop:_ two editors have the same projected file open in one worktree. The first saves and a
+  command takes that in. The second then saves without having reloaded. ARC merges against what the first save landed,
+  not the version the second one's stamp names (`selectPersistedBase` in `lib/store/projection/taken-in.ts`), so the
+  first editor's lines read as deleted and leave the store and the file, with no conflict and no message. The rule
+  exists so that one editor that never reloads doesn't undo itself, and ARC can't tell that editor from a second one.
+  `base-selection.test.ts` holds the behavior: in "uses the last landed content for its old stamp after a refresh",
+  the second save removes "first edit". It covers any Markdown file a person may edit. Changes made by ARC's commands
+  or in another worktree survive, and the lost text stays in the ref's Git history.
+
+- _Observation, a conflict settled by accident:_ when a stale save clashes, the file is redrawn with markers, but an
+  editor that didn't reload still shows the old text. Its next save has no markers, so `parseMarkers` counts the
+  conflict as resolved, the other writer's lines win and `applyResolutions` deletes the conflict record. The only sign
+  is one `resolved <token>` line on stderr.
+
+- _Approach:_ decide this before building. A save on an old stamp that removes lines landed since that stamp could be
+  taken in with a notice naming them and how to restore them, or filed as a conflict. The notice keeps today's
+  behavior for a single editor and may be enough. For the second case, don't count a conflict as resolved by a save
+  that never held its markers.
+
+- _Captured during:_ a read-through of how edits are saved on 2026-12-23. Read in the code and its test, not
+  reproduced.
