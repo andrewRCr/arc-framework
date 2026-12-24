@@ -485,16 +485,23 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
         - Build `test-first` (one behavior at a time):
-            - § 8.5: each row mapped through its file's and full name's row in the one locating run, the whole-suite
-              dispatch at the head for the first derivation and the newest night read for a later one, that run named in
-              the output for the table to record; a row's own location from another run never read
-            - a row the locating run lacks, holds at more than one location, or holds with no location no wrapper maps,
-              listed; a row whose file, wrapper source or binding file changed since the locating run's head, listed
+            - § 8.5: each row mapped through its file's and full name's row in the one locating run, the run the session
+              names (the whole-suite dispatch at the head for the first derivation, a dispatch at the head before this
+              change lands on `main`) or else the newest night read, that run named in the output for the table to
+              record; a row's own location from another run never read
+            - a row the locating run lacks, holds in rows that do not share one location (a located and an unlocated
+              namesake included), or holds only with no location no wrapper maps, listed, every declaration its rows
+              could reach kept from lowering; a row whose file, wrapper source or binding file changed since the
+              locating run's head, listed
+            - before writing, the head checked against the one read and the package's test tree and Vitest config
+              against that head, a new file included; any difference withholds every write and is listed, expected
+              rarely, at a rerun each
             - an unlocated row mapped through a wrapper-list entry only in a file whose one registration is a single
               call to that wrapper, which registers every case under its one declaration, as the projection-burst files'
               calls do; the delivery-position and candidate-lineage suites' rows listed
             - § 8.6: each declaration a floor, a pair or another reviewed input concerns named by its file and binding,
-              or for an unnamed call by its file and its cases' full names; after a line shift the reference still
+              or for an unnamed call by its file and its cases' full names, a hook's, a helper's or a test body's limit
+              with neither refused as a reference until it has a named binding; after a line shift the reference still
               resolves, and one that resolves to no declaration or to more than one stops the change it guards and is
               listed
 
@@ -593,12 +600,16 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
         - § 15's count runs on this dispatch and goes into the notes' § Amendment A3 before 5.5.b; a cause it finds is
           handled as 5.6 sets out.
+        - This dispatch is the first derivation's locating run (§ 8.5, A8): a row it leaves unlocated is listed, not
+          located.
 
     - `[ ]` **5.5.b Run the first derivation**
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
           lifted run (4.5), the last three by run ID. The window read goes into the notes.
         - The session edits each row the script lists, and the diff names those edits. The session proposes each named
           setting's default from the measurement, and the same diff's review settles them.
+        - Each group the script lists takes a recorded disposition in the diff: an edit at its call, or no edit with its
+          reason, as for a renamed or deleted case or a limit a test checks (A8).
         - No interim class or `nestedRunLimit` remains: `call-limit.ts`'s callers name classes, and each mock of
           `call-limit.js`, such as `execa-time-limits.test.ts`'s, moves with them, its short deadline still controlling
           its test.
@@ -706,6 +717,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       without setting the conclusion, and no unlisted time limit on Windows or macOS.
     - The script run over it prints each of its lists and leaves the working tree unchanged; a raise it writes goes into
       a revision parent of this phase, and the dispatch runs again.
+    - The script names this dispatch as its locating run, since `main`'s nightlies carry locations only once the change
+      lands (§ 8.5, A8).
     - Request `arc check segment`.
 
 ## **Phase 7:** The store-suite profile
