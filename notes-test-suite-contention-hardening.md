@@ -419,6 +419,11 @@ branch-head runs. The setup budget comes from `51431944110`'s shard jobs.
 - **Under the lift**, the unit tier passes with one test adjusted: `time-limit.test.ts`'s case that every interim class
   keeps its value now expects the lifted value.
 
+**The run** (4.5.a): `51599563685`, dispatched 2026-12-24 on `throwaway/lifted-limit-run` at `20000fbbdf`, a single
+commit on `51f9e5732f` that carries the lift, the plan above, the planner and the job launcher. Its 13 jobs upload
+`full-portability-report-Windows-<job>-1`. Its check job does not know the planned jobs' shard names, so the run
+concludes failure whatever its cases do; 4.5.b reads the jobs' reports and records, not the conclusion.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
