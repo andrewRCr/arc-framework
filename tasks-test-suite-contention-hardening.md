@@ -363,8 +363,6 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Every planned case ends with a recorded outcome — sized, failing an assertion, or unresolved at the cap — and
   every planned suite hook with each phase's result, with nothing left inconclusive.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 4.5's audit, 2026-12-23
-
     - `[x]` **4.5.a Dispatch the run**
         - The throwaway commit `20000fbbdf` on `throwaway/lifted-limit-run` switches the lift on and replaces
           `full-portability.yml`'s test jobs with the plan's 13 Windows jobs. Each job starts `test:full`'s tier
@@ -376,10 +374,16 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           are in `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
     - `[ ]` **4.5.b Read and reconcile the outcomes**
-        - Each outcome as § 7 "Outcomes" reads it, reconciled with the plan by platform, file, full name, number of
-          occurrences and whether each ran; a second inconclusive result stops for a read of the job's log.
-        - The run IDs and each case's and hook's outcome go into `notes-test-suite-contention-hardening.md`
+        - Both runs reconcile with the plan, each planned case once and none unplanned. The first run's launcher lacked
+          `npm run`'s PATH, so `8bada63965` gives each job that PATH and `51613506052`, the whole plan again, is the
+          measurement; each case's and the hook's outcome are in `notes-test-suite-contention-hardening.md`
           § Lifted-limit run.
+
+- _Outcome:_ On Windows, 73 of the 101 planned cases are sized; `session-envelope-compat.e2e.test.ts`'s case and
+  `store-ref-processes.test.ts`'s four-writer case fail an assertion, for the known-failures process; and
+  `markdown-file-lint.test.ts`'s file-level `beforeAll`, unresolved at its capped lifted limit in both runs, is a
+  suspected hang hiding its 26 cases (A4). macOS and Linux had nothing to lift. The audit and the reasoning are in
+  `notes-test-suite-contention-hardening.md` § Task 4.5's audit, 2026-12-23, and § Amendment A4.
 
 ### `[ ]` **4.6 Route each unresolved case and suite hook as a suspected hang — § 10**
 
