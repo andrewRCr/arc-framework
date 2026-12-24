@@ -1,0 +1,82 @@
+/** the Owner answers a design unit's publication ask with another complete pass, which pre-publication stores once */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+
+import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
+import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
+import { publicationAsk, readsAt, singleton, type Fixture } from "../helpers/landing-singleton.js";
+
+// each case took 5 to 7 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
+const testTimeout = 240_000;
+const owed = { state: "closure-open", nextAction: "finish-review",
+  closure: { blockers: [expect.objectContaining({ kind: "additional-pass-owed" })] },
+  policy: { state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" } } };
+
+async function heldPasses(f: Fixture) {
+  const listed = await createReviewDecisionPort(f.store, f.owner).list();
+  if (listed.status !== "complete") throw new Error("Expected complete decision history");
+  return listed.records.filter(({ value }) => value.choice.kind === "held-additional-pass");
+}
+
+/** pre-publication entered again with the Owner's choice of another pass after a producer in its lane judgment */
+async function choiceArgs(f: Fixture, precedingProducerId: string) {
+  const at = f.prePublication.indexOf("--lanes") + 1;
+  const lanes = join(f.cwd, ".git", "lanes-choice.json");
+  await writeFile(lanes, JSON.stringify({ standard: { scopeMode: "whole-target", additionalPassAuthorization: {
+    headSha: await f.head(), precedingProducerId, completedPasses: 1, nextPass: 2 } } }));
+  return f.prePublication.map((value, index) => index === at ? lanes : value);
+}
+
+async function atPublicationAsk() {
+  const f = await singleton();
+  const d = f.session();
+  const { pending } = await readsAt(f, d);
+  const ask = await publicationAsk(f, d, pending);
+  const { producerId } = (ask.closure as { creditedLook: { producerId: string } }).creditedLook;
+  return { f, d, pending, ask, producerId };
+}
+
+const returnTo = async (d: LandingDriver, args: string[], exit: number | null = 0) =>
+  d.next(await d.enter(args, undefined, 1), cleanCriteriaValues(), exit) as Promise<Printed>;
+
+it("stores the choice and the returned criteria read once, however often the same choice is given", async () => {
+  const { f, d, producerId } = await atPublicationAsk();
+  const args = await choiceArgs(f, producerId);
+  const chosen = await returnTo(d, args);
+  expect(chosen, JSON.stringify(chosen)).toMatchObject(owed);
+  const holds = await heldPasses(f);
+  const passes = await f.criteriaPasses();
+  expect([holds.length, passes.length]).toEqual([1, 1]);
+  // the read's record carries the Owner's answer at the ask that showed it
+  expect(passes[0]?.pass).toMatchObject({ approvedBy: holds[0]?.value.decidedBy, approvedAt: holds[0]?.value.decidedAt, dispositions: [] });
+
+  const repeated = await d.enter(args);
+  expect(repeated, JSON.stringify(repeated)).toMatchObject(owed);
+  expect([await heldPasses(f), await f.criteriaPasses()]).toEqual([holds, passes]);
+}, testTimeout);
+
+it("approves no publication with the choice, which leaves the verification task open", async () => {
+  const { f, d, ask, producerId } = await atPublicationAsk();
+  await returnTo(d, await choiceArgs(f, producerId));
+  const refused = await d.enter(["publish", f.owner.name, "--json"], undefined, 1);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ status: "rejected", closure: { blockers: [
+    expect.objectContaining({ kind: "additional-pass-owed" })] } });
+  expect(ask.verificationTask).toMatchObject({ state: "open" });
+  expect(await f.git("ls-remote", "origin", "refs/heads/feat/landed-unit")).toBe("");
+}, testTimeout);
+
+it("replays an ask entered again without a choice, storing nothing", async () => {
+  const { f, d, pending, ask } = await atPublicationAsk();
+  const again = await publicationAsk(f, d, pending);
+  expect(again).toEqual(ask);
+  expect([await heldPasses(f), await f.criteriaPasses()]).toEqual([[], []]);
+}, testTimeout);
+
+it("refuses a choice that follows another producer, storing neither it nor the criteria read", async () => {
+  const { f, d } = await atPublicationAsk();
+  const refused = await returnTo(d, await choiceArgs(f, "local-another-read"), 1);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input",
+    message: expect.stringContaining("does not follow the latest standing producer") } });
+  expect([await heldPasses(f), await f.criteriaPasses()]).toEqual([[], []]);
+}, testTimeout);

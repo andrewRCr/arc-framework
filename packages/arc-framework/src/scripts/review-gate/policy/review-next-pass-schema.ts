@@ -21,6 +21,11 @@ export const ReviewNextPassContextSchema = z.strictObject({
 }).readonly();
 export type ReviewNextPassContext = z.infer<typeof ReviewNextPassContextSchema>;
 
+/** the context of a complete pass of its own, which no earlier look's convergence, response or offered fix check narrows */
+export function completePassContext(completePasses: number): ReviewNextPassContext {
+  return { completePasses, convergence: "none", responseDue: false, incremental: null };
+}
+
 
 /** Require next-pass facts when standard review can run. */
 export function validateReviewNextPassContext(

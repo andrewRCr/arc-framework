@@ -1,11 +1,44 @@
-/** the hosted request that runs a singleton's read owed on its pull request, as a follow-up of the launch that owes it */
+/** a read a launch owes on the pull request: the head it is owed at, whether it reads a fix, and the request that runs it */
 import { describe, expect, it } from "vitest";
+import { launchOwedReadAt, type ReviewClosure } from "../../../../../src/scripts/review-gate/review-closure-schema.js";
+import { laterCodeReadBasis, owesLaterReadOnPullRequest } from "../../../../../src/scripts/review-gate/runtime/review-closure.js";
 import { composeOwedHostedReadRequest } from "../../../../../src/scripts/review-gate/runtime/owed-hosted-read-request.js";
 
 const headSha = "c".repeat(40);
 const target = { repository: "owner/repo", pullRequest: 42, headSha };
 const owed = { launchId: "5f0c2b8e-3c55-4f43-9a52-2c8f5a0b7d11", headSha, sources: ["codex-pr", "coderabbit-pr"] };
 const launch = { schemaVersion: 1, purpose: "follow-up", marks: [] };
+
+const later = "d".repeat(40);
+const held = { decisionKey: `sha256:${"e".repeat(64)}` as const, headSha, sources: ["codex-pr"] };
+const fixOwed: ReviewClosure["blockers"] = [{ kind: "code-fix-read-owed", launchId: owed.launchId, headSha,
+  dispositionSetId: `sha256:${"f".repeat(64)}`, remedy: "Read the fix.",
+  laterRead: { kind: "hosted", sources: ["codex-pr"], scope: "whole-target", coverage: "complete" } }];
+const closure = (members: Partial<ReviewClosure>): ReviewClosure => ({ blockers: [], retired: [], ...members });
+
+describe("a launch's read owed on the pull request", () => {
+  it("belongs to the launch's own head, and a held pass is owed by no launch", () => {
+    expect(launchOwedReadAt(owed, headSha)).toEqual(owed);
+    expect(launchOwedReadAt(owed, later)).toBeUndefined();
+    expect(launchOwedReadAt(held, headSha)).toBeUndefined();
+    expect(launchOwedReadAt(undefined, headSha)).toBeUndefined();
+  });
+
+  it("runs a fix's or a difference's read as a pass of its own once a launch at that head owes it", () => {
+    const comparison = { kind: "difference" as const, trees: ["a".repeat(40), "b".repeat(40)] as [string, string], conflictedPaths: [],
+      startingHeadSha: later, currentHeadSha: headSha };
+    for (const following of [{ blockers: fixOwed }, { comparison }]) {
+      const routed = closure({ ...following, owedOnPullRequest: owed });
+      expect(owesLaterReadOnPullRequest(routed, headSha)).toBe(true);
+      // the launch chose the reader, so the read is not routed again
+      expect(laterCodeReadBasis(routed)).toBeUndefined();
+      expect(owesLaterReadOnPullRequest(routed, later)).toBe(false);
+      expect(owesLaterReadOnPullRequest(closure({ ...following, owedOnPullRequest: held }), headSha)).toBe(false);
+      expect(owesLaterReadOnPullRequest(closure(following), headSha)).toBe(false);
+    }
+    expect(owesLaterReadOnPullRequest(closure({ owedOnPullRequest: owed }), headSha)).toBe(false);
+  });
+});
 
 describe("the request for a read owed on the pull request", () => {
   it("requests the first listed source at the owing launch's head, recording the read as its follow-up", () => {

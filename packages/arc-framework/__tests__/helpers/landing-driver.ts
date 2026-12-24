@@ -16,7 +16,7 @@ import { runArcAnchored, runArcNoTty, runArcWithStdin } from "../e2e/helpers.js"
 import { readResult } from "./review-closure-e2e.js";
 import { continuationWalk, verbOf, type Continuation } from "./review-continuation-walk.js";
 import { launchSizing, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
-import { withResultJson } from "./review-result-reading.js";
+import { withoutProjectionNotices, withResultJson } from "./review-result-reading.js";
 
 type Result = { exitCode: number; stdout: string; stderr: string };
 /** one printed result, as its JSON reads */
@@ -80,9 +80,13 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
   git(args: string[]): Promise<string>; interlocks?: LandingInterlocks; timeout?: number; anchored?: boolean }) {
   const interlocks = input.interlocks ?? { commit: "manual", push: "manual" };
   const options = { env: input.env, ...(input.timeout === undefined ? {} : { timeout: input.timeout }) };
-  const plain = input.anchored === true ? runArcAnchored : runArcNoTty;
-  const cli = (args: string[], stdin?: unknown): Promise<Result> => stdin === undefined
-    ? plain(args, input.cwd, options) : runArcWithStdin(args, input.cwd, JSON.stringify(stdin), options);
+  const cli = async (args: string[], stdin?: unknown): Promise<Result> => {
+    if (stdin !== undefined) return runArcWithStdin(args, input.cwd, JSON.stringify(stdin), options);
+    if (input.anchored !== true) return runArcNoTty(args, input.cwd, options);
+    // the anchored shell merges a slow checkout's notices into the output a result is read from
+    const result = await runArcAnchored(args, input.cwd, options);
+    return { ...result, stdout: withoutProjectionNotices(result.stdout) };
+  };
   const walk = continuationWalk({ cli, git: input.git, files: input.files });
   const steps: LandingStep[] = [];
   const asks: LandingAsk[] = [];

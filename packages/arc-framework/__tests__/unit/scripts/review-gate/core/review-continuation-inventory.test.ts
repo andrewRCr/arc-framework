@@ -4,7 +4,7 @@ import { z } from "zod";
 import { armNextActions, commandResultArms, TERMINAL_NEXT_ACTIONS } from "../../../../../src/scripts/review-gate/core/review-continuation.js";
 import { registerReviewCommandEnvelopeSchemas } from "../../../../../src/scripts/review-gate/core/review-command-envelope-registry.js";
 import type { KernelRegistry } from "../../../../../src/lib/kernel/index.js";
-import { ReviewLaunchEnvelopeSchema } from "../../../../../src/scripts/review-gate/core/review-launch-command-schema.js";
+import { ReviewLaunchPrintedEnvelopeSchema } from "../../../../../src/scripts/review-gate/core/review-launch-command-schema.js";
 import { ChangeRequestOpenResultSchema } from "../../../../../src/scripts/review-gate/change-request-open.js";
 import { ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema }
   from "../../../../../src/scripts/review-gate/change-request-continuations.js";
@@ -30,7 +30,7 @@ function registeredEnvelopes(): Map<string, z.ZodType> {
 
 /** what each command prints, beyond the registered review envelopes */
 const PRINTED_RESULTS: Record<string, z.ZodType> = {
-  "arc review launch": ReviewLaunchEnvelopeSchema,
+  "arc review launch": ReviewLaunchPrintedEnvelopeSchema,
   "arc review pre-publication (a design unit's own branch)": SingletonPrePublicationResultSchema,
   "arc review change-request resolve": ChangeRequestResolvePrintedResultSchema,
   "arc review change-request open": ChangeRequestOpenResultSchema,

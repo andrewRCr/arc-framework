@@ -273,6 +273,26 @@ it("defers a pull-request-only held pass at push and refuses it at the merge ask
   expect(JSON.parse(merge.stdout), merge.stdout + merge.stderr).toMatchObject({ state: "review-closure-open", closure });
 }, testTimeout);
 
+it.each([
+  ["defers it past the push where only the hosted source can run", "delegated-agent, codex-pr", { localCodeReaderUnavailable: true },
+    { state: "act-ready", nextAction: "push", deferredSources: ["codex-pr"], closure: { blockers: [] } }, "arc review hosted request"],
+  ["holds it at the push where the local source can run", "delegated-agent, codex-pr", {},
+    { state: "closure-open", closure: { blockers: [{ kind: "additional-pass-owed" }] } }, "arc review local prepare"],
+  ["holds it at the push where no source can run", "delegated-agent", { localCodeReaderUnavailable: true },
+    { state: "closure-open", closure: { blockers: [{ kind: "additional-pass-owed" }] } }, "Restore a routed reviewer"],
+] as const)("classes a held pass by the sources that can run, and %s", async (_outcome, sources, reader, pushed, run) => {
+  const fixture = await reviewedErrand(true, "clean", sources);
+  await chooseErrandCompletePass(fixture);
+  const { headSha } = fixture.prior.target;
+  const request = { schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha }, standardReview,
+    completedPasses: 1, attempts: [], ...reader };
+  const push = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "push" });
+  expect.soft(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject(pushed);
+  const ask = await fixture.invoke(["review", "resolve", "--json"], { ...request, errandAct: "merge" });
+  expect(JSON.parse(ask.stdout), ask.stdout + ask.stderr).toMatchObject({ state: "closure-open", closure: { blockers: [
+    { kind: "additional-pass-owed", headSha, remedy: expect.stringContaining(run) }] } });
+}, testTimeout);
+
 it("releases an Errand's held pass only when the accepted stop names it", async () => {
   const fixture = await reviewedErrand(true);
   await chooseErrandCompletePass(fixture);

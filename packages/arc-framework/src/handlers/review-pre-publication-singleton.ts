@@ -10,6 +10,7 @@ import { resolveReviewRouting } from "../scripts/review-gate/policy/routing.js";
 import { routingInputDiagnostics } from "../scripts/review-gate/policy/routing-reason-facts.js";
 import { bindLaneExtraPassJudgment } from "../scripts/review-gate/policy/pre-publication-lane-judgments.js";
 import { projectStandardReviewObligation } from "../scripts/review-gate/policy/standard-review-projection.js";
+import type { StandardReviewObligationProjection } from "../scripts/review-gate/policy/standard-review-projection-schema.js";
 import { projectReviewPolicyAttempt, type ReviewResolveEnvelope, StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { createSingletonStandardReviewReservation } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { OwnerIdentity } from "../lib/store/identity.js";
@@ -22,6 +23,8 @@ import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-laun
 import { readLandingReads } from "../scripts/review-gate/runtime/landing-reads.js";
 import { admitReturnedCriteria, criteriaFixReadRemedy, criteriaReturnRemedy, publicationCriteriaAct, withoutReturnedRead }
   from "./review-pre-publication-criteria.js";
+import { recordReturnedRead } from "./publication-criteria-act.js";
+import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-additional-pass.js";
 import { criteriaRecordRemedy } from "../scripts/review-gate/core/criteria-record-remedy.js";
 import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { selectWorkBranchLink, workBranchName } from "../lib/store/lifecycle-branch.js";
@@ -51,6 +54,8 @@ type SingletonPrePublicationInput = ReviewInvocationInput & ReviewInvocationCont
     closure?: ReviewClosure): Promise<ReviewResolveEnvelope>;
 };
 
+type SingletonPrePublicationResult = { status: "ok" | "refused"; envelope: object };
+
 type CriteriaBlocker = { launchId: string; remedy: string };
 
 /** a refusal; an unfinished criteria read names how its result reaches the landing, given the call's own remedy for it */
@@ -79,7 +84,7 @@ function criteriaRemedy(input: Pick<SingletonPrePublicationInput, "judgment" | "
 }
 
 /** run the singleton pre-publication procedure and persist its exact continuation */
-export async function reviewSingletonPrePublication(input: SingletonPrePublicationInput) {
+export async function reviewSingletonPrePublication(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult> {
   const observation = await openSingletonPrePublication(input);
   if (observation.status !== "observed") return observation;
   const { repositoryId, headSha, snapshot, published, readReadiness } = observation;
@@ -99,15 +104,57 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
   const blocker = closure.blockers[0];
   const criteria = criteriaRemedy(input, saved);
   if (blocker !== undefined && carriesReadiness) return refusal(workUnit, blocker.remedy, closure, criteria);
-  if (carriesReadiness) return replaySingletonPrePublication(input, observation, saved, progress.digest, closure);
+  const choosesPass = choosesAdditionalPass(input.judgment, headSha, closure);
+  if (carriesReadiness && !choosesPass) return replaySingletonPrePublication(input, observation, saved, progress.digest, closure);
   if (blocksSingletonPolicy(blocker, closure)) return refusal(workUnit, blocker.remedy, closure, criteria);
   const resolution = await composeSingletonReview(input, { headSha, published, closure, dependencies,
-    reuseAuthorCheck: saved?.headSha === headSha && saved.locus !== "review-pending" });
+    reuseAuthorCheck: saved?.headSha === headSha && saved.locus !== "review-pending",
+    approvedTerms: claimedTerms(published, saved) });
   if (resolution.status === "refused") return resolution;
+  const held = await holdChosenPass(input, { choosesPass, repositoryId, headSha, unrecorded: returned.unrecorded });
+  if (held !== undefined) return held;
   const result = await finishSingletonPrePublication(input, observation, { resolution, closure, saved, readiness: progress.digest, closureInput,
     returnedFixesOf: returned.fixesOf });
   const { diagnostics } = resolution;
   return diagnostics.length === 0 ? result : { ...result, envelope: { ...result.envelope, diagnostics } };
+}
+
+/** the review terms a claimed publication reserved, while the unit stays published */
+function claimedTerms(published: boolean, saved: SingletonPublicationBoundary | null): StandardReviewObligationProjection | undefined {
+  return published && saved?.locus === "publication-claimed" ? saved.reservation?.obligation : undefined;
+}
+
+/** whether this call answers the publication ask with another complete pass at this head, which nothing else blocks */
+function choosesAdditionalPass(judgment: ReviewPrePublicationJudgment, headSha: string, closure: ReviewClosure): boolean {
+  const choice = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {}).standard?.additionalPassAuthorization;
+  return choice?.headSha === headSha && closure.blockers.every(blocker => blocker.kind === "additional-pass-owed");
+}
+
+/**
+ * once resolving the policy has stored the Owner's choice, record the criteria read this ask showed under that same
+ * answer, then read readiness and closure again.
+ *
+ * the re-read finds the choice in the store, so it leaves out the spent authorization. with no pass held at this head
+ * the choice was already spent, and undefined leaves the call to its ordinary result.
+ */
+async function holdChosenPass(input: SingletonPrePublicationInput, basis: { choosesPass: boolean; repositoryId: string; headSha: string;
+  unrecorded?: ReturnedCriteriaResult }): Promise<SingletonPrePublicationResult | undefined> {
+  if (!basis.choosesPass) return undefined;
+  const { owner, store, judgment } = input;
+  const held = await readHeldAdditionalPass({ store, owner, repositoryId: basis.repositoryId });
+  if (held?.value.subject.headSha !== basis.headSha) return undefined;
+  const { decidedBy, decidedAt } = held.value;
+  if (basis.unrecorded !== undefined && decidedBy !== null && decidedAt !== null) {
+    const act = { ...basis.unrecorded, approval: { approvedBy: decidedBy, approvedAt: decidedAt } };
+    try { await recordReturnedRead({ ...input, workItem: owner }, owner.name, act); }
+    catch (error) {
+      if (!(error instanceof Error) || !("remedy" in error)) throw error;
+      return refusal(owner.name, error.message);
+    }
+  }
+  const { additionalPassAuthorization, ...standard } = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {}).standard ?? {};
+  void additionalPassAuthorization;
+  return reviewSingletonPrePublication({ ...input, returnedCriteria: undefined, judgment: { ...judgment, lanes: { standard } } });
 }
 
 type SingletonPrePublicationObservation = Extract<Awaited<ReturnType<typeof openSingletonPrePublication>>, { status: "observed" }>;
@@ -204,6 +251,7 @@ async function readyResult(boundary: SingletonPublicationBoundary, closure: Revi
 
 async function composeSingletonReview(input: SingletonPrePublicationInput, basis: {
   headSha: string; published: boolean; reuseAuthorCheck: boolean; closure: ReviewClosure; dependencies: ReturnType<typeof createPrePublicationCompositionDependencies>;
+  approvedTerms?: StandardReviewObligationProjection;
 }) {
   const { judgment, owner, ownerUid } = input;
   const lanes = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {}).standard;
@@ -223,7 +271,7 @@ async function composeSingletonReview(input: SingletonPrePublicationInput, basis
     throw error;
   }
   const composed = await resolveSingletonPrePublicationPolicy(input, { assurance, target: target.target, progress, lineage,
-    published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes, closure });
+    published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes, closure, approvedTerms: basis.approvedTerms });
   if (composed.status === "refused") return composed;
   const { selfReviewPending, standardReview, diagnostics } = composed;
   const bar = closure.codeBar;
@@ -245,16 +293,19 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   target: StandardReviewPolicyCommandRequest["target"]; progress: Awaited<ReturnType<ReturnType<typeof createPrePublicationCompositionDependencies>["readLaneProgress"]>>;
   lineage: ReturnType<typeof singletonPublicationLineage>; published: boolean; reuseAuthorCheck: boolean;
   lanes: z.infer<typeof PrePublicationLaneJudgmentsSchema>["standard"]; closure: ReviewClosure;
+  approvedTerms?: StandardReviewObligationProjection;
 }) {
   const { judgment, owner } = input;
   const { assurance, target, progress, lineage, published, lanes } = basis;
   const routing = resolveReviewRouting(prePublicationRoutingInput(judgment.changeSet, assurance.assurance, assurance.activity));
-  const diagnostics = routingInputDiagnostics(routing.diagnostics);
+  // a claimed publication re-entered without a new judgment keeps the terms its approval reserved
+  const approvedTerms = judgment.changeSet === undefined ? basis.approvedTerms : undefined;
+  const diagnostics = approvedTerms === undefined ? routingInputDiagnostics(routing.diagnostics) : [];
   const attempts = progress.status === "recorded" ? progress.attempts : [];
   const last = attempts.at(-1);
   const lastPass = attempts.filter(attempt => attempt.logicalPass === last?.logicalPass);
   const selfReviewPending = !published && !basis.reuseAuthorCheck && judgment.selfReview !== "settled" && assurance.activity.selfReview;
-  const standardReview = projectStandardReviewObligation(routing.decision);
+  const standardReview = approvedTerms ?? projectStandardReviewObligation(routing.decision);
   const policyTarget = published ? { ...target, pullRequest: null } : target;
   const request = StandardReviewPolicyCommandRequestSchema.parse({
     schemaVersion: 1, lane: "standard", frontlineActive: false, target: policyTarget, standardReview,

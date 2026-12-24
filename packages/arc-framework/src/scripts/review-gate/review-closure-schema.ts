@@ -100,6 +100,12 @@ export const ReviewClosureSchema = z.strictObject({
   skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.enum(["review-off", "owner-accepted"]) })).optional(),
 });
 export type ReviewClosure = z.infer<typeof ReviewClosureSchema>;
+
+/** the read a launch at this head owes on the pull request; a held pass is owed by no launch, and another head's launch owes none here */
+export function launchOwedReadAt(owed: ReviewClosure["owedOnPullRequest"], headSha: string) {
+  return owed !== undefined && "launchId" in owed && owed.headSha === headSha ? owed : undefined;
+}
+
 export const ReviewProposalClosureSchema = ReviewClosureSchema.pick({ cancelled: true, codeBar: true });
 export type ReviewProposalClosure = z.infer<typeof ReviewProposalClosureSchema>;
 

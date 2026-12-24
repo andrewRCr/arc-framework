@@ -1,6 +1,6 @@
 /** the hosted request that runs the code read a singleton's closure owes on its pull request */
 import type { HostedRequestEnvelope } from "../hosted/request.js";
-import type { ReviewClosure } from "../review-closure-schema.js";
+import { launchOwedReadAt, type ReviewClosure } from "../review-closure-schema.js";
 import { HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./hosted-request-input.js";
 
 export type OwedPullRequestRead = ReviewClosure["owedOnPullRequest"];
@@ -14,13 +14,14 @@ const OWED_READ_LAUNCH = { schemaVersion: 1, purpose: "follow-up", marks: [] } a
  * the members the caller's own request carries are kept. nothing is composed where the head moved from the owing
  * launch's, since the follow-up would then need its criteria marked again, or where the source is not one it lists
  *
- * @param owed - the closure's read owed on the pull request
+ * @param read - the closure's read owed on the pull request
  * @param request - the request's target at the current head, with any members the caller composed
  * @returns the request, or undefined where the caller's own fallback holds
  */
-export function composeOwedHostedReadRequest(owed: OwedPullRequestRead, request: OwedReadRequestBasis):
+export function composeOwedHostedReadRequest(read: OwedPullRequestRead, request: OwedReadRequestBasis):
 HostedRequestCommandInput | undefined {
-  if (owed === undefined || !("launchId" in owed) || owed.headSha !== request.target.headSha) return undefined;
+  const owed = launchOwedReadAt(read, request.target.headSha);
+  if (owed === undefined) return undefined;
   const provider = request.provider ?? owed.sources[0];
   if (provider === undefined || !owed.sources.includes(provider) || (request.coverage ?? "complete") !== "complete") {
     return undefined;

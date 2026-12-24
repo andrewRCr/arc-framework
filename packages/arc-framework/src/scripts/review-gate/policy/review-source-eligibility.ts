@@ -80,6 +80,17 @@ export function hasHeadBoundLaterReads(lineage: LaneSubjectLineage | undefined, 
     && (lineage.vehicleKind === "singleton" || (lineage.vehicleKind === "errand" && fullErrand)) ? true : undefined;
 }
 
+/** the listed sources that can run, in policy order, leaving out a local source whose reader cannot */
+export function runnableReviewSources(sources: readonly string[], localCodeReaderUnavailable?: true): string[] {
+  return sources.filter(source => localCodeReaderUnavailable !== true
+    || REVIEW_SOURCE_CAPABILITIES[source]?.nextAction !== "local-prepare");
+}
+
+/** whether a pass can run only on a pull request: some source can run it, and each that can needs one */
+export function runsOnlyOnPullRequest(runnable: readonly string[]): boolean {
+  return runnable.length > 0 && runnable.every(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+}
+
 /** select the available reader independently of the first pass and of hosted source rank */
 export function selectLaterReviewSource(input: {
   sources: readonly string[]; hasPullRequest: boolean; localCodeReaderUnavailable?: true;

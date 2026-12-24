@@ -10,6 +10,7 @@ import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
 import { ReviewLaunchCriterionIdentitySchema, ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { ReviewLaunchDesignSchema } from "./review-launch-design.js";
 import { ReviewFixRoundReferenceSchema } from "./review-fix-round.js";
+import { ReviewContinuationSchema } from "./review-continuation.js";
 
 export const ReviewLaunchRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -51,7 +52,7 @@ const ChunkedCodeReadChoicesSchema = z.strictObject({
 });
 export type ChunkedCodeReadChoices = z.infer<typeof ChunkedCodeReadChoicesSchema>;
 
-export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("review-launch", "recorded", "none", z.strictObject({
+const RecordedReviewLaunchPayloadSchema = z.strictObject({
   reference: RecordReferenceSchema,
   version: RecordVersionSchema,
   launch: ReviewLaunchSchema,
@@ -61,10 +62,17 @@ export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("
   /** the bound design as text, given to the criteria read the launch admits */
   design: ReviewLaunchDesignSchema.optional(),
   baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
-}));
+});
+export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("review-launch", "recorded", "none",
+  RecordedReviewLaunchPayloadSchema);
 export const ReviewLaunchEnvelopeSchema = z.discriminatedUnion("state", [
   RecordedReviewLaunchEnvelopeSchema,
   reviewCommandEnvelopeVariant("review-launch", "no-reads", "none", z.strictObject({
     chunkedCodeRead: ChunkedCodeReadChoicesSchema.optional(),
   })),
 ]);
+
+/** what the command prints: a published design unit's launch that owes its code read on the pull request names the re-entry */
+export const ReviewLaunchPrintedEnvelopeSchema = z.union([...ReviewLaunchEnvelopeSchema.options,
+  reviewCommandEnvelopeVariant("review-launch", "recorded", "resume-pre-publication", RecordedReviewLaunchPayloadSchema)
+    .extend({ continuation: ReviewContinuationSchema })]);

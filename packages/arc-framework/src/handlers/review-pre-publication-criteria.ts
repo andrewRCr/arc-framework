@@ -40,7 +40,7 @@ export async function admitReturnedCriteria(input: { store: Store; owner: OwnerI
   if (returned === undefined) return { status: "admitted" as const, closure, fixesOf: undefined };
   if (closure.blockers.some(blocker => blocker.kind === "criteria-read-unfinished" && blocker.launchId === returned.launchId)) {
     const fixesOf = await readFixesOf(input.store, input.owner, returned.launchId);
-    return { status: "admitted" as const, closure: withoutReturnedRead(closure, returned, fixesOf), fixesOf };
+    return { status: "admitted" as const, closure: withoutReturnedRead(closure, returned, fixesOf), fixesOf, unrecorded: returned };
   }
   const recorded = (await listAdversarialPasses(input.store, input.owner, "criteria"))
     .some(({ pass }) => "launchId" in pass && pass.launchId === returned.launchId);

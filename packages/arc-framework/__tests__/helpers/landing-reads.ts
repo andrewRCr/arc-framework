@@ -1,0 +1,270 @@
+/**
+ * the judgments a landing's printed review steps ask the caller to supply, and the session's own acts between them.
+ *
+ * a printed continuation names what the caller adds at each `supply` path: the evaluator's result, the author's
+ * proposal and report, the Owner's approval, a fix's check, a merge method. `follow` runs each printed command in turn
+ * with those values, and lets a case act where a session acts unprompted: commit an approved fix, or wait for a
+ * pull-request reviewer to deliver.
+ *
+ * @module
+ */
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { delimiter, join } from "node:path";
+import { expect } from "vitest";
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
+import { responsePolicyRequest, type ResponsePolicySource } from "../fixtures/review-response-policy.js";
+import { cleanCriteriaValues, cleanResult, namedCommand, type LandingDriver, type Printed } from "./landing-driver.js";
+import type { LocalPreparePayload } from "./review-protocol.js";
+
+/** the Owner's approval, as an ask's reply carries it */
+export const ownerApproval = { approvedBy: "test-user", approvedAt: "2026-12-24T10:00:00Z" };
+/** the one finding a local evaluator reports, on the change's first line */
+export const localFinding = { findingId: "default-value", severity: "minor" as const };
+
+/** an evaluator's result for a prepared read that reports one finding at a path */
+export function findingsResult(prepared: LocalPreparePayload, runId: string, path: string,
+  severity: "minor" | "major" = localFinding.severity) {
+  return { ...cleanResult(prepared, runId), result: "findings", disclosure: evaluatorDisclosure(),
+    findings: [{ findingId: localFinding.findingId, severity, locus: `${path}:1`, evidenceUrlOrId: `review:${localFinding.findingId}` }] };
+}
+
+/** the author's proposal to fix each finding, verified at its source */
+export function fixProposal(findingIds: readonly string[], path: string, severity: "minor" | "major") {
+  return { severityGatingPolicy: { minorGating: "record-only" }, findings: findingIds.map(findingId => ({ findingId,
+    sourceVerification: "verified", verifiedSeverity: severity, disposition: "fix", title: "Correct the default",
+    issue: "The default should be false.", rationale: "The checked source confirms the wrong default.",
+    recommendation: "Set the default to false.", verificationRefs: [path], openQuestions: [] })) };
+}
+
+/** the finding identities and grade a printed result reports, from a hosted verdict or the attested local finding */
+function reportedFindings(result: Printed): { ids: string[]; severity: "minor" | "major" } {
+  const hosted = result.findings as { findingId: string; severity: string }[] | undefined;
+  if (Array.isArray(hosted) && hosted.length > 0) {
+    return { ids: hosted.map(entry => entry.findingId), severity: hosted.some(entry => entry.severity !== "minor") ? "major" : "minor" };
+  }
+  return { ids: [localFinding.findingId], severity: localFinding.severity };
+}
+
+/** the author's proposal and report for the findings a result names, as `review respond` takes them */
+export function responseFor(result: Printed, path: string): { proposal: unknown; report: unknown } {
+  const { ids, severity } = reportedFindings(result);
+  const proposal = fixProposal(ids, path, severity);
+  return { proposal, report: (withReviewReport({ proposal }) as { report: unknown }).report };
+}
+
+/** the merge method `arc review merge-method resolve` validates for the checkout */
+export async function validatedMergeMethod(d: LandingDriver) {
+  const resolved = await d.cli(["review", "merge-method", "resolve"]);
+  expect(resolved.exitCode, resolved.stdout + resolved.stderr).toBe(0);
+  const { method, policyFingerprint } = JSON.parse(resolved.stdout) as { method: string; policyFingerprint: string };
+  return { method, policyFingerprint };
+}
+
+/** what a case's reads return, and what its Owner and author add */
+export interface ReadScript {
+  /** the evaluator's result for each prepared local read, in order; clean once the list runs out */
+  local: ("clean" | "findings")[];
+  /** the path the change's finding and fix touch */
+  path: string;
+  /** the change set's routing judgments, as the review's entry was composed from */
+  routingFacts: object;
+  /** the launch the next read takes, sized at the head */
+  launch(): Promise<object>;
+  /** members the Owner's reply to a disposition ask adds to its lane request, such as a held complete pass */
+  reply?: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}
+
+/**
+ * the values a printed command asks the caller to supply, read from the result that names it.
+ *
+ * @param d - The landing's driver.
+ * @param cwd - The checkout, whose review records give a reply its lane request.
+ * @param script - What the reads return.
+ * @returns A function from a printed result to the values its command takes.
+ */
+export function suppliedValues(d: LandingDriver, cwd: string, script: ReadScript) {
+  let prepared = 0;
+  /** each local read the evaluator answered, by its operation and outcome, which the lane's progress names */
+  const reads: { operationId: string; outcome: "clean" | "findings" }[] = [];
+  const values = async (result: Printed): Promise<Record<string, unknown>> => {
+    const command = namedCommand(result);
+    const paths = (command?.supply ?? []).map(entry => entry.path.join("."));
+    // a criteria read's result takes its rubric, pass, stop reason and report string together
+    const supplied: Record<string, unknown> = paths.includes("rubric") ? cleanCriteriaValues() : {};
+    for (const path of paths.filter(entry => !Object.hasOwn(supplied, entry))) {
+      if (path === "evaluatorIdentity") supplied[path] = "reviewer-1";
+      else if (path === "routingFacts") supplied[path] = script.routingFacts;
+      else if (path === "launch") supplied[path] = await script.launch();
+      // a prepared read carries its launch beneath it, and a launch entered on its own takes the members itself
+      else if (/^(?:launch\.)?(?:marks|sizedAt)$/u.test(path)) {
+        const launch = await script.launch() as { marks: unknown; sizedAt: unknown };
+        supplied[path] = path.endsWith("marks") ? launch.marks : launch.sizedAt;
+      }
+      else if (path === "coverageAdmission") {
+        const { choices } = (result.payload as { coverageSelectionAction: { choices: { requestedCoverage: string }[] } })
+          .coverageSelectionAction;
+        supplied[path] = choices.find(choice => choice.requestedCoverage === "complete");
+      } else if (path === "result") {
+        const payload = result.payload as LocalPreparePayload;
+        const outcome = script.local[prepared] ?? "clean";
+        prepared += 1;
+        reads.push({ operationId: payload.operationId, outcome });
+        supplied[path] = outcome === "clean" ? cleanResult(payload, `read-${String(prepared)}`)
+          : findingsResult(payload, `read-${String(prepared)}`, script.path);
+      } else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path));
+      else if (path === "reply.groupIds") {
+        supplied[path] = (result.payload as { ask: { groups: { groupId: string }[] } }).ask.groups.map(group => group.groupId);
+      } else if (path === "reply.approval") supplied[path] = ownerApproval;
+      else if (path === "reply.policyRequest") {
+        const { source } = command?.stdin as { source: ResponsePolicySource };
+        const request = await responsePolicyRequest(cwd, source) as unknown as Record<string, unknown>;
+        supplied[path] = { ...request, ...await script.reply?.(request) };
+      } else if (path === "verifiedFix.checkResult") {
+        const { oldHeadSha } = (result.payload as { fixAuthorization: { oldHeadSha: string } }).fixAuthorization;
+        const checked = await d.cli(["check", "new-head", "--from", oldHeadSha, "--json"]);
+        expect(checked.exitCode, checked.stdout + checked.stderr).toBe(0);
+        supplied[path] = JSON.parse(checked.stdout);
+      } else if (path === "mergeMethod") supplied[path] = await validatedMergeMethod(d);
+      else if (path.startsWith("approval.")) supplied[path] = ownerApproval[path === "approval.approvedBy" ? "approvedBy" : "approvedAt"];
+      else if (path === "judgment.covers") supplied[path] = "The review this head still owes.";
+      else if (path === "judgment.reason") supplied[path] = "No reader can run here; the Owner accepts the review risk.";
+      else throw new Error(`The walk supplies nothing at ${path}: ${JSON.stringify(command)}`);
+    }
+    return supplied;
+  };
+  return Object.assign(values, { reads });
+}
+
+/**
+ * run the commands each result names, in fresh processes, until a result names none or the case stops at one.
+ *
+ * @param d - The landing's driver.
+ * @param start - The result whose command runs first.
+ * @param options - The supplied values; the session's own act before a step, which may return `stop` to end the walk
+ *   at that result, or the result it reached by running the step itself; and the most steps the walk may take.
+ * @returns The last result the walk reached.
+ */
+export async function follow(d: LandingDriver, start: Printed, options: {
+  values(result: Printed): Promise<Record<string, unknown>>;
+  before?(result: Printed): Promise<"stop" | Printed | undefined>;
+  limit?: number;
+}): Promise<Printed> {
+  let current = start;
+  for (let step = 0; step < (options.limit ?? 24); step += 1) {
+    if (namedCommand(current) === undefined) return current;
+    const acted = await options.before?.(current);
+    if (acted === "stop") return current;
+    // a session's act that ran the step itself hands back the result it reached
+    const next = acted ?? await d.next(current, await options.values(current));
+    if (next === undefined) return current;
+    current = next;
+  }
+  throw new Error(`The walk did not end within its limit: ${JSON.stringify(d.arms)}`);
+}
+
+/**
+ * a pull-request reviewer whose every request is answered once the case delivers it, clean or with one finding at the
+ * pull request's head; every other host read passes to the host beneath.
+ *
+ * @param directory - Where the reviewer's `gh` is written.
+ * @param below - The directory of the `gh` it passes other reads to, and that host's `PATH`.
+ * @param target - The repository and pull request it answers for.
+ * @returns The environment that puts the reviewer first, and the delivery of its latest review.
+ */
+export async function installPassReviewer(directory: string, below: { directory: string; env: { PATH: string } },
+  target: { repository: string; pull: number }) {
+  await mkdir(directory, { recursive: true });
+  const pull = `repos/${target.repository}/pulls/${String(target.pull)}`;
+  const issue = `repos/${target.repository}/issues/${String(target.pull)}/comments`;
+  const url = `https://github.com/${target.repository}/pull/${String(target.pull)}`;
+  const deliveries = join(directory, "deliveries.json");
+  const requests = join(directory, "requests");
+  const host = join(below.directory, "gh");
+  const script = `#!/usr/bin/env node
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const print = value => console.log(JSON.stringify(value));
+const forward = () => {
+  try { process.stdout.write(execFileSync(process.execPath, [${JSON.stringify(host)}, ...args], { encoding: "utf8" })); }
+  catch (error) {
+    process.stdout.write(String(error.stdout ?? "")); process.stderr.write(String(error.stderr ?? ""));
+    process.exit(error.status ?? 1);
+  }
+};
+// each request and its answer is a minute after the one before, so every answer follows the request it answers
+const at = (request, second) => new Date(Date.UTC(2026, 11, 24, 10, request, second)).toISOString().replace(".000Z", "Z");
+const delivered = fs.existsSync(${JSON.stringify(deliveries)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(deliveries)}, "utf8")) : [];
+const bot = { user: { id: 199175422 }, performed_via_github_app: { id: 1144995 } };
+if (args[0] === "api" && args[1] === "user") print({ id: 123 });
+else if (args[0] === "api" && args[1] === ${JSON.stringify(issue)} && args.includes("POST")) {
+  const sequence = fs.existsSync(${JSON.stringify(requests)}) ? fs.readFileSync(${JSON.stringify(requests)}, "utf8").length : 0;
+  fs.appendFileSync(${JSON.stringify(requests)}, "r");
+  print({ node_id: "request-comment-" + sequence, html_url: ${JSON.stringify(url)} + "#issuecomment-" + (100 + sequence),
+    body: "@codex review", user: { id: 123 }, created_at: at(sequence, 0), updated_at: at(sequence, 0) });
+}
+else if (args[0] === "api" && args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
+  print([delivered.filter(entry => entry.finding === undefined).map(entry => ({ ...bot, node_id: "review-receipt-" + entry.request,
+    html_url: ${JSON.stringify(url)} + "#issuecomment-" + (500 + entry.request),
+    body: "Codex Review: Did not find any major issues\\nReviewed commit: " + entry.head,
+    created_at: at(entry.request, 30), updated_at: at(entry.request, 30) }))]);
+}
+else if (args[0] === "api" && args[1] === ${JSON.stringify(`${pull}/reviews?per_page=100`)}) {
+  print([delivered.filter(entry => entry.finding !== undefined).map(entry => ({ ...bot, node_id: "review-finding-" + entry.request,
+    html_url: ${JSON.stringify(url)} + "#pullrequestreview-" + (700 + entry.request), state: "COMMENTED", commit_id: entry.head,
+    submitted_at: at(entry.request, 30), body: ["<!-- codex-code-review-finding:v1 -->", "### 💡 Codex Review",
+      "https://github.com/${target.repository}/blob/" + entry.head + "/" + entry.finding + "#L1",
+      "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange)</sub></sub> Verify the default**",
+      "The default changes the public result."].join("\\n") }))]);
+}
+else if (args[0] === "api" && args[1] === "graphql") print({ data: { repository: { pullRequest: { reviewDecision: null,
+  reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, latestOpinionatedReviews: { nodes: [] } } } } });
+else forward();
+`;
+  await writeFile(join(directory, "gh"), script, { mode: 0o755 });
+  if (process.platform === "win32") {
+    await writeFile(join(directory, "gh.cjs"), script);
+    await writeFile(join(directory, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
+  return {
+    env: { PATH: `${directory}${delimiter}${below.env.PATH}` },
+    /** the requests the reviewer has taken */
+    requests: () => readFile(requests, "utf8").then(text => text.length, () => 0),
+    /** the reviewer answers its latest request at a head, clean or with one finding on a path */
+    async deliver(head: string, finding?: string) {
+      const count = await readFile(requests, "utf8").then(text => text.length, () => 0);
+      const entries = await readFile(deliveries, "utf8").then(text => JSON.parse(text) as object[], (): object[] => []);
+      entries.push({ request: count - 1, head, ...(finding === undefined ? {} : { finding }) });
+      await writeFile(deliveries, JSON.stringify(entries));
+    },
+  };
+}
+
+/** a copy of a command's carried input with each supplied value placed at its path */
+function placed(stdin: unknown, values: Record<string, unknown>): Record<string, unknown> {
+  const copy = structuredClone(stdin) as Record<string, unknown>;
+  for (const [key, value] of Object.entries(values)) {
+    const path = key.split(".");
+    let parent = copy;
+    for (const segment of path.slice(0, -1)) parent = (parent[segment] ??= {}) as Record<string, unknown>;
+    parent[path.at(-1) ?? ""] = value;
+  }
+  return copy;
+}
+
+/**
+ * answer a disposition ask after publication. Its printed reply names no answer to whether each fix changes a
+ * shipped outcome or adds a deferral, and is refused without one, so the session runs it once as printed and then
+ * replies again with the answers the refusal asks for: each fix changes no shipped outcome and adds no deferral.
+ */
+export async function replyAfterPublication(d: LandingDriver, ask: Printed, values: Record<string, unknown>): Promise<Printed> {
+  const refused = await d.next(ask, values, 1) ?? {};
+  expect((refused.error as { message?: string } | undefined)?.message, JSON.stringify(refused))
+    .toContain("reply.postPublicationFixAnswers");
+  const groups = (ask.payload as { ask: { groups: { read: string; findings: { findingId: string }[] }[] } }).ask.groups;
+  const reply = placed(namedCommand(ask)?.stdin, values);
+  (reply.reply as Record<string, unknown>).postPublicationFixAnswers = groups.flatMap(group => group.findings.map(entry => ({
+    read: group.read, findingId: entry.findingId, shippedOutcomeChanged: false, addsDeferral: false })));
+  return d.enter(["review", "respond", "-"], reply);
+}

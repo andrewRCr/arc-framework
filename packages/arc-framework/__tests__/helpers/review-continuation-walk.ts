@@ -36,8 +36,12 @@ if (args[0] === "pr" && args[1] === "create") {
   fs.writeFileSync(${JSON.stringify(join(scenario.directory, "open"))}, "");
   console.log(${JSON.stringify(scenario.pullUrl)});
 } else if (args[0] === "pr" && args[1] === "view") {
+  // a pull request view answers only the fields its query names, as the host does, the draft state among them
   const value = JSON.parse(forward());
-  console.log(JSON.stringify(Object.keys(value).length === 0 ? value : { ...value, isDraft: false }));
+  const at = args.indexOf("--json");
+  const fields = at < 0 ? null : String(args[at + 1] ?? "").split(",");
+  const answer = Object.keys(value).length === 0 ? value : { ...value, isDraft: false };
+  console.log(JSON.stringify(fields === null ? answer : Object.fromEntries(Object.entries(answer).filter(([key]) => fields.includes(key)))));
 } else process.stdout.write(forward());
 `;
   await writeFile(join(directory, "gh"), script, { mode: 0o755 });
@@ -55,6 +59,7 @@ const VERBS = [
   "review checks await", "review changeset resolve", "review pre-publication", "review resolve", "review respond",
   "review reduce", "review status", "review stop", "review launch", "integrate checkpoint", "integrate merge", "errand merge",
   "base merge", "check new-head", "handoff write", "publish", "status", "errand open", "errand close", "review adversarial record",
+  "task close",
 ].map(verb => verb.split(" "));
 
 /** the verb a command's arguments begin with */

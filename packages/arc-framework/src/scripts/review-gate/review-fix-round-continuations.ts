@@ -30,6 +30,8 @@ const ContinuedSchema = z.looseObject({ continuation: z.looseObject({ argv: z.ar
   stdin: z.looseObject({}).optional(), supply: z.array(z.looseObject({ path: z.array(z.string()), detail: z.string() })).optional() }),
 });
 
+const HostedReadSchema = z.looseObject({ laterRead: z.looseObject({ kind: z.literal("hosted") }) });
+
 const sameArgv = (left: readonly string[], right: readonly string[]) => left.join(" ") === right.join(" ");
 
 /** a round's answers and criteria fixes are written by the next launch, so only such a round travels into it */
@@ -46,6 +48,18 @@ function carryRound(next: z.infer<typeof ContinuedSchema>["continuation"], fixRo
     stdin: { ...next.stdin, launch: { schemaVersion: 1, purpose: "follow-up", fixRound } },
     supply: [...supply, { path: ["launch", "marks"], detail: MARKS }, { path: ["launch", "sizedAt"], detail: SIZING }],
     reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } });
+}
+
+/**
+ * a published singleton's hosted read is requested at the published head, and publication still names the reviewed one.
+ * the launch at the fix head records the round and owes the read there; it names the re-entry that moves publication.
+ */
+function launchAtFixHead(fixRound: string | undefined, fixHead: string): ReviewContinuation {
+  return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and its read runs on the pull request.`,
+    correction: "Launch at the fix head, which owes that read", argv: LAUNCH_ARGV,
+    stdin: { schemaVersion: 1, purpose: "follow-up", ...(fixRound === undefined ? {} : { fixRound }) },
+    supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }],
+    ...(fixRound === undefined ? {} : { reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } }) });
 }
 
 function resolveAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
@@ -77,9 +91,11 @@ function nextLook(entry: Entry, resolved: unknown, fixRound: string | undefined,
 export async function continueToNextLook(result: unknown, resolve: (entry: Entry) => Promise<unknown>): Promise<unknown> {
   const performed = PerformedResultSchema.safeParse(result);
   if (!performed.success) return result;
-  const { policyRequest, fixHeadSha, fixRound } = performed.data.payload;
+  const { state, payload: { policyRequest, fixHeadSha, fixRound } } = performed.data;
   const entry = StandardReviewPolicyCommandRequestSchema.parse(fixHeadEntry(policyRequest as Entry, fixHeadSha));
   // a refusal at the fix head is the resolve command's to name with its remedy, so the response names that command
   const resolved = await resolve(entry).then(raw => continueAfterResolve(entry, raw), () => undefined);
-  return { ...performed.data, continuation: nextLook(entry, resolved, fixRound, fixHeadSha) } satisfies object;
+  const singleton = state === "singleton-advanced" || state === "singleton-current";
+  return { ...performed.data, continuation: singleton && HostedReadSchema.safeParse(resolved).success
+    ? launchAtFixHead(fixRound, fixHeadSha) : nextLook(entry, resolved, fixRound, fixHeadSha) } satisfies object;
 }

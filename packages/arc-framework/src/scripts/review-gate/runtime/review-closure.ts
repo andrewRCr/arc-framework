@@ -19,7 +19,7 @@ import type { ReviewEvidence } from "../../../lib/store/kinds/review/evidence/sc
 import { countVerifiedMaterialFindings } from "../core/review-convergence.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
-import type { ReviewClosure } from "../review-closure-schema.js";
+import { launchOwedReadAt, type ReviewClosure } from "../review-closure-schema.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import type { ReviewInvocationInput } from "./invocation.js";
@@ -38,7 +38,8 @@ import {
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
-import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource, type LaterReviewSource } from "../policy/review-source-eligibility.js";
+import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, runsOnlyOnPullRequest, selectLaterReviewSource, type LaterReviewSource }
+  from "../policy/review-source-eligibility.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 
@@ -192,11 +193,12 @@ async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<R
   headSha: string): Promise<Omit<ReviewClosure, "retired">> {
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  const hostedOnly = sources.length > 0 && sources.every(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const runnable = runnableReviewSources(sources, input.localCodeReaderUnavailable);
+  const hostedOnly = runsOnlyOnPullRequest(runnable);
   const decisionKey = reviewDecisionKey(value);
-  if (input.act === "publish" && hostedOnly) return { blockers: [], owedOnPullRequest: { headSha, decisionKey, sources: [...sources] } };
+  if (input.act === "publish" && hostedOnly) return { blockers: [], owedOnPullRequest: { headSha, decisionKey, sources: runnable } };
   const run = hostedOnly ? "Run the additional complete pass on the pull request with arc review hosted request."
-    : sources.length === 0 ? "Restore a routed reviewer and run the additional complete pass."
+    : runnable.length === 0 ? "Restore a routed reviewer and run the additional complete pass."
     : "Run the additional complete pass with arc review local prepare.";
   return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey,
     ...(value.choice.basis.kind === "producer" ? { producerId: value.choice.basis.producerId } : {}),
@@ -449,7 +451,19 @@ Omit<ReviewClosure, "retired"> {
 
 /** distinguish an owed fix read from a difference ordered by the standing comparison */
 export function laterCodeReadBasis(closure?: ReviewClosure): "fix" | "difference" | undefined {
-  if (closure?.owedOnPullRequest !== undefined) return undefined;
+  return closure?.owedOnPullRequest === undefined ? outstandingReadBasis(closure) : undefined;
+}
+
+/**
+ * whether a launch at this head already owes a fix's or a difference's read on the pull request.
+ *
+ * the launch chose its reader, so the read runs there as a complete pass and is not routed again as a later read.
+ */
+export function owesLaterReadOnPullRequest(closure: ReviewClosure, headSha: string): boolean {
+  return launchOwedReadAt(closure.owedOnPullRequest, headSha) !== undefined && outstandingReadBasis(closure) !== undefined;
+}
+
+function outstandingReadBasis(closure?: ReviewClosure): "fix" | "difference" | undefined {
   if (closure?.acceptedStop !== undefined && closure.acceptedStop.kind !== "ended") return undefined;
   if (closure?.blockers.some(blocker => blocker.kind === "findings-undisposed" || blocker.kind === "response-unperformed")) return undefined;
   if (closure?.blockers.some(blocker => blocker.kind === "code-fix-read-owed" && blocker.laterRead !== undefined) === true) return "fix";

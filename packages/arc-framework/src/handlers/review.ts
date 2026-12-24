@@ -50,7 +50,7 @@ import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
-import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
+import { launchOwedReadAt, type ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
@@ -1680,6 +1680,7 @@ async function resolveBoundReviewPolicy(
   const errandVehicle = await errandStandardVehicle(request, { ...bound, root, exec });
   const dependencies: EvidenceBoundReviewPolicyDependencies = {
     sources,
+    ...launchedSelection({ target: request.target, closure, singletonLineage, stoppedFailure }),
     localCodeReaderUnavailable,
     maxPasses,
     ...(next === undefined ? {} : { passNumbers: { next, terminal: launched?.terminal } }),
@@ -1721,6 +1722,20 @@ async function resolveBoundReviewPolicy(
   // a later hosted read can need the complete-pass grant before it can be ready
   return nextPassContext.incremental !== null && (policy.laterRead?.kind === "hosted"
     || (policy.state === "ready" && policy.nextAction === "hosted-request")) ? resolveAt("complete") : policy;
+}
+
+/**
+ * the sources a design unit's launch at this head owes its code pass to, before a pull request exists to run it on.
+ *
+ * the whole configuration still binds the recorded attempts, so only the selection narrows, and a stopped failure's
+ * own source is never replaced.
+ */
+function launchedSelection({ target, closure, singletonLineage, stoppedFailure }: { target: StandardReviewPolicyCommandRequest["target"];
+  closure?: ReviewClosure; singletonLineage?: SingletonPublicationLineage; stoppedFailure?: object }):
+Pick<EvidenceBoundReviewPolicyDependencies, "selectionSources"> {
+  if (singletonLineage === undefined || stoppedFailure !== undefined || target.pullRequest !== null) return {};
+  const owed = launchOwedReadAt(closure?.owedOnPullRequest, target.headSha);
+  return owed === undefined ? {} : { selectionSources: owed.sources };
 }
 
 function heldPolicyAuthority(request: Pick<StandardReviewPolicyCommandRequest, "additionalPassAuthorization">, native: boolean) {

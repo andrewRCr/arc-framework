@@ -56,7 +56,8 @@ export async function actOnPublicationCriteria(input: ActInput): Promise<ActResu
   return { status: "acted", snapshot: await carryReadiness(invocation, workUnit, pass) };
 }
 
-async function recordReturnedRead(invocation: ActInput["invocation"], workUnit: string, act: PublicationCriteriaAct): Promise<number> {
+/** record a clean criteria read under the Owner's answer at the ask that showed it, and name its pass */
+export async function recordReturnedRead(invocation: ActInput["invocation"], workUnit: string, act: PublicationCriteriaAct): Promise<number> {
   const { approval, schemaVersion, ...result } = act;
   const recorded = await recordApprovedAdversarialPass({ ...result, schemaVersion, activity: "criteria",
     workUnit: SlugSchema.parse(workUnit), dispositions: [], ...approval }, invocation);

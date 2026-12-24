@@ -21,13 +21,13 @@ import type { ReviewPolicyCommandRequest } from "../scripts/review-gate/policy/r
 import { deriveReviewNextPassContext, deriveReviewNextPassContextFromAttempts } from "../scripts/review-gate/policy/review-next-pass.js";
 import type { IncrementalPredecessorApplicability } from "../scripts/review-gate/policy/incremental-coverage-basis.js";
 import type { ReviewResult } from "../scripts/review-gate/core/review-result.js";
-import type { ReviewNextPassContext } from "../scripts/review-gate/policy/review-next-pass-schema.js";
+import { completePassContext, type ReviewNextPassContext } from "../scripts/review-gate/policy/review-next-pass-schema.js";
 import { selectErrandCorrectionPredecessor } from "../scripts/review-gate/status-errand.js";
 import { requireSettledErrandPredecessor } from "../scripts/review-gate/hosted-settlement-stop.js";
 import { readCarriedErrandPredecessor } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import { readRunnableCompleteSources } from "../scripts/review-gate/runtime/hosted-request-observation.js";
 import type { ReviewOutcomePort } from "../scripts/review-gate/core/ports.js";
-import { laterCodeReadBasis } from "../scripts/review-gate/runtime/review-closure.js";
+import { laterCodeReadBasis, owesLaterReadOnPullRequest } from "../scripts/review-gate/runtime/review-closure.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { hasHeadBoundLaterReads } from "../scripts/review-gate/policy/review-source-eligibility.js";
 
@@ -129,7 +129,7 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     candidateProof: { candidate, cwd: root, baseRef: settings["branch.base"], exec,
       readObservedBaseTip: input.readObservedBaseTip, observeTarget: () => Promise.resolve(target) } });
   return resolveNextReaderFacts({ ...input, ...invocation, cwd: root, repositoryId, lineage, terminalResult,
-    context: composeLaterReadBasis(context, input.closure), launched, baseRef: settings["branch.base"] });
+    context: composeLaterReadBasis(context, target.headSha, input.closure), launched, baseRef: settings["branch.base"] });
 }
 
 async function resolveNextReaderFacts(input: ReviewInvocationInput & {
@@ -148,9 +148,11 @@ async function resolveNextReaderFacts(input: ReviewInvocationInput & {
   return { ...context, completePassSources };
 }
 
-function composeLaterReadBasis(context: ReviewNextPassContext, closure?: ReviewClosure): ReviewNextPassContext {
+function composeLaterReadBasis(context: ReviewNextPassContext, headSha: string, closure?: ReviewClosure): ReviewNextPassContext {
   const laterRead = laterCodeReadBasis(closure);
-  return { ...context, ...(laterRead === undefined ? {} : { laterRead }),
+  const routed = closure !== undefined && owesLaterReadOnPullRequest(closure, headSha)
+    ? completePassContext(context.completePasses) : context;
+  return { ...routed, ...(laterRead === undefined ? {} : { laterRead }),
     ...(closure?.codeBar === undefined ? {} : { codeBar: closure.codeBar }) };
 }
 

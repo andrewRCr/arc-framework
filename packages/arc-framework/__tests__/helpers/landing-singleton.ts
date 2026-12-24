@@ -4,10 +4,11 @@
  * @module
  */
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { expect, onTestFinished } from "vitest";
 
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { readStoredSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { listAdversarialPasses } from "../../src/scripts/review-gate/runtime/adversarial-record-command.js";
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
@@ -18,6 +19,7 @@ import { makeMetaFixture } from "./meta-fixture.js";
 import { installReviewScenarioHost } from "./review-closure-e2e.js";
 import { installOpeningHost } from "./review-continuation-walk.js";
 import { installHostedReviewer } from "./landing-hosted.js";
+import { installPassReviewer, suppliedValues } from "./landing-reads.js";
 import { makeGitExec } from "./integration.js";
 import { localPrepareRequest } from "./review-protocol.js";
 import { seedProjectIdentity } from "./store/seed-store.js";
@@ -37,10 +39,11 @@ export const approval = { "approval.approvedBy": "test-user", "approval.approved
  *
  * @param options - A committed spec copy, the design-doc tracking, the release interlocks set in the checkout's Git
  *   configuration, and the review sources, one local source unless the case names others; a hosted source gets a
- *   pull-request reviewer on the host; a layered design holds a PRD and an RFC in place of one spec.
+ *   pull-request reviewer on the host; the complete-pass ceiling is the default unless set, and a
+ *   layered design holds a PRD and an RFC in place of one spec.
  */
 export async function singleton(options: { reviewCopy?: boolean; trackDesignDocs?: "none" | "specs";
-  interlocks?: LandingInterlocks; sources?: readonly string[]; layered?: boolean } = {}) {
+  interlocks?: LandingInterlocks; sources?: readonly string[]; maxPasses?: number; layered?: boolean } = {}) {
   const cwd = await createTempRepo("arc-landing-cases-");
   onTestFinished(() => cleanupTempDir(cwd));
   const run = (...args: string[]) => git(cwd, args);
@@ -48,7 +51,8 @@ export async function singleton(options: { reviewCopy?: boolean; trackDesignDocs
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"), "branch.base: main\narchive.cadence: manual\n"
     + `storage.track_design_docs: ${options.trackDesignDocs ?? "none"}\n`
-    + `review.standard_sources: [${(options.sources ?? ["delegated-agent"]).join(", ")}]\n`);
+    + `review.standard_sources: [${(options.sources ?? ["delegated-agent"]).join(", ")}]\n`
+    + (options.maxPasses === undefined ? "" : `review.standard_max_passes: ${String(options.maxPasses)}\n`));
   await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({
     checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
   }));
@@ -164,4 +168,40 @@ export async function mergeAtCheckpoint(f: Fixture, d: LandingDriver, settled: P
 /** run the second workflow from the publication ask to the merge */
 export async function landFrom(f: Fixture, d: LandingDriver, ask: Printed) {
   return mergeAtCheckpoint(f, d, await openThrough(d, await publish(d, ask)) ?? {});
+}
+
+/** a driver whose pull-request reviewer answers each request the session makes */
+export async function passReviewed(f: Fixture) {
+  const opening = f.reviewer.env.PATH.split(delimiter).slice(1).join(delimiter);
+  const reviewer = await installPassReviewer(join(f.cwd, ".git", "pass-reviewer"),
+    { directory: join(f.cwd, ".git", "opening-host"), env: { PATH: opening } }, { repository, pull });
+  const d = landingDriver({ cwd: f.cwd, env: { ...f.host.env, ...reviewer.env },
+    files: { title: join(f.cwd, ".git", "title.txt"), body: join(f.cwd, ".git", "body.txt") }, git: args => git(f.cwd, args) });
+  return { d, reviewer };
+}
+
+/** the session commits the approved fix where the response authorizes it */
+export function commitsFix(f: Fixture, d: LandingDriver) {
+  return async (result: Printed): Promise<undefined> => {
+    if (result.state === "ready-to-fix" && (await f.git("status", "--porcelain")) === "") {
+      await writeFile(join(f.cwd, changedPath), "export const landed = false;\n");
+      await f.git("add", changedPath);
+      await d.commit("fix: correct the default");
+    }
+    return undefined;
+  };
+}
+
+/** the claimed publication's head, owner and reserved review terms */
+export async function publicationOf(f: Fixture) {
+  const boundary = await readStoredSubmissionBoundary(f.cwd, f.owner.name, { store: f.store, owner: f.owner });
+  if (boundary?.schemaVersion !== 3 || boundary.locus !== "publication-claimed") throw new Error("Publication is not claimed");
+  const { headSha, ownerUid, reservation } = boundary;
+  return { headSha, ownerUid, sources: reservation?.sources, terms: reservation?.obligation };
+}
+
+/** the read's values: the evaluator returns each local result in turn, and each launch carries the author's marks */
+export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[]) {
+  return suppliedValues(d, f.cwd, { local, path: changedPath, routingFacts: f.routingFacts,
+    launch: () => d.launch(marks, { purpose: "follow-up" }) });
 }

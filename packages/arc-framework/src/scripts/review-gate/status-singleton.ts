@@ -26,7 +26,8 @@ import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/he
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { compareStandingReview } from "./runtime/standing-review-comparison.js";
-import { laterCodeReadBasis, readReviewClosure } from "./runtime/review-closure.js";
+import { laterCodeReadBasis, owesLaterReadOnPullRequest, readReviewClosure } from "./runtime/review-closure.js";
+import { completePassContext } from "./policy/review-next-pass-schema.js";
 import type { OwedPullRequestRead } from "./runtime/owed-hosted-read-request.js";
 import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapters.js";
 import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
@@ -159,13 +160,17 @@ Promise<HostedReservationDischarge> {
   const configured = input.reservation.sources;
   const store = createReviewCompositionContext(input).family.ports.inFlight;
   const progress = await store.nativeFacts?.readLaunchedPassProgress?.();
-  return { ...discharge, discharged: false, detail: "The Owner's complete pass is still owed.",
-    nextSource: discharge.nextSource ?? configured[0] ?? null,
+  return { ...projectCompletePass(discharge, progress?.completePasses ?? 0), discharged: false,
+    detail: "The Owner's complete pass is still owed.", nextSource: discharge.nextSource ?? configured[0] ?? null,
     completedPasses: grant.completedPasses, passNumbers: { next: grant.nextPass },
-    requestAttempts: discharge.requestAttempts ?? [], requestCoverage: "complete", correctionScope: undefined,
-    coverageSelectionAction: undefined, applicabilityAuthority: undefined,
-    nextPassContext: { completePasses: progress?.completePasses ?? 0, convergence: "none", responseDue: false, incremental: null },
+    requestAttempts: discharge.requestAttempts ?? [], applicabilityAuthority: undefined,
   };
+}
+
+/** a discharge whose next look is a complete pass of its own, with no fix check offered and no earlier look's reader rule */
+function projectCompletePass(discharge: HostedReservationDischarge, completePasses: number): HostedReservationDischarge {
+  return { ...discharge, requestCoverage: "complete", correctionScope: undefined, coverageSelectionAction: undefined,
+    nextPassContext: completePassContext(completePasses) };
 }
 
 async function resolveSingletonRequest(
@@ -234,7 +239,7 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const accepted = input.judgment?.additionalPassAuthorization === undefined
     ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
-  const { later, owedRead } = await readSingletonLaterStatus(input);
+  const { later, owedRead, owesLaterRead } = await readSingletonLaterStatus(input);
   if (later !== undefined) return later;
   const { reservation } = boundary;
   if (reservation === null) return { state: "settled", detail: "No hosted review was reserved across publication." };
@@ -246,7 +251,8 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
     localCodeReaderUnavailable: input.judgment?.localCodeReaderUnavailable });
   const dischargeInput = { reservation, baseRevision: base.base, approvedHead: target.headSha, changeRequest: target,
     singletonOwnerUid: boundary.ownerUid };
-  const observed = await readDischarge(dischargeInput);
+  const read = await readDischarge(dischargeInput);
+  const observed = owesLaterRead === true ? projectCompletePass(read, read.nextPassContext?.completePasses ?? 0) : read;
   const judgment = await readSingletonStatusGrants(input, base.base, observed.requestCoverage);
   const discharge = judgment?.additionalPassAuthorization?.basis === undefined ? observed
     : await projectHeldSingletonDischarge({ ...input, reservation, judgment }, observed);
@@ -271,7 +277,7 @@ async function readHeadBoundSingletonPassFailure(input: Parameters<typeof readHe
 
 /** the later read status names first, else the read the closure owes on the pull request, which its request runs */
 async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]):
-Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead }> {
+Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean }> {
   if (input.workItem === undefined || input.judgment?.additionalPassAuthorization !== undefined) return {};
   const bound = resolveReviewInvocation(input);
   const headSha = input.target.headSha;
@@ -279,8 +285,9 @@ Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead }> {
     expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha), compareForSelection: true, readOnly: true,
     baseTipSha: input.baseTipSha });
   const laterRead = laterCodeReadBasis(closure);
-  if (laterRead === undefined || closure.blockers.some(blocker => blocker.kind !== "code-fix-read-owed")) {
-    return { owedRead: closure.owedOnPullRequest };
+  const otherwiseBlocked = closure.blockers.some(blocker => blocker.kind !== "code-fix-read-owed");
+  if (laterRead === undefined || otherwiseBlocked) {
+    return { owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
   }
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
