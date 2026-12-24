@@ -204,34 +204,11 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Note:_ `removal.test.ts` expects a changed entry to be reported without a refusal. That changes with the design.
 
     - `[ ]` **2.5.a Remove with a kind and a reason**
-        - `arc entry remove <id> --from <list> --expected-version <v> --as <kind> --reason <text>` runs on the runner.
-          `--file` takes several entries from one list, and refuses a request that names two lists.
-        - It observes the list, the primary record of the unit it belongs to and, for a personal entry, the remover's
-          queue. `mayRemoveEntry` decides who may remove.
-        - A removal as `duplicate` names the entry that stays with `--kept <list>:<id>` and `--kept-version <v>`, and so
-          does one as `folded` when the text went into another entry. It observes that entry's list too. It refuses when
-          that entry changed (`changed-entry`), and when it is not there or will not be once the request is done
-          (`kept-gone`).
-        - A partial Errand's close removes its entry as `done`, with the Errand's name as the reason. It is the one
-          writer that may touch an entry in flight, and it keeps an entry that changed, as today
-          (`removePartialOrigin`).
-        - Build `test-first` (one behavior at a time):
-            - the entry is edited after the check: the removal refuses with the version found
-            - someone else starts the design unit meanwhile: the removal refuses
-            - another session sent a folded entry on: the removal refuses, and gives the new home when a receipt records
-              it
-            - someone started the other entry of a merge: the removal refuses and names the Errand
-            - two sessions each keep the entry the other removes: the first lands, and the second refuses and names the
-              entry that has gone
-            - one set removes two entries that each name the other as staying: both are left
-            - the entry that stays changed after the two were compared: the removal refuses with the version found, and
-              a merge lands at the version its edit gave
-            - the entry that stays is in an Errand that closes meanwhile: the removal lands; in one that is abandoned,
-              it refuses
-            - `duplicate` without `--kept` or its version is refused
-            - a queued personal entry is left until it is off the queue
-            - an unrelated capture lands after the check: the removal goes again and lands
-            - a partial close records `done` and its Errand
+        - `remove.ts` removes entries from one list on the runner. A request whose kind, reason or `--kept` is malformed
+          refuses whole. An entry already gone is `entry-gone`, with exit code 1.
+        - `folded` without `--kept` is accepted, since the command cannot tell a fold into text from an option left out.
+        - An entry with a comment it never closes is left (`invalid-text`), and a partial Errand's close keeps one too:
+          removing it took the entries that the comment hid. `removePartialOrigin` now takes the Errand's name.
 
     - `[x]` **2.5.b Find past removals**
         - `arc entry removals <id>...` or `--since <date>` runs on a new store read, `pastRemovals`, which searches commit
