@@ -422,3 +422,13 @@
 - **Tags, round 2:** new design for F1 to F4; local correction for F5.
 - **Accepted with the round 2 cut:** a person who reverses a decision and repeats a merge given ahead in the same answer
   may see it merge without being shown the correction first, as with a review's fixes.
+- **Fix check, round 3,** over the spec at `c1d0ee3110fe8641e153e7642222844cadbffed6b1de0b44fb1d717a80138697`, with
+  `main` at `74a6dc28ca`: 4 findings by an independent reader, graded by the reader as 1 critical and 3 major, and
+  verified as 1 critical, 1 major and 2 minor. None was refuted. Critical and major findings with a shared cause counted
+  once: 1. Nothing from it is in the spec yet. Proposed:
+    - F2 and F3 (`owed-answers`): an answer that reverses a decision gives no merge and no promotion with it. The
+      correction is made and that ask comes back, leading with what was done. This takes back what round 2 accepted
+      about a repeated merge, which could merge the old head with the reversed choice still in it.
+    - F1 (`no-grant-path`) and F4: one clause each, in success criterion 10 and in D3.6's interim rule for pushes.
+- **Look files, round 3:** prompt `aead2177d1e61e4c282ed6a64d7b39ebb34c4ea692676784e24001cc652907a4.md`, report
+  `2819fff08f62bb78c4c96922892dbf106748082b226e8db50f63a762f2348a15.md`.
