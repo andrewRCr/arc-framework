@@ -16,7 +16,7 @@ import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.j
 import { decomposeReadCache } from "./read-cache.js";
 import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from "./source-conflicts.js";
 import { sameReference } from "../store/identity.js";
-import { checkDecomposeOriginDestinations, checkDecomposeTargetHeadings } from "./allocation-rules.js";
+import { checkDecomposeOriginDestinations, checkDecomposeTargetHeadings, decomposeTargetFile } from "./allocation-rules.js";
 import { describeSection, sectionArrived, type ScannedSection } from "./section-arrival.js";
 
 /** one allocation's current resolved section and its exact stored-record basis */
@@ -101,7 +101,10 @@ function checkSectionText(input: DecomposeTerminalRecords, allocationIndex: numb
   const original = input.members.some(member => member.destinationId === destinationId)
     ? acquired.artifacts.find(({ record }) => record.reference.kind === kind && record.reference.key === key) : undefined;
   const copied = original && scannedSection(original, { ...unit.locator, artifact: original.basename }, scans);
-  if (sectionArrived(source, target, copied?.unit === source.unit ? undefined : copied)) return undefined;
+  const file = decomposeTargetFile(map.authoring, allocation.disposition);
+  const others = map.authoring.sourceAllocations.flatMap(({ disposition }, index) => index !== allocationIndex
+    && disposition.kind === "target" && decomposeTargetFile(map.authoring, disposition) === file ? [disposition.targetLocator] : []);
+  if (sectionArrived(source, target, copied?.unit === source.unit ? undefined : copied, others)) return undefined;
   const origin = acquired.primary.reference.owner.name;
   return { status: "refused", reason: "section-text-missing", class: "recoverable",
     locus: `authoring.sourceAllocations.${allocationIndex}.disposition.targetLocator`,

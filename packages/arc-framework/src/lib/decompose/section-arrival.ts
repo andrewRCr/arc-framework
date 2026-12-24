@@ -1,5 +1,6 @@
 /** whether a moved section's text reached its target */
-import type { V3DecomposeContentUnit } from "../work-unit/decompose-content.js";
+import { canonicalDigest } from "../kernel/canonical/canonical-json.js";
+import { v3DecomposeUnitText, type V3DecomposeContentUnit } from "../work-unit/decompose-content.js";
 import type { CutMap } from "./cut-map-schema.js";
 
 type Locator = CutMap["machine"]["sourceUnits"][number]["sourceLocator"];
@@ -20,21 +21,29 @@ export function describeSection(locator: Locator): string {
  * @param source - the origin's section
  * @param target - the section at its target
  * @param copied - what the member's copy brought to the target, when that is another section
+ * @param others - the headings in the target's file that other sections were sent to, whose text is not this one's
  */
-export function sectionArrived(source: ScannedSection, target: ScannedSection, copied?: ScannedSection): boolean {
-  if (sectionText(source.unit) === "") return true;
+export function sectionArrived(source: ScannedSection, target: ScannedSection, copied?: ScannedSection, others: readonly Locator[] = []): boolean {
+  if (v3DecomposeUnitText(source.unit) === "") return true;
   const brought = new Set(copied === undefined ? [] : textsUnder(copied));
-  return textsUnder(target).some(text => !brought.has(text));
+  return textsUnder(target, new Set(others.map(canonicalDigest))).some(text => !brought.has(text));
 }
 
-/** the text of a section and of each subsection under it, leaving out the empty ones */
-function textsUnder({ units, unit }: ScannedSection): string[] {
-  const start = units.indexOf(unit), level = unit.locator.kind === "section" ? unit.locator.level : 6;
-  const end = units.findIndex((next, index) => index > start && (next.locator.kind !== "section" || next.locator.level <= level));
-  return units.slice(start, end === -1 ? undefined : end).map(sectionText).filter(text => text !== "");
+/** the text of a section and of each subsection under it, leaving out the empty ones and those of other sections */
+function textsUnder({ units, unit }: ScannedSection, others: ReadonlySet<string> = new Set()): string[] {
+  const texts = [v3DecomposeUnitText(unit)], level = headingLevel(unit);
+  let other: number | undefined;
+  for (const next of units.slice(units.indexOf(unit) + 1)) {
+    const depth = headingLevel(next);
+    if (depth <= level) break;
+    if (other !== undefined && depth > other) continue;
+    other = others.has(canonicalDigest(next.locator)) ? depth : undefined;
+    if (other === undefined) texts.push(v3DecomposeUnitText(next));
+  }
+  return texts.filter(text => text !== "");
 }
 
-/** a section's text without its heading, which an underlined heading spreads over two lines */
-function sectionText({ locator, content }: V3DecomposeContentUnit): string {
-  return (locator.kind === "whole-file" ? content : content.replace(/^.*(?:\r?\n {0,3}(?:-+|=+)[ \t]*(?=\r?\n|$))?/u, "")).trim();
+/** an opening holds no subsections, so it ranks with the deepest heading */
+function headingLevel({ locator }: V3DecomposeContentUnit): number {
+  return locator.kind === "section" ? locator.level : 6;
 }
