@@ -1,0 +1,59 @@
+findings:
+  - id: F1
+    title: A held correction commit can rearm an advance merge for the uncorrected head
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.5, D3.6, D3.11, and Testing"
+    evidence: >-
+      Traced. D2.5 clears the provisional question when the reversal is recorded. D3.6 permits a stop for the
+      correction commit and, during the interim, records the stop's answer before the commit runs. D3.11 permits
+      renewing the advance merge in that later answer because the answer itself contains no reversal. Its log
+      comparison accepts a reversal that predates the renewed approval. The planned errand-merge-release draft
+      checks conditions on the observed head and has no condition for performing a provisional correction.
+      Probed `validateErrandMergeBinding` in
+      `packages/arc-framework/src/scripts/integration/errand-merge.ts:1124` with schema and result adapters in
+      `review-probes/round-4-source-probes.mjs`. Matching coordinates pass at the old head. A moved head invalidates
+      the request.
+    rationale: >-
+      Start with a published, reviewed head containing the provisional choice. The Owner reverses it, then answers
+      a separate stop for the held correction commit and repeats the advance merge for after the correction. Interrupt
+      the session after recording that answer and before committing. On re-entry, the old head can still meet every
+      listed condition. Both the reversal and the commit stop were already in the log when the merge was renewed.
+      D2.5 requires the correction first, while D3.11 permits renewal and supplies no admission check that makes it
+      wait. The new interruption test covers a combined reply and misses this two-reply sequence.
+    fails: "Closure and propagation for round 3 F2 and the D3.11 log comparison."
+
+  - id: F2
+    title: Promotion admission can lose an unperformed reversal on re-entry
+    severity: major
+    locus: "review-inputs/spec-after.md D2.5, D3.12, D4.2, Refusals, and criterion 13"
+    evidence: >-
+      Traced. D2.5 clears the provisional question as soon as the reversal is recorded. D3.12 requires the workflow
+      to correct the work and ask again, but names only unanswered questions as the `arc errand promote` refusal.
+      D4.2 adds the correction to the ask's contents without binding that ask's answer to completed work.
+      The shipped `init-design-unit.md:242` workflow asks in conversation, then stabilizes the checkout before
+      invoking promotion. Probed `replace` in `packages/arc-framework/src/lib/errand/promote-store.ts:68` with
+      in-memory ports in `review-probes/round-4-source-probes.mjs`. It records and uses the current Errand tip as
+      the cut. Traced `promotionMeta` at line 108, which routes to planning or task backfill.
+    rationale: >-
+      Interrupt the run after a reply has answered the stop and reversed the provisional choice, while the old
+      committed choice is still at the Errand tip. The specified command refusal now has no unanswered question to
+      find. A builder can implement the combined-reply rejection and the prescribed re-ask in the workflow while
+      leaving a resumed promotion command able to cut the old tip. Admission needs to distinguish a logged reversal
+      from a completed correction and require the approval of the reissued promotion ask.
+    fails: "Closure and propagation for round 3 F3 and the promotion side of F2."
+
+withstood:
+  - >-
+    Round 3 F1. Traced D2.7, criterion 10, Testing, and the planned right-sizing D2.5–D2.6. The criterion now
+    preserves a look's existing authorization for a fix read after grant withdrawal, while the local and hosted
+    first-review cases still take the missed change gate. Probed `createFixAuthorization` and
+    `consumeFixAuthorization` with schema and digest adapters in `review-probes/round-4-source-probes.mjs`.
+    Authorization binds the pre-fix head and consumption records the resulting head.
+  - >-
+    Round 3 F4. Probed `resolveGitConfigOverride`, `resolveReleaseRouting`, and `checkInterlock` over 144 settings
+    combinations in `review-probes/round-4-source-probes.mjs`. With opt-in and workflow pushes enabled, a manual
+    commit setting routes the task commit to raw Git while workflow push routes to the wrapper and passes its
+    interlock. Traced the workflow fire sites and `runReleasePush` to that check. D2.4, D3.6, and D3.7 agree on the
+    independent push setting.
+
+verdict: "Fold scope, independent runner, no session files loaded. The withdrawal and interim push repairs hold. The reversal repairs leave merge renewal and promotion admission gaps on re-entry."
