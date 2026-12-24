@@ -1057,9 +1057,15 @@ continuation, session start follows the split, and the asks read what they show 
           Task 6.6.R carries the rest.
 
     - `[ ]` **6.6.c Suite time limits**
-        - Re-derive the time limits of each review or candidate suite this unit rewrote or added with
-          `test-suite-contention-hardening`'s derivation tool and rule, leaving no case near its limit; if that unit
-          has not landed, state the limits set and why.
+        - `test-suite-contention-hardening` has not landed and has derived no margin yet, so the limits here are this
+          unit's own. Each case of a review or candidate suite this unit added or largely rewrote (96 files) has a limit
+          at least four times its slowest logged Linux duration, across every full run of the build: three for Windows,
+          as `nestedRunLimit` allows it, and the rest for the spread between runs. 54 cases in eight end-to-end files
+          moved from 30 s to 60 or 120 s, or from 120 to 240 s, each to a value already in use; the slowest had taken 25
+          of its 30 seconds. That unit converts these values to its classes when the two meet.
+
+- _Outcome:_ Both vehicles land by running each printed step in a fresh process, under every source setting, with the
+  count and kind of the asks asserted: two for a clean singleton. Walking them found the paths Task 6.6.R fixed.
 
 ## **Phase 7:** The two workflows and the shipped text
 
