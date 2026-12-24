@@ -1,6 +1,6 @@
 /** CLI boundary for the one read that a triage of the personal inbox plans from */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import type { EntryHome } from "../lib/inbox/open-work-lookup.js";
+import type { EntryHome } from "../lib/inbox/entry-readings.js";
 import { failure } from "../lib/inbox/refusals.js";
 import { readReviewAfterDays } from "../lib/inbox/settings.js";
 import { InboxTriageResultSchema, readInboxTriage, refuseTriage, type InboxTriageResult } from "../lib/inbox/triage.js";

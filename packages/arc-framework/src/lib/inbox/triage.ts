@@ -4,16 +4,15 @@ import { SlugSchema } from "../kernel/index.js";
 import type { MalformedListEntry } from "../store/kinds/entry-list.js";
 import { inboxListStep } from "../store/pre-flip-steps.js";
 import { RemedySchema } from "../store/refusal.js";
-import { readInFlight } from "./in-flight-check.js";
+import { describeHome, EntryHomeSchema, shareEntryReadings } from "./entry-readings.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { NamedUnitSchema, readNamedUnits } from "./named-units.js";
-import { describeHome, EntryHomeSchema, openWorkLookup } from "./open-work-lookup.js";
 import { describeRemoval, PastRemovalSchema } from "./past-removals.js";
 import { QueueConflictSchema } from "./queue-conflicts.js";
 import { listErrandQueue, QueueMemberSchema, type QueueMember } from "./queue.js";
-import { leavingReceipt, readRoutingReceipts } from "./receipts.js";
+import { leavingReceipt } from "./receipts.js";
 import { failure, withProvenance } from "./refusals.js";
 import { divideInbox, MalformedEntrySchema, ReadableEntrySchema, SetApartReasonSchema, type DividedInbox, type SetApartReads } from "./set-apart.js";
 import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
@@ -64,12 +63,13 @@ interface RemovalSearch { removals: PastRemoval[]; since: Date; warnings: InboxW
 export async function readInboxTriage({ reviewAfterDays }: { reviewAfterDays: number }, context: InboxContext): Promise<InboxTriageResult> {
   if (!context.store.capabilities.stateOffBranch) return refuseTriage(failure("unsupported", "arc inbox personal --triage requires stateOffBranch capability.", inboxListStep("personal")).refusal);
   if (!SlugSchema.safeParse(context.identity).success) return refuseTriage(failure("identity-missing", "A valid ARC identity is required to read a personal inbox.", "Configure your ARC identity, then retry.").refusal);
-  const [inbox, queue, receipts, partial, found] = await Promise.all([readEntries("personal", context), listErrandQueue(context), readRoutingReceipts(context),
-    readInFlight(context), searchRemovals(reviewAfterDays, context)]);
+  const readings = shareEntryReadings(context);
+  const [inbox, queue, receipts, partial, found] = await Promise.all([readEntries("personal", context), listErrandQueue(context), readings.receipts(),
+    readings.partial(), searchRemovals(reviewAfterDays, context)]);
   if (inbox.status === "refused") return refuseTriage(inbox.refusal);
   if (receipts.status === "refused") return refuseTriage(receipts.refusal);
   if (found.status === "refused") return refuseTriage(found.refusal);
-  const reads: SetApartReads = { receipts: receipts.result, partial, work: openWorkLookup(context, partial) };
+  const reads: SetApartReads = { receipts: receipts.result, partial, work: readings };
   const divided = await divideInbox(inbox.result, inbox.result.list, reads, context);
   if (divided.status === "refused") return refuseTriage(divided.refusal);
   const described = await describeQueue(queue, { personal: inbox.result, removals: found.result.removals, reads }, context);

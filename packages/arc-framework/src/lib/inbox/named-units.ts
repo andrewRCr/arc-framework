@@ -6,9 +6,9 @@ import { maskComments } from "../store/concurrency/entries.js";
 import { targetNamedByLine } from "../store/kinds/entry-fields.js";
 import type { OpenWorkItem } from "../store/open-work.js";
 import { deriveState } from "../work-unit/lifecycle-resolver.js";
+import { readOpenUnit, type OpenWorkReader } from "./entry-readings.js";
 import { decodeErrand } from "./lists.js";
 import type { OpenPartialErrand } from "./open-work.js";
-import { readOpenUnit, type OpenWorkLookup } from "./open-work-lookup.js";
 import type { InboxOutcome, InboxRow, InboxWarning } from "./types.js";
 
 /** an open item that a name fits, under the name it has now. `owner` is null when nothing records one, as for a cohort. */
@@ -32,45 +32,45 @@ export type NamedUnit = z.infer<typeof NamedUnitSchema>;
 
 /** look up every design unit that entries name, reading the open work once and one record for each open item a name fits
  * @param rows - the entries; `TBD` names nothing, so it is never looked up
- * @param lookup - the command's reader of open work, which is not asked while no entry names anything
+ * @param reader - the caller's reader of open work, which is not asked while no entry names anything
  * @returns each name once, in the order the entries give them, and a warning for open work that could not be read
  */
-export async function readNamedUnits(rows: readonly Pick<InboxRow, "id" | "raw">[], lookup: OpenWorkLookup): Promise<InboxOutcome<{ units: NamedUnit[]; warnings: InboxWarning[] }>> {
+export async function readNamedUnits(rows: readonly Pick<InboxRow, "id" | "raw">[], reader: OpenWorkReader): Promise<InboxOutcome<{ units: NamedUnit[]; warnings: InboxWarning[] }>> {
   const names = new Map<string, Set<string>>();
   for (const { id, raw } of rows) for (const line of maskComments(raw).split("\n")) {
     const name = targetNamedByLine(line);
     if (name !== undefined) names.set(name, (names.get(name) ?? new Set()).add(id));
   }
   if (names.size === 0) return { status: "ok", result: { units: [], warnings: [] } };
-  const work = await lookup.all();
+  const work = await reader.openWork();
   if (work.status === "refused") return work;
   const { items, unread } = work.result;
   const units = await Promise.all([...names].map(async ([name, entries]): Promise<NamedUnit> => {
     const fitting = items.filter(item => item.name === name || item.type !== "partial-errand" && item.formerNames.some(former => former === name));
     return { name, entries: [...entries], state: fitting.length > 0 ? "open" : unread.length > 0 ? "unknown" : "not-open",
-      items: await Promise.all(fitting.map(item => describeItem(item, lookup))) };
+      items: await Promise.all(fitting.map(item => describeItem(item, reader))) };
   }));
   const warnings = unread.flatMap(item => item.family === "partial-errand" ? [] : [{ code: "open-work-unread",
     reason: `${item.refusal.condition} ${item.refusal.remedy.text} Open ${item.family === "cohort" ? "cohort" : "design unit or Errand"} ${item.uid} may have any of the names looked up.` }]);
   return { status: "ok", result: { units, warnings } };
 }
 
-async function describeItem(item: OpenWorkItem | OpenPartialErrand, lookup: OpenWorkLookup): Promise<NamedItem> {
+async function describeItem(item: OpenWorkItem | OpenPartialErrand, reader: OpenWorkReader): Promise<NamedItem> {
   if (item.type === "partial-errand") return { type: item.type, name: item.name, owner: null };
   const named = { type: item.type, name: item.name, uid: item.uid };
   if (item.type === "cohort") return { ...named, owner: null };
-  return { ...named, ...await (item.type === "errand" ? describeErrand(item, lookup) : describeUnit(item, lookup)) };
+  return { ...named, ...await (item.type === "errand" ? describeErrand(item, reader) : describeUnit(item, reader)) };
 }
 
-async function describeErrand(item: OpenWorkItem, lookup: OpenWorkLookup): Promise<Pick<NamedItem, "owner" | "unread">> {
-  const record = await lookup.record(item);
+async function describeErrand(item: OpenWorkItem, reader: OpenWorkReader): Promise<Pick<NamedItem, "owner" | "unread">> {
+  const record = await reader.record(item);
   if (record.status === "refused") return { owner: null, unread: `${record.refusal.condition} ${record.refusal.remedy.text}` };
   const errand = decodeErrand(record.result);
   return errand === null ? { owner: null, unread: `Errand ${item.name} has no readable identity.` } : { owner: errand.owner ?? null };
 }
 
-async function describeUnit(item: OpenWorkItem, lookup: OpenWorkLookup): Promise<Omit<NamedItem, "type" | "name" | "uid">> {
-  const read = await readOpenUnit(item, lookup);
+async function describeUnit(item: OpenWorkItem, reader: OpenWorkReader): Promise<Omit<NamedItem, "type" | "name" | "uid">> {
+  const read = await readOpenUnit(item, reader);
   if (read.status === "unread") return { owner: null, unread: `${read.reason} ${read.remedy.text}` };
   const { unit } = read, state = deriveState({ phase: unit.phase, location: unit.location });
   const pause = unit.fields.pause === null ? undefined : MetaPauseSchema.parse(unit.fields.pause);

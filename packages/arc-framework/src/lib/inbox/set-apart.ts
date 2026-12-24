@@ -3,10 +3,10 @@ import { z } from "zod";
 import type { MalformedListEntry } from "../store/kinds/entry-list.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import { conflictReasons, readRecordConflicts } from "./conflicts.js";
+import { describeHome, EntryHomeSchema, readOpenUnit, type EntryHome, type OpenWorkReader } from "./entry-readings.js";
 import { errandInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
-import { describeHome, EntryHomeSchema, readOpenUnit, type EntryHome, type OpenWorkLookup } from "./open-work-lookup.js";
 import { leavingReceipt } from "./receipts.js";
 import { InboxRowSchema, type InboxContext, type InboxOutcome, type InboxRow } from "./types.js";
 
@@ -32,7 +32,7 @@ export type SetApartEntry = (z.infer<typeof ReadableEntrySchema> | z.infer<typeo
 export interface DividedInbox { open: InboxRow[]; apart: SetApartEntry[] }
 
 /** what the caller has read already, for every inbox it asks about */
-export interface SetApartReads { receipts: readonly RoutingReceipt[]; partial: PartialErrandRead; work: OpenWorkLookup }
+export interface SetApartReads { receipts: readonly RoutingReceipt[]; partial: PartialErrandRead; work: OpenWorkReader }
 
 /** divide an inbox into the entries that are open to a decision and those set apart, giving every reason that applies
  * @param entries - the inbox's rows, and the entries its grammar refuses

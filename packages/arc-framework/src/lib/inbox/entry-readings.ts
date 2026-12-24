@@ -1,15 +1,19 @@
-/** what an answer about entries rests on, each part read at most once for everything a caller shows, and only when an entry
- * needs it */
+/** what an answer about entries rests on: the inboxes, the receipts, the clone's partial Errand, open work and the records
+ * behind it. each part is read at most once for everything a caller shows, and only when an entry needs it. */
 import { z } from "zod";
 import { localCalendarDate } from "../local-calendar-date.js";
-import type { StoreResult } from "../store/refusal.js";
+import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
+import { indexLifecycleRecords, type LifecycleEntry } from "../store/lifecycle-index.js";
+import type { OpenWorkItem } from "../store/open-work.js";
+import type { StoreRecord } from "../store/read.js";
+import type { Remedy, StoreResult } from "../store/refusal.js";
 import { leaveInFlight, readInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { rowsInList } from "./listing.js";
 import { readPrimaryList, resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import type { ReceiptReader } from "./named-entry.js";
 import { readOpenWorkInClone, type OpenWorkInClone } from "./open-work.js";
-import { readRoutingReceipts } from "./receipts.js";
+import { readRoutingReceipts, type RoutingCoordinate } from "./receipts.js";
 import { withProvenance } from "./refusals.js";
 import type { HomeReader } from "./survivors.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
@@ -19,8 +23,16 @@ type Inbox = "personal" | "project";
 /** an open Errand that a caller treats as ended: a stored one by its UID, or this clone's partial one, which has only a name */
 export type EndedErrand = { readonly uid: string } | { readonly partial: string };
 
+/** a caller's reader of open work. nothing it reads belongs to finished work or to a checkout. */
+export interface OpenWorkReader {
+  /** all open work, the clone's partial Errand included, without an Errand treated as ended */
+  readonly openWork: () => Promise<InboxOutcome<OpenWorkInClone>>;
+  /** an open item's primary record */
+  readonly record: (item: OpenWorkItem) => Promise<StoreResult<StoreRecord>>;
+}
+
 /** the readings that one caller shares between all the entries it looks at */
-export interface EntryReadings {
+export interface EntryReadings extends OpenWorkReader {
   /** the date on the local calendar */
   readonly today: string;
   /** an inbox as the store holds it */
@@ -30,8 +42,6 @@ export interface EntryReadings {
   readonly receipts: ReceiptReader;
   /** the clone's open partial Errand; none when it is treated as ended */
   readonly partial: () => Promise<PartialErrandRead>;
-  /** all open work, without an Errand treated as ended */
-  readonly openWork: () => Promise<StoreResult<OpenWorkInClone>>;
   /** the list a receipt names, null when its work item is not open; it reads no finished work */
   readonly home: HomeReader;
 }
@@ -47,15 +57,24 @@ export function shareEntryReadings(context: InboxContext, ended?: EndedErrand): 
     const read = await marker();
     return read.kind === "open" && read.errand === closing ? { kind: "none" } : read;
   });
-  const openWork = once(async () => withoutErrand(await readOpenWorkInClone({ store: context.store, partial: partial() }), ended));
+  const openWork = once(async (): Promise<InboxOutcome<OpenWorkInClone>> => {
+    const read = await readOpenWorkInClone({ store: context.store, partial: partial() });
+    return read.status === "refused" ? { status: "refused", refusal: withProvenance(read.refusal) } : { status: "ok", result: withoutErrand(read.result, ended) };
+  });
+  const records = new Map<string, Promise<StoreResult<StoreRecord>>>();
+  function record({ uid, reference }: OpenWorkItem): Promise<StoreResult<StoreRecord>> {
+    const read = records.get(uid) ?? context.store.read({ reference });
+    records.set(uid, read);
+    return read;
+  }
   const list = perKey((inbox: Inbox) => resolveEntryList(inbox, context));
   const home = perKey((selector: string): ReturnType<HomeReader> => selector === "personal" || selector === "project" ? list(selector)
-    : readOpenHome(selector, openWork, context));
+    : readOpenHome(selector, { openWork, record }, context));
   const entryIds = perKey(async (inbox: Inbox) => {
     const source = await list(inbox), held = closing === null ? null : await marker();
     return source.status === "refused" ? source : idsIn(source.result, inbox, held?.kind === "open" && held.errand === closing ? held : null);
   });
-  return { today: localCalendarDate(context.now()), list, entryIds, receipts: once(() => readRoutingReceipts(context)), partial, openWork, home };
+  return { today: localCalendarDate(context.now()), list, entryIds, receipts: once(() => readRoutingReceipts(context)), partial, openWork, record, home };
 }
 
 function once<T>(read: () => Promise<T>): () => Promise<T> {
@@ -72,11 +91,10 @@ function perKey<Key, T>(read: (key: Key) => Promise<T>): (key: Key) => Promise<T
   };
 }
 
-function withoutErrand(read: StoreResult<OpenWorkInClone>, ended: EndedErrand | undefined): StoreResult<OpenWorkInClone> {
-  if (ended === undefined || !("uid" in ended) || read.status === "refused") return read;
-  const { items, unread } = read.result;
-  return { status: "ok", result: { items: items.filter(item => item.type !== "errand" || item.uid !== ended.uid),
-    unread: unread.filter(item => item.family === "partial-errand" || item.uid !== ended.uid) } };
+function withoutErrand({ items, unread }: OpenWorkInClone, ended: EndedErrand | undefined): OpenWorkInClone {
+  if (ended === undefined || !("uid" in ended)) return { items, unread };
+  return { items: items.filter(item => item.type !== "errand" || item.uid !== ended.uid),
+    unread: unread.filter(item => item.family === "partial-errand" || item.uid !== ended.uid) };
 }
 
 /** a malformed entry is in its inbox too, though no listing gives it as a row */
@@ -87,19 +105,73 @@ function idsIn(list: ResolvedEntryList, inbox: Inbox, ended: PartialErrandRead |
   return { status: "ok", result: new Set([...stays, ...malformed].flatMap(({ id }) => id ?? [])) };
 }
 
+/** find the stored item that a receipt's list selects among the open ones, by its UID before any name */
+function findOpenItem({ items }: OpenWorkInClone, selector: string): { item: OpenWorkItem; renamed: boolean } | null {
+  const stored = items.flatMap(item => item.type === "partial-errand" ? [] : [item]);
+  const present = stored.find(({ uid }) => uid === selector) ?? stored.find(({ name }) => name === selector);
+  if (present !== undefined) return { item: present, renamed: false };
+  const former = stored.find(({ formerNames }) => formerNames.some(name => name === selector));
+  return former === undefined ? null : { item: former, renamed: true };
+}
+
 /** find a work item among the open ones and read its list by the reference found there */
-async function readOpenHome(selector: string, openWork: EntryReadings["openWork"], context: InboxContext): ReturnType<HomeReader> {
+async function readOpenHome(selector: string, { openWork, record }: OpenWorkReader, context: InboxContext): ReturnType<HomeReader> {
   const open = await openWork();
-  if (open.status === "refused") return { status: "refused", refusal: withProvenance(open.refusal) };
-  const items = open.result.items.flatMap(item => item.type === "partial-errand" ? [] : [item]);
-  const item = items.find(({ uid }) => uid === selector) ?? items.find(({ name }) => name === selector)
-    ?? items.find(({ formerNames }) => formerNames.some(name => name === selector));
-  if (item === undefined) {
+  if (open.status === "refused") return open;
+  const found = findOpenItem(open.result, selector);
+  if (found === null) {
     // an unread item gives no name, so any of them may be the one that a name selects
     const named = !z.uuid().safeParse(selector).success;
     const lost = open.result.unread.flatMap(unread => unread.family !== "partial-errand" && (named || unread.uid === selector) ? [unread] : [])[0];
     return lost === undefined ? { status: "ok", result: null } : { status: "refused", refusal: withProvenance(lost.refusal) };
   }
-  const primary = await context.store.read({ reference: item.reference });
+  const primary = await record(found.item);
   return primary.status === "refused" ? { status: "refused", refusal: withProvenance(primary.refusal) } : readPrimaryList(selector, primary.result, context);
+}
+
+/** where a receipt says an entry went. a design unit or an Errand also has whether it is still open, and its name and type
+ * now while it is; `unknown` means its record cannot be read. */
+export const EntryHomeSchema = RoutingListSchema.extend({ state: z.enum(["open", "ended", "unknown"]).optional(),
+  name: z.string().min(1).optional(), type: z.enum(["work-unit", "errand"]).optional() });
+/** one such place */
+export type EntryHome = z.infer<typeof EntryHomeSchema>;
+
+/** describe the place a receipt names, reading open work only when it is a design unit or an Errand. unlike a reading's
+ * `home`, it opens no list, and an item that cannot be read refuses nothing.
+ * @param coordinate - the receipt's destination
+ * @param reader - the caller's reader of open work
+ * @returns the place, with the open item when it is one
+ */
+export async function describeHome(coordinate: RoutingCoordinate, { openWork }: Pick<OpenWorkReader, "openWork">): Promise<InboxOutcome<{ home: EntryHome; item: OpenWorkItem | null }>> {
+  const { list } = coordinate;
+  if (list === "personal" || list === "project") return { status: "ok", result: { home: coordinate, item: null } };
+  const work = await openWork();
+  if (work.status === "refused") return work;
+  const found = findOpenItem(work.result, list);
+  if (found !== null && !found.renamed && found.item.type !== "cohort") {
+    const { item, item: { name, type } } = found;
+    return { status: "ok", result: { item, home: { ...coordinate, state: "open", name, type } } };
+  }
+  // a receipt names a stored item by its UID, which an item that cannot be read still has
+  const unread = work.result.unread.some(open => open.family !== "partial-errand" && open.uid === list);
+  return { status: "ok", result: { item: null, home: { ...coordinate, state: unread ? "unknown" : "ended" } } };
+}
+
+/** a design unit's lifecycle, or why its record does not give one */
+export type OpenUnitRead = { readonly status: "read"; readonly unit: LifecycleEntry } | { readonly status: "unread"; readonly reason: string; readonly remedy: Remedy };
+
+/** read an open design unit's lifecycle from its own record
+ * @param item - the design unit, from the open work
+ * @param reader - the caller's reader of open work
+ */
+export async function readOpenUnit(item: OpenWorkItem, { record }: Pick<OpenWorkReader, "record">): Promise<OpenUnitRead> {
+  const read = await record(item);
+  if (read.status === "refused") return { status: "unread", reason: read.refusal.condition, remedy: read.refusal.remedy };
+  const index = indexLifecycleRecords([read.result]);
+  if (index.status === "complete") {
+    const [unit] = index.index.entries(), [defect] = index.diagnostics;
+    if (unit !== undefined) return { status: "read", unit };
+    if (defect !== undefined) return { status: "unread", reason: defect.condition, remedy: defect.remedy };
+  }
+  throw new Error(`The record of ${item.name} gives neither a lifecycle nor a defect`);
 }

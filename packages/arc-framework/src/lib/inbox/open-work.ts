@@ -39,11 +39,7 @@ export async function readOpenWorkInClone(input: { readonly store: Pick<Store, "
   return stored.status === "refused" ? stored : { status: "ok", result: withPartialErrand(stored.result, errand) };
 }
 
-/** join the clone's partial Errand to the store's open work, for a caller that has already read both
- * @param stored - the store's open work
- * @param errand - the clone's partial Errand
- */
-export function withPartialErrand({ items, unread }: OpenWork, errand: PartialErrandRead): OpenWorkInClone {
+function withPartialErrand({ items, unread }: OpenWork, errand: PartialErrandRead): OpenWorkInClone {
   if (errand.kind === "open") return { items: [...items, { type: "partial-errand", name: errand.errand }], unread };
   if (errand.kind === "unreadable") return { items, unread: [...unread, { family: "partial-errand", reason: errand.reason }] };
   return { items, unread };
