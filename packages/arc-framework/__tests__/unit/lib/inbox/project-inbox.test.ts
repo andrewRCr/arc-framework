@@ -1,18 +1,21 @@
-/** the project inbox as its view reads it: each entry's status or why it is set apart, its age and its opening */
-import { writeFile } from "node:fs/promises";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveWorktreeMarkerPath } from "../../../../src/lib/git/worktree-marker.js";
+/** the project inbox as its view reads it: each entry's status or why it is set apart, its age and its opening, and what the read costs */
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { ProjectInboxResultSchema, readProjectInbox, type ProjectEntry } from "../../../../src/lib/inbox/project-inbox.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
+import { resolveArcPath } from "../../../../src/lib/layout/index.js";
 import { writeMetaState } from "../../../../src/lib/store/kinds/meta/writers.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { listed, listedEntry, moveRequest, saveLateEdit } from "../../../helpers/inbox-route.js";
-import { inPrimaryCheckout } from "../../../helpers/inbox-triage.js";
+import { countReads, inPrimaryCheckout } from "../../../helpers/inbox-triage.js";
 import { partialErrandMarker } from "../../../helpers/primary-checkout-markers.js";
 import { assertSchemaAccepts } from "../../../helpers/schema-assertion.js";
 import { success, update } from "../../../helpers/store/suite-tools.js";
+import { makeTempRoot } from "../../../helpers/temp-repo.js";
 
 type Harness = ReturnType<typeof createInboxHarness>;
 const A = "aaaaaaaa", B = "bbbbbbbb", C = "cccccccc", D = "dddddddd", E = "eeeeeeee";
@@ -134,4 +137,53 @@ it("refuses what the plain listing refuses, in the same words", async () => {
     expect(plain).toMatchObject({ state: "refused" });
     expect(await readProjectInbox({ reviewAfterDays: 90 }, context)).toEqual(plain);
   }
+});
+
+describe("what the view reads", () => {
+  const LISTING = ["list personal/routing-receipt", "list project-inbox/inbox", "list project-inbox/routing-receipt"];
+
+  it("is no more than the plain listing while no entry waits on a name or an ID", async () => {
+    const h = createInboxHarness(); await h.workUnit();
+    await h.inbox("project", [withFields(A, { Kind: "Fix" }), withFields(B, { "Waits on": "`2026-03-01`" }), withFields(C, { "Waits on": "a reply" }), withFields(D, { "Waits on": "`a reply`" }), withFields(E, { Kind: "Decide" })].join("\n\n"));
+    const plain = countReads(h.context.store), viewed = countReads(h.context.store);
+    await listed({ ...h.context, store: plain.store }, "project");
+    await view({ ...h.context, store: viewed.store });
+    expect([...viewed.reads].sort()).toEqual(LISTING);
+    expect([...plain.reads].sort()).toEqual(LISTING);
+  });
+
+  it("is open work once, however many entries wait on names and IDs or came back from a move", async () => {
+    const h = createInboxHarness(), unit = await h.workUnit(), { name } = unit.reference.owner; await h.workUnit("done", "test-user", "completed");
+    await h.inbox("project", [withFields(A, {}), withFields(B, { "Waits on": `\`${name}\` and \`gone-unit\`` }), withFields(C, { "Waits on": `\`${name}\`` }), withFields(D, { "Waits on": `\`${B}\`` }), withFields(E, { "Waits on": "`99999999`" })].join("\n\n"));
+    await survive(h, name);
+    const { store, reads } = countReads(h.context.store), { entries } = await view({ ...h.context, store });
+    expect(entries.map(row => typeof judged(row) === "string" ? judged(row) : "set apart").sort()).toEqual(["needs-look", "set apart", "waiting", "waiting", "waiting"]);
+    expect([...reads].sort()).toEqual([...LISTING, "openWork ", "read personal/inbox of test-user", `read work-item/meta of ${name}`].sort());
+  });
+
+  it("leaves out what only entries outside the narrowing need", async () => {
+    const h = createInboxHarness(), { name } = (await h.workUnit()).reference.owner;
+    await h.inbox("project", `${withFields(A, { Kind: "Fix" })}\n\n${withFields(B, { Kind: "Improve", "Waits on": `\`${name}\`` })}`);
+    const { store, reads } = countReads(h.context.store);
+    expect(await readProjectInbox({ reviewAfterDays: 90, kind: "Fix" }, { ...h.context, store })).toMatchObject({ entries: [{ id: A }] });
+    expect([...reads].sort()).toEqual(LISTING);
+  });
+
+  it("is the primary checkout's marker once, and not at all while the inbox is empty", async () => {
+    const h = createInboxHarness(), { name } = (await h.workUnit()).reference.owner, primary = await makeTempRoot("arc-view-");
+    onTestFinished(() => rm(primary, { recursive: true, force: true }));
+    await mkdir(join(primary, resolveArcPath({ kind: "arc-root" })), { recursive: true });
+    await writeWorktreeMarker(primary, partialErrandMarker("tidy"));
+    let lookups = 0;
+    // no Git directory leads from this worktree to the primary checkout, so each lookup of the marker asks Git
+    const context: InboxContext = { ...h.context, checkout: { root: join(primary, "elsewhere"), exec: async () => {
+      lookups += 1;
+      return { stdout: `worktree ${primary}\0HEAD ${"a".repeat(40)}\0branch refs/heads/main\0\0`, stderr: "" };
+    } } };
+    expect((await view(context)).entries).toEqual([]);
+    expect(lookups).toBe(0);
+    await h.inbox("project", [withFields(A, {}), withFields(B, { "Waits on": "`tidy`" }), withFields(C, { "Waits on": `\`${name}\`` })].join("\n\n"));
+    expect((await view(context)).entries.map(judged)).toEqual(["ready", "waiting", "waiting"]);
+    expect(lookups).toBe(1);
+  });
 });
