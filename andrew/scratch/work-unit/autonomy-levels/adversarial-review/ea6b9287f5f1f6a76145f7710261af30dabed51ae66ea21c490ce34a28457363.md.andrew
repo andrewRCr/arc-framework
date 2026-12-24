@@ -1,0 +1,128 @@
+findings:
+  - id: F1
+    title: Grant withdrawal can strand the first hosted review after publication
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.4, D2.7, D3.7, Testing, and criterion 10"
+    evidence: >-
+      Probed `sourceDiagnostic` in `packages/arc-framework/src/scripts/review-gate/policy/review-source-eligibility.ts`
+      with `review-probes/round-2-source-probes.mjs`. Both hosted sources require a pull-request target.
+      Traced `review-policy-driver.ts:853–886` and `run-errand.md:311–321`, which route the first hosted request
+      after the pull request opens. The planned right-sizing contract D1.7, D2.2, and D2.5 preserves that order
+      and shows the review terms at the change gate. D2.7 supplies replacement approval for publication and the
+      review before it.
+    rationale: >-
+      A hosted-only Errand can publish under its grant and lose the grant before its first hosted request. It
+      skipped the ordinary change gate, and no look has returned. D2.4 requires approval for the request, but
+      D2.7 routes the refusal to an ask whose stated review scope ends at publication. Define what the ask
+      authorizes when the pull request already exists, and verify the request resumes after the answer.
+    fails: "Propagation and completeness for round 1 F1."
+
+  - id: F2
+    title: A reversal answer can settle a correction that has disappeared
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.5–D2.6, D3.10, and criterion 13"
+    evidence: >-
+      Traced. D2.5 replaces the branch check with a deviation and an answer keyed to the reversal. D2.6 validates
+      the offered answer, and D3.10 binds the merge itself to its current head. `.arc/system/rules/DEV-RULES.ARC.md`
+      § Commit Discipline permits rewriting unpushed commits. `mergeErrand` in
+      `packages/arc-framework/src/scripts/integration/errand-merge.ts:1133–1142` compares the observed target
+      with the approved merge target. `replace` in `packages/arc-framework/src/lib/errand/promote-store.ts:84–94`
+      cuts at the source tip it reads.
+    rationale: >-
+      Show a correction in an unpushed commit, then rewrite that commit so the choice reappears. The answer can
+      still settle the same reversal ID, and a later exact-head merge approval can match the new head. The person
+      approved the correction they were shown, while the new head can carry the choice they reversed. Specify what
+      binds the answer to the result and when a changed result must be shown again.
+    fails: "Closure and behavioral grounding for round 1 F6."
+
+  - id: F3
+    title: Dropping the only uncommitted change can close the Errand with a reversal still owed
+    severity: major
+    locus: "review-inputs/spec-after.md D2.5, D3.8, D3.12 Nothing changed, and Testing"
+    evidence: >-
+      Traced `run-errand.md:191–197` and `resolveCloseChangeRequest` in
+      `packages/arc-framework/src/lib/errand/close-runtime.ts:337–350`. A clean checkout whose Errand and base
+      tips match can take the direct close route. Probed `closeOrdinaryErrand` in `close-locus.ts` with injected
+      ports in `review-probes/round-2-source-probes.mjs`. The unchanged-base route reaches cleanup and retirement
+      without a merge. D2.5 makes a dropped choice's result owed, while D3.12 preserves that direct close.
+    rationale: >-
+      With commits held, the person can reverse the only provisional edit and the session can drop it, leaving a
+      clean base. That run has no merge ask or promotion ask to surface the result. The close can retire the claim
+      while the answer is still owed. State how the unchanged-base close resolves this case and test it with the
+      dropped choice as the only change.
+    fails: "Propagation and completeness and new failure for round 1 F6."
+
+  - id: F4
+    title: Promotion can accept a correction without recording it as design-unit work
+    severity: major
+    locus: "review-inputs/spec-after.md D3.12 Promoted to a design unit, D4.2, and criterion 13"
+    evidence: >-
+      Traced. D3.12 allows the person to assign the correction to the design unit, then closes the log as history
+      that the design unit does not read. D4.2 changes what the promotion ask carries. `replace` and `promotionMeta`
+      in `packages/arc-framework/src/lib/errand/promote-store.ts:84–114` carry the branch tip, promotion receipt,
+      and a generic next action. `.arc/system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md:252–288`
+      continues from that result into planning or task backfill.
+    rationale: >-
+      The new answer can approve a correction that is still unperformed when promotion cuts the branch. The
+      specification neither places that correction in an input the receiving workflow reads nor reconciles the
+      transfer with criterion 13's requirement to show the result before promotion. A resumed design unit can
+      continue from the uncorrected tip with the direction visible only in history.
+    fails: "Propagation and completeness and new failure for the promotion correction to round 1 F6."
+
+  - id: F5
+    title: The always-on push can replay against a different head under the same grant
+    severity: major
+    locus: "review-inputs/spec-after.md D2.2, D2.4, and D3.6"
+    evidence: >-
+      Probed `pushWorktreeBranch` in `packages/arc-framework/src/lib/git/push-worktree.ts` with an injected Git
+      port in `review-probes/round-2-source-probes.mjs`. The operand is the branch name. Traced the release wrapper
+      through `packages/arc-framework/src/handlers/release/push-cli.ts:147–158` to the same helper. The planned
+      interlock draft § The release wrappers, streamlined specifies an argument-free push and removes the
+      wrapper's audit entries. D2.4 now assigns pushes exact-target logging and the existing replay rule, while
+      D2.2 keeps the grant valid across commits.
+    rationale: >-
+      Retry a released push after a new commit moves the branch. The generation can still match while the push
+      names a different head. An admission log entry alone cannot prove what the first call pushed. Specify what
+      identifies the intended branch tip and what the retry observes before it can report the old effect or push.
+    fails: "Behavioral grounding and new failure for round 1 F8."
+
+  - id: F6
+    title: The commit-first rollout leaves grant-released pushes between two rules
+    severity: major
+    locus: "review-inputs/spec-after.md Prerequisites, D2.4, and D3.6"
+    evidence: >-
+      Traced the planned interlock draft's Order and interim paragraph, which leaves open shipping the always-on
+      commit before the push command and removals. D3.6 ends the interim at the always-on commit and replaces its
+      combined release rule, while D2.4 assigns push admission and logging to the always-on commands. Probed
+      `resolveReleaseRouting` in `packages/arc-framework/src/lib/release/routing.ts` with
+      `review-probes/round-2-source-probes.mjs`. The shipped push route still depends on its own setting and
+      opt-in, independently of the commit route.
+    rationale: >-
+      If the commit command lands first, a grant can release the commit while the push still uses the old route.
+      Applying the new settings rule to that push can release an act before its grant-checking command exists.
+      Keeping the old combined rule holds commits that the new command was meant to release. Specify when each
+      rule switches, or make the two switches land together.
+    fails: "Propagation and completeness for round 1 F8."
+
+withstood:
+  - >-
+    Traced the held-commit exception through D2.4, D3.6, criterion 10, and the planned interlock and cohort
+    contracts. The committing call can carry the answer to its own stop.
+  - >-
+    Traced the manual and automatic start rules in D3.5 against D2.2 and D3.11. Merge-policy drift leaves the
+    execution grant in place and brings the merge ask. Probed `resolveConfiguredLanePolicy` to confirm the
+    pass ceiling can change independently of source order.
+  - >-
+    Probed the archive estimate for the two proposed records with 20-byte object IDs and format version 1.
+    The tree adds 164 bytes and the format entries add 86. Traced the format write and the projection metadata
+    read. D2.10 and criterion 17 now cover both components.
+  - >-
+    Traced `readFinalizationSpecs` in `packages/arc-framework/src/lib/work-unit/verbs/repoint-design.ts`.
+    It selects a single spec or both layered design records. D2.2 establishes each digest at approval and
+    treats subsequent changes as suspension.
+  - >-
+    The kept after version matches the in-place target byte for byte. Apart from the repairs and accompanying
+    corrections, the diff changes only the projection stamp, which `parseStampedFile` strips from content in
+    the retained probe.
+
+verdict: "The repairs do not all hold. Review authorization, reversal settlement, and push admission still have gaps. Scope fold, runner independent, no session files loaded."
