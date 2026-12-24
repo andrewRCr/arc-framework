@@ -2,6 +2,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { ProjectInboxResultSchema } from "../../src/lib/inbox/project-inbox.js";
 import { InboxTriageResultSchema } from "../../src/lib/inbox/triage.js";
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import type { Store } from "../../src/lib/store/contract.js";
@@ -270,4 +271,20 @@ it("refuses a triage in its own shape when the store moved while it was read", a
   } }) });
   expect(exitCode).toBe(1);
   expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-triage", state: "refused", code: "store-moved" });
+});
+
+it("shows the project inbox with each wait looked up, narrowed by the labels given, through the registered command", async () => {
+  const f = await fixture(), unit = f.reference("work-item/meta"), { name } = unit.owner;
+  await seed(f, unit, makeMetaFixture(name, { owner: "alice", state: "Active" }));
+  const labelled = (id: string, kind: string, wait: string): string => capture.replace("- WU_Target: example\n", `- _Kind:_ \`${kind}\`\n- _Area:_ \`Storage\`\n- _Waits on:_ \`${wait}\`\n`).replace("12345678", id);
+  await seed(f, f.reference("project-inbox/inbox"), `## Inbox\n${labelled("12345678", "Fix", name)}\n\n${labelled("87654321", "Improve", "never-was")}\n`);
+  const { exitCode, stdout } = await invoke(f, ["inbox", "project", "--json"]);
+  expect(exitCode).toBe(0);
+  expect(assertSchemaAccepts(ProjectInboxResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox", state: "listed", list: "project", entries: [
+    { id: "12345678", status: "waiting", wait: { values: [{ value: name, state: "open", found: [{ type: "work-unit", name }] }] } },
+    { id: "87654321", status: "ready", wait: { values: [{ value: "never-was", state: "over" }] } }] });
+  const text = await invoke(f, ["inbox", "project", "--area", "Storage", "--kind", "Improve"]);
+  expect(text).toMatchObject({ exitCode: 0, stdout: expect.stringMatching(/^Project inbox, kind Improve, area Storage: 1 entry\. 1 ready\./u) });
+  expect(text.stdout).not.toContain("12345678");
+  expect(await invoke(f, ["inbox", "personal", "--triage", "--kind", "Fix", "--json"])).toMatchObject({ exitCode: 1, stdout: expect.stringContaining("Only the whole personal inbox is triaged.") });
 });

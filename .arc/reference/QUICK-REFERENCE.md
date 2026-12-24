@@ -419,6 +419,10 @@ arc base sync [--json]
 # --file moves several entries in one write, in the order given, and adds none. It takes JSON: schemaVersion 1, and
 # entries with id, from, expectedVersion, to, and section, homeVersion, kind, area, waitsOn, shapes, opening or decided
 arc inbox <personal|project|slug> [--json]
+# The project inbox comes as a view for choosing work: counts by area and kind, what needs a decision, what is due for
+# review, then what is ready, waits or needs a look, by area, and what is set apart with why. --area and --kind narrow
+# all of it
+arc inbox project [--area <name>] [--kind <kind>] [--json]
 arc inbox personal --target <slug> [--json]
 # Read what a triage of your personal inbox plans from — its undecided entries with their past removals, those set apart
 # with why, your queue, and the design units that entries name

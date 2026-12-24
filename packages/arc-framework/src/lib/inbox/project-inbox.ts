@@ -37,20 +37,25 @@ export const ProjectInboxResultSchema = z.discriminatedUnion("state", [
 /** the registered result of `arc inbox project` */
 export type ProjectInboxResult = z.infer<typeof ProjectInboxResultSchema>;
 
+/** labels that narrow the view to the entries carrying them, matched exactly */
+export interface ProjectInboxFilter { readonly area?: string; readonly kind?: string }
+
 /** read the project inbox and judge each entry. every record is read once, and open work only when an entry waits on a name
  * or an ID, or came back after a move to a design unit or an Errand.
- * @param input - the project's review period in days
+ * @param input - the project's review period in days, and the labels to narrow the entries by. malformed entries are named
+ *   either way, because their labels cannot be trusted.
  * @param context - store, identity, clock and worktree
  * @returns the entries in the list's own order, or a refusal to read the list, the receipts or a home they name
  */
-export async function readProjectInbox({ reviewAfterDays }: { reviewAfterDays: number }, context: InboxContext): Promise<ProjectInboxResult> {
+export async function readProjectInbox({ reviewAfterDays, area, kind }: { reviewAfterDays: number } & ProjectInboxFilter, context: InboxContext): Promise<ProjectInboxResult> {
   const obstacle = findListingObstacle({ list: "project" }, context);
   if (obstacle !== null) return refuseInboxListing("project", obstacle);
   const readings = shareEntryReadings(context), list = await readings.list("project");
   if (list.status === "refused") return refuseInboxListing("project", list.refusal);
   const malformed: MalformedListEntry[] = [], rows = rowsInList(list.result, malformed);
   if (rows.status === "refused") return refuseInboxListing("project", rows.refusal);
-  const judged = await judgeEntries(rows.result, list.result, { readings, reviewAfterDays }, context);
+  const chosen = rows.result.filter(({ fields }) => (area === undefined || fields.Area === area) && (kind === undefined || fields.Kind === kind));
+  const judged = await judgeEntries(chosen, list.result, { readings, reviewAfterDays }, context);
   if (judged.status === "refused") return refuseInboxListing("project", judged.refusal);
   const { entries, warnings } = judged.result;
   return { schemaVersion: 1, mode: "inbox", state: "listed", list: "project", entries,

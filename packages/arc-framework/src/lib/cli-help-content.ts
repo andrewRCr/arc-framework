@@ -163,10 +163,15 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     summary: COMMAND_SUMMARIES["inbox"],
     examples: [
       ["arc inbox personal", "List your personal inbox"],
+      ["arc inbox project --kind Fix", "See which project fixes are ready, and what the others wait for"],
       ["arc inbox personal --target my-unit --json", "List your entries that name a design unit"],
       ["arc inbox personal --triage --json", "Read everything a triage plans from"],
     ],
     notes: [
+      ["The project inbox:", "Counts by area and kind, with the age of the oldest entry in each. The entries that need a decision, then those due for review, "
+        + "then the ready, the waiting and those whose wait needs a look, grouped by the areas in inbox.areas. Last come the entries set apart, each with why: in flight, edited after it moved, or in conflict. "
+        + "An age counts from the day a person last answered about the entry, or else from its capture, and a review is due after inbox.review_after_days. "
+        + "--area and --kind narrow all of it, in JSON too, and match a label exactly."],
       ["The triage read:", "The undecided entries, each with its past removals from either inbox. The entries set apart, each with why: queued, in flight, edited after it moved, in conflict, or malformed. "
         + "Your Errand queue, with where each member went whose entry is gone. Each design unit an entry names, with its owner, state and scope window. "
         + "The search for past removals covers two periods of inbox.review_after_days."],

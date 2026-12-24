@@ -1,13 +1,14 @@
 /** CLI boundary for the one read that a triage of the personal inbox plans from */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import type { EntryHome } from "../lib/inbox/entry-readings.js";
 import { failure } from "../lib/inbox/refusals.js";
 import { readReviewAfterDays } from "../lib/inbox/settings.js";
 import { InboxTriageResultSchema, readInboxTriage, refuseTriage, type InboxTriageResult } from "../lib/inbox/triage.js";
 import type { InboxContext } from "../lib/inbox/types.js";
 import { localCalendarDate } from "../lib/local-calendar-date.js";
 import { describeQueueConflict } from "./errand-queue.js";
+import type { InboxOptions } from "./inbox.js";
 import { finishInboxRead, inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
+import { describeHome, describeSetApart, warningText } from "./inbox-text.js";
 
 type TriageRead = Extract<InboxTriageResult, { state: "read" }>;
 type Reason = TriageRead["setApart"][number]["reasons"][number];
@@ -18,26 +19,26 @@ type Removal = TriageRead["undecided"][number]["pastRemovals"][number];
  *
  * what could not be read goes to standard error, beside the result, and leaves the exit code at 0.
  * @param list - the inbox asked for; only the personal one is triaged
- * @param options - the target filter, which does not go with a triage, and the output mode
+ * @param options - the filters of the other listings, none of which goes with a triage, and the output mode
  * @param interaction - interaction policy
  * @param ports - optional store and output binding
  */
-export async function handleInboxTriage(list: string, options: { target?: string; json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+export async function handleInboxTriage(list: string, options: InboxOptions, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
   const context = await openInboxRuntime({ name: "inbox", list, triage: true }, options.json === true, interaction, ports);
   if (context === null) return;
-  const result = InboxTriageResultSchema.parse(await finishInboxRead(context, () => triage(list, options.target, context), refuseTriage));
+  const result = InboxTriageResultSchema.parse(await finishInboxRead(context, () => triage(list, options, context), refuseTriage));
   const output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (options.json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
   else {
     output.stdout(triageLines(result).map(line => `${line}\n`).join(""));
-    output.stderr((result.warnings ?? []).map(({ code, reason }) => `Warning [${code}]: ${reason}\n`).join(""));
+    output.stderr(warningText(result.warnings));
   }
 }
 
-async function triage(list: string, target: string | undefined, context: InboxContext): Promise<InboxTriageResult> {
-  if (list !== "personal" || target !== undefined) return refuseTriage(failure("invalid-input", "Only the whole personal inbox is triaged.", "Use arc inbox personal --triage.").refusal);
+async function triage(list: string, { target, area, kind }: InboxOptions, context: InboxContext): Promise<InboxTriageResult> {
+  if (list !== "personal" || [target, area, kind].some(filter => filter !== undefined)) return refuseTriage(failure("invalid-input", "Only the whole personal inbox is triaged.", "Use arc inbox personal --triage.").refusal);
   return readInboxTriage({ reviewAfterDays: await readReviewAfterDays(context) }, context);
 }
 
@@ -55,13 +56,7 @@ function triageLines(result: TriageRead): string[] {
 }
 
 function describeReason(reason: Reason): string {
-  switch (reason.kind) {
-    case "queued": return "in your Errand queue";
-    case "in-flight": return `in flight in partial Errand ${reason.errand}`;
-    case "survivor": return `edited after it moved to ${describeHome(reason.home)}`;
-    case "conflict": return `in conflict. ${reason.reason}`;
-    case "malformed": return `malformed. ${reason.reason}`;
-  }
+  return reason.kind === "queued" ? "in your Errand queue" : describeSetApart(reason);
 }
 
 function queueLines(queue: TriageRead["queue"]): string[] {
@@ -87,13 +82,6 @@ function describeItem({ type, name, owner, state, scopeWindow, ask, unread }: Tr
 function describeGone({ moved, removals }: NonNullable<Extract<TriageRead["queue"], { state: "listed" }>["members"][number]["gone"]>): string {
   const known = [...(moved === undefined ? [] : [`moved to ${describeHome(moved.home)} on ${localCalendarDate(new Date(moved.at))}`]), ...removals.map(removal => `removed, ${describeRemoval(removal)}`)];
   return known.length === 0 ? "nothing records where it went" : known.join("; ");
-}
-
-function describeHome({ list, identity, name, type, state }: EntryHome): string {
-  if (list === "project") return "the project inbox";
-  if (list === "personal") return `the personal inbox of ${identity ?? "another person"}`;
-  if (name !== undefined) return `${type === "errand" ? "Errand" : "design unit"} ${name}`;
-  return `${list}, ${state === "ended" ? "which has ended" : "whose record cannot be read"}`;
 }
 
 function describeRemoval({ kind, removedAt, removedBy, from, reason }: Removal): string {

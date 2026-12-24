@@ -1615,9 +1615,11 @@ program
   .command("inbox <list>")
   .description("List entries in a personal, project, or work-item inbox")
   .option("--target <slug>", "Filter the personal inbox by design-unit target")
+  .option("--area <name>", "Narrow the project inbox to one area")
+  .option("--kind <kind>", "Narrow the project inbox to one kind: Fix, Improve, Find out or Decide")
   .option("--triage", "Read what a triage of the personal inbox plans from: its undecided entries, those set apart with why, and your queue")
   .option("--json", "Emit the typed inbox listing")
-  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, list: string, { triage, ...opts }: { target?: string; triage?: boolean; json?: boolean }) => {
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, list: string, { triage, ...opts }: { target?: string; area?: string; kind?: string; triage?: boolean; json?: boolean }) => {
     if (triage === true) return (await import("./handlers/inbox-triage.js")).handleInboxTriage(list, opts, context);
     await (await import("./handlers/inbox.js")).handleInbox(list, opts, context);
   }));

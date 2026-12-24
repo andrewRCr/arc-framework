@@ -2,7 +2,7 @@
 export { listInbox, rowsInList } from "./listing.js";
 export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
 export { readInboxTriage, InboxTriageResultSchema, type InboxTriageResult } from "./triage.js";
-export { ProjectEntrySchema, ProjectInboxResultSchema, readProjectInbox, type ProjectEntry, type ProjectInboxResult } from "./project-inbox.js";
+export { ProjectEntrySchema, ProjectInboxResultSchema, readProjectInbox, type ProjectEntry, type ProjectInboxFilter, type ProjectInboxResult } from "./project-inbox.js";
 export { divideInbox, SetApartReasonSchema, warnOfUnreadPartial, type DividedInbox, type SetApartEntry, type SetApartReads, type SetApartReason } from "./set-apart.js";
 export { NamedUnitSchema, readNamedUnits, type NamedUnit } from "./named-units.js";
 export { firstSentence, OPENING_MAX_CHARACTERS, openingSentence, readOpening } from "./opening.js";

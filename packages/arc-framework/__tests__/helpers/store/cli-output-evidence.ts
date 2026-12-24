@@ -152,7 +152,9 @@ export function requireLocusRoster(run: MeasuredStoreCli, root: string, linked: 
 }
 
 export function requireInboxEntries(run: MeasuredStoreCli, entry: { list: string; id: string; title: string }): void {
-  const entries = [...run.stdout.matchAll(/^([0-9a-f]{8}) v1:[0-9a-f]{16} (.+)$/gmu)]
+  // the project's view gives an entry's labels on its first line and its title on the next
+  const listed = entry.list === "project" ? /^ *\[ \] ([0-9a-f]{8}) v1:[0-9a-f]{16} .+\n +(.+)$/gmu : /^([0-9a-f]{8}) v1:[0-9a-f]{16} (.+)$/gmu;
+  const entries = [...run.stdout.matchAll(listed)]
     .map(([, id, title]) => ({ id, title }));
   assert.deepEqual(entries, [{ id: entry.id, title: entry.title }], `inbox ${entry.list} must list its seeded entries`);
 }
