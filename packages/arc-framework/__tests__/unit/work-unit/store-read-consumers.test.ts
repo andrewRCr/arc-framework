@@ -16,7 +16,9 @@ import type { StoreLifecycleStatusPorts } from "../../../src/handlers/status/sto
 import { inRepoStore, testStorePorts } from "../../helpers/store/in-repo-ports.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 import { OwnerIdentitySchema } from "../../../src/lib/store/identity.js";
-import { SlugSchema } from "../../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.js";
+import { recordPut } from "../../../src/lib/store/lifecycle-write.js";
+import type { StoreRecord } from "../../../src/lib/store/read.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
 import { resolveBacklogStub } from "../../../src/lib/work-unit/backlog-stub.js";
 import { createDefaultLocusPorts } from "../../../src/lib/work-unit/locus-ports.js";
@@ -30,6 +32,12 @@ const ABSENT_ROOT = resolve("/absent");
 const quietLocusPorts: StoreLifecycleStatusPorts = {
   findHoldingCheckout: async () => ({ kind: "none" as const }),
 };
+
+function uidOf(record: StoreRecord): string {
+  const { owner } = record.reference;
+  if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored UID");
+  return owner.uid;
+}
 
 async function checkoutClaim(name: string, uid?: string) {
   const cwd = await mkdtemp(join(tmpdir(), "arc-consumer-claim-"));
@@ -86,6 +94,40 @@ it("legacy reads use the bound store and preserve foreign occupancy", async () =
   const guard = makeWorktreeOccupancyGuard({ cwd, store, readActiveMetaCandidates: reader });
   expect(await guard({ slug: "other", index: buildLifecycleIndexFromRecords([]), position: null, inputs: {} })).toMatchObject({ ok: false, message: expect.stringContaining("demo") });
   expect(reader).not.toHaveBeenCalled();
+});
+it("status selects the exact unit a UID names when a live unit has taken its slug", async () => {
+  const h = createLifecycleHarness(); await h.seedMeta("base-unit");
+  const first = await h.seedMeta("demo", { dependsOn: ["base-unit"] });
+  lifecycleSuccess(await h.store.write({ ...recordPut(first, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
+    provenance: { verb: "archive", lifecycleAction: "archive" } }));
+  await h.seedMeta("demo");
+  const output = vi.spyOn(process.stdout, "write").mockReturnValue(true), list = vi.spyOn(h.store, "list");
+  const context = await createTestStatusContext({ cwd: ABSENT_ROOT, store: h.store });
+  await handleLifecycleStatus(context, "demo", { json: true }, quietLocusPorts);
+  const listed = list.mock.calls.length;
+  await handleLifecycleStatus(context, uidOf(first), { json: true }, quietLocusPorts);
+  expect(list.mock.calls.length - listed, "a UID adds no store listing").toBe(listed);
+  expect(output.mock.calls.map(call => JSON.parse(String(call[0])))).toMatchObject([
+    { slug: "demo", position: { location: "active" }, dependsOn: [] },
+    { slug: "demo", position: { location: "completed" }, dependsOn: [{ slug: "base-unit", landed: false }] },
+  ]);
+});
+it.each([
+  ["matches nothing", "does not select a design unit.", "check UID"],
+  ["names a unit whose meta is malformed", "work-item/meta broken is malformed", "Repair the malformed entry"],
+  ["meets an unreadable inventory", "does not select a design unit ARC can read", ""],
+] as const)("status refuses a UID that %s instead of calling it nonexistent", async (scenario, condition, remedy) => {
+  const h = createLifecycleHarness(), broken = await h.seedMeta("broken");
+  const stored = [...h.store.state.records.values()].find(record => record.reference.owner.name === "broken");
+  if (stored === undefined) throw new Error("Missing seeded corruption basis");
+  if (scenario === "names a unit whose meta is malformed") stored.content = "invalid metadata bytes";
+  if (scenario === "meets an unreadable inventory") h.store.state.unreadable.add("work-item");
+  const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  await handleLifecycleStatus(await createTestStatusContext({ cwd: ABSENT_ROOT, store: h.store }),
+    scenario === "matches nothing" ? "11111111-2222-4333-8444-555555555555" : uidOf(broken), { json: true }, quietLocusPorts);
+  expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ status: "refused", refusal: { code: "not-found",
+    condition: expect.stringContaining(condition), remedy: { text: expect.stringContaining(remedy) } } });
+  expect(process.exitCode).toBe(1);
 });
 it("status still answers a valid subject when an unrelated stored meta is malformed", async () => {
   const h = createLifecycleHarness(); await h.seedMeta("demo"); await h.seedMeta("broken");
