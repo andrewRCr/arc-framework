@@ -988,6 +988,21 @@
 
 - _Captured during:_ the Errand `hook-staged-file-batches`.
 
+### `[ ]` **Let `arc release commit --dry-run -F <file>` run without a terminal, and name the message's own fault**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `ebbf6577`
+
+- _Observation:_ Without a terminal, `arc release commit --dry-run -F <file>` refuses with "Commit-message input is not a
+  proven editor-free deterministic source", because `--dry-run` makes the classifier treat the message as Git-managed.
+  Yet the same refusal's remedy names that command. Separately, a message whose subject runs one column past the limit
+  is refused through `-F -` or `-F <file>` with a remedy to "write the corrected message to a prepared file". When the
+  output is cut to its last lines, nothing says the subject is too long. Together, a session chasing a one-column
+  subject ends up stuck on the editor-free refusal.
+- _Approach:_ Classify `--dry-run` with a single `-F` source as assembled, or leave `--dry-run` out of the remedy when
+  there is no terminal; put the message check's own reason on the remedy's line.
+- _Captured during:_ `review-orchestration-right-sizing`, committing Task 6.1.d.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
