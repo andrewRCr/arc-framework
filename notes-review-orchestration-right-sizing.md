@@ -217,6 +217,9 @@ registration). The [planning boundary](#planning-and-delivery-boundaries) explai
   the range stops for review after Task 3.6 and after Task 7.6, and earlier only on a stop condition.
 - **Push and platform dispatch at each phase close** (the Owner, 2:35 pm CT, "yes, that's fine"): push the branch and
   dispatch the phase's `portability_files` run without stopping, and report the result at the next report.
+- **Tasks 7.1 to 7.5 run as one range,** each committed and pushed as it finishes, with Task 7.R's wording applied as
+  Tasks 7.1 to 7.3 are written. If one item fails, it is set aside, work that doesn't depend on it goes on, and it is
+  reported first; a design question is treated the same way. Tasks 7.R and 7.6 and Phase 8 are outside the range.
 - **Builds are delegated** under the project's execution relaxation ("use /delegate wherever applicable"); every
   judgment, gate and commit stays with the session.
 
