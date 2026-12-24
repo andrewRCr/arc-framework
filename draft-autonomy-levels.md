@@ -820,14 +820,18 @@ relays.
   rule a revocation could sit in the conflict while the grant read as live. That stop takes one grant changed in two
   clones before they sync, and costs one ask, to name the side that stands. What remains is outside what ARC can
   witness, and a re-read has the same window, so each is a stated limit and adds no stop. None has a planned closing.
-  Each says what would close it and what would show it happening, so the choice can be reopened on evidence:
+  Each says what would close it and what would show it happening, so the choice can be reopened on evidence. Where a
+  sign can be counted, the project manager reads it at each inbox drain once part 1 has landed, and part 1's spec names
+  the record it is read from, with no new command:
     - **A lost wait on a launched review.** `arc review local prepare` answers `launch-review` for a pending look as for
       a new one (`prepareLocalReview`), and the CLI cannot know whether the evaluator ran. The loss is one more
       evaluator run for each compaction or session end inside a launched review, as happens today with no grant; how
       often is not measured today. `review-evaluator-launch` narrows it: where ARC launches the evaluator itself it
       knows whether a run started, and what a killed launch leaves is that unit's open question (its inbound entry
       `2ab1e147` covers a result lost with its session). A `delegated-agent` run keeps the limit, and no unit closes it
-      there. What shows it happening is `prepare` answering for a look already pending, which ARC can count.
+      there. What would show it happening is `prepare` answering for a look already pending. Nothing records that answer
+      today: the replay writes only where it renews the operation's liveness or its runtime identity
+      (`replayReadyLocalAdmission`). So this one cannot be counted until a record of it exists, and no unit plans one.
     - **Two clones at work on one subject.** Review's pending state stays in the clone that admitted it, a limit
       `review-orchestration-right-sizing`'s spec states for itself, and a second clone acts on a grant until its next
       sync shows a revocation. The loss is a pending look run again or published past, or an act under a grant already
