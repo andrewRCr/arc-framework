@@ -501,3 +501,23 @@
 - _Approach:_ lift the exclusion for this entry alone, as the draft words its three earlier admissions. Reuse `host-policy-evidence`'s rule for what an approval binds, so a delivery landing has no second rule: a reconcile-proven no-effect retry reuses the approval only while every externally meaningful field is identical. A changed member, head, request, strategy or consequence, an ambiguous or partial effect, or unproved host state requires a fresh interlock. Keep one-shot mutation execution and optimistic operation-state concurrency: approval continuity must not make an old operation ID executable or widen authority to another member or head.
 
 - _Captured during:_ delivery-member landing dogfooding, 2026-09; placed at the retirement of `lifecycle-advancement-provenance`.
+
+### `[ ]` **Two gaps to settle with the stacked-delivery text: an unmarked landing stop and ignored commits**
+
+- _Shapes:_ `` `deliver-stack.md` and planning a stack from a branch ``
+- _Created:_ `2026-12-24`
+- _Id:_ `8b0a6df3`
+
+- _Observation, the ordinary landing stop:_ in `deliver-stack.md`, the `prepared` result fires its
+  `integration-interlock` in a sentence and not in a marked callout, which the authoring strategy asks for.
+  `delivery-workflow.test.ts` looks for a callout and finds an earlier one, so it wouldn't notice this stop going
+  missing.
+
+- _Observation, ignored commits:_ `deriveTaskAttributions` (`lib/delivery/from-branch.ts`) reads only ARC's own commit
+  footer. In a project that has replaced that footer, commits it can't read are left out of the attribution, and nothing
+  says so. Read in the code, not reproduced.
+
+- _Approach:_ mark the stop as a callout and test for that one by its place. Have the plan say how many commits it could
+  not attribute, and stop or ask when that is all of them.
+
+- _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
