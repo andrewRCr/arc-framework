@@ -57,6 +57,19 @@ it.each(["former", "reused"] as const)("resolves a %s slug to the selected live 
 });
 
 
+it("selects the exact unit a UID names when a live unit has taken its slug, and reports one that names nothing", async () => {
+  const f = await fixture(), first = await f.seedMeta("reused");
+  lifecycleSuccess(await f.store.write({ ...recordPut(first, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
+    provenance: { verb: "archive", lifecycleAction: "archive" } }));
+  await f.seedMeta("reused");
+  const { owner } = first.reference;
+  if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored UID");
+  expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: owner.uid })).toMatchObject({ status: "resolved", slug: "reused",
+    location: "completed", artifactSource: { kind: "store", reference: first.reference } });
+  const missing = "11111111-2222-4333-8444-555555555555";
+  expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: missing })).toEqual({ status: "unavailable", slug: missing });
+});
+
 it("opens a completed work unit's projected meta by default", async () => {
   const f = await fixture(), meta = await f.seedMeta("archived", { state: "Shipped", currentWorkflow: null });
   lifecycleSuccess(await f.store.write({ ...recordPut(meta, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }), provenance: { verb: "archive", lifecycleAction: "archive" } }));

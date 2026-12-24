@@ -1489,7 +1489,7 @@ program
   .option("--current", "With tasks: render only the current task region")
   .option("--path", "Print the selected file's absolute path; refuse ref-only artifacts")
   .option("-e, --editor", "Open the selected real file in the configured editor; refuse ref-only artifacts")
-  .option("--for <slug>", "Select a design unit by current or former slug in the local store")
+  .option("--for <slug|uid>", "Select a design unit by UID, or by current or former slug, in the local store")
   .addHelpText("after", [
     "",
     "Bare selection: tasks -> spec -> draft -> meta.",
@@ -1545,7 +1545,7 @@ program
   .description("Inspect ARC state and checkout projection, or select a work, project, or session view")
   .argument(
     "[slug]",
-    "Design unit to inspect; omit for composite status",
+    "Design unit to inspect, by slug or UID; omit for composite status",
   )
   .addOption(
     new Option(

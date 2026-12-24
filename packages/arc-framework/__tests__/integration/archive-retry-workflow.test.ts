@@ -33,9 +33,12 @@ it("routes a Shipped final member back to archive when publication still needs a
   expect(gate).toMatch(/completed/iu);
   expect(gate, "A merge counts only on the project's base branch").toMatch(/`candidate\.baseRefName` is the project's `branch\.base`/u);
   expect(workflow).toMatch(/(?:skip|already)[^.]*`## Closeout`/iu);
+  expect(gate, "Recovery names the archived unit by UID, since a live unit can answer to its slug").toMatch(/\bUID\b[^]*`subject\.uid`[^]*`arc locus --json`/u);
 
   const integration = await readFile(resolve(import.meta.dirname,
     "../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8");
+  const entry = integration.split(/^### 1\).*$/mu)[1]?.split(/^### /mu)[0];
+  expect(entry, "A resume of an archived unit names it by UID").toMatch(/\bUID\b[^]*archive-design-unit/u);
   const resume = integration.split("\n").find(line => line.includes("`shipped` in `completed`; `open`"));
   const dispatch = resume?.split("|")[3]?.trim();
   expect(dispatch).toMatch(/^(?:Step 8|archive recovery).*\bthen Step 10\b/iu);

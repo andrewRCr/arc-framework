@@ -1,8 +1,10 @@
 /** Bind view targets and artifact reads to one store, exact record identities, and projected coordinates. */
 import { resolve } from "node:path";
+import { z } from "zod";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
 import { readWorkUnit, readLifecycleMetaFields } from "../lib/store/lifecycle-write.js";
+import { readWorkItemByUid } from "../lib/store/work-item-uid.js";
 import { WorkUnitReadPlacementSchema } from "../lib/store/placement.js";
 import { workItemArtifactPath, workItemArtifactPathAt, workItemLayoutPlacement } from "../lib/store/lifecycle-storage.js";
 import { recordReferences, RecordReferenceSchema, OwnerIdentitySchema, type RecordReference } from "../lib/store/identity.js";
@@ -15,8 +17,10 @@ import type { ViewArtifactDependencies } from "../lib/view-artifact.js";
 import type { StoreViewArtifactInput, ViewKind } from "../lib/view/types.js";
 import type { ViewTargetResult } from "../lib/view/types.js";
 
-/** Resolve a current or former work-unit slug while preserving its immutable store reference. */
+/** resolve a work unit's UID, or its current or former slug, while preserving its immutable store reference */
 export async function resolveStoreViewTarget(input: { cwd: string; store: Store; slug: string }): Promise<ViewTargetResult> {
+  const uid = z.uuid().safeParse(input.slug);
+  if (uid.success) return resolveUidViewTarget(input, uid.data);
   const read = await readWorkUnit(input.store, input.slug);
   if (read.status === "refused") {
     if (read.refusal.code === "not-found" || (read.refusal.code === "record-malformed" && read.refusal.rule === "lifecycle.work-unit")) return { status: "unavailable", slug: input.slug };
@@ -24,6 +28,13 @@ export async function resolveStoreViewTarget(input: { cwd: string; store: Store;
     return { status: "unavailable", slug: input.slug, message: `${read.refusal.condition} ${read.refusal.remedy.text}${completed}` };
   }
   return targetFromMeta(input.cwd, read.result);
+}
+
+async function resolveUidViewTarget(input: { cwd: string; store: Store; slug: string }, uid: string): Promise<ViewTargetResult> {
+  const read = await readWorkItemByUid(input.store, uid, ["work-item/meta"]);
+  if (read.status === "ok") return read.result === null ? { status: "unavailable", slug: input.slug } : targetFromMeta(input.cwd, read.result);
+  const { condition, remedy } = read.status === "refused" ? read.refusal : read;
+  return { status: "unavailable", slug: input.slug, message: `${condition} ${remedy.text}` };
 }
 
 async function targetFromMeta(cwd: string, meta: StoreRecord): Promise<ViewTargetResult> {
