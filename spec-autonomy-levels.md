@@ -891,9 +891,8 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 An accepted stop is not a settled review, so a head that has only that brings the merge ask.
 
 **A stop ends the merge given ahead,** and says so. The person may repeat it in the same answer, for after what they
-just decided. Leaving the Errand counts as a stop (`arc errand leave`), since an older build may run it elsewhere and
-log none of its stops, and the person may give the merge again when the Errand resumes. Any failed condition brings the
-merge ask, with the condition named.
+just decided. Leaving the Errand is no stop (`arc errand leave`): the log goes with it (D2.3), so the merge still stands
+when the Errand resumes. Any failed condition brings the merge ask, with the condition named.
 
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
 and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate has no
@@ -907,8 +906,8 @@ Both leave the same record.
 - **Nothing changed.** An Errand with no tracked change closes on proof of an unchanged, clean base, with no change
   request and no merge (`closeOrdinaryErrand`). Its report says that nothing was changed or published, and a merge given
   ahead lapses.
-- **Left** as `paused` or `awaiting-merge`. The grant stays with the claim, and the session that resumes it finds it. A
-  merge given ahead ends (D3.11).
+- **Left** as `paused` or `awaiting-merge`. The grant stays with the claim, a merge given ahead included, and the
+  session that resumes it finds it.
 - **Abandoned.** The grant ends. The entry goes back to the inbox with no grant.
 - **Promoted to a design unit.** Promotion keeps the work item's UID and ends its claim, so its batch also ends the
   grant and closes the log. The design unit starts at today's stops, the log stays with it as history, and the result
