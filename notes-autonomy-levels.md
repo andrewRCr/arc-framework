@@ -403,7 +403,8 @@
   `main` at `74a6dc28ca`: 6 findings by an independent reader, graded by the reader as 2 critical and 4 major, and
   verified as 3 major and 3 minor. None was refuted. Critical and major findings with a shared cause counted once: 2.
   The reading is sustained non-convergence: `owed-answers` has drawn findings in five looks and `no-grant-path` in
-  three. Nothing from it is in the spec yet. Proposed, as cuts and not repairs:
+  three. 5 fixed and 1 not, as cuts and not repairs, in the spec at
+  `c1d0ee3110fe8641e153e7642222844cadbffed6b1de0b44fb1d717a80138697`:
     - F2, F3 and F4 (`owed-answers`): a reversal is direction, like any answer, and nothing is owed after it. The next
       ask leads with what was done about it. The merge's approval at its exact head, the end of a merge given ahead at
       any stop, the close with nothing changed and the promotion's own stop cover what the tracked result did. The
@@ -414,6 +415,10 @@
     - F5: round 1's F8 repair is withdrawn. A push of the Errand's own branch is no act and has no entry.
     - F6: not fixed. Whether the commit command lands without the push command is open in `interlock-release-refinement`
       (`35dda44c`), and this spec's contract is both.
-    - The alternative is the method's re-entry: return to discovery over those two sections and start a fresh loop.
+    - Set aside: the method's re-entry, a return to discovery over those two sections, since both cuts rest on stops the
+      spec already has.
 - **Look files, round 2:** prompt `d78052e6c59abcc7ea710a903bdf8f87e41fee298b12be94c3116aae5d8d0f9e.md`, report
   `ea6b9287f5f1f6a76145f7710261af30dabed51ae66ea21c490ce34a28457363.md`.
+- **Tags, round 2:** new design for F1 to F4; local correction for F5.
+- **Accepted with the round 2 cut:** a person who reverses a decision and repeats a merge given ahead in the same answer
+  may see it merge without being shown the correction first, as with a review's fixes.
