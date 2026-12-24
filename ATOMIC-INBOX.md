@@ -3784,3 +3784,23 @@
   where no person looks at the head again before the merge.
 
 - _Captured during:_ a read-through of the merge path on 2026-12-23.
+
+### `[ ]` **Say when session start couldn't read the other checkouts, and stop probing two values nothing reads**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `d49eaf09`
+
+- _Kind:_ Fix
+- _Area:_ Session start and status
+
+- _Observation:_ when the `roster` read fails at session start, worktree cleanup and the units in flight vanish from
+  the report with no line, because `RESUME_SLOTS` (`commands/agenda/orientation.ts`) leaves that read out.
+  `cleanup.test.ts` expects the silence for cleanup, so check whether that part is deliberate. Separately,
+  `pausedWork` and `inboundBackPressure` are probed at every session start (`probeDormantSessionState` in
+  `commands/status/run.ts`) and nothing reads them. `commands/status/types.ts` calls them dormant until off-branch
+  state is active, which it now is.
+
+- _Approach:_ add the degraded line for `roster`. For the two probes, find what they were meant to show: wire each one
+  up or delete it, with its schema field.
+
+- _Captured during:_ a read-through of session start on 2026-12-23. Read in the code, not reproduced.
