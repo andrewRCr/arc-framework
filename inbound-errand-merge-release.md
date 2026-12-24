@@ -39,8 +39,8 @@
   it there. An older build in the same checkout shows its usual asks and does not know the word, so it leaves the word
   on the Errand's record. Once a newer build is back, the merge command finds the word still standing. `autonomy-levels`
   met the same gap for a merge given with a queue's approval, by an independent review of its specification.
-- _Approach:_ `autonomy-levels` adds a condition: its log must hold an act on the exact head, so a head an older build
-  produced brings the merge ask. An Errand with no grant has no log, so this step needs evidence of its own, such as the
-  head that the newer build itself reviewed or published. An older build that asks and moves no head leaves no trace,
-  which can stay a stated limit.
+- _Approach:_ state it as a limit and build no check for it. An older build's stop leaves nothing a newer build can
+  read, and a review or publication by the newer build at the same head does not show that no stop was made.
+  `autonomy-levels` states the same limit for its own step: do not run the Errand on an older build while a merge given
+  ahead stands.
 - _Related:_ `spec-autonomy-levels.md`, D3.11 and § Rollout and compatibility.
