@@ -661,30 +661,10 @@ runs. A bare base merge and overlap in a hand-resolved Errand conflict remain un
 
 ### Merged review behavior and compatibility
 
-#### Phase 7's entry re-check (2026-12-24)
-
-- **What it was.** A headless Codex reviewer re-checked Phase 7's 30 findings against the code with Phase 6 built
-  through Task 6.5, at `5c6fb1aba3`: 6 hold, 19 hold in a changed form, 3 are covered as written and 2 no longer arise.
-  The author read each fix's deciding claim at its source.
-- **Taken as task text in 7.1 to 7.6,** none of it an amendment, since the spec already states each outcome:
-    - results print text, so a step that reads fields asks for `--json`;
-    - `integrate-design-unit` is the second workflow, since Task 6.4 kept the files. It is 13,283 bytes over the limit
-      and carries the private route as well, so its size is the phase's hardest limit;
-    - both workflows are rewritten in place, because a private delivery plan still runs through the same files;
-    - verification's commits, captures and completion facts, the landing's measures, and the merge's own closeout;
-    - which failure needs a new decision, the hosted-only setup text, and what the segment check must record;
-    - smaller fixes for rare cases: judging ordinary movement, a late criteria read with findings, a partial scope, the
-      order around a hand-resolved merge, chunk coverage, the list rule's second home, and the deletion case.
-- **Not taken.** A handoff's push before publication is deferred, with `arc sync`'s branch push, to its own capture. An
-  exempt projection with no routing facts is won't fix: nothing produces it.
-- **Held until Task 6.6.R lands.** The re-check took Task 6.6 to add tests only. These are re-checked at that head:
-    - the design copy, now with a commit stop: `strategy-state-storage` and the configuration text say publication
-      commits the one copy where a project opts in, and the blanket re-export instruction goes (Task 7.4.b);
-    - a code read owed on the pull request: the whole printed action is run with its input, and the checkpoint's first
-      stop is `review-closure-open` with `code-read-owed` (Tasks 7.1.b, 7.2 and 7.3.a);
-    - the list of what each command now returns, which goes to each builder.
-
-#### `main` merged before Phase 6's build (2026-12-22)
+A Candidate owner with no live launch keeps the earlier applicability projection. A singleton with no launch still
+uses the new review path and treats unlaunched looks as history. Checking just for a launch failed two singleton
+tests. Checking for a delivery plan would have changed the stack path. A Candidate fan-out fixture seeded with
+launches needs the new comparison, so Candidate lineage alone is also insufficient.
 
 - The merge `6380938223` took the removal of `integrationEvidenceComplete` from manual reconcile, following
   #1596. A squash or direct push could make that fact false and hide the remedy for an ordinary conflict. It
@@ -884,29 +864,7 @@ the design copy, the owed hosted read and the return shapes are rechecked after 
   the continuation inventory (19 of its arms would class as uncontinued). Local preparation, first left here too, is
   named by Task 6.6.R.
 
-#### A11 — a landing's printed steps run on every vehicle and source setting (2026-12-24)
-
-- **What the matrix showed.** 12 of its 17 cells pass. Five fail on four gaps, and about ten more printed steps are
-  refused as printed or named only in prose. Each was traced to its cause in the source before any fix was proposed.
-- **The gate's read: step 2, the task arm.** D2.12 (a command line with its input), D2.2's rows, D1.7, D1.11, D1.12,
-  SC5, SC10, SC11 and § Testing's vehicle matrix already require each outcome, and the settled design would have
-  produced it. Tasks 6.1 to 6.3 did not derive these paths. No statement in the spec changes.
-- **The four that change what a command accepts, stores or holds:** a hosted-only singleton's fix after publication (its
-  claim and reservation still name the old head); an unavailable local reader beside a hosted one at pre-publication; an
-  additional pass chosen at a singleton's publication ask, replayed over before it is stored; and an Errand's held pass
-  sent to a reader that cannot run. The first one's order is read from the source, not run, so the build probes it first
-  and stops if it needs a new record or field.
-- **The printed steps** are listed in the task. Naming a singleton's local read or launch was first left for the review
-  after Task 7.6, since it changes what the re-entry means; it is taken now, with the re-entry kept as the return.
-- **Left as they are:** another pass at an Errand's merge ask, which `run-errand` names and which records; one sizing
-  call before the walk; and a bounded criteria read returned at an older head, which can clear its fix read at the
-  publication ask but not at the checkpoint, which still wants a read at the fix head.
-- **Still held:** whether an Errand is asked the two answers after publication at all (§ Task 6.1.c). Until then the
-  printed reply names what the command requires.
-- **Phase 7.** Its entry re-check took Task 6.6 to add tests only. The design copy, the owed read and the list of what
-  each command now returns are re-checked at the head after Task 6.6.R.
-
-#### The merges of `main` at `4be5266c65` and `43e4dcda7b` (2026-12-23)
+#### Shipped workflow and method edits
 
 - Use JSON when reading command fields. The renderer defaults to text, and singleton continuations use
   `continuation.argv` in place of the old `nextAction.command` and `nextAction.kind` fields. Status remains
