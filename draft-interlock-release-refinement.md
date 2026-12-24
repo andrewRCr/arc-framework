@@ -70,9 +70,9 @@ commands.
       (`createSessionInitAgenda`, `releaseRoutingFromSettings`); session-init status shows them with their rationale
       (`buildReleaseRoutingSummary`); and `arc release status` lists them, in its JSON too
       (`ReleaseStatusJsonEnvelope`). With one command there is nothing left to route, and no reader is kept for the
-      field, since unpublished contracts change in place before the first public release. If the streamlining lands
-      after that release, the field is a published contract by then, and its removal follows the compatibility rule in
-      force, which this unit sizes with its build.
+      field, since unpublished contracts change in place before the first public release. If this removal lands after
+      that release, the field is a published contract by then, and its removal follows the compatibility rule in force,
+      which this unit sizes with its build.
     - **The interlock check** (`checkInterlock`). Lost: the wrapper's refusal under `manual`, which read configuration
       and never whether a person approved. A grant takes its place, and with no grant the command's refusal of a commit
       that still waits on the person's answer does.
@@ -88,9 +88,12 @@ commands.
 - **Order and the interim.** One Errand ahead of the prerelease takes the wrapper step out of first-time setup
   (`01_verify-and-configure.md`): workflows call the wrappers only where a person opted in, so an allow rule alone would
   admit a command nothing calls. The streamlining change puts the rule and its watched call back. The change itself
-  follows `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags. If it has
-  not landed at the first public release, the wrappers ship as they are, opt-in and out of first-time setup, and a grant
-  releases a commit only on the wrapper's route until it lands.
+  follows `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags. The
+  always-on commit command lands before the first public release: `autonomy-levels`' part 1 may land ahead of it on that
+  condition, and until it lands a grant releases a commit only on the wrapper's route, where a person chose both the
+  opt-in and a commit setting that releases it (`draft-autonomy-levels.md`, § The commit boundary). Whether the command
+  can land alone, ahead of the push command and the removals, is open (inbound entry `35dda44c`); if it cannot, the
+  whole change lands before that release.
 - **The three answers considered.** If the wrappers stay as they are, the level is consulted in two places, the wrapper
   where a person opted in and `arc task close` where not, or a level above `task` requires the opt-in; ADR-017 is
   amended. If they are streamlined, the two commands are always on and take a fixed grammar (a commit takes a message
