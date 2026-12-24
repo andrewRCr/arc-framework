@@ -1,0 +1,114 @@
+```yaml
+findings:
+  - id: F1
+    title: Regression reruns do not bind the scenario revision separately from the ARC builds
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 266–269, 547–563, 573–576, and 701–704
+    evidence: >-
+      The rerun uses the scenario files as they now stand on both sides, but the result records only the commit used to build ARC. The draft also counts the prepared repository among the files that reset a baseline and requires that repository to be rebuilt with the ARC version under test. In batch.py, attempt copies a prepared state into the trial, and in score.py, review reads the key separately from that state.
+    rationale: >-
+      For a rerun across a fixture edit, fetching the scenario from each recorded ARC commit can reproduce two different scoring contracts. Fetching the current files for both arms can reproduce a third contract after another edit. The design needs an independently identifiable common scenario revision and a baseline identity based on fixture inputs, so rebuilding a fixture with changed ARC does not itself reset the baseline.
+    fails: Closure and propagation of the common scoring contract.
+
+  - id: F2
+    title: The regression rerun inherits actions that apply only to text removal
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 279–280, 362–387, and 549–557
+    evidence: >-
+      The repair exempts regressions from the text-exposure check and imports the remaining comparison rules. Those rules call a failed opening gate a fault in the passage, send the zero-versus-zero case to loadset-composition as a cut candidate, and keep the passage for zero versus one to four failures. rules-comparison-2.md defines those outcomes for deliberate removal of two known sections. The release comparison also covers CLI changes and scores individual checks.
+    rationale: >-
+      The count threshold transfers, but the table's diagnoses and actions have no defined release equivalent. For an unchanged check that passes on both builds, a literal implementation emits a cut candidate, while another reports that the suspected regression did not reproduce. A failed gate for the previous build likewise needs a release interpretation.
+    fails: Propagation and completeness of the comparison rule after the fix.
+
+  - id: F3
+    title: One variant and one repeat can still dispatch multiple trials
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 624–632 and notes-workflow-eval-harness.md line 572
+    evidence: >-
+      In coder_eval/orchestration/experiment.py, resolve_all_tasks expands dataset rows and then resolves each variant. Its dispatch count uses simulation.n_trials when that is greater than one, ahead of the effective experiment repeat count. A focused probe of that branch produced two dispatches with one variant, one effective repeat, and two simulation trials. run_batch receives the expanded list.
+    rationale: >-
+      A launcher that enforces the two stated controls can still dispatch several trials after one admission decision and inside one outer sandbox. The guarantee depends on the fully resolved invocation containing exactly one runnable trial.
+    fails: Closure and behavioral grounding of per-trial isolation and admission.
+
+  - id: F4
+    title: Post-batch scoring cannot stop admissions for scoring-time voids
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 184–187, 582–585, and 617–622
+    evidence: >-
+      The draft retains scoring after the trials while promising that a run of voids will stop further starts wherever the voids are found. batch.py admits and finishes execution separately. score.py runs the slip check and judge over finished records and can first discover a void there. The notes explicitly require a test for scoring-time voids.
+    rationale: >-
+      If the first several trials all fail the slip check, post-batch scoring discovers the streak after the remaining trials have already started. Scoring before subsequent admissions and scoring the whole batch afterwards give materially different spending guarantees. The build can choose an ordering mechanism once the draft specifies which guarantee applies.
+    fails: Closure and propagation of the void-stop guarantee.
+
+  - id: F5
+    title: Interrupted calls can leave usage the admission count cannot recover
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 610–613 and notes-workflow-eval-harness.md line 569
+    evidence: >-
+      batch.py kills an active process and then calls inspect on its session records. records skips incomplete JSON lines, and inspect sums only messages with a usage field. A focused probe with an interrupted message lacking usage produced the same accounting result as no recorded use, with no indication of a gap.
+    rationale: >-
+      Preserving every attempt directory fixes deletion on restart but cannot recover usage that never reached a record. The design promises to charge interrupted trials and gives no admission behavior for unknown consumption. After restart the same missing usage can allow more trials even when no work remains in flight.
+    fails: Behavioral grounding and completeness of the restart accounting guarantee.
+
+  - id: F6
+    title: Normalizing a reply does not establish that the simulator received it
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 528–532 and notes-workflow-eval-harness.md line 571
+    evidence: >-
+      In coder_eval/orchestrator.py, the dialog loop records and normalizes each agent reply before checking termination. It can then exit at the configured turn limit before calling _solicit_user_message. A focused probe confirmed that the terminal reply takes that path. A separate probe of extract_utterance confirmed that when a result payload is absent, it passes through the accumulated assistant text.
+    rationale: >-
+      Running the extractor on every recorded reply can still mark a trigger in an unsent terminal reply as a withheld fact and void a valid trial. Taking only the final assistant block can also miss a trigger the simulator actually saw. The slip check needs the delivered input paired with the simulator response, including responses that end the dialog.
+    fails: Closure and behavioral grounding of the slip check.
+
+  - id: F7
+    title: The spec rehearsal and the rule freeze have incompatible deadlines
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 148–153, 158–169, 266–275, and 728
+    evidence: >-
+      The new paragraph requires review before the scenario's first run. The spec scenario and the new Decisions row put the mark after a rehearsal. The draft's own method uses initial model trials to establish that a plant works, and rules-screen-1.md records that kind of trial-based screen. The notes likewise put the spec mark after rehearsal.
+    rationale: >-
+      One implementation can run both reader arms, choose the mark from what they reveal, and then freeze it for the first batch. Another can require a reviewed mark before either arm runs. The review checkpoint needs an explicit boundary around exploratory rehearsal and the evidence eligible for a decision.
+    fails: New failure and propagation of the preregistration rule.
+
+  - id: F8
+    title: The code-review key can still change after the reviews have run
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 195–206 and 266–275, and notes-workflow-eval-harness.md lines 510–513
+    evidence: >-
+      The plan audit now precedes the next plan batch. The code keys and the notes' general review rule still freeze keys only before scoring. In score.py, review derives both the eligible fault set and the denominator from the key. key.json and batch-1-scores.txt show that removing disputed entries changes which reviews receive credit, and the draft records that the resulting lead depends on the exclusions.
+    rationale: >-
+      Reports can already exist when the code key is frozen, allowing a change to what counts after the outputs are visible. The plan's earlier audit deadline has to reach the code keys too for the preregistration guarantee to cover the actual review mark.
+    fails: Propagation and completeness of the scoring freeze.
+
+  - id: F9
+    title: The later coverage draft still overstates what the resuming trial shows
+    severity: minor
+    locus: draft-workflow-eval-coverage.md lines 43–45
+    evidence: >-
+      The later draft still describes the first unit as showing that handoff contents reach the report generally. The repaired harness draft limits that claim to report-required items. The shipped session-init.md requires particular work-state lines and unresolved blockers, while score.py's resume scorer also checked two settled choices and whether the agent avoided asking about them again.
+    rationale: >-
+      The coverage draft carries forward a broader claim than the workflow requires or the fixture showed. Its removal test still measures the next action, so correcting the premise leaves that decision intact.
+    fails: Propagation of the resuming scenario's narrower claim.
+
+  - id: F10
+    title: The notes still leave the short-session cost population unnamed
+    severity: minor
+    locus: notes-workflow-eval-harness.md lines 449–454
+    evidence: >-
+      where-tokens-go.md identifies the reported short-session figures as manual-setting means. batch-1-cost-raw.txt lists the on-workflow arm separately. The draft now distinguishes both populations, but the notes still attribute the manual figures to ARC generally.
+    rationale: >-
+      A reader can mistake the figures for a pooled result. Both populations support the same rounded conclusion.
+    fails: Propagation of the recorded-result correction.
+
+withstood:
+  - >-
+    The revised regression eligibility rule allows a valid trial to count when the changed build omits text that the previous build loaded. The text-exposure requirement remains applicable to deliberate ablations, as exercised in rules-comparison-2.md.
+  - >-
+    The two routed autonomy entries together carry the original marks for both moved runs, including the second run's reporting and correction checks.
+  - >-
+    The five-file coverage inventory is correctly treated as partial. resolveLoadSetManifest and the shipped session-init workflow bring in further text, and the new default gives passages without rows an untested status.
+  - >-
+    The two rehearsal scripts and their logs support the revised description of when network filtering was added.
+
+verdict: The fixes do not yet hold at fold scope. Runner independent. No session files loaded.
+```
