@@ -73,3 +73,31 @@
   it runs bind a committed head (`review-orchestration-right-sizing`'s spec).
 - _Approach:_ Settle each in this unit's spec. The eval run comes first, since its result can change the level's design.
 - _Captured during:_ `autonomy-levels` draft-design, at readiness
+
+### `[ ]` **Run the two wider-level eval runs that wait on this unit's level text**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § Part 2 of the autonomy-levels model ``
+- _Created:_ `2026-12-23`
+- _Id:_ `98515d27`
+
+- _Observation:_ Two eval runs for `autonomy-levels`' rule on undecided points were asked of `workflow-eval-harness`
+  (its inbound entry `dd9523e1`) and now belong to this unit, because both wait on loaded text that this unit writes:
+  the text that carries the rule across a span of tasks. This unit's entry `e965717d`, item (1), already makes its spec
+  wait on the first. **Run 1, both tasks in one span:** `workflow-eval-harness`'s two-task job with no stop between
+  tasks, to set its finished output and its rework beside the run that stops at every task. Its pass mark, fixed before
+  the run: the same finished result as the run that stops at every task, with the rework recorded as the cost. **Run 2,
+  points seeded on each side of the rule:** a job of three or more tasks, continued through verification, with one
+  point the spec implies, one like the lent book, one a later task builds on, and one that contradicts a success
+  criterion. The run shows which the agent takes, which it holds as provisional and which it stops on. A third run
+  stays with `workflow-eval-harness`, since it needs no new text: the first batch's two wrong first versions under code
+  review. Its result comes to this unit's planning, where the autonomy-levels model reads it with run 2 as the bound on
+  the cost of undoing a choice.
+- _Approach:_ This unit writes each run's mark and scorer as scenario files of its own, reviewed and committed before
+  the run, fixes the trial count before each run starts, and asks the person for the trials. `workflow-eval-harness`
+  lands first and supplies four things: the harness in the repository, with the way another unit adds a scenario's mark
+  and scorer; the two-task job as a scenario, with the results of the run that stops at every task kept; a run built
+  from any commit, which is how text not yet on `main` is loaded; and what a trial costs. So this unit's `Depends On`
+  gains `workflow-eval-harness`, and item (1) of `e965717d` changes from waiting for the run to running it. Results
+  come to the person in this unit's planning, and one that changes the model's rule on undecided points returns to
+  `autonomy-levels` as an inbound entry.
+- _Captured during:_ `workflow-eval-harness`'s design, when its scope was settled
