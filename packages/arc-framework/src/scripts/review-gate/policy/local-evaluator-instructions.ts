@@ -49,6 +49,10 @@ const DISCLOSURE = [
     "- `author-conclusions`, `preferred-fixes`, `self-verification-claims` or `suspected-weak-spots`: the author's "
       + "reasoning. These four, and no other kind, have a one-line `note` saying what you were told.",
   ].join("\n"),
+  "The change's own commit messages and pull request description are part of the reviewed source, even where they "
+    + "explain its reasons or answer earlier findings: check what they claim against the code, and do not list them under "
+    + "`given`. The author's reasoning in your brief, or sent to you later, is given, even where a commit message says the "
+    + "same.",
   "The shape, with placeholders for your own answers:",
   `\`\`\`json\n${JSON.stringify(SHAPE_EXAMPLE, null, 2)}\n\`\`\``,
   "In a chunked review, each chunk or seam evaluator puts its `reviewRunId` beside its `statements` in its report. The "

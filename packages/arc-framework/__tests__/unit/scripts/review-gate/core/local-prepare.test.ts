@@ -256,6 +256,9 @@ describe("local prepare incremental reviewer instructions", () => {
       expect(instructions).toContain("is `governing-documents` under `given`: list it in `sessionFiles` only where it "
         + "also reached you another way, and without `caller`");
       expect(instructions).toContain("Notes, session context and working memory are never governing documents");
+      expect(instructions).toContain("commit messages and pull request description are part of the reviewed source");
+      expect(instructions).toContain("The author's reasoning in your brief, or sent to you later, is given, even where a "
+        + "commit message says the same");
       expect(instructions).toContain("An entry whose `origins` include `caller` has a one-line `note`");
       expect(instructions).toContain("and no other entry has one");
     });
