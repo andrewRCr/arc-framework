@@ -428,7 +428,7 @@ since the reopen is itself a stop.
 **One clone runs a granted Errand at a time.** The grant names it by the ID ARC already gives each clone
 (`getOrCreateMachineId`), which its linked worktrees share. In any other clone each acting command and each verb that
 writes the grant or the log refuses, names the clone that runs it, and offers the move. Two verbs work anywhere: `show`,
-and `set task`, which only takes authority away.
+and `set task`, which only takes authority away and takes hold where the run is at that clone's next sync.
 
 A run moves in one of two ways:
 
@@ -658,10 +658,10 @@ stored grant or log, which `arc autonomy show` prints, or in the record of the a
   session is told to launch it again (`replayReadyLocalAdmission`). The loss is one more evaluator run, as happens today
   without a grant. It closes where ARC launches the evaluator itself. **Sign:** two review acts in one log that name one
   launch.
-- **A run moved while its first clone still works.** The person said that clone was finished, and it does not learn of
-  the move until its next sync (D2.3). The loss is a look run twice or published past, or an act under the grant that
-  was replaced. The remedy is to leave the Errand where it runs, or to stop the session there before moving it.
-  **Sign:** an act in the log that names a replaced grant and is dated after the move.
+- **A run moved, or ended from another clone, while its own clone still works.** That clone learns of it at its next
+  sync (D2.3). The loss is a look run twice or published past, or an act under a grant already replaced or ended. The
+  remedy is to leave the Errand or end the grant where it runs, or to stop the session there first. **Sign:** an act in
+  the log that names a grant already replaced or ended.
 - **One approved entry started twice.** A start pulls before it reads the entry (`prepareHandlerErrandAdoption`), and
   its locks are this machine's (`withRefLocks`), so two clones can both start it before either publishes. Both runs
   build and spend review, and either could merge on a merge given ahead. A start admitted only once the shared store had
