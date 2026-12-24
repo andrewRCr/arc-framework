@@ -4427,7 +4427,9 @@
   `DEV-RULES.PROJECT` § Cost at scale names. Traced in the code and not measured.
 - _Approach:_ build it with `baaa3168` and `14bc02d5`, as one Errand. Read the folders' metadata first, then only the
   folders that changed, and keep today's refusals. Test that the objects and bytes read by a refresh after one close
-  stay the same as unrelated finished items are added; a count of processes would not show it. While there, check what
-  a full rebuild reads, since `planProjectionRebuild` also lists finished items.
+  stay the same as unrelated finished items are added; a count of processes would not show it.
+- _Also:_ a full rebuild reads finished items' records too. `planProjectionRebuild` lists every work item at the saved
+  state, and `captureRefViewState` (`lib/store/ref/view-state.ts`) then loads every stored object, records that no
+  checkout lays as a file included. Have it load only folder metadata and what it lays or compares, with the same test.
 - _Related:_ `autonomy-levels` part 1 archives two more records for each Errand and relies on all three.
 - _Captured during:_ `autonomy-levels` specification review.
