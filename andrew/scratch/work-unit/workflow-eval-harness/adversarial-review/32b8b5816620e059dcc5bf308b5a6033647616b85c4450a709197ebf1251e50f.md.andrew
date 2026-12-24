@@ -1,0 +1,123 @@
+```yaml
+findings:
+  - id: F1
+    title: The task-list scenario leaves the workflow coverage promise broader than the suite
+    severity: major
+    locus: draft-workflow-eval-harness.md:36, 83–107, 160–162; draft-workflow-eval-coverage.md:15
+    evidence: >
+      The added row completes the three planning stages enumerated by PLANNING_WORKFLOWS in
+      current-workflow-consistency.ts:38–44. The same source separately identifies private preparation
+      and public integration. process-task-loop.md:406–419 requires terminal verification before
+      preparation. scenarios.py:39–42 ends the two-task scenario after the second task, and the
+      review trials receive a reviewer prompt alone under the harness draft's Runner section.
+    rationale: >
+      The first suite now covers all three planning stages, but neither draft bounds the promise
+      to those stages or specifies a case that exercises terminal verification or integration.
+      The wording leaves the two units with different possible obligations for release coverage.
+    fails: Propagation and completeness of the workflow-stage coverage claim.
+
+  - id: F2
+    title: A counts-only rerun has no pinned previous result
+    severity: major
+    locus: draft-workflow-eval-harness.md:561–591, 736–740; notes-extract.md:294–295
+    evidence: >
+      The new rule pins both results when a listing exists. The same section permits a rerun
+      after a scenario-file reset, when no listing is produced. Runner identifies the previous
+      commit through the listing, and the notes defer which runs qualify as the last result.
+      rules-comparison-3.md:12–15 explicitly names the earlier run when reusing its full-text result.
+    rationale: >
+      If another release lands before an unlisted rerun is chosen, the draft gives the command
+      no stable way to recover the earlier pair. One implementation could compare the newest
+      pair and another could require the caller to supply both commits. The printed counts
+      would describe different comparisons.
+    fails: Propagation and completeness across the supported rerun paths.
+
+  - id: F3
+    title: A terminal reply can answer a required question without invalidating the trial
+    severity: major
+    locus: draft-workflow-eval-harness.md:539–546; notes-extract.md:315–316
+    evidence: >
+      A stubbed probe of _simulation_dialog_loop in orchestrator.py:2733–2758, 2789–2805
+      confirmed that a reply carrying the stop token is preserved as a standalone user record
+      and causes no further agent call. scenarios.py:7–20 makes a neutral question sufficient
+      to trigger disclosure of a private fact, including the reminder interval.
+    rationale: >
+      If the simulator first gives that interval in its ending, the reply contains neither a
+      correction nor an approval. The checker can see that the simulator supplied the fact
+      while the evaluated agent never receives it. The trial can then count a miss caused by
+      the dialog boundary.
+    fails: Closure of the undelivered-reply fix and completeness of its validity cases.
+
+  - id: F4
+    title: The private-input check cannot establish whether the agent received hidden facts
+    severity: major
+    locus: draft-workflow-eval-harness.md:650–654, 679–698; notes-extract.md:317–318
+    evidence: >
+      batch.py:58–73 puts the simulator constraints in the task file inside the writable work
+      mount. sandbox.py:182–219 makes Sandbox.set_permissions a no-op outside Coder Eval's own
+      container mode. A synthetic probe of inspect in batch.py:24–45 flagged a failed call
+      whose input named the setup path and missed a result containing synthetic setup contents
+      when the path was absent from the input.
+    rationale: >
+      The repair makes a successful private read grounds for discarding a trial, but its
+      only concrete check tests whether a path appears in a call's input. That leaves the
+      harness able to keep a contaminated run or discard an uncontaminated one. Both outcomes
+      can change the reported pass rate.
+    fails: Closure, behavioral grounding, and completeness of the private-input check.
+
+  - id: F5
+    title: The comparison procedure still gives two outcomes for a mixed gate failure
+    severity: major
+    locus: draft-workflow-eval-harness.md:288–292, 374–380, 390–407
+    evidence: >
+      The procedure labels a failed full-text gate a passage fault. The added sentence
+      classifies a mixed gate failure as a lead. One correct trial and two wrong trials
+      satisfy both conditions. rules-comparison-2.md:12–15 confirms that the older fault
+      reading was historical, and the later ten-trial table supplies no gate row.
+    rationale: >
+      The comparison stops under either reading. The procedure still permits the same
+      result to be published as an established fault or carried as a lead.
+    fails: Propagation of the mixed-repeat rule into the gate procedure.
+
+  - id: F6
+    title: The resuming table still labels the six checks as transferred items
+    severity: minor
+    locus: notes-extract.md:28, 54
+    evidence: >
+      score.py:78–80 defines five content checks and a sixth check for avoiding questions
+      already settled. batch-1-scores.txt records all six passing in each of the five repeats.
+      The corrected prose describes the distinction, while the table still labels the
+      denominator as items.
+    rationale: The table preserves the original misstatement without changing the handoff decision.
+    fails: Propagation and completeness of the resuming-result correction.
+
+  - id: F7
+    title: The container account reads as a trial of a running restricted container
+    severity: minor
+    locus: draft-workflow-eval-harness.md:700–703
+    evidence: >
+      rehearsal-podman.log records dry command checks. The first network creation failed.
+      A second check removed the rejected option and reached the bridge attachment, with
+      the sidecar created but never started. build_network_create_argv and egress_scope in
+      egress.py identify the two command sites.
+    rationale: >
+      The record establishes two incompatibilities in the attempted setup. It does not
+      establish that the runner operated with restricted egress. Correcting the description
+      leaves the sandbox choice unchanged.
+    fails: Behavioral grounding of the recorded container rehearsal.
+
+withstood:
+  - >
+    For a listed regression, pinning both results prevents a later release from changing
+    the pair. The rerun still limits confirmation to the checks the listing named.
+  - >
+    The per-case review counts in notes-extract.md match the union of credited findings in
+    batch-1-scores.txt. One #1475 review covered all three entries retained by the partial
+    audit. The Decisions table now assigns the case-source and key policy to the harness ADR.
+  - >
+    The native judge's unsupported usage-share claim is gone. The retained judge choice
+    has a separate basis in _resolve_direct_judge_transport, which requires an API key on
+    the direct route.
+
+verdict: The changes do not all hold at fold scope. Runner independent. No session files loaded.
+```
