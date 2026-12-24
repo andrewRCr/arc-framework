@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Wait for `review-orchestration-right-sizing` to land, then check the spec against its code and amend it (`amend-design`)
+- **Next Action:** Wait for `review-orchestration-right-sizing` to land, then amend the spec to match its code
 
-- **State at Handoff:** `9add5fe5ffc587ed7109694b17a5f19b23f79cb6`
+- **State at Handoff:** `3e85b2ed01df39dee33c91e58574835a0251de44`
 - **Commit at Handoff:** `35d17768d74533e383ace1f0b49f7ec2ad1c8269`
 
 - **PR URL:** [none]
