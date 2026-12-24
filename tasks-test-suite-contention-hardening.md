@@ -431,33 +431,29 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           that breaks a rule.
 
     - `[ ]` **5.1.c Read timeouts without raising**
-        - Build `test-first` (one behavior at a time):
-            - each rule of § 6 "Timeouts"
-            - a helper stop whose record does not identify the limit, as `exec-file-with-time-limit.ts`'s error names
-              only the command, lists the case and run for a session to identify it, with the time-limit error's own
-              message; a suite's or file's stop listed the same way, and a time limit among the record's run errors with
-              its run, archive, source and message
+        - `readStops` (`stops.ts`) reads each Windows and macOS stop by its timer: a helper's or hook's limit is listed,
+          a helper's with the time-limit error's own message; a case stop is flagged as a suspected hang when the case's
+          passes fit the limit its message names, or it has none there, and a cut after a cut names the earlier case; a
+          known-failures-listed stop is never flagged. Every stop and unclassified row, Linux included, holds its case
+          off the come-down list, a hook stop its whole file's. The reader also returns run errors at a time limit
+          (`runErrorLimits`).
 
     - `[ ]` **5.1.R Build A5's arithmetic and reading rules (A5)**
-        - Build `test-first` (one behavior at a time):
-            - § 1.1's nearest-rank percentile of the per-case ratios, each taken before cases group by declaration
-            - each class's value the bottom class's times the class ratio to its power, rounded up to a whole
-              millisecond, and each factor stored rounded up to two decimal places, every effective limit taken from the
-              stored values through the runtime's own function
-            - a limit covering a sample with the margin when it is at least the sample times the margin, equality
-              counting
-            - § 6: a case's stop read against the limit its message names, on its platform
-            - § 6: a failed row explained only by a failed test of its name in the same archive's record with an error
-              of its own, one for each row; any other kept off the come-down list, held in the first derivation and
-              listed for a session
+        - The arithmetic landed with 5.1.a: the nearest-rank percentile over per-case ratios, each class the bottom one
+          times the ratio to its power rounded up, the factor stored rounded up to two decimals, and the margin as a
+          multiplier with equality counting. The reading landed with 5.1.c: a case stop read against its message's
+          limit, and `setApart` explaining a failed row only by a failed test of its own with an error, one per row,
+          every other row unclassified with its reason (`no-test`, `not-failed`, `no-error`, `outnumbered`), which
+          replaces the `unjoined` list.
 
     - `[ ]` **5.1.R2 Raise a declaration too slow for the ceiling to the highest class it allows (A6)**
-        - Build `test-first` (one behavior at a time):
-            - § 1.7: a declaration needing more than the highest class the ceiling allows on every platform takes that
-              class and is listed as too slow, the one write that does not cover its samples
-            - § 8.2: every other write still covers its samples, and no effective limit passes the ceiling
-            - a time limit a too-slow declaration reaches listed for the known-failures list under its too-slow capture,
-              never flagged as a hang
+        - Landed with 5.1.b and 5.1.c: no class above the ceiling is ever chosen, a too-slow declaration takes the
+          highest class the ceiling allows and is listed, and each of its case stops is listed for the known-failures
+          list under its capture, never flagged.
+
+- _Outcome:_ The fit is pure library code under `src/lib/time-limit-derivation/`, `fitFactors` and `fitClasses` feeding
+  `planRaises`, beside `readStops`; it reads no file and writes nothing, so the mapping supplies its declarations and
+  pairs and the table write turns its plan into a reviewed diff.
 
 ### `[ ]` **5.2 Map each row to its declaration — § 8.5**
 
