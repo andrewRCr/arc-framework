@@ -420,11 +420,8 @@ review.
           in lower case. No command calls it before the project inbox view does.
 
     - `[ ]` **4.2.b The project's list of areas**
-        - Add the setting `inbox.areas`: names in brackets, separated by commas, with spaces allowed inside a name. It
-          is empty by default.
-        - Wire it as `inbox.review_after_days` is wired. `review.standard_sources` is written in brackets today, but its
-          values are fixed, so `schema.ts` gains a list of free text.
-        - A write that names an area not on the list lands and warns with the list.
+        - `schema.ts` has a `text-list` policy, and `unlistedAreaWarnings` in `area-warnings.ts` compares names
+          exactly. A project with no list gets no warning, nor does `arc save` give one. The list goes on one line.
 
     - `[ ]` **4.2.c The template for a project inbox entry**
         - The template that `arc route --template` prints has the opening sentence, and the fields its author fills in:
