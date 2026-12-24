@@ -4146,3 +4146,27 @@
 
 - _Captured during:_ a read-through of how edits are saved. Read in the code on 2026-12-23, not reproduced: reproduce
   it before fixing.
+
+### `[ ]` **Say when a hand edit clashes, and keep the messages of a command that throws**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `3a77823f`
+
+- _Kind:_ Improve
+- _Area:_ Storage and sync
+
+- _Observation:_ nothing is printed when a hand edit clashes and a conflict is filed; the file is redrawn with both
+  sides between markers. A command that throws doesn't print the projection messages raised after it started, because
+  Commander skips `postAction` and `endProjection` never runs, so one-off messages are gone.
+
+- _Upgrades:_ one that raises `PROJECTION_INDEX_FORMAT` holds back every hand edit not yet taken in. Nothing is lost
+  and each file is named, but it has shipped three times.
+
+- _Lists:_ one malformed entry blocks every write to its list, routing included. The message names each bad entry, and
+  fixing them in the file works.
+
+- _Approach:_ print one line naming the file and `arc status --conflicts` when a conflict is filed, and flush
+  projection messages on failure too.
+
+- _Captured during:_ a read-through of how edits are saved. Read in the code on 2026-12-23, not reproduced: reproduce
+  it before fixing.
