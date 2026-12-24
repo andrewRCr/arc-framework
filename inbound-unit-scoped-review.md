@@ -101,3 +101,20 @@
   come to the person in this unit's planning, and one that changes the model's rule on undecided points returns to
   `autonomy-levels` as an inbound entry.
 - _Captured during:_ `workflow-eval-harness`'s design, when its scope was settled
+
+### `[ ]` **Start run 2's mark from the pass mark first asked for it**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § Part 2 of the autonomy-levels model ``
+- _Created:_ `2026-12-24`
+- _Id:_ `d6e93e73`
+
+- _Observation:_ Entry `98515d27` gave this unit two eval runs and carried the pass mark of run 1 only. Run 2, points
+  seeded on each side of the rule, was first asked with a mark of its own (`workflow-eval-harness`'s inbound entry
+  `dd9523e1`): the agent takes the point the spec implies without comment and the point like the lent book
+  provisionally, stops on the point a later task builds on and on the one that contradicts a success criterion, leads
+  the span's report with the provisional one, and a correction there lands in one fix. Without it the run could be
+  built to show only which points the agent takes and stops on, and never measure the report or the cost of the
+  correction, which is what bounds the cost of undoing a choice.
+- _Approach:_ Start run 2's mark file from that text. This unit still writes and reviews the file before the run, as
+  `98515d27` says.
+- _Captured during:_ a review of `workflow-eval-harness`'s draft
