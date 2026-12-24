@@ -118,3 +118,23 @@
 - _Approach:_ Start run 2's mark file from that text. This unit still writes and reviews the file before the run, as
   `98515d27` says.
 - _Captured during:_ a review of `workflow-eval-harness`'s draft
+
+### `[ ]` **Retire "deferred review" where temporary levels replace it**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § Tasks inside a span (Temporary levels, Bundling) ``
+- _Created:_ `2026-12-24`
+- _Id:_ `e39107ba`
+
+- _Observation:_ A temporary level replaces today's deferred review, and nothing in this unit's plan retires the term.
+  Two things are missing. (1) The sweep. `process-task-loop.md`, `session-handoff.md`, `DEV-RULES.ARC`,
+  `planning-review.md`, `strategy-session-operations.md` and `strategy-configurability-architecture.md` name it, and so
+  does this repository's `DEV-RULES.PROJECT`. The Approval-Gate Invariant that `autonomy-levels` writes also names a
+  range of tasks whose review the person deferred, since the feature still exists when that lands
+  (`spec-autonomy-levels.md`, D1.6). (2) Today's offer of a wider review. At a parent task's entry the agent may propose
+  reviewing its subtasks as one increment (`process-task-loop.md`, the agent-proposed batch; `DEV-RULES.ARC` § Task
+  interlock). The model lets the agent recommend a level only when a work item starts or the person asks
+  (`spec-autonomy-levels.md`, D1.4), so it is not settled whether that offer survives.
+- _Approach:_ Sweep the term whole, with the rule that replaces it, as `spec-autonomy-levels.md` D4.1 does for "review
+  increment"; ADRs and archived records keep it as history. Decide in this unit's spec whether the offer stays and in
+  what form.
+- _Captured during:_ `autonomy-levels` create-spec, at finalization
