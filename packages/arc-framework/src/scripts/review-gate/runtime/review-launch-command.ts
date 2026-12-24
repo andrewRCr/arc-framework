@@ -2,13 +2,13 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { createReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
-import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import { ReviewOwnerSelectionError, ReviewRemarkingRequiredError } from "../../../lib/store/kinds/review/errors.js";
 import { ReviewLaunchEnvelopeSchema, type CriteriaAmendment, type ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { resolveReviewLaunchInvocation, type ReviewInvocationInput } from "./invocation.js";
 import type { readReviewLaunchSource } from "./review-launch-source.js";
 import { requireRoutedLaunchCaptures } from "./review-launch-captures.js";
 import { observeReviewLaunchTarget, sizeReviewLaunch } from "./review-launch-sizing.js";
-import { bindReviewLaunchCriteria, confirmReviewLaunchMarks, invalidCriteria } from "./review-launch-criteria.js";
+import { bindReviewLaunchCriteria, confirmReviewLaunchMarks, identifyCriteria, invalidCriteria } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
 import { launchPermitsWholeTarget, readReviewLaunchRouting } from "./review-launch-routing.js";
@@ -254,7 +254,8 @@ async function composeSingletonCriteria(source: LaunchSource, plan: LaunchPlan) 
   const readCriteria = marking !== "carried" && !codeOnlyFollowUp && marking !== "accepted-unconfirmed"
     && request.criteriaReaderUnavailable !== true && amendment?.facts.affected.length !== 0;
   return {
-    criteria: acceptedMarks ?? prior?.criteria ?? amendment?.criteria ?? bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
+    criteria: acceptedMarks ?? prior?.criteria ?? amendment?.criteria ?? bindFreshCriteria(source.taskList?.content ?? "", request,
+      admission !== undefined),
     ...(marking === undefined ? {} : { criteriaMarking: marking }),
     ...(readCriteria ? {
       criteriaRead: { baseTipSha: plan.baseTipSha, diffBaseSha: target.diffBaseSha, ...fixRead },
@@ -262,6 +263,12 @@ async function composeSingletonCriteria(source: LaunchSource, plan: LaunchPlan) 
     ...(criteriaFixWitness === undefined ? {} : { criteriaFixWitness }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),
   };
+}
+
+// a code follow-up sent with no marks expects its owing launch's to carry; where none stand, it names the re-marking
+function bindFreshCriteria(content: string, request: ReviewLaunchRequest, admitted: boolean): ReviewLaunchCriterion[] {
+  if (admitted && request.marks.length === 0 && identifyCriteria(content).length > 0) throw new ReviewRemarkingRequiredError();
+  return bindReviewLaunchCriteria(content, request.marks);
 }
 
 function acceptedCriteriaSkip(skips: ReviewLaunchReadSkip[], accepted: boolean): ReviewLaunchReadSkip[] {

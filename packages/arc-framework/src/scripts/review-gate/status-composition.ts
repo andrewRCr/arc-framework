@@ -923,7 +923,7 @@ export function createReviewStatusPort(
           routedObligation,
           ...level.member(),
           ...base,
-          ...(subject.status === "resolved" ? { workUnitId: subject.workUnitId } : {}),
+          ...observedWorkUnit(subject),
         };
       } catch (error) {
         rethrowNativeRefusal(error);
@@ -936,6 +936,13 @@ export function createReviewStatusPort(
 export { selectDeliveryReviewStatusTarget } from "./status-delivery-target.js";
 
 /** A work-unit cursor was used where no delivery status action exists. */
+/** the design unit a resolved subject names, and whether the target is that unit's own branch */
+function observedWorkUnit(subject: Awaited<ReturnType<typeof resolveReviewSubject>>):
+Pick<ReviewStatusObservation, "workUnitId" | "singletonWorkUnitId"> {
+  if (subject.status !== "resolved") return {};
+  return { workUnitId: subject.workUnitId, ...(subject.member === null ? { singletonWorkUnitId: subject.workUnitId } : {}) };
+}
+
 export class ReviewStatusWrongRouteError extends Error {
   constructor(workUnitId: string) {
     super(`Design unit '${workUnitId}' has no delivery status action. Use --target for singleton review.`);

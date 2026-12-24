@@ -60,7 +60,8 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
     kind: "criteria-read-unfinished",
     launchId: launch.id,
     headSha: launch.binding.singleton.headSha,
-    remedy: "Record the approved criteria pass for this launch, or rerun the criteria read and record its result.",
+    remedy: "Run the criteria read this launch admitted if it has not run, then return its result before publication "
+      + "or record it after.",
   }));
 }
 
@@ -136,7 +137,8 @@ function criteriaFixRemedies(look: { launchId: string; headSha: string; pass: nu
     ...(unperformed.length === 0 ? [] : [{ ...look, findingIds: unperformed, kind: "criteria-fix-unperformed" as const,
       remedy: "Perform the approved criteria fixes, then launch at the fixed head with their criteria pass and fix IDs." }]),
     ...(unread.length === 0 ? [] : [{ ...look, findingIds: unread, kind: "criteria-fix-read-owed" as const,
-      remedy: "Launch a bounded criteria read naming the approved criteria pass, then record its result." }]),
+      remedy: "Launch a bounded criteria read naming the approved criteria pass, then return its result before publication or "
+        + "record it after." }]),
   ];
 }
 

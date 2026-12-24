@@ -9,12 +9,10 @@
  *
  * @module
  */
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect } from "vitest";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
-import { runArcNoTty, runArcWithStdin } from "../e2e/helpers.js";
+import { runArcAnchored, runArcNoTty, runArcWithStdin } from "../e2e/helpers.js";
 import { readResult } from "./review-closure-e2e.js";
 import { continuationWalk, verbOf, type Continuation } from "./review-continuation-walk.js";
 import { launchSizing, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
@@ -26,7 +24,7 @@ export type Printed = Record<string, unknown> & { state?: string; status?: strin
   continuation?: Continuation & { kind?: string; remedy?: Continuation }; remedy?: Continuation; retry?: Continuation };
 
 /** what the Owner decides at an ask */
-export type LandingAskKind = "publication" | "merge" | "disposition" | "separation" | "accepted-stop";
+export type LandingAskKind = "publication" | "merge" | "disposition" | "separation" | "accepted-stop" | "ceiling";
 /** one Owner ask, with the head it was answered at where the result names one */
 export interface LandingAsk { kind: LandingAskKind; headSha?: string }
 /** a release the session makes, and whether its interlock stops it for the Owner */
@@ -37,7 +35,9 @@ export interface LandingStep { how: "printed" | "entry" | "release"; command: st
 export interface LandingInterlocks { commit: string; push: string }
 
 /** the next action of a result that asks the Owner, where its continuation is not typed as a pause */
-const LANDING_ASKS: Readonly<Record<string, LandingAskKind>> = { publish: "publication", "request-approval": "merge" };
+const LANDING_ASKS: Readonly<Record<string, LandingAskKind>> = {
+  publish: "publication", "request-approval": "merge", "obtain-ceiling-override": "ceiling",
+};
 /** the next action of each result whose continuation waits on the Owner's decision */
 const PAUSES: Readonly<Record<string, LandingAskKind>> = {
   "obtain-approval": "disposition", "accept-or-rerun": "separation", "obtain-owner-acceptance": "accepted-stop",
@@ -71,16 +71,18 @@ function headOf(result: Printed): string | undefined {
 /**
  * a driver over one checkout.
  *
- * @param input - The checkout, the environment its CLI runs in, the pull request's title and body files, and the
- *   project's release interlocks, `manual` for both unless the case sets them.
+ * @param input - The checkout, the environment its CLI runs in, the pull request's title and body files, the
+ *   project's release interlocks, `manual` for both unless the case sets them, and whether a command without input
+ *   runs beneath an interactive shell's anchor, as an Errand's lifecycle commands read their session from.
  * @returns The steps, the ledger, and the clean evaluator protocol a landing's reads take.
  */
 export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; files: { title: string; body: string };
-  git(args: string[]): Promise<string>; interlocks?: LandingInterlocks; timeout?: number }) {
+  git(args: string[]): Promise<string>; interlocks?: LandingInterlocks; timeout?: number; anchored?: boolean }) {
   const interlocks = input.interlocks ?? { commit: "manual", push: "manual" };
   const options = { env: input.env, ...(input.timeout === undefined ? {} : { timeout: input.timeout }) };
+  const plain = input.anchored === true ? runArcAnchored : runArcNoTty;
   const cli = (args: string[], stdin?: unknown): Promise<Result> => stdin === undefined
-    ? runArcNoTty(args, input.cwd, options) : runArcWithStdin(args, input.cwd, JSON.stringify(stdin), options);
+    ? plain(args, input.cwd, options) : runArcWithStdin(args, input.cwd, JSON.stringify(stdin), options);
   const walk = continuationWalk({ cli, git: input.git, files: input.files });
   const steps: LandingStep[] = [];
   const asks: LandingAsk[] = [];
@@ -133,6 +135,12 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
       return input.git(["rev-parse", "HEAD"]);
     },
 
+    /** push a branch no result names the push for, a release under the push interlock */
+    async push(branch: string): Promise<void> {
+      await input.git(["push", "origin", `HEAD:${branch}`]);
+      release("push", `git push origin HEAD:${branch}`);
+    },
+
     /** size the change at the head and compose the launch the author's criteria walk marks */
     async launch(marks: readonly object[], extra: Record<string, unknown> = {}) {
       const head = await input.git(["rev-parse", "HEAD"]);
@@ -175,11 +183,8 @@ export function cleanResult(prepared: LocalPreparePayload, runId: string) {
     evaluatorIdentity: prepared.request.evaluatorIdentity };
 }
 
-/** write a clean criteria read's result for its launch, as the criteria evaluator returns it */
-export async function cleanCriteriaResult(directory: string, launchId: string): Promise<string> {
+/** a clean criteria read's result, as the criteria evaluator returns it, by the members a continuation asks for */
+export function cleanCriteriaValues(): Record<string, unknown> {
   const { rubric, pass, stopReason } = adversarialPassFixture("criteria");
-  const file = join(directory, `criteria-${launchId}.json`);
-  await writeFile(file, JSON.stringify({ schemaVersion: 1, launchId, rubric, pass, stopReason,
-    report: "Every criterion is met at the launched head." }));
-  return file;
+  return { rubric, pass, stopReason, report: "Every criterion is met at the launched head." };
 }

@@ -35,6 +35,7 @@ import type { DeliveryTerminalCoordinateAdvanceProof } from
 import { ChangeRequestTargetRefSchema } from "./change-request.js";
 import {
   SpineRemedySchema,
+  checkpointResumeArgv,
   spineRemedy,
   type SpineRemedy,
 } from "../integration/spine-refusal.js";
@@ -1053,6 +1054,8 @@ const ReviewStatusSettledSchema = z.strictObject({
   ...ReviewStatusBaseShape,
   state: z.literal("settled"),
   nextAction: z.literal("continue-reconcile"),
+  /** the checkpoint a design unit outside a delivery plan lands through next */
+  continuation: SpineRemedySchema.optional(),
 });
 const ReviewStatusLocalCurrentSchema = z.strictObject({
   ...ReviewStatusBaseShape,
@@ -1350,6 +1353,8 @@ export interface ReviewStatusObservation {
   currentBaseOid: string | null;
   baseContained: boolean;
   workUnitId?: string;
+  /** the design unit whose own branch the target is, where no delivery plan holds it */
+  singletonWorkUnitId?: string;
   baseMovement?: BaseMovementObservation | null;
   baseMovementDetail?: string;
 }
@@ -1774,7 +1779,15 @@ function composeObservedReviewStatus(request: z.output<typeof ReviewStatusTarget
       remedy: reviewStatusRetryRemedy(request.target),
     };
   }
-  return { ...base, state: "settled", nextAction: "continue-reconcile" };
+  return { ...base, state: "settled", nextAction: "continue-reconcile",
+    ...settledContinuation(observation.singletonWorkUnitId, conjunction !== undefined) };
+}
+
+/** the checkpoint a settled design unit lands through next; a delivery member's reconcile names its own */
+function settledContinuation(workUnitId: string | undefined, delivery: boolean): { continuation?: SpineRemedy } {
+  if (delivery || workUnitId === undefined) return {};
+  return { continuation: spineRemedy("Review is settled at this head.", "Check the head for its merge",
+    checkpointResumeArgv(SlugSchema.parse(workUnitId))) };
 }
 
 function reviewStatusRetryRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>): SpineRemedy {

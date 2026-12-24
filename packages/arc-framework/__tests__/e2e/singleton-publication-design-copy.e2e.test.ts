@@ -109,7 +109,15 @@ async function singleton(tracking: "absent" | "none" | "specs", layered = false)
     ready: async () => expect(readResult(await cli(["review", "pre-publication", slug, "--self-review", "settled",
       "--change-set", changeSet, "--lanes", lanes, "--json"]), 0)).toMatchObject({ locus: "publication-ready" }),
     refresh: async () => readResult(await cli(["review", "pre-publication", slug, "--json"]), 0),
-    publish: async (code = 0) => readResult(await cli(["publish", slug, "--action", "open the PR", "--json"]), code),
+    publish: async (code = 0) => {
+      const result = readResult(await cli(["publish", slug, "--action", "open the PR", "--json"]), code);
+      if (result.status !== "commit-required") return result;
+      // under the default manual commit interlock the session commits the copy as printed, then runs publication again
+      const { continuation, retry } = result as { continuation: { argv: string[] }; retry: { argv: string[] } };
+      expect(retry.argv).toEqual(["arc", "publish", slug, "--action", "open the PR"]);
+      await runGit(...continuation.argv.slice(1));
+      return readResult(await cli([...retry.argv.slice(1), "--json"]), code);
+    },
     checkpoint: async () => readResult(await cli(["integrate", "checkpoint", slug, "--json"]), 0),
     merge: async (handle: string) => readResult(await cli(["integrate", "merge", slug, "--checkpoint", handle, "--json"]), 0),
     open: async () => { await runGit("push", "-u", "origin", branch); await host.open(); },

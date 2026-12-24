@@ -7,7 +7,8 @@ import type { SingletonPublicationBoundary } from "../../../lib/store/kinds/revi
 import { writeDesignCopy } from "../../../lib/work-unit/design-export.js";
 import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
 import { createSingletonStandardReviewReservation } from "../policy/integration-boundary-locus.js";
-import { spineRemedy } from "../../integration/spine-refusal.js";
+import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
+import { resolveCommitInterlock } from "../../../lib/config/resolved-settings.js";
 import type { PublishResult } from "../../../lib/work-unit/verbs/publish.js";
 import { readBoundLaunchDesign } from "./review-launch-design.js";
 import type { SingletonLaunch } from "./review-launch-amendment.js";
@@ -17,6 +18,8 @@ import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/a
 type Checkout = { cwd: string; exec: GitExec };
 type ReadyBoundary = Extract<SingletonPublicationBoundary, { locus: "publication-ready" }>;
 type SettledBoundary = Exclude<SingletonPublicationBoundary, { locus: "review-pending" }>;
+/** the checkout publication runs in, with the options its re-run after a commit stop carries again */
+type CopyCheckout = Checkout & { workUnit: string; rerun?: readonly string[] };
 
 /** the one copy publication commits: its path and the exact text the design gives it */
 export interface PublicationCopy { path: string; content: string }
@@ -73,8 +76,27 @@ export async function readPublicationHead(checkout: Checkout, reviewedHead: stri
   return copy !== null && await addsOnlyCopy(checkout, reviewedHead, head, copy) ? head : null;
 }
 
-/** commit the copy on the reviewed head, refusing staged changes beyond it; the caller checks the head it made */
-export async function commitPublicationCopy(checkout: Checkout & { workUnit: string }, copy: PublicationCopy): Promise<void> {
+/** the stop a manual commit interlock gives publication: the copy written and staged, and its exact commit left to the session */
+export interface PublicationCopyCommitStop { status: "commit-required"; reason: string; continuation: SpineRemedy; retry: SpineRemedy }
+
+/** the caller's own publication options, which its re-run after the copy's commit carries again */
+export function publishRerun(options: { action?: string; allowAdvisories?: boolean }): string[] {
+  return [...options.action === undefined ? [] : ["--action", options.action], ...options.allowAdvisories === true
+    ? ["--allow-advisories"] : []];
+}
+
+/** print the copy's commit stop: its JSON, or the commit's text and then the re-run's */
+export function writeCopyCommitStop(stop: PublicationCopyCommitStop, json: boolean): void {
+  process.stdout.write(json ? `${JSON.stringify(stop)}\n` : `${stop.continuation.text}\n${stop.retry.text}\n`);
+}
+
+function copyCommitArgs(workUnit: string, path: string): string[] {
+  return ["commit", "-m", `docs(${workUnit}): add the design copy for review`, "-m", `Context: meta-${workUnit}.md (prepublication)`,
+    "--", path];
+}
+
+/** stage the copy on the reviewed head, refusing staged changes beyond it; whether its commit is still owed */
+async function stagePublicationCopy(checkout: Checkout & { workUnit: string }, copy: PublicationCopy): Promise<boolean> {
   const { cwd, exec } = checkout;
   const staged = (await exec("git", ["diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD"], { cwd })).stdout
     .split("\0").filter(path => path !== "" && path !== copy.path);
@@ -85,9 +107,26 @@ export async function commitPublicationCopy(checkout: Checkout & { workUnit: str
   }
   await writeDesignCopy({ cwd, exec, stageMatching: true }, copy.path, copy.content);
   // a reviewed head that already holds this exact copy publishes as it is
-  if ((await exec("git", ["diff", "--cached", "--name-only", "HEAD", "--", copy.path], { cwd })).stdout.trim() === "") return;
-  await exec("git", ["commit", "--quiet", "-m", `docs(${checkout.workUnit}): add the design copy for review`,
-    "-m", `Context: meta-${checkout.workUnit}.md (prepublication)`, "--", copy.path], { cwd });
+  return (await exec("git", ["diff", "--cached", "--name-only", "HEAD", "--", copy.path], { cwd })).stdout.trim() !== "";
+}
+
+/**
+ * commit the staged copy on the reviewed head, or under a manual commit interlock name that commit as the session's stop,
+ * with publication's re-run, which finds the copy's commit at the head; the caller checks the head either makes
+ */
+async function commitPublicationCopy(checkout: CopyCheckout, copy: PublicationCopy): Promise<PublicationCopyCommitStop | null> {
+  const { cwd, exec, workUnit, rerun = [] } = checkout;
+  if (!await stagePublicationCopy(checkout, copy)) return null;
+  const args = copyCommitArgs(workUnit, copy.path);
+  if ((await resolveCommitInterlock({ cwd, exec })).value !== "manual") {
+    await exec("git", args, { cwd });
+    return null;
+  }
+  const reason = `Publication staged the design copy ${copy.path} on the reviewed head; its commit is the session's own.`;
+  return { status: "commit-required", reason,
+    continuation: spineRemedy(reason, "Commit the design copy alone under the commit interlock", ["git", ...args]),
+    retry: spineRemedy("After the commit, publication finds the design copy's commit on the reviewed head and publishes it.",
+      "Run publication again", ["arc", "publish", workUnit, ...rerun]) };
 }
 
 /** the ready boundary at the head publication pushes, any reserved hosted review pinned to that head */
@@ -107,13 +146,17 @@ export function publicationHeadMoved(workUnit: string): Extract<PublishResult, {
     ["arc", "review", "pre-publication", workUnit]) };
 }
 
-/** under the admission lock, commit the copy where one is owed, then publish the boundary at the head that results */
-export async function publishWithDesignCopy(checkout: Checkout & { workUnit: string }, boundary: SettledBoundary,
+/**
+ * under the admission lock, commit the copy where one is owed, then publish the boundary at the head that results; a manual
+ * commit interlock stops at that commit instead
+ */
+export async function publishWithDesignCopy(checkout: CopyCheckout, boundary: SettledBoundary,
   copy: PublicationCopy | null, publish: (published: SettledBoundary, reviewedHead?: string) =>
-    Promise<PublishResult<SingletonPublicationBoundary>>): Promise<PublishResult<SingletonPublicationBoundary>> {
+    Promise<PublishResult<SingletonPublicationBoundary>>): Promise<PublishResult<SingletonPublicationBoundary> | PublicationCopyCommitStop> {
   if (copy === null || boundary.locus !== "publication-ready") return publish(boundary);
   try {
-    if (await readHead(checkout) === boundary.headSha) await commitPublicationCopy(checkout, copy);
+    const stop = await readHead(checkout) === boundary.headSha ? await commitPublicationCopy(checkout, copy) : null;
+    if (stop !== null) return stop;
   } catch (error) {
     if (!(error instanceof PublicationCopyRefusal)) throw error;
     return { status: "rejected", reason: error.condition,

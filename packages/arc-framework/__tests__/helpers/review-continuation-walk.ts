@@ -54,7 +54,7 @@ const VERBS = [
   "review hosted await", "review hosted settle", "review change-request open", "review change-request resolve",
   "review checks await", "review changeset resolve", "review pre-publication", "review resolve", "review respond",
   "review reduce", "review status", "review stop", "review launch", "integrate checkpoint", "integrate merge", "errand merge",
-  "base merge", "check new-head", "handoff write", "publish", "status",
+  "base merge", "check new-head", "handoff write", "publish", "status", "errand open", "errand close", "review adversarial record",
 ].map(verb => verb.split(" "));
 
 /** the verb a command's arguments begin with */
@@ -139,7 +139,9 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
     },
     /** run a named continuation, adding the values it asks the caller to supply; a null exit accepts any status */
     async follow(continuation: Continuation, values: Record<string, unknown> = {}, exit: number | null = 0): Promise<Printed | undefined> {
-      owed.delete(continuation);
+      // two results that name the same command line and input name one step, so running it follows both
+      const command = JSON.stringify([continuation.argv, continuation.stdin ?? null]);
+      for (const other of owed.keys()) if (JSON.stringify([other.argv, other.stdin ?? null]) === command) owed.delete(other);
       for (const operand of continuation.argv) {
         if (operand !== "<title-file>" && operand !== "<body-file>") expect(operand, continuation.argv.join(" ")).not.toMatch(/<[^>]*>/u);
       }

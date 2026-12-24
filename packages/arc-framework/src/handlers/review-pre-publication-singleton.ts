@@ -20,7 +20,9 @@ import { SingletonPublicationBoundarySchema, type SingletonPublicationBoundary }
 import { readNamedVerificationTask, projectVerificationTask } from "../lib/work-unit/verification-task.js";
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
 import { readLandingReads } from "../scripts/review-gate/runtime/landing-reads.js";
-import { admitReturnedCriteria, publicationCriteriaAct, withoutReturnedRead } from "./review-pre-publication-criteria.js";
+import { admitReturnedCriteria, criteriaFixReadRemedy, criteriaReturnRemedy, publicationCriteriaAct, withoutReturnedRead }
+  from "./review-pre-publication-criteria.js";
+import { criteriaRecordRemedy } from "../scripts/review-gate/core/criteria-record-remedy.js";
 import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { selectWorkBranchLink, workBranchName } from "../lib/store/lifecycle-branch.js";
 import type { ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
@@ -36,6 +38,7 @@ import { prePublicationPendingReviewRefusal, prePublicationRoutingMismatchRemedy
 import { PendingLaneReviewError, refusePendingLaneReview } from "../scripts/review-gate/policy/pre-publication-lane-preparation.js";
 import { ReviewProducerPolicyMismatchError } from "../scripts/review-gate/policy/review-policy-evidence.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
+import type { ReviewContinuation } from "../scripts/review-gate/core/review-continuation.js";
 import { encodePrePublicationReplay } from "../scripts/review-gate/policy/pre-publication-replay.js";
 
 type SingletonPrePublicationInput = ReviewInvocationInput & ReviewInvocationContext & {
@@ -48,12 +51,31 @@ type SingletonPrePublicationInput = ReviewInvocationInput & ReviewInvocationCont
     closure?: ReviewClosure): Promise<ReviewResolveEnvelope>;
 };
 
-function refusal(workUnit: string, message: string, closure?: ReviewClosure) {
+type CriteriaBlocker = { launchId: string; remedy: string };
+
+/** a refusal; an unfinished criteria read names how its result reaches the landing, given the call's own remedy for it */
+function refusal(workUnit: string, message: string, closure?: ReviewClosure,
+  criteria?: (blocker: CriteriaBlocker) => ReviewContinuation) {
   const blocker = closure?.blockers[0];
   return { status: "refused" as const, envelope: { schemaVersion: 1, mode: "review-pre-publication", diagnostics: [],
     error: { code: blocker === undefined ? "invalid-input" : "review-closure-open", message },
-    remedy: spineRemedy(message, blocker?.remedy ?? "Supply current review facts and retry pre-publication",
-      ["arc", "review", "pre-publication", workUnit]), closure } };
+    remedy: blocker?.kind === "criteria-read-unfinished" && criteria !== undefined ? criteria(blocker)
+      : blocker?.kind === "criteria-fix-read-owed" ? criteriaFixReadRemedy(blocker)
+        : spineRemedy(message, blocker?.remedy ?? "Supply current review facts and retry pre-publication",
+          ["arc", "review", "pre-publication", workUnit]), closure } };
+}
+
+/**
+ * an unfinished criteria read's remedy: its result returned to this call again, its judgments carried as a replay
+ * token, until publication is claimed, and recorded after that
+ */
+function criteriaRemedy(input: Pick<SingletonPrePublicationInput, "judgment" | "owner">, saved: SingletonPublicationBoundary | null) {
+  return (blocker: CriteriaBlocker): ReviewContinuation => {
+    const { judgment, owner } = input;
+    if (saved?.locus === "publication-claimed") return criteriaRecordRemedy(owner.name, blocker);
+    return criteriaReturnRemedy(judgment.selfReview === undefined && judgment.changeSet === undefined && judgment.lanes === undefined
+      ? ["arc", "review", "pre-publication", owner.name] : resumeCommand(owner.name, judgment, false).split(" "), blocker);
+  };
 }
 
 /** run the singleton pre-publication procedure and persist its exact continuation */
@@ -75,13 +97,15 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
   if (returned.status === "refused") return returned;
   const { closure } = returned;
   const blocker = closure.blockers[0];
-  if (blocker !== undefined && carriesReadiness) return refusal(workUnit, blocker.remedy, closure);
+  const criteria = criteriaRemedy(input, saved);
+  if (blocker !== undefined && carriesReadiness) return refusal(workUnit, blocker.remedy, closure, criteria);
   if (carriesReadiness) return replaySingletonPrePublication(input, observation, saved, progress.digest, closure);
-  if (blocksSingletonPolicy(blocker, closure)) return refusal(workUnit, blocker.remedy, closure);
+  if (blocksSingletonPolicy(blocker, closure)) return refusal(workUnit, blocker.remedy, closure, criteria);
   const resolution = await composeSingletonReview(input, { headSha, published, closure, dependencies,
     reuseAuthorCheck: saved?.headSha === headSha && saved.locus !== "review-pending" });
   if (resolution.status === "refused") return resolution;
-  const result = await finishSingletonPrePublication(input, observation, { resolution, closure, saved, readiness: progress.digest, closureInput });
+  const result = await finishSingletonPrePublication(input, observation, { resolution, closure, saved, readiness: progress.digest, closureInput,
+    returnedFixesOf: returned.fixesOf });
   const { diagnostics } = resolution;
   return diagnostics.length === 0 ? result : { ...result, envelope: { ...result.envelope, diagnostics } };
 }
@@ -105,7 +129,7 @@ async function replaySingletonPrePublication(input: SingletonPrePublicationInput
 async function finishSingletonPrePublication(input: SingletonPrePublicationInput, observation: SingletonPrePublicationObservation,
   result: { resolution: Extract<Awaited<ReturnType<typeof composeSingletonReview>>, { status: "composed" }>;
     closure: ReviewClosure; saved: SingletonPublicationBoundary | null; readiness: `sha256:${string}`;
-    closureInput: Parameters<typeof readSingletonLandingClosure>[0] }) {
+    closureInput: Parameters<typeof readSingletonLandingClosure>[0]; returnedFixesOf?: number }) {
   const { ownerUid, judgment, owner } = input;
   const { branch, headSha, published, snapshot, lock, readReadiness } = observation;
   const { resolution, closure, saved, readiness, closureInput } = result;
@@ -113,11 +137,12 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   const blocker = closure.blockers[0];
   const { policy, selfReviewPending, reservation } = resolution;
   if (blocker !== undefined && policy?.state !== "ready" && policy?.state !== "approval-required" && policy?.state !== "blocked") {
-    return refusal(workUnit, blocker.remedy, closure);
+    return refusal(workUnit, blocker.remedy, closure, criteriaRemedy(input, saved));
   }
   const pending = selfReviewPending || blocker !== undefined || !resolution.ready;
   const projectedClosure = closure.comparison?.kind === "none" && policy?.state === "ready" && policy.nextAction === "local-prepare"
-    ? withoutReturnedRead(await readSingletonLandingClosure({ ...closureInput, expectsCodeRead: true }), input.returnedCriteria) : closure;
+    ? withoutReturnedRead(await readSingletonLandingClosure({ ...closureInput, expectsCodeRead: true }), input.returnedCriteria,
+      result.returnedFixesOf) : closure;
   const boundary = projectSingletonBoundary({ workUnit, ownerUid, headSha, branch, pending, published, selfReviewPending,
     judgment, readiness, reservation });
   if (pending && saved !== null && saved.locus !== "review-pending") {
@@ -249,6 +274,14 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   return { status: "resolved" as const, policy, selfReviewPending, standardReview, diagnostics };
 }
 
+/** the re-entry that replays a call's self-review, change-set and lane judgments */
+function resumeCommand(workUnit: string, judgment: ReviewPrePublicationJudgment, selfReviewPending: boolean): string {
+  const token = encodePrePublicationReplay({ ...(selfReviewPending || judgment.selfReview === "settled" ? { selfReview: "settled" } : {}),
+    ...(judgment.changeSet === undefined ? {} : { changeSet: judgment.changeSet }),
+    ...(judgment.lanes === undefined ? {} : { lanes: judgment.lanes }) }, 2);
+  return `arc review pre-publication ${workUnit} --resume ${token}`;
+}
+
 function projectSingletonBoundary(input: {
   workUnit: string; ownerUid: string; headSha: string; branch: string; pending: boolean; published: boolean;
   selfReviewPending: boolean; judgment: ReviewPrePublicationJudgment; readiness: `sha256:${string}`;
@@ -257,11 +290,8 @@ function projectSingletonBoundary(input: {
   const { workUnit, ownerUid, headSha, readiness, pending, published, selfReviewPending, judgment } = input;
   const common = { schemaVersion: 3, mode: "integration-boundary", workUnit, ownerUid, headSha: GitObjectIdSchema.parse(headSha) };
   if (pending) {
-    const token = encodePrePublicationReplay({ ...(selfReviewPending || judgment.selfReview === "settled" ? { selfReview: "settled" } : {}),
-      ...(judgment.changeSet === undefined ? {} : { changeSet: judgment.changeSet }),
-      ...(judgment.lanes === undefined ? {} : { lanes: judgment.lanes }) }, 2);
     return SingletonPublicationBoundarySchema.parse({ ...common, locus: "review-pending", readinessBinding: null,
-      reservation: null, nextAction: { kind: "continue-review", command: `arc review pre-publication ${workUnit} --resume ${token}`,
+      reservation: null, nextAction: { kind: "continue-review", command: resumeCommand(workUnit, judgment, selfReviewPending),
         interactionText: selfReviewPending ? "Run the author self-review, then re-enter." : "Complete the review, then re-enter." } });
   }
   const nextAction = published

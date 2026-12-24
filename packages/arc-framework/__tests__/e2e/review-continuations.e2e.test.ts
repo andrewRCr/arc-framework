@@ -323,11 +323,15 @@ it("reaches a singleton's merge by running each continuation its review and land
   const opened = await openThrough(f, published);
   const reused = await f.walk.follow(requireContinuation(claimed));
   expect(reused, JSON.stringify(reused)).toMatchObject({ state: "open", effect: "reused", candidate: { number: pullRequest } });
+  const statuses = [];
   for (const request of [opened, reused]) {
-    expect(await f.walk.follow(requireContinuation(request))).toMatchObject({ target: { headSha: f.head } });
+    const status = await f.walk.follow(requireContinuation(request));
+    expect(status, JSON.stringify(status)).toMatchObject({ target: { headSha: f.head }, state: "settled" });
+    statuses.push(status ?? {});
   }
 
-  const checkpoint = await f.walk.enter(["integrate", "checkpoint", f.slug]);
+  // the settled review names the checkpoint, the same command from each status read
+  const checkpoint = await f.walk.follow(requireContinuation(statuses[0] ?? {})) ?? {};
   expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ state: "ready", nextAction: "request-approval" });
   const approval = await f.walk.reread(["integrate", "checkpoint", f.slug], undefined, checkpoint);
   expect(approval.some(line => line.startsWith("Reference checkpoint-v1:")), approval.join("\n")).toBe(true);

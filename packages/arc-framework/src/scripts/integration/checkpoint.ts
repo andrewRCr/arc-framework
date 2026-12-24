@@ -74,6 +74,8 @@ import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-fr
 import type { BaseMergePort } from "../base/merge.js";
 import { CheckpointReviewFactsSchema } from "./checkpoint-review-facts.js";
 import { owedHostedReadRemedy } from "./checkpoint-hosted-remedy.js";
+import { criteriaRecordRemedy } from "../review-gate/core/criteria-record-remedy.js";
+import { ReviewContinuationSchema } from "../review-gate/core/review-continuation.js";
 import { HostReviewStatusSchema } from "../review-gate/host-review.js";
 import { HostRunTreeSchema } from "./checkpoint-host-runs.js";
 import type { LandingFix } from "../review-gate/readiness-artifact-facts.js";
@@ -565,6 +567,8 @@ const IntegrationCheckpointBlockedResultSchema = z.discriminatedUnion("reason", 
   z.strictObject({
     ...CheckpointBlockedBaseShape,
     reason: z.literal("review-closure-open"),
+    // a criteria read unfinished after publication names its record, whose members the caller supplies
+    remedy: ReviewContinuationSchema,
     payload: z.strictObject({ closure: ReviewClosureSchema }),
   }),
   z.strictObject({
@@ -1668,8 +1672,9 @@ async function checkpointSingleton(input: ObservedCheckpoint & {
     const blocker = closure?.blockers[0];
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,
-      remedy: owedHostedReadRemedy(closure, observation.admission, head)
-        ?? spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit)), payload: { closure } });
+      remedy: owedHostedReadRemedy(closure, observation.admission, head) ?? (blocker.kind === "criteria-read-unfinished"
+        ? criteriaRecordRemedy(base.workUnit, blocker)
+        : spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit))), payload: { closure } });
     if (boundary === null) return singletonCheckpointPublicationRequired(base, coordinates);
     const { hostedRemedy, ...ready } = await boundary.composeReady(lifecycle, drift.baseOid);
     const composition = CheckpointReadyCompositionSchema.parse(ready);

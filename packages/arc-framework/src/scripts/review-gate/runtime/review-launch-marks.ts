@@ -14,7 +14,7 @@ import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
 import type { ReviewInvocationInput } from "./invocation.js";
-import type { SingletonLaunch } from "./review-launch-amendment.js";
+import { criteriaStandSince, type SingletonLaunch } from "./review-launch-amendment.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 
 type SingletonBasis = Extract<ReviewLaunchBasis, { kind: "singleton" }>;
@@ -28,13 +28,15 @@ function witnessedMarks(launch: SingletonLaunch): boolean {
   return !pendingMarks(launch) && launch.criteriaMarking !== "accepted-unconfirmed";
 }
 
+/** the launches whose marks still stand: each criterion it marked unchanged in the artifacts as they are now */
 async function markLaunches(store: Store, basis: SingletonBasis, repositoryId: string): Promise<StoredReviewFact<SingletonLaunch>[]> {
-  const launches = await listLiveReviewLaunches(store, basis.owner);
-  return launches.flatMap(record => {
+  const launches = (await listLiveReviewLaunches(store, basis.owner)).flatMap(record => {
     const { value } = record;
-    return value.repositoryId === repositoryId && "criteria" in value && value.criteria.length > 0
-      && isDeepStrictEqual(value.artifacts, basis.artifacts) ? [{ ...record, value }] : [];
+    return value.repositoryId === repositoryId && "criteria" in value && value.criteria.length > 0 ? [{ ...record, value }] : [];
   });
+  const stands = criteriaStandSince(store, basis.owner, basis.artifacts);
+  const standing = await Promise.all(launches.map(record => stands(record.value)));
+  return launches.filter((_, index) => standing[index]);
 }
 
 /** find the latest marks bound to these artifact versions */

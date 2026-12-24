@@ -10,6 +10,7 @@ import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../
 import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
 import { ReviewLaunchBasisSchema, ReviewLaunchSizingBindingSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
+import { ReviewContinuationSchema } from "./review-continuation.js";
 import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
   reviewCommandEnvelopeVariant as envelopeVariant, type ReviewCommandMode } from "./review-command-envelope-base.js";
@@ -755,6 +756,8 @@ export const ReviewCommandErrorEnvelopeSchema = z.union([
   ...ReviewCommandModeSchema.options
     .filter((mode) => mode !== "review-pre-publication")
     .flatMap((mode) => (["invalid-input", "corrupt-state"] as const).map((code) => remedialErrorVariant(mode, code))),
+  // a hosted request whose launch needs its criteria marked again names the sizing and marks it adds
+  errorVariant("review-hosted-request", "invalid-input").extend({ remedy: ReviewContinuationSchema }),
 ]);
 
 function errorVariant<Mode extends ReviewCommandMode, Code extends ReviewPrePublicationRefusalCode>(

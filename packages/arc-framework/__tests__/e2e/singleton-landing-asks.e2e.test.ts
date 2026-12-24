@@ -188,9 +188,15 @@ it("writes a clean criteria read returned after publication when it returns, and
   const unfinished = readResult(await readiness(f), 1);
   expect(unfinished, JSON.stringify(unfinished)).toMatchObject({ error: { code: "review-closure-open" },
     closure: { blockers: expect.arrayContaining([expect.objectContaining({ kind: "criteria-read-unfinished", launchId: boundedLaunch })]) },
-    remedy: { argv: ["arc", "review", "pre-publication", slug] } });
-  const recordBounded = () => f.review(["adversarial", "record"], { ...cleanCriteria, ...approval, workUnit: slug,
-    launchId: boundedLaunch, report: "The empty case now meets the criterion." });
+    remedy: { argv: ["arc", "review", "adversarial", "record", "-"],
+      stdin: { schemaVersion: 1, workUnit: slug, activity: "criteria", launchId: boundedLaunch } } });
+  // the remedy names the record, and the caller adds the read's result and the Owner's approval of its look
+  const { remedy } = unfinished as { remedy: { stdin: object; supply: { path: string[] }[] } };
+  expect(remedy.supply.map(entry => entry.path.join("."))).toEqual(["rubric", "pass", "stopReason", "dispositions", "report",
+    "approvedBy", "approvedAt"]);
+  const { rubric, pass, stopReason, dispositions } = cleanCriteria;
+  const recordBounded = () => f.review(["adversarial", "record"], { ...remedy.stdin, rubric, pass, stopReason, dispositions,
+    report: "The empty case now meets the criterion.", ...approval });
   expect(readResult(await recordBounded(), 0)).toMatchObject({ state: "recorded", payload: { key: { number: 3 } } });
   expect(readResult(await readiness(f), 0)).toMatchObject({ locus: "publication-claimed",
     landingReads: { criteria: { state: "recorded", launchId: boundedLaunch, pass: 3 } } });

@@ -34,6 +34,15 @@ export class ReviewOwnerSelectionError extends Error {
   }
 }
 
+/** a code follow-up that carries no marks where no earlier launch's stand to carry, as after a criterion changed */
+export class ReviewRemarkingRequiredError extends ReviewOwnerSelectionError {
+  constructor() {
+    super("invalid-input", "This follow-up carries no marks, and no earlier launch's marks stand for the current criteria.",
+      { text: "Size the head for a launch, then mark every current criterion, re-marking the changed ones, and retry." });
+    this.name = "ReviewRemarkingRequiredError";
+  }
+}
+
 const REVIEW_VEHICLE_REMEDY: Remedy = {
   text: "Run the command from the checkout of the design unit or Errand under review, "
   + "open an Errand for the change with arc errand open, or name the delivery member the request reviews." };

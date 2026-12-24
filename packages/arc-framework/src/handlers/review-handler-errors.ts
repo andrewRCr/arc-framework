@@ -85,8 +85,9 @@ function reviewNativeRefusalError(mode: ReviewFamilyMode, error: unknown, errorS
   const fallback = remedyFor?.(report.code) ?? reviewFailureRequestRemedy(parsed.data, error);
   return errorSchema.parse({ schemaVersion: 1, mode, diagnostics: [], error: { code: report.code, message: report.message },
     ...(report.refusal === undefined ? {} : { refusal: report.refusal }),
-    remedy: reviewFailureSpineRemedy(report.condition, report.remedy, fallback?.argv ?? ["arc", "review", "--help"],
-      fallback?.stdin) });
+    // a request remedy that names what the caller adds is that refusal's own continuation
+    remedy: fallback !== undefined && "supply" in fallback ? fallback
+      : reviewFailureSpineRemedy(report.condition, report.remedy, fallback?.argv ?? ["arc", "review", "--help"], fallback?.stdin) });
 }
 
 /** The shared frontline remedy as stated, with the request a retry reading stdin needs. */

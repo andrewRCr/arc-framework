@@ -46,8 +46,8 @@ import { materializeArcPath } from "../lib/layout/index.js";
 import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
 import { runSingletonStorePublish } from "../lib/work-unit/verbs/publish-store.js";
 import { olderSingletonBoundary, readSingletonPublicationOwner, singletonPrePublicationRequired } from "../scripts/review-gate/runtime/singleton-publication.js";
-import { boundaryAtPublishedHead, publicationHeadMoved, publishWithDesignCopy, readPublicationCopy, readPublicationHead } from
-  "../scripts/review-gate/runtime/singleton-publication-copy.js";
+import { boundaryAtPublishedHead, publicationHeadMoved, publishRerun, publishWithDesignCopy, readPublicationCopy, readPublicationHead,
+  writeCopyCommitStop } from "../scripts/review-gate/runtime/singleton-publication-copy.js";
 import { readSingletonPublicationReadiness } from "../scripts/review-gate/runtime/readiness-binding.js";
 import { prepareNativePublicationClaim } from "../lib/store/kinds/review/integration-boundary/publication.js";
 import { runPublish, type PublishResult } from "../lib/work-unit/verbs/publish.js";
@@ -948,7 +948,7 @@ async function publishSingleton(args: {
   }
   const lock = context.family.ports.inFlight.withReviewAdmissionLock;
   if (lock === undefined) throw new Error("The singleton admission lock is unavailable.");
-  const result = await lock(() => publishWithDesignCopy(checkout, boundary, copy, (next, reviewedHead) => {
+  const result = await lock(() => publishWithDesignCopy({ ...checkout, rerun: publishRerun(input) }, boundary, copy, (next, reviewedHead) => {
     published = next;
     return runSingletonStorePublish({ ...executor, store }, {
       name: target, reference, boundary: next, readHead, nextAction: input.action, allowAdvisories: input.allowAdvisories,
@@ -964,6 +964,7 @@ async function publishSingleton(args: {
     });
   }));
   await base.reads?.close();
+  if (result.status === "commit-required") { writeCopyCommitStop(result, input.json === true); return; }
   const risk = standingAcceptedRisk(closure);
   if (input.json !== true && risk !== undefined) p.log.info(describeAcceptedReviewRisk(risk));
   reportPublicationResult(result, { target, input, store, closure, closureFacts: closure });

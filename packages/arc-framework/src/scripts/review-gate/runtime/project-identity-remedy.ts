@@ -2,7 +2,9 @@
 import type { ProjectIdentityError } from "../../../lib/store/project-identity.js";
 import { nativeRefusalReport } from "../../../lib/store/native-refusal.js";
 import type { Remedy } from "../../../lib/store/refusal.js";
+import { ReviewRemarkingRequiredError } from "../../../lib/store/kinds/review/errors.js";
 import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
+import { reviewContinuation, type ReviewContinuation } from "../core/review-continuation.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode } from "../core/review-command-envelope.js";
 
 // Pre-publication takes its work unit as an operand, not a request, and supplies its own retry.
@@ -51,9 +53,21 @@ export function reviewRequestRetryArgv(mode: ReviewCommandMode): readonly string
  * selection refusal, or an off-branch store's refusal. Other failures and other command families get none.
  */
 export function reviewFailureRequestRemedy(mode: string, error: unknown, submittedRequest?: unknown): SpineRemedy | undefined {
+  if (error instanceof ReviewRemarkingRequiredError && mode === "review-hosted-request" && submittedRequest !== undefined) {
+    return remarkedHostedRequest(error, submittedRequest);
+  }
   const report = nativeRefusalReport(error);
   const parsed = ReviewCommandModeSchema.safeParse(mode);
   const argv = parsed.success ? reviewRequestRetryArgv(parsed.data) : undefined;
   return report === null || argv === undefined ? undefined
     : reviewFailureSpineRemedy(report.condition, report.remedy, argv, submittedRequest);
+}
+
+// the request goes again as it was sent, with the sizing and every criterion's mark its launch needs
+function remarkedHostedRequest(error: ReviewRemarkingRequiredError, request: unknown): ReviewContinuation {
+  return reviewContinuation({ invariant: error.condition,
+    correction: "Size the head with `arc review changeset resolve` for a launch, re-mark the criteria, then resubmit the request",
+    argv: ["arc", "review", "hosted", "request", "-"], stdin: request, supply: [
+      { path: ["launch", "sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at this head." },
+      { path: ["launch", "marks"], detail: "The author's marks for every current criterion, the changed ones re-marked." }] });
 }

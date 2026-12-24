@@ -107,6 +107,23 @@ async function readCriteriaChange(owner: OwnerIdentity, previous: SingletonLaunc
   return changedCriteria(previousCriteria, identifyCriteria(content), superseded);
 }
 
+/**
+ * whether a launch's marks stand in these artifacts: the design as it was, and every criterion it marked unchanged,
+ * none new, changed or moved. a task-list edit outside the criteria, such as a task's checkbox, changes none; a design
+ * change takes the amendment route
+ */
+export function criteriaStandSince(store: Store, owner: OwnerIdentity, artifacts: ReviewLaunchArtifacts):
+(launch: SingletonLaunch) => Promise<boolean> {
+  const read = versionReader(store);
+  return async launch => {
+    if (isDeepStrictEqual(launch.artifacts, artifacts)) return true;
+    if (!isDeepStrictEqual(launch.artifacts.design, artifacts.design)) return false;
+    const current = identifyCriteria(await read(recordReferences["work-item/task-list"](owner), artifacts.taskList));
+    const { voided, affected } = changedCriteria(launch.criteria.map(criterionIdentity), current, []);
+    return voided.length === 0 && affected.length === 0;
+  };
+}
+
 async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: LaunchOwner, throughId?: string): Promise<SingletonLaunch[]> {
   const launches = (await listLiveReviewLaunches(store, owner)).map(entry => entry.value)
     .filter((launch): launch is SingletonLaunch => launch.repositoryId === repositoryId && "artifacts" in launch
