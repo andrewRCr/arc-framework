@@ -4363,3 +4363,23 @@
   sync result as well as on standard error.
 
 - _Captured during:_ the change that makes a handoff pull before it writes.
+
+### `[ ]` **Take in remote state before `arc archive` writes**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `ee02e3a1`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+
+- _Observation:_ `arc archive` writes the archived record first and meets the remote only when it publishes. If another
+  clone has handed the unit off since this one last synced, the two versions of the meta clash. The archive reports
+  "Archive persisted; completion is pending", and from then on every clone refuses to start or list design units until
+  someone discards the leftover version. Reproduced with two clones, both when the archive ran online and when it ran
+  offline and synced later. The archived version is kept either way, and discarding the other one clears it.
+
+- _Approach:_ pull before the archive writes, as `arc handoff write` now does, and go on when the remote can't be
+  reached. Weigh against it a rule that a clash on an archived record never stops other units, since the kept version is
+  always the archived one; that would cover the offline case too.
+
+- _Captured during:_ the change that makes a handoff pull before it writes.
