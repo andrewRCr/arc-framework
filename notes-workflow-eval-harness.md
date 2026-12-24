@@ -184,10 +184,12 @@
   direction, because one repair can remove a cause that several fresh reads each found a part of. What is lost: this
   unit can no longer show that a second pass is worth paying for, which the first loop's fix check had left it able to.
   `workflow-eval-coverage` holds the question with its trial on repaired text, and its draft says so.
-- **What the runner ships:** read against the runner at 0.12.20, its own variants, repeats and second grading replace
-  what the first trials' scripts did for those. A stop and a token cap that span a batch, the check on what the
-  simulated person said and the release listing stay ours, because the runner has none. The judge stays ours too: the
-  runner's judge with no tools needs an API key, which a run on the normal sign-in does not have.
+- **What the runner ships:** read against the runner at 0.12.20, its own variants and second grading replace what the
+  first trials' scripts did for those. Repeats stay with the batch script: the runner runs every repeat of one
+  invocation together, which would put several trials in one sandbox and pass the cap's check once, so each trial is its
+  own invocation. A stop and a token cap that span a batch, the check on what the simulated person said and the release
+  listing stay ours, because the runner has none. The judge stays ours too: the runner's judge with no tools needs an
+  API key, which a run on the normal sign-in does not have.
 - **Size, and two runs that move (a cut):** the unit stays one design unit, gauged by the expected size of its spec and
   diff and not by hours, with the published results built before the release command and a check right after them. Two
   of the three wider-level runs go to `unit-scoped-review`'s inbound list, because they wait on loaded text that unit
@@ -490,3 +492,19 @@ Faults found in this text by the second loop's pass, to settle when each file is
 - **The screen (F9):** it has no outcome for one or two wrong of six.
 - **Measures from records (F11):** for the count of fix checks, one pass with three rounds and one finding gives three
   different rates until the unit of counting is chosen.
+
+Faults found by the third loop's pass, to settle when each file is written:
+
+- **Spec scenario (F1):** what the mark makes of a session that goes back to drafting instead of writing the spec.
+- **Another setting (F9):** the mark names the order of approvals and commits each setting should produce.
+- **Measures from records (F13):** whose walk an independent criteria read follows, and how a comprehension stop is
+  measured at all.
+
+Cases for the build's tests of the batch script's controls, from the reviews:
+
+- a usage stop holds every later call, scoring included;
+- a check that returns no answer voids its trial;
+- an interrupted or void trial's tokens stay in the batch's total when the trial runs again;
+- the stop for a run of void trials, with voids found while trials run, at scoring and after a restart;
+- the slip check reads each of the agent's messages as the person received it;
+- one trial for each invocation of the runner, in its own sandbox and admitted by the cap.
