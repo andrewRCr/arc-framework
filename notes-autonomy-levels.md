@@ -433,16 +433,16 @@
 - **Look files, round 3:** prompt `aead2177d1e61e4c282ed6a64d7b39ebb34c4ea692676784e24001cc652907a4.md`, report
   `2819fff08f62bb78c4c96922892dbf106748082b226e8db50f63a762f2348a15.md`.
 - **Tags, round 3:** new design for F2 and F3; local correction for F1 and F4.
-- **A cut with round 3, the 28th:** repeating a merge given ahead in the same answer as a reversal. Lost: one ask saved
-  after a reversal. The merge ask covers it.
+- **A cut with round 3, the 28th, widened in round 4:** giving an Errand's merge ahead once one of its decisions has
+  been reversed. Lost: one ask saved in such a run. The merge ask covers it.
 - **Decided for the end of this loop:** one more fix check over round 3's fixes. If it finds nothing critical or major,
   the review ends with no second complete pass, and the spec as amended after `review-orchestration-right-sizing` lands
   takes a complete review pass before its tasks are written. Accepted until then: faults outside the text these rounds
   changed.
 - **Fix check, round 4,** over the spec at `44944243e1b84bfe3d3b3f1631debceffed53077f3182114721e79ce72ab695d`, with
   `main` at `74a6dc28ca`: 2 findings by an independent reader, graded by the reader as 1 critical and 1 major, and
-  verified the same. None was refuted. Critical and major findings with a shared cause counted once: 1. Nothing from it
-  is in the spec yet. Proposed:
+  verified the same. None was refuted. Critical and major findings with a shared cause counted once: 1. 1 fixed and 1
+  not, in the spec at `7abe9ace03ce5e3b3d98ef45c8328c0c7935f655515c13b15c0cee955bc0d9d7`:
     - F1 (`owed-answers`): once a decision has been reversed, that Errand's merge always takes its own ask. The merge
       command refuses any merge given ahead while the log holds a reversal. This replaces round 3's comparison of when
       each was logged, and covers a merge given at a change gate after a grant ended.
@@ -450,3 +450,5 @@
       Errand today, and a promotion merges and publishes nothing.
 - **Look files, round 4:** prompt `3589a123cf374cc36fab3abc735c51a5fa74b86745ce461a1d29b5e6cedff869.md`, report
   `2406f036a0bac76403bede05592e2aae5a36932a5ca1f4cf34e85867010d730d.md`.
+- **Tags, round 4:** new design for F1. The end of the loop stands as decided, with a fifth fix check in place of the
+  fourth.
