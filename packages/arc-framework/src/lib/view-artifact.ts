@@ -155,9 +155,11 @@ async function presentStoreArtifact(kind: ViewKind, record: Extract<StoreViewArt
   const workUnit = target?.slug ?? null;
   const warnings = [...(record.warnings ?? []), ...record.conflicts.map(conflict =>
     `The ${kind} record has an open conflict. Inspect arc status --conflicts ${formatConflictToken(conflict)}.`)];
-  if (await dependencies.pathExists(record.path)) return { status: "resolved", kind, path: record.path, workUnit, warnings };
+  if (target?.byUid?.ownFiles !== false && await dependencies.pathExists(record.path)) {
+    return { status: "resolved", kind, path: record.path, workUnit, warnings };
+  }
   const subject = workUnit ?? (options.project ? "project" : options.identity ?? "project");
-  const renderCommand = workUnit === null ? `arc view ${kind}${options.project ? " --project" : ""}` : `arc view ${kind} --for ${workUnit}`;
+  const renderCommand = workUnit === null ? `arc view ${kind}${options.project ? " --project" : ""}` : `arc view ${kind} --for ${target?.byUid?.uid ?? workUnit}`;
   return { status: "resolved", source: "store", kind, content: record.content, ref: record.version,
     displayLabel: `${subject}:${kind}`, workUnit, renderCommand, warnings };
 }

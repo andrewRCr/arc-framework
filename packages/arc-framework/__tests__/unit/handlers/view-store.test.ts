@@ -17,6 +17,8 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { recordKey } from "../../helpers/store/model.js";
+import { createClashDouble } from "../../helpers/store/clash-double.js";
+import type { StoreRecord } from "../../../src/lib/store/read.js";
 
 const folders: string[] = [];
 afterEach(async () => { await Promise.all(folders.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -25,8 +27,18 @@ async function fixture() {
   const h = createLifecycleHarness();
   const { exec } = scriptGitExec([{ match: { predicate: () => true }, responses: [{ failure: { exitCode: 128, stderr: "fatal: not a git repository" } }] }]);
   const deps = createViewDependencies(cwd, path => readFile(path, "utf8"), exec, "alice", h.store);
-  return { ...h, cwd, deps };
+  return { ...h, cwd, exec, deps };
 }
+
+function uidOf(record: StoreRecord): string {
+  const { owner } = record.reference;
+  if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored UID");
+  return owner.uid;
+}
+
+const viewMeta = (cwd: string, deps: ReturnType<typeof createViewDependencies>, forSlug: string, path = false) =>
+  runView({ cwd, project: false, identity: "alice", kind: "meta", forSlug, path }, {
+    resolveArtifact: input => resolveViewArtifact(input, deps), readFile: deps.readFile });
 
 it("names unbound recovery exits for an ambient view and resolves after binding", async () => {
   const f = await fixture(), meta = await f.seedMeta("demo", { owner: "alice" });
@@ -62,12 +74,52 @@ it("selects the exact unit a UID names when a live unit has taken its slug, and 
   lifecycleSuccess(await f.store.write({ ...recordPut(first, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
     provenance: { verb: "archive", lifecycleAction: "archive" } }));
   await f.seedMeta("reused");
-  const { owner } = first.reference;
-  if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored UID");
-  expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: owner.uid })).toMatchObject({ status: "resolved", slug: "reused",
+  expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: uidOf(first) })).toMatchObject({ status: "resolved", slug: "reused",
     location: "completed", artifactSource: { kind: "store", reference: first.reference } });
   const missing = "11111111-2222-4333-8444-555555555555";
   expect(await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: missing })).toEqual({ status: "unavailable", slug: missing });
+});
+
+it("shows a UID's stored record, not the file its name leads to, while two live units share the name", async () => {
+  const f = await fixture(), mine = await f.seedMeta("alpha", { owner: "alice" }), other = await f.seedMeta("beta", { owner: "bob" });
+  const single = await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: uidOf(mine) });
+  if (single.status !== "resolved") throw new Error("Expected a resolved unit");
+  await mkdir(dirname(single.metaPath), { recursive: true }); await writeFile(single.metaPath, "My unsaved edit.\n");
+  expect(await viewMeta(f.cwd, f.deps, uidOf(mine), true)).toEqual({ stdout: `${single.metaPath}\n`, stderr: "", exitCode: 0 });
+
+  const store = createClashDouble(f.store, { slug: "alpha", holders: [mine.reference, other.reference] });
+  const clashed = createViewDependencies(f.cwd, path => readFile(path, "utf8"), f.exec, "alice", store);
+  const shown = await viewMeta(f.cwd, clashed, uidOf(other));
+  expect(shown).toMatchObject({ exitCode: 0, stdout: expect.stringContaining("bob") });
+  expect(shown.stdout).not.toContain("My unsaved edit.");
+  expect(await viewMeta(f.cwd, clashed, uidOf(other), true)).toMatchObject({ exitCode: 1, stdout: "",
+    stderr: expect.stringContaining(`arc view meta --for ${uidOf(other)}.`) });
+});
+
+it("keeps the UID in the remedy for an archived unit without a file, and opens the file once it is there", async () => {
+  const f = await fixture(), first = await f.seedMeta("reused");
+  lifecycleSuccess(await f.store.write({ ...recordPut(first, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }),
+    provenance: { verb: "archive", lifecycleAction: "archive" } }));
+  await f.seedMeta("reused");
+  expect(await viewMeta(f.cwd, f.deps, uidOf(first), true)).toMatchObject({ exitCode: 1,
+    stderr: expect.stringContaining(`arc view meta --for ${uidOf(first)}.`) });
+  const target = await f.deps.resolveExplicitTarget({ cwd: f.cwd, slug: uidOf(first) });
+  if (target.status !== "resolved") throw new Error("Expected a resolved unit");
+  await mkdir(dirname(target.metaPath), { recursive: true }); await writeFile(target.metaPath, "Archived file.\n");
+  expect(await viewMeta(f.cwd, f.deps, uidOf(first), true)).toEqual({ stdout: `${target.metaPath}\n`, stderr: "", exitCode: 0 });
+});
+
+it.each(["slug", "UID"] as const)("names the %s it was given in the design retry", async selector => {
+  const f = await fixture(), meta = await f.seedMeta("alpha", { design: ["spec-alpha.md"] }), list = f.store.list.bind(f.store);
+  f.store.list = async query => {
+    const listed = await list(query);
+    return query.owner === undefined || listed.status !== "ok" || listed.result.status !== "complete" ? listed : { status: "ok", result: {
+      ...listed.result, missed: true, diagnostics: [{ kind: "malformed", key: "design", condition: "The design is damaged.",
+        remedy: { text: "Repair it." } }] } };
+  };
+  const given = selector === "UID" ? uidOf(meta) : "alpha";
+  const artifact = await resolveViewArtifact({ cwd: f.cwd, project: false, identity: "alice", forSlug: given, kind: "design" }, f.deps);
+  expect(artifact).toMatchObject({ status: "error", message: expect.stringContaining(`retry arc view design --for ${given}.`) });
 });
 
 it("opens a completed work unit's projected meta by default", async () => {

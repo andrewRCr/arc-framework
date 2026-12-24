@@ -43,6 +43,8 @@ export interface ResolvedViewTarget {
   metaPath: string;
   taskListPath: string | null;
   artifactSource?: { kind: "checkout"; cwd: string } | { kind: "ref"; ref: string } | { kind: "store"; reference: RecordReference };
+  /** present when a UID selected the unit, since its slug can lead to another unit's record or files */
+  byUid?: { uid: string; ownFiles: boolean };
 }
 
 export type ViewTargetResult =

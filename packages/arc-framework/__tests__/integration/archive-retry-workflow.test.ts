@@ -35,6 +35,8 @@ it("routes a Shipped final member back to archive when publication still needs a
   expect(workflow).toMatch(/(?:skip|already)[^.]*`## Closeout`/iu);
   expect(gate, "Recovery names the archived unit by UID, since a live unit can answer to its slug").toMatch(/\bUID\b[^]*`subject\.uid`[^]*`arc locus --json`/u);
 
+  expect(gate, "A slug fallback is confirmed before it is used").toMatch(/use the slug[^]*confirm[^]*`PR URL`/u);
+
   const integration = await readFile(resolve(import.meta.dirname,
     "../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8");
   const entry = integration.split(/^### 1\).*$/mu)[1]?.split(/^### /mu)[0];

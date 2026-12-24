@@ -29,7 +29,8 @@ arc status {name} --json
 
 For recovery, use the unit's UID in place of `{name}` here and in Step 2: an archived unit's slug can select a live unit
 that formerly held it. Take the UID from the archive retry a refusal named, or from the `subject.uid` that
-`arc locus --json` reports on the row whose subject is the unit. Use the slug only when neither names it.
+`arc locus --json` reports on the row whose subject is the unit. When neither names it, use the slug, and confirm that it
+selected the right unit by the `PR URL` that `arc view meta --for {name}` shows.
 
 For a first archive, require `state: "integrating"`, saved upstream composition, and, when the design unit has an
 integration PR, its confirmed merge: a `merged` result from `arc integrate merge`, or `merged-at-head` from
