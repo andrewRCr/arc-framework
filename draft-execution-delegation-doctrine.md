@@ -226,7 +226,7 @@ envelope / stall taxonomy. Captured as a planned stub directly (no inbox graduat
 
 ## Executors: relays and independence
 
-From the autonomy-levels model (`draft-autonomy-levels.md`), whose fourth part this unit delivers.
+From the autonomy-levels model (`spec-autonomy-levels.md`, D1.2), whose fourth part this unit delivers.
 
 - **Independence is a floor.** Any span crossing implementation → verification gets a verifier context that did not
   write the code. Independence governs verdicts and findings; applying fixes may stay with the author under the finding
