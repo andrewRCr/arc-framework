@@ -3894,3 +3894,28 @@
 
 - _Captured during:_ a read-through of how work ends on two machines. Read in the code on 2026-12-23, not reproduced:
   reproduce it before fixing.
+
+### `[ ]` **Tell people when work lands on a unit or Errand that has ended on another machine**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `7580892e`
+
+- _Kind:_ Decide
+- _Area:_ Storage and sync
+
+- _Observation:_ work written on one machine after another has ended the unit goes into history with little or no
+  word. For an archived unit nobody is told, even of a clash. For an abandoned or decomposed one, a new record can be
+  shown by no command. `ended-with-conflicts` is printed once, only by the pull that merges the conflicts; the machine
+  that ended the unit hears nothing. No sync message says that a unit you hold has ended elsewhere.
+
+- _Also:_ a route that reaches an Errand after it ended elsewhere merges into the archived description with no notice.
+  If this machine abandons an Errand and another machine's end was published first, the pull withdraws the abandon and
+  takes the returned entry back out of the inbox, and the line printed holds only a batch ID
+  (`store-ref-withdraw-side-effects.test.ts` expects it). Abandon's plan doesn't say that the notes, spec and task
+  list go out of view.
+
+- _Approach:_ decide what each side is told, and which command lists late work afterwards. A notice to both sides and
+  one listing may be enough. No test covers an entry routed on one machine meeting an end made on another.
+
+- _Captured during:_ a read-through of how work ends on two machines. Read in the code on 2026-12-23, not reproduced:
+  reproduce it before fixing.
