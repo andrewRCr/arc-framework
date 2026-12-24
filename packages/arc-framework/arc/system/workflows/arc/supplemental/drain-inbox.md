@@ -49,6 +49,10 @@ or refuses with a `foundVersion` other than the one the confirmed repair was rea
 queue, so bring it back to the Owner instead of writing. Otherwise pass that unchanged `foundVersion` as the repair's
 `expectedVersion`, and give every member its entry's listed `version` as its own `expectedVersion`.
 
+Each of the `conflicts` in a queue listing keeps two versions of one change, made in two clones. Put it in the routing
+plan with both versions, since no queue set lands until it is settled. Repair one that cannot be read by the remedy it
+gives.
+
 A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
 already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
 
@@ -122,8 +126,8 @@ route-discovered-work:
 > `workflow-interlock`: Stop before any write. Present the full routing plan — each concern's outcome or unclear
 > Errand pair with its four record answers, `_Shapes:_` for each fold or hold, and the coupled target's CLI horizon
 > advisory verbatim. Include groupings, new-stub commitment levels, any message to a live target, atomic
-> dispositions, existing queued captures, queue repairs, survivor carries, and overlap advisories. Await explicit
-> confirmation before routing (§ 4).
+> dispositions, existing queued captures, queue repairs and conflicts, survivor carries, and overlap advisories. Await
+> explicit confirmation before routing (§ 4).
 
 For each routed-into backlog stub, show the `retriage` offer `arc inbox <list> --json` reports when the stub already
 holds entries. Use the stub's UID if its slug is `personal` or `project`. When the Owner picks targets, return their
@@ -214,6 +218,9 @@ its own `expectedVersion`; a member already in the queue needs none:
  "members":[{"inbox":"personal","id":"<queued-id>"},
   {"inbox":"personal","id":"<new-id>","expectedVersion":"<new-entry-version>"}]}
 ```
+
+When the listing shows `conflicts`, set the members as the Owner settled them and add `"settles":["<conflict-id>"]` with
+the `id` of every one. A `queue-conflicted` refusal lists those the set did not name; bring them to the Owner.
 
 An `entries-refused` refusal changes nothing and names in `left` each entry that could not join, with its remedy. Bring
 one whose text changed back to the Owner before queuing it at the version found.

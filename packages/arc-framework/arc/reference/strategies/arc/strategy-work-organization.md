@@ -1044,7 +1044,8 @@ Abandon leaves the entry in the inbox.
 In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries. A
 reference re-ranked after a start reads the queue stays queued. `arc errand queue` lists the references in rank order.
 `arc errand queue set` replaces the whole queue. It refuses, and changes nothing, when the queue is not as it was listed
-or when an entry that joins has changed, moved or started since it was seen.
+or when an entry that joins has changed, moved or started since it was seen. Two clones that place one entry differently
+leave a conflict at their next sync. The listing shows it with both versions, and a set settles it only by naming it.
 
 ### Batch execution — the sequential drain
 

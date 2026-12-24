@@ -325,6 +325,7 @@ arc errand link <slug> --from-inbox <personal|project>:<id> [--json]
 arc errand queue [--json]
 # `queue set` replaces your whole queue: {"schemaVersion":1,"expectedVersion":<the listing's version>,"members":[...]}.
 # A member is {"inbox":"personal|project","id":"<id>"}, and one that joins adds its entry's version as "expectedVersion".
+# "settles":["<id>",...] names every conflict that the listing shows. The set refuses while one is left out.
 arc errand queue set <file|->
 arc errand materialize <slug> [--claim-id <claim-id> --expected-head <oid>] [--json]
 arc errand leave <slug> --state <paused|awaiting-merge> [--confirm-foreign-generation <generation>] [--json]

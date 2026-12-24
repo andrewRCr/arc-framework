@@ -109,7 +109,8 @@ it("offers a member again once the conflict about its queue place or its entry i
   for (const suffix of ["1", "2"]) success(await h.context.store.write({ action: "put", reference: queue.reference, expected: queue.version,
     content: queue.content.replace(`\`${rank}\``, `\`${rank}${suffix}\``), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   expect(success(await h.context.store.read({ reference: queue.reference })).conflicts).toHaveLength(1);
-  expect(await setListed(h.context, "44444444")).toMatchObject({ state: "set" });
+  const shown = await listErrandQueue(h.context), settles = shown.state === "listed" ? shown.conflicts.map(({ id }) => id) : [];
+  expect(await setQueue(h.context, personal("44444444"), { settles })).toMatchObject({ state: "set" });
   expect(success(await h.context.store.read({ reference: queue.reference })).conflicts).toEqual([]);
   expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({ result: { nextOffer: { key: "personal:44444444" } } });
   const source = success(await h.context.store.read({ reference: inbox.reference }));

@@ -7,15 +7,16 @@ import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
+import { readQueueConflicts, type QueueConflict } from "./queue-conflicts.js";
 import type { QueueReference } from "./queue-ranks.js";
-import { readQueueRecord, renderQueueSet, type QueueState, type StoredQueueMember } from "./queue-storage.js";
+import { readQueueRecord, renderQueueSet, type QueueRecord, type QueueState, type StoredQueueMember } from "./queue-storage.js";
 import { failure } from "./refusals.js";
 import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
 
 /** a member as a set names it, with the version its entry was seen at, which only one that joins needs */
 export interface JoiningReference extends QueueReference { expectedVersion?: string | undefined }
-/** the whole queue in its new order, and the version it was listed at, null when there was none */
-export interface QueueReplacement { members: readonly JoiningReference[]; expectedVersion: string | null }
+/** the whole queue in its new order, the version it was listed at, null when there was none, and the conflicts it settles */
+export interface QueueReplacement { members: readonly JoiningReference[]; expectedVersion: string | null; settles?: readonly string[] | undefined }
 
 /** every record a set is decided from; only the inboxes that members join from are read */
 interface QueueSetRecords { queue: QueueState; inboxes: ReadonlyMap<string, ResolvedEntryList>; partial: PartialErrandRead }
@@ -27,7 +28,8 @@ type QueueDecision = InboxDecision<JoiningReference, QueueSetRecords, JudgedMemb
 /** how to rebuild a set from the queue and the inboxes as they are now */
 export const REBUILD_QUEUE: Remedy = { argv: ["arc", "errand", "queue", "--json"],
   text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion` (`null` when it listed no queue). "
-    + "Give each member that joins its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`." };
+    + "Give each member that joins its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`. "
+    + "If the listing shows `conflicts`, compare the two versions of each, and once the members are as they should be, name every conflict's `id` in `settles`." };
 
 /** replace the queue, going again only while no more than an inbox around an entry that joins has changed
  * @param request - the new order, and the version it was built from
@@ -40,7 +42,7 @@ export async function replaceQueue(request: QueueReplacement, context: InboxCont
     entries: request.members, whenLeft: "write-nothing",
     read: () => readSetRecords(request, context),
     judge: (member, records) => judgeMember(member, records, context),
-    plan: (members, records) => ({ status: "ok", result: planSet(members, records) }),
+    plan: (members, records) => ({ status: "ok", result: planSet(members, records, request.settles ?? []) }),
   };
   const settled = await runDecision(decision, { store: context.store, provenance: () => ({ verb: "errand-queue-set", lifecycleAction: "set" }) });
   if (settled.status === "refused") return changedQueueAtWrite(settled.refusal) ?? settled;
@@ -51,11 +53,13 @@ export async function replaceQueue(request: QueueReplacement, context: InboxCont
   return { status: "ok", result: { left, set: { ...written.result, version } } };
 }
 
-async function readSetRecords({ members, expectedVersion }: QueueReplacement, context: InboxContext): ReturnType<QueueDecision["read"]> {
+async function readSetRecords({ members, expectedVersion, settles = [] }: QueueReplacement, context: InboxContext): ReturnType<QueueDecision["read"]> {
   const read = await readQueueRecord(context);
   if (read.status === "refused") return read;
   const current = read.result.saved?.version ?? null;
   if (current !== expectedVersion) return queueChanged(`The queue changed after the listing at version ${expectedVersion ?? "none"} was read; it is now at version ${current ?? "none"}.`);
+  const unsettled = await judgeSettled(read.result, settles, context);
+  if (unsettled !== null) return unsettled;
   // none of a damaged queue's members can be read as already there, so in its repair every one joins
   const queue: QueueState = { ...read.result, members: read.result.members.status === "ok" ? read.result.members.result : [] };
   const joining = members.filter(member => !isMember(queue, member)), inboxes = new Map<string, ResolvedEntryList>();
@@ -66,6 +70,23 @@ async function readSetRecords({ members, expectedVersion }: QueueReplacement, co
   }
   const partial: PartialErrandRead = joining.length === 0 ? { kind: "none" } : await readInFlight(context);
   return { status: "ok", result: { records: { queue, inboxes, partial }, observed: [queue, ...[...inboxes.values()].flatMap(listRecords)] } };
+}
+
+/** a set settles every open conflict, so it names each one, and each it names is still open and can be read */
+async function judgeSettled({ saved }: QueueRecord, settles: readonly string[], context: InboxContext): Promise<{ status: "refused"; refusal: InboxRefusal } | null> {
+  const gone = settles.filter(id => !(saved?.conflicts ?? []).some(({ key }) => key === id));
+  if (gone.length > 0) return queueChanged(`The queue is not as it was listed: conflict ${gone.join(", ")} is no longer open.`);
+  const standing = (await readQueueConflicts(saved, context)).filter(conflict => "reason" in conflict || !settles.includes(conflict.id));
+  return standing.length === 0 ? null : { status: "refused", refusal: { ...describeStanding(standing), conflicts: standing } };
+}
+
+function describeStanding(standing: readonly QueueConflict[]): Pick<InboxRefusal, "code" | "condition" | "remedy"> {
+  const unread = standing.flatMap(conflict => "reason" in conflict ? [conflict] : []), unnamed = standing.filter(conflict => !("reason" in conflict));
+  return { code: "queue-conflicted",
+    condition: [...unnamed.length === 0 ? [] : [`The queue has open conflicts that the set does not name: ${unnamed.map(({ id }) => id).join(", ")}.`],
+      ...unread.map(({ id, reason }) => `Conflict ${id} cannot be read: ${reason}`)].join(" "),
+    remedy: unread.length === 0 ? REBUILD_QUEUE
+      : { ...REBUILD_QUEUE, text: `First repair each conflict that cannot be read. ${unread.map(({ id, remedy }) => `${id}: ${remedy.text}`).join(" ")} ${REBUILD_QUEUE.text}` } };
 }
 
 function isMember({ members }: QueueState, { inbox, id }: QueueReference): boolean {
@@ -95,11 +116,12 @@ function forQueue(verdict: LeftVerdict): LeftVerdict {
     remedy: { text: `Leave it out of the queue, which takes only entries in an inbox. \`arc inbox ${home.list}\` shows the list it went to.` } } };
 }
 
-function planSet(judged: readonly JudgedMember[], { queue, partial }: QueueSetRecords) {
+function planSet(judged: readonly JudgedMember[], { queue, partial }: QueueSetRecords, settles: readonly string[]) {
+  const resolves = (queue.saved?.conflicts ?? []).filter(({ key }) => settles.some(id => id === key));
   const titles = new Map(judged.flatMap(({ reference: { inbox, id }, title }) => title === null ? [] : [[`${inbox}:${id}`, title] as const]));
   const { content, members } = renderQueueSet(queue, judged.map(({ reference }) => reference), titles), unread = unreadInFlight(partial);
   return { result: { members, warnings: unread === null ? [] : [unread] }, writes: [{ action: "put" as const, reference: queue.reference, content,
-    expected: queue.saved?.version ?? null, ...(queue.saved?.conflicts.length ? { resolves: queue.saved.conflicts } : {}) }] };
+    expected: queue.saved?.version ?? null, ...(resolves.length === 0 ? {} : { resolves }) }] };
 }
 
 function queueChanged(condition: string): { status: "refused"; refusal: InboxRefusal } {

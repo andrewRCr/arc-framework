@@ -1,5 +1,5 @@
 /** conflict authority for selected entries and whole-document decisions */
-import { ConflictRecordSchema } from "../store/conflict.js";
+import { ConflictRecordSchema, type ConflictRecord } from "../store/conflict.js";
 import type { StoreRecord } from "../store/read.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import { familyOf } from "../store/catalog.js";
@@ -46,13 +46,15 @@ async function absentConflictReason(reference: RecordReference, id: string | und
   });
   return reasons.length === 0 ? null : reasons.join(" ");
 }
-function savedConflictReason(saved: StoreRecord, id: string | undefined, subject?: RecordReference): string | null {
-  const named = JSON.stringify(saved.reference);
+/** read what a conflict record holds, or null when its text is not a conflict */
+export function parseConflict(saved: StoreRecord): ConflictRecord | null {
   let candidate: unknown;
-  try { candidate = JSON.parse(saved.content); } catch { return `Conflict evidence ${named} is malformed.`; }
-  const parsed = ConflictRecordSchema.safeParse(candidate);
-  if (!parsed.success) return `Conflict evidence ${named} is malformed.`;
-  const conflict = parsed.data;
+  try { candidate = JSON.parse(saved.content); } catch { return null; }
+  return ConflictRecordSchema.safeParse(candidate).data ?? null;
+}
+function savedConflictReason(saved: StoreRecord, id: string | undefined, subject?: RecordReference): string | null {
+  const named = JSON.stringify(saved.reference), conflict = parseConflict(saved);
+  if (conflict === null) return `Conflict evidence ${named} is malformed.`;
   // the project inbox is a singleton; absence has no record from which to recover its owner generation
   if (subject !== undefined && !(subject.kind === "project-inbox/inbox" && subject.owner.type !== "person" && subject.owner.uid === undefined
     ? conflict.record.kind === subject.kind : sameReference(conflict.record, subject))) return null;

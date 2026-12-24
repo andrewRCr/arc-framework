@@ -48,7 +48,11 @@ export async function readQueueState(context: InboxContext): Promise<InboxOutcom
 const REPAIR = "Read the queue with `arc errand queue --json`, then replace it with `arc errand queue set`, passing that refusal's `foundVersion` as `expectedVersion`. "
   + "No member of a damaged queue counts as already there, so give each one its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`.";
 
-function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
+/** read the members a queue's text holds, in rank order
+ * @param content - the whole document
+ * @returns every member, or the first defect with its repair
+ */
+export function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
   const parsed = parseEntryList(content, "personal/errand-queue");
   if (!parsed.success) return failure("record-malformed", parsed.error, REPAIR);
   const members: StoredQueueMember[] = [];

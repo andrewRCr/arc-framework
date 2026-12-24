@@ -6,6 +6,7 @@ import type { Store } from "../store/contract.js";
 import type { ListingOutcome } from "../store/read.js";
 import { RemedySchema, type Remedy, type StoreRefusal } from "../store/refusal.js";
 import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
+import type { QueueConflict } from "./queue-conflicts.js";
 
 /** shared runtime; time and identity belong to the caller's store binding */
 export interface InboxContext {
@@ -29,8 +30,8 @@ export const InboxRowSchema = z.strictObject({
 });
 /** a row's version and raw text are exactly what observed-remove merging compares */
 export type InboxRow = z.infer<typeof InboxRowSchema>;
-/** a named refusal preserves underlying store refusal evidence where available */
-export interface InboxRefusal { code: string; condition: string; remedy: Remedy; foundVersion?: string; provenance?: StoreRefusal | ListingOutcome }
+/** a named refusal preserves underlying store refusal evidence where available, and lists the queue conflicts behind it */
+export interface InboxRefusal { code: string; condition: string; remedy: Remedy; foundVersion?: string; conflicts?: QueueConflict[]; provenance?: StoreRefusal | ListingOutcome }
 /** something a command could not check or found odd, told beside a result that it did not stop */
 export const InboxWarningSchema = z.strictObject({ code: z.string().min(1), reason: z.string().min(1) });
 /** one such report */

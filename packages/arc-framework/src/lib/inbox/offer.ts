@@ -49,7 +49,8 @@ export async function selectQueueExecutionOffer(queue: QueueState, context: Inbo
 type MemberInspection = { kind: "ready" } | { kind: "skipped" | "left-out"; reason: string; remedy?: string };
 async function inspectMember(member: QueueReference, queue: StoreRecord | null, context: InboxContext): Promise<MemberInspection> {
   const queueConflict = await entryConflictReason(queue, member.id, context);
-  if (queueConflict !== null) return { kind: "skipped", reason: queueConflict };
+  if (queueConflict !== null) return { kind: "skipped", reason: queueConflict, remedy: "Read the queue with `arc errand queue --json`, which lists its `conflicts`. Repair any that cannot be read, "
+    + "then set the queue with `arc errand queue set`, naming every conflict's `id` in `settles`." };
   const source = await resolveEntryList(member.inbox, context);
   if (source.status === "refused") return { kind: "left-out", reason: source.refusal.condition };
   const conflict = await entryConflictReason(source.result.saved, member.id, context);

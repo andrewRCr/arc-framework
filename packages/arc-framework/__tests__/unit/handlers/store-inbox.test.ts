@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { createInboxHarness } from "../../helpers/inbox-harness.js";
+import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
+import { personal, setQueue } from "../../helpers/inbox-queue.js";
+import { success, testProvenance } from "../../helpers/store/suite-tools.js";
 import { handleInbox } from "../../../src/handlers/inbox.js";
 import { handleRoute } from "../../../src/handlers/route.js";
 import { handleErrandQueue, handleErrandQueueSet } from "../../../src/handlers/errand-queue.js";
@@ -108,11 +110,29 @@ describe("store entry command adapters", () => {
     expect(JSON.parse(show.value().stdout)).toMatchObject({ state: "listed", members: [{ id: routed.entryId, inbox: "personal" }] });
   });
 });
+it("shows a person each open conflict of the queue below its members, and in JSON", async () => {
+  const h = createInboxHarness();
+  await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two")].join("\n\n"));
+  expect(await setQueue(h.context, personal("11111111", "22222222"))).toMatchObject({ state: "set" });
+  const queue = success(await h.context.store.read({ reference: h.fixture.reference("personal/errand-queue") }));
+  const rank = /_Rank:_ `([^`]+)`/u.exec(queue.content)?.[1] ?? "";
+  for (const suffix of ["1", "2"]) success(await h.context.store.write({ action: "put", reference: queue.reference, expected: queue.version,
+    content: queue.content.replace(`\`${rank}\``, `\`${rank}${suffix}\``), provenance: testProvenance }));
+  const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo", now: h.context.now };
+  const json = sink(), text = sink();
+  await handleErrandQueue({ json: true }, undefined, { ...ports, output: json.output });
+  const listed = ErrandQueueResultSchema.parse(JSON.parse(json.value().stdout));
+  if (listed.state !== "listed") throw new Error("Expected the queue to be listed");
+  expect(listed.conflicts).toMatchObject([{ entry: "11111111", current: { rank: `${rank}1` }, incoming: { rank: `${rank}2` } }]);
+  await handleErrandQueue({}, undefined, { ...ports, output: text.output });
+  expect(text.value()).toEqual({ exit: 0, stderr: "", stdout: `personal:11111111 One\npersonal:22222222 Two\nConflict ${listed.conflicts[0]?.id ?? ""} is about 11111111. `
+    + `The queue shows personal:11111111 One, rank ${rank}1. The other version is personal:11111111 One, rank ${rank}2.\n` });
+});
 it("removes a listed entry by ID and exact version",async()=>{
  const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output};
- await handleInbox("personal",{json:true},undefined,ports);const result=JSON.parse(listed.value().stdout) as {entries:{id:string;version:string}[]};const entry=result.entries[0];if(!entry)throw new Error("No row");
+ await handleInbox("personal",{json:true},undefined,ports);const result=JSON.parse(listed.value().stdout) as {entries:{id:string;version:string}[]};const row=result.entries[0];if(!row)throw new Error("No row");
  const {handleUserInboxRemove}=await import("../../../src/handlers/user.js");const removed=sink();
- await handleUserInboxRemove({id:entry.id,expectedVersion:entry.version},undefined,{...ports,output:removed.output});
+ await handleUserInboxRemove({id:row.id,expectedVersion:row.version},undefined,{...ports,output:removed.output});
  expect(JSON.parse(removed.value().stdout)).toMatchObject({status:"ok",result:{disposition:"removed"}});
 });
 

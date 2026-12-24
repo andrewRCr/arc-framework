@@ -4,6 +4,7 @@ import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
 import { RemedySchema } from "../store/refusal.js";
 import { errandQueueStep } from "../store/pre-flip-steps.js";
 import type { LeftEntry } from "./decision.js";
+import { QueueConflictSchema, readQueueConflicts } from "./queue-conflicts.js";
 import { readQueueState } from "./queue-storage.js";
 import { replaceQueue, REBUILD_QUEUE, type JoiningReference } from "./queue-set.js";
 import { failure } from "./refusals.js";
@@ -12,10 +13,11 @@ import { InboxWarningSchema, type InboxContext, type InboxRefusal } from "./type
 export const QueueReferenceSchema = z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string().regex(/^[0-9a-f]{8}$/u) });
 /** versioned JSON input to the whole-queue setter. its `expectedVersion` is the version of the listing the members came
  * from: its `version`, a malformed listing's `foundVersion`, or `null` when the listing found no queue. a member that
- * joins gives its entry's version, as its inbox lists it, as its own `expectedVersion`; one already there needs none. */
+ * joins gives its entry's version, as its inbox lists it, as its own `expectedVersion`; one already there needs none.
+ * `settles` names, by the listing's `id`, every conflict open on the queue, which the set then ends. */
 export const ErrandQueueSetRequestSchema = z.strictObject({ schemaVersion: z.literal(1),
   members: z.array(QueueReferenceSchema.extend({ expectedVersion: z.string().min(1).optional() })),
-  expectedVersion: z.string().min(1).nullable() });
+  expectedVersion: z.string().min(1).nullable(), settles: z.array(z.string().min(1)).optional() });
 /** a displayed queue reference and its rank key */
 export const QueueMemberSchema = QueueReferenceSchema.extend({ title: z.string(), rank: z.string().min(1) });
 /** why one entry that was to join cannot, with the version, the new home or the Errand found */
@@ -24,11 +26,11 @@ export const QueueLeftSchema = QueueReferenceSchema.extend({ code: z.string(), r
 /** queue listing and setter share one complete result schema */
 export const ErrandQueueResultSchema = z.discriminatedUnion("state", [
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("errand-queue"), state: z.literal("listed"), members: z.array(QueueMemberSchema),
-    version: z.string().min(1).nullable() }),
+    version: z.string().min(1).nullable(), conflicts: z.array(QueueConflictSchema) }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("errand-queue"), state: z.literal("set"), members: z.array(QueueMemberSchema),
     version: z.string().min(1), warnings: z.array(InboxWarningSchema).optional() }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("errand-queue"), state: z.literal("refused"), code: z.string(), reason: z.string(), remedy: RemedySchema,
-    foundVersion: z.string().min(1).optional(), left: z.array(QueueLeftSchema).optional() }),
+    foundVersion: z.string().min(1).optional(), left: z.array(QueueLeftSchema).optional(), conflicts: z.array(QueueConflictSchema).optional() }),
 ]);
 /** one displayed list-qualified queue member */
 export type QueueMember = z.infer<typeof QueueMemberSchema>;
@@ -53,15 +55,17 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
   return { schemaVersion: 1, mode: "errand-queue", state: "set", members: set.members.map(publicMember), version: set.version,
     ...(set.warnings.length === 0 ? {} : { warnings: set.warnings }) };
 }
-/** list the queue in rank order without changing its document
+/** list the queue in rank order, with every open conflict, without changing its document
  * @param context - identity-bound store
  * @returns complete queue or refusal
  */
 export async function listErrandQueue(context: InboxContext): Promise<ErrandQueueResult> {
   if (!context.store.capabilities.stateOffBranch) return unavailable("read");
   const state = await readQueueState(context);
-  return state.status === "refused" ? refused(state.refusal) : { schemaVersion: 1, mode: "errand-queue", state: "listed",
-    members: state.result.members.map(publicMember), version: state.result.saved?.version ?? null };
+  if (state.status === "refused") return refused(state.refusal);
+  const { members, saved } = state.result;
+  return { schemaVersion: 1, mode: "errand-queue", state: "listed", members: members.map(publicMember), version: saved?.version ?? null,
+    conflicts: await readQueueConflicts(saved, context) };
 }
 
 /** name every entry that cannot join. a queue is one order, so one of them stops the whole set. */
@@ -86,7 +90,7 @@ function duplicateMember(members: readonly { inbox: string; id: string }[]): Inb
 function unavailable(operation: "read" | "set"): ErrandQueueResult { return refused({ code: "unsupported", condition: "The queue requires stateOffBranch capability.", remedy: { text: errandQueueStep(operation) } }); }
 function refused(refusal: InboxRefusal): ErrandQueueResult {
   return { schemaVersion: 1, mode: "errand-queue", state: "refused", code: refusal.code, reason: refusal.condition, remedy: refusal.remedy,
-    ...(refusal.foundVersion === undefined ? {} : { foundVersion: refusal.foundVersion }) };
+    ...(refusal.foundVersion === undefined ? {} : { foundVersion: refusal.foundVersion }), ...(refusal.conflicts === undefined ? {} : { conflicts: refusal.conflicts }) };
 }
 
 function publicMember(member: QueueMember): QueueMember { return { id: member.id, inbox: member.inbox, title: member.title, rank: member.rank }; }
