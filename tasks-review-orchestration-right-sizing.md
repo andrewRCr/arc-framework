@@ -1051,7 +1051,7 @@ continuation, session start follows the split, and the asks read what they show 
             - the criteria remedy names the response that carries findings, beside the clean return
         - Task 6.6.b's cells then pass as printed with no step entered by hand that a result should name.
 
-    - `[ ]` **6.6.b The vehicle matrix**
+    - `[x]` **6.6.b The vehicle matrix**
         - A singleton and a full Errand each land under a local source, hosted sources only, a local source that cannot
           run beside a hosted one, code review off, and no reader able to run (`landing-grid-singleton.e2e.test.ts`,
           `landing-grid-errand.e2e.test.ts`). Each runs the histories that apply to it: a fix's read by the read-source
