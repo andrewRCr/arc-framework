@@ -663,9 +663,10 @@ stored grant or log, which `arc autonomy show` prints, or in the record of the a
   without a grant. It closes where ARC launches the evaluator itself. **Sign:** two review acts in one log that name one
   launch.
 - **A run moved, or ended from another clone, while its own clone still works.** That clone learns of it at its next
-  sync (D2.3). The loss is a look run twice or published past, or an act under a grant already replaced or ended. The
-  remedy is to leave the Errand or end the grant where it runs, or to stop the session there first. **Sign:** an act in
-  the log that names a grant already replaced or ended.
+  sync (D2.3), so this takes a session still running there when the person moves or ends the run elsewhere. The loss is
+  a look run twice or published past, or an act under a grant already replaced or ended. An act admitted only once the
+  shared store had taken it would close this. The remedy is to leave the Errand or end the grant where it runs, or to
+  stop the session there first. **Sign:** an act in the log that names a grant already replaced or ended.
 - **One approved entry started twice.** A start pulls before it reads the entry (`prepareHandlerErrandAdoption`), and
   its locks are this machine's (`withRefLocks`), so two clones can both start it before either publishes. Both runs
   build and spend review, and either could merge on a merge given ahead. A start admitted only once the shared store had
@@ -1171,8 +1172,9 @@ Windows and macOS run the changed tests at each phase's close.
   read as they do now.
 - **An older build knows none of this, and nothing here guards against one.** The kinds are registered first, so a clone
   on that build syncs grants it does not use. If it takes over a granted Errand, it shows today's stops and logs none of
-  them, so a merge given ahead can outlast a stop made there. End the grant before running a granted Errand on an older
-  build. The state-storage register's rows for the new kinds say so.
+  them, so a merge given ahead can outlast a stop made there. That takes one Errand worked on two versions of ARC during
+  one run. Only updating the older one closes it, since it cannot record what it does not know. End the grant before
+  running a granted Errand on an older build. The state-storage register's rows for the new kinds say so.
 - **Both new settings are optional.** `autonomy.ceiling` allows grants by default, since each still takes a person's
   confirmation. `arc.diffCommand` defaults to a plain `git diff`.
 
