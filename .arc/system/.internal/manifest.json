@@ -194,7 +194,7 @@
     },
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
-      "pristine_hash": "f90a30764ae2b38da737cddb9cd9f2cbe8a904f5b3a4f037c46fc6b6cc9eec77"
+      "pristine_hash": "db2b363e6b946c7370a880ff62827a6b32b6db0a554e7636a3ce0e09ed8124c7"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
@@ -250,7 +250,7 @@
     },
     "system/.internal/scripts/validate-links.sh": {
       "classification": "Framework",
-      "pristine_hash": "5197c3e6b33887609dd63762ec7d3b50d7a1a182c62c236bedc8bbf1cbef9ae5"
+      "pristine_hash": "8e5f69e65b980627188cd1094fcc1da5832156d17665f6b047d335af39355a5e"
     },
     "system/.internal/scripts/verify-integrity.sh": {
       "classification": "Framework",
