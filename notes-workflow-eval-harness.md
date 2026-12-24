@@ -277,6 +277,45 @@
   settled. Both are settled at the cause in this set. A fix check of these fixes follows. No second complete pass
   follows it unless it finds a critical or major fault in the two cause passages or in the new rule of F3.
 
+### Loop 3, fix check, round 1 since pass 1
+
+- **Reviewed:** the change from the versions pass 1 read to the draft as its fixes left it, kept version sha256
+  `125dd68e1aa3ef6ffced47f646f114b573ec8d0cea2ca4ccbfec8c6eb62db17e`, and this file,
+  `33d826584571d957afb62c9f7c5c645e12633e842a27b4bcd7e732d30ba2cc44`. `draft-workflow-eval-coverage.md` was unchanged
+  (`6ceddf53687ec09aee1e652ecc1fc35ea73e0165f75e3f3ec6a49bee5dad9d87`). The four fix-check axes, with the same two
+  grading rules. One independent reviewer on a disposable clone, given both versions of each file, the account of the
+  fixes and the same evidence. It loaded no session files.
+- **Look files,** in the same folder: prompt `aaeda052d270b2559e656e2fa176d49bd2dfb5a0341dfd5b8d343a7fd46fca59.md`,
+  report `9693a031fb22898b460ca86a6d896327798002e9620b0f26b59541ecf41edb50.md`.
+- **Result:** the fixes did not hold. 10 findings, none refuted. Verified 7 major and 3 minor, against the reviewer's 8
+  and 2. The major ones come from three causes: the regression rule, the batch script's controls, and when a mark or key
+  is fixed.
+- **Approved:** 10 fixes, one of them new design (F4).
+
+| Finding | Verified               | Cause               | Origin                                                           | Account                                                                                                                                                                                                                                                                                                                 |
+| ------- | ---------------------- | ------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major                  | `regression-rule`   | this pass's fix of F3                                            | A scenario's own files are those the repository holds for it, defined in § Cost and used in § Baselines and § Regression, and rebuilding its prepared repository changes none of them. A rerun scores both sides with those files as they stand at the commit under test and records two commits for the previous side. |
+| F2      | major                  | `regression-rule`   | this pass's fix of F2, on a change approved between the loops    | The rerun has its own reading in § Regression, by the comparison's bar, with no gate and nothing said about a passage. It is no longer read by the comparison's rules with an exception.                                                                                                                                |
+| F3      | major                  | `controls-in-prose` | this pass's fix of F5 and the correction made while grounding it | An invocation runs exactly one trial: the batch script builds each to resolve to one and voids whole any whose record shows more. The sentences naming one version, one repeat and one variant are gone.                                                                                                                |
+| F4      | major                  | `controls-in-prose` | this pass's fix of F7                                            | New design. The slip check is made as each trial ends, before another is admitted, so a run of void trials, in the order trials end, stops the batch. The judge runs afterwards, and a run of no-answers from it stops the scoring. § Cost and the method's line on the cap say the same.                               |
+| F5      | minor (reported major) | `controls-in-prose` | this pass's fix of F6                                            | The count holds every use the sessions' records show. A call cut off before its use was written is a stated limit, bounded by the calls in flight, and the cap is set with room for it.                                                                                                                                 |
+| F6      | major                  | `controls-in-prose` | this pass's fix of F8                                            | The slip check reads only what the record shows the person was given and answered, and not a last message the dialog ended on before the person was asked.                                                                                                                                                              |
+| F7      | major                  | `freeze-deadline`   | this pass's fix of F1                                            | One deadline in § Pass marks and rules for every mark, rule, scorer and key: fixed by a reviewed commit before the first trial that counts toward a result under it. A rehearsal's trials are leads that never join a result. The other statements of the deadline follow it.                                           |
+| F8      | major                  | `freeze-deadline`   | a fix of the first loop's pass, beside this pass's fix of F12    | The code keys are frozen before the next review batch runs, as the plan's key is, and the starting text below says the same.                                                                                                                                                                                            |
+| F9      | minor                  |                     | this pass's fix of F10                                           | `draft-workflow-eval-coverage.md` says the first unit shows only that the items session start's rule asks its report to carry reach the report.                                                                                                                                                                         |
+| F10     | minor                  |                     | this pass's fix of F19                                           | The first trials' record below names `manual` for the short-session multiples and gives the `on-workflow` pair.                                                                                                                                                                                                         |
+
+- **Where the slip check runs (F4), a choice:** as each trial ends. It keeps the stop on a run of slips that the second
+  loop's pass asked for, and moves one call that already exists. Weighed for proportion: no call, record or state is
+  added, and the lighter alternative, a void found at scoring stopping only reruns, would have cut that stop.
+- **The controls, stated by what they guarantee:** all four sentences written under that approach at pass 1 failed this
+  check, three by promising what the script cannot observe or do and one by naming settings in place of the property.
+  The approach stands. Each sentence now names what is observed and what happens when it cannot be.
+- **Where the review stands:** the stop set after pass 1 depended on this check finding nothing critical or major in the
+  two cause passages or in the rule of F3, and it found such faults in all three, so that stop did not apply. A second
+  fix check of these repairs follows, and a second complete pass once the rounds converge. § Regression has been
+  rewritten twice since a complete pass read it.
+
 ## First trials' record
 
 The tables and figures of the first trials, kept here until the unit publishes results computed by script from a
@@ -445,12 +484,13 @@ cache costs a twentieth or less of a new one, so counting tokens overstates re-r
 differently, so list price is a common scale and not what was paid. The split of a call's cost over its parts is an
 allocation; the counts of calls are measured.
 
-- **A short session costs about three times a plain one.** On the first batch's two tasks, ARC against the plain agent
-  told to ask and stop is 6.1 times by the agent's own tokens and 5.3 times by whole trials, as the table gives them,
-  3.6 times by price as recorded ($1.10 against $0.30 a trial), and 2.8 times with nothing in the cache ($1.52 against
-  $0.53). With nothing cached, about half of the gap is the session start and the 41K more context it leaves; the rest
-  is more calls, 15 after the first turn against 4, and more stops, 5.4 replies against 3. The design conversation has
-  the same shape: 4.7 times as recorded and 3.2 times with nothing cached.
+- **A short session costs about three times a plain one.** On the first batch's two tasks, ARC under `manual` against
+  the plain agent told to ask and stop is 6.1 times by the agent's own tokens and 5.3 times by whole trials, as the
+  table gives them, 3.6 times by price as recorded ($1.10 against $0.30 a trial), and 2.8 times with nothing in the
+  cache ($1.52 against $0.53). Under `on-workflow` the two price figures are 3.3 and 2.6. With nothing cached, about
+  half of the gap is the session start and the 41K more context it leaves; the rest is more calls, 15 after the first
+  turn against 4, and more stops, 5.4 replies against 3. The design conversation has the same shape: 4.7 times as
+  recorded and 3.2 times with nothing cached.
 - **By part, the ARC two-task trial** is the work, tests and Git 47%, reading ARC's text and the unit's records 26%,
   reports 14% and `arc` commands 12%.
 - **In long work the work is about seven tenths of the cost.** Six stretches of this project's design, building, review
@@ -508,13 +548,12 @@ batch. The two rules held after the first batch stay held on the terms above.
 
 - **Plan review and code review.** _Pass:_ for each case, the share of its key's faults found by one fresh read, by two
   and by three, averaged over the orders of the repeats and never pooled over cases, with objections to accepted choices
-  counted against it where the key lists such choices. Keys are frozen before the batch is scored (§ Scenarios). _Rule:_
-  it runs one way only. If a second fresh read adds at least a fifth of a case's key, in every case and every order of
-  the repeats, a second pass is worth paying for on that kind of change. If it adds less, the result does not say to
-  stop, because a pass in ARC also reads the repairs and these trials do not. If no review under ARC's reviewer brief
-  finds more faults than any review under the one-line request, in every case, replace the brief with the line. That is
-  how "every repeat agrees" was read for the first batch. Cost is reported beside the faults and does not decide the
-  rule.
+  counted against it where the key lists such choices. Keys are frozen before the batch runs (§ Scenarios). _Rule:_ it
+  runs one way only. If a second fresh read adds at least a fifth of a case's key, in every case and every order of the
+  repeats, a second pass is worth paying for on that kind of change. If it adds less, the result does not say to stop,
+  because a pass in ARC also reads the repairs and these trials do not. If no review under ARC's reviewer brief finds
+  more faults than any review under the one-line request, in every case, replace the brief with the line. That is how
+  "every repeat agrees" was read for the first batch. Cost is reported beside the faults and does not decide the rule.
 - **Two tasks.** _Rule:_ a stop that never catches or settles anything becomes a candidate to loosen. One that does
   stays the default, and a wider level that the person chooses for the work in hand may pass it, as `autonomy-levels`
   settles.
@@ -565,7 +604,12 @@ Cases for the build's tests of the batch script's controls, from the reviews:
 
 - a usage stop holds every later call, scoring included;
 - a check that returns no answer voids its trial;
-- an interrupted or void trial's tokens stay in the batch's total when the trial runs again;
-- the stop for a run of void trials, with voids found while trials run, at scoring and after a restart;
-- the slip check reads each of the agent's messages as the person received it;
-- one trial for each invocation of the runner, in its own sandbox and admitted by the cap.
+- an interrupted or void trial's recorded tokens stay in the batch's total when the trial runs again, and a call cut off
+  before its use was written is the one thing the count misses;
+- the stop for a run of void trials, in the order trials end, with the slip check made at each trial's end, and after a
+  restart;
+- a run of no-answers from the judge stops the scoring;
+- the slip check reads each message as the runner delivered it, beside the person's answer, and skips a last message the
+  dialog ended on before the person was asked;
+- one trial for each invocation of the runner, in its own sandbox and admitted by the cap, with an invocation whose
+  record shows more than one void whole.
