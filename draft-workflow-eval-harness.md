@@ -58,7 +58,8 @@ close:_ nothing moves on size, and the size is read again when the task list exi
 - scenarios seeded from session records: the review chain on an Errand, closing a task, a refusal with a remedy, and a
   delegated build that keeps planning references out of code;
 - the trial of a fix check: a change as first reviewed, its repaired version and the approved fixes, scored against what
-  the recorded fix-check round accepted. Until then nothing tries whether a planning fix check is worth its cost;
+  the recorded fix-check round accepted. Until then nothing tries whether a planning fix check is worth its cost, and
+  the count from records (§ Scenarios) is the part of that answer kept here;
 - the handoff removal test: a handoff with one item taken out, scored on the session's next action. Until then no
   handoff item can be cut on this unit's evidence;
 - growth toward CI, and with it a run on an API key, its dollar cap and its key handling. Nothing is lost before then,
@@ -98,7 +99,8 @@ taken out, scored on the next action, and that is the later unit's too.
 
 **From records, with no or few new runs:** what each stop's reply was, with a comprehension stop never judged by its
 reply; what an independent criteria read adds after a fresh session's walk (`faee005e`); what review findings were
-worth; and whether a fresh reader can answer why something was done.
+worth; whether a fresh reader can answer why something was done; and how often a planning fix check found something
+critical or major, and how often the repair itself had caused it, counted from the stored review records.
 
 **The wider autonomy levels** (`dd9523e1`) take three runs, for `autonomy-levels`' rule on undecided points. This unit
 reports their results and `autonomy-levels` decides on them.
