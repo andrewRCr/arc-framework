@@ -11,7 +11,8 @@ import { readCommandResult } from "../../src/handlers/command-result-reading.js"
 type Result = { exitCode: number; stdout: string; stderr: string };
 type Cli = (args: string[], input?: unknown) => Promise<Result>;
 type Supply = { path: string[]; detail: string };
-export type Continuation = { argv: string[]; stdin?: unknown; supply?: Supply[]; reference?: { value: string; lifetime: string } };
+export type Continuation = { argv: string[]; stdin?: unknown; supply?: Supply[]; reference?: { value: string; lifetime: string };
+  awaits?: "owner-decision" };
 type Printed = Record<string, unknown> & { state?: string; status?: string; nextAction?: unknown; continuation?: Continuation };
 
 /**
@@ -51,12 +52,13 @@ if (args[0] === "pr" && args[1] === "create") {
 const VERBS = [
   "review local prepare", "review local attest", "review local resume", "review local cancel", "review hosted request",
   "review hosted await", "review hosted settle", "review change-request open", "review change-request resolve",
-  "review checks await", "review pre-publication", "review resolve", "review respond", "review reduce", "review status",
-  "review stop", "review launch", "integrate checkpoint", "integrate merge", "errand merge", "base merge", "check new-head",
-  "publish",
+  "review checks await", "review changeset resolve", "review pre-publication", "review resolve", "review respond",
+  "review reduce", "review status", "review stop", "review launch", "integrate checkpoint", "integrate merge", "errand merge",
+  "base merge", "check new-head", "handoff write", "publish", "status",
 ].map(verb => verb.split(" "));
 
-function verbOf(args: readonly string[]): string {
+/** the verb a command's arguments begin with */
+export function verbOf(args: readonly string[]): string {
   const verb = VERBS.find(words => words.every((word, index) => args[index] === word));
   if (verb === undefined) throw new Error(`No known verb begins ${args.join(" ")}`);
   return verb.join(" ");
