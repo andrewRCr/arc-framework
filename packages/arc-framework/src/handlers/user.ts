@@ -8,6 +8,7 @@ import { openDefaultStore } from "./lifecycle-shared.js";
 import { runLegacyStoreUserReferenceReconcile } from "./user-reference-legacy-store.js";
 import { resolvePersonalPaths } from "../lib/personal-paths.js";
 import { runStoreUserReferenceReconcileCommand } from "./user-reference-store.js";
+import type { FillingListWarning } from "../lib/store/filling-lists.js";
 import type { StoreRefusal } from "../lib/store/refusal.js";
 
 
@@ -105,6 +106,7 @@ function emitUserReferenceResult(
     authority: UserReferenceEvidenceAuthorityResult;
     plan: ReturnType<typeof planUserReferenceReconcile> | null;
     refusal?: StoreRefusal;
+    warnings?: readonly FillingListWarning[];
   },
   warning?: string,
 ): void {
@@ -133,6 +135,7 @@ function emitUserReferenceResult(
     `${result.status}: ${result.plan?.edits.length ?? 0} managed edit(s), `
     + `${(result.plan?.advisories.length ?? 0) + (result.plan?.scratch?.advisories.length ?? 0)} advisory finding(s).`,
   );
+  for (const { reason } of result.warnings ?? []) p.log.warn(reason);
   const scratch = result.plan?.scratch?.advisories ?? [];
   if (scratch.length > 0) p.log.info(["Scratch folders:", ...scratch.map(advisory => `- ${advisory.text}`)].join("\n"));
 }

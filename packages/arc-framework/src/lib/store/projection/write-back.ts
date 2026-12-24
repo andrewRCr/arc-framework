@@ -17,7 +17,7 @@ import type { ProjectionLocation } from "./location.js";
 import { gateRead, type ReadGateVerdict } from "./read-gate.js";
 import { parseStampedFile } from "./stamp.js";
 import type { TakeInPort, TakeInRead, TakeInRequest, TakeInResult, TakeInResolution } from "./take-in-port.js";
-import type { WriteInput } from "../write.js";
+import type { WriteInput, WriteResult } from "../write.js";
 import type { WritePlacement } from "../placement.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
 import { recordWriteBackSent } from "./aside-copies.js";
@@ -51,7 +51,7 @@ const kinds = createKindRegistry(PRODUCTION_REGISTRATIONS);
 /** The store and checkout state used by a caller that already owns the projection lock. */
 export interface WriteBackContext {
   readonly checkpoint?: () => Promise<void>;
-  readonly onWrite?: () => void;
+  readonly onWrite?: (written: WriteResult) => void;
   readonly onSend?: () => void;
   readonly store: Store;
   readonly location: ProjectionLocation;

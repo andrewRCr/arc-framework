@@ -1,6 +1,7 @@
 /** arc entry edit: change entries where they are, each only while it is as its decider saw it */
 import { z } from "zod";
 import { localCalendarDate } from "../local-calendar-date.js";
+import { fillingListWarnings } from "../store/filling-lists.js";
 import { changeEntryFields, type EntryField } from "../store/kinds/entry-fields.js";
 import { entryEditStep } from "../store/pre-flip-steps.js";
 import { runDecision, type DecisionPlan, type InboxDecision } from "./decision.js";
@@ -67,7 +68,7 @@ export async function editEntries(edits: readonly EntryEdit[], context: InboxCon
     if (stayed === undefined) throw new Error(`${entry.list}:${entry.id} was neither edited nor left`);
     return leftEntryResult(entry, stayed.refusal);
   });
-  const warnings = written?.batch === null ? [] : written?.result.warnings ?? [];
+  const warnings = written === null || written.batch === null ? [] : [...written.result.warnings, ...fillingListWarnings(written.batch)];
   return { schemaVersion: 1, mode: "entry-edit", state: "settled", entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 

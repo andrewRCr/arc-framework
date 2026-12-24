@@ -1,6 +1,7 @@
 /** arc entry remove: take entries out of one list with a kind and a reason, each only while it is as its decider saw it */
 import { z } from "zod";
 import { SlugSchema } from "../kernel/index.js";
+import { fillingListWarnings } from "../store/filling-lists.js";
 import { sameReference } from "../store/identity.js";
 import { entryRemoveStep } from "../store/pre-flip-steps.js";
 import { RemovalKindSchema, RemovalReasonSchema, type RemovalRecord } from "../store/removal-record.js";
@@ -94,7 +95,7 @@ export async function removeEntries(removals: readonly EntryRemovalRequest[], co
     if (!written?.result.records.has(entry)) throw new Error(`${entry.list}:${entry.id} was neither removed nor left`);
     return { id: entry.id, list: entry.list, outcome: "removed" as const };
   });
-  const warnings = written?.result.warnings ?? [];
+  const warnings = [...written?.result.warnings ?? [], ...fillingListWarnings(written?.batch)];
   return { schemaVersion: 1, mode: "entry-remove", state: "settled", entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 

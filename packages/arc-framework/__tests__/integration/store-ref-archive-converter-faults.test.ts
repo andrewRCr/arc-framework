@@ -27,7 +27,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   } });
   expect(await f.settle()).toBe(before);
   await restore();
-  success(await invoke());
+  success<unknown>(await invoke());
   expect(success(await f.store.read({ reference: record.reference })).content).toBe(mode === "write" ? write.content : record.content);
 });
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { RemedySchema } from "../store/refusal.js";
 import { SlugSchema } from "../kernel/index.js";
 import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
-import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
+import { InboxWarningSchema, type InboxContext, type InboxRefusal, type InboxWarning } from "./types.js";
 import { resolveEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { acceptsEntries } from "./admission.js";
@@ -16,7 +16,9 @@ import { moveDecision, type MovedEntry } from "./route-move.js";
 import type { MoveRequest } from "./route-place.js";
 import { RouteSetResultSchema } from "./route-request.js";
 import { prepareTemplate, RouteTemplateSchema } from "./route-template.js";
+import { fillingListWarnings } from "../store/filling-lists.js";
 import { PROJECTED_RECORD_MAX_BYTES } from "../store/limits.js";
+import type { BatchResult } from "../store/write.js";
 import { routeStep } from "../store/pre-flip-steps.js";
 /** move form fields, insert form stdin bytes, or a request for the destination section's template */
 export interface RouteEntryInput { entryId?: string; from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; content?: string; template?: boolean;
@@ -65,7 +67,8 @@ async function insertEntry({ to, section, content, from, expectedVersion, homeVe
   const asked = readEntryOptions(options);
   if (asked.status === "refused") return routeRefusal(asked.refusal);
   const settled = await runRoute(insertDecision({ to, content, options: asked.result, ...(section === undefined ? {} : { section }) }, context), context);
-  return settled.status === "refused" ? routeRefusal(settled.refusal) : routed({ ...settled.result, state: "routed" }, settled.result.warnings);
+  return settled.status === "refused" ? routeRefusal(settled.refusal)
+    : routed({ ...settled.result, state: "routed" }, [...settled.result.warnings, ...fillingListWarnings(settled.batch)]);
 }
 
 async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
@@ -76,7 +79,7 @@ async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, sect
   if (settled.status === "refused") return routeRefusal(settled.refusal);
   const moved = settled.result.moved.get(request);
   if (moved === undefined) throw new Error(`${request.list}:${request.id} was neither moved nor left`);
-  return routed(moved, settled.result.warnings);
+  return routed(moved, [...settled.result.warnings, ...fillingListWarnings(settled.batch)]);
 }
 
 /** move the entries named, in one write and in the order given. each that cannot move is left where it is and named, and
@@ -97,7 +100,7 @@ export async function routeEntries(moves: readonly MoveRequest[], context: Inbox
     const { state, ...place } = moved;
     return { id: move.id, list: move.list, outcome: state, ...place };
   });
-  const warnings = written?.result.warnings ?? [];
+  const warnings = [...written?.result.warnings ?? [], ...fillingListWarnings(written?.batch)];
   return { schemaVersion: 1, mode: "route", state: "settled", entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
@@ -115,13 +118,13 @@ const PROVENANCE = { verb: "route", lifecycleAction: "route" };
 
 /** run a decision that names one entry or none, so whatever is left is the whole answer */
 async function runRoute<Entry, Records, Passed, Result>(decision: InboxDecision<Entry, Records, Passed, Result>,
-  { store }: InboxContext): Promise<{ status: "refused"; refusal: EntryRefusal } | Extract<InboxOutcome<Result>, { status: "ok" }>> {
+  { store }: InboxContext): Promise<{ status: "refused"; refusal: EntryRefusal } | { status: "ok"; result: Result; batch: BatchResult | null }> {
   const settled = await runDecision(decision, { store, provenance: () => PROVENANCE });
   if (settled.status === "refused") return settled;
   const { left: [left], written } = settled.result;
   if (left !== undefined) return { status: "refused", refusal: left.refusal };
   if (written === null) throw new Error("a decision that leaves nothing has a result");
-  return { status: "ok", result: written.result };
+  return { status: "ok", ...written };
 }
 
 function routed({ state, entryId, destination, carried }: Omit<MovedEntry, "version">, warnings: readonly InboxWarning[] = []): RouteResult {

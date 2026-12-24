@@ -1,5 +1,6 @@
 /** arc entry split: put several entries in one entry's place, in one write, only while it is as its decider saw it */
 import { z } from "zod";
+import { fillingListWarnings } from "../store/filling-lists.js";
 import { entryEditStep } from "../store/pre-flip-steps.js";
 import { runDecision, type InboxDecision } from "./decision.js";
 import { refusedRequest, RefusedRequestSchema } from "./entry-set-result.js";
@@ -38,7 +39,8 @@ export async function splitEntry(split: EntrySplit, context: InboxContext): Prom
   const { left: [left], written } = settled.result;
   if (left !== undefined) return refused(left.refusal);
   if (written === null) throw new Error("a split that leaves nothing has a result");
-  return { schemaVersion: 1, mode: "entry-split", state: "split", list: split.list, ...written.result };
+  const { entries } = written.result, warnings = [...written.result.warnings ?? [], ...fillingListWarnings(written.batch)];
+  return { schemaVersion: 1, mode: "entry-split", state: "split", list: split.list, entries, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
 function refused(refusal: EntryRefusal): EntrySplitResult { return { ...refusedRequest(refusal), mode: "entry-split" }; }

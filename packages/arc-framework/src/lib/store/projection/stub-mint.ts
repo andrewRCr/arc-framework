@@ -40,7 +40,7 @@ export async function mintProjectionMetadata(root: ProjectionRootState, index: P
   await root.context.checkpoint?.();
   const minted = await root.mint({ store: root.store, checkout: root.checkout, params: proposed.params });
   if (minted.kind === "refused") return minted;
-  root.context.onWrite?.();
+  root.context.onWrite?.(minted.receipt);
   const version = minted.receipt.version;
   if (version === undefined) throw new Error("A stub creation returned no version");
   const receipt: MintedStubReceipt = { reference: minted.receipt.reference, version };

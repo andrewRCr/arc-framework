@@ -5,6 +5,7 @@ import { onCheckoutChange } from "../../git/checkout-change.js";
 import { canonicalCheckoutSync } from "./checkout-identity.js";
 import type { Store } from "../contract.js";
 import type { RecordReference } from "../identity.js";
+import type { WriteResult } from "../write.js";
 import type { HistoryMemo } from "./base-recovery.js";
 import type { ProjectionStubMintPort } from "./stub-mint-port.js";
 import type { ProjectionLocation } from "./location.js";
@@ -115,6 +116,8 @@ export interface ProjectionProcessState {
   readonly notices: string[];
   readonly diagnostics: WriteBackDiagnostic[];
   readonly resolutions: WriteBackResolution[];
+  /** the writes `arc save` has yet to account for in its result, null once it has answered */
+  unansweredWrites: WriteResult[] | null;
   readonly relocked: { path: string; remedy: import("../refusal.js").Remedy }[];
 }
 
@@ -124,7 +127,7 @@ function freshState(composedCapabilities = new Map<string, boolean>()): Projecti
     history: null, materializeSpawn: null, roots: new Map(), retiring: new Set(), faulted: new Set(), actors: new Map(),
     capabilities: new Map(composedCapabilities), composedCapabilities,
     engineCapabilityRoots: new Set(), layoutContexts: new Map(), configurations: new Map(), fanOutRounds: new Set(),
-    notices: [], diagnostics: [], resolutions: [], relocked: [] };
+    notices: [], diagnostics: [], resolutions: [], unansweredWrites: [], relocked: [] };
 }
 const key = Symbol.for("arc.projection.command-state");
 const processState = globalThis as typeof globalThis & { [key]?: ProjectionProcessState };
