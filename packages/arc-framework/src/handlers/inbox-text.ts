@@ -1,7 +1,10 @@
-/** the words that readers of an inbox share: where an entry went, why it is set apart, and what could not be read */
+/** the words that readers of an inbox share: where an entry went, why it is set apart or was removed before, and what could not be read */
+import type { z } from "zod";
 import type { EntryHome } from "../lib/inbox/entry-readings.js";
+import type { PastRemovalSchema } from "../lib/inbox/past-removals.js";
 import type { SetApartReason } from "../lib/inbox/set-apart.js";
 import type { InboxWarning } from "../lib/inbox/types.js";
+import { localCalendarDate } from "../lib/local-calendar-date.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, type MalformedListEntry } from "../lib/store/kinds/entry-list.js";
 
 /** say why an entry is set apart, in a clause without a final period
@@ -24,6 +27,13 @@ export function describeHome({ list, identity, name, type, state }: EntryHome): 
   if (list === "personal") return `the personal inbox of ${identity ?? "another person"}`;
   if (name !== undefined) return `${type === "errand" ? "Errand" : "design unit"} ${name}`;
   return `${list}, ${state === "ended" ? "which has ended" : "whose record cannot be read"}`;
+}
+
+/** say how, when and by whom an entry was removed before, and why
+ * @param removal - one recorded removal of it
+ */
+export function describeRemoval({ kind, removedAt, removedBy, from, reason }: z.infer<typeof PastRemovalSchema>): string {
+  return `${kind} on ${localCalendarDate(new Date(removedAt))} by ${removedBy}, from ${from.list}: ${reason}`;
 }
 
 /** write what a read could not take in, one line for each

@@ -20,9 +20,16 @@ const JudgedRowSchema = InboxRowSchema.extend({
   ageDays: z.number().int().nonnegative().nullable(),
   /** the first sentence of its opening, null when it has none */
   opening: z.string().min(1).nullable() });
-/** a listed row with what the view says of it: whether it can start or, in place of that, every reason it is set apart */
-export const ProjectEntrySchema = z.union([JudgedRowSchema.extend({ status: EntryStatusSchema }),
-  JudgedRowSchema.extend({ setApart: z.array(SetApartReasonSchema).min(1) })]);
+/** a listed row that a decision can be carried out on, with what the view says of it and whether it can start */
+export const OpenEntrySchema = JudgedRowSchema.extend({ status: EntryStatusSchema });
+/** one such entry */
+export type OpenEntry = z.infer<typeof OpenEntrySchema>;
+/** a listed row with what the view says of it and, in place of a status, every reason it is set apart */
+export const ApartEntrySchema = JudgedRowSchema.extend({ setApart: z.array(SetApartReasonSchema).min(1) });
+/** one such entry */
+export type ApartEntry = z.infer<typeof ApartEntrySchema>;
+/** an entry of the view, which is one or the other */
+export const ProjectEntrySchema = z.union([OpenEntrySchema, ApartEntrySchema]);
 /** one such entry */
 export type ProjectEntry = z.infer<typeof ProjectEntrySchema>;
 
@@ -50,25 +57,37 @@ export interface ProjectInboxFilter { readonly area?: string; readonly kind?: st
 export async function readProjectInbox({ reviewAfterDays, area, kind }: { reviewAfterDays: number } & ProjectInboxFilter, context: InboxContext): Promise<ProjectInboxResult> {
   const obstacle = findListingObstacle({ list: "project" }, context);
   if (obstacle !== null) return refuseInboxListing("project", obstacle);
-  const readings = shareEntryReadings(context), list = await readings.list("project");
-  if (list.status === "refused") return refuseInboxListing("project", list.refusal);
-  const malformed: MalformedListEntry[] = [], rows = rowsInList(list.result, malformed);
-  if (rows.status === "refused") return refuseInboxListing("project", rows.refusal);
-  const chosen = rows.result.filter(({ fields }) => (area === undefined || fields.Area === area) && (kind === undefined || fields.Kind === kind));
-  const judged = await judgeEntries(chosen, list.result, { readings, reviewAfterDays }, context);
+  const judged = await judgeProjectInbox({ reviewAfterDays, area, kind }, shareEntryReadings(context));
   if (judged.status === "refused") return refuseInboxListing("project", judged.refusal);
-  const { entries, warnings } = judged.result;
+  const { entries, malformed, warnings } = judged.result;
   return { schemaVersion: 1, mode: "inbox", state: "listed", list: "project", entries,
     ...(malformed.length === 0 ? {} : { malformed: malformed.map(namedMalformedEntry) }), ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
-async function judgeEntries(rows: readonly InboxRow[], list: ResolvedEntryList, { readings, reviewAfterDays }: { readings: EntryReadings; reviewAfterDays: number },
-  context: InboxContext): Promise<InboxOutcome<{ entries: ProjectEntry[]; warnings: InboxWarning[] }>> {
+/** the project inbox as read, with the view's judgment of each entry it was narrowed to, and what could not be read */
+export interface JudgedInbox { list: ResolvedEntryList; rows: InboxRow[]; malformed: MalformedListEntry[]; entries: ProjectEntry[]; warnings: InboxWarning[] }
+
+/** judge the project inbox's entries through the caller's own readings, so that what it goes on to read of them is shared
+ * @param input - as `readProjectInbox` takes it
+ * @param readings - the caller's readings
+ * @returns the inbox and its judged entries, or a refusal as `readProjectInbox` gives it
+ */
+export async function judgeProjectInbox({ reviewAfterDays, area, kind }: { reviewAfterDays: number } & ProjectInboxFilter, readings: EntryReadings): Promise<InboxOutcome<JudgedInbox>> {
+  const list = await readings.list("project");
+  if (list.status === "refused") return list;
+  const malformed: MalformedListEntry[] = [], rows = rowsInList(list.result, malformed);
+  if (rows.status === "refused") return rows;
+  const chosen = rows.result.filter(({ fields }) => (area === undefined || fields.Area === area) && (kind === undefined || fields.Kind === kind));
+  const judged = await judgeEntries(chosen, list.result, { readings, reviewAfterDays });
+  return judged.status === "refused" ? judged : { status: "ok", result: { list: list.result, rows: rows.result, malformed, ...judged.result } };
+}
+
+async function judgeEntries(rows: readonly InboxRow[], list: ResolvedEntryList, { readings, reviewAfterDays }: { readings: EntryReadings; reviewAfterDays: number }): Promise<InboxOutcome<{ entries: ProjectEntry[]; warnings: InboxWarning[] }>> {
   if (rows.length === 0) return { status: "ok", result: { entries: [], warnings: [] } };
   const [receipts, partial] = await Promise.all([readings.receipts(), readings.partial()]);
   if (receipts.status === "refused") return receipts;
   // a malformed entry has no row to add to, so it is only named
-  const divided = await divideInbox({ rows, malformed: [] }, list, { receipts: receipts.result, partial, work: readings }, context);
+  const divided = await divideInbox({ rows, malformed: [] }, list, { receipts: receipts.result, partial, work: readings, conflicts: readings.conflicts });
   if (divided.status === "refused") return divided;
   const reasons = new Map(divided.result.apart.map(entry => [entry.id, entry.reasons]));
   const entries = await Promise.all(rows.map(async (row): Promise<ProjectEntry> => {

@@ -166,6 +166,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc inbox project --kind Fix", "See which project fixes are ready, and what the others wait for"],
       ["arc inbox personal --target my-unit --json", "List your entries that name a design unit"],
       ["arc inbox personal --triage --json", "Read everything a triage plans from"],
+      ["arc inbox project --review", "See which project entries are due for an answer, in the order to take them"],
     ],
     notes: [
       ["The project inbox:", "Counts by area and kind, with the age of the oldest entry in each. The entries that need a decision, then those due for review, "
@@ -175,6 +176,10 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["The triage read:", "The undecided entries, each with its past removals from either inbox. The entries set apart, each with why: queued, in flight, edited after it moved, in conflict, or malformed. "
         + "Your Errand queue, with where each member went whose entry is gone. Each design unit an entry names, with its owner, state and scope window. "
         + "The search for past removals covers two periods of inbox.review_after_days."],
+      ["The review read:", "The project entries that nobody has answered about for inbox.review_after_days, each with its past removals from either inbox over two such periods. "
+        + "First those more than 30 days overdue or without a date, then the others you captured, then the rest, each oldest first. "
+        + "Past half of the most the list can hold, those not due yet follow, closest to their review first. "
+        + "It leaves out the entries set apart, and one in your Errand queue that arc errand next would not pass over. --review goes with --json alone."],
     ],
   },
   "route": {

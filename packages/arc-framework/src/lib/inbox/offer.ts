@@ -7,7 +7,7 @@ import { latestReceiptFrom, listCoordinate } from "./receipts.js";
 import { findCameBack, leaveCameBack } from "./came-back.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
 import { errandHome } from "./errand-home.js";
-import { entryConflictReason } from "./conflicts.js";
+import { conflictReasons } from "./conflicts.js";
 import { leaveInFlight } from "./in-flight-check.js";
 import { describeWaitValues, readReadiness, type EntryReadiness } from "./readiness.js";
 import type { StoreRecord } from "../store/read.js";
@@ -51,14 +51,22 @@ export async function selectQueueExecutionOffer(queue: QueueState, context: Inbo
 }
 
 type PassedOver = { kind: "skipped" | "left-out"; reason: string; remedy?: string };
-type MemberInspection = { kind: "ready" } | PassedOver;
-async function inspectMember(member: QueueReference, queue: StoreRecord | null, readings: EntryReadings, context: InboxContext): Promise<MemberInspection> {
-  const queueConflict = await entryConflictReason(queue, member.id, context);
+/** a member that can be offered, or why it is passed over */
+export type MemberInspection = { kind: "ready" } | PassedOver;
+
+/** judge one queue member as an offer does, whatever its place in the queue
+ * @param member - the member
+ * @param queue - the queue's record, for the conflicts about the member
+ * @param readings - the caller's readings, shared by every member it asks about
+ * @param context - the person whose queue it is
+ */
+export async function inspectMember(member: QueueReference, queue: StoreRecord | null, readings: EntryReadings, context: InboxContext): Promise<MemberInspection> {
+  const queueConflict = conflictReason(await readings.conflicts(queue), member.id);
   if (queueConflict !== null) return { kind: "skipped", reason: queueConflict, remedy: "Read the queue with `arc errand queue --json`, which lists its `conflicts`. Repair any that cannot be read, "
     + "then set the queue with `arc errand queue set`, naming every conflict's `id` in `settles`." };
   const source = await readings.list(member.inbox);
   if (source.status === "refused") return { kind: "left-out", reason: source.refusal.condition };
-  const conflict = await entryConflictReason(source.result.saved, member.id, context);
+  const conflict = conflictReason(await readings.conflicts(source.result.saved), member.id);
   if (conflict !== null) return { kind: "skipped", reason: conflict };
   const rows = rowsInList(source.result);
   if (rows.status === "refused") return leftOut(rows.refusal);
@@ -73,6 +81,10 @@ async function inspectMember(member: QueueReference, queue: StoreRecord | null, 
   // a queued personal entry does not move, so it leaves the queue before its edit is carried
   return { kind: "left-out", reason: held === null ? `The queued entry survived a move to ${place.coordinate.list}.` : heldBy(held),
     remedy: `Take this member off the queue first, with \`arc errand queue set\`. ${refusal.remedy.text}` };
+}
+
+function conflictReason(conflicts: Awaited<ReturnType<EntryReadings["conflicts"]>>, id: string): string | null {
+  return conflictReasons(conflicts, id).join(" ") || null;
 }
 
 function leftOut({ condition, remedy }: InboxRefusal): PassedOver { return { kind: "left-out", reason: condition, remedy: remedy.text }; }

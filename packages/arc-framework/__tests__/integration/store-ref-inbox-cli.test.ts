@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { ProjectInboxResultSchema } from "../../src/lib/inbox/project-inbox.js";
+import { ProjectReviewResultSchema } from "../../src/lib/inbox/project-review.js";
 import { InboxTriageResultSchema } from "../../src/lib/inbox/triage.js";
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import type { Store } from "../../src/lib/store/contract.js";
@@ -287,4 +288,30 @@ it("shows the project inbox with each wait looked up, narrowed by the labels giv
   expect(text).toMatchObject({ exitCode: 0, stdout: expect.stringMatching(/^Project inbox, kind Improve, area Storage: 1 entry\. 1 ready\./u) });
   expect(text.stdout).not.toContain("12345678");
   expect(await invoke(f, ["inbox", "personal", "--triage", "--kind", "Fix", "--json"])).toMatchObject({ exitCode: 1, stdout: expect.stringContaining("Only the whole personal inbox is triaged.") });
+});
+
+it("reads what a review asks about, in one session of the store, through the registered command", async () => {
+  const f = await fixture(), list = await seedList(f, "project-inbox/inbox", ["12345678", "87654321"]), today = localCalendarDate(new Date());
+  await removeEntries(f, list, [removalRecord(list.reference, "12345678", { reason: "Too small" })]);
+  const others = success(await f.store.read({ reference: list.reference }));
+  success(await f.store.write({ action: "put", reference: list.reference, expected: others.version, provenance: { verb: "edit", lifecycleAction: "edit" },
+    content: `${others.content.replace("- _Id:_", `- _Reviewed:_ \`${today}\`\n- _Id:_`)}\n${capture.replace("- WU_Target: example", "- _Captured by:_ `test-user`")}\n` }));
+  const traceFile = join(f.root, "review.json"), { exitCode, stdout } = await invoke(f, ["inbox", "project", "--review", "--json"], { traceFile });
+  expect(exitCode).toBe(0);
+  expect(assertSchemaAccepts(ProjectReviewResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-review", state: "read", list: "project",
+    entries: [{ id: "12345678", status: "ready", due: true, group: "long-overdue", pastRemovals: [{ from: { list: "project" }, reason: "Too small" }] }] });
+  const starts = (await trace(traceFile)).filter(({ event }) => event === "start"), count = (...words: string[]): number => starts.filter(({ argv }) => words.every(word => argv?.includes(word))).length;
+  expect([count("for-each-ref"), count("cat-file", "--batch"), count("rev-list")]).toEqual([1, 1, 1]);
+  expect(await invoke(f, ["inbox", "project", "--review"])).toMatchObject({ exitCode: 0, stdout: expect.stringMatching(/^Project inbox review: 1 due\.\n\nMore than 30 days overdue, .+\n {2}\[ \] 12345678 [^]+Removed before: declined on /u) });
+  expect(await invoke(f, ["inbox", "project", "--review", "--triage"])).toMatchObject({ exitCode: 1, stderr: expect.stringContaining("Use arc inbox project --review by itself, and arc inbox personal --triage for the triage.") });
+});
+
+it("refuses a review in its own shape when the store moved while it was read", async () => {
+  const f = await fixture();
+  const { exitCode, stdout } = await invoke(f, ["inbox", "project", "--review", "--json"], { wrap: handle => ({ ...handle, close: async () => {
+    await handle.close();
+    return { code: "store-moved", class: "recoverable", condition: "The store's location moved.", remedy: { text: "Run the command again." }, store: "elsewhere" };
+  } }) });
+  expect(exitCode).toBe(1);
+  expect(assertSchemaAccepts(ProjectReviewResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-review", state: "refused", code: "store-moved" });
 });

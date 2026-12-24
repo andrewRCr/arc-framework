@@ -2,7 +2,8 @@
 export { listInbox, rowsInList } from "./listing.js";
 export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
 export { readInboxTriage, InboxTriageResultSchema, type InboxTriageResult } from "./triage.js";
-export { ProjectEntrySchema, ProjectInboxResultSchema, readProjectInbox, type ProjectEntry, type ProjectInboxFilter, type ProjectInboxResult } from "./project-inbox.js";
+export { ApartEntrySchema, judgeProjectInbox, OpenEntrySchema, ProjectEntrySchema, ProjectInboxResultSchema, readProjectInbox, type ApartEntry, type JudgedInbox, type OpenEntry, type ProjectEntry, type ProjectInboxFilter, type ProjectInboxResult } from "./project-inbox.js";
+export { ProjectReviewResultSchema, readProjectReview, ReviewEntrySchema, ReviewGroupSchema, type ProjectReviewResult, type ReviewEntry, type ReviewGroup } from "./project-review.js";
 export { divideInbox, SetApartReasonSchema, warnOfUnreadPartial, type DividedInbox, type SetApartEntry, type SetApartReads, type SetApartReason } from "./set-apart.js";
 export { readReviewReports, ReviewReportsSchema, type ReviewReportReads, type ReviewReports } from "./review-reports.js";
 export { NamedUnitSchema, readNamedUnits, type NamedUnit } from "./named-units.js";
@@ -14,14 +15,14 @@ export { routeEntries, routeEntry, RouteResultSchema, type RouteEntryInput, type
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
 export { latestRoutingReceipt, readRoutingReceipts, readSavedReceipts, latestReceiptFrom, listCoordinate, sameRoutingList, type RoutingCoordinate, type SavedReceipt } from "./receipts.js";
 export { listErrandQueue, setErrandQueue, ErrandQueueResultSchema, ErrandQueueSetRequestSchema, type ErrandQueueResult, type QueueMember } from "./queue.js";
-export { resolveQueueExecutionOffer, type QueueExecutionOffer, type QueueOfferProblem } from "./offer.js";
+export { inspectMember, resolveQueueExecutionOffer, type MemberInspection, type QueueExecutionOffer, type QueueOfferProblem } from "./offer.js";
 export { openErrandHolding, type EntryErrandHome } from "./errand-home.js";
 export { entryAgeDays, inboundPendingFigures, isDueForReview } from "./pending.js";
 export { prepareErrandAdoption, type ErrandAdoption } from "./errand-adoption.js";
 export { prepareErrandReturn, type ErrandReturn } from "./errand-return.js";
 export { removePartialOrigin, type EntryRemoval } from "./partial-origin.js";
 export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from "./in-flight-entry.js";
-export { findEntryRemovals, EntryRemovalsResultSchema, type EntryRemovalsResult } from "./past-removals.js";
+export { findEntryRemovals, EntryRemovalsResultSchema, searchRecentRemovals, type EntryRemovalsResult, type RecentRemovals } from "./past-removals.js";
 export { findCameBack, judgeCameBack, leaveCameBack, type CameBack } from "./came-back.js";
 export { applyEntryOptions, EntryOptionsSchema, hasEntryOptions, keepsEntryOptions, pickEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
 export { readBackLists, type ListChange, type UnfitEntry, type WrittenEntry } from "./list-readback.js";

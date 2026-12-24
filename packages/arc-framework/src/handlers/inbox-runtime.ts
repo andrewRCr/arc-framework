@@ -9,6 +9,7 @@ import type { InboxContext, InboxRefusal } from "../lib/inbox/types.js";
 import { runDormantStoreCommand } from "../commands/store-command-support.js";
 import { InboxResultSchema } from "../lib/inbox/types.js";
 import { withProvenance } from "../lib/inbox/refusals.js";
+import { ProjectReviewResultSchema } from "../lib/inbox/project-review.js";
 import { InboxTriageResultSchema } from "../lib/inbox/triage.js";
 import { RouteResultSchema } from "../lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../lib/inbox/queue.js";
@@ -18,7 +19,7 @@ import { EntryRemoveResultSchema } from "../lib/inbox/remove.js";
 import { EntryRemovalsResultSchema } from "../lib/inbox/past-removals.js";
 import { requireArcProjectRoot } from "./shared.js";
 
-type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; triage?: true } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" };
+type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; read?: "triage" | "review" } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" };
 
 /** Output is injectable without changing the command's runtime result. */
 export interface InboxOutput { stdout(text: string): void; stderr(text: string): void; exit(code: number): void }
@@ -89,7 +90,9 @@ function refuseDormant(command: InboxRuntimeCommand, store: Store, json: boolean
 
 function dormantResult(command: InboxRuntimeCommand, fields: Record<string, unknown>): unknown {
   switch (command.name) {
-    case "inbox": return command.triage === true ? InboxTriageResultSchema.parse({ ...fields, mode: "inbox-triage" }) : InboxResultSchema.parse({ ...fields, mode: "inbox", list: command.list });
+    case "inbox": return command.read === "triage" ? InboxTriageResultSchema.parse({ ...fields, mode: "inbox-triage" })
+      : command.read === "review" ? ProjectReviewResultSchema.parse({ ...fields, mode: "inbox-review" })
+        : InboxResultSchema.parse({ ...fields, mode: "inbox", list: command.list });
     case "route": return RouteResultSchema.parse({ ...fields, mode: "route" });
     case "entry edit": return EntryEditResultSchema.parse({ ...fields, mode: "entry-edit" });
     case "entry split": return EntrySplitResultSchema.parse({ ...fields, mode: "entry-split" });

@@ -55,6 +55,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "hooks-path-session-advisory",
   "inbound-back-pressure",
   "inbox-result",
+  "inbox-review-result",
   "inbox-state",
   "inbox-triage-result",
   "install-claims",

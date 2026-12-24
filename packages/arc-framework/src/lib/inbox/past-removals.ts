@@ -6,7 +6,9 @@ import type { PastRemoval, PastRemovals, PastRemovalsInput } from "../store/past
 import { RemedySchema } from "../store/refusal.js";
 import { RemovalKindSchema } from "../store/removal-record.js";
 import { failure, withProvenance } from "./refusals.js";
-import type { InboxContext, InboxOutcome, InboxRefusal } from "./types.js";
+import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
+
+const DAY_MS = 86_400_000;
 
 /** a list as commands name it, with the UID or the person that tells it from another of that name */
 const ListSchema = z.strictObject({ list: z.string().min(1), uid: StoredUidSchema.optional(), identity: z.string().min(1).optional() });
@@ -15,6 +17,7 @@ export const PastRemovalSchema = z.strictObject({
   id: EntryIdSchema, title: z.string(), from: ListSchema, kind: RemovalKindSchema, reason: z.string(), removedAt: z.iso.datetime(),
   removedBy: z.string().min(1), capturedBy: z.string().min(1).optional(), kept: ListSchema.extend({ id: EntryIdSchema }).optional(),
 });
+type DescribedRemoval = z.infer<typeof PastRemovalSchema>;
 
 /** the result of a search for past removals, naming whatever it could not cover */
 export const EntryRemovalsResultSchema = z.discriminatedUnion("state", [
@@ -41,6 +44,24 @@ export type EntryRemovalsResult = z.infer<typeof EntryRemovalsResultSchema>;
 export function registerEntryRemovalsSchema(registry: KernelRegistry): KernelRegistry {
   registry.register(EntryRemovalsResultSchema, { id: "entry-removals-result", version: 1, migrationPosture: "strict-current" });
   return registry;
+}
+
+/** the removals that one read of an inbox shows beside its entries, the day the search began, and what it could not cover */
+export interface RecentRemovals { readonly removals: readonly DescribedRemoval[]; readonly since: Date; readonly warnings: readonly InboxWarning[] }
+
+/** search both inboxes once for a read that shows entries with their past removals. it covers two review periods, because an
+ * entry that came back after a removal is due again one period later, which a single period would just miss.
+ * @param input - the project's review period in days
+ * @param context - the store to search, and the clock
+ */
+export async function searchRecentRemovals({ reviewAfterDays }: { reviewAfterDays: number }, { store, now }: Pick<InboxContext, "store" | "now">): Promise<InboxOutcome<RecentRemovals>> {
+  if (!store.pastRemovals) throw new Error("The store does not implement pastRemovals");
+  // a period longer than the calendar reaches covers everything
+  const since = new Date(Math.max(0, now().getTime() - 2 * reviewAfterDays * DAY_MS));
+  const found = await store.pastRemovals({ lists: "inboxes", since });
+  if (found.status === "refused") return { status: "refused", refusal: withProvenance(found.refusal) };
+  return { status: "ok", result: { since, removals: found.result.removals.map(describeRemoval),
+    warnings: found.result.unread.map(({ condition, remedy }) => ({ code: "removals-unread", reason: `${condition} ${remedy.text}` })) } };
 }
 
 /**
@@ -81,7 +102,7 @@ function searchedResult({ removals, unitsWithoutHistory, unread, personalSearche
 /** describe a removal as results print it, with each list under the name commands take
  * @param removal - the removal as the store found it
  */
-export function describeRemoval({ removal: { list, kept, ...removal }, removedAt }: PastRemoval): z.infer<typeof PastRemovalSchema> {
+export function describeRemoval({ removal: { list, kept, ...removal }, removedAt }: PastRemoval): DescribedRemoval {
   return { ...removal, from: namedList(list), removedAt: removedAt.toISOString(), ...kept && { kept: { ...namedList(kept.list), id: kept.id } } };
 }
 

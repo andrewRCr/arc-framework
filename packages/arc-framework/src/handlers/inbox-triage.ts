@@ -8,11 +8,10 @@ import { localCalendarDate } from "../lib/local-calendar-date.js";
 import { describeQueueConflict } from "./errand-queue.js";
 import type { InboxOptions } from "./inbox.js";
 import { finishInboxRead, inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
-import { describeHome, describeSetApart, warningText } from "./inbox-text.js";
+import { describeHome, describeRemoval, describeSetApart, warningText } from "./inbox-text.js";
 
 type TriageRead = Extract<InboxTriageResult, { state: "read" }>;
 type Reason = TriageRead["setApart"][number]["reasons"][number];
-type Removal = TriageRead["undecided"][number]["pastRemovals"][number];
 
 /**
  * print what a triage of the personal inbox plans from
@@ -24,7 +23,7 @@ type Removal = TriageRead["undecided"][number]["pastRemovals"][number];
  * @param ports - optional store and output binding
  */
 export async function handleInboxTriage(list: string, options: InboxOptions, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
-  const context = await openInboxRuntime({ name: "inbox", list, triage: true }, options.json === true, interaction, ports);
+  const context = await openInboxRuntime({ name: "inbox", list, read: "triage" }, options.json === true, interaction, ports);
   if (context === null) return;
   const result = InboxTriageResultSchema.parse(await finishInboxRead(context, () => triage(list, options, context), refuseTriage));
   const output = inboxOutput(ports);
@@ -82,8 +81,4 @@ function describeItem({ type, name, owner, state, scopeWindow, ask, unread }: Tr
 function describeGone({ moved, removals }: NonNullable<Extract<TriageRead["queue"], { state: "listed" }>["members"][number]["gone"]>): string {
   const known = [...(moved === undefined ? [] : [`moved to ${describeHome(moved.home)} on ${localCalendarDate(new Date(moved.at))}`]), ...removals.map(removal => `removed, ${describeRemoval(removal)}`)];
   return known.length === 0 ? "nothing records where it went" : known.join("; ");
-}
-
-function describeRemoval({ kind, removedAt, removedBy, from, reason }: Removal): string {
-  return `${kind} on ${localCalendarDate(new Date(removedAt))} by ${removedBy}, from ${from.list}: ${reason}`;
 }

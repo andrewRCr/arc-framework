@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, runArc, runArcNoTty } from "./helpers.js";
 import { InboxResultSchema } from "../../src/lib/inbox/types.js";
+import { ProjectReviewResultSchema } from "../../src/lib/inbox/project-review.js";
 import { InboxTriageResultSchema } from "../../src/lib/inbox/triage.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
@@ -26,6 +27,7 @@ describe("dormant store command registrations", () => {
     { args: ["inbox", "personal", "--json"], serving: inboxListStep("personal"), schema: InboxResultSchema },
     { args: ["inbox", "personal", "--target", "example", "--json"], serving: inboxListStep("personal", "example"), schema: InboxResultSchema },
     { args: ["inbox", "personal", "--triage", "--json"], serving: inboxListStep("personal"), schema: InboxTriageResultSchema },
+    { args: ["inbox", "project", "--review", "--json"], serving: inboxListStep("project"), schema: ProjectReviewResultSchema },
     { args: ["inbox", "project", "--json"], serving: inboxListStep("project"), schema: InboxResultSchema },
     { args: ["inbox", "example", "--json"], serving: inboxListStep("example"), schema: InboxResultSchema },
     { args: ["route", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },

@@ -8,15 +8,13 @@ import { describeHome, EntryHomeSchema, shareEntryReadings } from "./entry-readi
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { NamedUnitSchema, readNamedUnits } from "./named-units.js";
-import { describeRemoval, PastRemovalSchema } from "./past-removals.js";
+import { PastRemovalSchema, searchRecentRemovals } from "./past-removals.js";
 import { QueueConflictSchema } from "./queue-conflicts.js";
 import { listErrandQueue, QueueMemberSchema, type QueueMember } from "./queue.js";
 import { leavingReceipt } from "./receipts.js";
-import { failure, withProvenance } from "./refusals.js";
+import { failure } from "./refusals.js";
 import { divideInbox, MalformedEntrySchema, ReadableEntrySchema, SetApartReasonSchema, warnOfUnreadPartial, type DividedInbox, type SetApartReads } from "./set-apart.js";
-import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
-
-const DAY_MS = 86_400_000;
+import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow } from "./types.js";
 
 /** why an entry is left out of a triage: a reason that sets it apart in any inbox, or its place in its person's queue */
 const TriageReasonSchema = z.discriminatedUnion("kind", [...SetApartReasonSchema.options, z.strictObject({ kind: z.literal("queued") })]);
@@ -52,8 +50,6 @@ type PastRemoval = z.infer<typeof PastRemovalSchema>;
 
 /** an inbox with its rows and the entries its grammar refuses */
 interface InboxEntries { list: ResolvedEntryList; rows: InboxRow[]; malformed: MalformedListEntry[] }
-/** the search for past removals, made once for everything the triage shows */
-interface RemovalSearch { removals: PastRemoval[]; since: Date; warnings: InboxWarning[] }
 
 /** read everything a triage of the personal inbox plans from. each record is read once, and no finished work or checkout.
  * @param input - the project's review period, two of which the search for past removals covers
@@ -64,12 +60,12 @@ export async function readInboxTriage({ reviewAfterDays }: { reviewAfterDays: nu
   if (!SlugSchema.safeParse(context.identity).success) return refuseTriage(failure("identity-missing", "A valid ARC identity is required to read a personal inbox.", "Configure your ARC identity, then retry.").refusal);
   const readings = shareEntryReadings(context);
   const [inbox, queue, receipts, partial, found] = await Promise.all([readEntries("personal", context), listErrandQueue(context), readings.receipts(),
-    readings.partial(), searchRemovals(reviewAfterDays, context)]);
+    readings.partial(), searchRecentRemovals({ reviewAfterDays }, context)]);
   if (inbox.status === "refused") return refuseTriage(inbox.refusal);
   if (receipts.status === "refused") return refuseTriage(receipts.refusal);
   if (found.status === "refused") return refuseTriage(found.refusal);
-  const reads: SetApartReads = { receipts: receipts.result, partial, work: readings };
-  const divided = await divideInbox(inbox.result, inbox.result.list, reads, context);
+  const reads: SetApartReads = { receipts: receipts.result, partial, work: readings, conflicts: readings.conflicts };
+  const divided = await divideInbox(inbox.result, inbox.result.list, reads);
   if (divided.status === "refused") return refuseTriage(divided.refusal);
   const described = await describeQueue(queue, { personal: inbox.result, removals: found.result.removals, reads }, context);
   if (described.status === "refused") return refuseTriage(described.refusal);
@@ -94,16 +90,6 @@ async function readEntries(inbox: "personal" | "project", context: InboxContext)
   if (list.status === "refused") return list;
   const malformed: MalformedListEntry[] = [], rows = rowsInList(list.result, malformed);
   return rows.status === "refused" ? rows : { status: "ok", result: { list: list.result, rows: rows.result, malformed } };
-}
-
-async function searchRemovals(reviewAfterDays: number, { store, now }: InboxContext): Promise<InboxOutcome<RemovalSearch>> {
-  if (!store.pastRemovals) throw new Error("The store does not implement pastRemovals");
-  // a period longer than the calendar reaches covers everything
-  const since = new Date(Math.max(0, now().getTime() - 2 * reviewAfterDays * DAY_MS));
-  const found = await store.pastRemovals({ lists: "inboxes", since });
-  if (found.status === "refused") return { status: "refused", refusal: withProvenance(found.refusal) };
-  return { status: "ok", result: { since, removals: found.result.removals.map(describeRemoval),
-    warnings: found.result.unread.map(({ condition, remedy }) => ({ code: "removals-unread", reason: `${condition} ${remedy.text}` })) } };
 }
 
 /** add what became of each member whose entry its inbox no longer lists. the project inbox is read only for a member of it. */

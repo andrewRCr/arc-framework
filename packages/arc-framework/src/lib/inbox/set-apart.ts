@@ -2,13 +2,13 @@
 import { z } from "zod";
 import type { MalformedListEntry } from "../store/kinds/entry-list.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
-import { conflictReasons, readRecordConflicts } from "./conflicts.js";
-import { describeHome, EntryHomeSchema, readOpenUnit, type EntryHome, type OpenWorkReader } from "./entry-readings.js";
+import { conflictReasons } from "./conflicts.js";
+import { describeHome, EntryHomeSchema, readOpenUnit, type EntryHome, type EntryReadings, type OpenWorkReader } from "./entry-readings.js";
 import { errandInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { leavingReceipt } from "./receipts.js";
-import { InboxRowSchema, type InboxContext, type InboxOutcome, type InboxRow, type InboxWarning } from "./types.js";
+import { InboxRowSchema, type InboxOutcome, type InboxRow, type InboxWarning } from "./types.js";
 
 /** one reason: a partial Errand open in this clone works on the entry, an edit made after it moved brought it back, it has
  * an open conflict, or its list's grammar refuses it */
@@ -31,20 +31,19 @@ export type SetApartEntry = (z.infer<typeof ReadableEntrySchema> | z.infer<typeo
 /** an inbox's entries, each in one of the two groups, in the order the list has them, malformed ones last */
 export interface DividedInbox { open: InboxRow[]; apart: SetApartEntry[] }
 
-/** what the caller has read already, for every inbox it asks about */
-export interface SetApartReads { receipts: readonly RoutingReceipt[]; partial: PartialErrandRead; work: OpenWorkReader }
+/** what the caller has read already, for every inbox it asks about, and its readers of the rest */
+export interface SetApartReads { receipts: readonly RoutingReceipt[]; partial: PartialErrandRead; work: OpenWorkReader; conflicts: EntryReadings["conflicts"] }
 
 /** divide an inbox into the entries that are open to a decision and those set apart, giving every reason that applies
  * @param entries - the inbox's rows, and the entries its grammar refuses
  * @param list - that inbox
- * @param reads - the receipts, the clone's partial Errand and the reader of open work, which is asked only when a receipt
- *   says that an entry had gone to a design unit or an Errand
- * @param context - reader of the inbox's conflicts
+ * @param reads - the receipts, the clone's partial Errand, the reader of the inbox's conflicts, and that of open work,
+ *   which is asked only when a receipt says that an entry had gone to a design unit or an Errand
  * @returns the two groups, or a refusal to read the open work
  */
 export async function divideInbox({ rows, malformed }: { rows: readonly InboxRow[]; malformed: readonly MalformedListEntry[] },
-  list: ResolvedEntryList, reads: SetApartReads, context: InboxContext): Promise<InboxOutcome<DividedInbox>> {
-  const conflicts = await readRecordConflicts(list.saved, context), divided: DividedInbox = { open: [], apart: [] };
+  list: ResolvedEntryList, reads: SetApartReads): Promise<InboxOutcome<DividedInbox>> {
+  const conflicts = await reads.conflicts(list.saved), divided: DividedInbox = { open: [], apart: [] };
   for (const row of rows) {
     const home = await homeOfSurvivor(row, list, reads);
     if (home.status === "refused") return home;

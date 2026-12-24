@@ -42,6 +42,7 @@ const expectedImplementationModules = [
   "./handlers/editor.js",
   "./handlers/locus.js",
   "./handlers/locus-release.js",
+  "./handlers/inbox-review.js",
   "./handlers/inbox-triage.js",
   "./handlers/inbox.js",
   "./handlers/entry.js",

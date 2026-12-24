@@ -13,7 +13,7 @@ import type { ResolvedEntryList } from "./lists.js";
  * @param reference - exact list coordinate used to inspect conflicts when its subject is absent
  * @returns a reason to skip the member, or null for complete conflict-free evidence
  */
-export async function entryConflictReason(record: StoreRecord | null, id: string | undefined, context: InboxContext, reference?: RecordReference): Promise<string | null> {
+async function entryConflictReason(record: StoreRecord | null, id: string | undefined, context: InboxContext, reference?: RecordReference): Promise<string | null> {
   if (record === null && reference !== undefined) return absentConflictReason(reference, id, context);
   const reasons = conflictReasons(await readRecordConflicts(record, context), id);
   return reasons.length === 0 ? null : reasons.join(" ");

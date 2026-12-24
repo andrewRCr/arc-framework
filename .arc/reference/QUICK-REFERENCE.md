@@ -427,6 +427,9 @@ arc inbox personal --target <slug> [--json]
 # Read what a triage of your personal inbox plans from — its undecided entries with their past removals, those set apart
 # with why, your queue, and the design units that entries name
 arc inbox personal --triage [--json]
+# Read what a review of the project inbox asks about — the entries due for an answer with their past removals, in the
+# order to take them, and past half of the list's size cap those not due yet
+arc inbox project --review [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
   [--home-version <version>] [<options>]
 arc route --file <file|->

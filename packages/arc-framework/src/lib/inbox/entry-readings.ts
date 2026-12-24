@@ -7,6 +7,7 @@ import { indexLifecycleRecords, type LifecycleEntry } from "../store/lifecycle-i
 import type { OpenWorkItem } from "../store/open-work.js";
 import type { StoreRecord } from "../store/read.js";
 import type { Remedy, StoreResult } from "../store/refusal.js";
+import { readRecordConflicts, type RecordConflict } from "./conflicts.js";
 import { leaveInFlight, readInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { rowsInList } from "./listing.js";
@@ -40,6 +41,8 @@ export interface EntryReadings extends OpenWorkReader {
   /** the IDs in an inbox, with those of its malformed entries, and without the entry of a partial Errand treated as ended */
   readonly entryIds: (inbox: Inbox) => Promise<InboxOutcome<ReadonlySet<string>>>;
   readonly receipts: ReceiptReader;
+  /** the open conflicts of an inbox or a queue, those that cannot be read included; none for a record that is not there */
+  readonly conflicts: (saved: StoreRecord | null) => Promise<readonly RecordConflict[]>;
   /** the clone's open partial Errand; none when it is treated as ended */
   readonly partial: () => Promise<PartialErrandRead>;
   /** the list a receipt names, null when its work item is not open; it reads no finished work */
@@ -74,7 +77,8 @@ export function shareEntryReadings(context: InboxContext, ended?: EndedErrand): 
     const source = await list(inbox), held = closing === null ? null : await marker();
     return source.status === "refused" ? source : idsIn(source.result, inbox, held?.kind === "open" && held.errand === closing ? held : null);
   });
-  return { today: localCalendarDate(context.now()), list, entryIds, receipts: once(() => readRoutingReceipts(context)), partial, openWork, record, home };
+  return { today: localCalendarDate(context.now()), list, entryIds, receipts: once(() => readRoutingReceipts(context)),
+    conflicts: perKey(saved => readRecordConflicts(saved, context)), partial, openWork, record, home };
 }
 
 function once<T>(read: () => Promise<T>): () => Promise<T> {
