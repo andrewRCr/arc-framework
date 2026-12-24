@@ -272,7 +272,7 @@ refusal fails without the observation wherever the store alone would merge the o
 
 - _Goal:_ A person's queue is replaced only by someone who saw it as it is, conflicts included.
 
-    - `[ ]` **3.1.a Refuse a queue that changed, at the moment of the write**
+    - `[x]` **3.1.a Refuse a queue that changed, at the moment of the write**
         - `replaceQueue` in `queue-set.ts` runs on the runner. Any entry that cannot join gives one refusal,
           `entries-refused`, with each entry's own code and remedy in `left`.
         - A member listed under another inbox than the queue has counts as joining. One already there keeps its title and
