@@ -259,10 +259,13 @@
   the accepted stop among what the readiness ask carries; § Staging says the first success signal is met in full only
   when `errand-review-release` and the always-on commit command have both landed; § The grant's cost paragraph no longer
   says a projection refresh does not meet an archived grant or log, since it lists them without reading them; and one
-  sentence on a lowered ceiling is split in two.
+  sentence on a lowered ceiling is split in two. Three Errands that have since landed read as landed.
 - **Readiness:** every settle-able decision is settled, the success signal stands as first approved, the inbound list is
   empty and each decision carries its record. The cost of added work is stated as the project's rule with three known
   reads, and its measurement is part 1's spec's first obligation before any grant or log is archived. The
   proportionality read over the settled draft found no mechanism without a goal, a boundary or an observed failure
   behind it. Both reads are the author's.
+- **The limits' signs, after the route-out check:** the project manager reads each countable sign at each inbox drain
+  once part 1 has landed, from a record part 1's spec names. The lost wait's sign cannot be counted today, since nothing
+  records a `prepare` that answers for a look already pending, and the draft now says so in place of claiming a count.
 - **Settled version:** `581fedc16bc91e01d249aa893a96c24ef8bbeb7c9d8ee682db5ba0c1e2ad3d7d`.
