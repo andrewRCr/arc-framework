@@ -1081,7 +1081,7 @@ under 39,000 bytes.
 - _Goal:_ A singleton runs one workflow to the publication ask and one after it, each under 39,000 bytes with no
   dispatch table, while `prepare-design-unit` keeps only the private-delivery-plan route until the rebuild.
 
-    - `[ ]` **7.1.a The workflow to the publication ask**
+    - `[x]` **7.1.a The workflow to the publication ask**
         - `verify-design-unit` carries a singleton from its cleanup to a claimed publication: clean and check, size,
           walk, notes, both reads, the one ask, fixes, marks again, publish. The boundary is the claim, so a stop for
           the design copy's commit stays here. Its step comes from `integrationBoundary.locus`, since nothing prints
@@ -1090,7 +1090,7 @@ under 39,000 bytes.
           a clean criteria read that publication records, they are written after the claim and before the push.
         - `prepare-design-unit` serves only a private delivery plan.
 
-    - `[ ]` **7.1.b The workflow after publication**
+    - `[x]` **7.1.b The workflow after publication**
         - `integrate-design-unit` starts from a claimed publication and lands at 36,430 bytes, with no exception in the
           read budget. A push, a resumed one included, starts from the publication command. Its notes steps run for a
           singleton only after a fix that changes a shipped outcome or adds a deferral.
