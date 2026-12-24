@@ -11,12 +11,12 @@
 - **Design:** `draft-workflow-eval-harness.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `draft-design`
+- **Current Workflow:** `create-spec`
 - **Last Completed:** Planned stub created from the release-gates behavioral-evaluation capture.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** draft-design § Draft in the resolved level — bring the results and the audit method into the draft
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `ebcb4704e06c88f60c27e520d296e87e1c0d9cb7`
 - **Commit at Handoff:** `03ae737e69882b749e931cf0ef2151d8a86cfe8c`
