@@ -376,18 +376,8 @@ refusal fails without the observation wherever the store alone would merge the o
           cannot be read keeps its entry apart as `unknown`, where the plain listing refuses.
 
     - `[ ]` **3.6.b The units that entries name**
-        - For each name in a `WU_Target` field, without any `(planned)` or `(provisional)` after it, give every open
-          item it fits, with its current name, type and owner. For a design unit add its state and its scope window as
-          `projectScopeWindow` gives it without a checkout.
-        - Read one record for each unit named, and no checkout.
-        - Build `test-first` (one behavior at a time):
-            - a unit in the backlog or in planning reads `open`, a paused one does not, and one being integrated reads
-              `closed`
-            - a unit being built reads as unknown, and the result points to `arc status <slug> --json`
-            - a unit named by a former name comes back under its current one
-            - a name marked `(planned)` or `(provisional)` finds its unit
-            - an ended unit and a name nothing has are both reported as not open
-            - `TBD` is not looked up, and a cohort is named as a cohort
+        - `readNamedUnits` in `named-units.ts` covers every well-formed entry, queued and set-apart ones too. A cohort
+          and a partial Errand have no owner on record, so theirs is `null`.
 
 ### `[ ]` **3.7 A triage while captures and starts run** — validate exit criterion at segment scope
 
