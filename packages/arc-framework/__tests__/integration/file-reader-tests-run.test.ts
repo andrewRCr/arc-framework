@@ -4,6 +4,8 @@ import { dirname, join, resolve } from "node:path";
 import { load } from "js-yaml";
 import { afterEach, expect, it } from "vitest";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
+import { matchTreeInputs } from "../../src/lib/checks/matching.js";
+import { gitExec, gitExecInput } from "../../src/lib/io-context.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
@@ -53,12 +55,17 @@ it("passes, and says so, when no test names the changed file", async () => {
   expect(result.output).toContain("No unit test that reads files names a changed file.");
 }, nestedRunLimit(60_000));
 
-it("declares the check as increment feedback over source and ARC Markdown", async () => {
+it("declares the check as increment feedback over the package and ARC Markdown", async () => {
   const declared = CheckDeclarationSchema.parse(load(await readFile(resolve(import.meta.dirname, "../../../../.arc/system/arc-checks.yml"), "utf8")));
   const check = declared.checks["test:changed:readers"];
   expect(check).toMatchObject({ mode: "files", increment: true, pass_paths: true, root: "." });
   expect(check?.command.at(-1)).toBe(`packages/arc-framework/${SCRIPT}`);
   // an empty selection is an ordinary result here, so it declares no status for missing evidence
   expect(check?.no_evidence_exit).toBeUndefined();
-  expect(check?.inputs).toEqual(expect.arrayContaining(["packages/arc-framework/src/**/*.ts", "packages/arc-framework/arc/**/*.md", ".arc/**/*.md"]));
+  const matched = await matchTreeInputs({ git: gitExec, gitInput: gitExecInput }, resolve(import.meta.dirname, "../../../.."), "HEAD", check?.inputs ?? []);
+  if (matched.status !== "known") throw new Error("Unable to match the check's inputs");
+  const paths = matched.paths.map(({ path }) => path);
+  expect(paths).toEqual(expect.arrayContaining(["packages/arc-framework/src/cli.ts", "packages/arc-framework/README.md",
+    "packages/arc-framework/templates/user/WORKING-MEMORY.md", "packages/arc-framework/init-recipe.json", ".arc/system/rules/DEV-RULES.ARC.md"]));
+  expect(paths.filter((path) => path.startsWith("packages/arc-framework/__tests__/"))).toEqual([]);
 });

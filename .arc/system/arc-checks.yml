@@ -474,8 +474,8 @@ checks:
       - packages/arc-framework/__tests__/**/*.ts
       - '!packages/arc-framework/__tests__/integration/**/*.test.ts'
       - '!packages/arc-framework/__tests__/e2e/**/*.e2e.test.ts'
-  # Some unit tests read source or ARC Markdown from disk, which no import graph shows, so test:changed never reaches
-  # them. This runs the ones whose own text names a changed file or its folder, and passes when there are none.
+  # Some unit tests read package files or ARC Markdown from disk, which no import graph shows, so test:changed never
+  # reaches them. This runs the ones whose own text names a changed file or its folder, and passes when there are none.
   test:changed:readers:
     runner: true
     command:
@@ -488,10 +488,9 @@ checks:
     widen: false
     cache: false
     inputs:
-      - packages/arc-framework/src/**/*.ts
-      - packages/arc-framework/src/**/*.mjs
+      - packages/arc-framework/**
+      - '!packages/arc-framework/__tests__/**'
       - .arc/**/*.md
-      - packages/arc-framework/arc/**/*.md
       - '!.arc/active/**'
       - '!.arc/backlog/**'
       - '!.arc/completed/**'

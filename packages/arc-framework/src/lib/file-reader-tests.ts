@@ -2,7 +2,9 @@
 
 const PACKAGE_DIRECTORY = "packages/arc-framework";
 const READS_FROM_DISK = /\bread(?:File|dir)(?:Sync)?\b/u;
-const IMPORTS_FILE_SYSTEM = /from "node:fs(?:\/promises)?"/u;
+const USES_FILE_SYSTEM = /\bnode:fs\b/u;
+// a test that finds files by its own location may hand them to a helper that reads them
+const LOCATES_FILES = /\bimport\.meta\.(?:dirname|url)\b/u;
 const STRING_LITERAL = /(["'`])((?:(?!\1)[^\n\\])+)\1/gu;
 const RELATIVE_PREFIX = /^(?:\.\.?\/)+/u;
 
@@ -27,7 +29,7 @@ interface NamedPath {
  */
 export function selectFileReaderTests(tests: readonly UnitTestSource[], changed: readonly string[]): string[] {
   return tests.filter(({ source }) => {
-    if (!IMPORTS_FILE_SYSTEM.test(source) || !READS_FROM_DISK.test(source)) return false;
+    if (!LOCATES_FILES.test(source) && !(USES_FILE_SYSTEM.test(source) && READS_FROM_DISK.test(source))) return false;
     const named = namedPaths(source);
     return changed.some((file) => named.some((name) => names(name, file)));
   }).map(({ path }) => path);
@@ -38,7 +40,8 @@ function namedPaths(source: string): NamedPath[] {
     // what follows a template's last value is the part that names a fixed path
     const fixed = literal.slice(literal.lastIndexOf("}") + 1).replace(/^\/|\/$/gu, "");
     const path = fixed.replace(RELATIVE_PREFIX, "");
-    return { path, relative: path !== fixed };
+    // source files are named by their built extension in imports, and in the tests that list them
+    return { path: path.replace(/\.js$/u, ".ts"), relative: path !== fixed };
     // the package folder holds every input, so naming it says nothing about what the test reads
   }).filter(({ path }) => path !== "" && path !== PACKAGE_DIRECTORY && !path.startsWith(".."));
 }

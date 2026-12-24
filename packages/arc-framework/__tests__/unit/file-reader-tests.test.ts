@@ -18,6 +18,7 @@ describe("a test that reads files", () => {
     ["a path from the repository", 'join(root, ".arc/system/rules/RULES.md")', ".arc/system/rules/RULES.md"],
     ["a folder holding the file", 'join(root, "src/scripts/review-gate")', "packages/arc-framework/src/scripts/review-gate/core/ports.ts"],
     ["a top folder, relative to the test", 'resolve(import.meta.dirname, "../../src")', "packages/arc-framework/src/lib/fs.ts"],
+    ["a source file by its built extension", 'sourceOf("./handlers/init.js")', "packages/arc-framework/src/handlers/init.ts"],
   ])("is selected when it names %s", (_form, named, changed) => {
     expect(selects(reads(named), changed)).toBe(true);
   });
@@ -34,6 +35,13 @@ describe("a test that reads files", () => {
   });
 });
 
+it.each([
+  ["imports the file system as it runs", "const { readFile } = await import('node:fs/promises');\nawait readFile(join(root, \"src/cli.ts\"));\n"],
+  ["hands a folder beside it to a helper", 'import { scan } from "../helpers/scan.js";\nawait scan(resolve(import.meta.dirname, "../../src"));\n'],
+])("selects a test that %s", (_form, source) => {
+  expect(selects(source, "packages/arc-framework/src/cli.ts")).toBe(true);
+});
+
 it("leaves out a test that names a changed file without reading from disk", () => {
   expect(selects('import { run } from "../../src/run.js";\nrun("src/cli.ts");\n', "packages/arc-framework/src/cli.ts")).toBe(false);
 });
@@ -47,6 +55,10 @@ it("returns each selected test once, in the order given", () => {
 
 it.each([
   ["cli-loading-boundary.test.ts", "packages/arc-framework/src/cli.ts"],
+  ["cli-loading-boundary.test.ts", "packages/arc-framework/src/handlers/init.ts"],
+  ["command-input/repository-inventory.test.ts", "packages/arc-framework/src/cli.ts"],
+  ["lib/store/kinds/entry-reference.test.ts", "packages/arc-framework/templates/user/WORKING-MEMORY.md"],
+  ["lib/checks/runner/source-manifest.test.ts", "packages/arc-framework/README.md"],
   ["scripts/review-gate/core/canonical-caller-inventory.test.ts", "packages/arc-framework/src/scripts/review-gate/runtime/added.ts"],
   ["lib/store/command-boundary.test.ts", "packages/arc-framework/src/commands/added.ts"],
   ["decompose-command-mode.test.ts", "packages/arc-framework/arc/reference/QUICK-REFERENCE.template.md"],
