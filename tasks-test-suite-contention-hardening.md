@@ -506,6 +506,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The table records the runs, settings, source revision and reviewed inputs it came from, and given them the
   script reproduces its raises while the runs' reports are kept.
 
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24
+
     - Build `test-first` (one behavior at a time):
         - § 8.6's record: every run ID and attempt read with its platform, the settings and the source revision
         - each reviewed input with the source revision its change was made against, since the change that sets it
@@ -519,6 +521,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - _Goal:_ In its first-derivation mode the script replaces the interim classes and factors with derived ones, may set a
   class below today's value, and protects each case the lifted run left unresolved with a floor.
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24
 
     - _Note:_ Before this task starts, the default polling deadlines (`vi.waitFor`, `expect.poll` and `vi.waitUntil`
       without a timeout) go through the amendment gate (`notes-test-suite-contention-hardening.md` § Task 4.3's audit,
