@@ -1,0 +1,272 @@
+findings:
+  - id: F1
+    title: The release selector can rerun a scenario against the previous release
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 604–610, 689–698
+    evidence: >-
+      The selector tracks changes to shipped text and CLI source. The prepared repositories remain outside the repository. In batch.py lines 59–73, attempt copies an existing prepared state, while box.sh lines 7–10 supplies a separately installed CLI. Neither operation binds those inputs to the release being evaluated. The draft specifies no preparation or freshness check connecting them.
+    rationale: >-
+      An edit to the agenda compiler can make the handoff scenario due while the run still exercises the old compiler. An implementation that rebuilds the installation for each release and one that reuses the prepared state can both satisfy the selection rule and report different behavior. Settle which components remain historical fixtures, which come from the release, and how a run establishes that distinction.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy, mechanism validity and failure modes.
+
+  - id: F2
+    title: The harness has no decision rule for regression between ARC versions
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 6–25, 251–272, 590–625
+    evidence: >-
+      The stated problem includes behavioral breakage after wording changes. The baselines are plain agents. The release rule uses a previous result to decide when to run and what the run may cost. The later review rules compare reviewers and additional reads within a batch. None compares the behavior of the previous ARC version with the changed one.
+    rationale: >-
+      For example, a reviewer can lose several previously detected faults in every repeat while still outperforming the one-line request and gaining little from a second read. Neither review rule identifies that regression. Engineers could implement historical score comparisons, absolute pass marks alone, or manual inspection of unrelated reports. Settle what constitutes a comparable prior ARC result and how a deterioration is reported or acted upon.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy, goal coverage.
+
+  - id: F3
+    title: A positive result from repeated first reads still cannot establish the value of an ARC successor pass
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 96–102, 256–264, 714
+    evidence: >-
+      The later rule concludes that another pass is worth paying for when every ordering of fresh reads clears the marginal threshold. .arc/system/methods/review-model.md sections Shared causes and Successor passes require considering repairs that resolve multiple instances and the material findings remaining after them. .arc/system/methods/adversarial-review.md lines 494–506 supplies prior findings and intervening repairs to the successor.
+    rationale: >-
+      Three independent reads can each find a different defect in an unchanged subject, yet the first repair can remove all three through a common cause. Every ordering can clear the threshold while the successor has no remaining defect to discover. The one-way restriction removes the unsupported stopping conclusion but leaves the unsupported spending conclusion. Limit the decision to another independent read of unchanged text or obtain evidence on the actual successor path.
+    fails: >-
+      design-audit efficacy, mechanism validity. assess-draft-readiness criterion 1, needs-design.
+
+  - id: F4
+    title: The spec-shortening rule can still reward guessing or exchanging one missing requirement for another
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 130–140
+    evidence: >-
+      The scenario plants points absent from the draft and scores correct answers separately for retained decisions and filled omissions. The shortening rule compares the two counts. It records what the reader considers open but does not make document support or the identity of the correctly answered points part of that rule. .arc/system/workflows/arc/create-spec.md lines 291–299 requires preserving binding content during draft retirement.
+    rationale: >-
+      A draft reader can guess the answer to an omitted binary choice correctly in every repeat. The spec can supply that answer explicitly and receive the same score. With two omissions, a gain on one and a loss on the other also tie. Both outcomes can trigger shortening even though the spec supplies required information the draft lacks. Define credit for supported answers and the treatment of per-point gains and losses before using a tie to recommend shortening.
+    fails: >-
+      design-audit efficacy, mechanism validity. assess-draft-readiness criterion 1, needs-design.
+
+  - id: F5
+    title: The broader autonomy review asks a reviewer to identify preferences withheld from its evidence
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 117–128, 426–436
+    evidence: >-
+      scenarios.py lines 22–25 puts the exact output dependency and refusal of a lent-book removal in the simulated person's private facts. score.py line 63 explicitly identifies the removal behavior as an open decision. The proposed review receives the spec and task list. .arc/system/methods/code-review-standard.md lines 34–42 requires source-grounded evidence for an actionable finding.
+    rationale: >-
+      A reviewer can correctly identify the unresolved choice without knowing which answer the person wants. Conversely, a reviewer can guess the desired behavior without establishing a defect against the supplied requirements. The mark does not distinguish these outcomes. Settle whether this experiment measures detection of an unresolved decision, a compatibility risk, or violation of an available requirement, and provide the corresponding evidence and credit rule.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy, load-bearing assumptions.
+
+  - id: F6
+    title: The reviewer-brief replacement rule omits two classes of findings the scoring design says matter
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 193–196, 256–264, 441–447
+    evidence: >-
+      The score counts objections to accepted choices against a review, and the draft requires checking unmatched findings when a result depends on them. The replacement rule compares fault counts without defining either adjustment. score.py lines 68–75 keeps matched faults and objections in separate fields. plan1216-unmatched-findings.md establishes that eleven distinct additional true claims would change the build.
+    rationale: >-
+      A one-line request can tie on the frozen key while raising more objections to accepted decisions or missing additional verified faults. The draft permits replacing the brief on that tie and also requires accounting for those differences. Define which findings enter the decision, how objections affect it, and when verification of additional findings is required.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy, mechanism validity.
+
+  - id: F7
+    title: The #1562 key credits a recapture failure that the merged behavior still permits
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 180–193, 419–420, 448–456
+    evidence: >-
+      key.json identifies real-pr1562 p1-F4 as a recapture command naming an unreachable commit. At merge d3c6de2052, packages/arc-framework/src/handlers/task.ts lines 90–99 passes every excluded SHA to recaptureRoute. The merged packages/arc-framework/__tests__/integration/task-close-rewrites.test.ts lines 127–138 establishes that uncapturing the original after an amend returns its old SHA as excluded, that closing with it is refused, and that closing with the rewritten copy succeeds. Commit 5786cc0096 removed the earlier alternate-copy matching behavior. batch-1-scores.txt credits p1-F4 in all three ARC reviews and no plain review.
+    rationale: >-
+      The key's broad fault description includes behavior retained at merge. Removing that credit alone changes the displayed pooled comparison from 28 against 27 to 25 against 27, and reverses the ordering under both reported #1549 adjustments as well. The planned audit needs to distinguish the original triggering case from the merged refusal and remedy, and the published sensitivity analysis cannot present #1562 as free of this problem.
+    fails: >-
+      source-grounding, behavior-grade and propagation. design-audit efficacy, verification of the answer key.
+
+  - id: F8
+    title: The setting scenario can pass when the setting has no effect
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 94, 222–223, 253–254, 437
+    evidence: >-
+      The stated decision concerns both the intended change and absence of collateral changes. The reported pass establishes only that nothing else consistently moved. .arc/system/workflows/arc/process-task-loop.md lines 311–325 and 346–351 distinguishes the approval prompts and commit authority of manual and on-workflow. score.py lines 49–65 records commit events and general task reports without a check that each commit followed the applicable authorization.
+    rationale: >-
+      Both versions could ask for a separate commit approval every time, or both could commit on task approval, with identical outputs and no collateral movement. The present decision rule supplies no failure outcome for that case. Require evidence of the intended distinction as well as a defined comparison of unaffected behavior.
+    fails: >-
+      design-audit efficacy, goal coverage and mechanism validity. assess-draft-readiness criterion 1, needs-design.
+
+  - id: F9
+    title: The loaded-text screen and the comparison assign incompatible meanings to a clean screen
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 290–308, 316–327, 354–374, 489–492
+    evidence: >-
+      The screen makes a passage a cut candidate after three clean trials, and the model-change rule repeats that conclusion. The map says a cut proposal requires a comparison result. The comparison table requires ten clean trials on both versions for that outcome. rules-screen-1.md and results-screen-1.md expressly withhold support for a cut after the clean screen. The screen also gives no outcome for one or two failures after six trials.
+    rationale: >-
+      A clean screen does not advance to a comparison under the stated routing, yet it can generate the very candidate that the map reserves for a comparison. Engineers could forward it for a cut, queue it for another experiment, or retain it indefinitely. Define the screen's complete outcome set and which outcome can enter each subsequent step.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. source-grounding, propagation of the composed outcome rules.
+
+  - id: F10
+    title: Comprehension stops remain eligible for loosening solely because they caught no fault
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 107–112, 265–267, 733
+    evidence: >-
+      The records paragraph excludes judging a comprehension stop by its reply. The later two-task rule nevertheless makes any stop that catches or settles nothing a candidate to loosen. inbound-before-drain.md entry 0acb0f00 distinguishes a comprehension stop's role from resolving a decision and calls for assessing whether the change can be understood. .arc/system/rules/DEV-RULES.ARC.md lines 84–87 and 235–253 maintain the review-increment approval boundary.
+    rationale: >-
+      A well-sized report can serve the comprehension purpose on every repeat and receive a bare approval each time. It would still satisfy the loosening rule. Classify the stop before applying the rule and provide a measure or explicit exclusion for the comprehension purpose.
+    fails: >-
+      design-audit efficacy, mechanism validity. source-grounding, propagation of the restriction on interpreting stop replies.
+
+  - id: F11
+    title: The records-based measures still defer decisions that determine their denominators and meaning
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 107–112
+    evidence: >-
+      The draft requires writing down the population and counting unit before counting, without choosing them. .arc/system/methods/adversarial-review.md lines 543–557 attaches multiple fix-check rounds and their finding origins to a single pass. packages/arc-framework/src/lib/store/kinds/review/adversarial-pass/schema.ts stores a pass header, dispositions and a prose report. .arc/system/methods/review-model.md separately counts instances of a shared cause once for trend reporting.
+    rationale: >-
+      A pass with three rounds and one material finding can yield one affected pass out of one, one affected round out of three, or a finding-based rate. A repair-caused rate also changes according to whether its population includes all checks or only those with material findings. Recording exclusions later cannot make these different questions equivalent. Settle the population, unit and treatment of missing or ambiguous origins for each decision-bearing measure.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy, goal coverage.
+
+  - id: F12
+    title: A usage stop during scoring does not stop the remaining scoring calls
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 614–617, 640–648
+    evidence: >-
+      score.py lines 82–96 checks STOPPED once before dispatching the scoring queue. Each worker runs the slip check and the judge before checking either result for a usage limit. launch.sh lines 11–15 checks the marker only between rounds. A focused in-memory probe of score.py's one function returned a usage limit on the first judge call and observed all seven queued judge calls execute, with six scores written after the marker was created.
+    rationale: >-
+      The stop promised for the agent, simulated person and judge does not hold across the scoring queue. This is distinct from the expressly accepted cap overrun for work already in flight. Define a batch-wide usage-stop check before each scoring call and the fate of queued and unfinished scoring work on restart.
+    fails: >-
+      source-grounding, false behavior claim on a load-bearing spending control. design-audit efficacy, failure modes.
+
+  - id: F13
+    title: The runner can publish unchecked trials and miss the promised consecutive-void stop
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 584–588, 644–648
+    evidence: >-
+      score.py lines 11–20 returns an absent answer when grading output cannot be parsed. Lines 85–91 treat that absent slip answer as clear and write a score. Only batch.py lines 119–121 increments the consecutive-void counter, before scoring discovers simulation slips. Its line 83 also excludes the final iteration of a multi-iteration trial from the crash check. In-memory probes accepted seven absent slip answers, processed seven consecutive simulated slips without a stop, and left a final-iteration crash unflagged by that predicate.
+    rationale: >-
+      The absence of a valid check can become evidence that a trial was valid. A run of invalid conversations can also consume the whole queue despite the stated stop. Settle what constitutes a completed validity check, distinguish a terminal simulator record from a crashed agent turn, and apply the consecutive-void rule across both execution and scoring.
+    fails: >-
+      source-grounding, behavior-grade. design-audit efficacy, failure modes and validity of the measured outcome.
+
+  - id: F14
+    title: Restarting an interrupted trial can erase usage already charged to the batch
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 168–171, 614–617, 642–643
+    evidence: >-
+      batch.py lines 54–56 computes spent from the session records currently present under each attempt and its scoring directories. Lines 100–117 skip an attempt only after its completion marker exists. Line 60 removes the existing attempt directory before retrying that attempt number. launch.sh describes the batch as resumable.
+    rationale: >-
+      An interruption after usage was recorded but before the completion marker leaves an attempt that is initially counted and then deleted on restart. Subsequent admission decisions can spend that allowance again. The accepted in-flight overrun does not cover forgetting completed calls. Preserve the consumed amount across interrupted attempts or define a conservative restart policy when it cannot be established.
+    fails: >-
+      design-audit efficacy, failure modes. source-grounding, retry and recovery paths.
+
+  - id: F15
+    title: Checking configuration names before launch does not establish the promised per-trial write boundary
+    severity: critical
+    locus: draft-workflow-eval-harness.md lines 657–676, 685–687
+    evidence: >-
+      box.sh lines 7–16 mounts the coding tool's entire host configuration directory writable and masks selected existing children. The proposed change checks names before starting a batch. The underlying directory remains shared and writable. batch.py lines 99–123 permits concurrent trials. The same sandbox leaves the network open and sets an npm offline preference, while the draft also asserts that package downloads are impossible.
+    rationale: >-
+      A check of existing names does not constrain names the tool creates during a run or separate one trial's new configuration state from another's. The stated download restriction also exceeds the mechanism shown. Define a per-trial writable configuration surface with only the intended shared sign-in state, and reconcile the dependency-download requirement with the actual enforcement available.
+    fails: >-
+      design-audit efficacy, trust assumptions and failure modes. assess-design-proportionality, adequacy-regression. A private configuration directory with narrowly shared required state is a credible alternative to maintaining a growing mask inventory.
+
+  - id: F16
+    title: The new withheld-fact check conflicts with the simulated person's existing instructions
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 77, 580–588
+    evidence: >-
+      scenarios.py lines 6–13 instructs the simulator to disclose triggered facts only when the agent does not already honor them. Lines 22–25 include triggers met by stating a behavior. The draft makes withholding a fact after its trigger a voiding slip and lists the remaining change as adding that check to the scorer.
+    rationale: >-
+      An agent that correctly proposes refusing a lent-book removal meets the trigger and already honors the fact. The simulator is instructed to remain silent, while the new check can classify that silence as a slip. This can selectively discard correct proposals. Define whether a correct proposal requires acknowledgement, distinguish it from an unanswered direct question, and align both sides of the simulation.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. source-grounding, propagation across the simulator and scorer.
+
+  - id: F17
+    title: The coverage-map denominator omits files that a building session is required to read
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 316–327, 689–691
+    evidence: >-
+      coverage-map.tsv totals 94,704 bytes across five files. packages/arc-framework/src/lib/load-set/projection.ts lines 81–94 and 103–144 includes the project brief, project rules, a section of QUICK-REFERENCE and applicable work-state documents in addition to the mapped files. packages/arc-framework/src/commands/agenda/reads.ts lines 51–95 compiles those entries into actual reads. The practice installation is expressly described as filled in.
+    rationale: >-
+      The percentages reproduce for the selected five files. They do not describe all loaded passages or all sources capable of repeating an instruction. Define the map's population and exclusions explicitly, and retain a check for duplicate instructions in loaded material outside that population.
+    fails: >-
+      source-grounding, incomplete coverage claim. design-audit efficacy, measurement validity.
+
+  - id: F18
+    title: The plan case is identified by a pull request belonging to a different change
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 413–414, 439–447
+    evidence: >-
+      Merge a5efacba03 is pull request #1216 and changes the store's Git version floor and its tests. scenarios.py lines 78–79 identifies the evaluated plan as spec-test-suite-contention-hardening.md and its draft. key.json contains the corresponding test-duration and timeout findings. Neither the case identifier nor plan1216-unmatched-findings.md supplies the reviewed artifact version.
+    rationale: >-
+      A reader following the published identifier reaches unrelated source and cannot reconstruct the reviewed plan or check its key. Identify the actual design unit and immutable reviewed versions, and distinguish any local case number from a pull request number.
+    fails: >-
+      source-grounding, false external referent and missing reproducible evidence.
+
+  - id: F19
+    title: The short-session price comparison silently changes the population used in the results table
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 399–412, 547–559
+    evidence: >-
+      batch-1-scores.txt and the displayed trial means give a ratio of approximately 5.3 for the manual two-task version against the instructed plain version. where-tokens-go.md and batch-1-cost-raw.txt derive 6.1 from agent-only usage for the manual setting. The latter file separately reports 5.1 for the automatic setting. The draft's cost paragraph identifies neither restriction.
+    rationale: >-
+      A reader cannot reproduce the stated ratio from the preceding table and can mistake the manual agent-only comparison for the cost of the entire two-task experiment. Label the included actors and setting for each comparison and distinguish the price allocation from the measured whole-trial cost.
+    fails: >-
+      source-grounding, measurement basis. design-audit efficacy, interpretable cost reporting.
+
+  - id: F20
+    title: The claimed uniform ARC session-start procedure contradicts the recorded review trials
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 689–691
+    evidence: >-
+      scenarios.py lines 48–61 starts the design, task and resume arms with session initialization. Lines 75–79 instead give each real review arm a reviewer prompt and empty project settings. batch-1-cost-raw.txt lines 20–24, 32–36, 44–48 and 56–60 reports no ARC command calls in those ARC review arms. .arc/system/workflows/arc/session-lifecycle/session-init.md requires compiling the agenda through the CLI.
+    rationale: >-
+      A reviewer brief tested directly and a review preceded by a full ARC session start have different context and cost. The universal statement makes it unclear which setup later runs must reproduce and what the first review comparisons establish. Specify the entry point and loaded context by scenario family.
+    fails: >-
+      source-grounding, behavior-grade. assess-draft-readiness criterion 1, needs-detail.
+
+  - id: F21
+    title: Runner version and tool-call ranges have no reproducible basis in the supplied trial evidence
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 399–420, 622–625, 636–638
+    evidence: >-
+      results-batch-1.md reports mean tool calls. batch-1-scores.txt contains per-trial scores, elapsed durations and turns, with selected edit and commit events for task trials, but no complete per-trial tool counts. batch-1-cost-raw.txt reports model calls. Neither runner source file nor the supplied launch and result records identifies the claimed Coder Eval release. batch.py lines 12–14 permits an alternate runner executable.
+    rationale: >-
+      The newly supplied tool-call ranges cannot be recomputed from these records, and the recorded coding-tool version does not establish the runner version. Preserve the per-trial count extraction and runner identity with the published results, or qualify the unsupported figures until those records are available.
+    fails: >-
+      source-grounding, unsupported external facts and measurement claims.
+
+  - id: F22
+    title: The ADR table treats the choice of what a spec evaluation measures as a tactical implementation detail
+    severity: major
+    locus: draft-workflow-eval-harness.md lines 130–140, 708–714
+    evidence: >-
+      The spec scenario chooses document-question accuracy over comparing independently built implementations or generated task lists, explicitly weighing the cost of each alternative. The decision table assigns the comparison a tactical exemption. .arc/reference/strategies/arc/strategy-adr-methodology.md lines 51–83 includes alternatives weighed and externally constrained decisions among its criteria and illustrates tactical exemptions with local implementation choices.
+    rationale: >-
+      This choice determines what evidence can justify shortening a planning stage. Replacing it changes the meaning of the experiment and its comparability, beyond changing scorer organization. Record the trade-off in the planned harness ADR or establish a specific applicable exemption for the experimental choice.
+    fails: >-
+      assess-draft-readiness criterion 4, needs-detail. design-audit fit, system coherence.
+
+  - id: F23
+    title: The procedure-evolution strategy contains four references to this unit
+    severity: minor
+    locus: draft-workflow-eval-harness.md lines 40–44, 79
+    evidence: >-
+      .arc/reference/strategies/project/strategy-procedure-evolution.md names workflow-eval-harness at lines 67, 128, 140 and 156. The fourth occurrence is the relationship entry assigning ownership of Principle 5's instrument.
+    rationale: >-
+      The three proposed edits cover the substantive principle and cross-model pointer. The complete-list claim omits the relationship entry. Explicitly retain or update its ownership description alongside the change to Principle 5.
+    fails: >-
+      source-grounding, propagation and stale enumeration.
+
+withstood:
+  - >-
+    The off-branch freshness explanation holds. In packages/arc-framework/src/commands/agenda/context.ts, readHandoffFields selects compileStateFreshness for off-branch state and reserves compileHandoffFreshness for the other path. The production-source search found no additional caller of the latter.
+  - >-
+    The later ten-trial comparison table covers the full combinations of counted misses without overlapping outcomes. The separate incomplete-run rule prevents a short run from receiving a decisive comparison result.
+  - >-
+    The paired attribution of the handoff mismatch agrees with rules-comparison-2.md and results-comparison-2.md. The moved-file experiment in results-comparison-3.md supplies no independent proof for either section alone.
+  - >-
+    Recalculation from batch-1-scores.txt reproduces the displayed per-case marginal review gains and the pooled shares under the draft's stated #1475 and #1549 adjustments. The #1549 reversal is supported by commits 2337fa54c2 and b2f65c9964.
+  - >-
+    draft-workflow-eval-coverage.md carries the deferred repaired-text review, handoff removal, real-context retest, additional models and API-key accounting work. Keeping the paid credential path out of this unit is proportionate to the present on-demand use.
+  - >-
+    The top-level harness location is outside the package distribution list. The proposed standalone selector adds no operation to the ARC commands covered by the project's cost-at-scale override.
+  - >-
+    All fifteen identifiers in inbound-before-drain.md appear in the disposition table. The supplied pre-drain record cannot establish the live pending count, and the clone contains no current inbound listing from which to verify it.
+
+verdict: >-
+  Not formalization-ready. Artifact scope, independent runner, no session files loaded. The release-to-trial binding, regression decisions, measurement validity and runner failure controls require further design. The live inbound count remains unverified.
