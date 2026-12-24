@@ -128,7 +128,8 @@ async function acquire(
       exclusiveCreate: (path, content) => lockFiles.exclusiveCreate(path, content).catch(rethrowCreateError),
       pid: deps.pid, processInstance: deps.processInstance, processScope,
       leaseDurationMs: ADVISORY_LEASE_DURATION_MS, now: deps.now,
-      onWait: ({ holder }) => { seen.holder = holder; },
+      // a read the deadline skipped also comes back unreadable, so it neither hides a holder already seen nor stops the last read
+      onWait: ({ holder }) => { if (holder !== "unreadable") seen.holder = holder; },
     });
   } catch (error) {
     if (error instanceof AdvisoryLockTimeoutError) return { status: "held", holder: seen.holder ?? await readHolder(lockPath, lockFiles) };
