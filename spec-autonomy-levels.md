@@ -902,7 +902,7 @@ The `merge` boundary composes the merge ask of a granted Errand, and of one whos
 
 1. **Whether review settled on this head,** where it did not (below).
 2. **What rides.** Each provisional decision, with what was undecided, chosen and set aside, and its commit; and what
-   was done about each one the person reversed.
+   was done about each one the person reversed, or that nothing has been yet.
 3. **What the overlap read could not settle.**
 4. **The run:** its commits; the review sources and passes, the dispositions and fixes, and how review ended;
    corrections and deviations; stops, break-outs and their answers; stalls.
@@ -952,7 +952,8 @@ the condition named.
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
 and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate needs
 no grant. It passes the shipped conditions alone, any later ask in the run ends it unless the person repeats it there,
-and an earlier grant's log holds it too, for what is still owed and for a reversal (D2.4). Both leave the same record.
+and an earlier grant's log holds it too, for what is still owed and for a reversal (D2.4). Once a decision has been
+reversed, no ask offers a merge ahead and none is recorded, at the change gate too. Both leave the same record.
 
 #### D3.12 — How a run ends
 
