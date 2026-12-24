@@ -1025,7 +1025,7 @@ continuation, session start follows the split, and the asks read what they show 
           of exactly the difference, and an interruption before the push or before the merge resumes from the printed
           command. Each case was also run against a history that should fail it.
 
-    - `[ ]` **6.6.R The printed path on each vehicle (A11)**
+    - `[x]` **6.6.R The printed path on each vehicle (A11)**
         - Four paths change what a command accepts, stores or holds. A hosted-only singleton's fix after publication
           names a launch at the fix head, then pre-publication's re-entry, which moves the claim and its reservation
           there under the approved terms (`review-launch-continuations.ts`). Pre-publication selects from the sources the
