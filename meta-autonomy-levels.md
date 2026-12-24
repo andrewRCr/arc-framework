@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** Wait for `review-orchestration-right-sizing` to land, then check the spec against its code and amend it (`amend-design`)
 
-- **State at Handoff:** `849f9beb7e0e84461bb9dd159d5b3a6df7bbd061`
-- **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
+- **State at Handoff:** `9add5fe5ffc587ed7109694b17a5f19b23f79cb6`
+- **Commit at Handoff:** `35d17768d74533e383ace1f0b49f7ec2ad1c8269`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -33,32 +33,26 @@
 
 ### Remaining Work Before Returning to Task List
 
-[none]
+No task list exists yet. In order, once the blocker clears:
+
+1. Check `spec-autonomy-levels.md` against `review-orchestration-right-sizing`'s landed code, its § Prerequisites first,
+   and amend it through `amend-design`.
+2. Run a complete review pass over the amended spec, which was agreed as a condition of ending its first review.
+3. Run `generate-tasks`.
 
 ### Blockers
 
-[none]
+- `review-orchestration-right-sizing` has not landed. The stage reads `generate-tasks`, and no task is written before it
+  lands and the steps above are done.
 
 ### Additional Context
 
-- The draft was approved as ready with its review ended by decision and the bar not met, so the review of part 1's spec
-  is the first independent read of the last round's repairs. `notes-autonomy-levels.md` lists them by reader under
-  "Repairs no independent reader has read": give that list to the spec's reviewer.
-- Decided with that approval, for this unit's create-spec: it covers part 1 only, starts now and stops when the spec is
-  final. Task generation waits until `review-orchestration-right-sizing` has landed and the spec has been checked
-  against that code, with one amendment pass expected then.
-- Part 1 alone does not meet the first success signal in full. That also needs `errand-review-release` and the always-on
-  commit command, so the spec states its own narrower criterion (`draft-autonomy-levels.md`, § Staging).
-- Decided earlier, for the record that supersedes ADR-016: ask before writing it. It is written with part 1's build, so
-  the spec carries dispositions only.
-- A later ask that cuts, defers or narrows opens with the charter and counts every cut since the start. The charter is
-  the draft's Purpose line. The cuts are recorded where each was placed: the cohort record's table for the parts other
-  units deliver, `draft-interlock-release-refinement.md` § The earlier sections, placed, `draft-errand-merge-release.md`
-  for one answer for a list of merges, and this draft's § Scope Boundary and § The commit boundary, which holds the
-  interim cut and its condition.
-- When the spec is final, give the project manager part 1's size from it: the plan is next reviewed on 2027-01-05.
-- Four candidate rule changes against drafts that drift into spec-level detail are with the project manager to place,
-  and where the line falls is still open. For this spec's split of the draft: state a rule once with code paths as its
-  instances, and keep inventories of mechanics out of the notes companion the sibling drafts will read.
+- An ask that cuts, defers or narrows this unit's scope opens with its aim and counts every cut since the start. The aim
+  and the 28 so far are in `notes-autonomy-levels.md`, § What was cut from the first aim.
+- The spec's review records end before its last text. Six short additions, in D1.6, D2.7, D3.3, D3.9 (two) and D4.4,
+  came from comparing it with the retired draft, and no independent reader has read them. Name them to the reviewer of
+  the amended spec.
+- Check whether the spec's other prerequisites have landed at the same time: the entries are listed at the end of the
+  notes.
 
 ---
