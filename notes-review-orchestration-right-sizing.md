@@ -2978,16 +2978,16 @@ unanswered look at the head stays open on an empty source list, old attempts on 
   consequence. The caller adds only the judgment; the CLI checks the ask's revision, so an altered input refuses. Packing
   each into a reference would add mechanism and churn across the policy request's shape for no harm it removes.
 
-#### The checkpoint's remedy for an owed hosted review (approved for 6.1.d, 2026-12-23)
+#### The checkpoint's remedy for an owed hosted review (for 6.1.d)
 
 - **The finding.** The checkpoint's `hosted-reservation-pending` remedy tells a singleton to run
   `arc review pre-publication <unit>`. Once the unit is published and nothing has moved, that command returns the saved
   boundary and requests nothing (`ready` where the closure owes the pass on the pull request), so a session following
   the remedy loops. Trigger: a published singleton reaching the checkpoint before its hosted pass concludes. Class:
   normal use (6.6.b's hosted-only singleton).
-- **Approved** by the Owner, 2026-12-23, 10:49 am CT ("yes, agreed"), as proposed: in 6.1.d's second half, the remedy
-  names the command that moves the review, the hosted request with its input where none was made and the hosted wait
-  with its handle where one is pending, tested by running the remedy to a verdict and the checkpoint again.
+- **Approved as proposed:** in 6.1.d's second half, the remedy names the command that moves the review, the hosted
+  request with its input where none was made and the hosted wait with its handle where one is pending, tested by
+  running the remedy to a verdict and the checkpoint again.
 
 #### Task 6.1.d's second half, as built, and the owed hosted read (2026-12-23)
 
@@ -3055,14 +3055,19 @@ unanswered look at the head stays open on an empty source list, old attempts on 
 - **Proposed:** ask the two questions only of a design unit, so an Errand's ask drops them; set aside writing them into
   an Errand's stop, which no reader consumes, and into its launch, which needs a stored field D1.16 does not list.
 
-#### The merge of `main` at `4be5266c65` (in progress, 2026-12-23)
+#### The merges of `main` at `4be5266c65` and `43e4dcda7b` (2026-12-23)
 
 - **Before it:** `main`'s new `lint:import-cycles` check (#1601) found a loop this branch made (the lane's pass count
   read a Candidate's ancestors through local preparation's composition, which reaches the status composition and back).
   Broken in `72f20422fe` by giving the Candidate reader its own module; the record is pruned after the merge.
-- **Resolved:** `errand-merge.test.ts`'s imports; `manualBaseReconcile` no longer requires complete integration
-  evidence, with a case for each; two of `main`'s expectations take this branch's Errand reconcile command and `main`'s
-  new currentness reason; `main`'s base-movement case expects the checkpoint's own merge on the store.
+- **The first, `6380938223`.** Resolved: `errand-merge.test.ts`'s imports; `manualBaseReconcile` no longer requires
+  complete integration evidence, with a case for each; two of `main`'s expectations take this branch's Errand
+  reconcile command and `main`'s new currentness reason; `main`'s base-movement case expects the checkpoint's own merge
+  on the store. `arc check new-head --from 72f20422fe` passed on its retry (the first try's runner closed early).
+- **The second** takes #1603's Windows and macOS hardening. Its ten conflicts, all tests and helpers, carry `main`'s
+  hardening (real `git` first, `writeFakeProgram`, `runWithPath`) onto this branch's cases as they stand; cases the
+  branch deleted stay deleted, and no test of `main`'s needed fitting. `review change-request open`, added by this
+  branch, joins the test transport's piped commands, since under a pseudo-terminal a stderr notice could reach its JSON.
 - **Decided: older records keep today's review, by whether the owner has a launch.** `main`'s new
   `hosted-discharge-moved-local-review` cases (a Candidate owner with no launch) failed because the discharge reader
   turned on its launch-only reads for any stored target without a delivery vehicle. Lineage cannot be the test: the
