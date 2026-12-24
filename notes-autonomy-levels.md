@@ -245,3 +245,19 @@
 - **Kept look files,** in this unit's `adversarial-review/` scratch folder: the round's prompt
   `7311c30d72b34b7a97cf0111ff3fc3189cded48d32b36563c1837f41e7567ea4.md` and report
   `bf515a58608104313131109749efe19babd60af942b67598fe733f5f09ebdb93.md`.
+
+### Draft, capture gate: reread after the review ended (2026-12-23)
+
+- **Read:** the settled draft's design sections, whole, for passages that restate a rule the last repairs changed. This
+  reread is the only read the fix check's repairs have had after they landed.
+- **Five corrections, each a sibling of a rule already settled:** § Grooming Status says the person's answer that no
+  review is needed is asked only where there is neither a settled code review nor an accepted stop; its Next line names
+  the accepted stop among what the readiness ask carries; § Staging says the first success signal is met in full only
+  when `errand-review-release` and the always-on commit command have both landed; § The grant's cost paragraph no longer
+  says a projection refresh does not meet an archived grant or log, since it lists them without reading them; and one
+  sentence on a lowered ceiling is split in two.
+- **Readiness:** every settle-able decision is settled, the success signal stands as first approved, the inbound list is
+  empty and each decision carries its record. The cost of added work is stated as the project's rule with three known
+  reads, and its measurement is part 1's spec's first obligation before any grant or log is archived. The
+  proportionality read over the settled draft found no mechanism without a goal, a boundary or an observed failure
+  behind it.
