@@ -391,9 +391,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   in force, with a known-failures entry that names it.
 
 - _Outcome:_ The run's one suspected hang, `markdown-file-lint.test.ts`'s file-level `beforeAll`, enters
-  `portability-known-failures.json` as a Windows `file` entry (`cause` `per-file`, `text` `Hook timed out in`) and went
-  to the per-file queue with both lifted runs, its 26 hidden cases and its suspected cause. No case ended unresolved at
-  the cap, and neither assertion failure needed routing; `notes-test-suite-contention-hardening.md` § Lifted-limit run.
+  `portability-known-failures.json` as a Windows `file` entry (`cause` `per-file`, `text` `Hook timed out in`); the
+  per-file queue already holds it as `project:a105b969`, its cause confirmed there. No case ended unresolved at the cap,
+  and neither assertion failure needed routing; `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
 ## **Phase 5:** The derivation script and the first derivation
 
