@@ -29,18 +29,19 @@ The first unit's results decide what this one tests first.
   it come resuming after a compaction, and full-length tasks taken from real sessions.
 - **Further models,** and how far outcomes spread between them, with ARC's steps and with only a goal and criteria.
 - **Scenarios seeded from session records.**
-- **The trial of a fix check:** a change as first reviewed, its repaired version and the approved fixes, scored against
-  what the recorded fix-check round accepted. The first unit's review trials are fresh reads of unchanged text, so they
-  say nothing about a fix check or about a pass over repaired text. Cases can come from the fix-check rounds that unit's
-  three pull requests recorded.
+- **The trial of a fix check, and of a pass over repaired text:** a change as first reviewed, its repaired version and
+  the approved fixes, scored against what the recorded fix-check round and the next complete pass accepted. The first
+  unit's review trials are fresh reads of unchanged text: they can show that a second pass is worth paying for and never
+  that one is enough, so whether to stop after one pass is decided here. Cases can come from the rounds and passes that
+  unit's three pull requests recorded.
 - **The handoff removal test:** a handoff with one item taken out, scored on the session's next action and not on its
   opening report. The first unit shows only that what a handoff holds reaches the report, so no handoff item can be cut
   on its evidence.
 - **Growth toward CI,** and with it a run on an API key. The key is read from a file and goes only to the trial's own
   processes, never to a shell profile, result, log or Git, and each result records which credential was used. Such a run
-  is capped in dollars, with the person and the judge included: the sum of the runner's cost for each turn, which
-  already subtracts a resumed session's earlier turns (`_turn_usage_slice` in `coder_eval/agents/claude_code_agent.py`),
-  with a turn that reports no cost priced from its tokens.
+  is capped in dollars, with the person and the judge included. How the cap counts is this unit's to design, and two
+  cases are known to need a rule: a resumed attempt whose earlier turns the runner cannot subtract, and a turn that
+  leaves no usage to price.
 
 ## Unknowns and Assumptions
 
