@@ -188,6 +188,20 @@
   what the first trials' scripts did for those. A stop and a token cap that span a batch, the check on what the
   simulated person said and the release listing stay ours, because the runner has none. The judge stays ours too: the
   runner's judge with no tools needs an API key, which a run on the normal sign-in does not have.
+- **Size, and two runs that move (a cut):** the unit stays one design unit, gauged by the expected size of its spec and
+  diff and not by hours, with the published results built before the release command and a check right after them. Two
+  of the three wider-level runs go to `unit-scoped-review`'s inbound list, because they wait on loaded text that unit
+  writes and would hold this unit open on its schedule. What is lost: nothing in between, since their results are first
+  used in that unit's spec; that unit takes on writing two scenarios and a dependency on this one. This reverses the
+  earlier decision that all three stay here. Two other moves were weighed and set aside. Splitting the instrument from
+  its first results would cost a second spec and task list and land the results second, and nothing needs the instrument
+  landed before them. Moving the release command out would take the one-command half of the success signal from this
+  unit, and it is built last anyway.
+- **The Codex CLI:** this unit runs on Claude Code only, and `workflow-eval-coverage` names the Codex CLI on its own
+  model as its first addition, ahead of further models. It is a second coding tool and not only a second model: ARC
+  ships skills and hooks for it that no trial has exercised. What is lost until then: every result holds for Claude Code
+  only, and a review result holds only for Claude as the reviewer, while this project's own planning reviews run on
+  Codex. This unit keeps what differs by coding tool in one place, so the addition is one new entry there.
 - **Open:** what keeps the trial boundary. The runner's container mode gives each trial its own copy of the
   configuration folder and a model-only network, which are the two things the first trials' sandbox lacked. A rehearsal
   settles whether it works with the normal sign-in, and runs only after its consequences for that sign-in are traced.
