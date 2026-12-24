@@ -8,7 +8,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { cleanCriteriaValues, landingDriver } from "../helpers/landing-driver.js";
-import { exportPath, landFrom, marks, mergeAtCheckpoint, publicationAsk, publish, readsAt, singleton, type Fixture }
+import { exportPath, landFrom, marks, mergeAtCheckpoint, publicationAsk, publish, reads, readsAt, singleton, type Fixture }
   from "../helpers/landing-singleton.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -98,7 +98,7 @@ it("asks twice on a hosted-only singleton where neither read finds anything, its
   expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
     closure: { blockers: [] }, policy: { state: "awaiting-change-request", nextAction: "open-change-request" } });
   // the criteria read runs locally first; the launch owes the code read on the pull request
-  const launched = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk" }));
+  const launched = await d.next(pending, await reads(f, d, [])(pending)) ?? {};
   expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded",
     payload: { launch: { owedCodeRead: { sources: ["codex-pr"] } } } });
   const headSha = await f.head();
@@ -127,7 +127,7 @@ it("names the re-marking where a criterion changed before the owed hosted read's
   const f = await singleton({ sources: ["codex-pr"] });
   const d = f.session();
   const pending = await d.enter(f.prePublication);
-  await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk" }));
+  await d.next(pending, await reads(f, d, [])(pending));
   const headSha = await f.head();
   const opened = await d.next(await d.next(await publish(d, await publicationAsk(f, d, pending))) ?? {}) ?? {};
   const status = await d.next(opened) ?? {};

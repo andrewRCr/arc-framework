@@ -11,6 +11,7 @@ import { listLiveReviewLaunches } from "../lib/store/kinds/review/launch/access.
 import { listAdversarialPasses } from "../scripts/review-gate/runtime/adversarial-record-command.js";
 import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { reviewContinuation, type ReviewContinuation } from "../scripts/review-gate/core/review-continuation.js";
+import { LOCAL_READER_JUDGMENT } from "../scripts/review-gate/core/review-local-continuations.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
 import type { Store } from "../lib/store/contract.js";
@@ -64,6 +65,27 @@ export function criteriaReturnRemedy(reentry: readonly string[], blocker: { laun
       { path: ["pass"], detail: "The criteria pass's number and cap, as the evaluator returned them." },
       { path: ["stopReason"], detail: "Why the criteria read stopped, as the evaluator returned it." },
       { path: ["report"], detail: "The criteria evaluator's report." }] });
+}
+
+/**
+ * propose the response to a criteria read that found something, which the clean return cannot carry.
+ *
+ * the read's launch identifies it, and the Owner's approval of the response writes its record; where the code read
+ * also has findings, that read's own response carries these dispositions instead.
+ *
+ * @param blocker - The unfinished criteria read.
+ * @param readsLocally - Whether the project configures a local reader, which the caller then judges for the fixes' code.
+ */
+export function criteriaFindingsRemedy(blocker: { launchId: string }, readsLocally: boolean): ReviewContinuation {
+  return reviewContinuation({ invariant: "The criteria read reports findings, which the Owner disposes before publication.",
+    correction: "Propose the response to them", argv: ["arc", "review", "respond", "-"],
+    stdin: { schemaVersion: 1, source: { kind: "criteria", launchId: blocker.launchId } },
+    supply: [
+      { path: ["source", "record"], detail: "The criteria evaluator's result, as it returned it: rubric, pass, stopReason and report." },
+      { path: ["source", "dispositions"], detail: "The author's proposed disposition for each finding the read reports." },
+      { path: ["groups"], detail: "The groups the Owner answers by, each naming its findings; leave it out to offer one group." },
+      ...(readsLocally ? [LOCAL_READER_JUDGMENT] : []),
+    ] });
 }
 
 /** launch the bounded criteria read an approved criteria pass's performed fixes still owe */

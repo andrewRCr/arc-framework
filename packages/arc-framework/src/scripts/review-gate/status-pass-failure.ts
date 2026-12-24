@@ -1,6 +1,7 @@
 /** Project terminal hosted failures from the unfiltered standard lane owner. */
 import { finishLocalCancellation, readLocalCancellation } from "../../lib/store/kinds/review/decision/local-cancellation.js";
 import { bindNativeReviewOperationReference } from "./core/review-operation-reference.js";
+import { stopOfferRemedy } from "./core/review-stop-continuation.js";
 import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../lib/store/kinds/review/decision/key.js";
 import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
@@ -52,7 +53,7 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   return { state: "blocked", reason: "source-attempt-terminal", detail, remedy: spineRemedy(detail,
     "A new head starts the next attempt. Push a fix commit or a base merge, then re-run status"
       + updatedTarget, reviewStatusRouteArgv(input.route)),
-    ...(ordinary === undefined ? {} : { stopRemedy: hostedFailureStopRemedy(detail, held?.value) }) };
+    ...(ordinary === undefined ? {} : { stopRemedy: stopOfferRemedy(detail, held === undefined ? {} : { heldPass: reviewDecisionKey(held.value) }) }) };
 }
 
 async function readPendingStatusCancellation(input: Parameters<typeof readReviewStatusPassFailure>[0],
@@ -71,13 +72,6 @@ async function readPendingStatusCancellation(input: Parameters<typeof readReview
     "Finish cancellation before resuming review", ["arc", "review", "local", "cancel", "-"], {
       schemaVersion: 1, operationId, operationRef: bindNativeReviewOperationReference({ operationId, repositoryId, workItem }),
     }) };
-}
-
-function hostedFailureStopRemedy(detail: string, held: NonNullable<Awaited<ReturnType<typeof readHeldAdditionalPass>>>["value"] | undefined) {
-  const hold = held === undefined ? undefined : reviewDecisionKey(held);
-  return spineRemedy(detail, hold === undefined ? "Offer the Owner an accepted stop at this head"
-    : `Offer the Owner an accepted stop naming the held pass ${hold}`, ["arc", "review", "stop", "-"],
-  { schemaVersion: 1, action: "offer", ...(hold === undefined ? {} : { terms: { fixes: [], withdrawals: [], heldPass: hold } }) });
 }
 
 async function hostedFailureCoveredByStop(input: Parameters<typeof readReviewStatusPassFailure>[0]): Promise<boolean> {

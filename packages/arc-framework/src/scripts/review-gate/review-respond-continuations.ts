@@ -6,7 +6,8 @@ import { prepareContinuation, reduceContinuation, LOCAL_PREPARE_ARGV, RESPOND_AR
   from "./core/review-local-continuations.js";
 import { ReviewRespondCommandEnvelopeSchema } from "./review-respond-envelope.js";
 import { fixCheckCommand } from "./core/fix-not-performed-envelope.js";
-import { FIX_ROUND_LIFETIME } from "./core/review-fix-round.js";
+import { FIX_ROUND_LIFETIME, parseReviewFixRound } from "./core/review-fix-round.js";
+import type { ReviewFixQuestion } from "./core/review-report-inputs.js";
 
 const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
 
@@ -43,8 +44,17 @@ function criteriaRequest(request: Request): boolean {
   return typeof source === "object" && source !== null && "kind" in source && source.kind === "criteria";
 }
 
-/** the Owner's approval of the offered response, answering its ask */
-export function responseApproval(request: Request, ask: Ask | undefined, criteria: boolean): ReviewContinuation {
+/** the Owner's answers the reply owes for each fix made after publication, named for exactly the fixes the ask put them to */
+function fixAnswerSupply(questions: readonly ReviewFixQuestion[]) {
+  if (questions.length === 0) return [];
+  const fixes = questions.map(({ read, findingId }) => `${read} ${findingId}`).join(", ");
+  return [{ path: ["reply", "postPublicationFixAnswers"],
+    detail: `The Owner's answers for each of ${fixes}: its read and findingId, shippedOutcomeChanged and addsDeferral.` }];
+}
+
+/** the Owner's approval of the offered response, answering its ask and the questions it put about fixes after publication */
+export function responseApproval(request: Request, ask: Ask | undefined, criteria: boolean,
+  questions: readonly ReviewFixQuestion[] = []): ReviewContinuation {
   const invariant = "The response is offered for the Owner's approval.";
   if (ask === undefined) {
     return reviewContinuation({ invariant, correction: "Submit the approved response", argv: RESPOND_ARGV,
@@ -63,6 +73,7 @@ export function responseApproval(request: Request, ask: Ask | undefined, criteri
       { path: ["reply", "approval"], detail: "The Owner's approvedBy and approvedAt." },
       ...(criteria ? [] : [{ path: ["reply", "policyRequest"],
         detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." }]),
+      ...fixAnswerSupply(questions),
     ],
     reference: { value: ask.reference, lifetime: RESPONSE_ASK_LIFETIME }, awaits: "owner-decision" });
 }
@@ -78,7 +89,8 @@ function fixRoundContinuation(fixRound: string, code: boolean, approvedHead: str
   }
   return reviewContinuation({ invariant: "The criteria response is approved and its fixes are authorized.",
     correction: "Commit the fixes with the payload's commitMessage, then launch the bounded criteria read", argv: LAUNCH_ARGV,
-    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound }, reference,
+    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound,
+      localCodeReaderUnavailable: parseReviewFixRound(fixRound).localCodeReaderUnavailable }, reference,
     supply: [{ path: ["sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at the fix head." },
       { path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
 }
@@ -118,7 +130,7 @@ function nameAfterRespond(request: Request, result: Result): ReviewContinuation 
   if (KEPT.has(result.state) || KEPT.has(`${result.state} ${result.nextAction}`)) return undefined;
   switch (result.state) {
     case "awaiting-approval":
-      return responseApproval(request, result.payload.ask, criteriaRequest(request));
+      return responseApproval(request, result.payload.ask, criteriaRequest(request), result.payload.postPublicationFixQuestions);
     case "ready-to-fix": return fixContinuation(request, result.payload);
     case "settled": case "already-settled":
       return "operationId" in result.payload ? reduceContinuation(result.payload, "The response is settled.") : undefined;

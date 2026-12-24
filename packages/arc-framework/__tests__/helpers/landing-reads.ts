@@ -71,6 +71,8 @@ export interface ReadScript {
   routingFacts: object;
   /** the launch the next read takes, sized at the head */
   launch(): Promise<object>;
+  /** the session's judgment that the configured local reader cannot run, where a response asks for it */
+  localCodeReaderUnavailable?: true;
   /** members the Owner's reply to a disposition ask adds to its lane request, such as a held complete pass */
   reply?: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
@@ -92,13 +94,16 @@ export function suppliedValues(d: LandingDriver, cwd: string, script: ReadScript
     const paths = (command?.supply ?? []).map(entry => entry.path.join("."));
     // a criteria read's result takes its rubric, pass, stop reason and report string together
     const supplied: Record<string, unknown> = paths.includes("rubric") ? cleanCriteriaValues() : {};
+    // one launch is sized once, however many of its members the command asks for
+    let sized: Promise<object> | undefined;
+    const launched = () => sized ??= script.launch();
     for (const path of paths.filter(entry => !Object.hasOwn(supplied, entry))) {
       if (path === "evaluatorIdentity") supplied[path] = "reviewer-1";
       else if (path === "routingFacts") supplied[path] = script.routingFacts;
-      else if (path === "launch") supplied[path] = await script.launch();
+      else if (path === "launch") supplied[path] = await launched();
       // a prepared read carries its launch beneath it, and a launch entered on its own takes the members itself
       else if (/^(?:launch\.)?(?:marks|sizedAt)$/u.test(path)) {
-        const launch = await script.launch() as { marks: unknown; sizedAt: unknown };
+        const launch = await launched() as { marks: unknown; sizedAt: unknown };
         supplied[path] = path.endsWith("marks") ? launch.marks : launch.sizedAt;
       }
       else if (path === "coverageAdmission") {
@@ -112,10 +117,18 @@ export function suppliedValues(d: LandingDriver, cwd: string, script: ReadScript
         reads.push({ operationId: payload.operationId, outcome });
         supplied[path] = outcome === "clean" ? cleanResult(payload, `read-${String(prepared)}`)
           : findingsResult(payload, `read-${String(prepared)}`, script.path);
-      } else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path));
+      } else if (path === "criteria.record") supplied[path] = cleanCriteriaValues();
+      else if (path === "criteria.dispositions") supplied[path] = [];
+      else if (path === "localCodeReaderUnavailable") supplied[path] = script.localCodeReaderUnavailable;
+      else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path));
       else if (path === "reply.groupIds") {
         supplied[path] = (result.payload as { ask: { groups: { groupId: string }[] } }).ask.groups.map(group => group.groupId);
       } else if (path === "reply.approval") supplied[path] = ownerApproval;
+      // no fix these cases make after publication changes a shipped outcome or adds a deferral
+      else if (path === "reply.postPublicationFixAnswers") {
+        supplied[path] = (result.payload as { postPublicationFixQuestions: { read: string; findingId: string }[] })
+          .postPublicationFixQuestions.map(({ read, findingId }) => ({ read, findingId, shippedOutcomeChanged: false, addsDeferral: false }));
+      }
       else if (path === "reply.policyRequest") {
         const { source } = command?.stdin as { source: ResponsePolicySource };
         const request = await responsePolicyRequest(cwd, source) as unknown as Record<string, unknown>;
@@ -239,32 +252,4 @@ else forward();
       await writeFile(deliveries, JSON.stringify(entries));
     },
   };
-}
-
-/** a copy of a command's carried input with each supplied value placed at its path */
-function placed(stdin: unknown, values: Record<string, unknown>): Record<string, unknown> {
-  const copy = structuredClone(stdin) as Record<string, unknown>;
-  for (const [key, value] of Object.entries(values)) {
-    const path = key.split(".");
-    let parent = copy;
-    for (const segment of path.slice(0, -1)) parent = (parent[segment] ??= {}) as Record<string, unknown>;
-    parent[path.at(-1) ?? ""] = value;
-  }
-  return copy;
-}
-
-/**
- * answer a disposition ask after publication. Its printed reply names no answer to whether each fix changes a
- * shipped outcome or adds a deferral, and is refused without one, so the session runs it once as printed and then
- * replies again with the answers the refusal asks for: each fix changes no shipped outcome and adds no deferral.
- */
-export async function replyAfterPublication(d: LandingDriver, ask: Printed, values: Record<string, unknown>): Promise<Printed> {
-  const refused = await d.next(ask, values, 1) ?? {};
-  expect((refused.error as { message?: string } | undefined)?.message, JSON.stringify(refused))
-    .toContain("reply.postPublicationFixAnswers");
-  const groups = (ask.payload as { ask: { groups: { read: string; findings: { findingId: string }[] }[] } }).ask.groups;
-  const reply = placed(namedCommand(ask)?.stdin, values);
-  (reply.reply as Record<string, unknown>).postPublicationFixAnswers = groups.flatMap(group => group.findings.map(entry => ({
-    read: group.read, findingId: entry.findingId, shippedOutcomeChanged: false, addsDeferral: false })));
-  return d.enter(["review", "respond", "-"], reply);
 }

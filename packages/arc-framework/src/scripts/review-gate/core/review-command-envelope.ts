@@ -549,28 +549,8 @@ const RespondEnvelopeVariants = z.union([
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
-  envelopeVariant("review-respond", "singleton-advanced", "continue-review",
-    DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })),
-  envelopeVariant("review-respond", "singleton-current", "continue-review",
-    DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })),
-  envelopeVariant(
-    "review-respond",
-    "errand-advanced",
-    "continue-review",
-    z.strictObject({
-      ...DispositionPayloadSchema.shape,
-      fixAuthorizationId: CanonicalDigestSchema,
-    }),
-  ),
-  envelopeVariant(
-    "review-respond",
-    "errand-current",
-    "continue-review",
-    z.strictObject({
-      ...DispositionPayloadSchema.shape,
-      fixAuthorizationId: CanonicalDigestSchema,
-    }),
-  ),
+  recordedFixVariant("singleton-advanced"), recordedFixVariant("singleton-current"),
+  recordedFixVariant("errand-advanced"), recordedFixVariant("errand-current"),
   envelopeVariant(
     "review-respond",
     "delivery-member-advanced",
@@ -602,6 +582,13 @@ const RespondEnvelopeVariants = z.union([
   ),
 ]);
 export type RespondEnvelope = z.infer<typeof RespondEnvelopeVariants>;
+/** a head-bound vehicle's recorded fix, whose next look can name what follows its continuation or stands in for it */
+function recordedFixVariant<State extends "singleton-advanced" | "singleton-current" | "errand-advanced" | "errand-current">(state: State) {
+  return envelopeVariant("review-respond", state, "continue-review",
+    DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })).extend({ retry: ReviewContinuationSchema.optional()
+    .describe("The step to run once the continuation's own is done, or in its place where the Owner declines that one") });
+}
+
 export const RespondEnvelopeSchema: z.ZodType<RespondEnvelope> = RespondEnvelopeVariants;
 
 const ReductionBasePayload = {
@@ -746,8 +733,10 @@ export const ReviewCommandErrorEnvelopeSchema = z.union([
     .map((code) => remedialErrorVariant("review-pre-publication", code)),
   remedialErrorVariant("review-pre-publication", "scope-judgment-required")
     .extend({ scopeMismatch: PrePublicationScopeMismatchSchema }),
+  // an open closure's remedy can ask the caller for input, and keeps its re-entry and a criteria finding's response beside it
   remedialErrorVariant("review-pre-publication", "review-closure-open")
-    .extend({ closure: ReviewClosureSchema }),
+    .extend({ remedy: ReviewContinuationSchema, closure: ReviewClosureSchema, retry: ReviewContinuationSchema.optional(),
+      findingsRemedy: ReviewContinuationSchema.optional() }),
   // A bounded decision carries its exact resolution selector; other unrecognized Candidates carry none.
   remedialErrorVariant("review-pre-publication", "candidate-unexplained-delta")
     .extend({ applicability: CandidateApplicabilityDecisionSelectionSchema.optional() }),

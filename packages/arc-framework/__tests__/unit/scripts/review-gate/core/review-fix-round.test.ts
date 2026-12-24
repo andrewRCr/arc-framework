@@ -20,6 +20,12 @@ describe("the fix round reference", () => {
     expect(parseReviewFixRound(reference)).toEqual(round);
   });
 
+  it("carries that no local reader can run, and reads a reference bound without the judgment", () => {
+    const judged = { ...round, localCodeReaderUnavailable: true as const };
+    expect(parseReviewFixRound(bindReviewFixRound(judged))).toEqual(judged);
+    expect(parseReviewFixRound(bindReviewFixRound(round))).not.toHaveProperty("localCodeReaderUnavailable");
+  });
+
   it("refuses a value no response bound, naming what it saw", () => {
     for (const value of ["arc-review-fix-round:v1:%7B", "arc-review-operation:v1:%7B%7D",
       bindReviewFixRound(round).replace("repository-1", "")]) {

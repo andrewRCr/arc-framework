@@ -128,6 +128,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
 }
 
 type Fixture = Awaited<ReturnType<typeof singleton>>;
+const localPrepareArgv = ["arc", "review", "local", "prepare", "-"];
 const publish = (f: Fixture) => f.cli(["publish", slug, "--action", "open the PR", "--json"]);
 const readiness = (f: Fixture) => f.cli(["review", "pre-publication", slug, "--self-review", "settled",
   "--change-set", f.changeSet, "--lanes", f.lanes, "--json"]);
@@ -193,13 +194,14 @@ async function finishPublication(f: Fixture, resumed: boolean) {
   expect(readResult(await publish(f), 0)).toMatchObject({ status: resumed ? "unchanged" : "published" });
 }
 
+/** the replayed ask names the local read its closure owes, and itself as the return */
 async function expectAskBlocked(f: Fixture, closure: object) {
   const reply = await replayReadiness(f);
   const result = readResult(reply);
   expect.soft(reply.exitCode, reply.stdout + reply.stderr).toBe(1);
   expect.soft(result, JSON.stringify(result)).toMatchObject({
     error: { code: "review-closure-open" }, closure,
-    remedy: { argv: ["arc", "review", "pre-publication", slug] },
+    remedy: { argv: localPrepareArgv }, retry: { argv: ["arc", "review", "pre-publication", slug] },
   });
 }
 
@@ -404,7 +406,7 @@ it("runs the comparison at the publication a reopen resumes, at the head the reo
     blockers: [{ kind: "code-read-owed", headSha: f.head, remedy: expect.stringContaining("arc review local prepare") }] };
   const refused = readResult(await readiness(f), 1);
   expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "review-closure-open" }, closure,
-    remedy: { argv: ["arc", "review", "pre-publication", slug] } });
+    remedy: { argv: localPrepareArgv }, retry: { argv: ["arc", "review", "pre-publication", slug, "--resume", expect.any(String)] } });
   expect(await reviewRecords(f)).toEqual(before);
   expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
   await assertOrderedRead(f, refused.closure.comparison.trees);

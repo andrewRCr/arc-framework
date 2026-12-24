@@ -5,7 +5,8 @@ import { expect, it } from "vitest";
 
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { cleanCriteriaValues } from "../helpers/landing-driver.js";
-import { changedPath, landFrom, marks, publicationAsk, readsAt, singleton } from "../helpers/landing-singleton.js";
+import { changedPath, landFrom, marks, publicationAsk, readPending, readsAt, singleton } from "../helpers/landing-singleton.js";
+import type { Continuation } from "../helpers/review-continuation-walk.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 
 // the cases took 6 to 16 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
@@ -18,15 +19,15 @@ async function approvedFixWithReviewOff() {
   const f = await singleton();
   const d = f.session();
   const { pending } = await readsAt(f, d);
-  const unfinished = await d.next(pending, {}, 1) ?? {};
+  const unfinished = await d.again(pending, {}, 1) ?? {};
   const [walk] = (unfinished.closure as { blockers: { kind: string; launchId: string }[] }).blockers;
   expect(walk, JSON.stringify(unfinished)).toMatchObject({ kind: "criteria-read-unfinished" });
   // the criteria read's response goes to the Owner, who approves the fix
-  const { rubric, pass } = adversarialPassFixture("criteria");
-  const ask = await d.enter(["review", "respond", "-"], { schemaVersion: 1, source: { kind: "criteria", launchId: walk?.launchId,
-    dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
-    record: { rubric, pass, report: "Major C1: the empty case is not landed.", stopReason: null } },
-  groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }] });
+  const ask = await d.take(unfinished.findingsRemedy as Continuation, {
+    "source.record": { ...cleanCriteriaValues(), report: "Major C1: the empty case is not landed." },
+    "source.dispositions": [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
+    groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }],
+    localCodeReaderUnavailable: undefined }) ?? {};
   expect(ask, JSON.stringify(ask)).toMatchObject({ state: "awaiting-approval", nextAction: "obtain-approval" });
   const release = await d.next(ask, { "reply.groupIds": ["coverage"], "reply.approval": ownerApproval }) ?? {};
   expect(release, JSON.stringify(release)).toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
@@ -51,7 +52,7 @@ it("reads an approved criteria fix with the criteria reader after code review is
     skippedReads: [{ read: "code", reason: "review-off" }], criteriaRead: { fixesOf: 1 } } } });
 
   // the bounded read returns clean to the publication ask, and the landing goes on from there
-  const owed = await d.next(pending, {}, 1) ?? {};
+  const owed = await d.again(pending, {}, 1) ?? {};
   expect(owed.closure, JSON.stringify(owed)).toMatchObject({ blockers: expect.arrayContaining([
     expect.objectContaining({ kind: "criteria-read-unfinished", launchId: (bounded.payload as { launch: { id: string } }).launch.id })]) });
   const returned = await d.next(owed, cleanCriteriaValues()) ?? {};
@@ -77,12 +78,12 @@ it("names the bounded criteria read's launch where an approved fix was witnessed
     .toMatchObject({ state: "recorded" });
 
   // the fix is still owed its bounded read, and the refusal names that read's launch
-  const owed = await d.next(pending, {}, 1) ?? {};
+  const owed = await d.again(pending, {}, 1) ?? {};
   expect(owed, JSON.stringify(owed)).toMatchObject({ closure: { blockers: [{ kind: "criteria-fix-read-owed", pass: 1 }] },
     remedy: { argv: ["arc", "review", "launch", "-"], stdin: { purpose: "follow-up", criteriaFixesOf: 1 } } });
   const bounded = await d.next(owed, { ...await size(), marks }) ?? {};
   expect(bounded, JSON.stringify(bounded)).toMatchObject({ state: "recorded", payload: { launch: { criteriaRead: { fixesOf: 1 } } } });
-  const returned = await d.next(await d.next(pending, {}, 1) ?? {}, cleanCriteriaValues()) ?? {};
+  const returned = await d.next(await d.again(pending, {}, 1) ?? {}, cleanCriteriaValues()) ?? {};
   expect(returned, JSON.stringify(returned)).toMatchObject({ state: "act-ready", nextAction: "publish" });
   expect(await landFrom(f, d, returned)).toBe(headSha);
   expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);
@@ -92,8 +93,7 @@ it("records both parts of a layered design in the criteria read, each through th
   const f = await singleton({ layered: true });
   const d = f.session();
   const pending = await d.enter(f.prePublication);
-  const launch = await d.launch(marks, { purpose: "criteria-walk" });
-  const read = await d.readClean({ routingFacts: f.routingFacts, launch });
+  const read = await readPending(f, d, pending);
   const headSha = read.target.headSha;
   const ask = await publicationAsk(f, d, pending);
   const merged = await landFrom(f, d, ask);

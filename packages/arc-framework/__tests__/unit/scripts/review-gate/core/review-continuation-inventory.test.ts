@@ -89,6 +89,17 @@ const OWNER_PAUSES: Record<string, () => ReviewContinuation> = {
     separationReply({ schemaVersion: 1, pendingLocalAttestation: { schemaVersion: 1 } }, ask),
 };
 
+/**
+ * the arms whose continuation can be a step other than their own re-run, which they then keep as the return: an open
+ * closure's read, launch, request or stop, and a recorded fix whose next look stands beside the stop offered for it
+ */
+const KEEPS_RETURN = [
+  "review-resolve-envelope closure-open / finish-review",
+  "review-respond-envelope singleton-advanced / continue-review", "review-respond-envelope singleton-current / continue-review",
+  "review-respond-envelope errand-advanced / continue-review", "review-respond-envelope errand-current / continue-review",
+  "arc review pre-publication (a design unit's own branch) closure-open / finish-review",
+];
+
 /** a member that names what runs next: required, and able to carry an argv */
 function names(arm: z.ZodObject, member: string): boolean {
   const schema: unknown = arm.shape[member];
@@ -154,6 +165,30 @@ describe("the review continuation inventory", () => {
       expect(reference, key).toMatchObject({ value: expect.any(String), lifetime: expect.any(String) });
       expect(ReviewContinuationSchema.safeParse(continuation).success, key).toBe(false);
     }
+  });
+
+  it("keeps the return beside each continuation that runs another step first", () => {
+    const results = new Map<string, z.ZodType>([...Object.entries(PRINTED_RESULTS), ...registeredEnvelopes()]);
+    const returning = [...results].filter(([command]) => /^(?:review-|arc review pre-publication)/u.test(command))
+      .flatMap(([command, schema]) => commandResultArms(schema).filter(arm => "retry" in arm.shape && names(arm, "continuation"))
+        .map(arm => ({ key: armKey(command, arm), required: names(arm, "retry") })));
+    expect(new Set(returning.map(row => row.key))).toEqual(new Set(KEEPS_RETURN));
+    // where the continuation is itself the return, the arm names nothing beside it
+    expect(returning.filter(row => row.required)).toEqual([]);
+  });
+
+  it("lets a lane with no reader left name its stop and return, and no other ended lane", () => {
+    const ended = commandResultArms(ReviewResolvePrintedEnvelopeSchema)
+      .filter(arm => classify(arm) === "terminal" && ("continuation" in arm.shape || "retry" in arm.shape));
+    expect(ended.map(arm => armKey("arc review resolve", arm))).toEqual(["arc review resolve unavailable / stop"]);
+    expect(ended.map(arm => ["continuation", "retry"].every(member => member in arm.shape))).toEqual([true]);
+  });
+
+  it("names a refused pre-publication's step, its return and its criteria findings' response", () => {
+    const refusals = commandResultArms(registeredEnvelopes().get("review-command-error-envelope") ?? z.never());
+    const open = refusals.find(arm => armKey("", arm) === " review-pre-publication refused review-closure-open");
+    expect(Object.keys(open?.shape ?? {})).toEqual(expect.arrayContaining(["remedy", "retry", "findingsRemedy", "closure"]));
+    expect(open?.shape.remedy).toBe(ReviewContinuationSchema);
   });
 
   it("tells the hand-composed Errand entry apart from the terms a resolve result reports", () => {

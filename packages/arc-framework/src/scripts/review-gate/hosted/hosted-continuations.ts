@@ -21,6 +21,8 @@ function awaitContinuation(action: unknown, invariant: string): ReviewContinuati
   return reviewContinuation({ invariant, correction: "Await the hosted read again", argv: HOSTED_AWAIT_ARGV, stdin: action });
 }
 
+const HOSTED_FOUND = "The hosted read found findings.";
+
 type RequestResult = z.infer<typeof HostedRequestResultSchema>;
 function nameAfterRequest(_request: unknown, result: RequestResult): ReviewContinuation | undefined {
   if (result.state !== "requested") return undefined;
@@ -51,10 +53,25 @@ function nameAfterAwait(_request: unknown, result: AwaitResult): ReviewContinuat
       return reviewContinuation({ invariant: "The host refused to complete the read, so a fresh read is owed.",
         correction: "Request the read again", argv: HOSTED_REQUEST_ARGV, stdin: requestAgain(result.handle.admission) });
     case "findings": return result.responseSourceRef === undefined ? undefined
-      : respondContinuation({ kind: "hosted", attemptRef: result.responseSourceRef }, "The hosted read found findings.");
+      : respondContinuation({ kind: "hosted", attemptRef: result.responseSourceRef }, HOSTED_FOUND);
     case "stale-target": case "rate-limited": case "transient-unavailable": case "terminal-failure": case "malformed-output":
     case "source-unavailable": return undefined;
   }
+}
+
+/**
+ * have the response to a hosted read's findings carry whether the local reader can run, where the project configures one.
+ *
+ * the hosted read alone does not show that the local reader is gone, and the reader each fix gets is shown in the ask,
+ * so the caller, who alone knows, says so when it proposes the response.
+ */
+export async function withLocalReaderJudgment(raw: unknown, handle: { vehicle?: { kind: string } }, readsLocally: () => Promise<boolean>):
+Promise<unknown> {
+  const result = HostedAwaitCommandResultSchema.safeParse(raw);
+  if (!result.success || result.data.state !== "findings" || result.data.responseSourceRef === undefined
+    || handle.vehicle?.kind === "delivery-member" || !await readsLocally()) return raw;
+  return { ...raw as object, continuation: respondContinuation({ kind: "hosted", attemptRef: result.data.responseSourceRef }, HOSTED_FOUND,
+    { judgesLocalReader: true }) };
 }
 
 type SettleResult = z.infer<typeof HostedSettleResultSchema>;

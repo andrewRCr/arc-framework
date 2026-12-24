@@ -33,6 +33,9 @@ export function projectReviewTerms(sources: readonly string[], standardReview: z
   };
 }
 
+const ClosureReturnSchema = ReviewContinuationSchema.optional()
+  .describe("The recheck to run once the continuation's own step has its result, where the continuation is not that recheck");
+
 const ErrandActResultShape = {
   schemaVersion: z.literal(1), mode: z.literal("review-resolve"),
   diagnostics: z.array(ReviewCommandDiagnosticSchema),
@@ -65,7 +68,7 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
     ...ErrandActResultShape,
     state: z.literal("closure-open"), nextAction: z.literal("finish-review"),
     payload: z.strictObject({ lane: z.literal("standard"), consumedPass: z.literal(false) }),
-    continuation: SpineRemedySchema,
+    continuation: ReviewContinuationSchema, retry: ClosureReturnSchema,
   }),
   staleTarget.extend(CommandPolicyShape),
   ownerAccepted.extend({ ...CommandPolicyShape, payload: ownerAccepted.shape.payload.omit({ completedPasses: true }) }),
@@ -77,14 +80,15 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
   findings.extend({ ...CommandPolicyShape, payload: findings.shape.payload.omit({ completedPasses: true }) }),
   coverageRequired.extend({ ...CommandPolicyShape, payload: coverageRequired.shape.payload.omit({ completedPasses: true }) }),
   blocked.extend(CommandPolicyShape),
-  unavailable.extend(CommandPolicyShape),
+  unavailable.extend({ ...CommandPolicyShape, continuation: ReviewContinuationSchema.optional()
+    .describe("The accepted stop's offer, where the owed read has no reader left"), retry: ClosureReturnSchema }),
   awaitingChangeRequest.extend(CommandPolicyShape),
   ready.extend({ ...CommandPolicyShape, payload: ready.shape.payload.omit({ maxPasses: true }) }),
   z.strictObject({
     schemaVersion: z.literal(1), mode: z.literal("review-resolve"),
     diagnostics: z.array(ReviewCommandDiagnosticSchema), closure: ReviewClosureSchema, reviewTerms: ReviewTermsSchema.optional(),
     state: z.literal("closure-open"), nextAction: z.literal("finish-review"),
-    payload: z.strictObject({ lane: z.literal("standard"), consumedPass: z.literal(false) }),
+    payload: z.strictObject({ lane: z.literal("standard"), consumedPass: z.literal(false) }), retry: ClosureReturnSchema,
   }),
 ]);
 

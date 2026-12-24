@@ -14,7 +14,7 @@ import { listAdversarialPasses } from "../../src/scripts/review-gate/runtime/adv
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import { cleanupTempDir, createTempRepo, git } from "../e2e/helpers.js";
-import { cleanCriteriaValues, landingDriver, type LandingDriver, type LandingInterlocks, type Printed } from "./landing-driver.js";
+import { cleanCriteriaValues, landingDriver, namedCommand, type LandingDriver, type LandingInterlocks, type Printed } from "./landing-driver.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { installReviewScenarioHost } from "./review-closure-e2e.js";
 import { installOpeningHost } from "./review-continuation-walk.js";
@@ -116,19 +116,25 @@ export async function singleton(options: { reviewCopy?: boolean; trackDesignDocs
 
 export type Fixture = Awaited<ReturnType<typeof singleton>>;
 
-/** launch at the head with the author's criteria marks, and read the code clean, from the pending boundary */
+/** run the local read an open pre-publication names, with the author's marks, to its clean end */
+export async function readPending(f: Fixture, d: LandingDriver, pending: Printed, coverage: "complete" | "incremental" = "complete",
+  runId = "clean-read") {
+  expect(namedCommand(pending)?.argv, JSON.stringify(pending)).toEqual(["arc", "review", "local", "prepare", "-"]);
+  return d.finishRead(await d.next(pending, await reads(f, d, [])(pending)) ?? {}, coverage, runId);
+}
+
+/** read the code clean from the pending boundary, whose printed read carries the author's criteria marks in its launch */
 export async function readsAt(f: Fixture, d: LandingDriver) {
   const pending = await d.enter(f.prePublication);
   expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
     closure: { blockers: [{ kind: "code-read-owed" }] }, policy: { state: "ready", nextAction: "local-prepare" } });
-  const launch = await d.launch(marks, { purpose: "criteria-walk" });
-  const read = await d.readClean({ routingFacts: f.routingFacts, launch });
+  const read = await readPending(f, d, pending);
   return { pending, read, headSha: read.target.headSha };
 }
 
 /** re-enter after the reads, where the criteria read is unfinished, and return its clean result to the publication ask */
 export async function publicationAsk(f: Fixture, d: LandingDriver, pending: Printed) {
-  const unfinished = await d.next(pending, {}, 1) ?? {};
+  const unfinished = await d.again(pending, {}, 1) ?? {};
   const blockers = (unfinished.closure as { blockers: { kind: string }[] } | undefined)?.blockers ?? [];
   expect(blockers, JSON.stringify(unfinished)).toEqual([expect.objectContaining({ kind: "criteria-read-unfinished" })]);
   const ask = await d.next(unfinished, cleanCriteriaValues()) ?? {};
@@ -142,6 +148,25 @@ export async function publish(d: LandingDriver, ask: Printed) {
   const first = await d.next(ask, approval) ?? {};
   // under a manual commit interlock publication stops for the design copy's commit, then runs again once it is made
   const published = first.status === "commit-required" ? await d.next(first) ?? {} : first;
+  expect(published, JSON.stringify(published)).toMatchObject({ status: "published" });
+  return published;
+}
+
+/**
+ * the Owner approves a plain publication: the ask projects the verification task's closure, which the approval
+ * authorizes, so the session runs that closure once before the printed publish. A publish on the criteria result's
+ * route closes the task itself.
+ */
+export async function publishApproved(d: LandingDriver, ask: Printed) {
+  expect(ask, JSON.stringify(ask)).toMatchObject({ state: "act-ready", nextAction: "publish" });
+  const close = (ask.verificationTask as { closeArgv?: string[] } | undefined)?.closeArgv;
+  if (close !== undefined && namedCommand(ask)?.argv.includes("--criteria-result") !== true) {
+    // the closure prints its own presentation and no JSON result, so its step is recorded beside the run
+    const closed = await d.cli(close.slice(1));
+    expect(closed.exitCode, closed.stdout + closed.stderr).toBe(0);
+    d.steps.push({ how: "printed", command: "task close" });
+  }
+  const published = await d.next(ask) ?? {};
   expect(published, JSON.stringify(published)).toMatchObject({ status: "published" });
   return published;
 }
@@ -201,7 +226,7 @@ export async function publicationOf(f: Fixture) {
 }
 
 /** the read's values: the evaluator returns each local result in turn, and each launch carries the author's marks */
-export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[]) {
-  return suppliedValues(d, f.cwd, { local, path: changedPath, routingFacts: f.routingFacts,
+export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[], judgment: { localCodeReaderUnavailable?: true } = {}) {
+  return suppliedValues(d, f.cwd, { ...judgment, local, path: changedPath, routingFacts: f.routingFacts,
     launch: () => d.launch(marks, { purpose: "follow-up" }) });
 }

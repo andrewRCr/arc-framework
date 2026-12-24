@@ -2,7 +2,7 @@
  * run a landing step by step, each step in a fresh CLI process, and keep the ledger a landing report reads.
  *
  * every step the driver follows is the command the previous result printed: its continuation, a refusal's remedy, or
- * the re-run a result names after its next step. a step no result names, such as an evaluator's launch or the
+ * the step a result keeps beside its next one. a step no result names, such as an evaluator's launch or the
  * checkpoint the second workflow starts at, is an entry, recorded as one, so a case can show which steps it composed.
  * the ledger holds each Owner ask, counted when the Owner answers it, and each release, a commit or a push, which is
  * a stop where its interlock is `manual`.
@@ -15,7 +15,7 @@ import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runArcAnchored, runArcNoTty, runArcWithStdin } from "../e2e/helpers.js";
 import { readResult } from "./review-closure-e2e.js";
 import { continuationWalk, verbOf, type Continuation } from "./review-continuation-walk.js";
-import { launchSizing, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
+import { launchSizing, type LocalPreparePayload } from "./review-protocol.js";
 import { withoutProjectionNotices, withResultJson } from "./review-result-reading.js";
 
 type Result = { exitCode: number; stdout: string; stderr: string };
@@ -114,9 +114,35 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
     return step(named, values, exit);
   }
 
-  async function step(command: Continuation, values: Record<string, unknown>, exit: number | null) {
+  /** run one command a result prints, whichever of its members names it */
+  async function step(command: Continuation, values: Record<string, unknown> = {}, exit: number | null = 0) {
     steps.push({ how: "printed", command: verb(command.argv) });
     return walk.follow(command, values, exit);
+  }
+
+  /** run the step a result keeps beside its next one, once that is done or in its place */
+  async function again(result: Printed, values: Record<string, unknown> = {}, exit: number | null = 0): Promise<Printed | undefined> {
+    expect(result.retry, `no return is named after ${JSON.stringify(result)}`).toBeDefined();
+    return step(result.retry as Continuation, values, exit);
+  }
+
+  /**
+   * take the coverage the author selects where a prepared read offers one, attest the evaluator's clean result and
+   * reduce it, each from the command the previous result printed
+   */
+  async function finishRead(first: Printed, coverage: "complete" | "incremental", runId: string) {
+    let prepared = first;
+    if (prepared.state === "coverage-required") {
+      const { choices } = (prepared.payload as { coverageSelectionAction: { choices: { requestedCoverage: string }[] } })
+        .coverageSelectionAction;
+      prepared = await next(prepared, { coverageAdmission: choices.find(choice => choice.requestedCoverage === coverage) }) ?? {};
+    }
+    expect(prepared, JSON.stringify(prepared)).toMatchObject({ state: "ready", nextAction: "launch-review" });
+    const payload = prepared.payload as LocalPreparePayload & { reviewerPayload: { readInput?: { trees: string[] } } };
+    const attested = await next(prepared, { result: cleanResult(payload, runId) });
+    expect(attested, JSON.stringify(attested)).toMatchObject({ state: "attested-current" });
+    expect(await next(attested ?? {})).toMatchObject({ nextAction: "none" });
+    return payload;
   }
 
   /** run a step no result names, as the session composes it; a null exit accepts any status */
@@ -126,7 +152,7 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
   }
 
   return {
-    cwd: input.cwd, cli, next, enter, steps, asks, releases, arms: walk.arms,
+    cwd: input.cwd, cli, next, again, take: step, enter, finishRead, steps, asks, releases, arms: walk.arms,
     /** the stops the releases made, by kind */
     stops: () => releases.filter(entry => entry.stop).map(entry => entry.kind),
     /** the steps no result named */
@@ -151,26 +177,6 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
       const sizing = await enter(["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true, target: {
         kind: "change-set", baseRef: "main", diffBaseSha: await input.git(["merge-base", "HEAD", "origin/main"]), headSha: head } });
       return { schemaVersion: 1, ...launchSizing(sizing), marks, ...extra };
-    },
-
-    /**
-     * prepare the local code read the closure owes, take the coverage the author selects where the read offers one,
-     * attest the evaluator's clean result and reduce it, each from the command the previous result printed
-     */
-    async readClean(request: { routingFacts: object; launch: object }, coverage: "complete" | "incremental" = "complete",
-      runId = "clean-read") {
-      let prepared = await enter(["review", "local", "prepare", "-"], { ...localPrepareRequest(), ...request });
-      if (prepared.state === "coverage-required") {
-        const { choices } = (prepared.payload as { coverageSelectionAction: { choices: { requestedCoverage: string }[] } })
-          .coverageSelectionAction;
-        prepared = await next(prepared, { coverageAdmission: choices.find(choice => choice.requestedCoverage === coverage) }) ?? {};
-      }
-      expect(prepared, JSON.stringify(prepared)).toMatchObject({ state: "ready", nextAction: "launch-review" });
-      const payload = prepared.payload as LocalPreparePayload & { reviewerPayload: { readInput?: { trees: string[] } } };
-      const attested = await next(prepared, { result: cleanResult(payload, runId) });
-      expect(attested, JSON.stringify(attested)).toMatchObject({ state: "attested-current" });
-      expect(await next(attested ?? {})).toMatchObject({ nextAction: "none" });
-      return payload;
     },
   };
 }

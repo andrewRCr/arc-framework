@@ -467,7 +467,7 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   const { fixRound } = released.payload;
   expect(released.continuation).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: { schemaVersion: 1, fixRound } });
   const performed = await fixture.respond({ ...released.continuation.stdin, verifiedFix: { checkResult } });
-  const advanced = JSON.parse(performed.stdout) as { continuation: { argv: string[]; stdin: unknown } };
+  const advanced = JSON.parse(performed.stdout) as { continuation: { argv: string[]; stdin: unknown }; retry?: { stdin: unknown } };
   expect(advanced, performed.stdout + performed.stderr).toMatchObject({ state: "errand-advanced", payload: { fixRound } });
   const fixHead = await fixture.git("rev-parse", "HEAD");
   const result = await fixture.dispositions.list();
@@ -475,9 +475,11 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
     originatingHeadSha: fixture.headSha, producedHeadSha: await fixture.git("rev-parse", "HEAD"),
   } } }] });
   if (scenario === "carry") {
-    expect(advanced.continuation).toMatchObject({ argv: ["arc", "review", "resolve", "-"],
-      stdin: { target: { headSha: fixHead }, attempts: [] } });
-    expect(JSON.parse((await fixture.resolve(advanced.continuation.stdin)).stdout)).toMatchObject({ closure: { blockers: [
+    // the held pass names its own complete request, and the lane's recheck stays the return
+    expect(advanced).toMatchObject({ continuation: { argv: ["arc", "review", "hosted", "request", "-"],
+      stdin: { target: { headSha: fixHead }, coverage: "complete", vehicle: { kind: "errand" }, launch: { purpose: "follow-up" } } },
+    retry: { argv: ["arc", "review", "resolve", "-"], stdin: { target: { headSha: fixHead }, attempts: [] } } });
+    expect(JSON.parse((await fixture.resolve(advanced.retry?.stdin)).stdout)).toMatchObject({ closure: { blockers: [
       { kind: "additional-pass-owed", producerId: prior?.attemptId },
     ] } });
     return;

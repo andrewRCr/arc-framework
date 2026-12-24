@@ -38,7 +38,7 @@ import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
-import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { seedCriteriaWalk, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoredSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
@@ -317,6 +317,7 @@ async function publishedAtLanding(
 
   if (!store) expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
   if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
+  else if (options.acceptedStop !== true && owner !== undefined) await seedCriteriaWalk(repository, owner);
   if (options.acceptedStop === true) await acceptReviewStop(repository);
   const reviewed = await runArc(
     ["review", "pre-publication", WORK_UNIT, "--self-review", "settled", "--json"],

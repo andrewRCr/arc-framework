@@ -24,6 +24,7 @@ import { verificationTaskList } from "../fixtures/verification-task.js";
 import { branch as errandBranch, identity, seedHostedErrand, slug as errandSlug } from "../helpers/hosted-admission-e2e.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
+import { cleanCriteriaValues } from "../helpers/landing-driver.js";
 import { installReviewScenarioHost, readResult } from "../helpers/review-closure-e2e.js";
 import { continuationWalk, continuedArmKeys, installOpeningHost, type Continuation } from "../helpers/review-continuation-walk.js";
 import { launchSizing, localPrepareRequest, type LocalPreparePayload } from "../helpers/review-protocol.js";
@@ -193,8 +194,10 @@ async function launchAtHead(f: Checkout, marks: unknown[] = []) {
 }
 
 /** follow a prepared read through its attestation and reduction, supplying the coverage and the evaluator's result */
-async function readThrough(f: Checkout, continuation: Continuation, runId: string) {
-  let prepared = await f.walk.follow(continuation, { evaluatorIdentity: "reviewer-1", routingFacts, launch: await launchAtHead(f) });
+async function readThrough(f: Checkout, continuation: Continuation, runId: string, marks: unknown[] = []) {
+  const launch = await launchAtHead(f, marks);
+  let prepared = await f.walk.follow(continuation, { evaluatorIdentity: "reviewer-1", routingFacts, launch,
+    "launch.sizedAt": launch.sizedAt, "launch.marks": launch.marks });
   if (prepared?.state === "coverage-required") {
     const { choices } = (prepared.payload as { coverageSelectionAction: { choices: { requestedCoverage: string }[] } })
       .coverageSelectionAction;
@@ -308,14 +311,15 @@ it("reaches a singleton's merge by running each continuation its review and land
   const pending = await f.walk.enter(prePublication);
   expect(pending, JSON.stringify(pending)).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review" });
 
-  // the pending boundary's policy names the read; its launch carries the author's criteria marks
-  await readThrough(f, { argv: ["arc", "review", "local", "prepare", "-"], stdin: { ...localPrepareRequest(), routingFacts,
-    launch: await launchAtHead(f, [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/change.ts", deviation: null }]) } },
-  "clean-singleton");
-
-  const ready = await f.walk.follow(requireContinuation(pending));
+  // the pending boundary names the read, whose launch carries the author's criteria marks, and keeps its re-entry beside it
+  await readThrough(f, requireContinuation(pending), "clean-singleton",
+    [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/change.ts", deviation: null }]);
+  const unfinished = await f.walk.follow((pending as unknown as { retry: Continuation }).retry, {}, 1);
+  expect(unfinished, JSON.stringify(unfinished)).toMatchObject({ closure: { blockers: [{ kind: "criteria-read-unfinished" }] } });
+  const ready = await f.walk.follow((unfinished as unknown as { remedy: Continuation }).remedy, cleanCriteriaValues());
   expect(ready, JSON.stringify(ready)).toMatchObject({ locus: "publication-ready", state: "act-ready", nextAction: "publish" });
-  const published = await f.walk.follow(requireContinuation(ready));
+  const published = await f.walk.follow(requireContinuation(ready),
+    { "approval.approvedBy": identity, "approval.approvedAt": "2026-12-24T10:00:00Z" });
   expect(published).toMatchObject({ status: "published" });
   const claimed = await f.walk.enter(prePublication);
   expect(claimed, JSON.stringify(claimed)).toMatchObject({ locus: "publication-claimed", state: "act-ready", nextAction: "push" });
@@ -343,7 +347,7 @@ it("reaches a singleton's merge by running each continuation its review and land
   expect(f.walk.unfollowed()).toEqual([]);
   expect(f.walk.arms).toEqual([
     "review pre-publication closure-open / finish-review", "review local prepare ready / launch-review",
-    "review local attest attested-current / reduce", reduced,
+    "review local attest attested-current / reduce", reduced, "review pre-publication refused review-closure-open",
     "review pre-publication act-ready / publish", "publish published / -", "review pre-publication act-ready / push",
     "review change-request open push-required / push", "review change-request open open / review",
     "review change-request open open / review", expect.stringMatching(/^review status /u), expect.stringMatching(/^review status /u),

@@ -39,15 +39,14 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { canonicalDigest, canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 
-import {
-  copyPreparedRepository, prepareRepositoryTemplate, type PreparedRepositoryTemplate,
-} from "../helpers/prepared-repository.js";
+import { copyPreparedRepository, prepareRepositoryTemplate, type PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
 import { withResultJson } from "../helpers/review-result-reading.js";
 
 const execFileAsync = promisify(execFile);
@@ -137,7 +136,8 @@ async function createAttestableRepo(store = false): Promise<string> {
     expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
     const configPath = join(repository, ".arc", "system", "arc-config.yml");
     const config = await readFile(configPath, "utf8");
-    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
+    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []")
+      .replace("storage.track_design_docs: specs", "storage.track_design_docs: none"));
   } else {
     await mkdir(join(repository, ".arc", "system"), { recursive: true });
     await writeFile(join(repository, ".arc", "system", "arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");
@@ -158,6 +158,8 @@ async function createAttestableRepo(store = false): Promise<string> {
     await writeFile(join(repository, ".arc", "active", "tasks-example.md"), TASKS);
     await git(repository, ["add", ".arc/active/tasks-example.md"]);
   }
+  if (store) await seedCriteriaWalk(repository,
+    (await readStoreRecord(repository, IDENTITY, recordReferences["work-item/meta"](EXAMPLE))).reference.owner);
   return repository;
 }
 
@@ -590,11 +592,8 @@ async function attachLiveBase(repository: string): Promise<string> {
 /** Settle the Candidate at its pre-publication boundary, the point the submit window opens from. */
 async function settleForPublication(repository: string, store: boolean) {
   if (!store) expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
-  const reviewed = await runArc(
-    ["review", "pre-publication", "example", "--self-review", "settled", "--json"],
-    repository,
-    { env: OFFLINE_ENV },
-  );
+  const reviewed = await runArc(["review", "pre-publication", "example", "--self-review", "settled", "--json"], repository,
+    { env: OFFLINE_ENV });
   expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
   const envelope = JSON.parse(reviewed.stdout) as { locus: string; candidateId: string; headSha: string };
   expect(envelope.locus).toBe(store ? "publication-ready" : "candidate-publish-ready");

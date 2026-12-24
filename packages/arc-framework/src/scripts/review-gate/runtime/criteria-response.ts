@@ -12,7 +12,7 @@ import {
   criteriaResponseAsk, CriteriaAskEditSchema, requireCompleteReviewReply, requireCurrentReviewAsk,
   requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskIdentityShape, ReviewAskReplyError, reviewResponseGroups,
 } from "../core/review-response-ask.js";
-import { bindReviewFixRound, fixRoundAnswers } from "../core/review-fix-round.js";
+import { bindReviewFixRound, fixRoundAnswers, LocalCodeReaderUnavailableSchema } from "../core/review-fix-round.js";
 import { fixRoundCommitContext } from "../core/review-fix-round-release.js";
 import { reviewFixCommitMessage } from "../core/review-fix-commit-message.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
@@ -47,6 +47,7 @@ export const RespondCriteriaRequestSchema = z.strictObject({
   source: CriteriaResponseProposalSchema.safeExtend({ kind: z.literal("criteria") }),
   groups: z.array(ReviewFindingGroupSchema).min(1).optional(),
   edits: z.array(CriteriaAskEditSchema).min(1).optional(),
+  localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
   reply: z.discriminatedUnion("action", [CriteriaEditReplySchema, CriteriaApprovalReplySchema]).optional(),
 });
 type CriteriaRequest = z.infer<typeof RespondCriteriaRequestSchema>;
@@ -86,13 +87,15 @@ export async function executeCriteriaResponse(request: CriteriaRequest, input: B
       throw new ReviewReportInputError(`Criteria launch ${launch.id} reviewed head ${launch.binding.singleton.headSha}. `
         + "Restore that reviewed head, or launch a new criteria read at the current head and respond to its result.");
     }
-    const look = await readCriteriaLook({ ...bound, owner, repositoryId, headSha, readHead }, launch);
+    const look = await readCriteriaLook({ ...bound, owner, repositoryId, headSha, readHead,
+      localCodeReaderUnavailable: request.localCodeReaderUnavailable }, launch);
     return respondToCriteria(request, look, authorIdentity, bound);
   }, input.reads);
 }
 
 async function readCriteriaLook(input: BoundInput & {
   owner: NonNullable<BoundInput["workItem"]>; repositoryId: string; headSha: string; readHead(): Promise<string>;
+  localCodeReaderUnavailable?: true;
 }, launch: Awaited<ReturnType<typeof requireCriteriaLaunch>>) {
   const { family } = createReviewCompositionContext(input);
   if (family.mode !== "stored") throw new Error("Restore the owning design unit's off-branch state and retry.");
@@ -226,7 +229,8 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   const { owner, repositoryId } = look.input;
   const fixes = { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds };
   return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload,
-    criteriaFixFindingIds, fixRound: bindReviewFixRound({ repositoryId, owner, criteria: fixes, ...(answers === undefined ? {} : { answers }) }),
+    criteriaFixFindingIds, fixRound: bindReviewFixRound({ repositoryId, owner, criteria: fixes, ...(answers === undefined ? {} : { answers }),
+      localCodeReaderUnavailable: request.localCodeReaderUnavailable }),
     commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", owner), criteria: fixes }) } });
 }
 

@@ -4,31 +4,18 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { namedCommand, type Printed } from "../helpers/landing-driver.js";
-import { errandPath, errandRoutingFacts, fullErrand, type ErrandFixture, type ErrandSession, type LaneProgress }
+import { commitsErrandFix, errandPath, errandRoutingFacts, fullErrand, type ErrandFixture, type ErrandSession, type LaneProgress }
   from "../helpers/landing-errand.js";
-import { follow, replyAfterPublication, suppliedValues } from "../helpers/landing-reads.js";
-import { localPrepareRequest } from "../helpers/review-protocol.js";
+import { follow, suppliedValues } from "../helpers/landing-reads.js";
 
 // the cells took 4 to 19 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves room beyond that
 const testTimeout = 240_000;
 
 /** the read's values, where the evaluator returns each local result in turn and the launch takes no criteria */
-function reads(f: ErrandFixture, d: ErrandSession, local: ("clean" | "findings")[]) {
-  return suppliedValues(d, f.cwd, { local, path: errandPath, routingFacts: errandRoutingFacts,
+function reads(f: ErrandFixture, d: ErrandSession, local: ("clean" | "findings")[], judgment: { localCodeReaderUnavailable?: true } = {}) {
+  return suppliedValues(d, f.cwd, { ...judgment, local, path: errandPath, routingFacts: errandRoutingFacts,
     launch: () => d.launch([], { purpose: "follow-up" }) });
-}
-
-/** the session commits the approved fix where the response authorizes it */
-function commitsFix(f: ErrandFixture, d: ErrandSession) {
-  return async (result: Printed): Promise<undefined> => {
-    if (result.state === "ready-to-fix" && (await f.git("status", "--porcelain")) === "") {
-      await writeFile(join(f.cwd, errandPath), "export const landed = false;\n");
-      await f.git("add", errandPath);
-      await d.commit("fix: correct the default");
-    }
-    return undefined;
-  };
 }
 
 /** the progress the lane's concluded local reads leave, each a logical pass, for the act requests that follow them */
@@ -84,7 +71,7 @@ it("reads an Errand's approved fix with its local source, asking only the one di
     const d = f.session();
     const first = await d.approveChange("fix: land the fix");
     const values = reads(f, d, ["findings", "clean"]);
-    const read = await follow(d, await d.lane(), { values, before: commitsFix(f, d) });
+    const read = await follow(d, await d.lane(), { values, before: commitsErrandFix(f, d) });
     expect(read).toMatchObject({ state: "advisory-complete", nextAction: "none" });
     const fixHead = await f.head();
     expect(fixHead).not.toBe(first);
@@ -115,13 +102,13 @@ it("gives an Errand whose only source cannot run an accepted stop at zero passes
   const unavailable = { localCodeReaderUnavailable: true };
   const owed = await d.act("push", undefined, unavailable);
   expect(owed, JSON.stringify(owed)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
-    closure: { blockers: [{ kind: "code-read-owed" }] } });
-  // no result names the stop; the Owner accepts it at the offer's ask, with no pass spent
-  const offer = await d.enter(["review", "stop", "-"], { schemaVersion: 1, action: "offer" });
+    closure: { blockers: [{ kind: "code-read-owed", laterRead: { kind: "accepted-stop" } }] } });
+  // the refused act names the stop's offer; the Owner accepts it there, with no pass spent
+  const offer = await d.next(owed) ?? {};
   expect(offer, JSON.stringify(offer)).toMatchObject({ state: "offered", nextAction: "obtain-owner-acceptance",
     payload: { offer: { passCount: 0, fixes: [] } } });
   expect(await d.next(offer, await values(offer))).toMatchObject({ state: "owner-accepted", nextAction: "none" });
-  const settled = await follow(d, await d.next(owed) ?? {}, { values });
+  const settled = await follow(d, await d.again(owed) ?? {}, { values });
   expect(settled, JSON.stringify(d.arms)).toMatchObject({ state: "owner-accepted", nextAction: "none" });
   const ask = await d.act("merge");
   expect(ask, JSON.stringify(ask)).toMatchObject({ closure: { acceptedStop: expect.objectContaining({ kind: expect.any(String) }) } });
@@ -131,7 +118,7 @@ it("gives an Errand whose only source cannot run an accepted stop at zero passes
   expect(d.asks.map(entry => entry.kind)).toEqual(["accepted-stop", "merge"]);
   expect(d.stops()).toEqual(["commit", "push"]);
   expect(preparedReads(d)).toBe(0);
-  expect(d.entries()).toEqual(["review resolve", "review stop", "review resolve"]);
+  expect(d.entries()).toEqual(["review resolve", "review resolve"]);
   await expectNoCriteria(f, ask);
 }, testTimeout);
 
@@ -146,26 +133,6 @@ function reviewerAnswers(f: ErrandFixture, findings: string[]) {
   };
 }
 
-/**
- * the fix's read where the pull request is the only reader: the session pushes the fix, which no result names, and
- * requests the complete pass with the vehicle and launch the recorded fix's printed command leaves out. Where the
- * local source cannot run, the recorded fix names that source's read, which the session does not run.
- */
-async function hostedFixPass(f: ErrandFixture, d: ErrandSession, advanced: Printed, vehicle: unknown) {
-  await d.push(f.branch);
-  const printed = namedCommand(advanced);
-  const target = { repository: "owner/repo", pullRequest: 42, headSha: await f.head() };
-  if (printed?.argv.join(" ") === "arc review hosted request -") {
-    const refused = await d.next(advanced, {}, 1) ?? {};
-    expect(refused.error, JSON.stringify(refused)).toMatchObject({ message: expect.stringContaining("needs one active work item") });
-    return d.enter(["review", "hosted", "request", "-"], { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete",
-      vehicle, launch: await d.launch([], { purpose: "follow-up" }) });
-  }
-  expect(printed?.argv.join(" ")).toBe("arc review local prepare -");
-  return d.enter(["review", "hosted", "request", "-"], { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete",
-    vehicle, launch: await d.launch([], { purpose: "follow-up", localCodeReaderUnavailable: true }) });
-}
-
 it.each([
   ["hosted sources only", ["codex-pr"], {}],
   ["a local source that cannot run beside a hosted one", ["delegated-agent", "codex-pr"], { localCodeReaderUnavailable: true }],
@@ -173,25 +140,23 @@ it.each([
   const f = await fullErrand({ sources });
   const d = f.session();
   await d.approveChange("fix: land the fix");
-  const values = reads(f, d, []);
+  const values = reads(f, d, [], reader);
   const opened = await follow(d, await d.act("push", undefined, reader), { values,
     before: async result => result.state === "open" ? "stop" : undefined });
   const resolved = await d.next(opened) ?? {};
-  expect(resolved, JSON.stringify(resolved)).toMatchObject({ state: "ready", nextAction: "hosted-request" });
-  // the printed request carries no launch, and a request without one leaves its findings no response; the session adds
-  // the launch sized at the head
-  const printed = namedCommand(resolved);
-  expect(printed?.stdin).not.toHaveProperty("launch");
-  const { vehicle } = printed?.stdin as { vehicle: unknown };
-  const requested = await d.enter(["review", "hosted", "request", "-"], { ...printed?.stdin as object,
-    launch: await d.launch([], { purpose: "follow-up" }) });
+  // the request carries the Errand's vehicle and a launch with no criteria, so its findings have a response
+  expect(resolved, JSON.stringify(resolved)).toMatchObject({ state: "ready", nextAction: "hosted-request", continuation: {
+    argv: ["arc", "review", "hosted", "request", "-"], stdin: { vehicle: { kind: "errand" }, launch: { purpose: "follow-up", marks: [] } } } });
   const act = async (result: Printed) => {
     await reviewerAnswers(f, [errandPath])(result);
-    if (result.state === "awaiting-approval") return replyAfterPublication(d, result, await values(result));
-    if (result.state === "errand-advanced") return hostedFixPass(f, d, result, vehicle);
-    return commitsFix(f, d)(result);
+    if (result.state === "awaiting-approval") {
+      expect(result.payload, JSON.stringify(result)).toMatchObject({ provisionalPassAssessment: { fixReader: { kind: "hosted" } } });
+    }
+    // the recorded fix names its own request, and the session pushes the fix so the pull request's head is the one it names
+    if (result.state === "errand-advanced") await d.push(f.branch);
+    return commitsErrandFix(f, d)(result);
   };
-  const verdict = await follow(d, requested, { values, before: act });
+  const verdict = await follow(d, resolved, { values, before: act });
   expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
   // the fix's read is the second complete hosted pass, at the pushed fix head
   const fixHead = await f.head();
@@ -206,8 +171,7 @@ it.each([
   expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "merge"]);
   expect(d.stops()).toEqual(["commit", "push", "commit", "push"]);
   expect([preparedReads(d), await f.reviewer.requests()]).toEqual([0, 2]);
-  expect(d.entries()).toEqual(["review resolve", "review changeset resolve", "review hosted request", "review respond",
-    "review changeset resolve", "review hosted request", "review resolve"]);
+  expect(d.entries()).toEqual(["review resolve", "review resolve"]);
   await expectNoCriteria(f, ask);
 }, testTimeout);
 
@@ -260,15 +224,12 @@ it.each(["concludes", "is released by a stop naming it, where no reader can run"
     expect(held, JSON.stringify(held)).toMatchObject({ state: "closure-open", closure: { blockers: [blocker(fixHead)] } });
     const decisionKey = (await f.decisions()).find(entry => entry.choice.kind === "held-additional-pass")?.key;
     if (ending === "concludes") {
-      // the refusal names the held pass's read only in prose; the session prepares it
-      const prepared = await next.enter(["review", "local", "prepare", "-"], { ...localPrepareRequest(), routingFacts: errandRoutingFacts,
-        launch: await next.launch([], { purpose: "follow-up" }) });
-      expect(await follow(next, prepared, { values: heldValues })).toMatchObject({ state: "advisory-complete", nextAction: "none" });
+      expect(namedCommand(held)?.argv).toEqual(["arc", "review", "local", "prepare", "-"]);
+      expect(await follow(next, held, { values: heldValues })).toMatchObject({ state: "advisory-complete", nextAction: "none" });
       expect((await f.launches()).at(-1)).toMatchObject({ codeRead: { kind: "local", heldPass: decisionKey } });
     } else {
-      // no result names the stop; the Owner accepts it at the offer's ask, naming the held pass
-      const offer = await next.enter(["review", "stop", "-"], { schemaVersion: 1, action: "offer",
-        terms: { fixes: [], withdrawals: [], heldPass: decisionKey } });
+      // the refused act names the stop's offer, and in it the held pass the stop would release
+      const offer = await next.next(held) ?? {};
       expect(offer, JSON.stringify(offer)).toMatchObject({ state: "offered", payload: { offer: { heldPass: decisionKey } } });
       expect(await next.next(offer, await heldValues(offer))).toMatchObject({ state: "owner-accepted" });
     }
@@ -288,23 +249,14 @@ it.each(["concludes", "is released by a stop naming it, where no reader can run"
     await expectNoCriteria(f, ask);
   }, testTimeout);
 
-/**
- * the hosted request the printed lane names, with the launch it leaves out, answered clean. A held pass's lane names
- * the request only in prose, so the session enters it with the stdin the first printed request carried.
- */
-async function cleanHostedPass(f: ErrandFixture, d: ErrandSession, resolved: Printed, reader: object, first?: object) {
-  const printed = namedCommand(resolved)?.stdin as object;
-  if (first === undefined) expect(resolved, JSON.stringify(resolved)).toMatchObject({ state: "ready", nextAction: "hosted-request" });
-  else expect(resolved, JSON.stringify(resolved)).toMatchObject({ state: "closure-open", closure: { blockers: [
-    expect.objectContaining({ kind: "additional-pass-owed", remedy: expect.stringContaining("arc review hosted request") })] } });
-  const request = first === undefined ? printed : { ...first, target: { repository: "owner/repo", pullRequest: 42, headSha: await f.head() } };
-  const requested = await d.enter(["review", "hosted", "request", "-"], { ...request,
-    launch: await d.launch([], { purpose: "follow-up", ...reader }) });
-  const verdict = await follow(d, requested, { values: reads(f, d, []), before: reviewerAnswers(f, []) });
+/** the hosted complete pass a result names, answered clean, and the progress it leaves the lane */
+async function cleanHostedPass(f: ErrandFixture, d: ErrandSession, owed: Printed): Promise<LaneProgress> {
+  expect(namedCommand(owed)?.argv, JSON.stringify(owed)).toEqual(["arc", "review", "hosted", "request", "-"]);
+  const verdict = await follow(d, owed, { values: reads(f, d, []), before: reviewerAnswers(f, []) });
   expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
   const { attempt, handle } = verdict as unknown as { attempt: LaneProgress["attempts"][number];
     handle: { admission: { logicalPass: number } } };
-  return { progress: { completedPasses: handle.admission.logicalPass, attempts: [attempt] }, request };
+  return { completedPasses: handle.admission.logicalPass, attempts: [attempt] };
 }
 
 it.each([
@@ -317,7 +269,7 @@ it.each([
   await d.approveChange("fix: land the fix");
   const opened = await follow(d, await d.act("push", undefined, reader), { values: reads(f, d, []),
     before: async result => result.state === "open" ? "stop" : undefined });
-  const { progress, request } = await cleanHostedPass(f, d, await d.next(opened) ?? {}, reader);
+  const progress = await cleanHostedPass(f, d, await d.next(opened) ?? {});
   await takeAnotherPass(f, d, await d.act("merge", progress, reader), progress.completedPasses);
   const fixHead = await commitFollowUp(f, d);
 
@@ -327,13 +279,13 @@ it.each([
   const values = reads(f, next, []);
   const push = await next.act("push", progress, reader);
   expect(push, JSON.stringify(push)).toMatchObject({ state: "act-ready", nextAction: "push", deferredSources: ["codex-pr"] });
-  const reopened = await follow(next, push, { values, before: async result => result.state === "open" ? "stop" : undefined });
+  await follow(next, push, { values, before: async result => result.state === "open" ? "stop" : undefined });
   const held = await next.act("merge", progress, reader);
   expect(held, JSON.stringify(held)).toMatchObject({ state: "closure-open", closure: { blockers: [expect.objectContaining({
     kind: "additional-pass-owed", headSha: fixHead })] } });
-  const concluded = await cleanHostedPass(f, next, await next.next(reopened) ?? {}, reader, request);
+  const concluded = await cleanHostedPass(f, next, held);
   expect((await f.launches()).at(-1)).toMatchObject({ codeRead: { heldPass: expect.any(String) } });
-  const ask = await next.act("merge", concluded.progress, reader);
+  const ask = await next.act("merge", concluded, reader);
   expect(await mergeAt(f, next, ask, values)).toBe(fixHead);
 
   expect(d.gate).toEqual([{ kind: "change-gate" }]);

@@ -45,7 +45,7 @@ function headBoundVehicle(lineage: LaneSubjectLineage): "singleton" | "errand" |
 }
 
 function composedRound(input: { request: object; payload: RoundPayload; repositoryId: string; owner: OwnerIdentity;
-  vehicle: "singleton" | "errand" }): ReviewFixRound | undefined {
+  vehicle: "singleton" | "errand"; localCodeReaderUnavailable?: true }): ReviewFixRound | undefined {
   const { request, payload } = input;
   const dispositions = "dispositions" in request ? request.dispositions as ApprovedSet : payload.dispositions;
   const source = "source" in request ? request.source as NonNullable<ReviewFixRound["code"]>["source"] : undefined;
@@ -57,7 +57,8 @@ function composedRound(input: { request: object; payload: RoundPayload; reposito
   return { repositoryId: input.repositoryId, owner: input.owner,
     code: { source, dispositionSetId: dispositions.dispositionSet.dispositionSetId },
     ...(pass === undefined || findingIds === undefined ? {} : { criteria: { pass, findingIds: [...findingIds] } }),
-    ...(answers === undefined ? {} : { answers }) };
+    ...(answers === undefined ? {} : { answers }),
+    ...(input.localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable: true as const }) };
 }
 
 /**
@@ -67,6 +68,7 @@ function composedRound(input: { request: object; payload: RoundPayload; reposito
  */
 export function stampFixRound<Result extends { state: string; payload: object }>(result: Result, input: {
   request: object; repositoryId: string; owner: OwnerIdentity | undefined; lineage: LaneSubjectLineage; carried?: ReviewFixRound;
+  localCodeReaderUnavailable?: true;
 }): Result {
   const vehicle = headBoundVehicle(input.lineage);
   const { owner } = input;

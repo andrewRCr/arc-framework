@@ -486,7 +486,7 @@ async function resolveRespondPolicy(context: RespondPolicyContext,
 async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   assessment: Parameters<RespondCommandDependencies["readProvisionalPassFacts"]>[0]) {
   const { input, publisher, family, prepare, settings, rawGit, deliveryMembers, privateDeliveryTargets } = context;
-  const { result, proposal, configuredSources, configuredMaxPasses } = assessment;
+  const { result, proposal, configuredSources, configuredMaxPasses, localCodeReaderUnavailable } = assessment;
   const currentSettings = await settings();
   const selected = await readLiveRespondCandidate(input, result, currentSettings["branch.base"]);
   const dispositionStore = family.ports.dispositions;
@@ -523,7 +523,7 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     readResponseEvidence: predecessor => readIncrementalPredecessorResponseEvidence(
       predecessor, dispositionStore, readResponsePerformance, boundedFindings) });
   const route = launched === undefined ? {} : await provisionalReaderFacts(context, {
-    result, policyTarget, configuredSources, baseRef: currentSettings["branch.base"],
+    result, policyTarget, configuredSources, baseRef: currentSettings["branch.base"], localCodeReaderUnavailable,
   });
   const earlierFindings = launched === undefined || basis.status !== "adequate" ? [] : history.dispositions
     .filter(record => record.operationId !== result.producerId && basis.producerIds.includes(record.operationId))
@@ -540,15 +540,15 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
 
 async function provisionalReaderFacts(context: RespondPolicyContext, facts: {
   result: ReviewResult; policyTarget: { repository: string; pullRequest: number | null } | null;
-  configuredSources: readonly string[]; baseRef: string;
+  configuredSources: readonly string[]; baseRef: string; localCodeReaderUnavailable?: true;
 }) {
   const { input, family } = context;
   if (family.mode !== "stored") return {};
-  const { result, configuredSources, baseRef, policyTarget } = facts;
+  const { result, configuredSources, baseRef, policyTarget, localCodeReaderUnavailable } = facts;
   const target = { ...(policyTarget ?? { repository: "", pullRequest: null }), headSha: result.target.headSha };
   const completePassSources = await readRunnableCompleteSources({ ...input, target, baseRef,
     readBaseTip: context.readObservedBaseTip, repositoryId: result.repositoryId, outcomes: family.ports.outcomes,
-    sources: configuredSources, singleton: result.admission.lineage.kind === "head-bound"
+    sources: configuredSources, localCodeReaderUnavailable, singleton: result.admission.lineage.kind === "head-bound"
       && result.admission.lineage.vehicleKind === "singleton" });
   const hasPullRequest = target.pullRequest !== null;
   return { completePassSources, hasPullRequest, fixReader: selectLaterReviewSource({ sources: completePassSources, hasPullRequest }) };

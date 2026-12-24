@@ -31,6 +31,8 @@ export const RespondFixRoundRequestSchema = z.strictObject({
   verifiedFix: z.strictObject({
     checkResult: z.unknown().describe("The JSON of arc check new-head at the committed fix head."),
   }).optional(),
+  localCodeReaderUnavailable: z.literal(true).optional()
+    .describe("Set where the local reader the fixes' read was approved with can no longer run; the decision returns to the Owner."),
 });
 export type RespondFixRoundRequest = z.infer<typeof RespondFixRoundRequestSchema>;
 

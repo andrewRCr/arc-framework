@@ -50,7 +50,7 @@ import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
-import { launchOwedReadAt, type ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
+import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
@@ -344,18 +344,19 @@ import {
 import { fixRoundMergesMember, requestedHostedLook, withLocalFixRoundMerges } from "../scripts/review-gate/runtime/fix-round-base-merges.js";
 import { continueAfterRespond, ReviewRespondPrintedEnvelopeSchema } from "../scripts/review-gate/review-respond-continuations.js";
 import {
-  continueAfterResolve, ReviewResolvePrintedEnvelopeSchema, withChangeRequestContinuation,
+  closureStepWithReturn, continueAfterResolve, ReviewResolvePrintedEnvelopeSchema, unreadableLaterRead, withChangeRequestContinuation,
+  withErrandHostedRequest,
 } from "../scripts/review-gate/review-resolve-continuations.js";
 import { projectSingletonPrePublicationResult } from "../scripts/review-gate/policy/singleton-pre-publication-result.js";
 import {
   ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema, continueChangeRequestResolve, continueChecksAwait,
 } from "../scripts/review-gate/change-request-continuations.js";
 import {
-  continueAfterHostedAwait, continueAfterHostedRequest, continueAfterHostedSettle, HostedAwaitPrintedResultSchema,
+  withLocalReaderJudgment, continueAfterHostedAwait, continueAfterHostedRequest, continueAfterHostedSettle, HostedAwaitPrintedResultSchema,
   HostedRequestCommandResultSchema, HostedSettleCommandResultSchema,
 } from "../scripts/review-gate/hosted/hosted-continuations.js";
 import {
-  continueAfterAttest, continueAfterCancel, continueAfterPrepare, continueAfterReduce, continueAfterResume,
+  continueAfterAttest, continueAfterCancel, continueAfterPrepare, continueAfterReduce, continueAfterResume, joinPendingCriteria,
   LocalAttestCommandEnvelopeSchema, LocalCancelCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema,
   LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema,
 } from "../scripts/review-gate/core/review-local-continuations.js";
@@ -397,6 +398,8 @@ import {
 } from "../scripts/review-gate/runtime/review-policy-remedy.js";
 import { ReviewDriverAdmissionError } from "../scripts/review-gate/policy/review-execution-admission.js";
 import { createReduceDependencies } from "../scripts/review-gate/runtime/reduce-composition.js";
+import { REVIEW_SOURCE_CAPABILITIES } from "../scripts/review-gate/policy/review-source-eligibility.js";
+import { readCriteriaCompanion } from "../scripts/review-gate/runtime/response-look-facts.js";
 import {
   ReduceCommandError,
   ReduceRequestSchema,
@@ -1468,7 +1471,8 @@ function defaultReviewResolveDependencies(exec: GitExec, invocation: ReviewInvoc
         return resolveErrandActClosure({ ...input, ...resolveReviewInvocation(input, request) }, request, request.errandAct);
       }
       return resolveConfiguredReviewPolicy(request, root, context.exec, context)
-        .then(result => withChangeRequestContinuation(result, request, { cwd: root, exec: context.exec }));
+        .then(result => withChangeRequestContinuation(result, request, { cwd: root, exec: context.exec }))
+        .then(result => withErrandHostedRequest(result, request, () => readHostedLane(request, { ...context, cwd: root })));
     },
   };
 }
@@ -1552,7 +1556,7 @@ async function resolveConfiguredReviewPolicy(
     }
     const closure = await readResolveClosure(bound, request);
     if (closure?.blockers.some(blocker => blocker.kind !== "code-reader-unavailable" && blocker.kind !== "code-fix-read-owed") === true) {
-      return openResolveClosure(closure);
+      return await openResolveClosure(closure, request, bound);
     }
     const routingRequest = requestAtStandingReview(request, closure);
     const facts: { passBudget?: ResolveBudget; reviewTerms?: ReturnType<typeof projectReviewTerms> } = {};
@@ -1563,10 +1567,10 @@ async function resolveConfiguredReviewPolicy(
     const policy = { ...resolved, ...facts };
     if (closure === undefined) return policy;
     if (policy.state === "owner-accepted") return { ...policy, closure: { ...closure, blockers: [] } };
-    if (policy.laterRead !== undefined) return { ...policy, closure };
+    if (policy.laterRead !== undefined) return { ...policy, closure, ...unreadableLaterRead(closure, request, policy.laterRead) };
     if (closure.blockers.every(blocker => blocker.kind === "code-fix-read-owed")
       && (policy.state === "ready" || policy.state === "approval-required")) return { ...policy, closure };
-    return closure.blockers.length > 0 ? { ...openResolveClosure(closure), reviewTerms: facts.reviewTerms } : { ...policy, closure };
+    return closure.blockers.length > 0 ? { ...await openResolveClosure(closure, request, bound), reviewTerms: facts.reviewTerms } : { ...policy, closure };
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) await completeFrontlineReviewVehicle(error, bound.store, bound.workItem);
     throw error;
@@ -1595,9 +1599,22 @@ async function readResolveClosure(bound: Awaited<ReturnType<typeof resolveReview
     localCodeReaderUnavailable: request.localCodeReaderUnavailable });
 }
 
-function openResolveClosure(closure: ReviewClosure) {
+/** the lane's open closure, with the command that runs what it owes first where one takes it */
+async function openResolveClosure(closure: ReviewClosure, request: StandardReviewPolicyCommandRequest,
+  bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>) {
   return { schemaVersion: 1, mode: "review-resolve", diagnostics: [], closure,
-    state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false } };
+    state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },
+    ...closureStepWithReturn(closure, request, await readHostedLane(request, bound)) };
+}
+
+/** what the lane's next read binds: its configured sources and vehicle, and whether a launch records that vehicle's reads */
+async function readHostedLane(request: StandardReviewPolicyCommandRequest, bound: ReviewInvocationInput & ReviewInvocationContext) {
+  const [{ settings }, errand] = await Promise.all([
+    readConfigSettings(bound.cwd), errandStandardVehicle(request, { ...bound, root: bound.cwd }),
+  ]);
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  return { sources, errand,
+    launches: bound.store.capabilities.stateOffBranch && (!errand || settings["branch.protection"] === "full") };
 }
 
 async function readResolveLaunchPosition(request: StandardReviewPolicyCommandRequest,
@@ -1725,7 +1742,8 @@ async function resolveBoundReviewPolicy(
 }
 
 /**
- * the sources a design unit's launch at this head owes its code pass to, before a pull request exists to run it on.
+ * the sources that owe a design unit's code pass at this head on the pull request, before one exists to run it on:
+ * those its launch recorded, or those that can run the additional pass the Owner holds.
  *
  * the whole configuration still binds the recorded attempts, so only the selection narrows, and a stopped failure's
  * own source is never replaced.
@@ -1734,8 +1752,8 @@ function launchedSelection({ target, closure, singletonLineage, stoppedFailure }
   closure?: ReviewClosure; singletonLineage?: SingletonPublicationLineage; stoppedFailure?: object }):
 Pick<EvidenceBoundReviewPolicyDependencies, "selectionSources"> {
   if (singletonLineage === undefined || stoppedFailure !== undefined || target.pullRequest !== null) return {};
-  const owed = launchOwedReadAt(closure?.owedOnPullRequest, target.headSha);
-  return owed === undefined ? {} : { selectionSources: owed.sources };
+  const owed = closure?.owedOnPullRequest;
+  return owed?.headSha !== target.headSha ? {} : { selectionSources: owed.sources };
 }
 
 function heldPolicyAuthority(request: Pick<StandardReviewPolicyCommandRequest, "additionalPassAuthorization">, native: boolean) {
@@ -2770,7 +2788,8 @@ function defaultLocalResumeDependencies(context: InteractionContext, invocation:
     resume: async (request, root) => {
       await requireReviewRepository(exec, root);
       const input = await resolveLocalReviewResumeInvocation({ ...invocationFor(root), cwd: root }, request);
-      return retainReviewOperationReference(input, await resumeLocalReviewCommand(request, createLocalResumeDependencies(input)));
+      return joinPendingCriteria(await retainReviewOperationReference(input,
+        await resumeLocalReviewCommand(request, createLocalResumeDependencies(input))), operationId => readCriteriaCompanion(input, operationId));
     },
   };
 }
@@ -2805,6 +2824,14 @@ export async function handleReviewLocalResume(
     dependencies,
     execute: dependencies.resume,
   });
+}
+
+/** whether the project's standard review can read locally, so a caller has a local reader to judge, and on a pull request */
+async function configuredReaders(root: string): Promise<{ local: boolean; hosted: boolean }> {
+  const { settings } = await readConfigSettings(root);
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  return { local: sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction === "local-prepare"),
+    hosted: sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) };
 }
 
 export interface ReviewRespondHandlerDependencies {
@@ -2843,11 +2870,13 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       }
       const resolveAt = (entry: unknown) => resolveReviewCommandResult(resolver,
         StandardReviewPolicyCommandRequestSchema.parse(entry), root);
+      const configured = () => configuredReaders(root);
       if ("fixRound" in parsed) {
         const selected = await selectFixRoundInvocation(parsed, { ...invocationFor(root), cwd: root });
         await requireCurrentReviewPublication({ ...selected, ...resolveReviewInvocation(selected) });
         return continueToNextLook(await respondToReviewCommand(parsed,
-          createRespondDependencies({ ...selected, rawGit: invocation.rawGit })), resolveAt);
+          createRespondDependencies({ ...selected, rawGit: invocation.rawGit })), resolveAt,
+        { localCodeReaderUnavailable: parsed.localCodeReaderUnavailable, configured });
       }
       const { source } = parsed;
       if (source.kind === "criteria") {
@@ -2858,7 +2887,7 @@ function defaultRespondDependencies(context: InteractionContext, invocation: Rev
       try {
         await requireCurrentReviewPublication({ ...selected.invocation, ...resolveReviewInvocation(selected.invocation) });
         return await continueToNextLook(await respondToReviewCommand(request,
-          createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit })), resolveAt);
+          createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit })), resolveAt, { configured });
       } catch (error) {
         if (error instanceof FrontlineReviewWorkError) {
           await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);
@@ -2918,7 +2947,8 @@ function defaultReduceDependencies(context: InteractionContext, invocation: Revi
       const input = await resolveReviewOperationInvocation(options, parsed, "arc review local prepare");
       try {
         await resolveReduceInvocation(input, parsed, options.workItem !== undefined && parsed.operationRef === undefined);
-        return await retainReviewOperationReference(input, await reduceReviewCommand(parsed, createReduceDependencies(input)));
+        return await joinPendingCriteria(await retainReviewOperationReference(input,
+          await reduceReviewCommand(parsed, createReduceDependencies(input))), operationId => readCriteriaCompanion(input, operationId));
       } catch (error) {
         if (!(error instanceof FrontlineReviewWorkError)) throw error;
         await completeFrontlineReviewVehicle(error, input.store, input.workItem);
@@ -3788,8 +3818,9 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
       const selected = await resolveHostedAwaitInvocation({ ...bound, exec, cwd: root }, request);
       const head = () => observeAwaitedHead(request.handle, { runner: invocation.hostedRunner ?? hostedGhRunner,
         readSettings: async () => (await readConfigSettings(root)).settings });
-      return awaitSelectedHostedReview(selected, request, root, publisher, { ...hosted, head })
+      const awaited = await awaitSelectedHostedReview(selected, request, root, publisher, { ...hosted, head })
         .catch(completingFrontlineReviewVehicle(() => selected));
+      return withLocalReaderJudgment(awaited, request.handle, async () => (await configuredReaders(root)).local);
     },
   };
 }

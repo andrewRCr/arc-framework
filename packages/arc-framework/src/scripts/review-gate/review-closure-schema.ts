@@ -74,12 +74,16 @@ const CodeFixReadSchema = z.strictObject({
 });
 const CodeFixBlockerSchema = CodeFixReadSchema.extend({
   kind: z.literal("code-fix-read-owed"), remedy: z.string(), laterRead: LaterReviewSourceSchema.optional(),
+  /** the approved fixes the read covers, which a stop in its place names */
+  findingIds: z.array(z.string()).optional(),
 });
 const AdditionalPassBlockerSchema = CodeFindingBlockerSchema.extend({
   kind: z.literal("additional-pass-owed"),
   launchId: ClosureLookShape.launchId.optional(),
   decisionKey: ReviewCanonicalDigestSchema,
   producerId: CodeFindingBlockerSchema.shape.producerId.optional(),
+  /** the reader that can run a held pass whole; a pass approved before the hold existed names none */
+  laterRead: LaterReviewSourceSchema.optional(),
 });
 
 export const ReviewClosureSchema = z.strictObject({

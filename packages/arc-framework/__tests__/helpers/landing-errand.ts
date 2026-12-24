@@ -146,3 +146,15 @@ function errandSession(input: { cwd: string; env: NodeJS.ProcessEnv; files: { ti
 }
 
 export type ErrandSession = ReturnType<typeof errandSession>;
+
+/** the session commits the approved fix where the response authorizes it */
+export function commitsErrandFix(f: ErrandFixture, d: ErrandSession) {
+  return async (result: Printed): Promise<undefined> => {
+    if (result.state === "ready-to-fix" && (await f.git("status", "--porcelain")) === "") {
+      await writeFile(join(f.cwd, errandPath), "export const landed = false;\n");
+      await f.git("add", errandPath);
+      await d.commit("fix: correct the default");
+    }
+    return undefined;
+  };
+}

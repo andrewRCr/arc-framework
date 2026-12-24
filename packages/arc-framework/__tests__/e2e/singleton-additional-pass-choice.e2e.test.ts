@@ -5,7 +5,9 @@ import { expect, it } from "vitest";
 
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
-import { publicationAsk, readsAt, singleton, type Fixture } from "../helpers/landing-singleton.js";
+import { follow } from "../helpers/landing-reads.js";
+import { changedPath, marks, mergeAtCheckpoint, passReviewed, publicationAsk, publishApproved, reads, readsAt, singleton, type Fixture }
+  from "../helpers/landing-singleton.js";
 
 // each case took 5 to 7 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
 const testTimeout = 240_000;
@@ -79,4 +81,35 @@ it("refuses a choice that follows another producer, storing neither it nor the c
   expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input",
     message: expect.stringContaining("does not follow the latest standing producer") } });
   expect([await heldPasses(f), await f.criteriaPasses()]).toEqual([[], []]);
+}, testTimeout);
+
+it("runs a held pass on the pull request where the launch at the head found that the local reader beside it cannot run", async () => {
+  const f = await singleton({ sources: ["delegated-agent", "codex-pr"] });
+  const { d, reviewer } = await passReviewed(f);
+  const { pending } = await readsAt(f, d);
+  const ask = await publicationAsk(f, d, pending);
+  const { producerId } = (ask.closure as { creditedLook: { producerId: string } }).creditedLook;
+  const held = await returnTo(d, await choiceArgs(f, producerId));
+  expect(held, JSON.stringify(held)).toMatchObject({ ...owed, closure: { blockers: [
+    expect.objectContaining({ kind: "additional-pass-owed", laterRead: { kind: "local", source: "delegated-agent" } })] } });
+  await writeFile(join(f.cwd, changedPath), "export const landed = true;\nexport const more = 1;\n");
+  await f.git("add", changedPath);
+  await d.commit("fix: add the follow-up");
+
+  // the session finds the local reader gone, and the launch it enters records that the pull request owes the pass
+  const launched = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "follow-up", localCodeReaderUnavailable: true }));
+  expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { owedCodeRead: { sources: ["codex-pr"] } } } });
+  // the criteria read was recorded with the choice, so the re-entry goes straight to the ask
+  const again = await d.again(held) ?? {};
+  expect(again, JSON.stringify(again)).toMatchObject({ closure: { blockers: [], owedOnPullRequest: {
+    decisionKey: (await heldPasses(f))[0]?.reference.key, sources: ["codex-pr"] } } });
+  const opened = await follow(d, await publishApproved(d, again), { values: reads(f, d, []),
+    before: async result => result.state === "open" ? "stop" : undefined });
+  const status = await d.next(opened) ?? {};
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
+    action: { provider: "codex-pr", coverage: "complete" } });
+  const requested = await d.enter(["review", "hosted", "request", "-"], status.action);
+  await reviewer.deliver(await f.head());
+  expect(await d.next(requested)).toMatchObject({ state: "clean", nextAction: "complete" });
+  expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(await f.head());
 }, testTimeout);

@@ -5,7 +5,6 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
-import { spineRemedy } from "../../integration/spine-refusal.js";
 import { reviewContinuation } from "../core/review-continuation.js";
 import { changeRequestOpenContinuation, resolveChangeRequest } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
@@ -16,6 +15,7 @@ import { readLocalReviewLiveContext, corroborateLocalReviewOwner } from "../host
 import { readActReviewClosure, readReviewClosure } from "./review-closure.js";
 import type { OpenCodeLook, ReviewClosure } from "../review-closure-schema.js";
 import { projectReviewTerms } from "../review-resolve-envelope.js";
+import { closureStepWithReturn, resolveAgain } from "../review-resolve-continuations.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
@@ -165,8 +165,8 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   const blocker = closure.blockers[0];
   if (blocker !== undefined) return {
     ...facts, state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },
-    continuation: spineRemedy(blocker.remedy, "After addressing the obligation, recheck the act",
-      ["arc", "review", "resolve", "-"], request),
+    ...closureStepWithReturn(closure, request, { sources, errand: true, launches: true })
+      ?? { continuation: resolveAgain(blocker.remedy, "After addressing the obligation, recheck the act", request) },
   };
   const deferredSources = errandAct === "push" ? closure.owedOnPullRequest?.sources
     ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries"

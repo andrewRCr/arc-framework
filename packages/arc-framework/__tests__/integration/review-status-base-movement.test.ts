@@ -69,6 +69,7 @@ import {
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV2 } from "../fixtures/stored-frontline/boundaries-and-replay.js";
@@ -248,10 +249,11 @@ async function singletonUnderReview(
   roots.push(root);
   const configPath = join(root, ".arc", "system", "arc-config.yml");
   const config = await readFile(configPath, "utf8");
+  // publication then copies no design to the branch, so a launch can stand in for one a fixture never stored
+  const untracked = config.replace(/^storage\.track_design_docs:.*$/mu, "storage.track_design_docs: none");
   await writeFile(configPath, withReviewDesign
-    ? config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [coderabbit-pr, codex-pr]")
-      .replace(/^storage\.track_design_docs:.*$/mu, "storage.track_design_docs: none")
-    : config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
+    ? untracked.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [coderabbit-pr, codex-pr]")
+    : untracked.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "init"]);
   if (additionalBaseCommit) await git(root, ["commit", "--allow-empty", "-m", "advance main before branching"]);
@@ -300,12 +302,19 @@ async function settlePublicationReview(root: string) {
   return runHandlerAt(root, () => handleReviewPrePublication(WORK_UNIT, { selfReview: "settled" }, {}, machineContext()));
 }
 
+/** settle the review of a head with code review off, whose launch records the author's walk alone */
+async function settleReviewOff(root: string) {
+  const owner = await storedWorkItem(root);
+  if (owner !== undefined) await seedCriteriaWalk(root, owner);
+  return settlePublicationReview(root);
+}
+
 /** The same work unit once its self-review settles and it publishes with no hosted review reserved. */
 async function publishedSingleton(
   arrange?: (root: string) => Promise<void>,
 ): Promise<{ root: string; headSha: string; hostPath: string }> {
   const { root } = await singletonUnderReview(arrange);
-  const reviewed = await settlePublicationReview(root);
+  const reviewed = await settleReviewOff(root);
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runHandlerAt(root, async () => {
     await handlePublish(WORK_UNIT, {
@@ -395,9 +404,7 @@ describe("review status before the work unit publishes", () => {
 
   it("settles once pre-publication review has, with only publication left", async () => {
     const fixture = await singletonUnderReview();
-    const reviewed = await runHandlerAt(fixture.root, async () => {
-      await handleReviewPrePublication(WORK_UNIT, { selfReview: "settled" }, {}, machineContext());
-    });
+    const reviewed = await settleReviewOff(fixture.root);
     expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
     expect((await readStoredSubmissionBoundaryVersioned(fixture.root, WORK_UNIT, await access(fixture.root))).boundary)
       .toMatchObject({ schemaVersion: 3, locus: "publication-ready", reservation: null });

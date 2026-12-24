@@ -4,16 +4,16 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { moveReviewBase } from "../helpers/review-closure-e2e.js";
-import { branch, changedPath, exportPath, landFrom, marks, mergeAtCheckpoint, openThrough, publicationAsk, publish, readsAt,
+import { branch, changedPath, exportPath, landFrom, mergeAtCheckpoint, openThrough, publicationAsk, publish, readPending, readsAt,
   singleton } from "../helpers/landing-singleton.js";
-import type { LandingDriver, Printed } from "../helpers/landing-driver.js";
+import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { git } from "./helpers.js";
 
 // each case took 8 to 16 s on Linux runners, and up to 19 s beside another suite; hosted Windows runs these about six
 // times slower, and the limit still leaves twice that
 const testTimeout = 240_000;
 
-const ENTRIES = ["review pre-publication", "review changeset resolve", "review local prepare"];
+const ENTRIES = ["review pre-publication", "review changeset resolve"];
 
 it("lands a settled singleton with two asks, publication and then one approval of the exact head", async () => {
   const f = await singleton();
@@ -78,12 +78,14 @@ it("reads the difference when something reviewable changes after the reads, and 
   await writeFile(join(f.cwd, changedPath), "export const landed = true;\nexport const later = 1;\n");
   await f.git("add", changedPath);
   const changed = await d.commit("Change the landed content after the reads");
-  const owed = await d.next(pending, {}, null) ?? {};
+  const owed = await d.again(pending, {}, null) ?? {};
   expect(owed, JSON.stringify(owed)).toMatchObject({ closure: { comparison: { kind: "difference", startingHeadSha: headSha,
     currentHeadSha: changed }, blockers: expect.arrayContaining([expect.objectContaining({ kind: "code-read-owed" })]) } });
   // the head moved past the marks, so every criterion is marked again at the new head for the read of the difference
-  const relaunch = await d.launch(marks, { purpose: "follow-up" });
-  const read = await d.readClean({ routingFacts: f.routingFacts, launch: relaunch }, "incremental", "difference-read");
+  // the walk's own criteria read returns first, and the refusal after it names the read of the difference
+  const reread = await d.next(owed, cleanCriteriaValues(), 1) ?? {};
+  expect(reread, JSON.stringify(reread)).toMatchObject({ closure: { blockers: [{ kind: "code-read-owed", laterRead: { kind: "local" } }] } });
+  const read = await readPending(f, d, reread, "incremental", "difference-read");
   const trees = read.reviewerPayload.readInput?.trees ?? [];
   expect(await f.git("diff", "--name-only", ...trees)).toBe(changedPath);
   expect(trees[1]).toBe(await f.git("merge-tree", "--write-tree", "origin/main", changed));
@@ -92,7 +94,7 @@ it("reads the difference when something reviewable changes after the reads, and 
   expect(await landFrom(f, d, ask)).toBe(changed);
   expect(d.asks).toEqual([{ kind: "publication", headSha: changed }, { kind: "merge", headSha: changed }]);
   expect(d.stops()).toEqual(["commit", "push"]);
-  expect(d.entries()).toEqual([...ENTRIES.slice(0, 3), "review changeset resolve", "review local prepare", ...ENTRIES.slice(3)]);
+  expect(d.entries()).toEqual([...ENTRIES, "review changeset resolve"]);
 }, testTimeout);
 
 /** a fresh session's start in the checkout, which selects the second workflow once publication is approved */

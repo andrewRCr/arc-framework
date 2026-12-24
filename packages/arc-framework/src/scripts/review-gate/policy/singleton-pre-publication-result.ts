@@ -30,7 +30,9 @@ const PublicationFields = { ...ResultFields, policy: z.null(), verificationTask:
 
 export const SingletonPrePublicationResultSchema = z.union([
   pending.omit({ nextAction: true }).extend({ ...ResultFields,
-    state: z.literal("closure-open"), nextAction: z.literal("finish-review"), continuation: ReviewContinuationSchema }),
+    state: z.literal("closure-open"), nextAction: z.literal("finish-review"), continuation: ReviewContinuationSchema,
+    retry: ReviewContinuationSchema.optional()
+      .describe("The re-entry to run once the continuation's own step is done, where the continuation is not that re-entry") }),
   ready.omit({ nextAction: true }).extend({ ...PublicationFields,
     state: z.literal("act-ready"), nextAction: z.literal("publish"), continuation: ReviewContinuationSchema }),
   claimed.omit({ nextAction: true }).extend({ ...PublicationFields,
@@ -70,13 +72,14 @@ export function projectSingletonPrePublicationResult(envelope: object): object {
   if (!composed.success) return envelope;
   const { nextAction: stored, ...facts } = composed.data;
   void stored;
+  // a read or launch the head still owes, and an act that records a returned criteria read, each name their own input
+  const carried = ReviewContinuationSchema.safeParse(composed.data.continuation);
   if (composed.data.locus === "review-pending") {
+    const back = reentry(composed.data);
     return SingletonPrePublicationResultSchema.parse({ ...facts, state: "closure-open", nextAction: "finish-review",
-      continuation: reentry(composed.data) });
+      ...(carried.success ? { continuation: carried.data, retry: back } : { continuation: back }) });
   }
   if (composed.data.locus === "publication-ready") {
-    // an act that records a returned criteria read names its own input
-    const carried = ReviewContinuationSchema.safeParse(composed.data.continuation);
     return SingletonPrePublicationResultSchema.parse({ ...facts, state: "act-ready", nextAction: "publish",
       continuation: carried.success ? carried.data : reviewContinuation({ invariant: "Review is closed for publication at this head.",
         correction: "Publish the design unit", argv: ["arc", "publish", composed.data.workUnit, "--json"] }) });

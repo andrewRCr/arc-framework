@@ -128,14 +128,17 @@ async function approval(f: Fixture, headSha = f.head) {
 const merge = (f: Fixture, approved: Approved, refuse = false) => f.cli(mergeArgv, approved,
   refuse ? { ARC_TEST_HOST_REFUSAL: "1" } : undefined);
 
-async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: boolean, env?: NodeJS.ProcessEnv) {
+async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: boolean | "held", env?: NodeJS.ProcessEnv) {
   for (const errandAct of ["push", "merge"]) {
     const input = { schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false, standardReview, completedPasses: 0,
       attempts: [], target: { repository, pullRequest, headSha } };
+    const recheck = { argv: ["arc", ...resolveArgv], stdin: input };
     const result = readResult(await f.cli([...resolveArgv, "--json"], input, env), 0);
-    expect.soft(result, JSON.stringify(result)).toMatchObject(blocked
+    expect.soft(result, JSON.stringify(result)).toMatchObject(blocked !== false
       ? { state: "closure-open", nextAction: "finish-review", errandAct, closure,
-        continuation: { argv: ["arc", ...resolveArgv], stdin: input } }
+        // a held pass names the whole read that runs it, and keeps the recheck to return through
+        ...(blocked === "held" ? { continuation: { argv: ["arc", "review", "local", "prepare", "-"],
+          stdin: { coverageAdmission: { requestedCoverage: "complete" } } }, retry: recheck } : { continuation: recheck }) }
       : { state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval", errandAct, closure });
   }
 }
@@ -938,7 +941,7 @@ it("keeps the Errand's complete pass held after a fix and releases it once at th
   const closure = { blockers: expect.arrayContaining([expect.objectContaining({
     kind: "additional-pass-owed", headSha: fixedHead, decisionKey: key, remedy: expect.stringContaining("arc review local prepare"),
   })]) };
-  await checkAsks(f, fixedHead, closure, true);
+  await checkAsks(f, fixedHead, closure, "held");
   await checkMergeBlocked(f, approved, closure);
   expect(await records(f)).toEqual(before);
   const complete = await prepareRead(f.review, reviewRequest, "complete");

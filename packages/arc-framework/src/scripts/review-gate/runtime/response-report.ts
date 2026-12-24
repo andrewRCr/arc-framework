@@ -300,11 +300,12 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
 export async function readResponsePassAssessment(
   result: ReviewResult, proposal: ProposedDispositionSet,
   dependencies: Pick<RespondCommandDependencies, "readConfiguredLanePolicy" | "readProvisionalPassFacts">,
-  launched: boolean,
+  { launched, localCodeReaderUnavailable }: { launched: boolean; localCodeReaderUnavailable?: true },
 ) {
   const configured = await dependencies.readConfiguredLanePolicy("standard");
   const standardFacts = await dependencies.readProvisionalPassFacts({
     result, proposal, configuredSources: configured.sources, configuredMaxPasses: configured.maxPasses,
+    ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }),
   });
   return { standardFacts, assessment: projectProvisionalPassAssessment({ proposal, result, lane: "standard",
     admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts, launched }) };

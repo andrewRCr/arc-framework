@@ -3,7 +3,8 @@
  *
  * it locates the approval in the records that already exist: a code fix by its response source and approved
  * disposition set, a criteria fix by its criteria pass and fixed finding IDs. It also carries the Owner's two answers
- * for each fix made after publication, which no record holds until the next launch or the accepted stop writes them.
+ * for each fix made after publication, which no record holds until the next launch or the accepted stop writes them, and
+ * the judgment the approval was given under that the configured local reader cannot run the fixes' read.
  *
  * @module
  */
@@ -24,6 +25,10 @@ export const FIX_ROUND_LIFETIME = "It carries this approval's fixes through thei
   + "launch, or to the accepted stop given with them. It ends once that launch or stop records the round, or once the "
   + "approved set is superseded or withdrawn.";
 
+/** the caller's judgment, which only it can make, that the configured local reader cannot run the fixes' read */
+export const LocalCodeReaderUnavailableSchema = z.literal(true).optional()
+  .describe("Set where the configured local reader cannot run the fixes' read, so the read goes to the next source that can.");
+
 export const ReviewFixRoundSchema = z.strictObject({
   repositoryId: ReviewIdentifierSchema,
   owner: OwnerIdentitySchema.refine(owner => owner.type === "work-item" && owner.uid !== undefined,
@@ -32,6 +37,7 @@ export const ReviewFixRoundSchema = z.strictObject({
     .optional(),
   criteria: CriteriaFixSelectionSchema.optional(),
   answers: ReviewLaunchPostPublicationFixesSchema.optional(),
+  localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
 }).refine(round => round.code !== undefined || round.criteria !== undefined, "a fix round names a code or a criteria fix");
 export type ReviewFixRound = z.infer<typeof ReviewFixRoundSchema>;
 

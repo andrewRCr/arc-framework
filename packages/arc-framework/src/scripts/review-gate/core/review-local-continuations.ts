@@ -53,12 +53,34 @@ export function prepareContinuation(invariant: string, request?: PrepareRequest)
     ] });
 }
 
-/** propose the response to a read's findings */
-export function respondContinuation(source: unknown, invariant: string): ReviewContinuation {
+/** the criteria read's part of a joint response, which its launch identifies and the caller returns */
+const CRITERIA_SUPPLY = [
+  { path: ["criteria", "record"], detail: "The criteria evaluator's result, as it returned it: rubric, pass, stopReason and report." },
+  { path: ["criteria", "dispositions"], detail: "The disposition of each finding the criteria read reports, empty where it found none." },
+];
+
+/** the judgment a response asks its caller for where the project configures a local reader and the read did not use it */
+export const LOCAL_READER_JUDGMENT = { path: ["localCodeReaderUnavailable"],
+  detail: "True where the configured local reader cannot run the fixes' read; leave it out where it can." };
+
+/**
+ * propose the response to a read's findings.
+ *
+ * @param source - The read's response source.
+ * @param invariant - What the result found.
+ * @param joins - The launch whose criteria read shares the response and is not yet recorded, where one is; and whether
+ *   the caller has still to judge that the configured local reader cannot run the fixes' read.
+ */
+export function respondContinuation(source: unknown, invariant: string,
+  joins: { criteriaLaunchId?: string; judgesLocalReader?: boolean } = {}): ReviewContinuation {
+  const { criteriaLaunchId, judgesLocalReader } = joins;
   return reviewContinuation({ invariant, correction: "Propose the response to its findings", argv: RESPOND_ARGV,
-    stdin: { schemaVersion: 1, source }, supply: [
+    stdin: { schemaVersion: 1, source, ...(criteriaLaunchId === undefined ? {} : { criteria: { launchId: criteriaLaunchId } }) },
+    supply: [
       { path: ["report"], detail: "The author's report on the findings: tags, rubric anchors, triggers and reading." },
       { path: ["proposal"], detail: "The author's proposed disposition for each finding." },
+      ...(criteriaLaunchId === undefined ? [] : CRITERIA_SUPPLY),
+      ...(judgesLocalReader === true ? [LOCAL_READER_JUDGMENT] : []),
     ] });
 }
 
@@ -95,6 +117,9 @@ function nameAfterAttest(request: AttestRequest, result: AttestResult): ReviewCo
   }
 }
 
+const FOUND = "The local read found findings.";
+const REDUCED = "The read's findings are reduced.";
+
 type ResumeResult = z.infer<typeof LocalResumeEnvelopeSchema>;
 function nameAfterResume(request: Operation, result: ResumeResult): ReviewContinuation | undefined {
   switch (result.state) {
@@ -102,7 +127,7 @@ function nameAfterResume(request: Operation, result: ResumeResult): ReviewContin
       return reviewContinuation({ invariant: "The local read is still running.", correction: "Resume it again after the evaluator returns",
         argv: LOCAL_RESUME_ARGV, stdin: operationRequest(request) });
     case "review-complete": return reduceContinuation(result.payload);
-    case "respond-to-findings": return respondContinuation(result.payload.responsePlan.source, "The local read found findings.");
+    case "respond-to-findings": return respondContinuation(result.payload.responsePlan.source, FOUND);
     case "stale-target": return prepareContinuation("The head moved after the read was prepared.");
     case "expired": case "terminal-operation": return prepareContinuation(`The local read ended as ${result.state}.`);
   }
@@ -124,11 +149,27 @@ function nameAfterCancel(request: Operation, result: CancelResult): ReviewContin
 type ReduceResult = z.infer<typeof ReduceEnvelopeSchema>;
 function nameAfterReduce(request: Operation, result: ReduceResult): ReviewContinuation | undefined {
   switch (result.state) {
-    case "findings": return respondContinuation(result.payload.responseSource, "The read's findings are reduced.");
+    case "findings": return respondContinuation(result.payload.responseSource, REDUCED);
     case "retryable": return attestContinuation(request, "The read's evaluator failed or was unavailable.");
     case "stale-target": return prepareContinuation("The head moved after the read.");
     case "settled": case "advisory-complete": return undefined;
   }
+}
+
+/**
+ * name the joint response where the findings' launch has a criteria read that is not yet recorded.
+ *
+ * the two reads share one response, and only the store tells whether the criteria read still owes its part, so the
+ * command reads that before its result prints; every other result keeps the continuation its own state names.
+ */
+export async function joinPendingCriteria<Result extends ReduceResult | ResumeResult>(result: Result,
+  readPending: (operationId: string) => Promise<string | undefined>): Promise<Result | (Result & { continuation: ReviewContinuation })> {
+  if (result.state !== "findings" && result.state !== "respond-to-findings") return result;
+  const criteriaLaunchId = await readPending(result.payload.operationId);
+  if (criteriaLaunchId === undefined) return result;
+  const [source, invariant] = result.state === "findings" ? [result.payload.responseSource, REDUCED]
+    : [result.payload.responsePlan.source, FOUND];
+  return { ...result, continuation: respondContinuation(source, invariant, { criteriaLaunchId }) };
 }
 
 export const LocalPrepareCommandEnvelopeSchema = continuedResultSchema(LocalPrepareEnvelopeSchema);

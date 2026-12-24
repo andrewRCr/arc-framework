@@ -3,54 +3,20 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
-import { cleanCriteriaValues, namedCommand, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
-import { follow, ownerApproval, replyAfterPublication, responseFor } from "../helpers/landing-reads.js";
+import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
+import { follow, ownerApproval } from "../helpers/landing-reads.js";
 import { changedPath, commitsFix, landFrom, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publicationOf, publish,
-  reads, readsAt, singleton, type Fixture } from "../helpers/landing-singleton.js";
-import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
+  publishApproved, readPending, reads, readsAt, singleton, type Fixture } from "../helpers/landing-singleton.js";
+import type { Continuation } from "../helpers/review-continuation-walk.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 
 // the cells took 4 to 19 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves room beyond that
 const testTimeout = 240_000;
 
-/**
- * propose the response to a code read's findings beside the criteria read's clean result, the joint ask both reads
- * share. The printed proposal names only the code read's members, and is refused while the criteria read is
- * unfinished; the criteria read it names joins the proposal.
- */
-async function jointAsk(d: LandingDriver, reduced: Printed) {
-  const printed = namedCommand(reduced);
-  const refused = await d.next(reduced, responseFor(reduced, changedPath), 1) ?? {};
-  const message = (refused.error as { message: string } | undefined)?.message ?? "";
-  const launchId = /^Criteria read (\S+) still awaits its record\./u.exec(message)?.[1];
-  expect(launchId, JSON.stringify(refused)).toBeDefined();
-  const { rubric, pass } = adversarialPassFixture("criteria");
-  return d.enter(["review", "respond", "-"], { ...printed?.stdin as object, ...responseFor(reduced, changedPath),
-    criteria: { launchId, dispositions: [], record: { rubric, pass, report: "Every criterion is met.", stopReason: null } } });
-}
-
-/**
- * the Owner approves a plain publication: the ask projects the verification task's closure, which the approval
- * authorizes, so the session runs that closure once before the printed publish. A publish on the criteria result's
- * route closes the task itself.
- */
-async function publishApproved(d: LandingDriver, ask: Printed) {
-  expect(ask, JSON.stringify(ask)).toMatchObject({ state: "act-ready", nextAction: "publish" });
-  const close = (ask.verificationTask as { closeArgv?: string[] } | undefined)?.closeArgv;
-  if (close !== undefined && namedCommand(ask)?.argv.includes("--criteria-result") !== true) {
-    // the closure prints its own presentation and no JSON result, so its step is recorded beside the run
-    const closed = await d.cli(close.slice(1));
-    expect(closed.exitCode, closed.stdout + closed.stderr).toBe(0);
-    d.steps.push({ how: "printed", command: "task close" });
-  }
-  const published = await d.next(ask) ?? {};
-  expect(published, JSON.stringify(published)).toMatchObject({ status: "published" });
-  return published;
-}
-
 const preparedReads = (d: LandingDriver) => d.steps.filter(step => step.command === "review local prepare").length;
+const sizings = (count: number) => Array<string>(count).fill("review changeset resolve");
 const launchesOf = async (f: Fixture) => (await listReviewLaunches(f.store, f.owner)).map(({ value }) => value);
 
 it("reads a singleton's approved fix with its local source, asking one disposition before the two landing asks", async () => {
@@ -59,11 +25,8 @@ it("reads a singleton's approved fix with its local source, asking one dispositi
   const pending = await d.enter(f.prePublication);
   const values = reads(f, d, ["findings", "clean"]);
   const first = await f.head();
-  const prepared = await d.enter(["review", "local", "prepare", "-"], { ...localPrepareRequest(), routingFacts: f.routingFacts,
-    launch: await d.launch(marks, { purpose: "criteria-walk" }) });
-  const reduced = await follow(d, prepared, { values, before: async result => result.nextAction === "respond" ? "stop" : undefined });
-  expect(reduced).toMatchObject({ state: "findings", nextAction: "respond" });
-  const read = await follow(d, await jointAsk(d, reduced), { values, before: commitsFix(f, d) });
+  // the local read's findings and the criteria read's clean result share one ask, which the reduced result names
+  const read = await follow(d, pending, { values, before: commitsFix(f, d) });
   expect(read).toMatchObject({ state: "advisory-complete", nextAction: "none" });
   const fixHead = await f.head();
   expect(d.arms).toContain("review respond singleton-advanced / continue-review");
@@ -72,10 +35,13 @@ it("reads a singleton's approved fix with its local source, asking one dispositi
   expect(fixRead).toMatchObject({ binding: { singleton: { headSha: fixHead } }, criteriaMarking: "re-mark-after-read", codeRead: { kind: "local",
     orderedRead: { input: expect.objectContaining({ commits: [first, fixHead] }), startingPoint: { headSha: first } } } });
 
-  const ask = await d.next(pending) ?? {};
+  const ask = await d.again(pending) ?? {};
   const settled = await openThrough(d, await publishApproved(d, ask)) ?? {};
   expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
+  expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1]);
   expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);
+  // each launch is sized at its head
+  expect(d.entries()).toEqual(["review pre-publication", ...sizings(2)]);
   expect(d.stops()).toEqual(["commit", "push"]);
   expect(preparedReads(d)).toBe(2);
 }, testTimeout);
@@ -87,21 +53,23 @@ it("gives a singleton no reader can run an accepted stop at zero passes, its cri
     const headSha = await f.head();
     const pending = await d.enter(f.prePublication);
     const values = reads(f, d, []);
+    // only the session knows that no reader can run, so it enters the launch that records it in place of the named read
     const launched = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk",
       localCodeReaderUnavailable: true, criteriaReaderUnavailable: true }));
     expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { skippedReads: [
       { read: "criteria", reason: "no-reader" }, { read: "code", reason: "no-reader" }] } } });
-    const owed = await d.next(pending, {}, 1) ?? {};
+    const owed = await d.again(pending, {}, 1) ?? {};
     expect(owed, JSON.stringify(owed)).toMatchObject({ closure: { blockers: [expect.objectContaining({ kind: "code-reader-unavailable" })] } });
-    // no result names the stop; the Owner accepts it at the offer's ask, with no pass spent
-    const offer = await d.enter(["review", "stop", "-"], { schemaVersion: 1, action: "offer" });
+    // the refusal names the stop's offer; the Owner accepts it there, with no pass spent
+    const offer = await d.next(owed) ?? {};
     expect(offer, JSON.stringify(offer)).toMatchObject({ state: "offered", nextAction: "obtain-owner-acceptance",
       payload: { offer: { passCount: 0, fixes: [] } } });
     expect(await d.next(offer, await values(offer))).toMatchObject({ state: "owner-accepted", nextAction: "none" });
-    const ask = await follow(d, await d.next(owed) ?? {}, { values, before: async result => result.nextAction === "publish" ? "stop" : undefined });
+    const ask = await d.again(owed) ?? {};
     const settled = await openThrough(d, await publishApproved(d, ask)) ?? {};
     expect(await mergeAtCheckpoint(f, d, settled)).toBe(headSha);
     expect(d.asks.map(entry => entry.kind)).toEqual(["accepted-stop", "publication", "merge"]);
+    expect(d.entries()).toEqual(["review pre-publication", ...sizings(1), "review launch"]);
     expect(d.stops()).toEqual(["push"]);
     expect(preparedReads(d)).toBe(0);
     expect(await f.criteriaPasses()).toEqual([]);
@@ -113,9 +81,11 @@ it.each([
 ] as const)("reads a singleton's approved fix with a complete hosted pass where it has %s", async (_setting, sources, reader) => {
   const f = await singleton({ sources });
   const { d, reviewer } = await passReviewed(f);
-  const values = reads(f, d, []);
+  const values = reads(f, d, [], reader);
   const pending = await d.enter(f.prePublication);
-  const launched = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk", ...reader }));
+  // where a local source is configured, only the session knows its reader cannot run, and it enters that launch itself
+  const launched = sources.length === 1 ? await d.next(pending, await values(pending)) ?? {}
+    : await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk", ...reader }));
   expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { owedCodeRead: { sources: ["codex-pr"] } } } });
   // the criteria read returns clean to the publication ask, and the code pass is owed on the pull request
   const published = await publish(d, await publicationAsk(f, d, pending));
@@ -133,12 +103,9 @@ it.each([
       const answered = await reviewer.requests();
       await reviewer.deliver(await f.head(), answered === 1 ? changedPath : undefined);
     }
-    if (result.state === "awaiting-approval") return replyAfterPublication(d, result, await values(result));
-    // the recorded fix names a launch at the fix head, which owes the read on the pull request. where a local source is
-    // configured the result still names that source's read, so the session enters the launch its reader cannot take
-    if (result.state === "singleton-advanced" && sources.length > 1) {
-      const { fixRound } = result.payload as { fixRound: string };
-      return d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "follow-up", fixRound, ...reader }));
+    // the ask shows the reader the fix gets, and the recorded fix names the launch that owes its read on the pull request
+    if (result.state === "awaiting-approval") {
+      expect(result.payload, JSON.stringify(result)).toMatchObject({ provisionalPassAssessment: { fixReader: { kind: "hosted" } } });
     }
     if (result.state === "open") {
       reopened = result;
@@ -155,6 +122,9 @@ it.each([
   expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(fixHead);
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
   expect(d.stops()).toEqual(["push", "commit", "push"]);
+  // each pull-request pass is the status's own action, which its next action says to submit unchanged
+  expect(d.entries()).toEqual(["review pre-publication", ...sizings(1), ...(sources.length === 1 ? [] : ["review launch"]),
+    "review hosted request", ...sizings(1), "review hosted request"]);
   expect([preparedReads(d), await reviewer.requests()]).toEqual([0, 2]);
 }, testTimeout);
 
@@ -201,8 +171,9 @@ it.each(["concludes", "is released by a stop naming it, where no reader can run"
     expect(held, JSON.stringify(held)).toMatchObject({ state: "closure-open", closure: { blockers: [expect.objectContaining(blocker)] } });
     const decisionKey = (held.closure as { blockers: { kind: string; decisionKey: string }[] }).blockers
       .find(entry => entry.kind === "additional-pass-owed")?.decisionKey;
+    let back = held;
     if (ending === "concludes") {
-      const read = await next.readClean({ routingFacts: f.routingFacts, launch: await next.launch(marks, { purpose: "follow-up" }) });
+      const read = await readPending(f, next, held);
       expect(read.target.headSha).toBe(fixHead);
       expect((await launchesOf(f)).at(-1)).toMatchObject({ codeRead: { kind: "local", heldPass: decisionKey } });
     } else {
@@ -210,14 +181,14 @@ it.each(["concludes", "is released by a stop naming it, where no reader can run"
         localCodeReaderUnavailable: true, criteriaReaderUnavailable: true }));
       expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { skippedReads: expect.arrayContaining([
         { read: "code", reason: "no-reader" }]) } } });
-      const offer = await next.enter(["review", "stop", "-"], { schemaVersion: 1, action: "offer",
-        terms: { fixes: [], withdrawals: [], heldPass: decisionKey } });
+      // with that recorded, the re-entry names the stop's offer, and the held pass it would release
+      back = await next.again(held, {}, null) ?? {};
+      const offer = await next.next(back) ?? {};
       expect(offer, JSON.stringify(offer)).toMatchObject({ state: "offered", payload: { offer: { heldPass: decisionKey } } });
       expect(await next.next(offer, await reads(f, next, [])(offer))).toMatchObject({ state: "owner-accepted" });
     }
     // the criteria read was recorded at the ask the Owner answered, so the next ask returns no result of it
-    const ask = await follow(next, held, { values: reads(f, next, []),
-      before: async result => result.nextAction === "publish" ? "stop" : undefined });
+    const ask = await next.again(back) ?? {};
     const settled = await openThrough(next, await publishApproved(next, ask)) ?? {};
     expect(await mergeAtCheckpoint(f, next, settled)).toBe(fixHead);
     expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1]);
@@ -231,18 +202,20 @@ it("reads a criteria fix with the criteria reader where code review is off, aski
   async () => {
     const f = await singleton({ sources: [] });
     const d = f.session();
-    // the criteria walk is launched first; pre-publication then names its read as unfinished
-    const launched = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk" }));
+    // publication waits on the criteria walk's launch, and the re-entry after it names that walk's read as unfinished
+    const pending = await d.enter(f.prePublication);
+    expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review", closure: { blockers: [] },
+      continuation: { argv: ["arc", "review", "launch", "-"], stdin: { purpose: "criteria-walk" } } });
+    const launched = await d.next(pending, await reads(f, d, [])(pending)) ?? {};
     expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { skippedReads: [{ read: "code", reason: "review-off" }] } } });
-    const unfinished = await d.enter(f.prePublication, undefined, 1);
+    const unfinished = await d.again(pending, {}, 1) ?? {};
     const [walk] = (unfinished.closure as { blockers: { kind: string; launchId: string }[] }).blockers;
     expect(walk, JSON.stringify(unfinished)).toMatchObject({ kind: "criteria-read-unfinished" });
-    // the criteria read finds a gap; no result names its response, which goes to the Owner, who approves the fix
-    const { rubric, pass } = adversarialPassFixture("criteria");
-    const ask = await d.enter(["review", "respond", "-"], { schemaVersion: 1, source: { kind: "criteria", launchId: walk?.launchId,
-      dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
-      record: { rubric, pass, report: "Major C1: the empty case is not landed.", stopReason: null } },
-    groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }] });
+    // the criteria read finds a gap, so its response goes to the Owner, who approves the fix
+    const ask = await d.take(unfinished.findingsRemedy as Continuation, {
+      "source.record": { ...cleanCriteriaValues(), report: "Major C1: the empty case is not landed." },
+      "source.dispositions": [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
+      groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }] }) ?? {};
     expect(ask, JSON.stringify(ask)).toMatchObject({ state: "awaiting-approval", nextAction: "obtain-approval" });
     const release = await d.next(ask, { "reply.groupIds": ["coverage"], "reply.approval": ownerApproval }) ?? {};
     expect(release, JSON.stringify(release)).toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
@@ -256,7 +229,7 @@ it("reads a criteria fix with the criteria reader where code review is off, aski
       skippedReads: [{ read: "code", reason: "review-off" }], criteriaRead: { fixesOf: 1 } } } });
 
     // pre-publication after the bounded launch names that launch's return, and its clean return opens the publication ask
-    const owed = await d.enter(f.prePublication, undefined, 1);
+    const owed = await d.again(pending, {}, 1) ?? {};
     const boundedId = (bounded.payload as { launch: { id: string } }).launch.id;
     expect(owed.closure, JSON.stringify(owed)).toMatchObject({ blockers: expect.arrayContaining([
       expect.objectContaining({ kind: "criteria-read-unfinished", launchId: boundedId })]) });
@@ -269,5 +242,6 @@ it("reads a criteria fix with the criteria reader where code review is off, aski
     expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1, 2]);
     expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);
     expect(d.stops()).toEqual(["commit", "push"]);
+    expect(d.entries()).toEqual(["review pre-publication", ...sizings(2)]);
     expect(preparedReads(d)).toBe(0);
   }, testTimeout);

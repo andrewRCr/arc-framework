@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
-import { follow, replyAfterPublication } from "../helpers/landing-reads.js";
+import { follow } from "../helpers/landing-reads.js";
 import { changedPath, commitsFix, marks, mergeAtCheckpoint, passReviewed, publicationAsk, publicationOf, publish, reads, singleton,
   type Fixture } from "../helpers/landing-singleton.js";
 
@@ -17,14 +17,13 @@ async function fixedAfterPublication(maxPasses?: number) {
   const { d, reviewer } = await passReviewed(f);
   const values = reads(f, d, []);
   const pending = await d.enter(f.prePublication);
-  await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk" }));
+  await d.next(pending, await values(pending));
   const opened = await follow(d, await publish(d, await publicationAsk(f, d, pending)), { values,
     before: async result => result.state === "open" ? "stop" : undefined });
   const commit = commitsFix(f, d);
   const answers = async (result: Printed) => {
     if (result.state === "singleton-advanced") return "stop" as const;
     if (result.state === "requested") await reviewer.deliver(await f.head(), await reviewer.requests() === 1 ? changedPath : undefined);
-    if (result.state === "awaiting-approval") return replyAfterPublication(d, result, await values(result));
     return commit(result);
   };
   const status = await d.next(opened) ?? {};

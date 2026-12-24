@@ -100,7 +100,8 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
       expect(initial.exitCode, initial.stdout + initial.stderr).toBe(0);
       const raw = JSON.parse(initial.stdout) as { policy?: unknown; closure?: unknown };
       const offered = backend === "ref" ? SingletonPrePublicationResultSchema.parse(raw) : PrePublicationReviewEnvelopeSchema.parse(raw);
-      const resumeCommand = "continuation" in offered ? offered.continuation.argv.join(" ") : offered.nextAction.command;
+      const resumeCommand = "candidateId" in offered ? offered.nextAction.command
+        : offered.state === "closure-open" ? offered.retry?.argv.join(" ") ?? "" : "";
       const resume = replayTokenFromAction(resumeCommand, workUnit);
       expect(decodePrePublicationReplay(resume, schemaVersion).changeSet).toEqual(facts);
       if (backend === "in-repo") await expectTrackedPolicy(fixture, facts, surfaceAuthority);
@@ -115,7 +116,8 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
         policy: { state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent" } },
         ...(backend === "ref"
           ? { state: "closure-open", nextAction: "finish-review",
-            continuation: { argv: expect.arrayContaining(["arc", "review", "pre-publication", "example", "--resume"]) } }
+            continuation: { argv: ["arc", "review", "local", "prepare", "-"] },
+            retry: { argv: expect.arrayContaining(["arc", "review", "pre-publication", "example", "--resume"]) } }
           : { nextAction: { command: expect.stringContaining("arc review pre-publication example --resume ") } }),
       });
       expect((await readStoredSubmissionBoundaryVersioned(fixture.root, workUnit, { owner: fixture.owner })).boundary)

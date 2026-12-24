@@ -15,9 +15,10 @@ import type { ResponseStopFacts } from "./response-report.js";
 import type { ReviewResult } from "../core/review-result.js";
 import { olderReviewProducer, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
 import { listAdversarialPasses, recordApprovedAdversarialPass } from "./adversarial-record-command.js";
-import type { ReviewCompositionContext } from "./composition-context.js";
-import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
+import { createReviewCompositionContext, type ReviewCompositionContext } from "./composition-context.js";
+import { resolveReviewInvocation, type ReviewInvocationContext, type ReviewInvocationInput } from "./invocation.js";
 import type { RespondCommandDependencies } from "./respond-command.js";
+import { createRepositoryReviewResultReader } from "../hosts/local/review-result-reader-composition.js";
 import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
 import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
@@ -81,6 +82,14 @@ export function bindResponseStopPreview({ offer, criteriaFixFindingIds }: Respon
 /** identify the criteria repairs proposed for release or stop coverage */
 export function proposedCriteriaFixIds(criteria: CriteriaResponseProposal | undefined): string[] {
   return (criteria?.dispositions ?? []).filter(finding => finding.action === "fix").map(finding => finding.findingId);
+}
+
+/** the launch of a local read whose criteria read is not yet recorded, which the response to its findings answers too */
+export async function readCriteriaCompanion(options: ReviewInvocationInput, operationId: string): Promise<string | undefined> {
+  const input = { ...options, ...resolveReviewInvocation(options) };
+  const { publisher, family } = createReviewCompositionContext(input);
+  const { readPendingCriteriaLaunch } = responseLaunchReaders(input, family);
+  return readPendingCriteriaLaunch?.(await createRepositoryReviewResultReader(publisher, input).readResult(operationId));
 }
 
 /** bind proposal evidence to the selected review producer and its launch */

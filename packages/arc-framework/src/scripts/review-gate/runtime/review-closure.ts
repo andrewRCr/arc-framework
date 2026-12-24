@@ -183,17 +183,25 @@ function readCodeEnding(closure: CodeClosure, launch: ReviewLaunch, outcome: Rev
   }
 }
 
-async function readAdditionalPassClosure(input: ClosureInput, code: CodeClosure, headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+async function readAdditionalPassClosure(input: ClosureInput, code: CodeClosure, routes: Omit<ReviewClosure, "retired">,
+  headSha: string): Promise<Omit<ReviewClosure, "retired">> {
   const held = await readHeldAdditionalPass(input);
-  if (held !== undefined) return heldPassClosure(input, held.value, headSha);
+  if (held !== undefined) return heldPassClosure(input, held.value, launchedSources(routes, headSha), headSha);
   return { blockers: await readLegacyAdditionalPassClosure(input, code, headSha) };
 }
 
+/** the sources a launch at this head left to its code read, where it recorded that no local reader runs there */
+function launchedSources(routes: Omit<ReviewClosure, "retired">, headSha: string): string[] | undefined {
+  const owed = launchOwedReadAt(routes.owedOnPullRequest, headSha);
+  if (owed !== undefined) return owed.sources;
+  return routes.blockers.some(blocker => blocker.kind === "code-reader-unavailable" && blocker.headSha === headSha) ? [] : undefined;
+}
+
 async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<ReturnType<typeof readHeldAdditionalPass>>>["value"],
-  headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  launched: string[] | undefined, headSha: string): Promise<Omit<ReviewClosure, "retired">> {
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  const runnable = runnableReviewSources(sources, input.localCodeReaderUnavailable);
+  const runnable = launched ?? runnableReviewSources(sources, input.localCodeReaderUnavailable);
   const hostedOnly = runsOnlyOnPullRequest(runnable);
   const decisionKey = reviewDecisionKey(value);
   if (input.act === "publish" && hostedOnly) return { blockers: [], owedOnPullRequest: { headSha, decisionKey, sources: runnable } };
@@ -202,6 +210,7 @@ async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<R
     : "Run the additional complete pass with arc review local prepare.";
   return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey,
     ...(value.choice.basis.kind === "producer" ? { producerId: value.choice.basis.producerId } : {}),
+    laterRead: selectLaterReviewSource({ sources: runnable, hasPullRequest: true }),
     remedy: `${run} Alternatively, obtain an Owner-accepted stop naming this held pass, then retry.` }] };
 }
 
@@ -254,7 +263,8 @@ async function readPerformedFixClosure(input: ClosureInput, code: CodeClosure, r
   const standing = await readLatestReviewStartingPoint({ ...input, outcomes });
   const source = closureLaterSource(input, sources);
   const next = await codeFixReadRemedy(input, standing, settings["branch.base"], headSha, singleton, source);
-  return { blockers: next === null ? [] : unread.map(({ fact }) => ({ ...fact, ...next, kind: "code-fix-read-owed" })) };
+  return { blockers: next === null ? [] : unread.map(({ fact, findings }) =>
+    ({ ...fact, ...next, findingIds: [...findings], kind: "code-fix-read-owed" })) };
 }
 
 function acceptedCodeFixReads(input: ClosureInput, unread: readonly CodeFix[]): Omit<ReviewClosure, "retired"> {
@@ -353,7 +363,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   ]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
-  const additional = await readAdditionalPassClosure(input, code, headSha);
+  const additional = await readAdditionalPassClosure(input, code, routes, headSha);
   const routed = { ...routes, ...additional, blockers: [...routes.blockers, ...additional.blockers] };
   const singleton = await readLiveReviewVehicle(input.store, input.owner) === "singleton";
   const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);
@@ -428,12 +438,21 @@ function comparisonActBlockers(input: ClosureInput, routes: Omit<ReviewClosure, 
     || (input.act === "publish" && routes.owedOnPullRequest !== undefined)) return [];
   if (comparisonDeferred(input, comparison.kind, headSha, sources)) return [];
   const ended = input.stopComparison?.acceptedStop;
+  const expectsRead = input.ownerAccepted !== true && input.expectsCodeRead === true;
+  if (comparison.kind === "none" && expectsRead && runnableReviewSources(sources, input.localCodeReaderUnavailable).length === 0) {
+    return [unreadableFirstLook(headSha)];
+  }
   const blocker = ended?.kind === "ended" && ended.next === "complete-pass"
     ? { kind: "code-read-owed" as const, headSha,
       remedy: "Run arc review local prepare for a complete pass at this head, then retry." }
-    : comparisonBlocker(comparison, headSha, input.ownerAccepted !== true && input.expectsCodeRead === true,
-      closureLaterSource(input, sources));
+    : comparisonBlocker(comparison, headSha, expectsRead, closureLaterSource(input, sources));
   return blocker === null ? [] : [blocker];
+}
+
+/** a required first look no configured reader can run, whose only exit is an accepted stop */
+function unreadableFirstLook(headSha: string): ReviewClosure["blockers"][number] {
+  return { kind: "code-read-owed", headSha, laterRead: { kind: "accepted-stop" }, remedy: "No configured reader can run the required "
+    + "code read at this head. Restore a routed reader and run it, or obtain an Owner-accepted stop, then retry." };
 }
 
 function comparisonDeferred(input: ClosureInput, kind: NonNullable<ReviewClosure["comparison"]>["kind"],

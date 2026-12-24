@@ -31,6 +31,7 @@ import {
 
 import { z } from "zod";
 import { type ProvisionalStandardPassFacts } from "./provisional-pass-assessment.js";
+import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
 import { canonicalize, type CanonicalDigest } from "../../../lib/kernel/index.js";
@@ -134,7 +135,7 @@ import {
 import type { LanePolicyConfig } from "../policy/lane-policy-config.js";
 import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolved-settings.js";
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
-import { fixRoundAnswers, parseReviewFixRound } from "../core/review-fix-round.js";
+import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound } from "../core/review-fix-round.js";
 import { stampFixRound } from "../core/review-fix-round-release.js";
 import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
   from "./respond-fix-round.js";
@@ -193,6 +194,7 @@ const RespondProposalRequestSchema = z.strictObject({
   edits: z.array(ReviewAskEditSchema).min(1).optional(),
   reply: z.discriminatedUnion("action", [ReviewAskRevisionReplySchema, ApproveReviewReplySchema]).optional(),
   supersedes: RespondSupersessionSchema.optional(),
+  localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
   proposal: z.strictObject({
     proposedVerification: CandidateVerificationApplicabilitySchema.optional(),
     severityGatingPolicy: SeverityGatingPolicySchema,
@@ -486,7 +488,7 @@ export interface RespondCommandDependencies {
   /** Read the result's own lane and predict incremental eligibility before any proposed fix is performed. */
   readProvisionalPassFacts(input: {
     result: ReviewResult; proposal: ProposedDispositionSet;
-    configuredSources: readonly string[]; configuredMaxPasses: number;
+    configuredSources: readonly string[]; configuredMaxPasses: number; localCodeReaderUnavailable?: true;
   }): Promise<ProvisionalStandardPassFacts>;
   captureConditionalNextPass(input: {
     lane: "standard";
@@ -1839,10 +1841,23 @@ export async function respondToReviewCommand(
       const unreferenced = await withoutResponseDecisionReferences(explicit, source, dependencies);
       return stampFixRound(await respondToResolvedReviewCommand(unreferenced, source, dependencies), {
         request: unreferenced, repositoryId: source.repositoryId, owner: source.result.workItem,
-        lineage: source.result.admission.lineage,
+        lineage: source.result.admission.lineage, ...readerJudgment(explicit),
         ...(fixRound === undefined ? {} : { carried: parseReviewFixRound(fixRound.fixRound) }) });
     },
   );
+}
+
+/** the caller's judgment that the local reader cannot run, from a proposal's own member or an approved form's lane request */
+function readerJudgment(request: RespondRequest | ReviewProposalRequest): { localCodeReaderUnavailable?: true } {
+  const { localCodeReaderUnavailable } = "proposal" in request ? request : "policyRequest" in request ? request.policyRequest : {};
+  return localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable };
+}
+
+/** an approval stands on the reader its ask showed, so a reply that finds that reader gone goes back to the ask */
+function requireAskedReader(reader: LaterReviewSource | undefined, reply: z.infer<typeof ApproveReviewReplySchema>): void {
+  if (reply.policyRequest.localCodeReaderUnavailable === undefined || reader?.kind !== "local") return;
+  throw new ReviewAskReplyError("The reply's policyRequest says the local reader cannot run, and the ask showed that reader for the "
+    + "fixes' read. Reissue the proposal with localCodeReaderUnavailable and without reply, then answer the returned revision.");
 }
 
 /**
@@ -1868,7 +1883,10 @@ async function withoutResponseDecisionReferences(request: z.infer<typeof Respond
       ...(ceiling === undefined ? {} : { ceilingOverride: ceiling }),
       ...(additional === undefined ? {} : { additionalPassAuthorization: additional }) });
   }
-  return { ...request, policyRequest: withoutReviewDecisionReferences(policy) };
+  // the stored response keeps the lane's request alone; the fix round carries the judgment about the reader
+  const { localCodeReaderUnavailable, ...lane } = policy;
+  void localCodeReaderUnavailable;
+  return { ...request, policyRequest: withoutReviewDecisionReferences(lane) };
 }
 
 async function withdrawConditionalResponseAuthority(
@@ -2033,7 +2051,8 @@ async function prepareResponseProposal(
   const criteriaFacts = await readProposalCriteria(source.result, request.criteria, dependencies);
   await verifyEarlierFindingReferences(request.report.earlierFindings, source.result, dependencies.resultReader);
   const proposal = prepareDispositionProposal(request, source);
-  const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies, launched);
+  const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies,
+    { launched, ...readerJudgment(request) });
   const release = await proposedApprovalRelease(source, proposal, supersession, dependencies);
   const readHead = () => readProposalCheckoutHead(source.target, supersession, dependencies);
   const closure = launched ? await dependencies.readProposalClosure?.(source.result, currentHeadSha, readHead) : undefined;
@@ -2088,6 +2107,7 @@ async function respondToProposal(request: ReviewProposalRequest, source: Resolve
   if (request.reply.action === "approve") {
     requireCompleteReviewReply(offer.payload.ask, request.reply.groupIds);
     requirePostPublicationFixAnswers(offer.payload.postPublicationFixQuestions, request.reply.postPublicationFixAnswers);
+    requireAskedReader(offer.payload.provisionalPassAssessment.fixReader, request.reply);
     return approveResponseOffer({ request: applyReviewAskEdits(request), offer, source, dependencies, reply: request.reply });
   }
   return prepare({ ...request, edits: [...request.edits ?? [], request.reply.change] });

@@ -17,6 +17,7 @@ import { localReviewResult } from "../helpers/in-process-review.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { cleanupTempDir, DEFAULT_PROMPTS, makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
@@ -145,6 +146,7 @@ it.each([
 ] as const)("keeps unreserved design-unit status settled after pre-publication with review off, %s", async (_case, retained) => {
   const fixture = await singleton(retained ? "delegated-agent" : "");
   if (retained) await retainLocalAttempt(fixture);
+  else await seedCriteriaWalk(fixture.cwd, fixture.owner);
   const reviewed = await runHandlerAt(fixture.cwd, () => handleReviewPrePublication(workUnit,
     { selfReview: "settled", changeSet: "-" },
     { readText: async () => JSON.stringify({ changeSetState: "known", ...routingFacts }) },
