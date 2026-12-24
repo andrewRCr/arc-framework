@@ -455,7 +455,7 @@ describe("store retirement real Git", () => {
     h.configure({ ports: checkout => ({ ...createProjectionEnginePorts(checkout), maxWaitMs: 100 }) });
     const held = await withProjectionLock(h.location, async () => {
       const removed = await h.remove();
-      expect(removed).toMatchObject({ status: "rejected", reason: expect.stringContaining("holder") });
+      expect(removed).toMatchObject({ status: "rejected", reason: expect.stringContaining("Projection lock held by") });
       if (removed.status !== "rejected") throw new Error("The held lease allowed removal");
       expect(removed.reason).toContain(String(process.pid));
       expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).version).toBe(h.record.version);
