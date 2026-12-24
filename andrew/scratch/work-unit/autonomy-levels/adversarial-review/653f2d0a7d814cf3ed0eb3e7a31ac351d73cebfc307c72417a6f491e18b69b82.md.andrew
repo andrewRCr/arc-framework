@@ -1,0 +1,234 @@
+findings:
+  - id: F1
+    title: The generic conflict command can erase what is owed and leave the grant live
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.3, D2.5 and success criterion 9"
+    evidence: >-
+      D2.3 ends the grant on an open conflict and gives `arc autonomy set` the job of preserving both histories.
+      Traced `reconcileSyncRecords` in `packages/arc-framework/src/lib/store/ref/sync-records.ts:40–63,95–126`.
+      It selects the grant and log independently, so the log alone can conflict while the selected grant stays live.
+      `appendRefConflicts` in `lib/store/ref/write-conflicts.ts:35–50` puts the conflict in the existing
+      `work-item/conflict-record` kind that `StoreConflictInputSchema` admits. An in-memory probe of
+      `runRefConflict` in `review-probes/autonomy-fold.mjs:67–85` showed that discard requests removal of
+      the conflict record alone. `readBoundContent` in `lib/store/ref/read.ts:126–133` surfaces open conflicts
+      beside the selected record.
+    rationale: >-
+      If the retained alternative contains the only record of a stop, a generic discard removes it from future
+      boundary reads without ending the selected grant or recording the stop. The specification needs to cover
+      every resolution path and preserve the grant's termination and outstanding obligations through each one.
+    fails: "Closure and propagation and completeness for prior F11 and F1."
+
+  - id: F2
+    title: Combining two logs leaves numbered stop answers ambiguous
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.3, D2.5 and D2.6"
+    evidence: >-
+      D2.3 requires preservation of both logs and a generation above both grants. D2.5 gives each entry
+      a number and time. D2.6 addresses a stop by number and checks that it offered the answer. Traced
+      `reconcileSyncRecords` and `chooseRecord` in
+      `packages/arc-framework/src/lib/store/ref/sync-records.ts:40–63,95–109`. They retain competing
+      whole-record values, with no allocation of shared entry numbers or reconciliation of their contents.
+    rationale: >-
+      Two clones can append different stops at the same next number, both offering continue. After
+      settlement, a continuation already printed for one stop can answer the other if the entries keep
+      their numbers or one is renumbered. The new grant generation does not bind the stop answer.
+      The specification needs an unambiguous binding to the exact unanswered stop across settlement,
+      including the case where the same stop received different answers on the two sides.
+    fails: "Closure for prior F1 and new failure in the repair for prior F11."
+
+  - id: F3
+    title: An older CLI can cross a stop on the same checkout without ending advance merge approval
+    severity: critical
+    locus: "review-inputs/spec-after.md D3.11, D3.12 and Rollout and compatibility"
+    evidence: >-
+      Rollout allows an older CLI to drive a granted Errand without writing its log. D3.11 records
+      invalidation through `leave` or a recorded stop. Traced `compileTransientResume` in
+      `packages/arc-framework/src/commands/agenda/transient.ts:13–37` and `run-errand.md:97–99,160–174`.
+      A cold session in the occupied checkout can resume the same claim and take the ordinary change
+      gate without reopening or leaving the Errand. `openOrdinaryErrand` also has a same-claim recovery arm
+      for an already-open record in `packages/arc-framework/src/lib/errand/open.ts:168–191`.
+    rationale: >-
+      Run an older build on the same checkout, answer its change gate, then return to a grant-aware
+      build. The advance merge word should have ended at that gate, but the grant-aware build can see
+      the same live claim and a log with no stop. Exact-head review cannot establish that the stop
+      never occurred. The compatibility rule needs an observable way to invalidate advance merge approval
+      when a build that cannot maintain its evidence has driven the claim.
+    fails: "Closure and propagation and completeness for prior F12."
+
+  - id: F4
+    title: A fresh read alone does not bind the queue head or approved entry to start admission
+    severity: major
+    locus: "review-inputs/spec-after.md D3.4–D3.5, Testing and success criterion 11"
+    evidence: >-
+      Traced `prepareErrandAdoption` and `transitionStoreErrand` in
+      `packages/arc-framework/src/lib/inbox/errand-adoption.ts:32–52` and
+      `lib/errand/store-runtime.ts:67–97,147–156`. Adoption prepares companion writes before the claim's
+      own pull and batch, with no strict queue or capture observation. `prepareCapturedWrites` in
+      `lib/store/ref/write-current.ts:23–57` can merge stale entry writes. Probes of `chooseEntries` in
+      `review-probes/autonomy-fold.mjs:37–65` preserved a re-ranked queue member and an edited capture
+      against stale removals, both with zero conflicts. The shipped workflow explicitly describes
+      those survivor outcomes at `run-errand.md:87–93`.
+    rationale: >-
+      The executable path can recheck correctly, then claim the old offer after another writer changes
+      the order or edits the capture. The stale removal can merge while the claim and grant companions
+      land. Specify which observations must still hold when the batch is admitted, and cover changes
+      between the recheck and admission. A test that reorders only before the recheck misses this case.
+    fails: "Closure and behavioral grounding for prior F6 and propagation and completeness for prior F3 and F5."
+
+  - id: F5
+    title: An ordinary merge can proceed with a provisional decision still unanswered
+    severity: major
+    locus: "review-inputs/spec-after.md D2.4–D2.7, D3.10–D3.12 and success criterion 13"
+    evidence: >-
+      D2.5 distinguishes an unanswered stop, which blocks acts, from a provisional decision, which
+      leads the next ask. D3.10 requires separate answers for a granted merge and D3.11 checks that
+      nothing rides for an advance merge. D3.12 returns an ended grant to today's stops.
+      Traced the ordinary merge ask in `run-errand.md:446–461` and `ErrandMergeRequestSchema` in
+      `packages/arc-framework/src/scripts/integration/errand-merge.ts:50–68`. That path takes an
+      exact-head merge answer and has no separate answer or admission condition for a provisional decision.
+    rationale: >-
+      End the grant after committing a provisional choice. The ordinary merge ask can display that
+      choice first and still accept a reply that approves only the merge. The repaired text requires
+      the other answer to survive, but does not require the ordinary merge boundary and command to
+      hold for it. Showing an obligation and enforcing it are distinct.
+    fails: "Closure and propagation and completeness for prior F13 and F1."
+
+  - id: F6
+    title: The generation chain has no specified start after an approved interim commit
+    severity: major
+    locus: "review-inputs/spec-after.md D2.4, D2.6 and D3.6–D3.7"
+    evidence: >-
+      D2.4 propagates a generation from a continue or from a command already running under a grant.
+      D3.7 requires the review launch to take its generation from the result that names it.
+      D3.6 supports a granted Errand whose first commit waits and then runs through the ordinary raw Git
+      path. The routing probe in `review-probes/autonomy-fold.mjs:137–153` confirmed the raw route
+      under manual settings or without the opt-in. The planned right-sizing spec D2.1 places the
+      first local review before the publication boundary, and D2.12 leaves the first Errand review
+      resolve request composed by hand.
+    rationale: >-
+      Later review results can propagate a generation once they have one. The held commit's answer,
+      raw Git result and first review resolve request have no specified handoff that supplies it.
+      One implementation can use the generation-free approval path for the first review, bypassing
+      the grant's admission checks. Another can refuse a valid granted run. Identify the CLI result
+      that binds the first review and the route back to it after the held commit.
+    fails: "Closure and propagation and completeness for prior F10 and F9."
+
+  - id: F7
+    title: The confirmation binds terms that its rendering does not require the person to see
+    severity: major
+    locus: "review-inputs/spec-after.md D2.2, D2.8, D3.4 and success criterion 7"
+    evidence: >-
+      D2.2 binds the UID and claim or the entry IDs and versions, the owner, the change request once
+      one exists, and the review policy version. D2.8 says every term is shown, but its rendering
+      inventory calls for titles and concerns, repository, base and review sources. D3.4 likewise
+      calls for titles and concerns while referring to versions as shown. Traced
+      `terminalGeneration` and `authorizeErrandTerminal` in
+      `packages/arc-framework/src/lib/errand/terminal-authority.ts:88–133,208–211`.
+      The cited echo precedent includes the slug and claim identity in the operand being echoed.
+    rationale: >-
+      Two identically titled entries, or two raises at the same repository and base with different
+      pull requests, can produce indistinguishable prose under the listed rendering fields. The
+      digest can distinguish them internally while leaving the person unable to distinguish the
+      work or target they are approving. The display, digest and verification criterion need to
+      agree on which terms are visible and how they are identified.
+    fails: "Closure and propagation and completeness for prior F2."
+
+  - id: F8
+    title: Same-head pull request reuse can conflict with the approved publication target
+    severity: major
+    locus: "review-inputs/spec-after.md Prerequisites, D2.2–D2.4 and D3.7"
+    evidence: >-
+      The new prerequisite treats a request already open at the branch's head as the opener's own.
+      D2.2 binds the base branch, and D2.3 exempts a request the grant itself opened from coordinate drift.
+      The planned right-sizing spec D2.12 promises an opener and D1.6 retains the admitted base check.
+      In a probe of `classifyCandidates` from
+      `packages/arc-framework/src/scripts/review-gate/change-request.ts:215–239`, the same open
+      branch and head returned `reuse-change-request` on the configured base and `base-mismatch`
+      on another base. The probe is in `review-probes/autonomy-fold.mjs:127–135`.
+    rationale: >-
+      A request can still be open at the exact head after being retargeted. The prerequisite tells one
+      implementer to reuse it as the command's own effect, while the coordinate rule tells another
+      to stop. State which target properties must match before reuse, and make the mismatch refuse
+      without creating another request.
+    fails: "Closure and new failure for prior F16, with propagation into prior F2 and F3."
+
+  - id: F9
+    title: A held commit after a base merge has no complete report rule
+    severity: major
+    locus: "review-inputs/spec-after.md D2.7, D3.6, D3.8 and success criteria 13 and 18"
+    evidence: >-
+      D2.7 calls for a diff to the working files when there are uncommitted edits, but substitutes
+      a commit list for the diff when the span contains a base merge. Success criterion 18 repeats
+      the substitution. Traced `run-errand.md:160–174,511–524` and the planned right-sizing
+      spec D1.14. A base reconcile can precede further review and a fix that reaches a later
+      pre-commit gate. D3.6 expressly allows a live setting to withhold a later commit.
+    rationale: >-
+      Both exceptions can apply at once. A commit list omits the pending edits that the gate asks
+      the person to approve. A diff from the original span start includes the base changes the
+      substitution was meant to exclude. Specify how the combined case presents both the committed
+      work and the pending edits.
+    fails: "Closure and propagation and completeness for prior F15."
+
+  - id: F10
+    title: The archive prerequisite and success criterion disagree on whether history growth may remain
+    severity: major
+    locus: "review-inputs/spec-after.md Prerequisites, D2.10 and success criterion 17"
+    evidence: >-
+      `DEV-RULES.PROJECT.md:195–201` bars new work that grows with history and separately allows an
+      approved increase to a recorded count row. D2.10 and success criterion 17 allow measured growth
+      on approval, while Prerequisites and D2.10 also require unnecessary archive reads to be narrowed.
+      The probe in `review-probes/autonomy-fold.mjs:87–125` ran `scanEndRefs` and `captureChangeWindow`
+      against synthetic trees. One close requested 4, 6 and 18 grant or log blobs with 1, 2 and 8 older
+      folders. The full rebuild was traced through `planProjectionRebuild`, `readProjectionInventory`
+      and `stateFromTrees` in `packages/arc-framework/src/lib/store/`. It requests a completed-family
+      inventory and reads the tree's blobs before projection selection.
+    rationale: >-
+      A build can narrow the routed refresh path, find history-dependent blob reads on rebuild, and
+      claim success criterion 17 on an approved count while the prerequisite still bars archiving.
+      Distinguish approval of a fixed count increase from the requirement to remove added
+      history-dependent work. Apply the same rule to both incremental refresh and rebuild.
+    fails: "Closure and propagation and completeness for prior F18."
+
+  - id: F11
+    title: A boundary can return continue without the promised log entry
+    severity: minor
+    locus: "review-inputs/spec-after.md D2.4–D2.5, D2.7 and success criterion 4"
+    evidence: >-
+      D2.7 says a continue releases the act. D2.4 normally writes its entry later, when the acting
+      command admits it. Only the interim commit boundary explicitly writes the release itself.
+      Traced the separate handoff between resolution and effect in `run-errand.md:261–298` and the
+      command-to-command continuation in the planned right-sizing spec D2.12. Success criterion 4
+      now verifies entries that exist, without requiring a record for every continue.
+    rationale: >-
+      If a session stops after receiving a publication continuation, or the command later refuses it,
+      the earlier release has no required entry. The log cannot distinguish that history from a
+      boundary that never returned continue. Define how the log records that release separately
+      from subsequent command admission.
+    fails: "Closure for the continue-recording portion of prior F1."
+
+withstood:
+  - >-
+    The approved concern survives the normal single-entry transfer independently of the session's
+    intent. Traced `prepareErrandAdoption` and `openOrdinaryErrand`, which supply the capture and
+    the session intent separately. Probed `entryVersion` in `review-probes/autonomy-fold.mjs:16–27`.
+    Editing and restoring the same bytes in the same section restores the original version.
+  - >-
+    The multi-entry start keeps no grant until its owning design settles how approvals combine.
+    Traced the single qualified selector in `lib/inbox/errand-adoption.ts:25–36`. The routed
+    `errand-queue-lists` entry identifies the pending decision and the separate case of linking
+    another entry into an active grant.
+  - >-
+    The interim routing and the confirmation about settings changes agree on tested cases.
+    Probed `resolveReleaseRouting` and `checkInterlock`. Traced the planned always-on commit
+    contract, which puts the fresh grant check and admission record in the command. The
+    interim boundary entry expressly records a release without claiming the commit landed.
+  - >-
+    The no-grant launch keeps overlap advisory, and clean publication adds no new ask of its own.
+    Traced the shipped advisory check in `run-errand.md:69–82` and compared publication with the
+    planned right-sizing D2.1 contract. The plan offer is confined to a recommended or requested run.
+  - >-
+    The four limit signs are presented as places to inspect. Traced `replayReadyLocalAdmission`,
+    which can return another launch continuation for a pending operation without determining
+    whether an evaluator already ran. The revised wording no longer treats those entries as a count.
+
+verdict: "Andrew, the repairs do not yet close the approval, start and archive gaps. Source-grounding scope fold, runner independent, session files loaded none. Source reviewed at a6f32667c21a08a12d1fbdd31c0f96cc0d02e846."
