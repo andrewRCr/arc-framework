@@ -14,3 +14,26 @@
 
 - _Captured during:_ a read-through of splitting a unit. Read in the code on 2026-12-23, not reproduced: reproduce it
   before fixing.
+
+### `[ ]` **Show what a split's finish cannot check for itself**
+
+- _Shapes:_ `the draft's Concerns, "Make the decompose CLI report what approval and recovery need"`
+- _Created:_ `2026-12-24`
+- _Id:_ `be753668`
+
+- _Observation:_ finishing a split now refuses two sections sent to one heading, and a section whose target is empty or
+  still holds only what the member's copy brought from the origin. Three gaps remain, and each can still leave text in no
+  member without a word:
+    - A section sent to a heading an existing design unit already had. That unit's file isn't a copy of the origin, so the
+      finish can't tell whether anyone edited the section.
+    - What the preview leaves out. It lists the dropped sections, but not where each other section was sent, nor
+      everything that goes with the origin: its design, notes, tasks and companions, a promoted Errand's text, and a
+      started origin's checkout.
+    - Members a revision leaves alone. `--revise` recopies nothing into members that already exist, so the finish passes
+      while they hold the origin's old words, and an edited section marked as dropped stays dropped without being named.
+
+- _Approach:_ show each section's destination and everything that goes in the preview, so approval covers it; the
+  allocations this unit already plans to report are the same list. For a revision, name each member section whose origin
+  text changed since it was copied.
+
+- _Captured during:_ the Errand that added the two refusals, which left these out as more than a small change.
