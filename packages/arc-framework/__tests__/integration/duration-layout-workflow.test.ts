@@ -2,16 +2,21 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 import { load } from "js-yaml";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { PORTABILITY_RECORD_ENV, PORTABILITY_RECORD_FILE } from "../../src/lib/portability-record.js";
+import { derivationArtifact } from "../../src/lib/time-limit-derivation/artifacts.js";
+import { plannedArguments } from "../../src/scripts/lifted-run-job.js";
 
 const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(), shell: z.string().optional(),
   uses: z.string().optional(), run: z.string().optional(), env: z.record(z.string(), z.string()).optional(),
-  with: z.record(z.string(), z.unknown()).optional(), "continue-on-error": z.boolean().optional() });
+  with: z.record(z.string(), z.unknown()).optional(), "continue-on-error": z.boolean().optional(),
+  "working-directory": z.string().optional() });
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
+  "runs-on": z.string().optional(), outputs: z.record(z.string(), z.string()).optional(),
   "timeout-minutes": z.number().optional(), "continue-on-error": z.union([z.boolean(), z.string()]).optional(),
   strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
   steps: z.array(step) });
@@ -20,6 +25,10 @@ const ciWorkflow = workflowJobs.extend({ on: z.object({ workflow_dispatch: z.obj
 const readWorkflow = async (name: string): Promise<unknown> => load(await readFile(
   new URL(`../../../../.github/workflows/${name}`, import.meta.url), "utf8"));
 const workflow = async () => ciWorkflow.parse(await readWorkflow("ci.yml"));
+const shardAction = async () => z.object({
+  inputs: z.record(z.string(), z.object({ required: z.boolean().optional() })),
+  runs: z.object({ using: z.literal("composite"), steps: z.array(step) }),
+}).parse(load(await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
 
 it("uses only the adopted literal matrices and admits scheduled writer runs", async () => {
   const value = await workflow();
@@ -189,53 +198,29 @@ it("saves each platform's durations once all its shards report from a run that t
   expect(save?.with).toEqual({ path: `${input}/\${{ matrix.os }}`, key: "arc-test-durations-${{ matrix.os }}-${{ github.run_id }}" });
 });
 
-it("runs full shards with shared durations and uploads each shard's report and record even after failure", async () => {
-  const full = workflowJobs.parse(await readWorkflow("full-portability.yml"));
-  const { inputs, runs } = z.object({
-    inputs: z.record(z.string(), z.object({ required: z.boolean().optional() })),
-    runs: z.object({ using: z.literal("composite"), steps: z.array(step) }),
-  }).parse(load(
-    await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
-  const shard = full.jobs["full-portability"];
+it("runs the diagnostic full shards with shared durations and uploads each shard's report and record even after failure", async () => {
+  const { inputs, runs } = await shardAction();
   const pair = {
     os: ["windows-latest", "macos-latest"],
     shard: Array.from({ length: 14 }, (_, index) => index + 1),
     include: [{ os: "windows-latest", total: 14 }, { os: "macos-latest", total: 9 }],
     exclude: [10, 11, 12, 13, 14].map((index) => ({ os: "macos-latest", shard: index })),
   };
-  // the nightly adds a Linux leg whose jobs never set the run's conclusion; the diagnostic measurement keeps the pair
-  expect(shard?.strategy?.matrix).toEqual({
-    os: [...pair.os, "ubuntu-latest"],
-    shard: pair.shard,
-    include: [...pair.include, { os: "ubuntu-latest", total: 6 }],
-    exclude: [...pair.exclude, ...[7, 8, 9, 10, 11, 12, 13, 14].map((index) => ({ os: "ubuntu-latest", shard: index }))],
-  });
-  expect(shard?.["continue-on-error"]).toBe("${{ matrix.os == 'ubuntu-latest' }}");
-  expect(shard?.needs).toBe("duration-input");
   const ci = await workflow();
   const measure = ci.jobs["measure-full-portability"];
-  expect(shard?.strategy?.["fail-fast"]).toBe(false);
   expect(measure?.strategy).toEqual({ "fail-fast": false, matrix: pair });
   expect(measure).not.toHaveProperty("continue-on-error");
-  for (const bounded of [shard, measure, full.jobs["full-portability-timing"], ci.jobs["portability-timing"]]) {
+  for (const bounded of [measure, ci.jobs["portability-timing"]]) {
     expect(bounded?.["timeout-minutes"], bounded?.name).toBe(150);
   }
-  for (const [job, artifact] of [[shard, "full-portability-duration-input"], [measure, "test-duration-input"]] as const) {
-    const passed = job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with ?? {};
-    expect(Object.keys(passed).sort(), job?.name).toEqual(Object.keys(inputs).sort());
-    for (const [key, input] of Object.entries(inputs)) {
-      if (input.required) expect(passed[key], `${job?.name}: ${key}`).toEqual(expect.any(String));
-    }
-    expect(passed).toEqual({
-      shard: "${{ matrix.shard }}", total: "${{ matrix.total }}", "duration-artifact": artifact,
-    });
+  const passed = measure?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with ?? {};
+  expect(Object.keys(passed).sort()).toEqual(Object.keys(inputs).sort());
+  for (const [key, input] of Object.entries(inputs)) {
+    if (input.required) expect(passed[key], key).toEqual(expect.any(String));
   }
-  const targetedInput = ci.jobs.setup?.steps ?? [];
-  const fullInput = full.jobs["duration-input"]?.steps ?? [];
-  expect(fullInput.filter((entry) => entry.name?.startsWith("Restore")).map((entry) => entry.name))
-    .toEqual(["Restore Linux duration cache"]);
-  expect(fullInput.find((entry) => entry.name === "Restore Linux duration cache")?.with)
-    .toEqual(targetedInput.find((entry) => entry.name === "Restore duration cache")?.with);
+  expect(passed).toEqual({
+    shard: "${{ matrix.shard }}", total: "${{ matrix.total }}", "duration-artifact": "test-duration-input",
+  });
   expect(runs.steps.find((entry) => entry.name === "Run full test shard")).toMatchObject({
     "continue-on-error": true,
     run: "npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }} " +
@@ -257,11 +242,102 @@ it("runs full shards with shared durations and uploads each shard's report and r
   });
 });
 
-it.each([
-  ["full-portability.yml", "full-portability-timing"],
-  ["ci.yml", "portability-timing"],
-])("uploads the per-case timing report even after failure in %s", async (file, jobId) => {
-  const timing = workflowJobs.parse(await readWorkflow(file)).jobs[jobId];
+it("runs each planned lifted-limit job from the plan file and uploads its report and record under its job number", async () => {
+  const full = workflowJobs.parse(await readWorkflow("full-portability.yml"));
+  const { runs } = await shardAction();
+  expect(Object.keys(full.jobs)).toEqual(["lifted-limit-plan", "lifted-limits", "check-full-portability"]);
+  expect(full.jobs["lifted-limit-plan"]).toMatchObject({ "runs-on": "ubuntu-latest",
+    outputs: { include: "${{ steps.matrix.outputs.include }}" } });
+  const lifted = full.jobs["lifted-limits"];
+  expect(lifted).toMatchObject({ name: "Lifted limits (${{ matrix.os }}, job ${{ matrix.job }})", needs: "lifted-limit-plan",
+    "timeout-minutes": 150, "runs-on": "${{ matrix.os }}",
+    strategy: { "fail-fast": false, matrix: { include: "${{ fromJSON(needs.lifted-limit-plan.outputs.include) }}" } } });
+  expect(lifted).not.toHaveProperty("continue-on-error");
+  const steps = lifted?.steps ?? [];
+  const measure = (await workflow()).jobs["measure-full-portability"]?.steps ?? [];
+  expect(steps[0]?.uses).toMatch(/^actions\/checkout@/u);
+  expect(steps[0]).toEqual(measure.find((entry) => entry.uses?.startsWith("actions/checkout@")));
+  // the shard action's setup, in its order and unchanged
+  const setup = runs.steps.slice(0, runs.steps.findIndex((entry) => entry.name === "Build and prepare test runtime") + 1);
+  expect(setup.map((entry) => entry.run ?? entry.uses))
+    .toEqual([expect.stringMatching(/^actions\/setup-node@/u), "npm ci", "npm run setup", "npm run build"]);
+  expect(steps.slice(1, 1 + setup.length)).toEqual(setup);
+  // --shard=1/1 hands every file to the one shard, and no job downloads a duration input
+  const { ARC_TEST_DURATION_FILE: durations, ...shardEnvironment } =
+    runs.steps.find((entry) => entry.name === "Run full test shard")?.env ?? {};
+  expect(durations).toEqual(expect.any(String));
+  expect(steps[1 + setup.length]).toEqual({
+    name: "Run planned cases", shell: "bash", "continue-on-error": true, "working-directory": "packages/arc-framework",
+    run: "node --import tsx src/scripts/lifted-run-job.ts lifted-run-plan.json ${{ matrix.platform }} ${{ matrix.job }}",
+    env: shardEnvironment,
+  });
+  const upload = steps[2 + setup.length];
+  expect(upload).toEqual({
+    name: "Upload lifted-limit test report", if: "${{ always() }}", uses: expect.stringMatching(/^actions\/upload-artifact@/u),
+    with: {
+      name: "full-portability-report-${{ runner.os }}-${{ matrix.job }}-${{ github.run_attempt }}",
+      path: `packages/arc-framework/full-portability-report.json\npackages/arc-framework/${PORTABILITY_RECORD_FILE}`,
+      "if-no-files-found": "error",
+      "retention-days": 90,
+    },
+  });
+  expect(steps).toHaveLength(3 + setup.length);
+  // the time-limit derivation's reader takes a job's archive as a shard named for its job
+  const archive = z.string().parse(upload?.with?.name).replace("${{ runner.os }}", "Windows")
+    .replace("${{ matrix.job }}", "5").replace("${{ github.run_attempt }}", "1");
+  expect(derivationArtifact(archive)).toEqual({ name: archive, platform: "Windows", shard: "5", attempt: 1,
+    fileName: "full-portability-report.json" });
+});
+
+it("lists each planned job's runner, platform and number, and refuses a plan it cannot run", async () => {
+  const list = workflowJobs.parse(await readWorkflow("full-portability.yml")).jobs["lifted-limit-plan"]?.steps
+    .find((entry) => entry.id === "matrix");
+  expect(list?.env).toEqual({ PLAN_FILE: "packages/arc-framework/lifted-run-plan.json" });
+  const script = list?.run;
+  if (script === undefined) throw new Error("Missing planned-job matrix script");
+  const directory = await mkdtemp(join(tmpdir(), "lifted-limit-matrix-"));
+  try {
+    const output = join(directory, "output");
+    const run = async (plan: unknown) => {
+      const file = typeof plan === "string" ? plan : join(directory, "plan.json");
+      if (typeof plan !== "string") await writeFile(file, JSON.stringify(plan));
+      await writeFile(output, "");
+      const result = await execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+        { env: { PLAN_FILE: file, GITHUB_OUTPUT: output }, reject: false });
+      return { exitCode: result.exitCode, stderr: result.stderr, output: await readFile(output, "utf8") };
+    };
+    const planned = await run({ platforms: [{ platform: "Windows", jobs: [{ job: 1 }, { job: 2 }] },
+      { platform: "macOS", jobs: [{ job: 1 }] }, { platform: "Linux", jobs: [] }] });
+    expect(planned.exitCode, planned.stderr).toBe(0);
+    expect(planned.output).toBe(`include=${JSON.stringify([{ os: "windows-latest", platform: "Windows", job: 1 },
+      { os: "windows-latest", platform: "Windows", job: 2 }, { os: "macos-latest", platform: "macOS", job: 1 }])}\n`);
+    for (const [plan, message] of [
+      [{ platforms: [{ platform: "Solaris", jobs: [{ job: 1 }] }] }, "The plan names an unknown platform: Solaris"],
+      [{ platforms: [{ platform: "Windows", jobs: [{ job: 0 }] }] }, "The plan names an invalid Windows job: 0"],
+      [{ platforms: [{ platform: "macOS", jobs: [] }] }, "The plan has no jobs to run."],
+    ] as const) {
+      const refused = await run(plan);
+      expect(refused.exitCode).not.toBe(0);
+      expect(refused.stderr).toContain(message);
+      expect(refused.output).toBe("");
+    }
+    // every job the carried plan lists starts from arguments the launcher accepts, each recording shard 1 of 1
+    const carried = fileURLToPath(new URL("../../lifted-run-plan.json", import.meta.url));
+    const matrix = await run(carried);
+    expect(matrix.exitCode, matrix.stderr).toBe(0);
+    const include = z.array(z.object({ platform: z.string(), job: z.number() }))
+      .parse(JSON.parse(matrix.output.replace(/^include=/u, "")));
+    expect(include.length).toBeGreaterThan(0);
+    for (const { platform, job } of include) {
+      expect(plannedArguments(carried, platform, String(job)), `${platform} job ${job}`).toContain("--shard=1/1");
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("uploads the per-case timing report even after failure in ci.yml", async () => {
+  const timing = (await workflow()).jobs["portability-timing"];
   expect(timing?.steps.find((entry) => entry.id === "measure")).toMatchObject({
     run: expect.stringContaining(
       "--reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json"),

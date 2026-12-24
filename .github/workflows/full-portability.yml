@@ -1,10 +1,9 @@
 name: Full portability
 
-# A whole-suite run takes about 18 runner-hours across both platforms, so it runs nightly on main's head, when it does
-# not compete with daytime CI for runners; a dispatch takes a baseline on demand.
+# The lifted-limit run's copy of the nightly: each planned job runs the cases the plan file names, with every
+# class-routed limit lifted, and records them as shard 1 of 1. A session dispatches it on the run's throwaway branch,
+# which is never the default branch, so it has no schedule.
 on:
-  schedule:
-  - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,100 +14,100 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  duration-input:
-    name: Snapshot full portability durations
+  lifted-limit-plan:
+    name: Read the lifted-limit plan
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
+    timeout-minutes: 10
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
     steps:
-    - name: Restore Linux duration cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        path: packages/arc-framework/.test-cost-runs/duration-input
-        key: arc-test-durations-Linux-${{ github.run_id }}
-        restore-keys: arc-test-durations-Linux-
-    - name: Prepare fallback duration input
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 'lts/*'
+    # Each entry names only its runner, its platform as the plan names it and its job number; the launcher reads the
+    # job's files and names from the plan itself.
+    - id: matrix
+      name: List the planned jobs
+      shell: bash
       run: |
-        directory=packages/arc-framework/.test-cost-runs/duration-input
-        mkdir -p "$directory"
-        touch "$directory/unit.json" "$directory/e2e.json" "$directory/integration.json"
-    - name: Upload full portability duration input
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: full-portability-duration-input
-        path: packages/arc-framework/.test-cost-runs/duration-input/
-        include-hidden-files: true
-        if-no-files-found: error
-        overwrite: true
+        node -e '
+          const { appendFileSync, readFileSync } = require("node:fs");
+          const runners = { Windows: "windows-latest", macOS: "macos-latest", Linux: "ubuntu-latest" };
+          const plan = JSON.parse(readFileSync(process.env.PLAN_FILE, "utf8"));
+          const include = plan.platforms.flatMap(({ platform, jobs }) => jobs.map(({ job }) => {
+            if (!Object.hasOwn(runners, platform)) throw new Error("The plan names an unknown platform: " + platform);
+            if (!Number.isSafeInteger(job) || job < 1) throw new Error("The plan names an invalid " + platform + " job: " + job);
+            return { os: runners[platform], platform, job };
+          }));
+          if (include.length === 0) throw new Error("The plan has no jobs to run.");
+          appendFileSync(process.env.GITHUB_OUTPUT, "include=" + JSON.stringify(include) + "\n");
+          console.log("Planned jobs: " + include.map(({ platform, job }) => platform + " " + job).join(", "));
+        '
+      env:
+        PLAN_FILE: packages/arc-framework/lifted-run-plan.json
 
-  # Linux runs the same shards as a duration source for the time-limit derivation; Linux pass and fail stay ci.yml's,
-  # so no Linux job sets this run's conclusion. Three of its six shards hold the burst suites, one file each, and three
-  # take the rest, about 40 minutes each by Linux's recorded durations.
-  full-portability:
-    name: Full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
-    needs: duration-input
+  # Every job's record names shard 1 of 1, so each uploads under its own job number.
+  lifted-limits:
+    name: Lifted limits (${{ matrix.os }}, job ${{ matrix.job }})
+    needs: lifted-limit-plan
     timeout-minutes: 150
-    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
     permissions:
       contents: read
       actions: write
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
-        include:
-        - os: windows-latest
-          total: 14
-        - os: macos-latest
-          total: 9
-        - os: ubuntu-latest
-          total: 6
-        exclude:
-        - os: macos-latest
-          shard: 10
-        - os: macos-latest
-          shard: 11
-        - os: macos-latest
-          shard: 12
-        - os: macos-latest
-          shard: 13
-        - os: macos-latest
-          shard: 14
-        - os: ubuntu-latest
-          shard: 7
-        - os: ubuntu-latest
-          shard: 8
-        - os: ubuntu-latest
-          shard: 9
-        - os: ubuntu-latest
-          shard: 10
-        - os: ubuntu-latest
-          shard: 11
-        - os: ubuntu-latest
-          shard: 12
-        - os: ubuntu-latest
-          shard: 13
-        - os: ubuntu-latest
-          shard: 14
+        include: ${{ fromJSON(needs.lifted-limit-plan.outputs.include) }}
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
-    - uses: ./.github/actions/full-portability-shard
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        shard: ${{ matrix.shard }}
-        total: ${{ matrix.total }}
-        duration-artifact: full-portability-duration-input
+        node-version: 'lts/*'
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - name: Initialize approved dependency tools
+      run: npm run setup
+      shell: bash
+    - name: Build and prepare test runtime
+      run: npm run build
+      shell: bash
+    # The launcher reads the job's files and names from the plan and starts test:full's tier script with them as an
+    # argument list, so no shell or npm script quotes a name.
+    - name: Run planned cases
+      shell: bash
+      continue-on-error: true
+      working-directory: packages/arc-framework
+      run: node --import tsx src/scripts/lifted-run-job.ts lifted-run-plan.json ${{ matrix.platform }} ${{ matrix.job }}
+      env:
+        ARC_PORTABILITY_RECORD: ${{ github.workspace }}/packages/arc-framework/full-portability-record.json
+        ARC_E2E_SKIP_BUILD: '1'
+        ARC_STORE_BURSTS: '1'
+        ARC_STORE_CHECK: full
+    - name: Upload lifted-limit test report
+      if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: full-portability-report-${{ runner.os }}-${{ matrix.job }}-${{ github.run_attempt }}
+        path: |-
+          packages/arc-framework/full-portability-report.json
+          packages/arc-framework/full-portability-record.json
+        if-no-files-found: error
+        retention-days: 90
 
   # Reads this run's own shard records against the known-failures list at the run's head. It runs unless the run was
-  # cancelled, so a shard that failed before uploading its record still turns the verdict red.
+  # cancelled. It knows no lifted-limit job as a shard, so its verdict here is red; the time-limit derivation's reader
+  # reads the lifted run.
   check-full-portability:
     name: Check full portability
-    needs: full-portability
+    needs: lifted-limits
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -138,71 +137,3 @@ jobs:
     - run: npm run -s portability:check -- ${{ github.run_id }}
       env:
         GH_TOKEN: ${{ github.token }}
-
-  full-portability-timing:
-    name: Full portability timing (${{ matrix.os }})
-    timeout-minutes: 150
-    permissions:
-      contents: read
-      actions: write
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
-        node-version: 'lts/*'
-        cache: npm
-    - run: npm ci
-    - name: Initialize approved dependency tools
-      run: npm run setup
-    - name: Build and prepare test runtime
-      run: npm run build
-    - name: Log VM load
-      if: ${{ runner.os == 'Windows' }}
-      shell: pwsh
-      run: |
-        Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors, LoadPercentage | Format-List
-        Get-CimInstance Win32_OperatingSystem |
-          Select-Object @{n='FreeMemoryMB';e={[math]::Round($_.FreePhysicalMemory / 1KB)}},
-            @{n='TotalMemoryMB';e={[math]::Round($_.TotalVisibleMemorySize / 1KB)}} | Format-List
-        Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name, Id, CPU,
-          @{n='WorkingSetMB';e={[math]::Round($_.WorkingSet64 / 1MB)}} | Format-Table -AutoSize
-    - name: Log VM load
-      if: ${{ runner.os == 'macOS' }}
-      shell: bash
-      run: |
-        uptime
-        echo "CPUs: $(sysctl -n hw.ncpu), memory: $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
-        vm_stat
-        top -l 1 -n 10 -o cpu -stats pid,command,cpu,mem
-    - name: Log VM load
-      if: ${{ runner.os == 'Linux' }}
-      shell: bash
-      run: |
-        uptime
-        echo "CPUs: $(nproc), memory: $(( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 1024 )) MB"
-        vmstat
-        ps -eo pid,comm,%cpu,%mem --sort=-%cpu | head -n 11
-    - id: measure
-      run: >-
-        npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts
-        packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts --maxWorkers=1
-        --includeTaskLocation --reporter=default --reporter=github-actions --reporter=json
-        --outputFile=full-portability-timing-report.json
-      env:
-        ARC_E2E_SKIP_BUILD: '1'
-        ARC_STORE_BURSTS: '1'
-    - name: Upload full portability timing report
-      if: ${{ always() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: full-portability-report-${{ runner.os }}-timing-${{ github.run_attempt }}
-        path: packages/arc-framework/full-portability-timing-report.json
-        if-no-files-found: error
-        retention-days: 90

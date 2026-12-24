@@ -261,30 +261,23 @@ describe("trusted review-gate workflows", () => {
       "(inputs.run_portability_pair || inputs.run_full_portability_pair || inputs.portability_timing_only)) || " +
       "github.event_name == 'schedule') }}");
     expect(diagnostic.needs).toBe("setup");
-    const main = jobValue(await read("full-portability.yml"), "full-portability-timing");
-    expect(main).not.toHaveProperty("needs");
-    for (const timing of [diagnostic, main]) {
-      expect(timing["runs-on"]).toBe("${{ matrix.os }}");
-      expect(timing.strategy).toEqual({ "fail-fast": false, matrix: { os: ["ubuntu-latest", "windows-latest", "macos-latest"] } });
-      const steps = timing.steps as { id?: string; name?: string; if?: string; run?: string; env?: Record<string, string> }[];
-      const measure = steps.findIndex((step) => step.id === "measure");
-      expect(steps[measure]?.run?.split(" ").slice(0, 7)).toEqual([
-        "npm", "run", "test:file", "--",
-        "packages/arc-framework/__tests__/integration/store-ref-timing.test.ts",
-        "packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts",
-        "--maxWorkers=1",
-      ]);
-      expect(steps[measure]?.env).toMatchObject({ ARC_E2E_SKIP_BUILD: "1", ARC_STORE_BURSTS: "1" });
-      expect(steps.findIndex((step) => step.run?.startsWith("npm run test:"))).toBe(measure);
-      expect(steps.slice(measure - 3, measure)).toMatchObject([
-        { name: "Log VM load", if: "${{ runner.os == 'Windows' }}", run: expect.stringContaining("Win32_Processor") },
-        { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
-        { name: "Log VM load", if: "${{ runner.os == 'Linux' }}", run: expect.stringContaining("vmstat") },
-      ]);
-    }
-    // the nightly's rows carry each case's location for the time-limit derivation
-    const nightly = (main.steps as { id?: string; run?: string }[]).find((step) => step.id === "measure");
-    expect(nightly?.run?.split(" ")[7]).toBe("--includeTaskLocation");
+    expect(diagnostic["runs-on"]).toBe("${{ matrix.os }}");
+    expect(diagnostic.strategy).toEqual({ "fail-fast": false, matrix: { os: ["ubuntu-latest", "windows-latest", "macos-latest"] } });
+    const steps = diagnostic.steps as { id?: string; name?: string; if?: string; run?: string; env?: Record<string, string> }[];
+    const measure = steps.findIndex((step) => step.id === "measure");
+    expect(steps[measure]?.run?.split(" ").slice(0, 7)).toEqual([
+      "npm", "run", "test:file", "--",
+      "packages/arc-framework/__tests__/integration/store-ref-timing.test.ts",
+      "packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts",
+      "--maxWorkers=1",
+    ]);
+    expect(steps[measure]?.env).toMatchObject({ ARC_E2E_SKIP_BUILD: "1", ARC_STORE_BURSTS: "1" });
+    expect(steps.findIndex((step) => step.run?.startsWith("npm run test:"))).toBe(measure);
+    expect(steps.slice(measure - 3, measure)).toMatchObject([
+      { name: "Log VM load", if: "${{ runner.os == 'Windows' }}", run: expect.stringContaining("Win32_Processor") },
+      { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
+      { name: "Log VM load", if: "${{ runner.os == 'Linux' }}", run: expect.stringContaining("vmstat") },
+    ]);
     const sharded = JSON.stringify(jobValue(workflow, "portability-cross-platform"));
     expect(sharded).not.toContain("store-ref-timing.test.ts");
     const profile = (diagnostic.steps as { id?: string; env?: Record<string, string> }[])
@@ -292,7 +285,7 @@ describe("trusted review-gate workflows", () => {
     expect(profile).toBe("${{ github.event_name == 'workflow_dispatch' && (inputs.portability_timing_only || !inputs.run_full_portability_pair) && '1' || '' }}");
   });
 
-  it("admits diagnostic full portability dispatches and runs main's whole suite nightly", async () => {
+  it("admits diagnostic full portability dispatches and runs the lifted-limit jobs only when dispatched", async () => {
     const ci = await read("ci.yml");
     const full = await read("full-portability.yml");
     expect(jobValue(ci, "measure-full-portability")).toMatchObject({
@@ -302,19 +295,17 @@ describe("trusted review-gate workflows", () => {
     expect(jobValue(ci, "ci_ok").needs).not.toContain("measure-full-portability");
     expect(jobValue(ci, "ci_ok").needs).not.toContain("check-full-portability");
     expect(load(full)).toMatchObject({
-      on: { schedule: [{ cron: "17 9 * * *" }], workflow_dispatch: null },
+      on: { workflow_dispatch: null },
+      permissions: { contents: "read" },
       concurrency: { group: "full-portability-${{ github.ref }}", "cancel-in-progress": false },
     });
-    expect(Object.keys((load(full) as { on: Record<string, unknown> }).on)).toEqual(["schedule", "workflow_dispatch"]);
-    // the Linux leg is a duration source only: none of its jobs, setup and upload included, sets the run's conclusion
-    const shards = jobValue(full, "full-portability");
-    expect((shards.strategy as { matrix: { os: string[] } }).matrix.os).toContain("ubuntu-latest");
-    expect(shards["continue-on-error"]).toBe("${{ matrix.os == 'ubuntu-latest' }}");
+    // the throwaway branch is never the default branch, so a schedule there would never fire
+    expect(Object.keys((load(full) as { on: Record<string, unknown> }).on)).toEqual(["workflow_dispatch"]);
     expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
   });
 
   it.each([
-    ["full-portability.yml", "full-portability", "${{ !cancelled() }}"],
+    ["full-portability.yml", "lifted-limits", "${{ !cancelled() }}"],
     ["ci.yml", "measure-full-portability", `\${{ !cancelled() && ${fullPortabilityDispatch} }}`],
   ])("checks its own whole-suite run after the shards in %s", async (file, needs, condition) => {
     const check = jobValue(await read(file), "check-full-portability");

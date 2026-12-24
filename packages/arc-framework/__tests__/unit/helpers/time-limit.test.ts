@@ -1,7 +1,7 @@
 /** the class function scales a named class by the platform's factor, and the interim table keeps today's values */
 import { describe, expect, it } from "vitest";
-import { effectiveTimeLimit, type TimeLimitTable } from "../../../src/lib/test-cost/time-limit.js";
-import { timeLimit, unscaledTimeLimit, type TimeLimitClass } from "../../helpers/time-limit.js";
+import { effectiveTimeLimit, TIME_LIMIT_LIFT_MULTIPLIER, type TimeLimitTable } from "../../../src/lib/test-cost/time-limit.js";
+import { TIME_LIMIT_LIFT, timeLimit, unscaledTimeLimit, type TimeLimitClass } from "../../helpers/time-limit.js";
 import table from "../../helpers/time-limits.json";
 
 const fixture: TimeLimitTable = { classes: { short: 1_001, round: 1_000, brief: 100 }, factors: { linux: 1.5, win32: 2.5, darwin: 1.1 } };
@@ -45,10 +45,15 @@ const interim: Readonly<Record<string, number>> = {
   interim360s: 360_000, interim900s: 900_000, interim2760s: 2_760_000, interim3000s: 3_000_000,
 };
 
+// the class function returns a class's value through the lift a lifted-limit run's commit sets
+function throughLift(value: number): number {
+  return TIME_LIMIT_LIFT === undefined ? value : Math.min(value * TIME_LIMIT_LIFT_MULTIPLIER, TIME_LIMIT_LIFT.cap);
+}
+
 it("keeps every interim class at the value it is named for on every platform", () => {
   expect(Object.keys(table.classes).sort()).toEqual(Object.keys(interim).sort());
   for (const [name, value] of Object.entries(interim)) {
     for (const platform of ["linux", "win32", "darwin"]) expect(effectiveTimeLimit(table, name, platform), `${name} on ${platform}`).toBe(value);
-    expect(timeLimit(name as TimeLimitClass)).toBe(value);
+    expect(timeLimit(name as TimeLimitClass)).toBe(throughLift(value));
   }
 });

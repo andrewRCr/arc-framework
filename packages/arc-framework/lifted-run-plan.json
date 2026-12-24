@@ -1,0 +1,4215 @@
+{
+  "lift": {
+    "multiplier": 10,
+    "capMs": 3600000
+  },
+  "share": {
+    "jobMs": 9000000,
+    "plannedMs": 7200000,
+    "setupMarginMs": 300000
+  },
+  "runs": [
+    {
+      "id": "51431944110",
+      "role": "stops and passes",
+      "platforms": [
+        "macOS",
+        "Windows",
+        "Linux"
+      ]
+    },
+    {
+      "id": "51553991889",
+      "role": "stops and passes",
+      "platforms": [
+        "macOS",
+        "Windows",
+        "Linux"
+      ]
+    },
+    {
+      "id": "49092206196",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "49254464210",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "49507402249",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "49762407521",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "50264924094",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "50469876954",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "50606616566",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "50769072205",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows"
+      ]
+    },
+    {
+      "id": "50179838413",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows",
+        "Linux"
+      ]
+    },
+    {
+      "id": "50407519430",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows",
+        "Linux"
+      ]
+    },
+    {
+      "id": "50551771228",
+      "role": "passes",
+      "platforms": [
+        "Windows",
+        "macOS",
+        "Linux"
+      ]
+    },
+    {
+      "id": "50921587025",
+      "role": "passes",
+      "platforms": [
+        "macOS",
+        "Windows",
+        "Linux"
+      ]
+    }
+  ],
+  "setupRunId": "51431944110",
+  "notes": [
+    "Each job's setup, selected cases and suite hooks fit 120.0 of its 150.0 minutes.",
+    "Suite hooks registered inside helper functions are not counted; the remaining 30.0 minutes of each job cover them, with per-test hooks and upload.",
+    "A suite hook's budget is its capped lifted limit: the class its registration's last argument names, or else its project's hookTimeout.",
+    "An estimated limit is the case's own limit in a lift-off collection of its file, three times that on Windows when its file uses nestedRunLimit or NESTED_CALL_LIMIT.",
+    "Each job runs test:full with --shard=1/1, its files and one name pattern of its selected full names, each escaped and the whole anchored, so any case of its files the pattern matches runs and is budgeted."
+  ],
+  "platforms": [
+    {
+      "platform": "Windows",
+      "setup": {
+        "observed": [
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 5/14)",
+            "setupMs": 84587
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 10/14)",
+            "setupMs": 104044
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 12/14)",
+            "setupMs": 64068
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 14/14)",
+            "setupMs": 64199
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 1/14)",
+            "setupMs": 67272
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 6/14)",
+            "setupMs": 71336
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 9/14)",
+            "setupMs": 105700
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 8/14)",
+            "setupMs": 88174
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 13/14)",
+            "setupMs": 68599
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 7/14)",
+            "setupMs": 82728
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 2/14)",
+            "setupMs": 103208
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 3/14)",
+            "setupMs": 68999
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 4/14)",
+            "setupMs": 67766
+          },
+          {
+            "platform": "Windows",
+            "job": "Full portability (windows-latest, 11/14)",
+            "setupMs": 92744
+          }
+        ],
+        "longestMs": 105700,
+        "budgetMs": 405700
+      },
+      "leftOut": {
+        "listed": 0,
+        "passed": 219
+      },
+      "cases": [
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/candidate-lineage-settlement.e2e.test.ts",
+          "fullName": "review-fix Candidate lineage repeats the settlement pass without appending a second response",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/candidate-lineage-settlement.e2e.test.ts",
+          "fullName": "review-bearing integration checkpoint and merge executes the persisted plan idempotently against the durable review records",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/delivery-position.e2e.test.ts",
+          "fullName": "arc delivery position re-enters and acknowledges a settled review-fix verification after response loss",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/delivery-position.e2e.test.ts",
+          "fullName": "arc delivery position returns settled review and closes shipped publication refresh after terminal rebind",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/delivery-position.e2e.test.ts",
+          "fullName": "arc delivery position drives a registered review correction through superseded verification to hosted review",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 240000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 240000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 240000ms."
+            }
+          ],
+          "limitMs": 240000,
+          "budgetMs": 2400000,
+          "estimated": false,
+          "collectedMs": 240000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/errand.e2e.test.ts",
+          "fullName": "arc review respond for an Errand settles the Errand through an incremental correction pass after its verified fix",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+          "fullName": "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a current host test merge",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+          "fullName": "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a lagging host test merge",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+          "fullName": "the checkpoint's own base read merges in an overlapping base that a merge landing moved",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+          "fullName": "the checkpoint's base read under a bound delivery plan refuses a conflicting advance even under a bound delivery plan",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+          "fullName": "a shipped singleton whose publication an overlapping base merge left stale keeps publication through attesting the same Candidate, then merges",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+          "fullName": "a shipped singleton whose publication an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/publication-spine.e2e.test.ts",
+          "fullName": "attest → pre-publication → publish on 'the store' offers a private Candidate correction review with origin and no PR",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 120000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 120000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 120000ms."
+            }
+          ],
+          "limitMs": 120000,
+          "budgetMs": 1200000,
+          "estimated": false,
+          "collectedMs": 120000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/publication-spine.e2e.test.ts",
+          "fullName": "attest → pre-publication → publish on 'the store' publishes a clean result at the pass cap with no new review",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 120000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 120000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 120000ms."
+            }
+          ],
+          "limitMs": 120000,
+          "budgetMs": 1200000,
+          "estimated": false,
+          "collectedMs": 120000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/publication-spine.e2e.test.ts",
+          "fullName": "attest → pre-publication → publish on 'the store' preserves advanced review authority when an unchanged Candidate is re-attested",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/review-candidate-supersession.e2e.test.ts",
+          "fullName": "Candidate review usage across supersession keeps two settled standard passes on a superseding root",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 120000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 120000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 120000ms."
+            }
+          ],
+          "limitMs": 120000,
+          "budgetMs": 1200000,
+          "estimated": false,
+          "collectedMs": 120000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/review-protocol.e2e.test.ts",
+          "fullName": "built review protocol completes and re-enters a clean local review through the public verbs",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/review-protocol.e2e.test.ts",
+          "fullName": "built review protocol cancels a pending dispatch and accepts a fresh evaluator without settling the old review",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/review-protocol.e2e.test.ts",
+          "fullName": "built review protocol renews an expired receipt-less operation when review reruns at the unchanged head",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/session-envelope-compat.e2e.test.ts",
+          "fullName": "session envelope wire compatibility locks the primary Orient/materialization assembly arm",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/e2e/session-init.e2e.test.ts",
+          "fullName": "session-init E2E — sessionType across type variants reopens substantial integration work to an exact task and recovers without stale Candidate authority",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/candidate-lineage.test.ts",
+          "fullName": "review-fix Candidate lineage advances the lineage, blocks the checkpoint, and clears through attest",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/candidate-lineage.test.ts",
+          "fullName": "review-fix Candidate lineage composes the settlement plan its approved responses back",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/candidate-lineage.test.ts",
+          "fullName": "review-fix Candidate lineage binds settlement composition to the checkpoint-validated base after the base ref moves",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/candidate-lineage.test.ts",
+          "fullName": "review-bearing integration checkpoint and merge fails closed on final drift before any merge",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/candidate-lineage.test.ts",
+          "fullName": "review-bearing integration checkpoint and merge fails closed on a substituted checkpoint handle",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/candidate-lineage.test.ts",
+          "fullName": "routed review obligation reports a work unit with no recorded publication boundary as blocked",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/ci-check-plumbing.test.ts",
+          "fullName": "publishes a forecast whose checked tree exists in another clean checkout",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-entry.test.ts",
+          "fullName": "rejects an all-skipped native selection through real root test:changed",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "runs both related unit projects for a supplied source despite a clean Git diff",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "runs the isolation guard for a unit-test-only change to '__tests__/unit/named.test.mjs'",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "runs the isolation guard for a unit-test-only change to '__tests__/unit/mocks/related.test.mjs'",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "propagates a selected isolation guard's failure",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "reports no evidence for an unimported unit helper after running the guard",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "retains no evidence when native exclusions remove every original related test",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "rejects all-skipped originals with native pre-parsing=false",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "rejects all-skipped originals with native pre-parsing=true",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "keeps the guard for unit helpers reached by an original related test",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "counts a direct edit to the guard as original related coverage",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "preserves a guard failure when the original related selection is empty",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "reports an empty related selection with its own status before executing either configured unit project",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/local-vitest-related.test.ts",
+          "fullName": "keeps a controller-close failure's status when an empty related selection closes the controller",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses the explicitly excluded path .arc/user/andrew/WORKING-MEMORY.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses the explicitly excluded path .arc/user/andrew/nested/USER-INBOX.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses the explicitly excluded path .arc/user/andrew/nested/INBOX.USER.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses the explicitly excluded path .arc/temp-probe.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses a mixed included and excluded selection before partial linting",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "lints included and untracked files with a repair continuation",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "retains native lint findings for included files",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "reads an ignored explicit file only with the requested option",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for .arc/user/andrew/nested/WORKING-MEMORY.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for .arc/.hidden/temp-probe.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for .git/administration.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for docs/git-admin-link.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for ../outside.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for docs/directory-link.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps read boundaries with --allow-ignored for docs/escaping-link.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "keeps contained symlink lint reads available with --allow-ignored",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "lints a contained regular-file symlink",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses a symlink with an invalid read target docs/directory-link.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses a symlink with an invalid read target docs/escaping-link.md",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses an ignored pattern-character filename and lints it after repairing its ignore",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "lints only the exact tracked and untracked filenames containing pattern characters",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses a new nested selector and resumes after repair (Git-ignored=false)",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses a new nested selector and resumes after repair (Git-ignored=true)",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "refuses an untracked executable config before native lint runs",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "audit:tables rejects a final symlink and audits its regular target",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "fullName": "audit:emphasis rejects a final symlink and audits its regular target",
+          "stops": [],
+          "reasons": [
+            "blocked by suite hook"
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/pre-publication-correction-proof.test.ts",
+          "fullName": "pre-publication correction confirmation keeps the published singleton's plain-commit cadence with full-final=false",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/pre-publication-correction-proof.test.ts",
+          "fullName": "pre-publication correction confirmation closes a published singleton with a local fix check and ranked hosted complete review",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-fan-out-lifecycle.test.ts",
+          "fullName": "hosted review fan-out lifecycle offers executable local choices after a changed-head performed local fix",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 120000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 120000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 120000ms."
+            }
+          ],
+          "limitMs": 120000,
+          "budgetMs": 1200000,
+          "estimated": false,
+          "collectedMs": 120000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-fan-out-lifecycle.test.ts",
+          "fullName": "hosted review fan-out lifecycle settles a verified member fix and scopes the required local correction",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 120000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 120000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 120000ms."
+            }
+          ],
+          "limitMs": 120000,
+          "budgetMs": 1200000,
+          "estimated": false,
+          "collectedMs": 120000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-base-movement.test.ts",
+          "fullName": "singleton hosted review after publication retains the public next action through unreserved convergence and retry",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-base-movement.test.ts",
+          "fullName": "singleton hosted review after publication keeps review and publication across a base advance that merges cleanly with the Candidate",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-base-movement.test.ts",
+          "fullName": "singleton hosted review after publication resolves an author edit after attestation carries publication across a clean base merge",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-base-movement.test.ts",
+          "fullName": "singleton hosted review after publication over the in-repo store retains source codex-pr with verification scope full",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 180000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 180000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 180000ms."
+            }
+          ],
+          "limitMs": 180000,
+          "budgetMs": 1800000,
+          "estimated": false,
+          "collectedMs": 180000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-native-defaults.test.ts",
+          "fullName": "reopens the queried converged member with one stored additional decision and an executable reference continuation",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-native-defaults.test.ts",
+          "fullName": "reopens the queried converged member with one stored additional decision and an executable raw continuation",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/review-status-native-defaults.test.ts",
+          "fullName": "records and replays a native member terminus and discharges it through default status",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=none, team=true",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=external, team=false",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=external, team=true",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=arc-in-git, team=true",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh still reports a missing installed strategy: strategy-work-organization.md",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh still reports a missing installed strategy: strategy-planning-module.md",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+          "fullName": "verify-integrity.sh expects indexed strategies when PM and team modes change",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "runScript timed out after 10000ms"
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "runScript timed out after 10000ms"
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-answers.test.ts",
+          "fullName": "accepts a fresh 'read' answer for the same 'transferred' key after 'confirmed' publication",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-end.test.ts",
+          "fullName": "retains 'confirmed' history when explicitly ending a recorded 'read' successor",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-end.test.ts",
+          "fullName": "retains 'unknown' history when explicitly ending a recorded 'read' successor",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-end.test.ts",
+          "fullName": "retains 'confirmed' history when explicitly ending a recorded 'off' successor",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-end.test.ts",
+          "fullName": "retains 'unknown' history when explicitly ending a recorded 'off' successor",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-handoff.test.ts",
+          "fullName": "hands a 'confirmed' old copy to a fresh 'push' answer after the source is 'original'",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-handoff.test.ts",
+          "fullName": "hands a 'accepted' old copy to a fresh 'push' answer after the source is 'original'",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-off.test.ts",
+          "fullName": "ends a 'code' follow with 'confirmed' history when turning its 'forwarded' old source off",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-follow-copy-off.test.ts",
+          "fullName": "ends a 'backing' follow with 'confirmed' history when turning its 'forwarded' old source off",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-leave-source.test.ts",
+          "fullName": "refuses a destination another move left, then leaves straight to the repaired pointer's home",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-processes.test.ts",
+          "fullName": "many processes (separate) retains four writers' 25 writes across 1 surfaces",
+          "reasons": [
+            "helper limit"
+          ],
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Writer exceeded 60000ms: "
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Writer exceeded 60000ms: "
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": true
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-ref-remote-ended.test.ts",
+          "fullName": "puts the winning record where an overtaken move back deleted the earlier record",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 60000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 60000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 60000ms."
+            }
+          ],
+          "limitMs": 60000,
+          "budgetMs": 600000,
+          "estimated": false,
+          "collectedMs": 60000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-selection-tracked-state.test.ts",
+          "fullName": "migrates a base that still tracks state by following the refusal",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 90000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 90000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 90000ms."
+            }
+          ],
+          "limitMs": 90000,
+          "budgetMs": 900000,
+          "estimated": false,
+          "collectedMs": 90000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-tracked-history.test.ts",
+          "fullName": "tracked state and history follows surviving selected copies with identical bytes false, restricted to all",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/store-tracked-history.test.ts",
+          "fullName": "tracked state and history follows surviving selected copies with identical bytes true, restricted to all",
+          "reasons": [
+            "case limit"
+          ],
+          "namedLimitMs": 30000,
+          "stops": [
+            {
+              "runId": "51431944110",
+              "firstLine": "Test timed out in 30000ms."
+            },
+            {
+              "runId": "51553991889",
+              "firstLine": "Test timed out in 30000ms."
+            }
+          ],
+          "limitMs": 30000,
+          "budgetMs": 300000,
+          "estimated": false,
+          "collectedMs": 30000
+        }
+      ],
+      "hookStops": [
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "kind": "file",
+          "suite": "",
+          "runId": "51431944110",
+          "firstLine": "Hook timed out in 10000ms.",
+          "blocked": [
+            "refuses the explicitly excluded path .arc/user/andrew/WORKING-MEMORY.md",
+            "refuses the explicitly excluded path .arc/user/andrew/nested/USER-INBOX.md",
+            "refuses the explicitly excluded path .arc/user/andrew/nested/INBOX.USER.md",
+            "refuses the explicitly excluded path .arc/temp-probe.md",
+            "refuses a mixed included and excluded selection before partial linting",
+            "lints included and untracked files with a repair continuation",
+            "retains native lint findings for included files",
+            "reads an ignored explicit file only with the requested option",
+            "keeps read boundaries with --allow-ignored for .arc/user/andrew/nested/WORKING-MEMORY.md",
+            "keeps read boundaries with --allow-ignored for .arc/.hidden/temp-probe.md",
+            "keeps read boundaries with --allow-ignored for .git/administration.md",
+            "keeps read boundaries with --allow-ignored for docs/git-admin-link.md",
+            "keeps read boundaries with --allow-ignored for ../outside.md",
+            "keeps read boundaries with --allow-ignored for docs/directory-link.md",
+            "keeps read boundaries with --allow-ignored for docs/escaping-link.md",
+            "keeps contained symlink lint reads available with --allow-ignored",
+            "lints a contained regular-file symlink",
+            "refuses a symlink with an invalid read target docs/directory-link.md",
+            "refuses a symlink with an invalid read target docs/escaping-link.md",
+            "refuses an ignored pattern-character filename and lints it after repairing its ignore",
+            "lints only the exact tracked and untracked filenames containing pattern characters",
+            "refuses a new nested selector and resumes after repair (Git-ignored=false)",
+            "refuses a new nested selector and resumes after repair (Git-ignored=true)",
+            "refuses an untracked executable config before native lint runs",
+            "audit:tables rejects a final symlink and audits its regular target",
+            "audit:emphasis rejects a final symlink and audits its regular target"
+          ],
+          "blockedPassed": 0
+        },
+        {
+          "platform": "Windows",
+          "file": "__tests__/integration/markdown-file-lint.test.ts",
+          "kind": "file",
+          "suite": "",
+          "runId": "51553991889",
+          "firstLine": "Hook timed out in 10000ms.",
+          "blocked": [
+            "refuses the explicitly excluded path .arc/user/andrew/WORKING-MEMORY.md",
+            "refuses the explicitly excluded path .arc/user/andrew/nested/USER-INBOX.md",
+            "refuses the explicitly excluded path .arc/user/andrew/nested/INBOX.USER.md",
+            "refuses the explicitly excluded path .arc/temp-probe.md",
+            "refuses a mixed included and excluded selection before partial linting",
+            "lints included and untracked files with a repair continuation",
+            "retains native lint findings for included files",
+            "reads an ignored explicit file only with the requested option",
+            "keeps read boundaries with --allow-ignored for .arc/user/andrew/nested/WORKING-MEMORY.md",
+            "keeps read boundaries with --allow-ignored for .arc/.hidden/temp-probe.md",
+            "keeps read boundaries with --allow-ignored for .git/administration.md",
+            "keeps read boundaries with --allow-ignored for docs/git-admin-link.md",
+            "keeps read boundaries with --allow-ignored for ../outside.md",
+            "keeps read boundaries with --allow-ignored for docs/directory-link.md",
+            "keeps read boundaries with --allow-ignored for docs/escaping-link.md",
+            "keeps contained symlink lint reads available with --allow-ignored",
+            "lints a contained regular-file symlink",
+            "refuses a symlink with an invalid read target docs/directory-link.md",
+            "refuses a symlink with an invalid read target docs/escaping-link.md",
+            "refuses an ignored pattern-character filename and lints it after repairing its ignore",
+            "lints only the exact tracked and untracked filenames containing pattern characters",
+            "refuses a new nested selector and resumes after repair (Git-ignored=false)",
+            "refuses a new nested selector and resumes after repair (Git-ignored=true)",
+            "refuses an untracked executable config before native lint runs",
+            "audit:tables rejects a final symlink and audits its regular target",
+            "audit:emphasis rejects a final symlink and audits its regular target"
+          ],
+          "blockedPassed": 0
+        }
+      ],
+      "jobs": [
+        {
+          "platform": "Windows",
+          "job": 1,
+          "files": [
+            {
+              "file": "__tests__/integration/markdown-file-lint.test.ts",
+              "project": "integration",
+              "names": [
+                "refuses the explicitly excluded path .arc/user/andrew/WORKING-MEMORY.md",
+                "refuses the explicitly excluded path .arc/user/andrew/nested/USER-INBOX.md",
+                "refuses the explicitly excluded path .arc/user/andrew/nested/INBOX.USER.md",
+                "refuses the explicitly excluded path .arc/temp-probe.md",
+                "refuses a mixed included and excluded selection before partial linting",
+                "lints included and untracked files with a repair continuation",
+                "retains native lint findings for included files",
+                "reads an ignored explicit file only with the requested option",
+                "keeps read boundaries with --allow-ignored for .arc/user/andrew/nested/WORKING-MEMORY.md",
+                "keeps read boundaries with --allow-ignored for .arc/.hidden/temp-probe.md",
+                "keeps read boundaries with --allow-ignored for .git/administration.md",
+                "keeps read boundaries with --allow-ignored for docs/git-admin-link.md",
+                "keeps read boundaries with --allow-ignored for ../outside.md",
+                "keeps read boundaries with --allow-ignored for docs/directory-link.md",
+                "keeps read boundaries with --allow-ignored for docs/escaping-link.md",
+                "keeps contained symlink lint reads available with --allow-ignored",
+                "lints a contained regular-file symlink",
+                "refuses a symlink with an invalid read target docs/directory-link.md"
+              ],
+              "cases": [
+                {
+                  "fullName": "refuses the explicitly excluded path .arc/user/andrew/WORKING-MEMORY.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses the explicitly excluded path .arc/user/andrew/nested/USER-INBOX.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses the explicitly excluded path .arc/user/andrew/nested/INBOX.USER.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses the explicitly excluded path .arc/temp-probe.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses a mixed included and excluded selection before partial linting",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "lints included and untracked files with a repair continuation",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "retains native lint findings for included files",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "reads an ignored explicit file only with the requested option",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for .arc/user/andrew/nested/WORKING-MEMORY.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for .arc/.hidden/temp-probe.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for .git/administration.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for docs/git-admin-link.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for ../outside.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for docs/directory-link.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps read boundaries with --allow-ignored for docs/escaping-link.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps contained symlink lint reads available with --allow-ignored",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "lints a contained regular-file symlink",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses a symlink with an invalid read target docs/directory-link.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "beforeAll",
+                  "source": "__tests__/integration/markdown-file-lint.test.ts",
+                  "line": 29,
+                  "limitClass": "interim10s",
+                  "budgetMs": 100000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/integration/markdown-file-lint.test.ts",
+                  "line": 60,
+                  "limitClass": "interim10s",
+                  "budgetMs": 100000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 5400000,
+              "hooksMs": 1100000
+            }
+          ],
+          "names": [
+            "refuses the explicitly excluded path .arc/user/andrew/WORKING-MEMORY.md",
+            "refuses the explicitly excluded path .arc/user/andrew/nested/USER-INBOX.md",
+            "refuses the explicitly excluded path .arc/user/andrew/nested/INBOX.USER.md",
+            "refuses the explicitly excluded path .arc/temp-probe.md",
+            "refuses a mixed included and excluded selection before partial linting",
+            "lints included and untracked files with a repair continuation",
+            "retains native lint findings for included files",
+            "reads an ignored explicit file only with the requested option",
+            "keeps read boundaries with --allow-ignored for .arc/user/andrew/nested/WORKING-MEMORY.md",
+            "keeps read boundaries with --allow-ignored for .arc/.hidden/temp-probe.md",
+            "keeps read boundaries with --allow-ignored for .git/administration.md",
+            "keeps read boundaries with --allow-ignored for docs/git-admin-link.md",
+            "keeps read boundaries with --allow-ignored for ../outside.md",
+            "keeps read boundaries with --allow-ignored for docs/directory-link.md",
+            "keeps read boundaries with --allow-ignored for docs/escaping-link.md",
+            "keeps contained symlink lint reads available with --allow-ignored",
+            "lints a contained regular-file symlink",
+            "refuses a symlink with an invalid read target docs/directory-link.md"
+          ],
+          "namePattern": "^(?:refuses the explicitly excluded path \\.arc\\/user\\/andrew\\/WORKING-MEMORY\\.md|refuses the explicitly excluded path \\.arc\\/user\\/andrew\\/nested\\/USER-INBOX\\.md|refuses the explicitly excluded path \\.arc\\/user\\/andrew\\/nested\\/INBOX\\.USER\\.md|refuses the explicitly excluded path \\.arc\\/temp-probe\\.md|refuses a mixed included and excluded selection before partial linting|lints included and untracked files with a repair continuation|retains native lint findings for included files|reads an ignored explicit file only with the requested option|keeps read boundaries with --allow-ignored for \\.arc\\/user\\/andrew\\/nested\\/WORKING-MEMORY\\.md|keeps read boundaries with --allow-ignored for \\.arc\\/\\.hidden\\/temp-probe\\.md|keeps read boundaries with --allow-ignored for \\.git\\/administration\\.md|keeps read boundaries with --allow-ignored for docs\\/git-admin-link\\.md|keeps read boundaries with --allow-ignored for \\.\\.\\/outside\\.md|keeps read boundaries with --allow-ignored for docs\\/directory-link\\.md|keeps read boundaries with --allow-ignored for docs\\/escaping-link\\.md|keeps contained symlink lint reads available with --allow-ignored|lints a contained regular-file symlink|refuses a symlink with an invalid read target docs\\/directory-link\\.md)$",
+          "setupMs": 405700,
+          "casesMs": 5400000,
+          "hooksMs": 1100000,
+          "totalMs": 6905700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:refuses the explicitly excluded path \\.arc\\/user\\/andrew\\/WORKING-MEMORY\\.md|refuses the explicitly excluded path \\.arc\\/user\\/andrew\\/nested\\/USER-INBOX\\.md|refuses the explicitly excluded path \\.arc\\/user\\/andrew\\/nested\\/INBOX\\.USER\\.md|refuses the explicitly excluded path \\.arc\\/temp-probe\\.md|refuses a mixed included and excluded selection before partial linting|lints included and untracked files with a repair continuation|retains native lint findings for included files|reads an ignored explicit file only with the requested option|keeps read boundaries with --allow-ignored for \\.arc\\/user\\/andrew\\/nested\\/WORKING-MEMORY\\.md|keeps read boundaries with --allow-ignored for \\.arc\\/\\.hidden\\/temp-probe\\.md|keeps read boundaries with --allow-ignored for \\.git\\/administration\\.md|keeps read boundaries with --allow-ignored for docs\\/git-admin-link\\.md|keeps read boundaries with --allow-ignored for \\.\\.\\/outside\\.md|keeps read boundaries with --allow-ignored for docs\\/directory-link\\.md|keeps read boundaries with --allow-ignored for docs\\/escaping-link\\.md|keeps contained symlink lint reads available with --allow-ignored|lints a contained regular-file symlink|refuses a symlink with an invalid read target docs\\/directory-link\\.md)$",
+            "__tests__/integration/markdown-file-lint.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 2,
+          "files": [
+            {
+              "file": "__tests__/integration/local-vitest-related.test.ts",
+              "project": "integration",
+              "names": [
+                "runs both related unit projects for a supplied source despite a clean Git diff",
+                "runs the isolation guard for a unit-test-only change to '__tests__/unit/named.test.mjs'",
+                "runs the isolation guard for a unit-test-only change to '__tests__/unit/mocks/related.test.mjs'",
+                "propagates a selected isolation guard's failure",
+                "reports no evidence for an unimported unit helper after running the guard",
+                "retains no evidence when native exclusions remove every original related test"
+              ],
+              "cases": [
+                {
+                  "fullName": "runs both related unit projects for a supplied source despite a clean Git diff",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "runs the isolation guard for a unit-test-only change to '__tests__/unit/named.test.mjs'",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "runs the isolation guard for a unit-test-only change to '__tests__/unit/mocks/related.test.mjs'",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "propagates a selected isolation guard's failure",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "reports no evidence for an unimported unit helper after running the guard",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "retains no evidence when native exclusions remove every original related test",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 5400000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "runs both related unit projects for a supplied source despite a clean Git diff",
+            "runs the isolation guard for a unit-test-only change to '__tests__/unit/named.test.mjs'",
+            "runs the isolation guard for a unit-test-only change to '__tests__/unit/mocks/related.test.mjs'",
+            "propagates a selected isolation guard's failure",
+            "reports no evidence for an unimported unit helper after running the guard",
+            "retains no evidence when native exclusions remove every original related test"
+          ],
+          "namePattern": "^(?:runs both related unit projects for a supplied source despite a clean Git diff|runs the isolation guard for a unit-test-only change to '__tests__\\/unit\\/named\\.test\\.mjs'|runs the isolation guard for a unit-test-only change to '__tests__\\/unit\\/mocks\\/related\\.test\\.mjs'|propagates a selected isolation guard's failure|reports no evidence for an unimported unit helper after running the guard|retains no evidence when native exclusions remove every original related test)$",
+          "setupMs": 405700,
+          "casesMs": 5400000,
+          "hooksMs": 900000,
+          "totalMs": 6705700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:runs both related unit projects for a supplied source despite a clean Git diff|runs the isolation guard for a unit-test-only change to '__tests__\\/unit\\/named\\.test\\.mjs'|runs the isolation guard for a unit-test-only change to '__tests__\\/unit\\/mocks\\/related\\.test\\.mjs'|propagates a selected isolation guard's failure|reports no evidence for an unimported unit helper after running the guard|retains no evidence when native exclusions remove every original related test)$",
+            "__tests__/integration/local-vitest-related.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 3,
+          "files": [
+            {
+              "file": "__tests__/integration/local-vitest-related.test.ts",
+              "project": "integration",
+              "names": [
+                "rejects all-skipped originals with native pre-parsing=false",
+                "rejects all-skipped originals with native pre-parsing=true",
+                "keeps the guard for unit helpers reached by an original related test",
+                "counts a direct edit to the guard as original related coverage",
+                "preserves a guard failure when the original related selection is empty",
+                "reports an empty related selection with its own status before executing either configured unit project"
+              ],
+              "cases": [
+                {
+                  "fullName": "rejects all-skipped originals with native pre-parsing=false",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "rejects all-skipped originals with native pre-parsing=true",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "keeps the guard for unit helpers reached by an original related test",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "counts a direct edit to the guard as original related coverage",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "preserves a guard failure when the original related selection is empty",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                },
+                {
+                  "fullName": "reports an empty related selection with its own status before executing either configured unit project",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 5400000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "rejects all-skipped originals with native pre-parsing=false",
+            "rejects all-skipped originals with native pre-parsing=true",
+            "keeps the guard for unit helpers reached by an original related test",
+            "counts a direct edit to the guard as original related coverage",
+            "preserves a guard failure when the original related selection is empty",
+            "reports an empty related selection with its own status before executing either configured unit project"
+          ],
+          "namePattern": "^(?:rejects all-skipped originals with native pre-parsing=false|rejects all-skipped originals with native pre-parsing=true|keeps the guard for unit helpers reached by an original related test|counts a direct edit to the guard as original related coverage|preserves a guard failure when the original related selection is empty|reports an empty related selection with its own status before executing either configured unit project)$",
+          "setupMs": 405700,
+          "casesMs": 5400000,
+          "hooksMs": 900000,
+          "totalMs": 6705700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:rejects all-skipped originals with native pre-parsing=false|rejects all-skipped originals with native pre-parsing=true|keeps the guard for unit helpers reached by an original related test|counts a direct edit to the guard as original related coverage|preserves a guard failure when the original related selection is empty|reports an empty related selection with its own status before executing either configured unit project)$",
+            "__tests__/integration/local-vitest-related.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 4,
+          "files": [
+            {
+              "file": "__tests__/e2e/delivery-position.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "arc delivery position re-enters and acknowledges a settled review-fix verification after response loss",
+                "arc delivery position returns settled review and closes shipped publication refresh after terminal rebind",
+                "arc delivery position drives a registered review correction through superseded verification to hosted review"
+              ],
+              "cases": [
+                {
+                  "fullName": "arc delivery position re-enters and acknowledges a settled review-fix verification after response loss",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "arc delivery position returns settled review and closes shipped publication refresh after terminal rebind",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                },
+                {
+                  "fullName": "arc delivery position drives a registered review correction through superseded verification to hosted review",
+                  "limitMs": 240000,
+                  "estimated": false,
+                  "budgetMs": 2400000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 3300000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/e2e/session-init.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "session-init E2E — sessionType across type variants reopens substantial integration work to an exact task and recovers without stale Candidate authority"
+              ],
+              "cases": [
+                {
+                  "fullName": "session-init E2E — sessionType across type variants reopens substantial integration work to an exact task and recovers without stale Candidate authority",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "beforeAll",
+                  "source": "__tests__/e2e/session-init.e2e.test.ts",
+                  "line": 66,
+                  "limitClass": "interim60s",
+                  "budgetMs": 600000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/e2e/session-init.e2e.test.ts",
+                  "line": 70,
+                  "limitClass": "interim60s",
+                  "budgetMs": 600000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 300000,
+              "hooksMs": 2100000
+            }
+          ],
+          "names": [
+            "arc delivery position re-enters and acknowledges a settled review-fix verification after response loss",
+            "arc delivery position returns settled review and closes shipped publication refresh after terminal rebind",
+            "arc delivery position drives a registered review correction through superseded verification to hosted review",
+            "session-init E2E — sessionType across type variants reopens substantial integration work to an exact task and recovers without stale Candidate authority"
+          ],
+          "namePattern": "^(?:arc delivery position re-enters and acknowledges a settled review-fix verification after response loss|arc delivery position returns settled review and closes shipped publication refresh after terminal rebind|arc delivery position drives a registered review correction through superseded verification to hosted review|session-init E2E — sessionType across type variants reopens substantial integration work to an exact task and recovers without stale Candidate authority)$",
+          "setupMs": 405700,
+          "casesMs": 3600000,
+          "hooksMs": 3000000,
+          "totalMs": 7005700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:arc delivery position re-enters and acknowledges a settled review-fix verification after response loss|arc delivery position returns settled review and closes shipped publication refresh after terminal rebind|arc delivery position drives a registered review correction through superseded verification to hosted review|session-init E2E — sessionType across type variants reopens substantial integration work to an exact task and recovers without stale Candidate authority)$",
+            "__tests__/e2e/delivery-position.e2e.test.ts",
+            "__tests__/e2e/session-init.e2e.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 5,
+          "files": [
+            {
+              "file": "__tests__/e2e/publication-spine.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "attest → pre-publication → publish on 'the store' offers a private Candidate correction review with origin and no PR",
+                "attest → pre-publication → publish on 'the store' publishes a clean result at the pass cap with no new review",
+                "attest → pre-publication → publish on 'the store' preserves advanced review authority when an unchanged Candidate is re-attested"
+              ],
+              "cases": [
+                {
+                  "fullName": "attest → pre-publication → publish on 'the store' offers a private Candidate correction review with origin and no PR",
+                  "limitMs": 120000,
+                  "estimated": false,
+                  "budgetMs": 1200000,
+                  "selected": true
+                },
+                {
+                  "fullName": "attest → pre-publication → publish on 'the store' publishes a clean result at the pass cap with no new review",
+                  "limitMs": 120000,
+                  "estimated": false,
+                  "budgetMs": 1200000,
+                  "selected": true
+                },
+                {
+                  "fullName": "attest → pre-publication → publish on 'the store' preserves advanced review authority when an unchanged Candidate is re-attested",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/e2e/publication-spine.e2e.test.ts",
+                  "line": 557,
+                  "limitClass": "interim60s",
+                  "budgetMs": 600000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 2700000,
+              "hooksMs": 1500000
+            },
+            {
+              "file": "__tests__/e2e/review-candidate-supersession.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "Candidate review usage across supersession keeps two settled standard passes on a superseding root"
+              ],
+              "cases": [
+                {
+                  "fullName": "Candidate review usage across supersession keeps two settled standard passes on a superseding root",
+                  "limitMs": 120000,
+                  "estimated": false,
+                  "budgetMs": 1200000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 1200000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "attest → pre-publication → publish on 'the store' offers a private Candidate correction review with origin and no PR",
+            "attest → pre-publication → publish on 'the store' publishes a clean result at the pass cap with no new review",
+            "attest → pre-publication → publish on 'the store' preserves advanced review authority when an unchanged Candidate is re-attested",
+            "Candidate review usage across supersession keeps two settled standard passes on a superseding root"
+          ],
+          "namePattern": "^(?:attest → pre-publication → publish on 'the store' offers a private Candidate correction review with origin and no PR|attest → pre-publication → publish on 'the store' publishes a clean result at the pass cap with no new review|attest → pre-publication → publish on 'the store' preserves advanced review authority when an unchanged Candidate is re-attested|Candidate review usage across supersession keeps two settled standard passes on a superseding root)$",
+          "setupMs": 405700,
+          "casesMs": 3900000,
+          "hooksMs": 2400000,
+          "totalMs": 6705700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:attest → pre-publication → publish on 'the store' offers a private Candidate correction review with origin and no PR|attest → pre-publication → publish on 'the store' publishes a clean result at the pass cap with no new review|attest → pre-publication → publish on 'the store' preserves advanced review authority when an unchanged Candidate is re-attested|Candidate review usage across supersession keeps two settled standard passes on a superseding root)$",
+            "__tests__/e2e/publication-spine.e2e.test.ts",
+            "__tests__/e2e/review-candidate-supersession.e2e.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 6,
+          "files": [
+            {
+              "file": "__tests__/integration/review-status-base-movement.test.ts",
+              "project": "integration",
+              "names": [
+                "singleton hosted review after publication retains the public next action through unreserved convergence and retry",
+                "singleton hosted review after publication keeps review and publication across a base advance that merges cleanly with the Candidate",
+                "singleton hosted review after publication resolves an author edit after attestation carries publication across a clean base merge",
+                "singleton hosted review after publication over the in-repo store retains source codex-pr with verification scope full"
+              ],
+              "cases": [
+                {
+                  "fullName": "singleton hosted review after publication retains the public next action through unreserved convergence and retry",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "singleton hosted review after publication keeps review and publication across a base advance that merges cleanly with the Candidate",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "singleton hosted review after publication resolves an author edit after attestation carries publication across a clean base merge",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "singleton hosted review after publication over the in-repo store retains source codex-pr with verification scope full",
+                  "limitMs": 180000,
+                  "estimated": false,
+                  "budgetMs": 1800000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 2700000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/scripts/verify-integrity.test.ts",
+              "project": "integration",
+              "names": [
+                "verify-integrity.sh reports a completely clean fresh install for pm=none, team=true",
+                "verify-integrity.sh reports a completely clean fresh install for pm=external, team=false",
+                "verify-integrity.sh reports a completely clean fresh install for pm=external, team=true",
+                "verify-integrity.sh reports a completely clean fresh install for pm=arc-in-git, team=true",
+                "verify-integrity.sh still reports a missing installed strategy: strategy-work-organization.md",
+                "verify-integrity.sh still reports a missing installed strategy: strategy-planning-module.md",
+                "verify-integrity.sh expects indexed strategies when PM and team modes change"
+              ],
+              "cases": [
+                {
+                  "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=none, team=true",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=external, team=false",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=external, team=true",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "verify-integrity.sh reports a completely clean fresh install for pm=arc-in-git, team=true",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "verify-integrity.sh still reports a missing installed strategy: strategy-work-organization.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "verify-integrity.sh still reports a missing installed strategy: strategy-planning-module.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "verify-integrity.sh expects indexed strategies when PM and team modes change",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 2100000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "singleton hosted review after publication retains the public next action through unreserved convergence and retry",
+            "singleton hosted review after publication keeps review and publication across a base advance that merges cleanly with the Candidate",
+            "singleton hosted review after publication resolves an author edit after attestation carries publication across a clean base merge",
+            "singleton hosted review after publication over the in-repo store retains source codex-pr with verification scope full",
+            "verify-integrity.sh reports a completely clean fresh install for pm=none, team=true",
+            "verify-integrity.sh reports a completely clean fresh install for pm=external, team=false",
+            "verify-integrity.sh reports a completely clean fresh install for pm=external, team=true",
+            "verify-integrity.sh reports a completely clean fresh install for pm=arc-in-git, team=true",
+            "verify-integrity.sh still reports a missing installed strategy: strategy-work-organization.md",
+            "verify-integrity.sh still reports a missing installed strategy: strategy-planning-module.md",
+            "verify-integrity.sh expects indexed strategies when PM and team modes change"
+          ],
+          "namePattern": "^(?:singleton hosted review after publication retains the public next action through unreserved convergence and retry|singleton hosted review after publication keeps review and publication across a base advance that merges cleanly with the Candidate|singleton hosted review after publication resolves an author edit after attestation carries publication across a clean base merge|singleton hosted review after publication over the in-repo store retains source codex-pr with verification scope full|verify-integrity\\.sh reports a completely clean fresh install for pm=none, team=true|verify-integrity\\.sh reports a completely clean fresh install for pm=external, team=false|verify-integrity\\.sh reports a completely clean fresh install for pm=external, team=true|verify-integrity\\.sh reports a completely clean fresh install for pm=arc-in-git, team=true|verify-integrity\\.sh still reports a missing installed strategy: strategy-work-organization\\.md|verify-integrity\\.sh still reports a missing installed strategy: strategy-planning-module\\.md|verify-integrity\\.sh expects indexed strategies when PM and team modes change)$",
+          "setupMs": 405700,
+          "casesMs": 4800000,
+          "hooksMs": 1800000,
+          "totalMs": 7005700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:singleton hosted review after publication retains the public next action through unreserved convergence and retry|singleton hosted review after publication keeps review and publication across a base advance that merges cleanly with the Candidate|singleton hosted review after publication resolves an author edit after attestation carries publication across a clean base merge|singleton hosted review after publication over the in-repo store retains source codex-pr with verification scope full|verify-integrity\\.sh reports a completely clean fresh install for pm=none, team=true|verify-integrity\\.sh reports a completely clean fresh install for pm=external, team=false|verify-integrity\\.sh reports a completely clean fresh install for pm=external, team=true|verify-integrity\\.sh reports a completely clean fresh install for pm=arc-in-git, team=true|verify-integrity\\.sh still reports a missing installed strategy: strategy-work-organization\\.md|verify-integrity\\.sh still reports a missing installed strategy: strategy-planning-module\\.md|verify-integrity\\.sh expects indexed strategies when PM and team modes change)$",
+            "__tests__/integration/review-status-base-movement.test.ts",
+            "__tests__/integration/scripts/verify-integrity.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 7,
+          "files": [
+            {
+              "file": "__tests__/integration/markdown-file-lint.test.ts",
+              "project": "integration",
+              "names": [
+                "refuses a symlink with an invalid read target docs/escaping-link.md",
+                "refuses an ignored pattern-character filename and lints it after repairing its ignore",
+                "lints only the exact tracked and untracked filenames containing pattern characters",
+                "refuses a new nested selector and resumes after repair (Git-ignored=false)",
+                "refuses a new nested selector and resumes after repair (Git-ignored=true)",
+                "refuses an untracked executable config before native lint runs",
+                "audit:tables rejects a final symlink and audits its regular target",
+                "audit:emphasis rejects a final symlink and audits its regular target"
+              ],
+              "cases": [
+                {
+                  "fullName": "refuses a symlink with an invalid read target docs/escaping-link.md",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses an ignored pattern-character filename and lints it after repairing its ignore",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "lints only the exact tracked and untracked filenames containing pattern characters",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses a new nested selector and resumes after repair (Git-ignored=false)",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses a new nested selector and resumes after repair (Git-ignored=true)",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "refuses an untracked executable config before native lint runs",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "audit:tables rejects a final symlink and audits its regular target",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "audit:emphasis rejects a final symlink and audits its regular target",
+                  "limitMs": 30000,
+                  "estimated": true,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "beforeAll",
+                  "source": "__tests__/integration/markdown-file-lint.test.ts",
+                  "line": 29,
+                  "limitClass": "interim10s",
+                  "budgetMs": 100000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/integration/markdown-file-lint.test.ts",
+                  "line": 60,
+                  "limitClass": "interim10s",
+                  "budgetMs": 100000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 2400000,
+              "hooksMs": 1100000
+            },
+            {
+              "file": "__tests__/e2e/errand.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "arc review respond for an Errand settles the Errand through an incremental correction pass after its verified fix"
+              ],
+              "cases": [
+                {
+                  "fullName": "arc review respond for an Errand settles the Errand through an incremental correction pass after its verified fix",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "beforeAll",
+                  "source": "__tests__/e2e/errand.e2e.test.ts",
+                  "line": 437,
+                  "limitClass": "interim60s",
+                  "budgetMs": 600000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/e2e/errand.e2e.test.ts",
+                  "line": 449,
+                  "limitClass": "interim60s",
+                  "budgetMs": 600000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 2100000
+            }
+          ],
+          "names": [
+            "refuses a symlink with an invalid read target docs/escaping-link.md",
+            "refuses an ignored pattern-character filename and lints it after repairing its ignore",
+            "lints only the exact tracked and untracked filenames containing pattern characters",
+            "refuses a new nested selector and resumes after repair (Git-ignored=false)",
+            "refuses a new nested selector and resumes after repair (Git-ignored=true)",
+            "refuses an untracked executable config before native lint runs",
+            "audit:tables rejects a final symlink and audits its regular target",
+            "audit:emphasis rejects a final symlink and audits its regular target",
+            "arc review respond for an Errand settles the Errand through an incremental correction pass after its verified fix"
+          ],
+          "namePattern": "^(?:refuses a symlink with an invalid read target docs\\/escaping-link\\.md|refuses an ignored pattern-character filename and lints it after repairing its ignore|lints only the exact tracked and untracked filenames containing pattern characters|refuses a new nested selector and resumes after repair \\(Git-ignored=false\\)|refuses a new nested selector and resumes after repair \\(Git-ignored=true\\)|refuses an untracked executable config before native lint runs|audit:tables rejects a final symlink and audits its regular target|audit:emphasis rejects a final symlink and audits its regular target|arc review respond for an Errand settles the Errand through an incremental correction pass after its verified fix)$",
+          "setupMs": 405700,
+          "casesMs": 3000000,
+          "hooksMs": 3200000,
+          "totalMs": 6605700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:refuses a symlink with an invalid read target docs\\/escaping-link\\.md|refuses an ignored pattern-character filename and lints it after repairing its ignore|lints only the exact tracked and untracked filenames containing pattern characters|refuses a new nested selector and resumes after repair \\(Git-ignored=false\\)|refuses a new nested selector and resumes after repair \\(Git-ignored=true\\)|refuses an untracked executable config before native lint runs|audit:tables rejects a final symlink and audits its regular target|audit:emphasis rejects a final symlink and audits its regular target|arc review respond for an Errand settles the Errand through an incremental correction pass after its verified fix)$",
+            "__tests__/integration/markdown-file-lint.test.ts",
+            "__tests__/e2e/errand.e2e.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 8,
+          "files": [
+            {
+              "file": "__tests__/integration/review-fan-out-lifecycle.test.ts",
+              "project": "integration",
+              "names": [
+                "hosted review fan-out lifecycle offers executable local choices after a changed-head performed local fix",
+                "hosted review fan-out lifecycle settles a verified member fix and scopes the required local correction"
+              ],
+              "cases": [
+                {
+                  "fullName": "hosted review fan-out lifecycle offers executable local choices after a changed-head performed local fix",
+                  "limitMs": 120000,
+                  "estimated": false,
+                  "budgetMs": 1200000,
+                  "selected": true
+                },
+                {
+                  "fullName": "hosted review fan-out lifecycle settles a verified member fix and scopes the required local correction",
+                  "limitMs": 120000,
+                  "estimated": false,
+                  "budgetMs": 1200000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 2400000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/e2e/integrate-base-movement.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a current host test merge",
+                "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a lagging host test merge",
+                "the checkpoint's own base read merges in an overlapping base that a merge landing moved",
+                "the checkpoint's base read under a bound delivery plan refuses a conflicting advance even under a bound delivery plan",
+                "a shipped singleton whose publication an overlapping base merge left stale keeps publication through attesting the same Candidate, then merges",
+                "a shipped singleton whose publication an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root"
+              ],
+              "cases": [
+                {
+                  "fullName": "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a current host test merge",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a lagging host test merge",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "the checkpoint's own base read merges in an overlapping base that a merge landing moved",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "the checkpoint's base read under a bound delivery plan refuses a conflicting advance even under a bound delivery plan",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "a shipped singleton whose publication an overlapping base merge left stale keeps publication through attesting the same Candidate, then merges",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "a shipped singleton whose publication an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 1800000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "hosted review fan-out lifecycle offers executable local choices after a changed-head performed local fix",
+            "hosted review fan-out lifecycle settles a verified member fix and scopes the required local correction",
+            "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a current host test merge",
+            "the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a lagging host test merge",
+            "the checkpoint's own base read merges in an overlapping base that a merge landing moved",
+            "the checkpoint's base read under a bound delivery plan refuses a conflicting advance even under a bound delivery plan",
+            "a shipped singleton whose publication an overlapping base merge left stale keeps publication through attesting the same Candidate, then merges",
+            "a shipped singleton whose publication an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root"
+          ],
+          "namePattern": "^(?:hosted review fan-out lifecycle offers executable local choices after a changed-head performed local fix|hosted review fan-out lifecycle settles a verified member fix and scopes the required local correction|the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a current host test merge|the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a lagging host test merge|the checkpoint's own base read merges in an overlapping base that a merge landing moved|the checkpoint's base read under a bound delivery plan refuses a conflicting advance even under a bound delivery plan|a shipped singleton whose publication an overlapping base merge left stale keeps publication through attesting the same Candidate, then merges|a shipped singleton whose publication an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root)$",
+          "setupMs": 405700,
+          "casesMs": 4200000,
+          "hooksMs": 1800000,
+          "totalMs": 6405700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:hosted review fan-out lifecycle offers executable local choices after a changed-head performed local fix|hosted review fan-out lifecycle settles a verified member fix and scopes the required local correction|the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a current host test merge|the window between a minted handle and the merge that consumes it merges the approved head after a path-disjoint advance under a lagging host test merge|the checkpoint's own base read merges in an overlapping base that a merge landing moved|the checkpoint's base read under a bound delivery plan refuses a conflicting advance even under a bound delivery plan|a shipped singleton whose publication an overlapping base merge left stale keeps publication through attesting the same Candidate, then merges|a shipped singleton whose publication an overlapping base merge left stale keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root)$",
+            "__tests__/integration/review-fan-out-lifecycle.test.ts",
+            "__tests__/e2e/integrate-base-movement.e2e.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 9,
+          "files": [
+            {
+              "file": "__tests__/integration/candidate-lineage.test.ts",
+              "project": "integration",
+              "names": [
+                "review-fix Candidate lineage advances the lineage, blocks the checkpoint, and clears through attest",
+                "review-fix Candidate lineage composes the settlement plan its approved responses back",
+                "review-fix Candidate lineage binds settlement composition to the checkpoint-validated base after the base ref moves",
+                "review-bearing integration checkpoint and merge fails closed on final drift before any merge",
+                "review-bearing integration checkpoint and merge fails closed on a substituted checkpoint handle",
+                "routed review obligation reports a work unit with no recorded publication boundary as blocked"
+              ],
+              "cases": [
+                {
+                  "fullName": "review-fix Candidate lineage advances the lineage, blocks the checkpoint, and clears through attest",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "review-fix Candidate lineage composes the settlement plan its approved responses back",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "review-fix Candidate lineage binds settlement composition to the checkpoint-validated base after the base ref moves",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "review-bearing integration checkpoint and merge fails closed on final drift before any merge",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "review-bearing integration checkpoint and merge fails closed on a substituted checkpoint handle",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "routed review obligation reports a work unit with no recorded publication boundary as blocked",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 1800000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/review-status-native-defaults.test.ts",
+              "project": "integration",
+              "names": [
+                "reopens the queried converged member with one stored additional decision and an executable reference continuation",
+                "reopens the queried converged member with one stored additional decision and an executable raw continuation",
+                "records and replays a native member terminus and discharges it through default status"
+              ],
+              "cases": [
+                {
+                  "fullName": "reopens the queried converged member with one stored additional decision and an executable reference continuation",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                },
+                {
+                  "fullName": "reopens the queried converged member with one stored additional decision and an executable raw continuation",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                },
+                {
+                  "fullName": "records and replays a native member terminus and discharges it through default status",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 1800000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/e2e/session-envelope-compat.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "session envelope wire compatibility locks the primary Orient/materialization assembly arm"
+              ],
+              "cases": [
+                {
+                  "fullName": "session envelope wire compatibility locks the primary Orient/materialization assembly arm",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 300000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "review-fix Candidate lineage advances the lineage, blocks the checkpoint, and clears through attest",
+            "review-fix Candidate lineage composes the settlement plan its approved responses back",
+            "review-fix Candidate lineage binds settlement composition to the checkpoint-validated base after the base ref moves",
+            "review-bearing integration checkpoint and merge fails closed on final drift before any merge",
+            "review-bearing integration checkpoint and merge fails closed on a substituted checkpoint handle",
+            "routed review obligation reports a work unit with no recorded publication boundary as blocked",
+            "reopens the queried converged member with one stored additional decision and an executable reference continuation",
+            "reopens the queried converged member with one stored additional decision and an executable raw continuation",
+            "records and replays a native member terminus and discharges it through default status",
+            "session envelope wire compatibility locks the primary Orient/materialization assembly arm"
+          ],
+          "namePattern": "^(?:review-fix Candidate lineage advances the lineage, blocks the checkpoint, and clears through attest|review-fix Candidate lineage composes the settlement plan its approved responses back|review-fix Candidate lineage binds settlement composition to the checkpoint-validated base after the base ref moves|review-bearing integration checkpoint and merge fails closed on final drift before any merge|review-bearing integration checkpoint and merge fails closed on a substituted checkpoint handle|routed review obligation reports a work unit with no recorded publication boundary as blocked|reopens the queried converged member with one stored additional decision and an executable reference continuation|reopens the queried converged member with one stored additional decision and an executable raw continuation|records and replays a native member terminus and discharges it through default status|session envelope wire compatibility locks the primary Orient\\/materialization assembly arm)$",
+          "setupMs": 405700,
+          "casesMs": 3900000,
+          "hooksMs": 2700000,
+          "totalMs": 7005700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:review-fix Candidate lineage advances the lineage, blocks the checkpoint, and clears through attest|review-fix Candidate lineage composes the settlement plan its approved responses back|review-fix Candidate lineage binds settlement composition to the checkpoint-validated base after the base ref moves|review-bearing integration checkpoint and merge fails closed on final drift before any merge|review-bearing integration checkpoint and merge fails closed on a substituted checkpoint handle|routed review obligation reports a work unit with no recorded publication boundary as blocked|reopens the queried converged member with one stored additional decision and an executable reference continuation|reopens the queried converged member with one stored additional decision and an executable raw continuation|records and replays a native member terminus and discharges it through default status|session envelope wire compatibility locks the primary Orient\\/materialization assembly arm)$",
+            "__tests__/integration/candidate-lineage.test.ts",
+            "__tests__/integration/review-status-native-defaults.test.ts",
+            "__tests__/e2e/session-envelope-compat.e2e.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 10,
+          "files": [
+            {
+              "file": "__tests__/integration/store-ref-follow-copy-end.test.ts",
+              "project": "integration",
+              "names": [
+                "retains 'confirmed' history when explicitly ending a recorded 'read' successor",
+                "retains 'unknown' history when explicitly ending a recorded 'read' successor",
+                "retains 'confirmed' history when explicitly ending a recorded 'off' successor",
+                "retains 'unknown' history when explicitly ending a recorded 'off' successor"
+              ],
+              "cases": [
+                {
+                  "fullName": "retains 'confirmed' history when explicitly ending a recorded 'read' successor",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "retains 'unknown' history when explicitly ending a recorded 'read' successor",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "retains 'confirmed' history when explicitly ending a recorded 'off' successor",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "retains 'unknown' history when explicitly ending a recorded 'off' successor",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 1200000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/store-ref-follow-copy-handoff.test.ts",
+              "project": "integration",
+              "names": [
+                "hands a 'confirmed' old copy to a fresh 'push' answer after the source is 'original'",
+                "hands a 'accepted' old copy to a fresh 'push' answer after the source is 'original'"
+              ],
+              "cases": [
+                {
+                  "fullName": "hands a 'confirmed' old copy to a fresh 'push' answer after the source is 'original'",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "hands a 'accepted' old copy to a fresh 'push' answer after the source is 'original'",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "beforeAll",
+                  "source": "__tests__/integration/store-ref-follow-copy-handoff.test.ts",
+                  "line": 17,
+                  "limitClass": "interim60s",
+                  "budgetMs": 600000
+                },
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 1500000
+            },
+            {
+              "file": "__tests__/e2e/review-protocol.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "built review protocol completes and re-enters a clean local review through the public verbs",
+                "built review protocol cancels a pending dispatch and accepts a fresh evaluator without settling the old review",
+                "built review protocol renews an expired receipt-less operation when review reruns at the unchanged head"
+              ],
+              "cases": [
+                {
+                  "fullName": "built review protocol completes and re-enters a clean local review through the public verbs",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "built review protocol cancels a pending dispatch and accepts a fresh evaluator without settling the old review",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "built review protocol renews an expired receipt-less operation when review reruns at the unchanged head",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 900000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "retains 'confirmed' history when explicitly ending a recorded 'read' successor",
+            "retains 'unknown' history when explicitly ending a recorded 'read' successor",
+            "retains 'confirmed' history when explicitly ending a recorded 'off' successor",
+            "retains 'unknown' history when explicitly ending a recorded 'off' successor",
+            "hands a 'confirmed' old copy to a fresh 'push' answer after the source is 'original'",
+            "hands a 'accepted' old copy to a fresh 'push' answer after the source is 'original'",
+            "built review protocol completes and re-enters a clean local review through the public verbs",
+            "built review protocol cancels a pending dispatch and accepts a fresh evaluator without settling the old review",
+            "built review protocol renews an expired receipt-less operation when review reruns at the unchanged head"
+          ],
+          "namePattern": "^(?:retains 'confirmed' history when explicitly ending a recorded 'read' successor|retains 'unknown' history when explicitly ending a recorded 'read' successor|retains 'confirmed' history when explicitly ending a recorded 'off' successor|retains 'unknown' history when explicitly ending a recorded 'off' successor|hands a 'confirmed' old copy to a fresh 'push' answer after the source is 'original'|hands a 'accepted' old copy to a fresh 'push' answer after the source is 'original'|built review protocol completes and re-enters a clean local review through the public verbs|built review protocol cancels a pending dispatch and accepts a fresh evaluator without settling the old review|built review protocol renews an expired receipt-less operation when review reruns at the unchanged head)$",
+          "setupMs": 405700,
+          "casesMs": 2700000,
+          "hooksMs": 3300000,
+          "totalMs": 6405700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:retains 'confirmed' history when explicitly ending a recorded 'read' successor|retains 'unknown' history when explicitly ending a recorded 'read' successor|retains 'confirmed' history when explicitly ending a recorded 'off' successor|retains 'unknown' history when explicitly ending a recorded 'off' successor|hands a 'confirmed' old copy to a fresh 'push' answer after the source is 'original'|hands a 'accepted' old copy to a fresh 'push' answer after the source is 'original'|built review protocol completes and re-enters a clean local review through the public verbs|built review protocol cancels a pending dispatch and accepts a fresh evaluator without settling the old review|built review protocol renews an expired receipt-less operation when review reruns at the unchanged head)$",
+            "__tests__/integration/store-ref-follow-copy-end.test.ts",
+            "__tests__/integration/store-ref-follow-copy-handoff.test.ts",
+            "__tests__/e2e/review-protocol.e2e.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 11,
+          "files": [
+            {
+              "file": "__tests__/integration/local-vitest-related.test.ts",
+              "project": "integration",
+              "names": [
+                "keeps a controller-close failure's status when an empty related selection closes the controller"
+              ],
+              "cases": [
+                {
+                  "fullName": "keeps a controller-close failure's status when an empty related selection closes the controller",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 900000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/pre-publication-correction-proof.test.ts",
+              "project": "integration",
+              "names": [
+                "pre-publication correction confirmation keeps the published singleton's plain-commit cadence with full-final=false",
+                "pre-publication correction confirmation closes a published singleton with a local fix check and ranked hosted complete review"
+              ],
+              "cases": [
+                {
+                  "fullName": "pre-publication correction confirmation keeps the published singleton's plain-commit cadence with full-final=false",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "pre-publication correction confirmation closes a published singleton with a local fix check and ranked hosted complete review",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 900000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/store-ref-processes.test.ts",
+              "project": "integration",
+              "names": [
+                "many processes (separate) retains four writers' 25 writes across 1 surfaces"
+              ],
+              "cases": [
+                {
+                  "fullName": "many processes (separate) retains four writers' 25 writes across 1 surfaces",
+                  "limitMs": 90000,
+                  "estimated": true,
+                  "budgetMs": 900000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 900000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/ci-check-plumbing.test.ts",
+              "project": "integration",
+              "names": [
+                "publishes a forecast whose checked tree exists in another clean checkout"
+              ],
+              "cases": [
+                {
+                  "fullName": "publishes a forecast whose checked tree exists in another clean checkout",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 300000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "keeps a controller-close failure's status when an empty related selection closes the controller",
+            "pre-publication correction confirmation keeps the published singleton's plain-commit cadence with full-final=false",
+            "pre-publication correction confirmation closes a published singleton with a local fix check and ranked hosted complete review",
+            "many processes (separate) retains four writers' 25 writes across 1 surfaces",
+            "publishes a forecast whose checked tree exists in another clean checkout"
+          ],
+          "namePattern": "^(?:keeps a controller-close failure's status when an empty related selection closes the controller|pre-publication correction confirmation keeps the published singleton's plain-commit cadence with full-final=false|pre-publication correction confirmation closes a published singleton with a local fix check and ranked hosted complete review|many processes \\(separate\\) retains four writers' 25 writes across 1 surfaces|publishes a forecast whose checked tree exists in another clean checkout)$",
+          "setupMs": 405700,
+          "casesMs": 3000000,
+          "hooksMs": 3600000,
+          "totalMs": 7005700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:keeps a controller-close failure's status when an empty related selection closes the controller|pre-publication correction confirmation keeps the published singleton's plain-commit cadence with full-final=false|pre-publication correction confirmation closes a published singleton with a local fix check and ranked hosted complete review|many processes \\(separate\\) retains four writers' 25 writes across 1 surfaces|publishes a forecast whose checked tree exists in another clean checkout)$",
+            "__tests__/integration/local-vitest-related.test.ts",
+            "__tests__/integration/pre-publication-correction-proof.test.ts",
+            "__tests__/integration/store-ref-processes.test.ts",
+            "__tests__/integration/ci-check-plumbing.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 12,
+          "files": [
+            {
+              "file": "__tests__/integration/store-selection-tracked-state.test.ts",
+              "project": "integration",
+              "names": [
+                "migrates a base that still tracks state by following the refusal"
+              ],
+              "cases": [
+                {
+                  "fullName": "migrates a base that still tracks state by following the refusal",
+                  "limitMs": 90000,
+                  "estimated": false,
+                  "budgetMs": 900000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 900000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/e2e/candidate-lineage-settlement.e2e.test.ts",
+              "project": "e2e",
+              "names": [
+                "review-fix Candidate lineage repeats the settlement pass without appending a second response",
+                "review-bearing integration checkpoint and merge executes the persisted plan idempotently against the durable review records"
+              ],
+              "cases": [
+                {
+                  "fullName": "review-fix Candidate lineage repeats the settlement pass without appending a second response",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "review-bearing integration checkpoint and merge executes the persisted plan idempotently against the durable review records",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/local-vitest-entry.test.ts",
+              "project": "integration",
+              "names": [
+                "rejects an all-skipped native selection through real root test:changed"
+              ],
+              "cases": [
+                {
+                  "fullName": "rejects an all-skipped native selection through real root test:changed",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/store-ref-follow-copy-off.test.ts",
+              "project": "integration",
+              "names": [
+                "ends a 'code' follow with 'confirmed' history when turning its 'forwarded' old source off",
+                "ends a 'backing' follow with 'confirmed' history when turning its 'forwarded' old source off"
+              ],
+              "cases": [
+                {
+                  "fullName": "ends a 'code' follow with 'confirmed' history when turning its 'forwarded' old source off",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "ends a 'backing' follow with 'confirmed' history when turning its 'forwarded' old source off",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "migrates a base that still tracks state by following the refusal",
+            "review-fix Candidate lineage repeats the settlement pass without appending a second response",
+            "review-bearing integration checkpoint and merge executes the persisted plan idempotently against the durable review records",
+            "rejects an all-skipped native selection through real root test:changed",
+            "ends a 'code' follow with 'confirmed' history when turning its 'forwarded' old source off",
+            "ends a 'backing' follow with 'confirmed' history when turning its 'forwarded' old source off"
+          ],
+          "namePattern": "^(?:migrates a base that still tracks state by following the refusal|review-fix Candidate lineage repeats the settlement pass without appending a second response|review-bearing integration checkpoint and merge executes the persisted plan idempotently against the durable review records|rejects an all-skipped native selection through real root test:changed|ends a 'code' follow with 'confirmed' history when turning its 'forwarded' old source off|ends a 'backing' follow with 'confirmed' history when turning its 'forwarded' old source off)$",
+          "setupMs": 405700,
+          "casesMs": 2700000,
+          "hooksMs": 3600000,
+          "totalMs": 6705700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:migrates a base that still tracks state by following the refusal|review-fix Candidate lineage repeats the settlement pass without appending a second response|review-bearing integration checkpoint and merge executes the persisted plan idempotently against the durable review records|rejects an all-skipped native selection through real root test:changed|ends a 'code' follow with 'confirmed' history when turning its 'forwarded' old source off|ends a 'backing' follow with 'confirmed' history when turning its 'forwarded' old source off)$",
+            "__tests__/integration/store-selection-tracked-state.test.ts",
+            "__tests__/e2e/candidate-lineage-settlement.e2e.test.ts",
+            "__tests__/integration/local-vitest-entry.test.ts",
+            "__tests__/integration/store-ref-follow-copy-off.test.ts"
+          ]
+        },
+        {
+          "platform": "Windows",
+          "job": 13,
+          "files": [
+            {
+              "file": "__tests__/integration/store-ref-remote-ended.test.ts",
+              "project": "integration",
+              "names": [
+                "puts the winning record where an overtaken move back deleted the earlier record"
+              ],
+              "cases": [
+                {
+                  "fullName": "puts the winning record where an overtaken move back deleted the earlier record",
+                  "limitMs": 60000,
+                  "estimated": false,
+                  "budgetMs": 600000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/store-tracked-history.test.ts",
+              "project": "integration",
+              "names": [
+                "tracked state and history follows surviving selected copies with identical bytes false, restricted to all",
+                "tracked state and history follows surviving selected copies with identical bytes true, restricted to all"
+              ],
+              "cases": [
+                {
+                  "fullName": "tracked state and history follows surviving selected copies with identical bytes false, restricted to all",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                },
+                {
+                  "fullName": "tracked state and history follows surviving selected copies with identical bytes true, restricted to all",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 600000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/store-ref-follow-copy-answers.test.ts",
+              "project": "integration",
+              "names": [
+                "accepts a fresh 'read' answer for the same 'transferred' key after 'confirmed' publication"
+              ],
+              "cases": [
+                {
+                  "fullName": "accepts a fresh 'read' answer for the same 'transferred' key after 'confirmed' publication",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 300000,
+              "hooksMs": 900000
+            },
+            {
+              "file": "__tests__/integration/store-ref-leave-source.test.ts",
+              "project": "integration",
+              "names": [
+                "refuses a destination another move left, then leaves straight to the repaired pointer's home"
+              ],
+              "cases": [
+                {
+                  "fullName": "refuses a destination another move left, then leaves straight to the repaired pointer's home",
+                  "limitMs": 30000,
+                  "estimated": false,
+                  "budgetMs": 300000,
+                  "selected": true
+                }
+              ],
+              "hooks": [
+                {
+                  "kind": "afterAll",
+                  "source": "__tests__/helpers/removal-sweep.ts",
+                  "line": 10,
+                  "limitClass": "interim90s",
+                  "budgetMs": 900000
+                }
+              ],
+              "casesMs": 300000,
+              "hooksMs": 900000
+            }
+          ],
+          "names": [
+            "puts the winning record where an overtaken move back deleted the earlier record",
+            "tracked state and history follows surviving selected copies with identical bytes false, restricted to all",
+            "tracked state and history follows surviving selected copies with identical bytes true, restricted to all",
+            "accepts a fresh 'read' answer for the same 'transferred' key after 'confirmed' publication",
+            "refuses a destination another move left, then leaves straight to the repaired pointer's home"
+          ],
+          "namePattern": "^(?:puts the winning record where an overtaken move back deleted the earlier record|tracked state and history follows surviving selected copies with identical bytes false, restricted to all|tracked state and history follows surviving selected copies with identical bytes true, restricted to all|accepts a fresh 'read' answer for the same 'transferred' key after 'confirmed' publication|refuses a destination another move left, then leaves straight to the repaired pointer's home)$",
+          "setupMs": 405700,
+          "casesMs": 1800000,
+          "hooksMs": 3600000,
+          "totalMs": 5805700,
+          "testFullArguments": [
+            "--shard=1/1",
+            "-t",
+            "^(?:puts the winning record where an overtaken move back deleted the earlier record|tracked state and history follows surviving selected copies with identical bytes false, restricted to all|tracked state and history follows surviving selected copies with identical bytes true, restricted to all|accepts a fresh 'read' answer for the same 'transferred' key after 'confirmed' publication|refuses a destination another move left, then leaves straight to the repaired pointer's home)$",
+            "__tests__/integration/store-ref-remote-ended.test.ts",
+            "__tests__/integration/store-tracked-history.test.ts",
+            "__tests__/integration/store-ref-follow-copy-answers.test.ts",
+            "__tests__/integration/store-ref-leave-source.test.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "platform": "macOS",
+      "setup": {
+        "observed": [
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 4/9)",
+            "setupMs": 131960
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 3/9)",
+            "setupMs": 139402
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 5/9)",
+            "setupMs": 131944
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 1/9)",
+            "setupMs": 138781
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 9/9)",
+            "setupMs": 119057
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 6/9)",
+            "setupMs": 128313
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 2/9)",
+            "setupMs": 129619
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 8/9)",
+            "setupMs": 126484
+          },
+          {
+            "platform": "macOS",
+            "job": "Full portability (macos-latest, 7/9)",
+            "setupMs": 134751
+          }
+        ],
+        "longestMs": 139402,
+        "budgetMs": 439402
+      },
+      "leftOut": {
+        "listed": 0,
+        "passed": 11
+      },
+      "cases": [],
+      "hookStops": [],
+      "jobs": []
+    }
+  ]
+}
