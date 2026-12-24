@@ -316,7 +316,7 @@ it("runs a named-file shard in one direct runner call with its per-case report a
     'shift 3; printf "%s\\n" "$*"; [ "$FAIL" -eq 0 ]; }';
   const run = (list: readonly string[], failure: number, separator = " ") => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
     `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(separator), SHARD: "2/3", FAIL: String(failure) }, reject: false });
-  for (const [failure, separator] of [[0, " "], [1, " "], [0, "\n"]] as const) {
+  for (const [failure, separator] of [[0, " "], [1, " "], [0, "\n"], [0, "\r\n"]] as const) {
     const result = await run(files, failure, separator);
     expect(result.exitCode, result.stderr).toBe(failure);
     expect(result.stdout.split(/\r?\n/u)).toEqual([`${files.join(" ")} --shard=2/3 --reporter=default ` +

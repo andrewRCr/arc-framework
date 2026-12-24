@@ -58,7 +58,16 @@ function packageRelative(file: string): string {
   return start === -1 ? path : path.slice(start + PACKAGE_PREFIX.length);
 }
 
+/** the suites that run alone, which the test configuration lists too */
+const BURST_FILE = /\/store-ref-(?:projection-)?bursts[^/]*\.test\.ts$/u;
+
 function tier(file: string): string { return /^__tests__\/(unit|integration|e2e)\//u.exec(file)?.[1] ?? "integration"; }
+
+/** the project a file belongs to when no recording names it */
+function usualProject(file: string): string {
+  if (timingFiles.has(`${PACKAGE_PREFIX}${file}`)) return "integration-timing";
+  return BURST_FILE.test(file) ? "integration-bursts" : tier(file);
+}
 
 /**
  * read each file's time from main's newest nightly that was not cancelled
@@ -98,8 +107,7 @@ export function namedFiles(files: readonly string[], recorded: Durations, nightl
   return files.map((named) => {
     const file = packageRelative(named);
     const projects = TIER_PROJECTS[tier(file)] ?? [];
-    const project = projects.find((name) => recorded.has(`${name}:${file}`))
-      ?? (timingFiles.has(`${PACKAGE_PREFIX}${file}`) ? "integration-timing" : tier(file));
+    const project = projects.find((name) => recorded.has(`${name}:${file}`)) ?? usualProject(file);
     // a file that never started its tests reports no time, which says nothing about how long it takes
     const ms = nightly.get(file) || recorded.get(`${project}:${file}`);
     return { file, project, ms: typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms : undefined };
@@ -118,8 +126,12 @@ function fileTime({ project, ms }: NamedFile): number { return ms ?? PROJECT_DUR
 function shardTime(files: readonly NamedFile[], workers: number): number {
   const serial = (file: NamedFile): boolean => file.project in SERIAL_PROJECT_WEIGHTS || EXCLUSIVE_PROJECTS.includes(file.project);
   const total = (times: readonly number[]): number => times.reduce((sum, ms) => sum + ms, 0);
-  const parallel = files.filter((file) => !serial(file)).map(fileTime);
-  return Math.max(total(parallel) / workers, ...parallel) + total(files.filter(serial).map(fileTime));
+  const loads = Array<number>(workers).fill(0);
+  // the runner starts the longest file first, and gives each next one to the worker that frees up first
+  for (const ms of files.filter((file) => !serial(file)).map(fileTime).sort((left, right) => right - left)) {
+    loads[loads.indexOf(Math.min(...loads))]! += ms;
+  }
+  return Math.max(...loads) + total(files.filter(serial).map(fileTime));
 }
 
 /**

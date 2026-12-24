@@ -14,8 +14,11 @@ export default class RunningJsonReporter extends JsonReporter {
 
   constructor(options: JsonOptions = {}) { super(options); }
 
-  onTestRunStart(specifications: readonly TestSpecification[]): Promise<void> {
-    for (const { moduleId } of specifications) this.unfinished.add(moduleId);
+  async onTestRunStart(specifications: readonly TestSpecification[]): Promise<void> {
+    const { shard, sequence } = this.ctx.config;
+    // vitest announces the whole selection and only then divides it, with this same sequencer
+    const own = shard === undefined ? specifications : await new sequence.sequencer(this.ctx).shard([...specifications]);
+    for (const { moduleId } of own) this.unfinished.add(moduleId);
     return this.writeProgress();
   }
 
@@ -25,8 +28,8 @@ export default class RunningJsonReporter extends JsonReporter {
     return this.writeProgress();
   }
 
+  // the modules here include any a crashed worker left partway, so none of them counts as finished
   override onTestRunEnd(modules: readonly TestModule[]): Promise<void> {
-    for (const { moduleId } of modules) this.unfinished.delete(moduleId);
     return this.writeAfterLast(modules);
   }
 

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { KNOWN_FAILURES_FILE } from "../lib/portability-known-failures.js";
 import { isMainModule } from "../lib/main-module.mjs";
+import { jobsThatRan } from "../lib/portability-check/gather.js";
 import { indexReports, reportArtifact, type Platform, type ReportArtifact, type ReportIndex } from "../lib/portability-verdict/reports.js";
 import { compareReports, failingCases, type Comparison, type Verdict, type VerdictRow } from "../lib/portability-verdict/verdicts.js";
 
@@ -30,7 +31,8 @@ const apiNightly = apiRun.pick({ head_sha: true }).extend({
   conclusion: z.string(),
 });
 const apiArtifact = z.object({ name: z.string(), expired: z.boolean() });
-const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable(), id: z.number().int().positive().optional() });
+const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable(), id: z.number().int().positive().optional(),
+  started_at: z.string().nullable().optional() });
 const apiAnnotation = z.object({ message: z.string().nullable() });
 const partialReport = z.object({ unfinishedFiles: z.array(z.string()).optional() });
 
@@ -89,7 +91,7 @@ interface TargetedJob extends Pick<ReportArtifact, "os" | "shard" | "attempt"> {
 type DispatchEvidence = Pick<Comparison, "branch" | "branchArtifacts" | "failedJobs" | "stoppedJobs">;
 
 function targetedJobs(jobs: readonly Job[], artifacts: readonly ReportArtifact[]): TargetedJob[] {
-  return jobs.flatMap(job => {
+  return jobsThatRan(jobs).flatMap(job => {
     const [, runner, shard] = /^Portability targeted \((windows-latest|macos-latest), (\d+)\)$/u.exec(job.name) ?? [];
     if (shard === undefined) return [];
     const os = runner === "windows-latest" ? "Windows" : "macOS";
@@ -119,7 +121,9 @@ function failed(job: Job): boolean { return job.conclusion === "failure" || job.
 /** GitHub concludes a job at its time limit as cancelled, like one a person or a newer run stopped, and annotates why */
 function stopCause(port: PortabilityPort, { id, conclusion }: Job): string {
   if (conclusion !== "cancelled") return "The job failed before all its files ran.";
-  const cause = id === undefined ? undefined : port.annotations(id).find(message => /maximum execution time|cancel/iu.test(message));
+  const messages = id === undefined ? [] : port.annotations(id);
+  // a job at its time limit can carry a plain cancellation message as well
+  const cause = messages.find(message => /maximum execution time/iu.test(message)) ?? messages.find(message => /cancel/iu.test(message));
   return cause === undefined ? "The job was cancelled." : `The job was stopped. GitHub says: ${cause.trim().replace(/\.?$/u, ".")}`;
 }
 
@@ -356,7 +360,7 @@ export const checkout: WholeSuitePort = {
   isAncestor,
   changedFiles: (from, to) => diffNames(from, to, ["--no-renames"]),
   addedFiles: (from, to) => diffNames(from, to, ["--diff-filter=A", "--find-renames"]),
-  annotations: jobId => z.array(apiAnnotation).parse(ghApi(`${jobId}/annotations`, [], undefined, "repos/{owner}/{repo}/check-runs"))
+  annotations: jobId => z.array(apiAnnotation).parse(ghApi(`${jobId}/annotations?per_page=100`, [], undefined, "repos/{owner}/{repo}/check-runs"))
     .flatMap(({ message }) => message === null ? [] : [message]),
 };
 

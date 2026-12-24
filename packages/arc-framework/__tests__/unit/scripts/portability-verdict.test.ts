@@ -142,6 +142,14 @@ describe("portability case attribution", () => {
     expect(portabilityVerdict(branchId, port).rows).toMatchObject([{ verdict: "branch's" }]);
   });
 
+  it("does not take a rerun that stopped before reaching the case for a second result", () => {
+    const stopped = JSON.stringify({ testResults: [], unfinishedFiles: [sample] });
+    const port = fakePort({ branch: { [win]: report([testCase("failed", "Test timed out")]), "portability-files-report-Windows-1-2": stopped } });
+    expect(portabilityVerdict(branchId, port).rows).toMatchObject([
+      { verdict: "unattributed", reason: "Rerun the failed job once before attributing this timeout." },
+    ]);
+  });
+
   it("reports only the dispatch ID when no nightly is ancestral", () => {
     const port = fakePort({ branch: { [win]: report() }, overrides: { isAncestor: () => false } });
     const row = portabilityVerdict(branchId, port).rows[0];
@@ -333,7 +341,7 @@ describe("jobs that stopped early", () => {
   it("names the time limit and the files left, beside the failures the partial report holds", () => {
     const partial = report([testCase()], sample, [`D:\\a\\arc-framework\\arc-framework\\${left.replaceAll("/", "\\")}`]);
     const port = fakePort({ branch: { [win]: partial, [mac]: report([testCase("passed")]) },
-      overrides: { jobs: () => [winJob()], annotations: vi.fn(() => ["Node.js 20 is deprecated", limit]) } });
+      overrides: { jobs: () => [winJob()], annotations: vi.fn(() => ["Node.js 20 is deprecated", "The operation was canceled.", limit]) } });
     expect(portabilityVerdict(branchId, port).rows).toMatchObject([
       { os: "Windows", file: sample, fullName: testCase().fullName },
       { ...row, reason: `The job was stopped. GitHub says: ${limit}. Files without a result (1): ${left}. Dispatch those again, in a smaller run.` },
@@ -363,6 +371,15 @@ describe("jobs that stopped early", () => {
       overrides: { jobs: () => [winJob(1, conclusion), winJob(2, "success")] } })).rows;
     expect(rows("cancelled")).toEqual([]);
     expect(rows("failure")).toMatchObject([{ ...row, reason: expect.stringContaining("records no failing case or file") }]);
+  });
+
+  it("reads a stopped shard's own attempt when only another shard was rerun", () => {
+    const branch = { [win]: report([testCase("passed")], sample, [left]) };
+    const jobs = (rerunAt: string) => () => [{ ...winJob(), started_at: "2026-12-24T18:00:00Z" }, { ...winJob(2), started_at: rerunAt }];
+    const rows = (rerunAt: string) => portabilityVerdict(branchId, fakePort({ branch, overrides: { jobs: jobs(rerunAt) } })).rows;
+    expect(rows("2026-12-24T18:00:00Z")).toMatchObject([{ ...row, reason: expect.stringContaining("Files without a result (1)") }]);
+    expect(rows("2026-12-24T19:00:00Z")).toMatchObject([{ ...row, fullName: "Portability targeted, shard 1, attempt 2",
+      reason: expect.stringContaining("It left no report") }]);
   });
 
   it("sends a whole-suite run to its own summary, and is not misled by a skipped whole-suite job", () => {

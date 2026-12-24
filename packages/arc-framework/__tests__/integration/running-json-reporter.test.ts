@@ -18,8 +18,8 @@ async function project(files: Readonly<Record<string, string>>) {
   roots.push(root);
   for (const [name, body] of Object.entries(files)) await writeFile(join(root, name), body);
   // threads end with the process, so a killed run leaves no worker behind
-  const run = () => execa(process.execPath, [vitest, "run", "--root", root, "--globals", "--pool=threads",
-    `--reporter=${reporter}`, "--outputFile=report.json"], { reject: false, timeout: NESTED_CALL_LIMIT });
+  const run = (options: readonly string[] = [], pool = "threads") => execa(process.execPath, [vitest, "run", "--root", root, "--globals", `--pool=${pool}`,
+    `--reporter=${reporter}`, "--outputFile=report.json", ...options], { reject: false, timeout: NESTED_CALL_LIMIT });
   const report = async (): Promise<unknown> => JSON.parse(await readFile(join(root, "report.json"), "utf8"));
   return { root, run, report };
 }
@@ -62,4 +62,27 @@ it("ends with every file's results and none unfinished, whether or not a file fa
   expect(testResults.map(({ name, status, message }) => [name.split("/").at(-1), status, message]).sort()).toEqual([
     ["broken.test.mjs", "failed", "never loads"], ["fails.test.mjs", "failed", ""], ["passes.test.mjs", "passed", ""],
   ]);
+}, NESTED_CALL_LIMIT * 2);
+
+it("names only its own shard's files, and leaves none unfinished once they all ran", async () => {
+  const { run, report } = await project({ "a.test.mjs": 'it("a", () => {});', "b.test.mjs": 'it("b", () => {});', "c.test.mjs": 'it("c", () => {});' });
+  const ran: string[] = [];
+  for (const shard of ["1/2", "2/2"]) {
+    expect((await run([`--shard=${shard}`])).exitCode).toBe(0);
+    const { testResults, unfinishedFiles } = await report() as { testResults: { name: string }[]; unfinishedFiles: string[] };
+    expect(unfinishedFiles).toEqual([]);
+    ran.push(...testResults.map(({ name }) => name.split("/").at(-1) ?? name));
+  }
+  expect(ran.sort()).toEqual(["a.test.mjs", "b.test.mjs", "c.test.mjs"]);
+}, NESTED_CALL_LIMIT * 3);
+
+it("names a file whose worker died partway, beside the results of the others", async () => {
+  const { run, report } = await project({
+    "dies.test.mjs": 'it("dies", async () => { process.kill(process.pid, "SIGKILL"); await new Promise(() => {}); });',
+    "fine.test.mjs": 'it("finishes", () => {});',
+  });
+  // each file has a process of its own here, so only the one that dies is lost
+  expect((await run([], "forks")).exitCode).toBe(1);
+  expect(await report()).toMatchObject({ unfinishedFiles: [expect.stringMatching(/dies\.test\.mjs$/u)],
+    testResults: expect.arrayContaining([expect.objectContaining({ name: expect.stringMatching(/fine\.test\.mjs$/u), status: "passed" })]) });
 }, NESTED_CALL_LIMIT * 2);

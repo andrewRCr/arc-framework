@@ -90,10 +90,12 @@ describe("named-file portability shards", () => {
     expect(planPlatformShards(timed(six), "macOS")).toMatchObject({ shards: 1, slowestMs: 9 * minute });
     expect(planPlatformShards(timed({ ...six, [store]: 10 * minute }), "Windows").slowestMs).toBe(10 * minute);
     expect(planPlatformShards(timed({ ...six, [timing]: 4 * minute }), "Windows")).toMatchObject({ shards: 1, slowestMs: 10 * minute });
+    const three = Object.fromEntries(Object.entries(six).slice(0, 3));
+    expect(planPlatformShards(timed(three), "macOS").slowestMs).toBe(6 * minute);
   });
 
-  it("gives a burst file a shard of its own", () => {
-    const recorded = new Map<string, unknown>([[`integration-bursts:${burst}`, 1]]);
+  it.each([["with", new Map<string, unknown>([[`integration-bursts:${burst}`, 1]])], ["without", new Map<string, unknown>()]])(
+    "gives a burst file a shard of its own, %s a recording", (_state, recorded) => {
     const files = timed({ [burst]: 15 * minute, ...Object.fromEntries(Array.from({ length: 3 }, (_, index) => [`__tests__/unit/f${String(index)}.test.ts`, 9 * minute])) }, recorded);
     expect(planPlatformShards(files, "Windows")).toMatchObject({ shards: 2, slowestMs: 15 * minute });
   });

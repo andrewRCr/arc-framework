@@ -55,10 +55,12 @@ function unattributed(reason: string): Finding {
   return { verdict: "unattributed", reason };
 }
 
-function firstAttemptTimeout(test: ReportCase, artifacts: readonly ReportArtifact[]): boolean {
+function firstAttemptTimeout(test: ReportCase): boolean {
+  // a rerun that stopped early leaves a report too, so only the case's own later result shows that it ran again
   return test.occurrences.some(({ artifact, status, timeout }) =>
     status === "failed" && timeout && artifact.attempt === 1
-    && !artifacts.some(later => later.os === artifact.os && later.shard === artifact.shard && later.attempt > 1));
+    && !test.occurrences.some(later => later.artifact.shard === artifact.shard && later.artifact.attempt > 1
+      && (later.status === "passed" || later.status === "failed")));
 }
 
 /** Identify cases with at least one failure in the reports. */
@@ -113,7 +115,7 @@ function compareCase(test: ReportCase, comparison: Comparison): Finding {
   if (missingShard !== undefined) return unattributed(`The nightly shard archive ${missingShard} is missing its report.`);
   if (comparison.addedFiles.has(test.file)) return { verdict: "branch's", reason: "The branch added the test file." };
   if (timingFiles.has(test.file)) return unattributed("The named-files dispatch runs the timing suites after its other files.");
-  if (firstAttemptTimeout(test, comparison.branchArtifacts)) return unattributed("Rerun the failed job once before attributing this timeout.");
+  if (firstAttemptTimeout(test)) return unattributed("Rerun the failed job once before attributing this timeout.");
   if (comparison.nightly === undefined) return unattributed("No completed nightly on main has a head ancestral to this dispatch.");
   return compareWithNightly(test, comparison.nightly);
 }

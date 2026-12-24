@@ -1076,8 +1076,8 @@ jobs:
       if: ${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}
       shell: bash
       run: |
-        # The list may be split over lines, which a plain read would stop at.
-        read -d '' -ra files <<< "$PORTABILITY_FILES" || true
+        # The list may be split over lines, which a plain read would stop at, and those may end as Windows ends them.
+        read -d '' -ra files <<< "${PORTABILITY_FILES//$'\r'/}" || true
         if (( ${#files[@]} == 0 )); then
           echo "::error::No portability files supplied"
           exit 1

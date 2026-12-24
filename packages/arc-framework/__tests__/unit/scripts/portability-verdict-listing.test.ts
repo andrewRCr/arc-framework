@@ -26,7 +26,7 @@ describe("scheduled nightly listing", () => {
   it("reads the messages GitHub attached to a job", () => {
     const command = vi.mocked(execFileSync).mockClear().mockReturnValueOnce(JSON.stringify([{ message: "Stopped" }, { message: null }]));
     expect(checkout.annotations(41)).toEqual(["Stopped"]);
-    expect(command).toHaveBeenCalledExactlyOnceWith("gh", ["api", "repos/{owner}/{repo}/check-runs/41/annotations"], expect.anything());
+    expect(command).toHaveBeenCalledExactlyOnceWith("gh", ["api", "repos/{owner}/{repo}/check-runs/41/annotations?per_page=100"], expect.anything());
   });
 
   it("rejects a malformed run listing", () => {
