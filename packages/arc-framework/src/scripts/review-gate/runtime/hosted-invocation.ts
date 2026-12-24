@@ -17,6 +17,8 @@ import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-sh
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { readReviewCopyInDiff } from "./review-launch-earlier-code.js";
 import { laterCodeReadBasis, readReviewClosure } from "./review-closure.js";
+import { readOwedCompletePass } from "./owed-complete-pass.js";
+import { completePassContext } from "../policy/review-next-pass-schema.js";
 import type { ReviewInvocationContext } from "./invocation.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
@@ -31,10 +33,10 @@ import type { ReviewRequirementV2 } from "../core/gate-contract-v2-schema.js";
 import { hasHeadBoundLaterReads } from "../policy/review-source-eligibility.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 
-/** admit one explicit later whole-target request against the owning lane's fresh pass count */
+/** admit one whole-target complete pass against the owning lane's fresh pass count, as a later read or as the pass the bar still owes */
 export async function authorizeLaterHostedCapacity(input: {
   request: HostedRequestEnvelope; standardReview: StandardReviewObligationProjection; logicalPass: number;
-  completedPasses: number; completePasses: number; laterRead: "fix" | "difference"; progress: LaneProgressState | null;
+  completedPasses: number; completePasses: number; laterRead?: "fix" | "difference"; progress: LaneProgressState | null;
   localCodeReaderUnavailable?: true; evidence: EvidenceBoundReviewPolicyDependencies;
 }): Promise<number> {
   const { request, logicalPass, completedPasses, completePasses, laterRead } = input;
@@ -45,10 +47,12 @@ export async function authorizeLaterHostedCapacity(input: {
     schemaVersion: 1, lane: "standard", target: request.target, completedPasses, standardReview: input.standardReview,
     attempts: active.filter(attempt => attempt.outcome !== "pending").map(projectReviewPolicyAttempt),
     ...(request.ceilingOverride === undefined ? {} : { ceilingOverride: request.ceilingOverride }),
+    ...(laterRead !== undefined || request.invocation === undefined ? {} : { invocation: request.invocation }),
   }, { terminalResponsePerformed: false }, { sourceId: request.provider, nextAction: "hosted-request" }, {
-    ...input.evidence, chosenCoverage: "complete", passNumbers: { next: logicalPass }, laterReadSource: request.provider,
+    ...input.evidence, chosenCoverage: "complete", passNumbers: { next: logicalPass },
+    ...(laterRead === undefined ? {} : { laterReadSource: request.provider }),
     localCodeReaderUnavailable: input.localCodeReaderUnavailable,
-    nextPassContext: { completePasses, convergence: "none", responseDue: false, incremental: null, laterRead },
+    nextPassContext: { ...completePassContext(completePasses), ...(laterRead === undefined ? {} : { laterRead }) },
   });
   if (result.payload.pass !== logicalPass) throw new Error("Hosted review capacity changed before durable admission.");
   return completedPasses;
@@ -74,11 +78,12 @@ export async function readSingletonHostedTerms(input: ReviewInvocationInput & Re
   const { boundary, target, provider, workItem: owner } = input;
   const carried = { reservation: boundary.reservation, laterRead: false };
   if (boundary.locus !== "publication-claimed" || owner === undefined || boundary.headSha !== target.headSha) return carried;
-  const later = input.admitCapacity && laterCodeReadBasis(await readHostedLaterClosure({ ...input,
-    headSha: target.headSha, fullErrand: false })) !== undefined;
-  if (!later && input.replayRequirement === undefined) return carried;
+  const closure = input.admitCapacity ? await readHostedLaterClosure({ ...input, headSha: target.headSha, fullErrand: false }) : undefined;
+  const later = laterCodeReadBasis(closure) !== undefined;
   if (boundary.reservation !== null) return { reservation: boundary.reservation, laterRead: later };
-  const terms = input.replayRequirement ?? await readHostedPredecessorTerms({ ...input, owner });
+  const owedPass = later || closure === undefined ? undefined : await readOwedCompletePass({ ...input, owner, closure, headSha: target.headSha });
+  if (!later && input.replayRequirement === undefined && owedPass === undefined) return carried;
+  const terms = input.replayRequirement ?? owedPass?.terms ?? await readHostedPredecessorTerms({ ...input, owner });
   if (terms === undefined) return carried;
   const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = terms;
   return { laterRead: later, reservation: createSingletonStandardReviewReservation({

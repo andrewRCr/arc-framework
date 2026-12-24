@@ -42,6 +42,10 @@ import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, run
   from "../policy/review-source-eligibility.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { owedCompletePassTerms } from "./owed-complete-pass.js";
+
+const OWED_COMPLETE_PASS = "The last complete pass and its fixes' reads found something critical or major. Run another complete pass at "
+  + "this head, or obtain an Owner-accepted stop, then retry.";
 
 type CriteriaLaunch = Extract<ReviewLaunch, { artifacts: unknown }>;
 
@@ -375,7 +379,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
     ...(codeBar === undefined ? {} : { codeBar }),
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
-      ...comparison.blockers],
+      ...comparison.blockers, ...await owedPassBlockers(input, code, codeBar, headSha)],
     ...(pending.cancelled === undefined ? {} : { cancelled: pending.cancelled }),
     retired: [...pending.retired, ...code.retired] };
 }
@@ -405,6 +409,17 @@ function readCreditedCodeBar(code: CodeClosure, comparison: Omit<ReviewClosure, 
     producerId = look.outcome.correctionScope?.predecessorProducerId;
   }
   return undefined;
+}
+
+/** the complete pass a merge waits for where the lane's reads ended short of its bar; a push does not wait for it */
+async function owedPassBlockers(input: ClosureInput, code: CodeClosure, bar: ReviewClosure["codeBar"], headSha: string):
+Promise<ReviewClosure["blockers"]> {
+  if (input.act !== "merge" || input.ownerAccepted === true || input.expectsCodeRead === false) return [];
+  const complete = code.concluded.find(({ outcome }) => outcome.attemptId === bar?.completeProducerId)?.outcome;
+  if (owedCompletePassTerms(bar, complete) === undefined) return [];
+  const { settings } = await readConfigSettings(input.cwd);
+  return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0 ? []
+    : [{ kind: "code-read-owed", headSha, remedy: OWED_COMPLETE_PASS }];
 }
 
 function closureHeadMoved(): ReviewOwnerSelectionError {

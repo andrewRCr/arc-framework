@@ -1,0 +1,71 @@
+/** the complete pass a review lane still owes where its last one missed the bar and its terms ask for another */
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import type { Store } from "../../../lib/store/contract.js";
+import { readConfigSettings } from "../../../lib/config/status-reader.js";
+import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
+import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
+import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
+import { StandardReviewObligationProjectionSchema, type StandardReviewObligationProjection }
+  from "../policy/standard-review-projection-schema.js";
+import type { ReviewClosure } from "../review-closure-schema.js";
+
+/** the review terms a producer's stored requirement holds, as a lane request carries them */
+export function requirementTerms(requirement: NonNullable<ReviewOutcome["requirement"]>): StandardReviewObligationProjection {
+  const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = requirement;
+  return StandardReviewObligationProjectionSchema.parse({ obligation, reasons, rubricVersion, rubricDigest, retrigger, count });
+}
+
+/** the review terms a producer ran under, as its stored outcome holds them */
+export function producerReviewTerms(outcome: Pick<ReviewOutcome, "requirement" | "hosted">): StandardReviewObligationProjection | undefined {
+  const requirement = outcome.hosted?.requirement ?? outcome.requirement;
+  return requirement === undefined ? undefined : requirementTerms(requirement);
+}
+
+/**
+ * the terms under which a lane whose reads are done still owes a complete pass.
+ *
+ * the bar is a complete pass with nothing critical or major and clean reads of its fixes. short of it, `incremental`
+ * terms close on those reads, and `full-final` takes another complete pass or an accepted stop.
+ *
+ * @param bar - The credited bar, whose counts cover the last complete pass and each read since.
+ * @param complete - The outcome of the bar's complete pass.
+ */
+export function owedCompletePassTerms(bar: ReviewClosure["codeBar"], complete: ReviewOutcome | undefined):
+StandardReviewObligationProjection | undefined {
+  if (bar === undefined || complete === undefined || bar.critical + bar.major === 0) return undefined;
+  const terms = producerReviewTerms(complete);
+  return terms?.retrigger === "full-final" ? terms : undefined;
+}
+
+/** a complete pass still owed, with its terms, the project's sources in order and the launch standing at the head, if any */
+export interface OwedCompletePass { terms: StandardReviewObligationProjection; sources: readonly string[]; launchId?: string }
+
+/** the outcome of the complete pass a closure's bar starts from */
+async function readBarProducer(input: { store: Store; owner: OwnerIdentity; closure: ReviewClosure }): Promise<ReviewOutcome | undefined> {
+  const producerId = input.closure.codeBar?.completeProducerId;
+  if (producerId === undefined) return undefined;
+  const listing = await createReviewOutcomePort(input.store, input.owner).list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  return listing.records.find(({ value }) => value.attemptId === producerId)?.value;
+}
+
+/**
+ * read whether a published unit's lane still owes a complete pass at the head its closure compared.
+ *
+ * @param input - The owner's store and checkout, and its closure at the head. An obligation the closure already names
+ *   comes first, and a stop that holds, or review turned off, leaves no pass to owe.
+ */
+export async function readOwedCompletePass(input: { cwd: string; store: Store; owner: OwnerIdentity; closure: ReviewClosure; headSha: string }):
+Promise<OwedCompletePass | undefined> {
+  const { closure: { codeBar, blockers, acceptedStop } } = input;
+  if (codeBar === undefined || codeBar.critical + codeBar.major === 0 || blockers.length > 0 || acceptedStop?.kind === "holds") return undefined;
+  const [complete, { settings }] = await Promise.all([readBarProducer(input), readConfigSettings(input.cwd)]);
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const terms = owedCompletePassTerms(codeBar, complete);
+  if (terms === undefined || sources.length === 0) return undefined;
+  const launch = (await listLiveReviewLaunches(input.store, input.owner)).map(record => record.value)
+    .filter(({ binding }) => (binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha) === input.headSha).at(-1);
+  return { terms, sources, ...(launch === undefined ? {} : { launchId: launch.id }) };
+}

@@ -150,6 +150,20 @@ function sourcesAfterPublication(request: Request, sources: readonly string[]): 
   return awaiting === undefined ? {} : { first };
 }
 
+/**
+ * the lane's own next pass, where what an act waits for is another complete pass: the act's request alone would only
+ * report the same obligation, so the lane is resolved for the pass and the act is rechecked after it.
+ */
+function lanePass(closure: ReviewClosure, request: Request) {
+  const blocker = closure.blockers[0];
+  const { codeBar } = closure;
+  if (blocker?.kind !== "code-read-owed" || codeBar === undefined || codeBar.critical + codeBar.major === 0) return undefined;
+  const { errandAct, ...lane } = request;
+  void errandAct;
+  return { continuation: resolveAgain(blocker.remedy, "Resolve the lane's next pass", lane),
+    retry: resolveAgain("The lane's next pass has its result.", "Recheck the act", request) };
+}
+
 /** project the closure before a push or merge ask while leaving ordinary lane routing available */
 export async function resolveErrandActClosure(input: Invocation, request: Request, errandAct: Act) {
   const [live, { branch, headSha }, { settings }] = await Promise.all([
@@ -185,7 +199,7 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   const blocker = closure.blockers[0];
   if (blocker !== undefined) return {
     ...facts, state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },
-    ...closureStepWithReturn(closure, request, { sources, errand: true, launches: true })
+    ...closureStepWithReturn(closure, request, { sources, errand: true, launches: true }) ?? lanePass(closure, request)
       ?? { continuation: resolveAgain(blocker.remedy, "After addressing the obligation, recheck the act", request) },
   };
   if (errandAct !== "push") {

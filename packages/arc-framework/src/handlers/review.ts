@@ -46,6 +46,7 @@ import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review
 
 import { readOwedReviewSources } from "../scripts/review-gate/runtime/review-launch-routing.js";
 import { laterCodeReadBasis, readActReviewClosure, readReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { readOwedCompletePass } from "../scripts/review-gate/runtime/owed-complete-pass.js";
 import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-additional-pass.js";
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
@@ -3576,14 +3577,17 @@ async function executeDefaultHostedRequest(
           throw new Error("The Owner's accepted stop still holds. Obtain approval for an additional complete pass before requesting review.");
         }
         const laterRead = laterCodeReadBasis(laterClosure);
-        if (laterRead !== undefined) {
+        const owedPass = laterRead !== undefined || laterClosure === undefined || context.reservation === null || bound.workItem === undefined
+          ? undefined : await readOwedCompletePass({ cwd: root, store: bound.reads?.live ?? bound.store, owner: bound.workItem, closure: laterClosure,
+            headSha: request.target.headSha });
+        if (laterRead !== undefined || owedPass !== undefined) {
           if (!launched) throw new Error("Size the exact whole target and supply the launch to arc review hosted request.");
           return authorizeLaterHostedCapacity({
             request, standardReview, laterRead, logicalPass, completedPasses: indexedCompletedPasses,
             completePasses: launchedCapacity?.completePasses ?? 0, progress,
             localCodeReaderUnavailable: launch?.localCodeReaderUnavailable,
             evidence: {
-              sources: policy.sources, maxPasses: policy.maxPasses,
+              sources: owedPass === undefined ? policy.sources : sources, maxPasses: policy.maxPasses,
               resultReader: createRepositoryReviewResultReader(publisher, bound), dispositionStore: family.ports.dispositions,
               confirmTarget: attempted => Promise.resolve(attempted),
             },

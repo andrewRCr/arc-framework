@@ -19,7 +19,8 @@ import {
 } from "./policy/hosted-reservation-admission.js";
 import type { HostedReservationDischarge, HostedReservationDischargeReader } from
   "./policy/hosted-reservation-discharge.js";
-import type { StandardReviewReservationV1 } from "./policy/integration-boundary-locus.js";
+import { createSingletonStandardReviewReservation, type StandardReviewReservationV1 } from "./policy/integration-boundary-locus.js";
+import { readOwedCompletePass, type OwedCompletePass } from "./runtime/owed-complete-pass.js";
 import { composeSingletonReviewObligation, type RoutedReviewObligation } from "./status.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
@@ -239,9 +240,9 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const accepted = input.judgment?.additionalPassAuthorization === undefined
     ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
-  const { later, owedRead, owesLaterRead } = await readSingletonLaterStatus(input);
+  const { later, owedRead, owesLaterRead, owedPass } = await readSingletonLaterStatus(input);
   if (later !== undefined) return later;
-  const { reservation } = boundary;
+  const reservation = boundary.reservation ?? reserveOwedPass(input, owedPass);
   if (reservation === null) return { state: "settled", detail: "No hosted review was reserved across publication." };
   const { settings } = await readConfigSettings(input.cwd);
   const base = await readGitCandidateTargetBase({ ...input, revision: target.headSha,
@@ -252,7 +253,8 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const dischargeInput = { reservation, baseRevision: base.base, approvedHead: target.headSha, changeRequest: target,
     singletonOwnerUid: boundary.ownerUid };
   const read = await readDischarge(dischargeInput);
-  const observed = owesLaterRead === true ? projectCompletePass(read, read.nextPassContext?.completePasses ?? 0) : read;
+  const observed = owedPass !== undefined ? projectOwedPassDischarge(read, reservation)
+    : owesLaterRead === true ? projectCompletePass(read, read.nextPassContext?.completePasses ?? 0) : read;
   const judgment = await readSingletonStatusGrants(input, base.base, observed.requestCoverage);
   const discharge = judgment?.additionalPassAuthorization?.basis === undefined ? observed
     : await projectHeldSingletonDischarge({ ...input, reservation, judgment }, observed);
@@ -261,7 +263,9 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
       baseRevision: base.base }, discharge, dischargeInput)
     : undefined;
   return composeSingletonReviewObligation({
-    statusRoute: input.statusRoute, discharge, request, owedRead,
+    statusRoute: input.statusRoute, discharge, request,
+    owedRead: owedRead ?? (owedPass?.launchId === undefined ? undefined
+      : { launchId: owedPass.launchId, headSha: target.headSha, sources: [...reservation.sources] }),
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
   });
 }
@@ -277,7 +281,7 @@ async function readHeadBoundSingletonPassFailure(input: Parameters<typeof readHe
 
 /** the later read status names first, else the read the closure owes on the pull request, which its request runs */
 async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]):
-Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean }> {
+Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean; owedPass?: OwedCompletePass }> {
   if (input.workItem === undefined || input.judgment?.additionalPassAuthorization !== undefined) return {};
   const bound = resolveReviewInvocation(input);
   const headSha = input.target.headSha;
@@ -287,11 +291,29 @@ Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLa
   const laterRead = laterCodeReadBasis(closure);
   const otherwiseBlocked = closure.blockers.some(blocker => blocker.kind !== "code-fix-read-owed");
   if (laterRead === undefined || otherwiseBlocked) {
-    return { owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
+    const owedPass = await readOwedCompletePass({ cwd: input.cwd, store: bound.store, owner: input.workItem, closure, headSha });
+    return { owedPass, owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
   }
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   return { later: projectLaterReviewStatus({ ...input.judgment, sources, target: input.target, laterRead, route: input.statusRoute }) };
+}
+
+/** the reservation a complete pass still owed at the published head takes, where publication reserved none */
+function reserveOwedPass(input: Pick<Parameters<typeof readHeadBoundSingletonStatus>[0], "boundary" | "target">,
+  owed: OwedCompletePass | undefined): StandardReviewReservationV1 | null {
+  const first = owed?.sources[0];
+  return owed === undefined || first === undefined ? null : createSingletonStandardReviewReservation({
+    ownerUid: input.boundary.ownerUid, repository: input.target.repository, headSha: input.target.headSha,
+    sourceId: first, sources: owed.sources, obligation: owed.terms });
+}
+
+/** a reservation whose lane still owes a complete pass, unless a review it has under way or a response comes first */
+function projectOwedPassDischarge(read: HostedReservationDischarge, reservation: StandardReviewReservationV1): HostedReservationDischarge {
+  if (read.awaitAction !== undefined || read.localResumeAction !== undefined || read.responsePlan !== undefined) return read;
+  return { ...projectCompletePass(read, read.nextPassContext?.completePasses ?? 0), discharged: false,
+    detail: "The last complete pass found something critical or major, so the lane takes another.",
+    nextSource: read.nextSource ?? reservation.sources[0] ?? null };
 }
 
 async function readSingletonStatusGrants(input: Parameters<typeof readHeadBoundSingletonStatus>[0],

@@ -410,7 +410,8 @@ async function performScenarioRepair(f: Fixture, request: object, reviewedHead: 
   return fixedHead;
 }
 
-async function minorRepairs() {
+/** a complete pass with two approved minor repairs and a rejected finding, major unless the case lets the bar be met */
+async function minorRepairs(rejected: "minor" | "major" = "major") {
   const f = await errand();
   const first = await prepareRead(f.review, { ...reviewRequest,
     policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
@@ -421,7 +422,7 @@ async function minorRepairs() {
   ]);
   const { request, response } = await approveScenarioFindings(f, first, identity, [
     ...fixes.map(findingId => ({ findingId, verifiedSeverity: "minor" as const, verificationRefs: [fixedPath], disposition: "fix" as const })),
-    { findingId: "rejected-change", verifiedSeverity: "major", verificationRefs: [reviewedPath], disposition: "reject" },
+    { findingId: "rejected-change", verifiedSeverity: rejected, verificationRefs: [reviewedPath], disposition: "reject" },
   ]);
   expect(response).toMatchObject({ state: "ready-to-fix" });
   const fixedHead = await performScenarioRepair(f, request, f.head, fixedPath, "export const retained = false;\n");
@@ -688,7 +689,7 @@ registerHooks({
 }
 
 it("closes two disjoint repair reads against their complete pass only while the middle read stands", async () => {
-  const { f, first, fixedHead } = await minorRepairs();
+  const { f, first, fixedHead } = await minorRepairs("minor");
   const middle = await prepareRead(f.review, reviewRequest, "incremental");
   await attestRead(f.review, middle, "second-repair-findings", [{
     findingId: "still-wrong", severity: "minor", locus: `${fixedPath}:1`, evidenceUrlOrId: "second-repair-findings",
@@ -730,7 +731,9 @@ it("carries an approved code repair once base already holds its edit", async () 
   const first = await prepareRead(f.review, { ...reviewRequest,
     policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
   await attestRead(f.review, first, "base-carries-repair", fixedPath);
-  const { request } = await approveScenarioFinding(f, first, fixedPath, identity, "fix");
+  // a minor finding leaves the pass's bar met, so only the fix's own read is in question
+  const { request } = await approveScenarioFindings(f, first, identity, [{ findingId: "fix-value", verifiedSeverity: "minor",
+    verificationRefs: [fixedPath], disposition: "fix" }]);
   const fixedHead = await performScenarioRepair(f, request, f.head, "repair.ts", "export const defaultValue = false;\n");
   await f.git("push", "origin", "HEAD");
   await checkAsks(f, fixedHead, { blockers: expect.arrayContaining([
