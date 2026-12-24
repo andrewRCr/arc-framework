@@ -5,13 +5,11 @@
 - **Purpose:** Build a behavioral evaluation and regression harness for ARC's agent-executed workflows, beginning with a
   small pre-release scenario suite and growing toward CI-integrated coverage.
 
-**Readiness:** maturing. An independent review of the reshaped draft found it not ready, and three questions went back
-to shaping. All three are settled: what counts as a regression between two ARC versions (§ Regression between ARC
-versions), which build a run uses (§ Runner), and where a scenario's rules live (§ Pass marks and rules). Still open:
-what keeps the trial boundary, the runner's container mode or a sandbox of our own (§ Runner). A rehearsal settles it,
-after its consequences for the sign-in on the machine it runs on are traced. The findings that wait on them are in
-`notes-workflow-eval-harness.md`. The runner is chosen, and the first batch, a screen and two comparisons have run (§
-First results).
+**Readiness:** maturing. An independent review of the reshaped draft found it not ready, and its questions went back to
+shaping. All are settled: what counts as a regression between two ARC versions (§ Regression between ARC versions),
+which build a run uses and what keeps the trial boundary (§ Runner), and where a scenario's rules live (§ Pass marks and
+rules). The boundary was settled by rehearsal. The earlier findings are in `notes-workflow-eval-harness.md`. The runner
+is chosen, and the first batch, a screen and two comparisons have run (§ First results).
 
 ---
 
@@ -86,9 +84,9 @@ rule and scorer as its own files (§ Pass marks and rules); the wider-level run 
 place in the repository (§ Where it lives); the command that lists what a release should run, with its listing of
 possible regressions (§ Cost, § Regression between ARC versions); the build of a run from the commit under test (§
 Runner); the third slip in the scorer (§ The simulated person); the audit of the review keys (§ Scenarios); the tool
-rule, its record check, the trial boundary's two tests, a usage stop that holds scoring, and the validity checks' two
-rules (§ Runner); the coverage map's states and columns (§ Loaded text); the strategy's three passages; and the
-published results.
+rule, its record check, the trial boundary's token, network filter and tests, a usage stop that holds scoring, and the
+validity checks' two rules (§ Runner); the coverage map's states and columns (§ Loaded text); the strategy's three
+passages; and the published results.
 
 **Success signal:** at least one part of ARC is changed or cut because of a published result, and a release's scenarios
 can be chosen, priced and run with one command.
@@ -139,10 +137,10 @@ here, and two go to `unit-scoped-review`.
 
 The two that move wait on loaded text that `unit-scoped-review` writes, so keeping them here would hold this unit open
 on that unit's schedule. Their results are first used in that unit's spec, so nothing is lost in between, and its
-inbound list holds both with their pass mark. This unit supplies what they need: the harness in the repository, with the
-way another unit adds a scenario's mark and scorer; the two-task job as a scenario, with the results of the run that
-stops at every task kept; a run built from any commit, which is how text not yet on `main` is loaded (§ Runner); and
-what a trial costs (§ Cost).
+inbound list holds both with their pass mark (`98515d27`). This unit supplies what they need: the harness in the
+repository, with the way another unit adds a scenario's mark and scorer; the two-task job as a scenario, with the
+results of the run that stops at every task kept; a run built from any commit, which is how text not yet on `main` is
+loaded (§ Runner); and what a trial costs (§ Cost).
 
 **The spec scenario.** An ARC session writes a spec from a settled draft, and its cost is recorded. The failure a spec
 exists to prevent is a builder guessing at a point the draft never settled, so the scenario plants that failure: the
@@ -180,8 +178,8 @@ nothing passes.
 - **A recorded measure has to be one the instruction as written could meet.** One floor asked for a file to be opened
   before the look that makes its trigger true, which no session following the line could do.
 - **Reading rules are written before the trials they govern,** and every departure from them is listed with the result.
-- **A cap leaves room for the trials in flight.** The runner checks its token cap only before starting a trial. So the
-  cap admits trials and is not a ceiling: a batch can pass it by what is in flight, as the second comparison did by
+- **A cap leaves room for the trials in flight.** The batch script checks its token cap only before starting a trial. So
+  the cap admits trials and is not a ceiling: a batch can pass it by what is in flight, as the second comparison did by
   about 6%. Scoring runs after the trials and is not admitted either: the judge's and the slip check's calls are counted
   in a batch's total, under 1% of the first batch's, so the cap is set with room for them too.
 - **Each result gives the spread across its repeats,** of calls and of stops, beside a plain agent's, and not only the
@@ -558,9 +556,9 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
   (§ Baselines). A scenario is due when any of those changed since its last result, when the model or the reasoning
   level differs from that result's, when only the coding tool's version differs, or when it has no result. An automatic
   run would need an API key billed by the token, and goes to `workflow-eval-coverage` with growth toward CI.
-- **Every run uses Claude Code's normal sign-in.** The runner first clears any API key from the environment, since
-  headless Claude Code would use it without saying so (`ANTHROPIC_API_KEY`). A run on a key, with its dollar cap and key
-  handling, is `workflow-eval-coverage`'s (§ Scope).
+- **Every run is on the person's subscription,** through a token made for trials (§ Runner). The launcher first clears
+  any API key from the environment, since headless Claude Code would use it without saying so (`ANTHROPIC_API_KEY`). A
+  run on a key, with its dollar cap and key handling, is `workflow-eval-coverage`'s (§ Scope).
 - **Every batch has a cap** on tokens, on time for each trial and on retries, and stops at a usage limit. The token cap
   is checked before each trial starts, so it admits trials and is set with room for those in flight and for scoring,
   which runs afterwards and is counted but not admitted. Coder Eval retries a rate limit instead
@@ -584,10 +582,10 @@ Evaluation has to fit one person's subscription, so spending is always chosen:
 ## Runner
 
 **Choice:** Coder Eval (Apache 2.0, beta), pinned to one version, 0.12.20 for the first trials, with telemetry off. It
-drives Claude Code and Codex, plays the simulated person, records each conversation, and works with a normal Claude
-sign-in. The first scenarios run on Claude Code only. A scenario's own files name no coding tool: what differs by tool,
-which is how a session is opened, how it signs in and how a trial's tokens are read from its records, is kept in one
-place, so adding the Codex CLI is one new entry there (§ Scope). Our own scripts supply what it lacks:
+drives Claude Code and Codex, plays the simulated person, records each conversation, and runs on a Claude subscription
+without an API key. The first scenarios run on Claude Code only. A scenario's own files name no coding tool: what
+differs by tool, which is how a session is opened, how it signs in and how a trial's tokens are read from its records,
+is kept in one place, so adding the Codex CLI is one new entry there (§ Scope). Our own scripts supply what it lacks:
 
 - **A stop at a usage limit.** The tool retries for minutes; the batch script ends the trial within seconds, and the
   batch stays stopped until a person restarts it. The stop holds every later call, scoring included.
@@ -604,7 +602,7 @@ runner ships it, the runner's is used, and a script that stays says what the run
 0.12.20, three things those scripts did are the runner's own: versions that differ in the prompt or the settings, which
 are its experiment variants, with a version that has its own starting repository as a task of its own; repeats; and
 grading a finished run again. The runner's own judge with no tools calls the API with a key
-(`_resolve_direct_judge_transport`), which a run on the normal sign-in does not have, so the judge above stays ours. The
+(`_resolve_direct_judge_transport`), which a run on a subscription does not have, so the judge above stays ours. The
 runner has no stop or budget that spans a batch, no check of what its simulated person said, and no comparison of a
 finished run with an earlier one, so those stay ours.
 
@@ -615,24 +613,42 @@ scoring code. Superpowers' harness is close in purpose, but states no license. I
 sign-in. A runner built from scratch would repeat what these already do. These were read once, when the runner was
 chosen, and no edition was recorded; each is read again, with its edition named, before the first ADR cites it.
 
-**Isolation, the boundary:** a trial writes only its own work directory, its own session records and the sign-in, which
-the coding tool refreshes, reads nothing under a home but the sign-in and the pinned tools, and holds no credential but
-the sign-in. So it has no GitHub access, no other repository and none of the person's own instructions. Paths outside
-the homes stay readable, and the network stays open, because the model call needs it. Each trial, and each call to the
-person and the judge, runs inside a sandbox that keeps this boundary (bubblewrap, so Linux only for now), and a batch
-does not start where the sandbox is missing. The build proves the boundary with tests, two of them named here because
-the first trials did not meet them: a trial can create or change nothing in the coding tool's configuration folder but
-the sign-in, and a trial installs no package. Connectors tied to the account, such as mail and calendar, come with the
-sign-in rather than the home, so a setting switches them off. The agent is approved for a named list of tools. The
-coding tool still offers others, and a call to one is refused only because nobody answers its permission prompt, so the
-tools that act on the account or on other sessions (scheduling, remote triggers, messages between sessions) are removed
-by name. Every trial's record is read for the calls each session made, and a call to a connector or to a tool outside
-the list voids the trial.
+**Isolation, the boundary:** a trial writes only its own work directory and its own session records, reads nothing under
+a home but the pinned tools, reaches no host but the model's, and holds no credential but a token made for trials. So it
+has no GitHub access, no other repository, no package registry, and none of the person's own instructions, settings or
+sign-in. Paths outside the homes stay readable. Each trial, and each call to the person and the judge, runs inside a
+sandbox that keeps this boundary, and a batch does not start where the sandbox is missing. Three parts keep it, on Linux
+only for now:
 
-**What the first trials ran with** was wider than that boundary. The coding tool's configuration folder was shared by
-trials running together and writable outside a list of masked names, and package downloads were turned off only by the
-package manager's offline setting. Their record check read the connector names a session was offered, not the calls it
-made, and they ran before the tool rule. `notes-workflow-eval-harness.md` holds the account.
+- **An empty configuration folder.** The sandbox (bubblewrap) gives the coding tool a configuration folder that holds
+  only the trial's own session records. Nothing of the machine's own folder is in it, so trials share nothing and a
+  trial cannot touch the sign-in other sessions use.
+- **A token made for trials.** The coding tool issues a long-lived token for scripts (`claude setup-token`) on the same
+  subscription. It is kept in a private file outside the repository and passed into the trial's environment, never on a
+  command line, and every trial's files are searched for it before a result is kept.
+- **A network filter.** The sandbox has no network of its own. A forwarder inside it reaches the runner's own proxy
+  script outside (`egress_proxy.py`), which lets through only the model's hosts and logs every host a trial asked for.
+
+The build proves the boundary with tests: a trial cannot create or change anything in the machine's configuration
+folder, cannot reach a host outside the list, and leaves the token in no file it writes. It was rehearsed in two plain
+design conversations. The ARC version of a trial is untried under it until the build's first one.
+
+**The runner's own container mode** keeps the same three things and was tried first. Rootless podman refuses it at two
+fixed strings in the runner, and its image has to be built from the runner's repository. It is untried under Docker
+itself.
+
+**Tools and connectors.** Connectors tied to the account, such as mail and calendar, come with the account rather than
+the home, so a setting switches them off. The agent is approved for a named list of tools. The coding tool still offers
+others, and a call to one is refused only because nobody answers its permission prompt, so the tools that act on the
+account or on other sessions (scheduling, remote triggers, messages between sessions) are removed by name. Every trial's
+record is read for the calls each session made, and a call to a connector or to a tool outside the list voids the trial.
+
+**What the first trials ran with** was wider than that boundary. They signed in with the machine's own sign-in, in a
+configuration folder shared by trials running together and writable outside a list of masked names. The network was
+open, and package downloads were turned off only by the package manager's offline setting: in the first batch it refused
+twelve code-review trials, and at least one plan-review trial fetched a dependency's package from the registry another
+way. Their record check read the connector names a session was offered, not the calls it made, and they ran before the
+tool rule. `notes-workflow-eval-harness.md` holds the account.
 
 **A plain agent is not an uninstructed one.** Coder Eval starts Claude Code with the tool's own preset instructions
 unless a configuration replaces them (`_resolve_system_prompt` in `coder_eval/agents/claude_code_agent.py`). No scenario
@@ -641,9 +657,9 @@ at a target before deleting or overwriting it, to report outcomes faithfully, to
 give a recommendation. It says nothing on skipping hooks or on amending. So a rule the tool also states can only be
 shown as said twice, and a result holds for Claude Code only.
 
-**Load:** a trial installs no package, and the whole batch runs under one memory cap. In rehearsal, reviewers of real
-changes installed ARC's dependencies to run its tests, and one started the whole integration suite and hung until its
-time limit.
+**Load:** a trial can download nothing, since the registry is outside its hosts, and the whole batch runs under one
+memory cap. In rehearsal, reviewers of real changes installed ARC's dependencies to run its tests, and one started the
+whole integration suite and hung until its time limit.
 
 **The practice project is a finished installation:** project brief, rules and checks filled in and setup complete. A
 half-set-up ARC would measure an installation nobody runs. An ARC trial of a session scenario starts as a person would,
@@ -666,20 +682,21 @@ checks, and the scorers' own tests run on demand. Trial records and prepared rep
 ## Publication
 
 Results name ties, losses, cost and time beside wins, and the person sees them before anything is published. Published
-figures are computed by script from a per-trial table that ships with them.
+figures are computed by script from a per-trial table that ships with them. A published review result names its
+reviewer's model and coding tool.
 
 ## Decisions
 
-| Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Where                                                            | ADR disposition                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
-| A result decides whether a part of ARC is kept, fixed or cut, by a rule that lives with its scenario and is fixed by its commit before the run. A run is built from the commit under test, and the runner's own features come before a script of ours. Plain agents price the whole and are not opponents. Runs are on demand, at each tool's default level, on a pinned Coder Eval, on the normal sign-in, inside a trial boundary of a sandbox and a named tool list. A scenario is due by its named paths, its own files among them, the model and the level, and a baseline outlives a change of the tool's version, shown with it | § Problem, § Pass marks and rules, § Baselines, § Cost, § Runner | A new ADR this unit delivers                                      |
-| Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | § Loaded text                                                    | A new ADR this unit delivers                                      |
-| Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                 |
-| The simulated person's mechanics, the source of review cases and their keys' rule, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § The simulated person, § Scenarios, § Where it lives            | `none`: tactical implementation choices inside the harness        |
-| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                 | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
-| The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | § Pass marks and rules                                           | `none`: temporary, until further trials run                       |
-| A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun. A change of model resets every baseline, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                    | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                     |
-| The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut     |
+| Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Where                                                            | ADR disposition                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A result decides whether a part of ARC is kept, fixed or cut, by a rule that lives with its scenario and is fixed by its commit before the run. A run is built from the commit under test, and the runner's own features come before a script of ours. Plain agents price the whole and are not opponents. Runs are on demand, at each tool's default level, on a pinned Coder Eval, on the person's subscription through a token made for trials, inside a trial boundary of a sandbox, a network filter and a named tool list. A scenario is due by its named paths, its own files among them, the model and the level, and a baseline outlives a change of the tool's version, shown with it | § Problem, § Pass marks and rules, § Baselines, § Cost, § Runner | A new ADR this unit delivers                                      |
+| Loaded text is audited from four sources in order, because a trial shows that a passage is needed and never that a cut is safe                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | § Loaded text                                                    | A new ADR this unit delivers                                      |
+| Evals are not a type system for prose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | § Problem                                                        | Covered by the loaded-text ADR this unit delivers                 |
+| The simulated person's mechanics, the source of review cases and their keys' rule, and the scenarios' directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | § The simulated person, § Scenarios, § Where it lives            | `none`: tactical implementation choices inside the harness        |
+| What goes to `workflow-eval-coverage`: the retest, the trial of a fix check with the question of what a second review pass is worth, the handoff removal test, the Codex CLI as its first addition, and the run on a key among it. Two of the three wider-level runs go to `unit-scoped-review`, which writes the text they wait on. The unit stays one design unit, gauged by the expected size of its spec and diff and not by hours, with a check after the first published results                                                                                                                                                                                                          | § Scope, § Scenarios                                             | `none`: planning boundaries, which meet none of the five criteria |
+| The two fired rules stay held, and "one more fault in five" was a fifth of the known faults for the first batch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | § Pass marks and rules                                           | `none`: temporary, until further trials run                       |
+| A regression is a check that held in every repeat and fails in two of three, shown only by a side-by-side rerun. A change of model resets every baseline, and the command reports and holds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | § Regression between ARC versions                                | Covered by the harness ADR this unit delivers                     |
+| The handoff mismatch is the one real comparison, and its pair is split only when a cut is proposed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | § Loaded text                                                    | `none`: temporary, until `loadset-composition` proposes a cut     |
 
 ## Inbound dispositions
 
