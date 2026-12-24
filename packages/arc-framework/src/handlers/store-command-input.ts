@@ -10,8 +10,8 @@ const list = z.string().min(1);
 const file = z.string().min(1);
 /** A selected inbox and its optional target and output mode. */
 export const InboxInputSchema = z.strictObject({ list, target: SlugSchema.optional(), json: z.boolean().optional() });
-/** Move source fields are optional in the insertion form. */
-export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-9a-f]{8}$/u).optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(), to: list, section: z.string().min(1).optional() });
+/** Move source fields are optional in the insertion form, and a request file stands alone; the handler refuses a mix. */
+export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-9a-f]{8}$/u).optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(), to: list.optional(), section: z.string().min(1).optional(), file: file.optional() });
 /** One entry by its ID, list and version, or a request file alone; the handler refuses a mix. */
 export const EntryEditInputSchema = z.strictObject({ id: EntryIdSchema.optional(), in: list.optional(), expectedVersion: z.string().min(1).optional(),
   clear: z.array(z.string()).optional(), text: file.optional(), file: file.optional(), json: z.boolean().optional() });
@@ -35,7 +35,7 @@ export const CohortRemoveInputSchema = CohortCloseInputSchema.clone();
 /** Canonical schemas for each invocable command path. */
 export const storeCommandInputRegistrations = [
   { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.json": "json" } },
-  { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.section": "section" } },
+  { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.section": "section", "option.file": "file" } },
   { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },
@@ -80,7 +80,7 @@ export const storeCommandInputPolicyDeclarations: readonly CommandInputDeclarati
     })],
   })),
   { commandPath: "route", aliases: [], sites: [declareCliOptionSite("to", {
-    acquisition: "parser-required", schemaOwnership: "owned", schemaField: "to", cancellation: "not-applicable",
+    acquisition: "optional", schemaOwnership: "owned", schemaField: "to", cancellation: "not-applicable",
     automation: { noInput: "require-explicit", flags: ["--to", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "destination selection", subprocess: "none",
   }), ...inboxStdinSites] },
   { commandPath: "locus release", aliases: [], sites: [declareCliOperandSite("slug", {

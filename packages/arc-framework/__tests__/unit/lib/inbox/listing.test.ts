@@ -4,7 +4,8 @@ import { createReferenceFixture } from "../../../helpers/store/reference-fixture
 import { seed, success, testProvenance } from "../../../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { META_REGISTRATION } from "../../../../src/lib/store/kinds/meta/registration.js";
-import { listInbox } from "../../../../src/lib/inbox/listing.js";
+import { listInbox, rowsInList } from "../../../../src/lib/inbox/listing.js";
+import { resolveEntryList } from "../../../../src/lib/inbox/lists.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { recordReferences, OwnerIdentitySchema, sameReference } from "../../../../src/lib/store/identity.js";
 import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identity-record.js";
@@ -155,4 +156,18 @@ it("refuses several listed primaries carrying one UID and resumes after the list
   };
   expect(await listInbox({ list: uid }, { ...context, store })).toMatchObject({ state: "refused", code: "ambiguous-match" });
   expect(await listInbox({ list: uid }, context)).toMatchObject({ state: "listed", entries: [] });
+});
+
+it("parses a saved list once, however often its rows are asked for, and again once it has changed", async () => {
+  const { f, context } = fixture(), reference = f.reference("personal/inbox"), text = "## Work Unit\n\n### **One**\n- _Id:_ `11111111`\n\nProse\n";
+  const rows = async () => {
+    const list = await resolveEntryList("personal", context);
+    if (list.status === "refused") throw new Error(list.refusal.condition);
+    return { list: list.result, read: rowsInList(list.result) };
+  };
+  await seed(f, reference, text);
+  const { list, read } = await rows();
+  expect(rowsInList({ ...list, selector: "by another name" })).toBe(read);
+  success(await f.store.write({ action: "put", reference, expected: list.saved?.version ?? null, content: text.replace("One", "Changed"), provenance: testProvenance }));
+  expect([read, (await rows()).read]).toMatchObject([{ result: [{ title: "One" }] }, { result: [{ title: "Changed" }] }]);
 });

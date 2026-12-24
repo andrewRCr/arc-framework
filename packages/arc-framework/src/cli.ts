@@ -87,7 +87,7 @@ import type {
   ActiveInFlightCliOptions,
 } from "./handlers/active.js";
 import type { EntryEditOptions, EntrySplitOptions } from "./handlers/entry.js";
-import type { RouteOptions } from "./handlers/route.js";
+import type { RouteFileOptions } from "./handlers/route.js";
 import type { StatusCliOptions } from "./handlers/status.js";
 import type { AgendaCliOptions } from "./commands/agenda/index.js";
 import type { SchemaListOptions, SchemaInstallOptions } from "./handlers/schema.js";
@@ -1638,12 +1638,15 @@ const routeCommand = program
   .description("Move a versioned entry, or insert an entry from standard input")
   .option("--from <list>", "Source list for an existing entry")
   .option("--expected-version <version>", "Entry version observed in the source listing")
-  .requiredOption("--to <destination>", "Destination inbox or work item")
+  .option("--to <destination>", "Destination inbox or work item, required without --file")
   .option("--home-version <version>", "Version of the copy at the destination that a late edit replaces")
   .option("--section <name>", "Destination section when its kind has more than one")
   .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: RouteOptions) => {
-    await (await import("./handlers/route.js")).handleRoute(entryId, opts, context);
+  .option("--file <file>", "Read a JSON request that moves several entries from a file or - for stdin")
+  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, { file, to, ...opts }: Partial<RouteFileOptions>) => {
+    if (file !== undefined) return (await import("./handlers/route.js")).handleRouteFile({ ...opts, file, to, entryId }, context);
+    if (to === undefined) return program.error("error: required option '--to <destination>' not specified");
+    return (await import("./handlers/route.js")).handleRoute(entryId, { ...opts, to }, context);
   }));
 addEntryOptions(routeCommand);
 

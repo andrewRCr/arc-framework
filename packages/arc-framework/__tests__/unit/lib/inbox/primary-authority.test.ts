@@ -39,16 +39,17 @@ it.each(["destination-state", "source-owner"] as const)("refuses for a changed %
   expect(await listInbox({ list: to }, context)).toMatchObject({ entries: [{ id: source.id }] });
 });
 
-it("goes again when the work item changes between the reads of a move within its own list", async () => {
+it("goes again when the work item changes after a move within its own list has read it", async () => {
   const h = createLifecycleHarness(), primary = await h.seedMeta("target", { owner: "alice" });
   await h.seed(recordReferences["work-item/inbound"](primary.reference.owner), `## Inbound\n\n${entry()}`);
   const store = Object.create(h.store) as typeof h.store;
   let reads = 0;
   store.read = async input => {
-    if (input.reference.kind === "work-item/meta" && ++reads === 2) ok(await h.store.write({ ...recordPut(primary, {
+    const read = await h.store.read(input);
+    if (input.reference.kind === "work-item/meta" && ++reads === 1) ok(await h.store.write({ ...recordPut(primary, {
       content: renderMetaFile("target", { owner: "alice", state: "Active", priority: "P2" }),
     }), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    return h.store.read(input);
+    return read;
   };
   const context: InboxContext = { store: h.store, identity: "alice", now: () => new Date("2026-02-01"), key: () => "same-home" };
   const listed = await listInbox({ list: "target" }, context);
@@ -57,4 +58,5 @@ it("goes again when the work item changes between the reads of a move within its
   expect(await routeEntry(input, { ...context, store })).toMatchObject({ state: "routed" });
   expect(await listInbox({ list: "target" }, context)).toMatchObject({ entries: [{ id: row.id }] });
   expect(ok(await h.store.read({ reference: primary.reference })).content, "the other session's change stays").toContain("P2");
+  expect(reads, "the work item is read again").toBe(2);
 });

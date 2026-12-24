@@ -8,7 +8,8 @@ import { InboxRowSchema, type InboxContext, type InboxOutcome, type InboxWarning
 import { EntryRemovalsResultSchema, findEntryRemovals, type EntryRemovalsResult } from "../lib/inbox/past-removals.js";
 import { EntrySplitResultSchema, splitEntry, type EntrySplitResult } from "../lib/inbox/split.js";
 import { localCalendarDate } from "../lib/local-calendar-date.js";
-import { inboxOutput, openInboxRuntime, readInboxCommandInput, type InboxHandlerPorts } from "./inbox-runtime.js";
+import { readCommandFile } from "./command-file.js";
+import { inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
 
 type Searched = Extract<EntryRemovalsResult, { state: "searched" }>;
 
@@ -89,14 +90,6 @@ const LIST_FIRST = "List the entry with `arc inbox <list> --json`, then pass the
 
 function isListedEntry(id: string | undefined, version: string | undefined): boolean {
   return InboxRowSchema.shape.id.safeParse(id).success && InboxRowSchema.shape.version.safeParse(version).success;
-}
-
-/** read the file a command names, or standard input for `-` */
-async function readCommandFile(file: string, ports: InboxHandlerPorts): Promise<InboxOutcome<string>> {
-  try { return { status: "ok", result: await readInboxCommandInput(file, ports) }; }
-  catch (error) {
-    return failure("input-unavailable", error instanceof Error ? error.message : String(error), "Name a readable file, or - for standard input, then retry.");
-  }
 }
 
 function printEdit(result: EntryEditResult, output: ReturnType<typeof inboxOutput>): void {

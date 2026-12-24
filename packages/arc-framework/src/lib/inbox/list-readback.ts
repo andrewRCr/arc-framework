@@ -3,13 +3,12 @@ import { rejoinEntryList, splitEntryList, type ListEntry } from "../store/concur
 import { sameReference } from "../store/identity.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { entryVersion } from "../store/kinds/entry-fields.js";
-import { parseEntryList } from "../store/kinds/entry-list.js";
+import { parseEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { Mutation } from "../store/write.js";
 import { hasEntryOptions, type EntryOptions } from "./entry-options.js";
 import { openCommentAt } from "./entry-text.js";
-import type { LeftVerdict } from "./left-entry.js";
+import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
-import type { EntryMoveInput, PreparedEntryMove } from "./mover.js";
 import { failure } from "./refusals.js";
 
 /** an entry that a write puts in a list, or puts back there changed. `options` are what it must say. */
@@ -38,27 +37,13 @@ export function readBackLists(writes: readonly Mutation[], changes: readonly Lis
   return null;
 }
 
-/** read back both lists of one move, or the one list of an insertion
- * @param input - the source, destination and options the move was prepared from
- * @param plan - the prepared move
- * @param today - the date its options were written with
- * @returns why the entry is left, or null when it may be written
- */
-export function readBackMove(input: EntryMoveInput, plan: PreparedEntryMove, today: string): LeftVerdict | null {
-  const { source, destination, entry, section, options } = input;
-  const written = [{ id: plan.entryId, section, raw: plan.raw, ...(options === undefined ? {} : { options: { asked: options, since: today } }) }];
-  const stays = source !== null && sameReference(source.reference, destination.reference);
-  return readBackLists(plan.writes, [{ list: destination, written, removed: stays ? [entry.id] : [] },
-    ...(source === null || stays ? [] : [{ list: source, written: [], removed: [entry.id] }])])?.verdict ?? null;
-}
-
 function readBackList(content: string, change: ListChange): UnfitEntry | null {
   const { list, written, removed } = change, after = entriesIn(content, list);
   for (const entry of written) {
-    const alone = readAlone(entry, list);
-    if ("refusal" in alone) return { id: entry.id, verdict: alone };
+    const alone = readWritten(entry, list);
+    if (alone.status === "refused") return { id: entry.id, verdict: alone };
     const landed = after.filter(({ id }) => id === entry.id);
-    if (landed.length !== 1 || !landed.every(found => entryVersion(found) === alone.version)) return { id: entry.id, verdict: refuseHidden(entry.id, list) };
+    if (landed.length !== 1 || !landed.every(found => entryVersion(found) === alone.result.version)) return { id: entry.id, verdict: refuseHidden(entry.id, list) };
   }
   const leaving = new Set([...removed, ...written.map(({ id }) => id)]);
   const others = entriesIn(list.saved?.content ?? "", list).filter(({ id }) => id === undefined || !leaving.has(id));
@@ -75,12 +60,16 @@ function entriesIn(content: string, { kind }: ResolvedEntryList): ListEntry[] {
   return splitEntryList(content, ENTRY_CONFIGS[kind]).parts.filter(part => part.kind === "entry");
 }
 
-/** read a written entry by itself, so that what it lacks there is its own fault and not its list's */
-function readAlone({ id, section, raw, options }: WrittenEntry, { kind, selector }: ResolvedEntryList): { version: string } | LeftVerdict {
+/** read a written entry by itself, so that what it lacks there is its own fault and not its list's
+ * @param entry - the entry, its section and what it must say
+ * @param list - the list it is to be in
+ * @returns the entry as that list will show it, or an `invalid-text` refusal
+ */
+export function readWritten({ id, section, raw, options }: WrittenEntry, { kind, selector }: ResolvedEntryList): EntryVerdict<ParsedListEntry> {
   if (openCommentAt(raw) !== null) return failure("invalid-text", `The text of entry ${id} opens a comment and never closes it, which would hide what follows it in ${selector}.`,
     "Close the comment with `-->`, or take it out, then retry with the corrected entry.");
   const parsed = parseEntryList(`## ${section}\n\n${raw}\n`, kind), entry = parsed.success && parsed.data.entries.length === 1 ? parsed.data.entries[0] : undefined;
-  if (entry?.id === id && (options === undefined || hasEntryOptions(entry.bytes, options.asked, options.since))) return { version: entry.version };
+  if (entry?.id === id && (options === undefined || hasEntryOptions(entry.bytes, options.asked, options.since))) return { status: "ok", result: entry };
   return failure("invalid-text", `Entry ${id} would not read back from ${selector} as one entry with all that was asked for.`, "Change the text or the value that reads as something else, then retry.");
 }
 

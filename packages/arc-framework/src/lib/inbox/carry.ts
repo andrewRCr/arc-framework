@@ -1,55 +1,41 @@
 /** carry raced source prose without overwriting the destination's managed routing context */
 import { ENTRY_FIELDS, drawEntryId, readRoutedFrom, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
-import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
-import { rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { applyEntryOptions } from "./entry-options.js";
-import { appendEntry, entryHeadingForDestination } from "./entry-text.js";
+import { entryHeadingForDestination } from "./entry-text.js";
 import { mayReplaceEntry } from "./admission.js";
-import { movedEntry, prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
-import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
+import { movedEntry, type EntryMoveInput, type LandedEntry } from "./mover.js";
+import type { DraftRow } from "./list-draft.js";
+import type { InboxContext, InboxOutcome } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { failure } from "./refusals.js";
 
-/** preserve the observed source removal and receipts while replacing or citing its held home
+/** write an edit as it lands beside the copy at its new home: over that copy's text, or as a new entry that cites it
+ * where the carrier may not replace it
  * @param input - source entry and its proven existing destination
- * @param held - existing entry sharing the source's identity
+ * @param copy - the entry there that shares the source's identity
+ * @param taken - every ID that the destination holds
  * @param context - router identity, clock and randomness
- * @returns one atomic survivor carry
+ * @returns the entry as the destination will hold it, or why the copy cannot take the edit
  */
-export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow, context: InboxContext): Promise<InboxOutcome<PreparedEntryMove>> {
-  if (input.section !== held.section) return failure("section-mismatch", `Entry ${held.id} is already held in ${held.section}, not ${input.section}.`,
-    `Retry the survivor carry with --section ${JSON.stringify(held.section)}.`);
-  const now = context.now();
-  const prepared = await prepareEntryMove(input, { ...context, now: () => now });
-  if (prepared.status === "refused") return prepared;
-  const plan = prepared.result;
-  const destination = input.destination;
-  const replaces = mayReplaceEntry(destination, context.identity);
-  const carried = replaces ? "replaced" : "cited";
-  const id = replaces ? held.id : drawEntryId(new Set(splitEntryList(destination.saved?.content ?? "", ENTRY_CONFIGS[destination.kind]).parts.flatMap((part) => part.kind === "entry" && part.id !== undefined ? [part.id] : [])), context.random ?? Math.random);
+export async function carriedEntry(input: EntryMoveInput, copy: DraftRow, taken: ReadonlySet<string>, context: InboxContext): Promise<InboxOutcome<LandedEntry>> {
+  if (input.section !== copy.section) return failure("section-mismatch", `Entry ${copy.id} is already held in ${copy.section}, not ${input.section}.`,
+    `Retry the survivor carry with --section ${JSON.stringify(copy.section)}.`);
+  const { destination } = input, now = context.now();
+  if (mayReplaceEntry(destination, context.identity)) return { status: "ok", result: { id: copy.id, raw: replacing(input, copy, localCalendarDate(now)), carried: "replaced" } };
+  const id = drawEntryId(taken, context.random ?? Math.random);
   const conflict = await entryConflictRefusal(destination, id, context);
-  if (conflict !== null) return conflict;
-  const raw = replaces ? replacing(input, held, localCalendarDate(now))
-    : writeEntryFields(movedEntry(input, context.identity, now), { Id: id, Cites: held.id });
-  const content = replaces ? replaceEntry(destination.saved?.content ?? "", destination.kind, held.id, raw)
-    : appendEntry(destination.saved?.content ?? "", input.section, raw);
-  return { status: "ok", result: { ...plan, entryId: id, raw, carried, writes: plan.writes.map((write, index) => index === 0 && write.action === "put" ? { ...write, content } : write) } };
+  return conflict ?? { status: "ok", result: { id, raw: writeEntryFields(movedEntry(input, context.identity, now), { Id: id, Cites: copy.id }), carried: "cited" } };
 }
 
-function replacing({ entry, destination, options }: EntryMoveInput, held: InboxRow, today: string): string {
-  const raw = replacementProse(entryHeadingForDestination(entry.raw, destination.kind), held);
+function replacing({ entry, destination, options }: EntryMoveInput, copy: DraftRow, today: string): string {
+  const raw = replacementProse(entryHeadingForDestination(entry.raw, destination.kind), copy);
   return options === undefined ? raw : applyEntryOptions(raw, options, today);
 }
 
-function replacementProse(raw: string, held: InboxRow): string {
+function replacementProse(raw: string, copy: DraftRow): string {
   const changes = Object.fromEntries(ENTRY_FIELDS.map((field) => [field, undefined]));
   const prose = writeRoutedFrom(writeEntryFields(raw, changes));
-  const replacement = writeEntryFields(prose, held.fields);
-  return writeRoutedFrom(replacement, readRoutedFrom(held.raw));
-}
-
-function replaceEntry(content: string, kind: EntryMoveInput["destination"]["kind"], id: string, raw: string): string {
-  const split = splitEntryList(content, ENTRY_CONFIGS[kind]);
-  return rejoinEntryList({ parts: split.parts.map((part) => part.kind === "entry" && part.id === id ? { ...part, bytes: raw } : part) });
+  const replacement = writeEntryFields(prose, copy.fields);
+  return writeRoutedFrom(replacement, readRoutedFrom(copy.raw));
 }

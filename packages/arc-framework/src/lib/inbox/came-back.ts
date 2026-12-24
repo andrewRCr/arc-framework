@@ -10,8 +10,9 @@ import { homeLeftFor } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 
 /** where an entry that came back had gone, the open Errand when that place is one, and how its edit is carried to the
- * copy there, or null when the caller can see no copy there */
-export interface CameBack { place: EntryPlace; held: { slug: string; owner: string | null } | null; carry: EntryCarry | null }
+ * copy there, or null when the caller can see no copy there. for another person's inbox `home` is the caller's own, which
+ * stands in for its state alone. */
+export interface CameBack { place: EntryPlace; home: ResolvedEntryList; held: { slug: string; owner: string | null } | null; carry: EntryCarry | null }
 
 /** decide whether an entry came back: its latest receipt here says it left, for a place that still takes entries. it
  * looks no further than that one receipt, because the next step can lie in another person's inbox.
@@ -30,13 +31,22 @@ export async function findCameBack(entry: InboxRow, list: ResolvedEntryList, con
   if (left.result === null) return { status: "ok", result: null };
   const { coordinate, home } = left.result;
   const { place, held } = await findEntryPlace(coordinate, context, home);
-  if (place.selector === null) return { status: "ok", result: { place, held, carry: null } };
+  if (place.selector === null) return { status: "ok", result: { place, home, held, carry: null } };
   const rows = rowsInList(home);
   if (rows.status === "refused") return rows;
-  const copy = rows.result.find(({ id }) => id === entry.id);
-  return { status: "ok", result: { place, held, carry: copy === undefined ? null : { to: place.selector,
-    ...(ENTRY_CONFIGS[home.kind].sections.length > 1 ? { section: copy.section } : {}),
-    ...(mayReplaceEntry(home, context.identity) ? { homeVersion: copy.version } : {}) } } };
+  return { status: "ok", result: { place, home, held, carry: carryTo({ place, home }, rows.result.find(({ id }) => id === entry.id), context.identity) } };
+}
+
+/** how an entry that came back is carried to the copy where it had gone
+ * @param back - that place and its list
+ * @param copy - the copy there, if there is one
+ * @param identity - who carries it
+ * @returns null when no copy is there that the caller can see
+ */
+export function carryTo({ place, home }: Pick<CameBack, "place" | "home">, copy: Pick<InboxRow, "section" | "version"> | undefined, identity: string): EntryCarry | null {
+  if (copy === undefined || place.selector === null) return null;
+  return { to: place.selector, ...(ENTRY_CONFIGS[home.kind].sections.length > 1 ? { section: copy.section } : {}),
+    ...(mayReplaceEntry(home, identity) ? { homeVersion: copy.version } : {}) };
 }
 
 /** leave an entry that came back: its edit can only be carried to the copy where it went, or kept as a new entry

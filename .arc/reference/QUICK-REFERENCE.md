@@ -416,10 +416,13 @@ arc base sync [--json]
 # edit replaces.
 # <options> on a move or an insertion label the entry (--kind, --area, --waits-on, --shapes), put a sentence before its
 # text (--opening), and record today as the day a person decided it (--decided)
+# --file moves several entries in one write, in the order given, and adds none. It takes JSON: schemaVersion 1, and
+# entries with id, from, expectedVersion, to, and section, homeVersion, kind, area, waitsOn, shapes, opening or decided
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]
 arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
   [--home-version <version>] [<options>]
+arc route --file <file|->
 arc route --to <destination> [--section <name>] --template
 arc route --to <destination> [--section <name>] [<options>]
 

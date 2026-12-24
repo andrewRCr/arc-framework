@@ -7,7 +7,7 @@ import { acceptsEntries, destinationSection } from "./admission.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { listRecords, type InboxDecision } from "./decision.js";
 import { keepsEntryOptions, type EntryOptions } from "./entry-options.js";
-import { readBackMove } from "./list-readback.js";
+import { readBackLists } from "./list-readback.js";
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
@@ -55,7 +55,9 @@ async function prepareInsert(request: InsertRequest, destination: ResolvedEntryL
   const now = context.now();
   const input = { source: null, destination, section: section.result, entry: { id: entry.id, raw: entry.bytes, section: section.result }, options: request.options };
   const prepared = await prepareEntryMove(input, { ...context, now: () => now });
-  return prepared.status === "refused" ? prepared : readBackMove(input, prepared.result, localCalendarDate(now)) ?? prepared;
+  if (prepared.status === "refused") return prepared;
+  const landed = { id: entry.id, section: section.result, raw: prepared.result.raw, options: { asked: request.options, since: localCalendarDate(now) } };
+  return readBackLists(prepared.result.writes, [{ list: destination, written: [landed], removed: [] }])?.verdict ?? prepared;
 }
 
 /** read the one entry a new text holds, and draw it an ID. one that the text brings belongs to the entry it was copied

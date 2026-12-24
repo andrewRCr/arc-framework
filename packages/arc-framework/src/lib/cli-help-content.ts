@@ -159,6 +159,21 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "These modes are mutually exclusive."],
     ],
   },
+  "route": {
+    summary: COMMAND_SUMMARIES["route"],
+    examples: [
+      ["arc route 1a2b3c4d --from personal --expected-version <v> --to project", "Move an entry"],
+      ["arc route --file moves.json", "Move several entries in one write"],
+      ["arc route --to project < entry.md", "Add a new entry"],
+      ["arc route --to project --template", "Print the entry's shape there"],
+    ],
+    notes: [
+      ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"to\", ...}]}, and - reads standard input. "
+        + "Each entry takes section, homeVersion, kind, area, waitsOn, shapes, opening and decided, as the options of a single move do. "
+        + "They move in the order given, and a request adds no new entry. "
+        + "Entries that cannot move are named and left, the rest land, and the exit code is then 1."],
+    ],
+  },
   "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry removals --help"]] },
   "entry edit": {
     summary: COMMAND_SUMMARIES["entry edit"],

@@ -140,6 +140,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "review-target",
   "review-target-id-preimage",
   "review-terminus-accept-request",
+  "route-request",
   "route-result",
   "schema-get-envelope",
   "schema-install-envelope",

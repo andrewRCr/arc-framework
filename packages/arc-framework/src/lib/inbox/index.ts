@@ -2,7 +2,7 @@
 export { listInbox, rowsInList } from "./listing.js";
 export { InboxResultSchema, InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxResult, type InboxRow, type InboxOutcome, type InboxRefusal, type InboxWarning } from "./types.js";
 export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
-export { routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
+export { routeEntries, routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
 export { latestRoutingReceipt, readRoutingReceipts, readSavedReceipts, latestReceiptFrom, listCoordinate, sameRoutingList, type RoutingCoordinate, type SavedReceipt } from "./receipts.js";
 export { listErrandQueue, setErrandQueue, ErrandQueueResultSchema, ErrandQueueSetRequestSchema, type ErrandQueueResult, type QueueMember } from "./queue.js";
@@ -17,7 +17,7 @@ export { readPartialErrand, type InFlightEntry, type PartialErrandRead } from ".
 export { findEntryRemovals, EntryRemovalsResultSchema, type EntryRemovalsResult } from "./past-removals.js";
 export { findCameBack, judgeCameBack, leaveCameBack, type CameBack } from "./came-back.js";
 export { applyEntryOptions, EntryOptionsSchema, hasEntryOptions, keepsEntryOptions, pickEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
-export { readBackLists, readBackMove, type ListChange, type UnfitEntry, type WrittenEntry } from "./list-readback.js";
+export { readBackLists, type ListChange, type UnfitEntry, type WrittenEntry } from "./list-readback.js";
 export { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
 export { readOpenWorkInClone, type OpenPartialErrand, type OpenWorkInClone, type UnreadPartialErrand } from "./open-work.js";
 export { attemptDecision, decisionWentStale, listRecords, recordsKeptChanging, runDecision, DECISION_ATTEMPTS, type DecisionAttempt, type DecisionPlan, type InboxDecision, type LeftEntry, type ReadRecord, type SettledDecision } from "./decision.js";
@@ -27,3 +27,5 @@ export { prepareReceiptRemovals } from "./old-receipts.js";
 export { editEntries, readEntryEdits, EntryEditRequestSchema, EntryEditResultSchema, type EntryEdit, type EntryEditResult } from "./edit.js";
 export { splitEntry, EntrySplitResultSchema, type EntrySplit, type EntrySplitResult } from "./split.js";
 export { readQueueConflicts, type QueueConflict } from "./queue-conflicts.js";
+export { readMoveRequests, RouteRequestSchema } from "./route-request.js";
+export type { MoveRequest } from "./route-place.js";

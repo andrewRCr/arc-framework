@@ -1,6 +1,7 @@
 /** what tests of a move need around it: the entry as listed, edits made from an older copy, and remedies run as printed */
 import { listInbox } from "../../src/lib/inbox/listing.js";
 import { routeEntry, type RouteEntryInput, type RouteResult } from "../../src/lib/inbox/route.js";
+import type { MoveRequest } from "../../src/lib/inbox/route-place.js";
 import type { InboxContext, InboxRow } from "../../src/lib/inbox/types.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { RecordReference } from "../../src/lib/store/identity.js";
@@ -24,6 +25,17 @@ export async function listedEntry(context: InboxContext, list: string, id: strin
 /** the move form's request for an entry as it is listed now */
 export async function moveRequest(context: InboxContext, from: string, id: string, to: string, rest: Partial<RouteEntryInput> = {}): Promise<RouteEntryInput> {
   return { entryId: id, from, expectedVersion: (await listedEntry(context, from, id)).version, to, ...rest };
+}
+
+/** one move of a set, for an entry as it is listed now */
+export async function moveOf(context: InboxContext, list: string, id: string, to: string, rest: Partial<MoveRequest> = {}): Promise<MoveRequest> {
+  return { list, id, expectedVersion: (await listedEntry(context, list, id)).version, to, options: {}, ...rest };
+}
+
+/** what a set of moves says of each entry, in the request's order */
+export function settledEntries(result: RouteResult) {
+  if (result.state !== "settled") throw new Error(`Expected a settled set, not ${JSON.stringify(result)}`);
+  return result.entries;
 }
 
 /** the request that carries a late edit, with the version of the copy it replaces as its destination lists it now */

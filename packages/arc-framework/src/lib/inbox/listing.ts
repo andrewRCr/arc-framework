@@ -2,6 +2,7 @@
 import { SlugSchema } from "../kernel/index.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
+import type { StoreRecord } from "../store/read.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
 import { targetNamedByLine } from "../store/kinds/entry-fields.js";
 import { resolveEntryList, failure, type ResolvedEntryList } from "./lists.js";
@@ -40,6 +41,9 @@ export async function listInbox(input: { list: string; target?: string }, contex
   };
 }
 
+/** the rows of each saved list already parsed, so that a request parses it once however many of its entries it names */
+const rowsRead = new WeakMap<StoreRecord, InboxOutcome<InboxRow[]>>();
+
 /** parse an already resolved list, retaining its record mutation basis on every row
  * @param list - record and declared grammar
  * @param malformed - when given, receives the entries the grammar refuses, which are left out of the rows, in place of a
@@ -48,6 +52,13 @@ export async function listInbox(input: { list: string; target?: string }, contex
  */
 export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   if (list.saved === null) return { status: "ok", result: [] };
+  if (malformed !== undefined) return parseRows({ ...list, saved: list.saved }, malformed);
+  const rows = rowsRead.get(list.saved) ?? parseRows({ ...list, saved: list.saved });
+  rowsRead.set(list.saved, rows);
+  return rows;
+}
+
+function parseRows(list: ResolvedEntryList & { saved: StoreRecord }, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   const parsed = parseEntryList(list.saved.content, list.kind);
   let document: ParsedEntryList;
   if (parsed.success) document = parsed.data;

@@ -27,6 +27,7 @@ describe("dormant store command registrations", () => {
     { args: ["inbox", "example", "--json"], serving: inboxListStep("example"), schema: InboxResultSchema },
     { args: ["route", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },
     { args: ["route", "12345678", "--from", "personal", "--expected-version", "v1:1234567890abcdef", "--to", "project"], serving: routeStep(), schema: RouteResultSchema },
+    { args: ["route", "--file", "-"], serving: routeStep(), schema: RouteResultSchema },
     { args: ["entry", "edit", "--file", "-", "--json"], serving: entryEditStep(), schema: EntryEditResultSchema },
     { args: ["entry", "split", "12345678", "--in", "project", "--expected-version", "v1:1234567890abcdef", "--file", "-", "--json"], serving: entryEditStep(), schema: EntrySplitResultSchema },
     { args: ["entry", "removals", "12345678", "--json"], serving: entryRemovalsStep(), schema: EntryRemovalsResultSchema },

@@ -9,10 +9,10 @@ import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption
 import { prepareErrandReturn } from "../../../../src/lib/inbox/errand-return.js";
 import { removePartialOrigin } from "../../../../src/lib/inbox/partial-origin.js";
 import { prepareEntryMove } from "../../../../src/lib/inbox/mover.js";
-import { prepareSurvivorCarry } from "../../../../src/lib/inbox/carry.js";
 import { resolveEntryList } from "../../../../src/lib/inbox/lists.js";
 import { withoutEntry } from "../../../../src/lib/inbox/entry-text.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
+import { writeRoutingReceipt } from "../../../../src/lib/store/kinds/routing-receipt.js";
 import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import type { EntryKind } from "../../../../src/lib/store/kinds/entry-configs.js";
 import { inboxEntrySourceDigest } from "../../../../src/lib/user-sync/inbox-writer.js";
@@ -189,15 +189,17 @@ it("checks a fresh survivor citation ID against disputed destination absence", a
   const target = await h.workUnit("other", "someone-else", "active", `${entry("12345678", "Held")}\n\n${entry("87654321")}`);
   const inbound = success(await h.context.store.read({ reference: recordReferences["work-item/inbound"](target.reference.owner) }));
   const disputed = await hideSelected(h, await dispute(h, inbound), "87654321");
-  const source = await resolvedList(h, "personal"), destination = await resolvedList(h, target.reference.owner.name);
-  const selected = await first(h, "personal"), held = await first(h, target.reference.owner.name);
-  const context = { ...h.context, random: () => 0x87654321 / 0x100000000 };
-  expectConflict(await prepareSurvivorCarry({ source, destination, entry: selected, section: "Inbound" }, held, context), disputed);
+  const unit = target.reference.owner;
+  success(await h.context.store.write({ action: "put", expected: null, reference: recordReferences["personal/routing-receipt"](h.fixture.reference("personal/inbox").owner, "went-there"),
+    content: writeRoutingReceipt({ entryId: "12345678", source: { list: "personal", identity: "test-user", section: "Work Unit" },
+      destination: { list: unit.type === "work-item" ? unit.uid ?? unit.name : "", section: "Inbound" }, time: "2026-01-02T00:00:00.000Z" }), provenance: { verb: "route", lifecycleAction: "route" } }));
+  const context = { ...h.context, random: () => 0x87654321 / 0x100000000 }, { version } = await first(h, "personal");
+  const carry = () => routeEntry({ entryId: "12345678", from: "personal", expectedVersion: version, to: unit.name }, context);
+  const refused = await carry();
+  expect(refused).toMatchObject({ state: "refused", code: "entry-conflicted" });
+  for (const reference of disputed.conflicts) expect(JSON.stringify(refused)).toContain(JSON.stringify(reference).replaceAll('"', '\\"'));
   await resolve(h, inbound.reference);
-  const repaired = await resolvedList(h, target.reference.owner.name);
-  const plan = await prepareSurvivorCarry({ source, destination: repaired, entry: selected, section: "Inbound" }, held, context);
-  if (plan.status !== "ok") throw new Error(plan.refusal.condition);
-  success(await h.context.store.batch({ writes: plan.result.writes, provenance: { verb: "route", lifecycleAction: "route" } }));
+  expect(await carry()).toMatchObject({ state: "routed", carried: "cited", entryId: "87654321" });
   expect(await listInbox({ list: target.reference.owner.name }, h.context)).toMatchObject({ entries: [{ id: "12345678" }, { id: "87654321", fields: { Cites: "12345678" } }] });
 });
 it.each(["remove", "insert", "adopt", "return", "partial"] as const)("keeps conflict authority after whole-list removal before %s, then continues after explicit resolution", async (operation) => {

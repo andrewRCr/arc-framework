@@ -62,9 +62,16 @@ function describeOrigin(source: RoutingCoordinate): string {
  * @param id - entry identity
  * @returns the remaining original bytes, with any blank lines at its end reduced to one newline once an entry is removed
  */
-export function withoutEntry(content: string, kind: EntryKind, id: string): string {
+export function withoutEntry(content: string, kind: EntryKind, id: string): string { return withoutEntries(content, kind, new Set([id])); }
+
+/** remove every entry named, as `withoutEntry` removes one
+ * @param content - observed complete list
+ * @param kind - its declared grammar
+ * @param ids - the entries' identities
+ */
+export function withoutEntries(content: string, kind: EntryKind, ids: ReadonlySet<string>): string {
   const split = splitEntryList(content, ENTRY_CONFIGS[kind]);
-  const parts = split.parts.filter((part) => part.kind !== "entry" || part.id !== id);
+  const parts = split.parts.filter((part) => part.kind !== "entry" || part.id === undefined || !ids.has(part.id));
   const remaining = rejoinEntryList({ parts });
   // the entry before a removed last one keeps its separator, which would leave the list ending in blank lines
   return parts.length === split.parts.length ? remaining : remaining.replace(TRAILING_LINE_ENDS, remaining.includes("\r\n") ? "\r\n" : "\n");

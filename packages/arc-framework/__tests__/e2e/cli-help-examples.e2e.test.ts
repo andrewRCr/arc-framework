@@ -9,6 +9,7 @@ const pages = [
   { path: ["status"], examples: ["arc status my-work --json", "arc status --project", "arc status --session-init --json"], notes: ["mutually exclusive", "--conflicts"] },
   { path: ["view"], examples: ["arc view tasks --current", "arc view spec --for my-work"], notes: ["for a person", "existing design unit", "session-notes displays the design unit's meta", "projected file in this checkout"] },
   { path: ["errand", "open"], examples: ["arc errand open my-fix", "arc errand open my-fix --from-inbox personal:1a2b3c4d", "arc errand open my-fix --isolate"], notes: ["existing personal inbox entry", "Get an entry ID from arc inbox personal or arc inbox project"] },
+  { path: ["route"], examples: ["arc route 1a2b3c4d --from personal --expected-version <v> --to project", "arc route --file moves.json", "arc route --to project --template"], notes: ["schemaVersion", "adds no new entry"] },
   { path: ["entry", "edit"], examples: ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "arc entry edit --file edits.json --json"], notes: ["left as it is, with the version found", "schemaVersion"] },
   { path: ["entry", "split"], examples: ["arc entry split 1a2b3c4d --in project --expected-version <v> --file parts.md"], notes: ["All of them land, or none does"] },
   { path: ["entry", "removals"], examples: ["arc entry removals 1a2b3c4d", "arc entry removals --since 2026-01-01"], notes: ["your own personal inbox", "deleted by hand"] },
