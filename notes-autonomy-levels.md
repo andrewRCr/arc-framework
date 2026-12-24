@@ -241,7 +241,7 @@
     - `interlock-release-refinement`'s planning: the condition that its commit command lands before the first public
       release, the question of whether it can land alone, and the addition to `9473b395`.
     - `merge-ready-and-design-delegation`'s planning: entry `c970aa62`. Capture `f25f79ad` is read when it is triaged.
-- **Folded version:** `PENDING`.
+- **Folded version:** `2d3c2d8c5fdcef1962818ad271767a210e1325cbf4baecf8e81e41e104e35ce8`.
 - **Kept look files,** in this unit's `adversarial-review/` scratch folder: the round's prompt
   `7311c30d72b34b7a97cf0111ff3fc3189cded48d32b36563c1837f41e7567ea4.md` and report
   `bf515a58608104313131109749efe19babd60af942b67598fe733f5f09ebdb93.md`.
