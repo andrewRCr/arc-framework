@@ -22,6 +22,7 @@ import { readStoreCompletedEvidence } from "../store/lifecycle-completed.js";
 import { selectStoreCleanupTopology, selectStoreWorktreeCleanup, type EndedCheckout } from "./store-worktree-selection.js";
 import type { GitExec } from "../git/exec.js";
 import { isLandedInBaseStrict } from "../git/branch-containment.js";
+import { heldLifecycleBase } from "../git/lifecycle-ref-refresh.js";
 import { validateStoreHuskEvidence } from "../work-unit/store-retirement-husk.js";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
 import {
@@ -137,6 +138,8 @@ export type StaleWorktreeReport = (
       stamp: DecodedWorktreeHuskStamp;
       completedWorkUnit: string | null;
       decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" };
+      movedHead?: { stamped: string; current: string };
+      unfinishedRelease?: true;
     }) & { actions?: SessionAction[]; teardown?: TeardownCommand };
 
 export type StaleWorktreeSweepResult = z.infer<typeof StaleWorktreeSweepResultSchema>;
@@ -474,12 +477,16 @@ async function inspectHuskRemoval(context: {
     check: options.projectionRemovalSlots?.check, folderExists: options.folderExists });
   if (removalCheck.kind === "missing") return null;
   let decoded = decodeWorktreeHuskStamp(stamp, { stateOffBranch: options.store?.capabilities.stateOffBranch });
-  let decision = observedHuskDecision({ marker, removalCheck, head: entry.head, decoded });
+  const observed = observedHuskDecision({ marker, removalCheck, head: entry.head, decoded });
+  let decision = observed, unfinishedRelease = false;
   const removalBlocked = removalCheck.kind === "refused"
     && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked");
   if (decoded.kind === "current" && !removalBlocked) {
     const evidence = await inspectCurrentHuskEvidence({ entry, marker, stamp, decoded, options, exactBaseOid, warnings });
-    if (evidence === "unavailable") decision = { action: "blocked", reason: "evidence-unavailable" };
+    if (evidence === "unavailable") {
+      decision = { action: "blocked", reason: "evidence-unavailable" };
+      unfinishedRelease = await provesUnfinishedRelease({ entry, marker, stamp, decoded, options, warnings, observed });
+    }
     if (evidence === "invalid") {
       decoded = { kind: "manual-only", reason: "evidence-mismatch" };
       decision = { action: "blocked", reason: "evidence-mismatch" };
@@ -500,7 +507,27 @@ async function inspectHuskRemoval(context: {
         ? stamp.subject.name
         : null,
     decision,
+    ...(entry.head === stamp.sha ? {} : { movedHead: { stamped: stamp.sha, current: entry.head } }),
+    ...(unfinishedRelease ? { unfinishedRelease } : {}),
   };
+}
+
+/** whether a clean husk at its stamped commit had its teardown stop before releasing its projection, with the base this
+ * clone holds proving its retirement; enough to show the exact retry, which proves everything again itself, but not to
+ * call the husk removable */
+async function provesUnfinishedRelease(
+  context: Omit<Parameters<typeof inspectCurrentHuskEvidence>[0], "exactBaseOid"> & { observed: ReturnType<typeof observedHuskDecision> },
+): Promise<boolean> {
+  const { entry, stamp, options, warnings, observed } = context;
+  if (observed.action !== "removable" || stamp.subject.kind !== "work-unit") return false;
+  try {
+    if (await options.projectionRemovalSlots?.holds?.(entry.path) !== true) return false;
+    const heldBaseOid = await heldLifecycleBase(options.exec, entry.path, options.baseBranch);
+    return heldBaseOid !== null && await inspectCurrentHuskEvidence({ ...context, exactBaseOid: heldBaseOid }) === "valid";
+  } catch (error) {
+    warnings.push(`Could not tell whether the teardown at ${entry.path} finished: ${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
 }
 
 function observedHuskDecision(input: { marker: WorktreeMarkerReadResult; head: string; decoded: DecodedWorktreeHuskStamp;
@@ -541,7 +568,7 @@ function withHuskActions(
   if (report.stamp.kind === "manual-only") {
     return { ...report, actions: [{ text: `Inspect husk \`${report.worktreePath}\` (${report.stamp.reason}); cleanup requires a manual decision.` }] };
   }
-  if (report.decision.action !== "removable") return report;
+  if (report.decision.action !== "removable" && report.unfinishedRelease !== true) return report;
   const subject = report.subject;
   if (subject.kind === "work-unit") {
     const argv = ["arc", "teardown", subject.uid ?? subject.name,

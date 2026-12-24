@@ -25,6 +25,14 @@ const projectPreCommitSource = readFileSync(
 );
 
 describe("pre-commit hook shell-script invocation", () => {
+  // the pre-commit framework looks up a script's interpreter itself on Windows, where no /bin/bash exists
+  it.each(["pre-commit", "pre-push", "commit-msg"])("finds %s's shell on PATH rather than at a fixed path", (hook) => {
+    for (const root of ["packages/arc-framework/arc", ".arc"]) {
+      const source = readFileSync(join(repoRoot, root, "system/.internal/githooks", hook), "utf-8");
+      expect(source.split("\n")[0], root).toBe("#!/usr/bin/env bash");
+    }
+  });
+
   it("gives every hook check a unique lowercase kebab-case ID", () => {
     const headings = [...preCommitSource.matchAll(/^# CHECK[^\r\n]*$/gmu)];
     const ids = [...preCommitSource.matchAll(
