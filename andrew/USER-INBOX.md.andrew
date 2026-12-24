@@ -1195,3 +1195,19 @@
     - **The standard:** an always-loaded rule has a test that fails without it, or a named enforcement, or it moves
       behind its trigger. Prove it on ARC's own rules first; so far they give one registered loss and one clean move.
 - _Captured during:_ `workflow-eval-harness` draft-design
+
+### `[ ]` **Let a pass record take the finding sets `arc review report` was already given**
+
+- _WU_Target:_ `planning-review-records`
+- _Shapes:_ `` § Design, D3.3 — What a look's record holds, with the render verb of `438f2bfe` ``
+- _Created:_ `2026-12-24`
+- _Id:_ `3998775a`
+
+- _Observation:_ `arc review adversarial record` takes a look's account as one `report` string. A session that has
+  given `arc review report` each look's findings, grades, dispositions, causes and trend as typed requests then
+  composes the same account again by hand. For one draft-readiness loop with a pass and two fix-check rounds, the
+  string ran to about 12,800 characters, rebuilt from the unit's notes and three disposition requests.
+- _Approach:_ The record takes the typed finding set the report verb takes, or that request itself, so one request
+  serves the report and the record. The target's draft already proposes typed fields in place of the `report` string;
+  this adds the measured cost and the tie to the report verb as shipped.
+- _Captured during:_ `workflow-eval-harness`, closing its draft's review.
