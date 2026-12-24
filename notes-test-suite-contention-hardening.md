@@ -458,7 +458,51 @@ with no run errors, and every planned case appears once in its job's report, wit
 - **The selected suite hook:** `markdown-file-lint.test.ts`'s file-level `beforeAll` again ended at its capped lifted
   limit of 100 s in both its jobs, and its teardown again failed on `EBUSY` removing the fixture: a suspected hang in
   setup, routed under § 10. The jobs' logs name only the hook's line and the two errors, not the step setup was in.
-- **Inconclusive twice:** the 26 cases that hook blocks, skipped behind it in both runs, so none has a sample.
+- **Hidden behind the hook** (A4): the 26 cases it blocks, skipped behind it in both runs, so none has a Windows
+  sample from the lifted run: the four `refuses the explicitly excluded path …` cases (`WORKING-MEMORY.md`,
+  `nested/USER-INBOX.md`, `nested/INBOX.USER.md`, `.arc/temp-probe.md`); `refuses a mixed included and excluded
+  selection before partial linting`; `lints included and untracked files with a repair continuation`; `retains native
+  lint findings for included files`; `reads an ignored explicit file only with the requested option`; the seven
+  `keeps read boundaries with --allow-ignored for …` cases (`.arc/user/andrew/nested/WORKING-MEMORY.md`,
+  `.arc/.hidden/temp-probe.md`, `.git/administration.md`, `docs/git-admin-link.md`, `../outside.md`,
+  `docs/directory-link.md`, `docs/escaping-link.md`); `keeps contained symlink lint reads available with
+  --allow-ignored`; `lints a contained regular-file symlink`; the two `refuses a symlink with an invalid read target …`
+  cases (`docs/directory-link.md`, `docs/escaping-link.md`); `refuses an ignored pattern-character filename and lints it
+  after repairing its ignore`; `lints only the exact tracked and untracked filenames containing pattern characters`;
+  the two `refuses a new nested selector and resumes after repair` cases (`Git-ignored=false`, `Git-ignored=true`);
+  `refuses an untracked executable config before native lint runs`; and `audit:tables` and `audit:emphasis`'s `…
+  rejects a final symlink and audits its regular target`.
+
+Each file's sized cases in the second run, with the original limits its planned cases carried (the plan is
+`lifted-run-plan.json` at `20000fbbdf`):
+
+| File                                                   | Passed | Seconds | Original limits (s) |
+| ------------------------------------------------------ | -----: | ------: | ------------------- |
+| `e2e/candidate-lineage-settlement.e2e.test.ts`         |      2 |   66–73 | 30                  |
+| `e2e/delivery-position.e2e.test.ts`                    |      3 |  78–378 | 30, 60, 240         |
+| `e2e/errand.e2e.test.ts`                               |      1 |      59 | 60                  |
+| `e2e/integrate-base-movement.e2e.test.ts`              |      6 |   29–85 | 30                  |
+| `e2e/publication-spine.e2e.test.ts`                    |      3 |   25–99 | 30, 120             |
+| `e2e/review-candidate-supersession.e2e.test.ts`        |      1 |     128 | 120                 |
+| `e2e/review-protocol.e2e.test.ts`                      |      3 |   39–61 | 30                  |
+| `e2e/session-init.e2e.test.ts`                         |      1 |      62 | 30                  |
+| `integration/candidate-lineage.test.ts`                |      6 |   50–77 | 30                  |
+| `integration/ci-check-plumbing.test.ts`                |      1 |     113 | 30                  |
+| `integration/local-vitest-entry.test.ts`               |      1 |     195 | 60                  |
+| `integration/local-vitest-related.test.ts`             |     13 | 109–227 | 90                  |
+| `integration/pre-publication-correction-proof.test.ts` |      2 |  42–100 | 30, 60              |
+| `integration/review-fan-out-lifecycle.test.ts`         |      2 | 172–177 | 120                 |
+| `integration/review-status-base-movement.test.ts`      |      4 |  31–154 | 30, 180             |
+| `integration/review-status-native-defaults.test.ts`    |      3 |  68–100 | 60                  |
+| `integration/scripts/verify-integrity.test.ts`         |      7 |   13–17 | 30                  |
+| `integration/store-ref-follow-copy-answers.test.ts`    |      1 |      34 | 30                  |
+| `integration/store-ref-follow-copy-end.test.ts`        |      4 |   32–55 | 30                  |
+| `integration/store-ref-follow-copy-handoff.test.ts`    |      2 |   36–46 | 30                  |
+| `integration/store-ref-follow-copy-off.test.ts`        |      2 |   32–35 | 30                  |
+| `integration/store-ref-leave-source.test.ts`           |      1 |      35 | 30                  |
+| `integration/store-ref-remote-ended.test.ts`           |      1 |      66 | 60                  |
+| `integration/store-selection-tracked-state.test.ts`    |      1 |     238 | 90                  |
+| `integration/store-tracked-history.test.ts`            |      2 |   41–49 | 30                  |
 
 ## Task-list review, loop 1
 
@@ -1299,5 +1343,20 @@ without a third round:
 
 The post-settle reread then corrected three overstatements in place: the Testing line, the log row's summary, and §
 15's sites, which reviews of both changes found. Stop reason: `owner-accepted`.
+
+## Amendment A4: a case a hook hides in both lifted runs, 2026-12-24
+
+§ 7 sent a case inconclusive twice to the session's read of the job's log and left how it then closes unsaid.
+`markdown-file-lint.test.ts`'s 26 cases met it: the file's `beforeAll` ended at its capped lifted limit of 100 s in all
+four of their jobs across `51599563685` and `51613506052`, so none ran. Such a case now closes as hidden behind the
+hook: no lifted-run sample, its declaration derived by 8.3 from its samples on the other platforms, proven once the
+hook's fix lands, and the hook routed as a suspected hang. Depth `low`; sweep: 4.6 already routes the hook, 5.4's rules
+already cover a declaration sampled only elsewhere, success criterion 7 and the stated limit for hidden cases agree, and
+5.6 closes it.
+
+Set aside: a third run at the same lift, which repeats the hook's stop; lifting the hook further, which breaks the
+tenfold test both hang calls share; and timing setup's steps on Windows now, which is the hang fixer's diagnosis.
+Accepted risk: on Windows the 26 keep a limit derived from other platforms' samples until the hook's fix lands and the
+nightlies run them.
 
 ---
