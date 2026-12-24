@@ -4093,3 +4093,32 @@
 
 - _Captured during:_ a read-through of splitting a unit. Read in the code on 2026-12-23, not reproduced: reproduce it
   before fixing.
+
+### `[ ]` **Say what teardown, returning a checkout and abandon will remove, before they do**
+
+- _Created:_ `2026-12-23`
+- _Id:_ `37ce58e7`
+
+- _Kind:_ Fix
+- _Area:_ Design-unit lifecycle
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `teardown-store.ts` and the abandon commands
+
+- _Ignored files:_ files Git ignores that aren't ARC's go with a unit's worktree at teardown, unannounced, a changed
+  local `.env` included. Returning a checkout ARC didn't make to its base can replace an ignored file that the base
+  tracks: `returnRetiringCheckout` runs `git switch` or `git merge --ff-only` without `--no-overwrite-ignore`.
+
+- _Commits:_ abandon's plan and report don't count the unpushed commits that go with the branch, though pause checks
+  them (`readUnsharedWork`), and don't say when the folder to be deleted is the one you're in. It can also drop ARC's
+  copy of origin's branch, with someone else's commits in it, when origin's branch is already gone. A commit that
+  differs from a landed one only in whitespace counts as landed (`git cherry`), so its branch is deleted.
+
+- _Outcomes:_ a teardown that keeps a branch still reports `torn-down` and exits 0, and `runStoreTeardown` says
+  "Prune: done" though it prunes nothing. Teardown from inside the unit's own worktree runs an older file reconcile
+  (`createStoreSelfTeardownHusk`) that can refuse or bring back a removed working-memory entry.
+
+- _Approach:_ list ignored files that aren't ARC's and unpushed commits in the plan, and stop for a yes when there are
+  any; add the missing flag; report what was kept. Missing tests: `reapRetiringRemote` when origin's branch has moved
+  past ARC's copy, and a spawn against a teardown under the worktree lock.
+
+- _Captured during:_ a read-through of how checkouts are removed. Read in the code on 2026-12-23, not reproduced:
+  reproduce it before fixing.
