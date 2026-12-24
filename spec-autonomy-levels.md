@@ -351,7 +351,8 @@ Two consequences:
 
 - **No checkout lays any of the three as a file,** as none lays the Errand queue, so a level cannot be raised by editing
   one. The CLI shows them (D2.9).
-- **The two grants are single-writer records, and the log is a list that merges entry by entry** (`KIND_MECHANISMS`), as an Errand's description is (`mergeEntryText`).
+- **The two grants are single-writer records, and the log is a list that merges entry by entry** (`KIND_MECHANISMS`), as
+  an Errand's description is (`mergeEntryText`).
 - **The first two live with the work item,** under its UID, and archive with it. The third is in the giver's personal
   records, so another person opening the same entry has no grant. It is called an entry grant here, and it also keeps
   the entry's text as approved, so that a later start can show what changed.
@@ -432,8 +433,9 @@ and `set task`, which only takes authority away.
 A run moves in one of two ways:
 
 - **The Errand was left in the first clone** (`arc errand leave`). Resuming it in another writes that clone into the
-  grant, in the resume's own batch, and the grant goes on. An Errand's record, grant and log are in one ref
-  (`refs/arc/work/<uid>`), so a clone that sees the Errand left holds the whole log up to then.
+  grant, in the resume's own batch, which carries no second record today (`transitionStoreErrand`), and the grant goes
+  on. An Errand's record, grant and log are in one ref (`refs/arc/work/<uid>`), so a clone that sees the Errand left
+  holds the whole log up to then.
 - **It was not left, and the person says that the first clone is finished with it.** That is a new raise with its own
   confirmation, which names both clones, since what the first clone has not synced cannot be known. A merge given ahead
   does not carry over. Log entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
@@ -454,7 +456,8 @@ cannot classify breaks out (D3.9). A break-out leaves the grant in force and hol
     - While a stop is unanswered it refuses (D2.5). The merge command also refuses while a provisional decision waits
       for the person's word.
     - Given a generation, it refuses unless that is the generation of a grant in force that names this clone.
-    - Given none, it refuses while a grant stands, in force or suspended. Where none stands it runs as today, on an approval the person gave in the session or a merge they gave at the change gate.
+    - Given none, it refuses while a grant stands, in force or suspended. Where none stands it runs as today, on an
+      approval the person gave in the session or a merge they gave at the change gate.
     - Its refusal names the condition and the boundary to ask.
 - **A result that names an act carries the generation it read.** That holds for a boundary's `continue`, for the answer
   to a stop, and for each review result from `arc review resolve` on. So the first review of a run has its generation
@@ -473,7 +476,9 @@ cannot classify breaks out (D3.9). A break-out leaves the grant in force and hol
 
 #### D2.5 — The autonomy log
 
-One list for a work item that has had a grant. Each entry has its own ID, as an inbox entry has (`drawEntryId`), and is never edited. Its time is for reading, and no rule goes by it. A change to the grant and its entry are written in one batch.
+One list for a work item that has had a grant. Each entry has its own ID, as an inbox entry has (`drawEntryId`), and is
+never edited. Its time is for reading, and no rule goes by it. A change to the grant and its entry are written in one
+batch.
 
 | Entry       | Written when                                                                                                                                                                     |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -729,7 +734,8 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 
 `arc errand open --from-inbox` reads the entry's grant with the entry (`prepareErrandAdoption`).
 
-- **When the entry and every other term match,** the open's own batch writes the Errand's grant under its new claim and this clone, and removes the entry grant. It moves once, with its other terms as they were approved (D2.2).
+- **When the entry and every other term match,** the open's own batch writes the Errand's grant under its new claim and
+  this clone, and removes the entry grant. It moves once, with its other terms as they were approved (D2.2).
 - **An approval withdrawn or replaced during the start refuses the whole open,** since its batch removes the entry grant
   at the exact version it read (`prepareCapturedWrites`). An entry reordered or edited in that moment counts as changed
   just after the start, as today.
@@ -881,12 +887,13 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 An accepted stop is not a settled review, so a head that has only that brings the merge ask.
 
 **A stop ends the merge given ahead,** and says so. The person may repeat it in the same answer, for after what they
-just decided. Leaving the Errand counts as a stop (`arc errand leave`), since work done elsewhere may stop where this
-log cannot see it, and the person may give the merge again when the Errand resumes. Any failed condition brings the
+just decided. Leaving the Errand counts as a stop (`arc errand leave`), since an older build may run it elsewhere and
+log none of its stops, and the person may give the merge again when the Errand resumes. Any failed condition brings the
 merge ask, with the condition named.
 
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
-and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate has no log, so it passes the shipped conditions alone, and it ends as its own change says. Both leave the same record.
+and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate has no
+log, so it passes the shipped conditions alone, and it ends as its own change says. Both leave the same record.
 
 #### D3.12 — How a run ends
 
@@ -1046,7 +1053,8 @@ then the text, the records and the sweep. Nothing offers a grant to a person unt
 
 - **A field on the meta or on the Errand's record.** Rejected. A grant has its own life, conflicts and history, and it
   would put every change of a grant into a record that several commands already write.
-- **A log with one record for each entry.** Rejected. The count of records would grow with every run, and one list that merges entry by entry loses none of them.
+- **A log with one record for each entry.** Rejected. The count of records would grow with every run, and one list that
+  merges entry by entry loses none of them.
 - **A file each checkout projects.** Rejected. A hand edit could raise a level, and each refusal needs a rule of its
   own.
 - **A stored pending confirmation.** Rejected. A digest proves the same thing, leaves nothing to expire, and fails by
@@ -1075,7 +1083,8 @@ then the text, the records and the sweep. Nothing offers a grant to a person unt
 - **A stored `determinate` field.** Rejected. How the grant was given already says it, and a field could disagree.
 - **Opening a changed entry with its grant suspended.** Rejected. Opening it with no grant shows the person the same
   question and leaves nothing half-given in the store.
-- **A fetch before each boundary,** to see a grant ended in another clone. Rejected. It adds a network call to every step for a case that only `task` from another clone or a move without leaving can cause, and leaves the same window.
+- **A fetch before each boundary,** to see a grant ended in another clone. Rejected. It adds a network call to every
+  step for a case that only `task` from another clone or a move without leaving can cause, and leaves the same window.
 - **A stop before publication when no review ran.** Rejected in D3.10.
 - **A plan ask for every `judgment` Errand.** Rejected. It adds a question for a person who never wants a grant.
 - **Treating a changed repository, base branch or review source as a break-out.** Rejected. The confirmation names them,
