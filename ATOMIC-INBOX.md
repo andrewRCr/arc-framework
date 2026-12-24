@@ -4389,3 +4389,30 @@
   the table, point at the methods folder unless the full list earns its place.
 
 - _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
+
+### `[ ]` **Make `arc-session` start by hand only, and correct ADR-011 on `arc-commit` and `arc-handoff`**
+
+- _Created:_ `2026-12-24`
+- _Id:_ `711dd482`
+
+- _Kind:_ Fix
+- _Area:_ Guidance and skills
+
+- _Observation:_ ADR-011 says a person starts `arc-session`, `arc-commit` and `arc-handoff` by command, with
+  `disable-model-invocation: true`. All three have shipped `false` since `2ec9032052` (2026-03-09), so an agent can
+  start any of them.
+
+- _Decided, `arc-commit` and `arc-handoff`:_ the shipped setting stays. Saying "let's hand off" is the usual way in, and
+  it needs an agent to start the skill. `DEV-RULES.ARC.md` still says an agent doesn't begin a handoff unasked.
+
+- _Decided, `arc-session`:_ manual only. It is what starts a session, and until then the session is a blank slate, so no
+  agent should be there to choose it.
+
+- _Approach:_ set `disable-model-invocation: true` in the `arc-session` skill, as `arc-setup` has it. Amend ADR-011 by
+  `strategy-adr-methodology.md` with the rule for each skill and why. Test the setting for the three skills.
+
+- _One step to change with it:_ `init-design-unit.md` lets a person who asks for it keep the open session: the agent
+  enters the new worktree, then "re-run `/arc-session`". Say there that the person types it. Look for any other shipped
+  step that has an agent start the skill for itself.
+
+- _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
