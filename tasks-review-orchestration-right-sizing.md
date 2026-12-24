@@ -1026,30 +1026,21 @@ continuation, session start follows the split, and the asks read what they show 
           command. Each case was also run against a history that should fail it.
 
     - `[ ]` **6.6.R The printed path on each vehicle (A11)**
-        - Build `test-first`, each through its matrix cell or a landing scenario. What a command accepts, stores or
-          holds:
-            - a hosted-only singleton's fix after publication gets its hosted read: the fix round names its follow-up
-              launch, pre-publication's re-entry then moves the publication claim and its reservation to the fix head
-              with no new publication ask, and the request follows. Probe this order first; stop if it needs a new
-              record or field
-            - pre-publication takes the sources the owing launch recorded as owed on the pull request before one
-              exists, for that launch only, so an unavailable local reader beside a hosted one reaches publication
-            - an additional pass chosen at a singleton's publication ask is stored through the existing grant writer
-              before the saved result is replayed, and closure is read again after the write
-            - an Errand's held pass is classed by the sources that can run, and only a list that needs a pull request
-              is deferred past the push
-        - A printed step that runs as printed (D2.12):
-            - the joint response binds the clean criteria read's launch and names its record and dispositions
-            - an Errand's hosted requests carry a code-only follow-up launch, and a fix's keeps the Errand vehicle
-            - the approval after publication names the fix answers for exactly the questions asked
-            - a refusal whose exit is an accepted stop names `arc review stop -` with its offer
-            - a singleton's result names its local read with the criteria walk, or its launch where no local read
-              runs, and keeps the pre-publication re-entry as the return
-            - a singleton with code review off is never offered publication before a launch, which it names
-            - an Errand's fix round carries the judgment that its local reader cannot run
-            - a held pass's blocker names its request, or the stop offer with its key
-            - the criteria remedy names the response that carries findings, beside the clean return
-        - Task 6.6.b's cells then pass as printed with no step entered by hand that a result should name.
+        - Four paths change what a command accepts, stores or holds. A hosted-only singleton's fix after publication
+          names a launch at the fix head, then pre-publication's re-entry, which moves the claim and its reservation
+          there under the approved terms (`review-launch-continuations.ts`). Pre-publication selects from the sources the
+          launch at its head owes on the pull request. An additional pass chosen at a singleton's publication ask is
+          stored before the saved result is replayed, with the clean criteria read that ask showed. A held pass on either
+          vehicle is classed by the sources that can run.
+        - A result that can name a step other than its own re-run names it, with the re-run as `retry`
+          (`review-pre-publication-step.ts`, `review-resolve-continuations.ts`): the joint response's criteria record, an
+          Errand's hosted requests, the answers after publication, the accepted stop's offer, a singleton's local read or
+          launch, a held pass, and the response that carries criteria findings.
+        - The caller's judgment that the local reader cannot run reaches the ask, the fix round, the resolve and the
+          launch; a reader lost after the approval returns the decision to the approver. With code review off, a design
+          unit that never launched is not offered publication, so one missing its spec or criteria is told what to restore.
+        - The matrix enters by hand only a workflow's own start, sizing, an Owner's choice, status's actions, and what
+          only the session knows.
 
     - `[x]` **6.6.b The vehicle matrix**
         - A singleton and a full Errand each land under a local source, hosted sources only, a local source that cannot
