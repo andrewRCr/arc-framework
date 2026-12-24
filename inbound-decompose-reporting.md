@@ -31,6 +31,9 @@
       started origin's checkout.
     - Members a revision leaves alone. `--revise` recopies nothing into members that already exist, so the finish passes
       while they hold the origin's old words, and an edited section marked as dropped stays dropped without being named.
+      The check for missing text is fooled too. It compares a member's section with the origin's current one, so once the
+      origin's section is edited and the split revised, an untouched member's old copy differs from it and counts as
+      written.
 
 - _Approach:_ show each section's destination and everything that goes in the preview, so approval covers it; the
   allocations this unit already plans to report are the same list. For a revision, name each member section whose origin
