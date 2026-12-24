@@ -90,7 +90,7 @@
     },
     "reference/strategies/arc/strategy-session-operations.md": {
       "classification": "Framework",
-      "pristine_hash": "f14916ecdabcff89f5a5ea9b912b1c1d39d7e2fdf847e28f82375f90b2a36d0f"
+      "pristine_hash": "a7bffaa126836d12a6c29c75211849409738f50ad9bbfa18340451e835ea42f3"
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
@@ -266,7 +266,7 @@
     },
     "system/.internal/skills/arc-commit/SKILL.md": {
       "classification": "Framework",
-      "pristine_hash": "601ede6bb6495f29ad02b6205982c34d35a0dea5e9a5c0d9b822ff8ce0239d19"
+      "pristine_hash": "e002c97035d0f1d5feadee1dd799f6788ca0a416af88cb649dbc7b77455240ed"
     },
     "system/.internal/skills/arc-design-audit/SKILL.md": {
       "classification": "Framework",
@@ -482,7 +482,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "842911c0b9f001ed5ff3081227a7d8347d1e7d473e33b22f0688ea68181a51ca"
+      "pristine_hash": "1915a2bd5b31c369f0c884b154f5cc27f8b891727f1f5f1edd5d91048fb08927"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
@@ -566,7 +566,7 @@
     },
     "system/workflows/arc/process-task-loop.md": {
       "classification": "Framework",
-      "pristine_hash": "e87418cf6f2a2e3b3339124fb1904b1eea224a6378b235d66deb189e9ba9de55"
+      "pristine_hash": "10609bc06468ee5cf2fa0364b3b67cf9b987dc0bc92bb4b8bbcb6df425167438"
     },
     "system/workflows/arc/session-lifecycle/session-handoff.md": {
       "classification": "Framework",
