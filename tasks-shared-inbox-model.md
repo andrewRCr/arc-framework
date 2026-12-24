@@ -416,9 +416,8 @@ review.
   with related work.
 
     - `[ ]` **4.2.a Read the opening sentence**
-        - It is the first paragraph after the fields, when that is not a list item. A reader shows its first sentence,
-          up to 200 characters.
-        - An entry without one shows only its title.
+        - `openingSentence` in `opening.ts`. A sentence ends at `.`, `!` or `?` before a space, unless the next word starts
+          in lower case. No command calls it before the project inbox view does.
 
     - `[ ]` **4.2.b The project's list of areas**
         - Add the setting `inbox.areas`: names in brackets, separated by commas, with spaces allowed inside a name. It
