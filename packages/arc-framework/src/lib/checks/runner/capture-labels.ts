@@ -46,7 +46,7 @@ export async function listLabelledCaptures(root: string): Promise<LabelledCaptur
 }
 
 /**
- * read the attempt that may use a folder, or nothing when no adapter was started for it.
+ * read the attempt that may use a folder, or nothing when no adapter was started for it or its removal has begun.
  * the owner can still record one while it runs, so only an ended owner's answer is final.
  */
 export async function readCapturePlan(directory: string): Promise<CapturePlan | undefined> {
@@ -59,10 +59,18 @@ export async function readCapturePlan(directory: string): Promise<CapturePlan | 
   return { planId, adapter };
 }
 
-/** remove a folder's contents before its labels, so an interrupted removal can still be recognized and finished */
+/**
+ * remove a folder that nothing can use any more, or do nothing when it is already gone.
+ * its plan goes first, since the adapter may have forgotten a plan it settled, and its owner goes last. a removal that
+ * was cut short is then recognized and finished by a later command, without asking an adapter.
+ */
 export async function removeLabelledCapture(directory: string): Promise<void> {
-  const contents = (await readdir(directory)).filter(name => name !== OWNER_LABEL && name !== PLAN_LABEL);
-  for (const name of contents) await rm(join(directory, name), { recursive: true, force: true });
+  await rm(join(directory, PLAN_LABEL), { force: true });
+  const names = await readdir(directory).catch((cause: unknown) => {
+    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw cause;
+  });
+  for (const name of names) if (name !== OWNER_LABEL) await rm(join(directory, name), { recursive: true, force: true });
   await rm(directory, { recursive: true, force: true });
 }
 

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLabelledCapture, labelCapturePlan } from "../../../../../src/lib/checks/runner/capture-labels.js";
 import { sweepAbandonedCaptures, type CaptureSweepIO } from "../../../../../src/lib/checks/runner/capture-sweep.js";
+import { nodeSourcePresentationIO } from "../../../../../src/lib/checks/runner/source-io.js";
 
 const adapter = ["/adapters/runner", "--profile", "development"];
 const planId = "0b6d4a52-3f1c-4a7e-9d55-6b1f0c2e7a11";
@@ -125,16 +126,21 @@ describe("folders left by a process that is gone", () => {
     expect(io.settled).not.toHaveBeenCalled();
   });
 
-  it.runIf(process.platform !== "win32" && process.getuid?.() !== 0)("keeps the labels while a removal cannot finish, so a later command completes it", async () => {
-    const directory = await capture();
+  it.runIf(process.platform !== "win32" && process.getuid?.() !== 0).each([
+    ["a later command", () => sweep(boundary())],
+    ["the check that made the folder", (directory: string) => expect(nodeSourcePresentationIO.files.removeDirectory(directory)).rejects.toThrow()],
+  ] as const)("finishes a removal that %s could not, without asking an adapter that may have forgotten the plan", async (_name, remove) => {
+    const directory = await capture({ planId, adapter });
     await mkdir(join(directory, "root", "locked"));
     await writeFile(join(directory, "root", "locked", "file"), "captured\n");
     await chmod(join(directory, "root", "locked"), 0o500);
-    await sweep(boundary());
-    expect(await readdir(directory)).toEqual(expect.arrayContaining(["capture-owner.json", "root"]));
+    await remove(directory);
+    expect((await readdir(directory)).sort()).toEqual(["capture-owner.json", "root"]);
     await chmod(join(directory, "root", "locked"), 0o700);
-    await sweep(boundary());
+    const io = boundary();
+    await sweep(io);
     expect(await present(directory)).toBe(false);
+    expect(io.settled).not.toHaveBeenCalled();
   });
 });
 

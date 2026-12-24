@@ -92,19 +92,18 @@ localIt("does not report a plan settled while its adapter has yet to record it",
   `;
   const attempt = prepareSelectedCheckExecution({ ...fixture.input,
     configuration: { file: fixture.input.configuration.file, argv: [process.execPath, "-e", wrapper] } }, fixture.io);
+  const answers: unknown[] = [];
+  const ask = async () => { answers.push(await askExample("--inspect", attempt.planId, stateRoot)); };
   try {
     await expect.poll(() => attempt.retained?.recovery, { timeout: 5000 }).toContain(attempt.planId);
-    expect(await askExample("--inspect", attempt.planId, stateRoot)).toEqual({ code: 1,
-      answer: { planId: attempt.planId, status: "unknown", workers: [] } });
+    await ask();
   } finally {
     await writeFile(gate, "record");
     const result = await attempt;
-    if (result.status === "ready") {
-      expect(await askExample("--inspect", attempt.planId, stateRoot)).toMatchObject({ code: 1, answer: { status: "active" } });
-      await result.execution.close();
-    }
+    if (result.status === "ready") await ask().finally(() => result.execution.close());
   }
-  expect((await attempt).status).toBe("ready");
+  expect(answers).toEqual([{ code: 1, answer: { planId: attempt.planId, status: "unknown", workers: [] } },
+    { code: 1, answer: { planId: attempt.planId, status: "active", workers: [] } }]);
 }, 15000);
 
 localIt("refuses a state root others can write, prepares after repair and calls an unrecorded plan settled only when told to settle it", async () => {

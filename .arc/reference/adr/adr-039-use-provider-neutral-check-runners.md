@@ -149,11 +149,12 @@ four files now stay under 600 lines. The package and example READMEs state that 
 **Amendment (2026-12-24):** Retained captures piled up because nothing looked at them again: most belonged to plans
 that had since settled, or to commands that ended before starting an adapter. Each capture now names its owning
 process and, before its adapter starts, its plan. A later routed command removes a capture whose owner is gone if no
-adapter was started for it, or if the adapter command that ran the plan reports it settled. That question is optional
-and stays outside the wire protocol: the configured command with `--inspect` and the plan ID, answered on stdout. A
-new field in the recovery notification was the alternative, but earlier ARC builds would refuse it under the strict
-version-one messages. An adapter that has no record of the plan must not call it settled, since the same command can keep
-its records elsewhere. Without a settled answer the capture stays, so lost transport still proves nothing.
+adapter was started for it, if its removal had already begun, or if the adapter command that ran the plan reports it
+settled. That question is optional and stays outside the wire protocol: the configured command with `--inspect` and the
+plan ID, answered on stdout. A new field in the recovery notification was the alternative, but earlier ARC builds would
+refuse it under the strict version-one messages. An adapter that has no record of the plan must not call it settled,
+since the same command can keep its records elsewhere. Without a settled answer the capture stays, so lost transport
+still proves nothing.
 
 ---
 

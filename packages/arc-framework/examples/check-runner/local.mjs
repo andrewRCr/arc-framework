@@ -120,7 +120,7 @@ async function main() {
       state.directory = directory;
       await notify("check/recovery", { planId: plan.planId, instructions:
         `Inspect with ${JSON.stringify(process.execPath)} ${JSON.stringify(executable)} --inspect ${plan.planId} --state-root ${JSON.stringify(stateRoot)}; `
-        + `settle with the same command using --settle. Inspect must report settled before removing retained captures.` });
+        + `settle with the same command using --settle. Either must report settled before removing retained captures.` });
       await ownedStateRoot(stateRoot, true);
       await mkdir(directory, { mode: 0o700 });
       acquired = true;

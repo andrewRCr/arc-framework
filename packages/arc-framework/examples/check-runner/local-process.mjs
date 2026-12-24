@@ -246,7 +246,9 @@ export async function inspectAttempt(directory, settle = false) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return unrecordedAttempt(basename(directory), settle);
     throw error;
   }
-  if (settle && await ownerAlive(owner)) process.kill(owner.pid, "SIGTERM");
+  // checked before its work is listed, since an adapter that still runs can start more
+  const live = await ownerAlive(owner);
+  if (settle && live) process.kill(owner.pid, "SIGTERM");
   const files = (await readdir(directory)).filter(name => name !== "owner.json" && name.endsWith(".json"));
   const workers = [];
   for (const file of files) {
@@ -265,5 +267,6 @@ export async function inspectAttempt(directory, settle = false) {
     }
     workers.push({ pid: record.pid, members });
   }
-  return { planId: owner.planId, status: await ownerAlive(owner) || workers.some(worker => worker.members.length) ? "active" : "settled", workers };
+  const running = live && (!settle || await ownerAlive(owner));
+  return { planId: owner.planId, status: running || workers.some(worker => worker.members.length) ? "active" : "settled", workers };
 }

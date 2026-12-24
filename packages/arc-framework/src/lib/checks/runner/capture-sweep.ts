@@ -22,13 +22,13 @@ export interface CaptureSweepIO {
   readonly random?: () => number;
 }
 
-/** a folder whose owner has ended; one without a plan never reached an adapter */
+/** a folder whose owner has ended; one without a plan never reached an adapter, or was already being removed */
 interface AbandonedCapture { readonly directory: string; readonly plan: CapturePlan | undefined }
 
 interface AbandonedPlan { readonly plan: CapturePlan; readonly directories: string[] }
 
 /**
- * remove abandoned folders that never reached an adapter, and those whose adapter reports their plan settled.
+ * remove abandoned folders that no adapter can use, and those whose adapter reports their plan settled.
  *
  * only a folder whose owner is provably gone is considered. a plan is asked about only through the same adapter
  * command that ran it, since another one could call a plan it never saw settled. everything uncertain stays, and no

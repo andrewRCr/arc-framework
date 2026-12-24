@@ -2,7 +2,7 @@
 import type { BigIntStats } from "node:fs";
 import { chmod, lstat, mkdir, readdir, readFile, readlink, realpath, stat, symlink, writeFile } from "node:fs/promises";
 import { nodeEnvironmentCaptureIO, type EnvironmentCaptureIO } from "../environment-file.js";
-import { createLabelledCapture } from "./capture-labels.js";
+import { createLabelledCapture, removeLabelledCapture } from "./capture-labels.js";
 
 /** filesystem operations whose failures or concurrent changes affect source capture */
 export interface SourcePresentationIO {
@@ -22,7 +22,7 @@ export interface SourcePresentationIO {
 
 /** native source storage uses a private owner directory and exclusive output files */
 export const nodeSourcePresentationIO: SourcePresentationIO = {
-  files: { ...nodeEnvironmentCaptureIO, createDirectory: () => createLabelledCapture() },
+  files: { ...nodeEnvironmentCaptureIO, createDirectory: () => createLabelledCapture(), removeDirectory: removeLabelledCapture },
   platform: process.platform,
   lstat: path => lstat(path, { bigint: true }),
   stat: path => stat(path, { bigint: true }),
