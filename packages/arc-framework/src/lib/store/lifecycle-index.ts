@@ -6,6 +6,7 @@ import { flatWorkUnitMetaPath } from "./lifecycle-write.js";
 import { parseMetaRecord } from "../active/meta-reader.js";
 import { validateState, validatePriority } from "../kernel/schema/vocabulary.js";
 import type { Phase, Location } from "../work-unit/lifecycle-state.js";
+import { describeConflictExit } from "./conflict-diagnostics.js";
 import type { Store } from "./contract.js";
 import type { OwnerIdentity, RecordReference, RecordVersion, StateVersion } from "./identity.js";
 import type { ListingOutcome, ListingDiagnostic, StoreRecord } from "./read.js";
@@ -123,7 +124,7 @@ function lifecycleEntry(record: StoreRecord): LifecycleEntry | ListingDiagnostic
   if (record.reference.kind !== "work-item/meta" || record.placement === undefined) return undefined;
   if (record.conflicts.length > 0) return {
     ...malformedMeta(record, `Primary record has unresolved conflicts: ${record.conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`),
-    remedy: { text: "Resolve the named conflict records, then retry the lifecycle inventory." },
+    remedy: { text: `Resolve the named conflict records, then retry the lifecycle inventory. ${describeConflictExit(record)}`.trimEnd() },
   };
   try {
     const decoded = ParsedMetaRecordSchema.safeParse(record.fields);

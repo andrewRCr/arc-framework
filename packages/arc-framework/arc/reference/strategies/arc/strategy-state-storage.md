@@ -122,10 +122,11 @@ the branch synchronization leg, whose policy and result are independent. A branc
 publication is blocked. [Session Handoff][session-handoff] governs when the workflow invokes sync.
 
 ARC also pulls state during `arc init` and `arc join` as part of state remote setup, at session initialization when
-remote sync is enabled, and when a status view explicitly requests a fetch. `arc archive` attempts publication as
-part of recording a completed design unit and its cohort closeout. A local-only store continues to accept saves and
-skips state publication. A configured read source can still be fetched. An unanswered designation is reported as a
-choice to settle before publication proceeds.
+remote sync is enabled, before `arc handoff write` writes, and when a status view explicitly requests a fetch. A handoff
+that cannot reach the remote is still written, and its result says the remote was not checked. `arc archive` attempts
+publication as part of recording a completed design unit and its cohort closeout. A local-only store continues to accept
+saves and skips state publication. A configured read source can still be fetched. An unanswered designation is reported
+as a choice to settle before publication proceeds.
 
 ## Conflicts and Resolution
 

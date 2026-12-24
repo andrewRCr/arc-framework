@@ -16,7 +16,7 @@ import { runArchive } from "../../src/lib/work-unit/verbs/archive.js";
 import { storeOnlyTransition } from "../helpers/store/fence-repository.js";
 import { runActiveSessionInitStatus } from "../../src/commands/active/status.js";
 import { HandoffWriteRequestSchema } from "../../src/lib/handoff/write-schema.js";
-import { createStoreSyncPort } from "../../src/lib/store/operational-sync.js";
+import { createStoreSyncPort, PullResultSchema } from "../../src/lib/store/operational-sync.js";
 import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
 import { renderMetaFile, writeMetaNextAction, type MetaRenderOverrides } from "../../src/lib/store/kinds/meta/writers.js";
 import { createMemoryRemote } from "../helpers/store/sync.js";
@@ -24,6 +24,7 @@ import { ReferenceBackend } from "../helpers/store/reference-backend.js";
 import { handleHandoffWrite } from "../../src/handlers/handoff-write.js";
 import { HandoffWriteResultSchema } from "../../src/lib/handoff/write-schema.js";
 import type { StoreSyncPort } from "../../src/lib/store/operational-sync.js";
+import { StoreRefusalError } from "../../src/lib/store/refusal-error.js";
 import type { Store } from "../../src/lib/store/contract.js";
 const selected = vi.hoisted(() => ({ store: undefined as Store | undefined }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
@@ -263,6 +264,69 @@ it("refuses a synchronized meta conflict without another write or maintenance an
   const repaired = lifecycleSuccess(await h.store.read({ reference: disputed.reference }));
   expect(repaired.conflicts).toEqual([]);
   expect(ParsedMetaRecordSchema.parse(repaired.fields).nextAction).toBe(request.nextAction);
+});
+/** a second clone of the fixture's store, joined through one remote */
+async function publishedPair() {
+  const h = await fixture();
+  const remote = createMemoryRemote(); h.store.context.publication.remote = remote;
+  lifecycleSuccess(await h.store.push());
+  return { h, remote, other: new ReferenceBackend({ state: remote.state, registry: h.store.context.registry }) };
+}
+it("takes in an archive made in another clone and refuses the handoff without touching the record", async () => {
+  const { h, other } = await publishedPair();
+  const archive = await runArchive({ executor: storeOnlyTransition(other, h.cwd), fs: { readdir: async () => [] }, clock: () => new Date(2026, 9, 14) },
+    { name: "subject", prUrl: "https://github.com/example/project/pull/12" });
+  expect(archive).toMatchObject({ status: "archived" });
+  const archived = lifecycleSuccess(await other.read({ reference: h.meta.reference }));
+  const refusal = { status: "refused", refusal: { code: "no-current-work-unit", condition: expect.stringMatching(/subject is archived.*Nothing was written/u),
+    remedy: { text: expect.stringContaining("arc teardown subject") } } };
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject(refusal);
+  expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toMatchObject({ content: archived.content, placement: archived.placement, conflicts: [] });
+  // the second attempt finds the end already here, with nothing left to pull
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject(refusal);
+});
+it("refuses once when the pull brings a newer handoff, then replaces it on the retry", async () => {
+  const { h, other } = await publishedPair();
+  expect(await runHandoffWrite({ ...h, store: other, request: { ...request, sessionContext: "Notes from the other clone." } })).toMatchObject({ status: "written" });
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { code: "newer-handoff",
+    remedy: { text: expect.stringContaining("arc view meta") } } });
+  const context = async () => ParsedMetaRecordSchema.parse(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).fields).sessionContext;
+  expect(await context()).toBe("Notes from the other clone.");
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "written", diagnostics: [] });
+  expect(await context()).toBe(request.sessionContext);
+});
+it("writes over another clone's change that is not a handoff without stopping", async () => {
+  const { h, other } = await publishedPair();
+  const record = lifecycleSuccess(await other.read({ reference: h.meta.reference }));
+  lifecycleSuccess(await other.write({ action: "put", reference: record.reference, expected: record.version, placement: { kind: "active" },
+    content: writeMetaNextAction(record.content, "Changed elsewhere"), provenance: { verb: "update", lifecycleAction: "update" } }));
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "written", diagnostics: [] });
+});
+it("hands off while the remote is down and says it was not checked", async () => {
+  const { h, remote } = await publishedPair();
+  remote.condition = "down";
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "written", diagnostics: [expect.stringContaining("without checking the remote")] });
+  remote.condition = "available";
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "written", diagnostics: [] });
+});
+it.each([
+  { pull: { status: "designation-needed", remote: "origin", choices: ["push", "off"], remedy: { text: "Choose the remote's role." } }, reason: "Choose the remote's role." },
+  { pull: { status: "no-identity", remedy: { text: "Set an identity." } }, reason: "Set an identity." },
+  { pull: { status: "incomplete", condition: "The remote state is damaged.", remedy: { text: "Repair it." } }, reason: "The remote state is damaged. Repair it." },
+] as const)("hands off after a $pull.status pull and names why the remote went unchecked", async ({ pull, reason }) => {
+  const h = await fixture();
+  const sync = createStoreSyncPort({ pull: async () => PullResultSchema.parse(pull) });
+  expect(await runHandoffWrite({ ...h, request, sync, writeNotice: () => undefined })).toMatchObject({ status: "written", diagnostics: [expect.stringContaining(reason)] });
+});
+it("hands off when the pull itself fails, and refuses when the store has moved", async () => {
+  const h = await fixture();
+  const failing = (error: Error) => createStoreSyncPort({ pull: () => Promise.reject(error) });
+  expect(await runHandoffWrite({ ...h, request, sync: failing(new Error("git did not start")) }))
+    .toMatchObject({ status: "written", diagnostics: [expect.stringContaining("git did not start")] });
+  const before = lifecycleSuccess(await h.store.version());
+  const refusal = { code: "store-moved", class: "recoverable", store: "elsewhere", condition: "The store moved.", remedy: { text: "Retry there." } } as const;
+  expect(await runHandoffWrite({ ...h, request, sync: failing(new StoreRefusalError(refusal, true)) })).toEqual({ status: "refused", refusal });
+  expect(lifecycleSuccess(await h.store.version())).toBe(before);
 });
 async function invokeHandoff(h: Awaited<ReturnType<typeof fixture>>, sync: StoreSyncPort) {
   const file = join(h.cwd, "handoff-request.json");
