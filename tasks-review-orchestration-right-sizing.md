@@ -430,6 +430,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
 - _Goal:_ The Owner's choice of another complete pass is stored at the ask that takes it and held by the change across
   heads, so publication and the merge refuse past it until a complete pass concludes at the head then current or a
   stop names it.
+    - _Amended in:_ 6.6.R (A11)
 
 - _Outcome:_ The Owner's choice is a `held-additional-pass` choice in `review/decision`
   (`decision/held-additional-pass.ts`), recorded through the existing additional-pass authorization with the basis it
@@ -874,6 +875,7 @@ continuation, session start follows the split, and the asks read what they show 
           `act-ready / push` and `act-ready / request-approval`; the singleton's publish and the Errand's merge gate
           keep their own arms, and a stack member's names are unchanged. The inventory test pins every continued arm
           and the arms kept with a reason, and an end-to-end walk runs each emitted continuation in a fresh CLI process.
+        - _Amended in:_ 6.6.R (A11)
 
     - `[x]` **6.1.b The launch sizes its own target**
         - The launch request carries no sizing envelope: the launch derives and sizes its own target
@@ -932,6 +934,7 @@ continuation, session start follows the split, and the asks read what they show 
           `storage.track_design_docs` defaults to `none`. Under `specs`, publication commits one copy of the bound
           design on the reviewed head (`singleton-publication-copy.ts`) and claims that commit once it adds only the
           copy. A ready singleton that no launch reached copies nothing.
+        - _Amended in:_ 6.6.R (A11)
 
     - `[x]` **6.2.b The publication ask and the landing asks**
         - The publication ask and the singleton's merge ask carry `landingReads` (`landing-reads.ts`): the last
@@ -974,6 +977,7 @@ continuation, session start follows the split, and the asks read what they show 
           unit's merge writes the landing link and runs delivery closeout, and an Errand's runs its exact-generation
           close on the merge's own answer, both safe to retry after the host merged. Under `with-integration` the
           merge names `arc archive <unit> --pr-url <url>`; `lifecycle-incomplete` runs no archive.
+        - _Amended in:_ 6.6.R (A11)
 
 ### `[x]` **6.4 Session start and recovery follow the split — D2.1**
 
@@ -1020,6 +1024,32 @@ continuation, session start follows the split, and the asks read what they show 
           treatment, a stored record leaves the head, a disjoint base advance carries, a reviewable change takes a read
           of exactly the difference, and an interruption before the push or before the merge resumes from the printed
           command. Each case was also run against a history that should fail it.
+
+    - `[ ]` **6.6.R The printed path on each vehicle (A11)**
+        - Build `test-first`, each through its matrix cell or a landing scenario. What a command accepts, stores or
+          holds:
+            - a hosted-only singleton's fix after publication gets its hosted read: the fix round names its follow-up
+              launch, pre-publication's re-entry then moves the publication claim and its reservation to the fix head
+              with no new publication ask, and the request follows. Probe this order first; stop if it needs a new
+              record or field
+            - pre-publication takes the sources the owing launch recorded as owed on the pull request before one
+              exists, for that launch only, so an unavailable local reader beside a hosted one reaches publication
+            - an additional pass chosen at a singleton's publication ask is stored through the existing grant writer
+              before the saved result is replayed, and closure is read again after the write
+            - an Errand's held pass is classed by the sources that can run, and only a list that needs a pull request
+              is deferred past the push
+        - A printed step that runs as printed (D2.12):
+            - the joint response binds the clean criteria read's launch and names its record and dispositions
+            - an Errand's hosted requests carry a code-only follow-up launch, and a fix's keeps the Errand vehicle
+            - the approval after publication names the fix answers for exactly the questions asked
+            - a refusal whose exit is an accepted stop names `arc review stop -` with its offer
+            - a singleton's result names its local read with the criteria walk, or its launch where no local read
+              runs, and keeps the pre-publication re-entry as the return
+            - a singleton with code review off is never offered publication before a launch, which it names
+            - an Errand's fix round carries the judgment that its local reader cannot run
+            - a held pass's blocker names its request, or the stop offer with its key
+            - the criteria remedy names the response that carries findings, beside the clean return
+        - Task 6.6.b's cells then pass as printed with no step entered by hand that a result should name.
 
     - `[ ]` **6.6.b The vehicle matrix**
         - Build `test-first` (one behavior at a time):
