@@ -87,15 +87,18 @@ without the agent judging what it may do or the Owner being surprised.
       criteria named neither fact, so the agent's own verification would have passed both wrong versions: what caught
       them was a person's look at real output. Part 2's spec waits for an eval run of an ARC level across both tasks,
       with its pass mark fixed first: the same finished result as the run that stops at every task, with the rework
-      recorded as the cost. `workflow-eval-harness` measures it.
+      recorded as the cost. `unit-scoped-review` runs it on `workflow-eval-harness`'s harness (its inbound entry
+      `98515d27`).
     - **Undecided points above `task`.** Between a design stop and a logged deviation sits the provisional decision (§
       Detecting a break-out): taken by the agent when it contradicts nothing approved, nothing later in the span builds
       on it and undoing it stays inside its own task, committed by itself, and shown first at the next stop for the
       person to confirm or reverse. A stop before every undecided point was set aside, since every bump would then end a
-      wide span. A span's report also shows changed behavior itself, and a raise says what the level trades. Eval runs
-      asked of `workflow-eval-harness` to qualify this: the level across both tasks, one seeding a point on each side of
-      the line and continuing through verification, and one putting the batch's wrong first versions to ARC's code
-      review. The second and third tests are the bound on the undo cost that `7eeb8405` asks for.
+      wide span. A span's report also shows changed behavior itself, and a raise says what the level trades. Three eval
+      runs qualify this. `unit-scoped-review` runs two in its planning, where their results are decided (its inbound
+      entry `98515d27`): the level across both tasks, and one seeding a point on each side of the line and continuing
+      through verification. `workflow-eval-harness` runs the third, which puts the batch's wrong first versions to ARC's
+      code review. The second and third tests are the bound on the undo cost that `7eeb8405` asks for, and a result that
+      changes this rule returns here as an inbound entry.
     - **The release wrappers** (`b1e202b0`). They are streamlined: two always-on commands with a fixed grammar become
       the level's commit boundary, and the opt-in, the marker, the routing tags, the interlock check, the audit entries
       and the pass-through of Git flags go, each as a cut (§ The commit boundary;
