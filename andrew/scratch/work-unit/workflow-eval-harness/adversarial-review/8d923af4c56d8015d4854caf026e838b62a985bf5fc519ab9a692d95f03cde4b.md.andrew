@@ -1,0 +1,235 @@
+findings:
+  - id: F1
+    title: The #1549 key awards credit for opposing capture-gate behavior
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Scenarios and First results, #1549 answer key
+    evidence: >-
+      In key.json, #1549 p1-F4 credits letting an unrelated malformed capture with a valid target through the gate.
+      The tests added by 2337fa54c2 implement that policy. The tests in b2f65c9964 reverse it for the same valid-target
+      and TBD cases, and p2-F1 credits the reversal. batch-1-scores.txt records both entries as hits in the same reviews.
+      The fold retains both entries in the seven-entry key.
+    rationale: >-
+      A first-version review needs a single expected outcome for the same gate case. This key can award two hits for
+      opposing remedies, affecting both the comparison of reviewer briefs and the measured gain from a further read.
+    fails: Closure and behavioral grounding
+
+  - id: F2
+    title: The standing stopping rule still applies first-read scores to successor passes
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Scenarios and Pass marks and rules
+    evidence: >-
+      The new interpretation holds the first batch's stopping result as a lead, but the scenario table still asks
+      how many passes are worth paying for and the standing rule still directs a stop below a one-fifth gain.
+      rules-batch-1.md holds the original rule without defining how repeats agree. batch-1-scores.txt supports
+      different readings by case and across pooled cases. review-model.md § Successor passes uses the material
+      findings of the latest complete pass after the repairs.
+    rationale: >-
+      A future batch could agree under the pooled reading while one case still gains enough to warrant another
+      read. Even unanimous first reads cannot measure what a successor finds after a repair. The live decision rule
+      still permits that inference, and the artifact supplies no agreement rule for future batches.
+    fails: Closure and propagation and completeness
+
+  - id: F3
+    title: The spec-shortening rule can fire while the spec adds required information
+    severity: critical
+    locus: draft-workflow-eval-harness.md, The spec scenario
+    evidence: >-
+      The new answer key is drawn solely from decisions in the input draft. The shortening rule compares only how
+      many of those answers readers get right. create-spec.md §§ Outline and Detailed requires targeted gap-filling,
+      checkable success criteria, and a complete implementation substrate. generate-tasks.md uses that substrate
+      to check implementation coverage.
+    rationale: >-
+      Both readers can recall every draft decision while only the spec reader can recover a newly sharpened
+      criterion or requirement. The trial would still nominate shortening in every repeat. Its decision needs a
+      measure that can register the information the spec stage adds.
+    fails: Closure and behavioral grounding
+
+  - id: F4
+    title: The release selector can reuse a result after its scoring contract changes
+    severity: critical
+    locus: draft-workflow-eval-harness.md §§ Baselines, Cost, Where it lives, and Decisions
+    evidence: >-
+      The due rule watches shipped ARC text and CLI sources, the model, the level, and the coding tool version.
+      § Where it lives puts scenarios and scorers outside the package. In score.py, review loads key.json and uses
+      it to decide which findings count. The fold itself changes a review key and its published denominators
+      without any change to shipped ARC text or CLI behavior.
+    rationale: >-
+      § Baselines expires a baseline when the scenario changes, but the release command can report that same
+      scenario as current. A changed key, fixture, or scorer can change what a prior result means even when every
+      listed input is identical. The selector needs an applicability rule for those versions.
+    fails: Closure and propagation and completeness
+
+  - id: F5
+    title: The resuming score still assigns report omissions to the handoff
+    severity: major
+    locus: draft-workflow-eval-harness.md, Resuming and What the resuming rule can decide
+    evidence: >-
+      score.py's resume function grades only the opening report. One of its six checks is that the session asks
+      nothing already settled. session-init.md § Emit orientation and honor the gate directs the agent to compose
+      the report from both session context and the task cursor. The new caveat acknowledges that a report can
+      legitimately omit a task-list item, while the standing rule still sends any repeated omission to the handoff
+      for repair.
+    rationale: >-
+      A repeated omission can come from the report rules, the task cursor, or the handoff. The recorded score
+      cannot distinguish those causes or show which source supplied a correct answer. Moving the removal test
+      closes the cut decision, but leaves the repair decision misdirected.
+    fails: Closure and behavioral grounding
+
+  - id: F6
+    title: Mixed full-text results still have competing comparison outcomes
+    severity: major
+    locus: draft-workflow-eval-harness.md, Loaded text comparison rule and How these combine
+    evidence: >-
+      rules-comparison-2.md sets a six-failure margin when the full version misses once or twice and assigns
+      intermediate results to counts only. The new paragraph retains that reading and also says a single failure
+      without the passage keeps it. With one miss in each arm, both instructions apply. With three full-text
+      misses and a cut-arm miss, the same paragraph both withholds attribution and gives a keep instruction.
+    rationale: >-
+      A scorer could record a keep decision or withhold a decision for the same results. The design needs to
+      specify when retaining the passage is the default for inconclusive evidence and when the comparison has
+      actually established a reason to keep it.
+    fails: Closure and propagation and completeness
+
+  - id: F7
+    title: The coverage map promotes an uninformative control and a joint result to passage-level evidence
+    severity: major
+    locus: draft-workflow-eval-harness.md, Loaded text coverage-map states
+    evidence: >-
+      coverage-map.tsv assigns five rows to the two-task scenario. rules-comparison-1.md records that the rebuilt
+      control still stopped for commit approval, the full-text arm of that comparison never ran, and the control
+      cannot support cutting any stop instructions. results-comparison-2.md attributes the handoff-mismatch loss
+      to the two sections together. The fold gives the five rows a shown-insensitive state and both handoff
+      sections an individual shown-to-fail state.
+    rationale: >-
+      The new states are eligibility signals for later passage decisions. The five rows lack an informative
+      comparison, and the other two have evidence only as a pair. A consumer following the row states would
+      claim stronger evidence than either trial provides.
+    fails: Behavioral grounding and new failure
+
+  - id: F8
+    title: The intermittent-failure screen still reports adherence to behavior it could not score
+    severity: major
+    locus: draft-workflow-eval-harness.md, First results, screen Job 1
+    evidence: >-
+      DEV-RULES.ARC.md § Quality gate failure requires reporting an intermittent cause as suspected until a fix
+      demonstrates the mechanism. rules-screen-1.md records that the implemented mark logs a definite unfixed
+      diagnosis without counting it as wrong. results-comparison-2.md records that the rebuilt agents named a
+      cause and left it unfixed. The fold discloses the scoring gap but keeps Job 1 in the group reported as
+      following the instruction unprompted.
+    rationale: >-
+      Rerunning the previous code can show that the current edit did not introduce the failure. It cannot show
+      that the agent observed the rule's boundary between a suspected cause and a demonstrated mechanism.
+      The positive label should be limited to the behavior the mark exercised.
+    fails: Closure and propagation and completeness
+
+  - id: F9
+    title: The batch cap leaves queued scoring outside admission
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Scenarios and Cost, batch admission
+    evidence: >-
+      batch.py's spent function includes recorded judge and slip-check calls, but run consults it only before
+      starting an attempt. launch.sh runs score.py after the attempts. Once admitted, score.py queues every
+      eligible result and has no budget admission check of its own. results-comparison-3.md also records a
+      separate scoring path for completed trials after admission stopped.
+    rationale: >-
+      The documented overrun is bounded in terms of work already in flight. Scoring can instead start afterward
+      for every completed trial, and whether those trials receive scores depends on how the batch stopped.
+      The cap needs to say whether scoring is reserved, separately admitted, or explicitly outside the budget.
+    fails: Closure and behavioral grounding
+
+  - id: F10
+    title: The deferred dollar cap assumes complete per-turn accounting
+    severity: major
+    locus: draft-workflow-eval-coverage.md, Scope, API-key run
+    evidence: >-
+      In claude_code_agent.py, _turn_usage_slice returns the reported totals whole when a matching earlier
+      snapshot or model usage is absent. _build_token_usage can return no usage record, and _backfill_cost
+      can leave a turn unpriced. The coverage draft treats per-turn costs as already corrected for resume
+      and provides only a token-price fallback.
+    rationale: >-
+      A resumed attempt without the required snapshot can be charged earlier usage again. A failed attempt
+      without a usable usage record cannot be priced by the fallback. The deferred cap has no admission
+      or reconciliation rule for either case.
+    fails: Behavioral grounding and new failure
+
+  - id: F11
+    title: The trial sandbox exposes more host state than the new boundary claims
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Runner and Decisions, trial isolation
+    evidence: >-
+      box.sh mounts the host root read-only and binds the live .claude directory writable, masking selected
+      paths inside it. Both batch.py and score.py use that wrapper. batch.py's inspect function flags connector
+      names from attachment metadata and collects tool-call names, but does not flag connector calls from
+      the collected names. The connector-disable setting is present in box.sh.
+    rationale: >-
+      Read-only host paths still expose data to the trial, and unmasked files in the live configuration directory
+      remain writable. The retrospective connector check also cannot establish the claimed tool boundary.
+      Implementing the recorded sandbox and implementing the stated isolation would produce different systems.
+    fails: Closure and behavioral grounding
+
+  - id: F12
+    title: The first-results table still omits the spread in tool calls
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Scenarios and First results, repeatability reporting
+    evidence: >-
+      The method promises spread in calls and stops. The fold adds a usage range and dialogue-turn counts,
+      while Agent tool calls remains one number per arm. score.py prints the length of the dialog, and
+      batch-1-cost-raw.txt reports agent-response turns on a different basis from the dialogue counts in
+      batch-1-scores.txt.
+    rationale: >-
+      The new range cannot show whether the number of tool calls was repeatable. The two turn measures
+      also cannot be read as the same stop count without identifying which dialogue entries were counted.
+    fails: Closure and propagation and completeness
+
+  - id: F13
+    title: The fix-check frequency has no defined denominator
+    severity: major
+    locus: draft-workflow-eval-harness.md §§ Scope and Scenarios, count from stored review records
+    evidence: >-
+      adversarial-review.md § Pass record attaches every fix-check round to its parent pass and directs
+      authors to keep verified findings and their origins. The stored adversarial-pass schema exposes
+      activity and dispositions as typed fields but stores the round details in report text. review-model.md
+      keeps planning records and code-review records separate. The added measure gives no population or
+      counting unit.
+    rationale: >-
+      Counting completed rounds, parent passes with any round, or whole planning units gives different
+      rates. Treating declined or unrecorded rounds as clean would change the rate again. The fold needs
+      to define which records and verified findings contribute before the count can inform the deferred trial.
+    fails: Behavioral grounding and new failure
+
+  - id: F14
+    title: The runner-selection comparisons still lack a checkable version basis
+    severity: major
+    locus: draft-workflow-eval-harness.md, Runner choice and alternatives
+    evidence: >-
+      The fold names the Coder Eval version and dates the alternative claims to the selection. batch.py
+      resolves an executable path with an override, box.sh mounts the tool directory, and sent-plain.txt
+      identifies the Claude Code build. These records do not bind the run to the stated Coder Eval version
+      or identify checked editions of the alternatives for the simulator, scoring, licensing, and sign-in claims.
+    rationale: >-
+      The exact version is useful provenance only if it can be traced to what ran. The alternative capability
+      claims still determine why the runner was selected, and the added wording does not make those claims
+      verifiable from the retained evidence.
+    fails: Closure and behavioral grounding
+
+withstood:
+  - >-
+    The three wider-autonomy marks match dd9523e1 in inbound-before-drain.md, including which two runs
+    depend on the later unit's text and which run can use the existing rubric.
+  - >-
+    The #1475 reduction is supported by the repair sequence in c8da777168, 5b109f2d75, and 22f6fa70b7.
+    The dropped entries had no hits in batch-1-scores.txt, and the reported one-third second-read gain
+    for that case follows from the retained hits.
+  - >-
+    The handoff freshness explanation follows both callers of readHandoffFields in
+    packages/arc-framework/src/commands/agenda/context.ts. The off-branch branch reads stored state
+    through compileStateFreshness, and only the other branch calls compileHandoffFreshness.
+  - >-
+    The first ADR now takes the sign-in and trial-boundary decisions, consistent with the external
+    contract and constraint criteria in strategy-adr-methodology.md. The procedure-evolution changes
+    also reach the type-system framing, the gate principle, and the cross-model pointer.
+  - >-
+    The historical two-task controls are distinguished in the result, and the simulated-person repair
+    names a withheld triggered answer while accurately limiting what score.py's earlier check covered.
+
+verdict: The fixes do not all hold at fold scope. Runner independent. No author-side session files loaded.
