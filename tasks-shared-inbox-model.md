@@ -437,13 +437,8 @@ review.
         - `entry-readings.ts` is now the one reader of open work, for waits, the offer, the triage and the view.
 
     - `[ ]` **4.3.b The printed view**
-        - Print, in order: counts by area and kind with the age of the oldest; entries that need a decision; entries due
-          for review; ready, waiting and unclear entries by area; and entries set apart with their reasons.
-        - Each entry has its `[ ]`, ID, version, kind, age, title, opening sentence and any wait or new home. `--area`
-          and `--kind` narrow all of it.
-        - An area that is not on the project's list shows under "not on the list". With no list set, group by kind and
-          by the areas entries carry.
-        - Malformed entries are still named on standard error.
+        - `inbox-project-text.ts` prints it. A due entry is in full once, under its status, and has one line under "Due
+          for review", so that many due together do not double the view. An area or kind must match exactly.
 
     - `[ ]` **4.3.c Keep it within a second**
         - Read open work only when an entry waits on a name or an ID.
