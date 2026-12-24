@@ -401,7 +401,10 @@ Its purpose is a real duration for each case that never passes at its current li
       each ran. A case whose result is unclear, whose job ended without its report, or that the plan named but did not
       run, whether no report holds it or its row shows it skipped by a filter or a failed hook, is inconclusive. It
       runs once more, in a job of its own. A second inconclusive result stops for the session, which reads the job's
-      log.
+      log. A case its file's selected suite hook hid in both runs, that hook ending at its capped lifted limit each
+      time, is hidden behind the hook (A4). It is not sized from the lifted run; its declaration follows 8.3 on its
+      samples elsewhere, and, like a case hidden on every counted night, it is proven once the hook's fix lands. The
+      hook itself is routed (§ 10).
     - Whatever its outcome above, a failure traced to a cut case before it in its file comes here (§ 15, A3).
 
 ### 8. The derivation script
@@ -799,6 +802,9 @@ This change lands when:
     derived limits' first dispatch is recorded for Windows and macOS, with each failure it traces to a cut case fixed
     at its mechanism or brought to the amendment gate, each unresolved one recorded as unresolved, and a platform whose
     records do not show its cases ran recorded as not counted.
+11. **A case the lifted run could not reach is recorded as hidden** (A4): each case a selected suite hook hid in both
+    runs, that hook ending at its capped lifted limit each time, is recorded by name as hidden behind it, and the hook
+    is routed as a suspected hang.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -831,3 +837,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 7 ¶2, ¶3. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 5.6.
 - **A3** — 2026-12-22 — design: in the files found, a cut case no longer changes what later cases read.
   _Supersedes:_ § Non-Goals ¶1, ¶2. _Trigger:_ 4.2 door. _Work:_ 5.R. _Revalidated:_ pending → 5.6.
+- **A4** — 2026-12-24 — spec-depth: a case hidden in both lifted runs by a suite hook at its cap closes as hidden.
+  _Supersedes:_ none. _Trigger:_ 4.5.b must-stop. _Work:_ none. _Revalidated:_ pending → 5.6.
