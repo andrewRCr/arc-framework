@@ -427,7 +427,7 @@ review.
         - `entryTemplate` in `route-template.ts`. The personal lists keep the three fields, and their templates do not offer
           them.
 
-### `[ ]` **4.3 The project inbox view — D2.5**
+### `[x]` **4.3 The project inbox view — D2.5**
 
 - _Goal:_ A person sees from one screen what is ready, what waits and why, what needs a decision and what cannot start.
 
@@ -440,7 +440,7 @@ review.
         - `inbox-project-text.ts` prints it. A due entry is in full once, under its status, and has one line under "Due
           for review", so that many due together do not double the view. An area or kind must match exactly.
 
-    - `[ ]` **4.3.c Keep it within a second**
+    - `[x]` **4.3.c Keep it within a second**
         - The view adds the marker and the configuration file to what the listing read, and open work when an entry waits.
           In this repository, `arc inbox project` took a median of 0.5 s with 181 entries, over 16 runs.
 
