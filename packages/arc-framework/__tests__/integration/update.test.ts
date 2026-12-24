@@ -241,16 +241,22 @@ describe("update integration — baseline (real recipe)", () => {
     const hooksReadme = join(tempDir, ".arc/system/.internal/githooks/README.md");
     await chmod(hook, 0o644);
     await chmod(hooksReadme, 0o644);
+    const io = makeIOContext(tempDir);
+    const setMode = vi.spyOn(io, "chmod");
 
     await updateCommitted({
       cwd: tempDir,
-      io: makeIOContext(tempDir),
+      io,
       templateDir: realTemplateDir,
       recipe: await loadRecipe(),
     });
 
-    expect((await stat(hook)).mode & 0o100).toBeTruthy();
-    expect((await stat(hooksReadme)).mode & 0o100).toBeFalsy();
+    expect(setMode).toHaveBeenCalledWith(hook, 0o755);
+    expect(setMode).not.toHaveBeenCalledWith(hooksReadme, expect.any(Number));
+    if (process.platform !== "win32") {
+      expect((await stat(hook)).mode & 0o100).toBeTruthy();
+      expect((await stat(hooksReadme)).mode & 0o100).toBeFalsy();
+    }
   });
 
   it("re-update is idempotent for per-file methods", async () => {
