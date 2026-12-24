@@ -1,0 +1,112 @@
+```yaml
+findings:
+  - id: F1
+    title: The previous-build trial can still start from a different scenario revision
+    severity: major
+    locus: draft-workflow-eval-harness.md § Regression between ARC versions, lines 573–577, and § Runner, lines 728–732
+    evidence: >-
+      The repair pins both sides' scoring files to the commit under test. The build paragraph binds the older ARC
+      build but leaves the revision of the inputs used to prepare its trial implicit. In batch.py, attempt copies
+      the starting state and builds the task from the scenario's opener and simulator configuration before score.py
+      reads the result.
+    rationale: >-
+      A rerun can launch the old ARC with the old starting state or request, then apply the current scorer to both
+      sides and record the two required commits. A change to the scenario can then produce a reported ARC regression.
+      The revision binding needs to cover preparation and launch as well as scoring.
+    fails: Closure and propagation
+
+  - id: F2
+    title: A rerun after a scenario reset has no check for its table
+    severity: major
+    locus: draft-workflow-eval-harness.md § Regression between ARC versions, lines 554–563 and 579–583
+    evidence: >-
+      The new table is applied to each listed check. A change to scenario files suppresses the listing for that
+      release while explicitly leaving the rerun available. In score.py, resume returns several named checks, and
+      review scores individual key entries, so a scenario can supply multiple candidates for the table.
+    rationale: >-
+      After a reset, an implementation could run both builds and apply the table to every check in the current mark,
+      or apply it to the empty list and return no verdict. The reset is a stated limit. The defect is that its
+      fallback has no rule for selecting what to compare.
+    fails: Propagation and completeness, and new failure
+
+  - id: F3
+    title: The runner fan-out account omits multiple task files
+    severity: minor
+    locus: draft-workflow-eval-harness.md § Runner, lines 654–659
+    evidence: >-
+      coder_eval/cli/run_command.py accepts multiple task paths and passes the output of expand_task_files to
+      resolve_all_tasks. coder_eval/cli/run_helpers.py also expands globs. A source probe returned two runnable rows
+      from two task files with one variant, no dataset expansion, and one repeat.
+    rationale: >-
+      The source account omits a way to dispatch several trials. The one-resolved-trial requirement already covers
+      it and can stand as written.
+    fails: Behavioral grounding and completeness
+
+  - id: F4
+    title: Concurrent validity checks can change which voids count as consecutive
+    severity: major
+    locus: draft-workflow-eval-harness.md § Runner, lines 641–647, and notes-workflow-eval-harness.md, lines 609–612
+    evidence: >-
+      batch.py runs attempts concurrently and releases a worker slot when attempt returns, before publishing the
+      verdict. score.py implements the slip check as a separate call. The repair moves that call to trial completion
+      and orders voids by trial end without defining whether the ordering event is runner exit or validity completion.
+    rationale: >-
+      If runner exits are void, valid, void, void, a slow slip check on the first trial can let the valid trial
+      finish validation first. Counting by runner exit gives a streak of two. Counting by validation completion can
+      give a streak of three. The two readings can stop admission at different points even when all verdicts are known
+      before the next admission.
+    fails: Completeness and new failure
+
+  - id: F5
+    title: The allowance for missing usage has no batch-wide bound
+    severity: major
+    locus: draft-workflow-eval-harness.md § Cost, lines 604–607, and § Runner, lines 634–637
+    evidence: >-
+      batch.py bases each admission on usage entries spent can recover from session records. Its attempt can end on
+      a wall-clock interruption, and run can retry a void or continue after a valid trial clears the void streak.
+      In coder_eval/agents/claude_code_agent.py, _build_token_usage can return no usage when a killed turn leaves
+      neither a terminal result nor usable telemetry.
+    rationale: >-
+      The calls in flight bound the loss from one interruption. Missing usage from earlier interruptions can still
+      be absent at later admissions, even when successful trials separate those interruptions. The stated limit
+      needs a cumulative allowance or a condition that stops admissions when that allowance can no longer cover
+      the missing use.
+    fails: Closure and completeness
+
+  - id: F6
+    title: A simulator failure can be recorded as a paired reply
+    severity: major
+    locus: draft-workflow-eval-harness.md § The simulated person, lines 533–538, and § Runner, lines 641–644
+    evidence: >-
+      In coder_eval/simulation/user_simulator.py, next_user_message converts returned agent output to SimulatorResult
+      without checking the underlying result status. In coder_eval/orchestrator.py, _solicit_user_message converts
+      that result to a UserMessage and takes the failure branch on an exception. A source probe with an in-band
+      error result and no utterance produced an apparent reply through that path.
+    rationale: >-
+      A validator that pairs recorded messages and relies on the runner's simulator failure count can treat a
+      diagnostic as a reply. If no fact was triggered, the slip check can clear a trial that the validity rule
+      requires to be void. The pairing rule needs evidence of a successful simulator reply or deliberate ending.
+    fails: Closure and behavioral grounding
+
+  - id: F7
+    title: The handoff result still claims wider coverage than its scorer measured
+    severity: minor
+    locus: draft-workflow-eval-coverage.md § Scope, lines 43–45, and draft-workflow-eval-harness.md § Pass marks and rules, lines 260–263
+    evidence: >-
+      score.py's resume scorer checks six particulars of one fixture, including two settled decisions and the
+      absence of a repeated question. batch-1-scores.txt records passes on those six checks. session-init.md
+      § Emit orientation and honor the gate also requires applicable buffered material, followed-method reports and
+      questions, and reporting of unoffered actions. The scorer has no checks for those obligations.
+    rationale: >-
+      The evidence supports a claim about the six checks in that fixture. It leaves the later unit's removal test
+      and the decision to retain handoff items pending that test intact.
+    fails: Closure, behavioral grounding, and propagation
+
+withstood:
+  - The rerun table preserves the comparison's two statistical thresholds and drops its preliminary gate, loaded-text check, and passage dispositions.
+  - The common freeze applies to the mark, rule, scorer, and review key before counted trials. The spec rehearsal stays outside the result, and both review-key deadlines precede the batch.
+  - The dialog loop separates pre-solicitation exits from a simulator-requested ending, whose final response it preserves as a standalone user record.
+  - The short-session cost note identifies the manual population and gives the on-workflow price pair against the same prompted plain group, consistent with batch-1-cost-raw.txt.
+
+verdict: The fixes do not hold at fold scope. Runner independent. No session files loaded.
+```
