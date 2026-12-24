@@ -452,3 +452,12 @@
   `2406f036a0bac76403bede05592e2aae5a36932a5ca1f4cf34e85867010d730d.md`.
 - **Tags, round 4:** new design for F1. The end of the loop stands as decided, with a fifth fix check in place of the
   fourth.
+- **Fix check, round 5,** over the spec at `7abe9ace03ce5e3b3d98ef45c8328c0c7935f655515c13b15c0cee955bc0d9d7`, with
+  `main` at `74a6dc28ca`: 2 findings by an independent reader, both graded major by the reader and verified as minor.
+  None was refuted. Nothing from it is in the spec yet. Proposed, one clause each:
+    - F1 (`owed-answers`): the merge ask says what was done about each reversal, or that nothing has been yet. Lowered
+      because nothing merges without the person's approval of the exact head.
+    - F2 (`owed-answers`): once a decision has been reversed, the first step's change gate makes no offer of a merge
+      ahead and records none. Lowered because the merge command refuses one anyway.
+- **Look files, round 5:** prompt `3100656ecbfd43355aa0ead34ac59de316fd9773b21c31a0c7eb226365d59e2b.md`, report
+  `e14894418118a8fb03a656346b65970f06c13beab323d4e614a2803b9146025d.md`.
