@@ -312,35 +312,112 @@ orchestration reconciliation, and the ADR-002 reckoning were all shaped in that 
 
 Part 2 delivers `task` through `implementation` for design units: the task-loop changes, a task closing at its commit,
 the `task` stop's content and its ask, which the CLI composes, bundling, temporary levels, named exceptions, parking the
-work a break-out holds while the rest continues, and the `implementation` row as `draft-autonomy-levels.md` reads it,
-with the reads inside the span and their terms shown when the level is set. The commit command, which closes the tasks
-it names, is where task and phase stops consult the level (`draft-autonomy-levels.md`, § The commit
-boundary), so its authorization should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
+work a break-out holds while the rest continues, and the `implementation` row as § The levels for a design unit reads
+it, with the reads inside the span and their terms shown when the level is set. The commit command, which closes the
+tasks it names, is where task and phase stops consult the level (`spec-autonomy-levels.md`, D2.4), so its authorization
+should stay source-neutral (`spec-seam-lifecycle.md` § 9.3 and § 9.5).
 
-It also builds the provisional decision above `task` (`draft-autonomy-levels.md`, § Detecting a break-out).
-`commit-increments` retires into this unit once part 1's spec exists (`cohort-approval-flow-refinement.md`). This unit
-depends on `autonomy-levels`.
+It also builds the provisional decision above `task` (`spec-autonomy-levels.md`, D1.3). `commit-increments` retires into
+this unit once part 1's spec exists (`cohort-approval-flow-refinement.md`). This unit depends on `autonomy-levels`.
 
-The model is in `draft-autonomy-levels.md`. Where a section above differs from it, the model governs, and this unit's
-planning rewrites that section around the levels.
+The model is in `spec-autonomy-levels.md`, D1.1 to D2.11, and what it means for a design unit is in § The levels for a
+design unit. Where a section above those two differs from them, they govern, and this unit's planning rewrites that
+section around the levels.
+
+## The levels for a design unit
+
+Decided in `autonomy-levels`' draft-design and moved here when that draft was retired, since only this unit builds from
+them. This unit's planning reopens none of them without new evidence. The model's own rules are in
+`spec-autonomy-levels.md` and are not repeated.
+
+- **The rungs are the lifecycle's own boundaries,** each with an artifact to inspect, ordered by containment: task,
+  phase, segment, implementation. A stop before verification would show unchecked work, so verification sits inside
+  `implementation`, and so do review's two reads where `review-orchestration-right-sizing` runs them before publication
+  (its D2.1 and D2.2). The line between `implementation` and `merge-ready` is who disposes of the look's findings and
+  who approves publication.
+- **`implementation` runs through the build, verification and both reads,** and stops at the first ask review leaves:
+  the look's findings, or publication when the look is clean, and publication first where the code read can only run on
+  the pull request. Its two reads run on review's terms (`review-orchestration-right-sizing`, D2.5), so those terms,
+  what review will run and what it costs, are shown when the level is set, or at the unit's start when a default seeds
+  it, and take no confirmation: no task approval is left to show them at. `review-orchestration-right-sizing` keeps one
+  stop inside verification, for a commit of files that verification itself changed (its D2.1). From `phase` up that
+  commit is released like any task's.
+- **Segments are a rung only for a plan that has them.** Their mode informs the recommendation below: replication is the
+  most determinate, and a layer is substrate others build on. It never becomes a second axis.
+- **A delivery plan adds no rung.** It multiplies the top boundary: each deliverable has its own merge and integration
+  interlock.
+- **Commits.** From `phase` up the agent commits each task as it completes, so a stop shows clean commits for each task
+  and not one entangled diff, and a correction lands as a new commit. Under an `arc.commitInterlock: manual` that
+  someone chose, every commit waits for its own approval, so a span ends where its first commit is due (inbound entry
+  `e965717d`, items 5 and 8).
+- **A design unit's grant binds to its UID,** so a rename keeps it and a later unit that reuses the slug has none. Below
+  the confirmed tier, a raise shows the level's terms and takes no confirmation. So does a resume where a coordinate has
+  changed and stays changed: it is a new raise on the person's word, which names the change.
+- **A personal default seeds new design units** at a level through `implementation`, and its floor is `task`. It never
+  seeds the confirmed tier: above `implementation` it is a recommendation shown at the unit's start, and the person
+  answers the confirmation for each unit. Where the default is stored is this unit's to settle.
+- **The advice on which level to pick** draws on `Class`, derivation, the task list's shape (spike or investigate tasks)
+  and the segment mode. It never sets a level by itself, and it never draws on how recent stops went.
+- **A person may name exceptions inside a level:** tasks, or areas of the change, where the run stops, set when it
+  starts or partway through. An exception is a task ID or a path pattern and nothing looser: "before anything touching
+  stored formats" becomes patterns shown back to the person when it is set, and the commit boundary checks the paths a
+  commit touches against them. Exceptions only tighten, so anyone may add one. They sit on the grant and end with its
+  span, and they are a request for one run, not a configured list of protected paths. The grant holds no field for them
+  yet: a newer build may add one (`spec-autonomy-levels.md`, D2.1). How a handoff's checkpoint commit honors a held path
+  is inbound entry `e965717d`, item 6.
+- **An undecided point** follows the model's three tests (`spec-autonomy-levels.md`, D1.3). At `task` it is asked before
+  that part is built (`DEV-RULES.ARC` § Verify before assuming). Above `task`, one that fails a test stops, and the work
+  that depends on it parks. Once the person confirms a provisional decision it is written into the spec as a forward
+  amendment, so that verification and review no longer read a spec that is silent on it (entry `e965717d`, item 2, holds
+  the route for that write).
+- **A review finding's fix inside a span needs nothing new.** With the person away, the session's own review of
+  unfinished work takes the in-scope path (`DEV-RULES.ARC` § Review finding mutation guard), and a formal look's ask is
+  released only at `merge-ready`.
+- **What each stop shows,** beside what every stop report shows (`spec-autonomy-levels.md`, D2.7):
+    - a `task` stop: how the change works and why, and the next task's approach, open to discussion before it is built;
+    - every stop at a span's end: provisional decisions first; changed behavior as the changed output itself; the span's
+      range, each task's commits and the gate results; then deviations, break-outs and how each was resolved, ranked by
+      consequence, with routine completions as a count;
+    - a span of `implementation` or wider: also a reading guide, which says where to start, where the risk is and what
+      changed shape. It follows `comprehension-preservation`'s split between orientation for the reader and the audit
+      record: the record stays complete, and the report orients.
+- **A lower boundary inside a span posts a summary and does not stop.**
+- **Success signal.** A design unit at `phase` runs a whole phase with no stop unless a break-out fires. The stop at the
+  phase's end shows each task's commits, the gate results and the logged deviations, and the CLI's boundary result, not
+  the agent's judgment, decided every continue and stop along the way.
+- **What the evals have shown.** `workflow-eval-harness`'s first batch read a two-task job. The stop between tasks
+  caught a wrong first version of task 1 in all ten ARC trials and of task 2 in eight, each from a fact the plan left
+  out. The rule that a stop which catches something is kept at every level was set aside as too coarse: a wider level
+  trades some oversight for fewer stops, and the text shown at a raise says so. An agent without ARC passed the stop in
+  three trials, and one look at the end caught both faults in one reply each time. The plan's success criteria named
+  neither fact, so the agent's own verification would have passed both wrong versions: what caught them was a person's
+  look at real output. In the same batch a plan did not say whether a lent book may be removed. In nine of ten trials
+  the agent named the gap and built its own answer, and one reply from the person corrected it. That is the case behind
+  the provisional decision. The eval runs this unit's spec waits for are entries `e965717d`, item 1, and `98515d27`. A
+  result that changes the provisional rule changes the model, which its decision record holds.
+- **What use will show.** How often a person reverses provisional decisions is a warning only: those are the choices the
+  three tests already let through, and a person who approves quickly reverses little.
+- **When.** This unit is planned after the first public release, and moves ahead of it only if the pace allows. Until it
+  lands, design units keep today's deferred review, granted by hand, with no record that survives a handoff, and one
+  failing item with no fix in scope still ends a whole deferred range. That hand grant already covers most task
+  approvals: in a two-day sample, 8 of 104 replies on design units approved a task or a phase.
 
 ## Tasks inside a span
 
 Part 2's task mechanics, decided in `autonomy-levels`' draft-design and moved here as decided; this unit's planning
 reopens none of them without new evidence. The rule they serve, that every autonomy span closes with an approval gate
-and commits inside it precede the gate, is the model's (`draft-autonomy-levels.md`, § Commits and pushes inside a span).
+and commits inside it precede the gate, is the model's (`spec-autonomy-levels.md`, D1.6).
 
 - **A task closes when its commit lands,** at every level. Closed means built, committed and passing its checks;
   approval belongs to the span, not the task. A task that changed no tracked file closes when its checks pass, as
   `--state-only` does today. At `task` the order stays approval, commit, close. From `phase` up a task closes as its
   commit lands, so a wide level never shows a whole plan unfinished and a resumed session is not sent back to the span's
   first task. Today `process-task-loop.md` keeps a deferred range's tasks open until the range is approved. A closed
-  task then no longer says its work was approved, so the grant carries the open span's start
-  (`draft-autonomy-levels.md`, § The grant), and status and a resumed session show the range awaiting approval from it.
-  That replaces the "awaiting review" line the interim fix for today's deferred ranges keeps in a unit's notes. Left to
-  this unit's spec: a commit amended after its task closed. The next default close attributes it to that task
-  (`planTaskCaptures`), but after the unit's last task closes no close follows and the listing of unclosed task commits
-  is empty (`computeUnclosedTaskCommits`).
+  task then no longer says its work was approved, so the grant carries the open span's start (`spec-autonomy-levels.md`,
+  D2.2), and status and a resumed session show the range awaiting approval from it. That replaces the "awaiting review"
+  line the interim fix for today's deferred ranges keeps in a unit's notes. Left to this unit's spec: a commit amended
+  after its task closed. The next default close attributes it to that task (`planTaskCaptures`), but after the unit's
+  last task closes no close follows and the listing of unclosed task commits is empty (`computeUnclosedTaskCommits`).
 - **Bundling.** One commit per task stays the default. A signal — the next task touches files just modified, the two are
   sibling subtasks, or the task list marks the pair — prompts the agent to consider deferring the commit to the next
   task; no signal, no evaluation. At `task` the choice rides the task stop's prompt; from `phase` up it is the agent's
