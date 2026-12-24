@@ -226,7 +226,9 @@ envelope / stall taxonomy. Captured as a planned stub directly (no inbox graduat
 
 ## Executors: relays and independence
 
-From the autonomy-levels model (`spec-autonomy-levels.md`, D1.2), whose fourth part this unit delivers.
+Moved from the autonomy-levels model, whose fourth part this unit delivers. What the model itself says is that a
+hand-over to another executor asks nothing, and that part 1's boundary never returns one (`spec-autonomy-levels.md`,
+D1.2, D2.7 and § Non-Goals).
 
 - **Independence is a floor.** Any span crossing implementation → verification gets a verifier context that did not
   write the code. Independence governs verdicts and findings; applying fixes may stay with the author under the finding
@@ -239,8 +241,8 @@ From the autonomy-levels model (`spec-autonomy-levels.md`, D1.2), whose fourth p
 - **Handoff rule.** `DEV-RULES.ARC` § Handoff says handoff is human-invoked; a relay is a handoff the Owner placed in
   advance, and that section needs one amendment line.
 - **Assignment is this unit's.** Stage role → executor, with team defaults and personal overrides, is this unit's
-  configuration; the autonomy-levels model names the stage roles (design, task generation, implementation, verification,
-  review) and carries `relay` in the boundary result. This unit's role taxonomy composes: stage assignment says who
+  configuration; the stage roles are design, task generation, implementation, verification and review, and the `relay`
+  state of the boundary result is this unit's to add. This unit's role taxonomy composes: stage assignment says who
   drives a stage, `worker` / `peer` say what that driver may spawn. The taxonomy's gap is that it is subagent-centric
   within one harness; relays cover session-by-session, cross-vendor practice. A relay's fresh session becomes the
   stage's primary and delegates nothing, so relays need nothing from the taxonomy; verification through a subagent needs
