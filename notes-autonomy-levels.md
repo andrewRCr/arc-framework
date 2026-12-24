@@ -439,3 +439,14 @@
   the review ends with no second complete pass, and the spec as amended after `review-orchestration-right-sizing` lands
   takes a complete review pass before its tasks are written. Accepted until then: faults outside the text these rounds
   changed.
+- **Fix check, round 4,** over the spec at `44944243e1b84bfe3d3b3f1631debceffed53077f3182114721e79ce72ab695d`, with
+  `main` at `74a6dc28ca`: 2 findings by an independent reader, graded by the reader as 1 critical and 1 major, and
+  verified the same. None was refuted. Critical and major findings with a shared cause counted once: 1. Nothing from it
+  is in the spec yet. Proposed:
+    - F1 (`owed-answers`): once a decision has been reversed, that Errand's merge always takes its own ask. The merge
+      command refuses any merge given ahead while the log holds a reversal. This replaces round 3's comparison of when
+      each was logged, and covers a merge given at a change gate after a grant ended.
+    - F2: not fixed. A later session would have to skip the promotion's own stop, which the workflow holds for every
+      Errand today, and a promotion merges and publishes nothing.
+- **Look files, round 4:** prompt `3589a123cf374cc36fab3abc735c51a5fa74b86745ce461a1d29b5e6cedff869.md`, report
+  `2406f036a0bac76403bede05592e2aae5a36932a5ca1f4cf34e85867010d730d.md`.
