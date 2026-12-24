@@ -8,6 +8,7 @@ import {
   runStaleWorktreeSweep as runStaleWorktreeSweepCore,
   type RunStaleWorktreeSweepOptions,
 } from "../../../src/lib/session-init/stale-worktree-sweep.js";
+import { StaleWorktreeSweepResultSchema } from "../../../src/lib/session-init/stale-worktree-sweep-schema.js";
 import type { WorktreeRosterResult } from "../../../src/lib/git/worktree-roster.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import type { ObjectAvailabilityResult } from "../../../src/lib/git/object-availability.js";
@@ -17,6 +18,7 @@ import type { UserSurfaceMigrationFs } from "../../../src/lib/user-surface-migra
 import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
 import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
+import { passingProjectionRemovalSlots } from "../../../src/lib/git/worktree-removal.js";
 import { ArchiveQuarterSchema, canonicalDigest } from "../../../src/lib/kernel/index.js";
 import { DerivedCheckoutRowSchema } from "../../../src/lib/locus/derived-schema.js";
 
@@ -524,6 +526,93 @@ describe("runStaleWorktreeSweep", () => {
         decision: { action: "blocked", reason: "head-moved" },
       },
     ]);
+  });
+
+  it.each([
+    { hiding: "evidence-unavailable", baseEvidence: undefined },
+    { hiding: "evidence-mismatch", baseEvidence: { remoteSyncEnabled: true,
+      snapshot: { kind: "available", scope: "all-heads", tips: { main: "b".repeat(40) } },
+      objectAvailability: { kind: "complete", commits: { ["b".repeat(40)]: true } }, history: { kind: "complete" } } },
+  ] as const)("reports a husk's moved HEAD beside the $hiding reason that hides it", async ({ hiding, baseEvidence }) => {
+    const result = await runStaleWorktreeSweep({
+      baseEvidence, revalidateEvidence: async () => false,
+      roster: { entries: [], warnings: [] }, worktreeIdentity: { kind: "primary" }, baseBranch: "main",
+      exec: buildExec({ clean: true, merged: true }),
+      readMarker: async () => stampedMarker({ kind: "errand", slug: "tidy-hooks" }),
+      scanWorktrees: async () => ({ ok: true, worktrees: [
+        { folderPresent: true, path: "/wt/moved", head: "moved", branch: null, detached: true, primary: false },
+        { folderPresent: true, path: "/wt/unmoved", head: "stamped", branch: null, detached: true, primary: false },
+      ] }),
+    });
+
+    expect(result.worktrees).toMatchObject([
+      { worktreePath: "/wt/moved", decision: { action: "blocked", reason: hiding }, movedHead: { stamped: "stamped", current: "moved" } },
+      { worktreePath: "/wt/unmoved", decision: { action: "blocked", reason: hiding } },
+    ]);
+    expect(result.worktrees[1]).not.toHaveProperty("movedHead");
+    expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  describe("a husk whose projection release did not finish", () => {
+    const localBase = "c".repeat(40), exactBase = "b".repeat(40);
+    async function sweepHeldHusk(change: { held?: boolean; clean?: boolean; head?: string; exact?: boolean;
+      base?: () => Promise<{ stdout: string; stderr: string }>; proven?: boolean } = {}) {
+      const holds = vi.fn(async () => change.held ?? true);
+      const revalidateEvidence = vi.fn(async () => change.proven ?? true);
+      const checkout = { folderPresent: true, path: "/wt/husk", head: change.head ?? "stamped", branch: null, detached: true, primary: false };
+      const row = DerivedCheckoutRowSchema.parse({ kind: "retired", subject: { kind: "work-unit", key: "retired" }, checkout,
+        markerGeneration: null, parentCheckoutPath: null, origin: null, identity: null, context: null, lifecycleLocation: "completed", diagnostics: [] });
+      const exec = buildExec({ clean: change.clean ?? true, merged: true });
+      const result = await runStaleWorktreeSweep({
+        store: createLifecycleHarness().store, roster: { entries: [], warnings: [] }, derivedRoster: [row],
+        worktreeIdentity: { kind: "primary" }, baseBranch: "main", revalidateEvidence,
+        projectionRemovalSlots: { ...passingProjectionRemovalSlots, holds },
+        ...(change.exact === true ? { baseEvidence: { remoteSyncEnabled: true,
+          snapshot: { kind: "available" as const, scope: "all-heads" as const, tips: { main: exactBase } },
+          objectAvailability: { kind: "complete" as const, commits: { [exactBase]: true } }, history: { kind: "complete" as const } } } : {}),
+        exec: ((command, args, options) => args[0] === "rev-parse"
+          ? (change.base ?? (async () => ({ stdout: localBase, stderr: "" })))() : exec(command, args, options)) as GitExec,
+        readMarker: async () => stampedMarker({ kind: "work-unit", name: "retired", uid: "11111111-1111-4111-8111-111111111111" }),
+        scanWorktrees: async () => ({ ok: true, worktrees: [checkout] }),
+      });
+      return { result, holds, revalidateEvidence, husk: result.worktrees[0] };
+    }
+    const retry = { argv: ["arc", "teardown", "11111111-1111-4111-8111-111111111111", "--husk", "/wt/husk"] };
+
+    it("shows its exact retry on local base evidence, and stays blocked", async () => {
+      const { result, husk, revalidateEvidence } = await sweepHeldHusk();
+      expect(husk).toMatchObject({ decision: { action: "blocked", reason: "evidence-unavailable" }, unfinishedRelease: true, actions: [retry] });
+      expect(revalidateEvidence).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.anything(), localBase);
+      expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it.each([
+      { name: "its projection was released", change: { held: false } },
+      { name: "it has uncommitted changes", change: { clean: false } },
+      { name: "its HEAD moved", change: { head: "moved" } },
+      { name: "the local base does not prove its retirement", change: { proven: false } },
+      { name: "no local base resolves", change: { base: () => Promise.reject(Object.assign(new Error("unknown ref"), { exitCode: 1 })) } },
+    ])("shows no retry when $name", async ({ change }) => {
+      const { husk } = await sweepHeldHusk(change);
+      expect(husk).toMatchObject({ kind: "husk", decision: { action: "blocked", reason: "evidence-unavailable" } });
+      expect(husk).not.toHaveProperty("unfinishedRelease");
+      expect(husk?.actions).toBeUndefined();
+    });
+
+    it("keeps the sweep and names the husk when the local base cannot be read", async () => {
+      const { result, husk } = await sweepHeldHusk({ base: () => Promise.reject(new Error("injected base failure")) });
+      expect(husk).toMatchObject({ kind: "husk", decision: { action: "blocked", reason: "evidence-unavailable" } });
+      expect(husk).not.toHaveProperty("unfinishedRelease");
+      expect(result.warnings.join(" ")).toMatch(/\/wt\/husk.*injected base failure/u);
+    });
+
+    it("reads neither the projection nor the local base when remote evidence is exact", async () => {
+      const { husk, holds, revalidateEvidence } = await sweepHeldHusk({ exact: true, base: () => Promise.reject(new Error("unexpected local base read")) });
+      expect(husk).toMatchObject({ decision: { action: "removable" }, actions: [retry] });
+      expect(husk).not.toHaveProperty("unfinishedRelease");
+      expect(holds).not.toHaveBeenCalled();
+      expect(revalidateEvidence).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.anything(), exactBase);
+    });
   });
 
   it("projects a validated deferred rename move from branched topology", async () => {

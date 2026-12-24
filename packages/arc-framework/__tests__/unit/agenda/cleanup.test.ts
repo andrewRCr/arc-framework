@@ -211,6 +211,48 @@ describe("agenda stale worktree cleanup", () => {
     expect(offers(steps)).toEqual([]);
   });
 
+  it.each([
+    { name: "errand", manual: {} },
+    { name: "pre-store", manual: { stamp: { kind: "manual-only" as const, reason: "pre-store-husk" as const } } },
+  ])("withholds a manual $name husk's removal until its moved HEAD is back at the stamped commit", async ({ manual }) => {
+    const worktreePath = "/repo/alice's husk", quotedPath = `'/repo/alice'"'"'s husk'`;
+    const stamped = "a".repeat(40), current = "b".repeat(40);
+    const report = { ...huskReport({ kind: "errand", slug: "manual" }), ...manual, worktreePath,
+      decision: { action: "blocked" as const, reason: "evidence-unavailable" as const }, actions: undefined };
+    const compile = async (moved: boolean) => orderOrientationSurfaces(compileCleanupOrientation(await sweepInput(
+      { worktrees: [moved ? { ...report, movedHead: { stamped, current } } : report] }, false, [], { storeBacked: true })));
+
+    const [held, ...rest] = await compile(true);
+    if (held?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(held.text).toContain("HEAD moved");
+    expect(held.text).toContain(current);
+    expect(held.text).toContain(`git -C ${quotedPath} log --oneline HEAD --not --branches`);
+    expect(held.text).toContain(`git -C ${quotedPath} switch --detach --no-overwrite-ignore '${stamped}'`);
+    expect(held.text).not.toMatch(/git worktree (?:unlock|remove)/u);
+    expect(rest).toEqual([]);
+
+    const [returned] = await compile(false);
+    if (returned?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(returned.text).toContain(`git worktree remove ${quotedPath}`);
+    expect(returned.text).not.toContain("HEAD moved");
+  });
+
+  it("quotes a damaged stamp in the switch it prints", async () => {
+    const report = { ...huskReport({ kind: "errand", slug: "manual" }), decision: { action: "blocked" as const, reason: "head-moved" as const },
+      actions: undefined, movedHead: { stamped: "main; echo it's run", current: "b".repeat(40) } };
+    const [held] = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
+    expect(held).toMatchObject({ type: "render", text: expect.stringContaining(`--no-overwrite-ignore 'main; echo it'"'"'s run'`) });
+  });
+
+  it("shows an unfinished teardown's retry as text, not as a choice, while remote evidence is missing", async () => {
+    const report = { ...huskReport({ kind: "work-unit", name: "old" }), unfinishedRelease: true as const,
+      decision: { action: "blocked" as const, reason: "evidence-unavailable" as const },
+      actions: [{ text: "arc teardown old --husk /repo/old", argv: ["arc", "teardown", "old", "--husk", "/repo/old"] }] };
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
+    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "stale-worktrees",
+      text: expect.stringMatching(/`design unit old` — an earlier teardown did not finish releasing its projected files; retry it from here, and if it refuses, make the repair it names; `arc teardown old --husk \/repo\/old`/u) })]);
+  });
+
   it("quotes manual husk commands and keeps them non-executable", async () => {
     const worktreePath = "/repo/alice's $(save) husk";
     const quotedPath = `'/repo/alice'"'"'s $(save) husk'`;
