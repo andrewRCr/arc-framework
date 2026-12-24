@@ -575,15 +575,16 @@ Detection is identical at every level: the CLI supplies signals, and the agent c
   unchanged and is not superseded. P2's review-increment scope, which calls review per phase or per pull request too
   loose, is part of its Decision, which an amendment may not change, so the new record says where each level stands
   against P2 as written and claims no more. `task` is inside P2's right range, and it is the shipped default and the
-  floor. `phase`, `segment` and `implementation` are wider than that range: P2 calls review at a phase too loose and
-  admits a wider scope only as one the person defines, which the model makes durable as that person's level for a unit
-  or their own default, shown at each unit's start. `merge-ready` is the bookend pattern ADR-001 acknowledges and does
-  not promote. `design-delegated` and `hands-off` go past anything ADR-001 names, since the person's part in the design,
-  which the bookend pattern keeps, is itself handed over; they are opt-in above the shipped ceiling. Each is a person's
-  choice and never the shipped default, the agent never suggests a raise (§ The grant), and the record keeps P2's own
-  statement of what a wider span gives up. ADR-001's dated amendment cross-references the new record and notes that many
-  sessions at once are now ordinary, and it changes nothing ADR-001 decided. No ADR file exists during planning: the
-  spec carries these dispositions, and the records are written with the first part's build.
+  floor. `phase`, `segment` and `implementation` are wider than that range, a departure P2 judges too loose. The model
+  offers it as a person's level for a unit or their own default, shown at each unit's start, and does not claim it as
+  the deferred review P2 names, which is a scope the person defines for one range. `merge-ready` is the bookend pattern
+  ADR-001 acknowledges and does not promote. `design-delegated` and `hands-off` go past anything ADR-001 names, since
+  the person's part in the design, which the bookend pattern keeps, is itself handed over; they are opt-in above the
+  shipped ceiling. Each is a person's choice and never the shipped default, the agent never makes a raise on its own
+  reading (§ The grant), and the record keeps P2's own statement of what a wider span gives up. ADR-001's dated
+  amendment cross-references the new record and notes that many sessions at once are now ordinary, and it changes
+  nothing ADR-001 decided. No ADR file exists during planning: the spec carries these dispositions, and the records are
+  written with the first part's build.
 - **A second record, for the merge given ahead.** A merge still takes the person's explicit approval, which they may
   give ahead for one Errand or for a `determinate` list, under conditions the CLI checks at the exact head. The record
   is written with `errand-merge-release`'s build and covers both steps; what it amends, and the text read against it,
@@ -839,14 +840,12 @@ relays.
       (`prepareHandlerErrandAdoption`), and its locks are this machine's (`withRefLocks`), so two clones can both pull
       before either publishes its start, and each mints a claim that carries the entry's grant. `shared-inbox-model`'s
       spec states the double start as a limit of its own. Under a grant the loss is that both runs build, publish and
-      spend review. A second landing with no ask is narrower: where base has moved over a path the Errand changed, the
-      merge's safety evidence does not carry and a fresh approval is owed (`reduceEvidenceApplicability`), and the
-      overlap read matches the other run's paths wherever this clone can see them (§ Detecting a break-out), so it takes
-      two runs that changed no path in common. It takes two people, or one person in two clones, starting the same
-      approved entry before either syncs. `errand-queue-lists` is to show a start to other clones as it happens, which
-      narrows the window to two starts made inside one another's pull and publish and does not close it. A start
-      admitted only once the shared store has taken it would, and no unit plans one. What shows it happening is two open
-      claims that name one entry after a sync.
+      spend review, and either could merge on a merge given ahead, so one entry lands twice or the second meets the
+      first at its base merge. It takes two people, or one person in two clones, starting the same approved entry before
+      either syncs. `errand-queue-lists` is to show a start to other clones as it happens, which narrows the window to
+      two starts made inside one another's pull and publish and does not close it. A start admitted only once the shared
+      store has taken it would, and no unit plans one. What shows it happening is two open claims that name one entry
+      after a sync.
     - **A withdrawal during an admitted act.** A revocation stops the next act, never one a command has already
       admitted. The window runs from the admitting command's last read of the grant to the act's dispatch: for a merge
       the seconds inside the merge command before its call to the host (`mergePinned`), and for a review run the time
