@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow, ownerApproval } from "../helpers/landing-reads.js";
-import { changedPath, commitsFix, landFrom, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publicationOf, publish,
+import { changedPath, commitsFix, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publicationOf, publish,
   publishApproved, readPending, reads, readsAt, singleton, type Fixture } from "../helpers/landing-singleton.js";
 import type { Continuation } from "../helpers/review-continuation-walk.js";
 import { launchSizing } from "../helpers/review-protocol.js";
@@ -238,10 +238,27 @@ it("reads a criteria fix with the criteria reader where code review is off, aski
     expect(JSON.stringify(remedy), JSON.stringify(owed)).toContain(boundedId);
     const returned = await d.next(owed, cleanCriteriaValues(), null) ?? {};
     expect(returned, JSON.stringify(returned)).toMatchObject({ state: "act-ready", nextAction: "publish" });
-    expect(await landFrom(f, d, returned)).toBe(headSha);
+    // the ask still shows the marks from before the fix, whose launch asks for them again after its read
+    expect(returned).toMatchObject({ landingReads: { launchId: boundedId, marks } });
+    expect(bounded).toMatchObject({ payload: { criteriaMarks: "re-mark-after-read" } });
+
+    // publication records the bounded read, so the session's walk at the fix head is witnessed before the push
+    const published = await publish(d, returned);
+    const walkedAgain = marks.map(mark => ({ ...mark, evidence: `${changedPath}: the empty case`, deviation: "Landed with the fix." }));
+    const witnessed = await d.enter(["review", "launch", "-"], await d.launch(walkedAgain, { purpose: "marks-only" }));
+    expect(witnessed, JSON.stringify(witnessed)).toMatchObject({ state: "recorded", nextAction: "none",
+      payload: { criteriaMarks: "re-marked", launch: { criteria: walkedAgain, binding: { singleton: { headSha } } } } });
+    const witnessId = (witnessed.payload as { launch: { id: string } }).launch.id;
+
+    const settled = await openThrough(d, published) ?? {};
+    const ready = await d.next(settled) ?? {};
+    // the merge ask names the new marks, beside the bounded read the publication recorded
+    expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: { landingReads: {
+      launchId: witnessId, headSha, marks: walkedAgain, criteria: { state: "recorded", launchId: boundedId, pass: 2 } } } });
+    expect(await d.next(ready), JSON.stringify(d.arms)).toMatchObject({ state: "merged" });
     expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1, 2]);
     expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);
     expect(d.stops()).toEqual(["commit", "push"]);
-    expect(d.entries()).toEqual(["review pre-publication", ...sizings(2)]);
+    expect(d.entries()).toEqual(["review pre-publication", ...sizings(3), "review launch"]);
     expect(preparedReads(d)).toBe(0);
   }, testTimeout);

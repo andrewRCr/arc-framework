@@ -65,10 +65,15 @@ review carrier; do not silently treat size alone as proof that the pass is bound
 Require `change-set − union(chunks) = empty`. Close or surface every uncovered file or hunk; an unmeasured or
 uncovered region is not implicitly small or reviewed.
 
-For an incremental correction pass, the change set is the range from the pass's predecessor head to its current
-head. The earlier range back to the complete review is covered by the recorded coverage chain and is not partitioned
-again. Re-examine each material finding the correction scope carries at its locus, in the chunk whose scope contains
-that locus, or in the seam when no chunk does.
+On a design unit without a delivery plan, a read the comparison orders partitions that comparison's difference: its two
+trees, and every conflicted path it names. Give each chunk its share by those same two trees, name a conflicted path in
+the brief of the chunk that holds it even where it shows no difference, and check the union, the seam and the aggregate
+against the same trees and paths. A partition that omits one is not complete: add the path before any evaluator runs.
+
+For a delivery member's incremental correction pass, the change set is the range from the pass's predecessor head to its
+current head. The earlier range back to the complete review is covered by the recorded coverage chain and is not
+partitioned again. Re-examine each material finding the correction scope carries at its locus, in the chunk whose scope
+contains that locus, or in the seam when no chunk does.
 
 Add a dedicated seam scope whenever boundaries create cross-chunk surface. Review changed contracts at their use
 sites and inspect boundary-spanning duplication, abstraction choices, and naming consistency. The seam complements

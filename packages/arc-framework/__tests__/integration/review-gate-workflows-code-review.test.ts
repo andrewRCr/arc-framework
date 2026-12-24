@@ -445,12 +445,11 @@ describe("shared code-review workflow contracts", () => {
     const review = sectionBetween(workflow, "4. **Enter the open PR.**", "5. **Settle the final head.**")
       .replace(/\s+/gu, " ");
 
-    expect(stop).toContain("trusted provider completion receipt without a reviewed-commit binding");
-    expect(stop).toContain("the provider's reviewed commit remains unproved");
-    expect(stop).toContain("does not increment completed passes");
-    expect(stop).toContain("the request handle and receipt URL");
-    expect(stop).toContain("required facts for the chosen basis are unavailable");
-    expect(stop).toContain("Ask for explicit acceptance of that exact residual risk");
+    const stopLine = sectionBetween(await readCodeMethod(), "### Stop line", "#### Errand stop").replace(/\s+/gu, " ");
+    expect(stop).toContain("The accepted stop is the same on every vehicle that has one: follow the [stop line][stop-line].");
+    expect(stopLine).toContain("before the first pass and before a pull request included");
+    expect(stopLine).toContain("recorded as accepted risk and never reads as a clean result");
+    expect(stopLine).toContain("Await the Owner's explicit acceptance of it before recording anything");
     expect(review).toContain("`terminal-failure / stop`");
     expect(review).toContain("On decline, retain the stop");
     expect(review).toContain("before resolving the lane again");
@@ -472,17 +471,12 @@ describe("shared code-review workflow contracts", () => {
     expect(compactReview).toContain("`ready / local-prepare`");
     expect(compactReview).toContain("Owner-directed review stop (open PR only)");
     expect(compactReview).toContain("arc review status --target <targetRef>");
-    expect(stop).toContain("at least one completed same-claim standard-review pass");
-    expect(stop).toContain("an authorized fix remains unfinished");
-    expect(stop).toContain("`review-required`: this is Owner acceptance");
-    expect(stop).toContain("Do not submit a fabricated `clean` attempt, `terminus`, or `ceilingOverride`");
-    expect(stop).toContain("obtain it again");
-    expect(stop).toContain("A changed claim, PR, or head, or a new finding, voids this decision");
-    expect(stop).toContain(
-      "A base that alone moved keeps it under the disjoint-drift condition: the accepted base OID is an ancestor of "
-        + "the new base OID, and `arc base drift --json` reads the exact accepted head with `movement: disjoint`.",
-    );
-    expect(stop).toContain("A rewound base or any other drift reading voids it.");
+    const stopLine = sectionBetween(await readCodeMethod(), "### Stop line", "#### Errand stop").replace(/\s+/gu, " ");
+    expect(stop).toContain("follow the [stop line][stop-line]");
+    expect(stopLine).toContain("approved fixes are still made unless the Owner withdrew them");
+    expect(stopLine).toContain("it survives its fixes and any movement after which the same content would land");
+    expect(stopLine).toContain("A finding posted later on the pull request does not end it and is not taken in.");
+    expect(stopLine).toContain("A required check, a blocking review or a required conversation still holds the merge");
     expect(compactReview).toContain("[code-errand-stop]");
     expect(compactReview).toContain("requires a new exact offer describing the changed delta");
     expect(compactReview).toContain("Its accepted continuation goes to the reviewed merge lane below");

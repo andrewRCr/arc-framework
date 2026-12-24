@@ -95,17 +95,19 @@ No critical or major findings at any look.                  [none found]
 Approve: <what approval releases>?
 ```
 
-**Header.** Bold the review position: the review kind in full, then the pass or fix-check round, then, for a code
-review, the source that ran it. The kinds are design, spec, task-list, and amendment review, criteria verification, and
-standard code review. Examples include `Spec review — pass 1` and
-`Standard code review — fix check, round 1 since pass 2, delegated agent (local)`. A hosted source names its provider,
-as `Codex (hosted)`, and a standalone report names what ran it, as `Author self-review`. Leave the configured pass limit
-unsaid until it binds: a position at the limit adds `(limit reached)` and one past it `(over limit)`, since another pass
-then needs an override. A review restarted as a fresh loop names the loop from the second on:
-`Design review — loop 2, pass 1`. Then give each verified grade's finding count, most severe first, and the unsupported
-count, leaving out a zero count:
-`**Standard code review — pass 2, CodeRabbit (hosted)** · 🟠 2 major · 🟡 1 minor · 1 not supported`. Do not mark the
-result provisional or converged: every proposal is provisional, and its fixes show whether the look converged.
+**Header.** Bold the review position: the review kind in full, then the pass or fix-check round. A code review shows one
+counter there, the complete passes counted against the limit, and then the source that ran it. The kinds are design,
+spec, task-list, and amendment review, criteria verification, and standard code review. Examples include
+`Spec review — pass 1`, `Standard code review — complete passes 1 of 2, Codex (hosted)`, and
+`Standard code review — fix check, round 1, complete passes 2 of 3, delegated agent (local)`. A hosted source names its
+provider, as `Codex (hosted)`, and a standalone report names what ran it, as `Author self-review`. Outside code review,
+leave the configured pass limit unsaid until it binds. A position at the limit adds `(limit reached)` and one past it
+`(over limit)`, since another pass then needs an override. A review restarted as a fresh loop names the loop from the
+second on: `Design review — loop 2, pass 1`. Then give each verified grade's finding count, most severe first, and the
+unsupported count, leaving out a zero count:
+`**Standard code review — complete passes 2 of 3, CodeRabbit (hosted)** · 🟠 2 major · 🟡 1 minor · 1 not supported`. Do
+not mark the result provisional or converged: every proposal is provisional, and its fixes show whether the look
+converged.
 
 **Labels and order.** Label each finding by the number its reviewer gave it, which ends its ID: `pass-2-F4` is `F4`.
 When any finding's ID ends in no such number, or two findings share one, label the whole set `F1`, `F2`, and onward in
@@ -149,8 +151,25 @@ limit, and the origins, tags, and change signals behind the reading.
 pass, an offer, or a finding's open question. Give each its recommendation. A fix's decision names every look the lane
 admits after it, then the recommended choice under `Recommended:`, so a recommendation to stop never reads as the look.
 
+**A look on a design unit without a delivery plan, or on an Errand,** ends in one report for both of its reads, and the
+approver answers it once, by the ask's reference. Beyond the shape above it carries:
+
+- the criteria read first, under its own count, as `**Criteria read** · 2 findings`, each finding with its action and
+  account, and then the code read under its header. The counts never mix: a criteria finding is no part of the code
+  lane's. With no code findings the code read says `0 findings` or `skipped`, and the question covers the criteria
+  dispositions alone;
+- any group headings the author supplied, by chunk or fix area;
+- the reviewer's disclosure line, and whether a hosted reviewer's pull request held the design copy;
+- in Decisions, the read each fix gets and by which reader; another complete pass, with whether it needs a ceiling
+  override; closing on clean local fix reads, where the routing allows it; a cause that recurs and waits on its own
+  decision; reviews cancelled before a result; and the accepted stop offered, with its base, the reads it waives, the
+  criteria it leaves unconfirmed, and any held pass it ends.
+
+The next look and the ceiling choice are therefore part of this ask. Put your recommendation between them in
+`successorRecommendation`, and say what a stop would leave unread.
+
 **Closing question.** End the report with one question that asks for approval of the complete set and names what that
-approval releases, and nothing more: the dispositions by action; for a fix, its verification scope, then the commit and
+approval releases, and nothing more: the dispositions by action; for a fix, any verification scope, then the commit and
 push where the caller's `arc.commitInterlock` and `arc.pushInterlock` release them; then the hosted threads approval
 settles — `Approve: 2 fixes, 1 reject → focused verification → commit → push → settle 3 threads?`. A thread a fix
 answers settles once the fix is pushed, so it counts only when approval releases the push. Never name the next round or
@@ -159,7 +178,7 @@ names the dispositions alone, as in `Approve: 2 fixes, 1 defer?`.
 
 State each fact once. Do not repeat the header's counts, restate an ask, or label the agent's judgments as advisory.
 
-An approved or replay report uses the reduced shape: a header naming the approved set and its verification scope, then
+An approved or replay report uses the reduced shape: a header naming the approved set and any verification scope, then
 the tagged table and sections, with no Trigger column, trigger in the status line, rubric anchor, Trend, Decisions, or
 closing question. A valid finding's **Action** still names its trigger and class. Omit missing source fields rather than
 invent them.
@@ -175,10 +194,10 @@ Hold each finding's locus and source-verification references outside the report.
 Show the report as text where the approver reads it, never a file path, link, or summary in its place. A caller may
 extend a status or evidence line with fields its source supplies.
 
-**Examples.** A first look with one finding has no table and no Trend:
+**Examples.** An Errand's first look with one finding has no table and no Trend:
 
 ```text
-**Standard code review — pass 1, delegated agent (local)** · 🟠 1 major
+**Standard code review — complete passes 1 of 2, delegated agent (local)** · 🟠 1 major
 
 ### F1 — Keep left and right delimiter alignment distinct
 
@@ -193,16 +212,20 @@ extend a status or evidence line with fields its source supplies.
 ---
 
 **Decisions**
-- After the fix: fix check, round 1 since pass 1, where its chain is proven. Recommended: check the fixed head because
-  the fix changes merge semantics.
+- After the fix: fix check, round 1, where its chain is proven. Recommended: another complete pass once the fix is read,
+  because this one found a major defect.
+- F1: local code read (delegated-agent) where the fixed-head comparison calls for a read.
+- Complete pass (delegated-agent): available.
+- Accepted stop at 4be1…, using base 90c7….
 
-Approve: 1 fix → focused verification → commit → push?
+Approve: 1 fix → commit?
 ```
 
-A later pass of a hosted review with two findings adds the table and the Trend, and its approval settles both threads:
+A later hosted pass on a delivery member, with two findings, adds the table and the Trend. Its approval names a
+verification scope and settles both threads:
 
 ```text
-**Standard code review — pass 2, Codex (hosted)** · 🟠 1 major · 🟡 1 minor
+**Standard code review — complete passes 2 of 3, Codex (hosted)** · 🟠 1 major · 🟡 1 minor
 
 | # | Grade | Trigger | Finding | Action |
 |---|---|---|---|---|
@@ -240,7 +263,7 @@ Critical and major findings, those sharing a cause key counted once, each full p
 - Standard pass 2: 1 (this look)
 
 **Decisions**
-- After the fix: fix check, round 1 since pass 2, where its chain is proven. Recommended: the repair is local, and a fix check costs little.
+- After the fix: fix check, round 1, where its chain is proven. Recommended: the repair is local, and a fix check costs little.
 - F2: Should the remedy also name the configuration key?
 
 Approve: 2 fixes → focused verification → commit → push → settle 2 threads?

@@ -75,7 +75,8 @@ describe("review-fix round release", () => {
     const prepare = shipped("system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md");
     const authoring = shipped("reference/strategies/arc/strategy-workflow-authoring.md");
     const rules = shipped("system/rules/DEV-RULES.ARC.md");
-    expect(occurrences(method, commit)).toBe(2);
+    expect(occurrences(method, commit)).toBe(1);
+    expect(occurrences(method, "`commit-interlock` release — commit the check's fixes as `taskCommit`:")).toBe(1);
     expect(occurrences(method, "`push-interlock` release — `workflowPush`:")).toBe(1);
     for (const path of [
       "system/workflows/arc/supplemental/run-errand.md",

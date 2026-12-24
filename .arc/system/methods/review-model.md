@@ -41,7 +41,7 @@ criteria walk; where it runs determines independence. Evidence-only callers may 
 | Independent vehicles      | [adversarial-review](adversarial-review.md), [code-review-standard](code-review-standard.md)                                                                                                                                                                                                                                                                                                          |
 | Findings handling         | [review-triage](review-triage.md), [review-response](review-response.md), [disposition-report](disposition-report.md)                                                                                                                                                                                                                                                                                 |
 | Routing and scope         | [classify-review-risk](classify-review-risk.md), [review-chunking](review-chunking.md)                                                                                                                                                                                                                                                                                                                |
-| Moved-target judgment     | [assess-evidence-applicability](assess-evidence-applicability.md) at applicability stops, informed by its optional bounded check                                                                                                                                                                                                                                                                      |
+| Moved-target judgment     | [assess-evidence-applicability](assess-evidence-applicability.md) at a delivery member's stops, informed by its optional check                                                                                                                                                                                                                                                                        |
 | Shared model              | `review-model`: passes, fix checks, convergence, cadence, and trend readings                                                                                                                                                                                                                                                                                                                          |
 
 [code-review-author](code-review-author.md) is code review's author check; [code-review](code-review.md#author-check)
@@ -63,6 +63,14 @@ its partition count. Standard review counts only completed looks with complete c
 A **fold** is a change made to a reviewed artifact before the next look: an approved repair, a grounding correction,
 or another approved change. Fix checks inspect those changes. Each round checks the previous round's repairs;
 rounds run outside the complete-pass cap and have no round cap.
+
+**A fix's read.** On a design unit without a delivery plan, and on an Errand, each approved code fix gets a fresh read
+where the commands' comparison of what would land calls for one, a minor fix included. It covers what the comparison
+shows: the fix, less any edit the base already holds, and whatever a base move changed. A code fix the comparison
+carries owes no read. An approved criteria fix always gets the criteria reader's read, bounded to that fix, where one
+can run. A code fix's read goes to a local source where one can run, and is otherwise a complete hosted pass or an
+accepted stop. The review terms already authorize it. Show one counter, complete passes against the ceiling: a hosted
+fix read counts there, and other fix reads are listed under their pass and not counted.
 
 ### Shared causes
 
@@ -100,6 +108,21 @@ means the latest look's approved set fixes no verified material finding: zero fi
 material findings deferred or rejected can converge. Fixing a verified major or critical finding withholds that look's
 convergence. Performing its fixes does not retroactively change the result.
 
+**On a design unit without a delivery plan, and on an Errand, a code lane ends at a bar:** a complete pass with no
+critical or major finding, and clean reads of its fixes.
+
+- Once the bar is met the lane ends by itself, wherever the ceiling stands, and that pass stands for the moved head.
+  Nothing is asked.
+- Under `full-final`, a pass that found something critical or major leaves two choices for its look's ask: another
+  complete pass or an accepted stop. At the last allowed pass that is the ceiling choice.
+- Under `incremental`, clean local reads of the fixes close the lane. The ask says so and shows the pass's critical and
+  major count; recommend another complete pass when that count warrants one.
+- Each read counts its own findings, so a criteria finding never moves the code lane, and a hosted completion the
+  command refused does not meet the bar whatever it found.
+- A clean read of a fix means the fix holds. A finding it shows unresolved is a new one, and is disposed again.
+
+The rules below govern adversarial passes, and a code lane under a delivery plan.
+
 A cap alone never authorizes an invocation or settles a finding. A recommendation is not authorization.
 Adversarial successor passes need explicit approval naming the activity and pass; code-review successors follow their
 caller's disposition approvals and ceiling rules. Every fix-check round runs only with approval. Conditional successor
@@ -128,6 +151,23 @@ the defects come from the change itself, so apply § Shared causes and say wheth
 design would serve better than another pass. Complete coverage shows that a pass read the whole subject, not that the
 subject holds; only what the pass found speaks to that.
 
+**Read a planning review's series by origin** before you read it as defects in the design. Sort each look's material
+findings into four kinds: a wrong decision or missing case in text an earlier look also read; a defect in new design
+written since the last look; a defect in a local correction written since; and detail the next stage pins. The first
+kind staying high says the design is unsettled. Read the second by [adversarial-review's sustained
+non-convergence][exit-gate]. Where a look's findings are mostly the third or fourth kind, recommend consolidating the
+text, never shrinking the scope.
+
+The bar does not grow or shrink with an artifact's size, and a planning stage closes when its design holds, which need
+not wait for a complete pass to come back clean. Two recommendations end rounds in place of another look:
+
+- **A cut-back** removes over-specified text, never capability. Reworking a design is not narrowing it. Dropping
+  behavior the work's purpose names is a separate scope decision: put it to the Owner as one, and say where that
+  behavior goes.
+- **A finding that only adds one more member to a list** a stated rule governs is fixed by naming the rule as what
+  decides membership, or by completing the list from a search for everything the rule covers. Recommend stopping there,
+  since each further round finds one more member.
+
 Recommend on engineering grounds first, beside the last complete pass's critical and major count, then name any cost,
 time, or ceiling constraint separately for the Owner to weigh. Use your own judgment within this default: you may
 recommend stopping before a complete pass converges, with a reason specific to the change, such as a single local
@@ -136,8 +176,8 @@ re-inspection test holds. The Owner may stop for any reason, and may set the sto
 and then stop. That decision ends this default: follow it, report the count beside it, and do not recommend or re-ask
 for a pass it rules out. The stop accepts the residual risk and is never convergence.
 
-Under `incremental`, a proved converged fix-check chain closes the lane by policy, so no successor is decided; a further
-complete pass runs only as an additional one the Owner directs.
+Under `incremental`, a proved converged fix-check chain closes the lane by policy; a further complete pass runs only as
+an additional one the Owner directs.
 
 ### Tags and the re-inspection test
 
@@ -154,9 +194,9 @@ the cap, and obtain the separate approval before invoking a pass.
 ### Cadence and records
 
 Planning artifacts are small enough for a complete pass each time. Large code changes use complete passes on their
-policy's cadence with fix checks between. A full-final lane remains open after a converged fix check until a complete
-pass closes it. Incremental closure requires the policy's proved chain. Human review follows agentic review out of band
-and is never a pass.
+policy's cadence with fix checks between. Under a delivery plan, a full-final lane remains open after a converged fix
+check until a complete pass closes it, and incremental closure requires the policy's proved chain. Human review follows
+agentic review out of band and is never a pass.
 
 Keep each family's records separate: adversarial review retains its `review/adversarial-pass` record; code review uses
 its exact producer results, disposition sets, and lane progress. Shared vocabulary introduces no shared record or
@@ -205,8 +245,24 @@ beside the tags each round's fixes carried and the tags being proposed. A tag fo
 implies; the signals describe what the performed round changed. Whether findings fall in an earlier fix range is the
 agent's own reading. Neither a falling count nor a tag alone settles the trend reading, convergence, or authorization.
 
+### Recurrence
+
+**One cause that draws a finding in three consecutive looks stops the rounds,** at any grade and whatever was approved
+in between. This sits beside the trend, which counts every look with a material instance of a cause, consecutive or not.
+
+- Approving a repair does not restart the count. Only the Owner's explicit decision on the cause does; in a code review
+  it is recorded with the approval that takes it, as `restartCause`.
+- The commands count a code review's causes by `cause` key and list one that reaches three in the look's ask. A fix's
+  read that does not draw the cause leaves its count standing, and a complete pass without it ends it.
+- Count for yourself what has no key: a planning review, a criteria read, and the earlier instances of a cause you
+  recognize late.
+
+At the stop, recommend cutting over-specified text back to what the code does, or putting the design question underneath
+to the Owner, and not another repair.
+
 ---
 
 [adversarial-review]: adversarial-review.md
+[exit-gate]: adversarial-review.md#exit-gate
 [review-triage]: review-triage.md
 [review-response]: review-response.md

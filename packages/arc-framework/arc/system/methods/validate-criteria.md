@@ -54,12 +54,13 @@ An amendment recorded with `_Work:_ generate-tasks` feeds the first task list th
 its obligations in the ordinary criteria walk. On successful terminal verification, change its `_Revalidated:_`
 value from `pending → verify-design-unit` to `verify-design-unit`.
 
-One report has one exact `criteria-slice` and one shared `span`. Every criterion in that slice gets
-one entry. Its `locus` is the heading path plus 1-based ordinal — for example,
+One report has one exact `criteria-slice` and one shared `span`. Every criterion in that slice gets one entry. Its
+`locus` is the heading path plus 1-based ordinal — for example,
 `Success Criteria > Member 6 — refresh-and-native-landing > 2` — and must resolve to exactly one immutable criterion.
 Its `criterion-digest` is the SHA-256 digest of the parsed criterion text after removing the root bullet and checkbox
 marker; marker state and Markdown layout are not identity. The task-list text remains the authority; the digest detects
-identity drift without duplicating or paraphrasing that text into a second authority.
+identity drift without duplicating or paraphrasing that text into a second authority. On a design unit without a
+delivery plan, the launch computes each digest; compute it yourself only for a member report.
 
 When carrying a member report into design-unit validation, resolve its locus and recompute the criterion digest from
 the current task list. A changed digest — including one caused by an insertion or reorder that leaves the recorded
@@ -96,6 +97,7 @@ criteria:
   - locus:             # exact heading path plus 1-based ordinal within criteria-slice
     criterion-digest:  # sha256: digest of parsed immutable criterion text, excluding marker and layout
     evidence:          # source-grounded implementation and verification evidence
+    deviation:         # the named deviation the criterion is met through or resolved by, or null
     state:             # "[x]" | "[~]" | "[ ]"
 summary:         # count by state and any unresolved gap
 ```
@@ -103,6 +105,34 @@ summary:         # count by state and any unresolved gap
 At member scope, record the report as ordinary closing-task evidence without changing the task list's criterion
 checkboxes. At design-unit scope, let the terminal verification workflow own marking after it consumes the flat report
 or the combined member-and-seam report.
+
+### The walk a launch binds
+
+On a design unit without a delivery plan, a launch binds the walk to a head, and the walk is short: each criterion's
+state, one evidence pointer, and its named deviation or null. Write no prose report, since the ask after the reads shows
+the marks beside what the reads found.
+
+1. Size first, with `arc review changeset resolve -` and `forLaunch: true`, and walk at the head it names. A commit made
+   after that needs sizing, and the walk, again.
+2. An unmet criterion stops here, before any launch. Fix it, or take it to [amend-design][amend-design].
+3. Give the launch that sizing's `sizedAt` and one mark per criterion.
+
+**When the head moves,** the launch's `criteriaMarking` says whether the marks still stand:
+
+- `carried` and `re-marked` — they stand.
+- `accepted-unconfirmed` — an accepted stop left them unconfirmed. Leave them, and say so in the ask.
+- `re-mark-required` — mark every criterion again now.
+- `re-mark-after-read` — mark every criterion again once the launch's reads are concluded and recorded.
+
+To mark again, size at the current head, walk every criterion there, and send the walk through `arc review launch -`
+with `purpose: marks-only`. No result names this step, and it needs no second merge gate. Where publication records a
+clean criteria read, walk before its ask and show the new marks there, since the result still lists the earlier ones,
+then send the launch once publication is claimed and before the push.
+
+**An amendment at an unmoved head** voids only what it changed. Launch there again with fresh marks for the criteria it
+added, changed, moved or superseded, each superseded one as `[~]`; the launch keeps the other marks, and its
+`payload.criteriaAmendment` lists the criteria it took as affected. The criteria read that follows covers those alone,
+and the code read stands. Where no reader can run, those marks are their only check, and the ask says so.
 
 ### Amendment deltas
 

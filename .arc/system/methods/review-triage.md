@@ -117,14 +117,15 @@ carrier-native blocking state, required conversation, or host requirement.
 
 ### 3. Materialize and approve before mutation
 
-For a producer-backed set, include the caller's effective severity-gating policy as
-`proposal.severityGatingPolicy` in the first `arc review respond -` request, with one proposed verification scope —
-`targeted | focused | full` — and the complete author-owned judgments. The scope is a recommendation until the
-approver accepts the immutable set; it does not itself skip or narrow any verification. Return that request to the
-governing caller. The command resolves the durable producer, applies the input policy to each finding's canonical
-`gating`, constructs the set, and returns `payload.proposal` with `payload.dispositionReportText` and
-`payload.dispositionEvidenceText`. The returned `payload.proposal` does not repeat the input-only
-`severityGatingPolicy`; its exact canonical finding gates and `policyVersion` are part of the approval binding.
+For a producer-backed set, include the caller's effective severity-gating policy as `proposal.severityGatingPolicy` in
+the first `arc review respond -` request, with the complete author-owned judgments. With a delivery plan, add one
+proposed verification scope, `targeted | focused | full`: a recommendation until the approver accepts the immutable set,
+which does not itself skip or narrow any verification. A look on a design unit without one, or on an Errand, takes no
+scope, since the checks follow from what a fix changes. Return that request to the governing caller. The command
+resolves the durable producer, applies the input policy to each finding's canonical `gating`, constructs the set, and
+returns `payload.proposal` with `payload.dispositionReportText` and `payload.dispositionEvidenceText`. The returned
+`payload.proposal` does not repeat the input-only `severityGatingPolicy`; its exact canonical finding gates and
+`policyVersion` are part of the approval binding.
 
 Supply the separate `report` beside `proposal`: one `tags` entry per fix (`new-design` or `local-correction`), one
 `fails` anchor per finding, one `triggers` entry per valid finding with its trigger's `class` (`seen`, `normal-use`,
@@ -157,10 +158,10 @@ shared.
 The command renders `payload.dispositionReportText` and `payload.dispositionEvidenceText` in the
 [disposition-report][disposition-report] shape. Emit the report verbatim unless a configured `disposition-report`
 override replaces or extends presentation. Show it as text in your reply to the approver — never a file path, link, or
-summary in its place — because approval binds to the report the approver read. Emit the evidence text verbatim when
-the approver asks for it; its references are part of the canonical set the approval binds, and once approved the
-durable disposition record holds them. A code-review report names the proposed verification scope in its approval
-ask, and adds the producer source to each evidence line, between the locus and ARC's own verification references:
+summary in its place — because approval binds to the report the approver read. Emit the evidence text verbatim when the
+approver asks for it; its references are part of the canonical set the approval binds, and once approved the durable
+disposition record holds them. A code-review report names any proposed verification scope in its approval ask, and adds
+the producer source to each evidence line, between the locus and ARC's own verification references:
 
 ```markdown
 - F{number} · <locus> · <native label, when available> · source #{sourceOrdinal} · <originating reference> · verified at <ARC source-verification references>
@@ -173,33 +174,36 @@ an approved judgment. Keep them distinct from observed fix-round signals. Produc
 and references remain beside the report-local labels.
 
 The report's header names the review kind, the lane's position, the source that ran it, and the verified counts, as
-`Standard code review — pass N, Codex (hosted)` or `Standard code review — fix check, round R since pass N, delegated
-agent (local)`. The position adds `(limit reached)` or `(over limit)` once the configured limit binds. Its Decisions
-block carries the step the fixed head needs, naming each look it admits, then your `successorRecommendation` under
-`Recommended:`, then open questions. The command states the step and the label, so write the recommendation as the
-choice you recommend and why, in a sentence or two, without a label or restating the fix, the step, or its
-authorization. Recommend the step or stopping, never a look the step does not name. Where the step leaves the next look
-to review status at the fixed head, recommend provisionally, say that the fixed head decides, and recheck the
-recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear recommendation
-from expected signal and cost, including at the ceiling. When a fix requires a fix check or complete pass, the
-recommendation covers that activity, as spend the approver may decline. Emit the composed report without adding a
-second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend sets your reading
-over the CLI's counts at each look; it is advice, never admission or convergence evidence.
+`Standard code review — complete passes N of M, Codex (hosted)` or `Standard code review — fix check, round R, complete
+passes N of M, delegated agent (local)`. That one counter is complete passes against the limit, with `(limit reached)`
+or `(over limit)` once it binds. Its Decisions block carries the step the fixed head needs, naming each look it admits,
+then your `successorRecommendation` under `Recommended:`, then open questions. The command states the step and the
+label, so write the recommendation as the choice you recommend and why, in a sentence or two, without a label or
+restating the fix, the step, or its authorization. Recommend the step or stopping, never a look the step does not name.
+Where the step leaves the next look to review status at the fixed head, recommend provisionally, say that the fixed head
+decides, and recheck the recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply
+a clear recommendation from expected signal and cost, including at the ceiling. When a fix requires a fix check or
+complete pass, the recommendation covers that activity, as spend the approver may decline. Emit the composed report
+without adding a second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend
+sets your reading over the CLI's counts at each look; it is advice, never admission or convergence evidence.
 
-A fix check verifies repairs and a complete pass looks for what remains undiscovered. Recommend the fix check on the
-approved fixes' merits, even when a complete pass follows. Converge the rounds before a successor complete pass;
-`full-final` stays open after a converged fix check, while incremental closure requires the policy's proved chain.
-Disposition approval and each next activity's authorization remain distinct, even when one reply grants both. A decline
-leaves the approved set unchanged; the governing caller honors the Owner's stop at the new head (an Errand's
-Owner-directed review stop or a design unit's Owner-accepted terminus), confirmed there once before any pass is
-dispatched. Follow `approval-required / obtain-ceiling-override` for a complete pass beyond the ceiling. Fix and delta
-checks spend no complete-pass allowance and neither consume nor inherit a conditional complete-pass authorization.
+A fix check verifies repairs and a complete pass looks for what remains undiscovered. Disposition approval and each next
+activity's authorization remain distinct, even when one reply grants both. Follow
+`approval-required / obtain-ceiling-override` for a complete pass beyond the ceiling. Fix and delta checks spend no
+complete-pass allowance and neither consume nor inherit a conditional complete-pass authorization.
+
+With a delivery plan, recommend the fix check on the approved fixes' merits, even when a complete pass follows. Converge
+the rounds before a successor complete pass; `full-final` stays open after a converged fix check, while incremental
+closure requires the policy's proved chain. A decline leaves the approved set unchanged; the governing caller honors the
+Owner's accepted terminus at the new head, confirmed there once before any pass is dispatched. Without one, and on an
+Errand, the read each approved fix gets was authorized by the review terms, so it is reported and not asked for; what is
+left to recommend is another complete pass or the [accepted stop][stop-line].
 
 Obtain complete-set approval over the report and canonical identity before the caller's second `arc review respond -`
-invocation. Approval records the exact target, producer result, policy/rubric context, proposing actor, verification
+invocation. Approval records the exact target, producer result, policy/rubric context, proposing actor, any verification
 scope, complete dispositions, approving actor, and approval time. Conversational approval need not recite the digest.
-Any changed finding, judgment, scope, disposition, narrative, target, or newly surfaced mismatch requires a new
-proposal and approval. A partial approval may never be widened, and no path may apply an individual fix early.
+Any changed finding, judgment, scope, disposition, narrative, target, or newly surfaced mismatch requires a new proposal
+and approval. A partial approval may never be widened, and no path may apply an individual fix early.
 
 For a set with a `fix`, the complete-set approval is the fix round's structured gate ([DEV-RULES.ARC § Review-Increment
 Invariant][review-increment-invariant]). The command closes the report with the one approval question, naming what
@@ -209,13 +213,41 @@ a decision. After the round, report the fix, its commit, the settled threads, an
 gate. The round returns to the approver when the performed fix exceeds the approved scope, a verification or gate
 failure is not a deterministic same-concern correction, host state is ambiguous, or a new finding arrives.
 
-Author self-review and a run that was not recorded are non-producer paths. Identify the standalone report as what it is:
-author self-review, an author's run, a run whose runner was not established, a separation failure that was not accepted,
-or a replaced chunk or seam report. Render it with `arc review report -`, whose `run` names which, by
-[disposition-report][disposition-report]. Omit rather than fabricate a provider grade, native label, producer ordinal,
-source receipt, or producer-bound identity. Preserve an initial/revised author grade distinction when one exists without
-implying a separate evaluator. Its governing caller obtains complete-set approval directly and does not invoke the
-response command.
+Author self-review and a run that was not recorded are non-producer paths. On a design unit without a delivery plan, the
+author check's fixes take the in-scope path of [code-review's author check][code-author-check] and need no report.
+Otherwise identify the standalone report as what it is: author self-review, an author's run, a run whose runner was not
+established, a separation failure that was not accepted, or a replaced chunk or seam report. Render it with
+`arc review report -`, whose `run` names which, by [disposition-report][disposition-report]. Omit rather than fabricate
+a provider grade, native label, producer ordinal, source receipt, or producer-bound identity. Preserve an
+initial/revised author grade distinction when one exists without implying a separate evaluator. Its governing caller
+obtains complete-set approval directly and does not invoke the response command.
+
+#### One ask for a look
+
+On a design unit without a delivery plan, and on an Errand, a look ends in one ask that also says what follows its
+fixes.
+
+- **Both reads share it.** Where the launch gave the same head a criteria read, wait for both, verify both sets of
+  findings, and submit them together: the printed step asks for `criteria.record`, and for `criteria.dispositions` with
+  each finding's `findingId`, `action` and `account`, empty where that read found nothing. The report shows the two
+  counts apart. Never ask about the criteria read a second time. A criteria read with no code findings beside it takes
+  the same response from its own `source`.
+- **Group a large set** with `report.groups`, by chunk for a chunked change and otherwise by fix area. Cite a finding an
+  earlier look already reported with `report.earlierFindings`, naming that look.
+- **The reply is by reference.** `reply` carries the ask's `reference` and `revision`. `approve` names every group, and
+  no fix starts until each is answered. `revise` changes one disposition and returns the ask's next revision with the
+  rest kept: show that one, and take the approval on it.
+- **A fix made after publication** adds two questions to the ask: does it change a shipped outcome, and does it add a
+  deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
+- **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
+  stop][trend-reading], and add `reply.approval.restartCause` only where the Owner decides on that cause; approving a
+  repair does not.
+- **An accepted stop or a ceiling choice** in the report is the Owner's to take in the same reply: record the stop by
+  [code-review's stop line][stop-line], and carry another complete pass as [review-response][review-response] says.
+
+After the ask, return to the Owner only for what `code-review` § Findings round names, or where a fix's read finds its
+finding unresolved, loses the reader the ask named, needs a complete pass past the ceiling, or came back a separation
+failure.
 
 After approval, `review-response` performs the selected author leaf. Preserve every approved fate in the
 audience-visible record supplied by the caller. For a producer-backed fix commit, its body records
@@ -234,5 +266,7 @@ disposition-set identity.
 [shared-causes]: review-model.md#shared-causes
 [amend-design-gate]: ../workflows/arc/supplemental/amend-design.md#entry-gate
 [code-author-check]: code-review.md#author-check
+[stop-line]: code-review.md#stop-line
+[review-response]: review-response.md
 
 [trend-reading]: review-model.md#trend
