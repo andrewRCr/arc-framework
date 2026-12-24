@@ -218,7 +218,8 @@ On a draft-producing path, run `arc check increment` before readiness approval a
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop when the draft (or determinacy confirmation) is ready. Surface it for review; await
-> approval before persisting `Class` and saving any draft.
+> approval before persisting `Class` or advancing the stage. ARC may already have stored the draft; that approves
+> nothing.
 
 **Re-entry valve (the loop's floor-raising back-edge):** follow
 [resolve-planning-depth's mid-stage route][resolve-planning-depth] when the design runs deeper than the resolved
