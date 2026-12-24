@@ -500,9 +500,9 @@ Recovery notifications provide the exact command. The default state root is `~/.
 `--state-root` chooses another absolute directory. Preparation refuses a root that is not a directory owned by the
 current user and writable by no one else. Private attempt records identify ownership, not
 reusable passes. Supervisors record identity before accepting work, stop process groups on cancel/EOF and await
-descendants even after the original process exits or closes pipes. Termination escalates after one second. Inspect must
-report settled before retained captures are removed, by hand or by a later command; recovered leftover records may then
-be removed manually.
+descendants even after the original process exits or closes pipes. Termination escalates after one second. Remove
+retained captures by hand only once either command reports the plan settled; recovered leftover records may then be
+removed too. A later command that would remove them itself asks with inspect.
 
 The example separates conversation, input verification and environment, process supervision and recovery, and
 runtime qualification into four `.mjs` modules. Its [implementation-size table][local-example] includes the declaration

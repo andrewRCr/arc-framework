@@ -98,9 +98,10 @@ retain recovery records usable after the protocol process exits.
 
 Supervisors record process identity before accepting work. Cancel/EOF stops owned groups and waits for descendants,
 even after the original process exits or output pipes close. Termination escalates after one second. Inspect reports
-`settled` only after the protocol owner and execution groups stop. If work remains active, retain source and explicit
-files, settle and inspect again. Only then remove retained captures and leftover recovered records or retry explicitly.
-A cancellation acknowledgement alone is not settlement.
+`settled` only when it finds the protocol owner and execution groups stopped. It reads processes one at a time, so it
+can miss a leftover process that hands over to a new one at that moment. If work remains active, retain source and
+explicit files and settle. Once either command reports `settled`, remove retained captures and leftover recovered
+records or retry explicitly. A cancellation acknowledgement alone is not settlement.
 
 Inspect reports `unknown` for a plan with no record under this state root. The adapter may still be starting, may have
 used another root, or may have released the attempt already. Check the root, then use `--settle`, which reports such a

@@ -112,14 +112,18 @@ it.each([["SIGINT", "SIGINT"], ["SIGTERM", "SIGTERM"], ["SIGHUP", "SIGTERM"]] as
     };
     const messages: string[] = [];
     vi.spyOn(process.stderr, "write").mockImplementation(chunk => { messages.push(String(chunk)); return true; });
-    await waitForRunnerObservation(join(fixture.stateRoot, "preparing"));
-    interrupt(first);
-    clock.now += 999;
-    interrupt(repeat);
-    await waitForRunnerObservation(join(fixture.stateRoot, "cancel"));
-    expect(messages.join("")).toContain("Stopping checks");
-    expect(messages.join("")).not.toContain("Stopping local adapters");
-    await writeFile(gate, "settle");
+    try {
+      await waitForRunnerObservation(join(fixture.stateRoot, "preparing"));
+      interrupt(first);
+      clock.now += 999;
+      interrupt(repeat);
+      await waitForRunnerObservation(join(fixture.stateRoot, "cancel"));
+      expect(messages.join("")).toContain("Stopping checks");
+      expect(messages.join("")).not.toContain("Stopping local adapters");
+    } finally {
+      await writeFile(gate, "settle");
+      await attempt.cancel();
+    }
     expect((await attempt).status).toBe("unavailable");
     await expect(control.finish(false)).resolves.toEqual([]);
     for (const directory of fixture.captures) await expect(access(directory)).rejects.toMatchObject({ code: "ENOENT" });

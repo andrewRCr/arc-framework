@@ -51,6 +51,15 @@ async function until(cli: RunnerCli, ready: () => Promise<boolean>): Promise<voi
   }, { timeout: 15_000, interval: 5 }).toBe(true);
 }
 
+/** end a check with no chance to clean up once it is ready, or when it never gets there */
+async function killOnce(cli: RunnerCli, ready: () => Promise<boolean>): Promise<void> {
+  try { await until(cli, ready); }
+  finally {
+    if (!cli.closed) cli.interrupt("SIGKILL");
+    await cli.completed;
+  }
+}
+
 async function expectNextCheckToClear(at: Setup): Promise<void> {
   expect(await copies(at)).not.toEqual([]);
   // the adapter outlives its command until it has stopped its own work, so an early question can still find it active
@@ -66,28 +75,19 @@ const exists = (path: string) => readFile(path).then(() => true, () => false);
 
 linux("after a hard kill while a check runs", async () => {
   const at = await setup({ command: holding });
-  const cli = start(at, "held");
-  await until(cli, () => exists(at.started));
-  cli.interrupt("SIGKILL");
-  await cli.completed;
+  await killOnce(start(at, "held"), () => exists(at.started));
   await expectNextCheckToClear(at);
 }, 60_000);
 
 linux("after a hard kill while the adapter prepares", async () => {
   const at = await setup({ command: "process.exit(0)", runtime: holding });
-  const cli = start(at, "held");
-  await until(cli, () => exists(at.started));
-  cli.interrupt("SIGKILL");
-  await cli.completed;
+  await killOnce(start(at, "held"), () => exists(at.started));
   await expectNextCheckToClear(at);
 }, 60_000);
 
 linux("after a hard kill while its source is captured", async () => {
   const at = await setup({ command: "process.exit(0)", files: 3000 });
-  const cli = start(at, "held");
-  await until(cli, () => labelled(at));
-  cli.interrupt("SIGKILL");
-  await cli.completed;
+  await killOnce(start(at, "held"), () => labelled(at));
   await expect(readdir(join(at.home, "state"))).rejects.toMatchObject({ code: "ENOENT" });
   await expectNextCheckToClear(at);
 }, 60_000);
