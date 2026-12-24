@@ -417,12 +417,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   to A7
 
     - `[ ]` **5.1.a Fit factors and classes**
-        - Build `test-first` (one behavior at a time):
-            - § 1.1's factor per platform, Linux's for a platform with none
-            - § 1.1's class choice on every platform with the margin, and § 1.3's highest class for a declaration that
-              registers several cases
-            - § 1.7's ceiling: a class added within it, and a case beyond it kept at the top class and listed as too
-              slow
+        - `fitFactors` and `fitClasses`, pure functions in `src/lib/time-limit-derivation/` (`arithmetic.ts`,
+          `slowest.ts`, `factors.ts`, `classes.ts`), take each platform's factor from per-case ratios above the Linux
+          floor and each declaration's smallest class covering its cases' slowest passes on every sampled platform,
+          through `effectiveTimeLimit`; above the top class they add the ladder's classes within the ceiling, and a
+          declaration none covers comes back as too slow, naming the highest class the ceiling allows.
 
     - `[ ]` **5.1.b Raise only, and fail closed**
         - Build `test-first` (one behavior at a time):
