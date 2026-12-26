@@ -1,5 +1,5 @@
 /** Handoff refuses an unbound ambient claim before writing metadata or computed anchors. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { runHandoffWrite } from "../../../src/lib/handoff/write.js";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
 import { createStoreSyncPort } from "../../../src/lib/store/operational-sync.js";
@@ -26,9 +26,15 @@ it("reports binding and release exits, then writes handoff after the marker is b
   expect(result).toMatchObject({ refusal: { condition: expect.stringContaining("arc locus release") } });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await writeWorktreeMarker(cwd, { ...marker, createdFor: boundWorkUnitSubject(primary) });
-  expect(await runHandoffWrite(input)).toMatchObject({ status: "written", reference: primary.reference });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(2026, 11, 24, 23, 30));
+    expect(await runHandoffWrite(input)).toMatchObject({ status: "written", reference: primary.reference });
+  } finally {
+    vi.useRealTimers();
+  }
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference })).fields).toMatchObject({
-    sessionContext: request.sessionContext, nextAction: request.nextAction, commitAtHandoff: head, stateAtHandoff: before,
+    sessionContext: "_Written 2026-12-24._\n\nContinue here.", nextAction: request.nextAction, commitAtHandoff: head, stateAtHandoff: before,
   });
 });
 
