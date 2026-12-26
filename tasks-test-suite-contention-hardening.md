@@ -441,7 +441,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `[ ]` **5.1.R Build A5's arithmetic and reading rules (A5)**
         - The arithmetic landed with 5.1.a: the nearest-rank percentile over per-case ratios, each class the bottom one
           times the ratio to its power rounded up, the factor stored rounded up to two decimals, and the margin as a
-          multiplier with equality counting. The reading landed with 5.1.c: a case stop read against its message's
+          multiplier with equality counting. The fit refuses a setting given to more than four decimal places and a
+          class ratio below 1.01, and reads each duration rounded up to a whole millisecond, so the ladder, the stored
+          factor and each cover are exact. The reading landed with 5.1.c: a case stop read against its message's
           limit, and `setApart` explaining a failed row only by a failed test of its own with an error, one per row,
           every other row unclassified with its reason (`no-test`, `not-failed`, `no-error`, `outnumbered`), which
           replaces the `unjoined` list.
