@@ -224,6 +224,11 @@ check_refs_in_file() {
     local line target ref_name
 
     [ -f "$file" ] || return 0
+    if [ ! -r "$file" ]; then
+        error "Cannot read $file"
+        ref_found_errors=true
+        return 0
+    fi
 
     # reference-style link definitions are `[name]: path`; URLs (h) and anchors (#) are skipped
     while IFS= read -r line || [ -n "$line" ]; do
@@ -277,6 +282,11 @@ check_method_frontmatter() {
     local file_label="${file##*/}"
     local line="" closed=false missing=""
     local has_name=false has_description=false has_override=false
+
+    if [ ! -r "$file" ]; then
+        error "$file_label: cannot be read"
+        return
+    fi
 
     {
         IFS= read -r line || true
@@ -345,8 +355,10 @@ echo "--- Meta Files ---"
 
 # check_meta_field_blocks <directory>...
 #
-# print one result for each meta file under the directories: its first level-1 heading must have a `---` line after it
+# print one result for each meta file under the directories: its first level-1 heading must have a `---` line after it.
+# a last line, `finished`, comes only when every program in the scan succeeded.
 check_meta_field_blocks() {
+    set -o pipefail
     find "$@" -type f -name 'meta-*.md' | sort | awk '
         {
             heading = 0; closed = 0
@@ -356,7 +368,7 @@ check_meta_field_blocks() {
             }
             close($0)
             print (closed ? "present" : heading ? "unclosed" : "untitled") " " $0
-        }'
+        }' && echo finished
 }
 
 meta_roots=()
@@ -369,8 +381,11 @@ for meta_root in \
 done
 
 found_meta=false
+scan_finished=true
 if [ "${#meta_roots[@]}" -gt 0 ]; then
+    scan_finished=false
     while read -r shape meta_file; do
+        if [ "$shape" = finished ]; then scan_finished=true; continue; fi
         found_meta=true
         label="${meta_file#"$ARC_DIR"/}"
         case "$shape" in
@@ -381,7 +396,9 @@ if [ "${#meta_roots[@]}" -gt 0 ]; then
     done < <(check_meta_field_blocks "${meta_roots[@]}")
 fi
 
-if [ "$found_meta" = false ]; then
+if [ "$scan_finished" = false ]; then
+    error "Meta files not fully checked: the scan stopped early"
+elif [ "$found_meta" = false ]; then
     info "No lifecycle meta files found"
 fi
 

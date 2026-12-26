@@ -1,6 +1,6 @@
 /** how the installation check reads the files it covers, and how many programs it starts to do so */
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -74,6 +74,25 @@ describe("verify-integrity.sh file reading", () => {
     const { stdout, exitCode } = await runScript(script, [], { cwd: root });
     expect(stdout).toContain("--- Config Validation ---\nPASS  Config validation clean\n");
     expect(stdout).toContain("ERROR Methods directory missing: .arc/system/methods\n");
+    expect(stdout).toMatch(/Integrity check: \d+ errors/);
+    expect(exitCode).toBe(2);
+  });
+
+  it("reports an error, not an empty result, when the meta file scan stops partway", async () => {
+    const root = await install({ "active/meta-a.md": "# Metadata: a\n---\n", "active/meta-b.md": "# Metadata: b\n", "wrappers.sh":
+      'awk() { command awk "$@" | head -n 1; return 1; }\n' });
+    const { stdout, exitCode } = await runScript(script, [], { cwd: root, env: { BASH_ENV: join(root, ".arc", "wrappers.sh") } });
+    expect(stdout).toContain("--- Meta Files ---\nPASS  active/meta-a.md: meta field block anchor present\n"
+      + "ERROR Meta files not fully checked: the scan stopped early\n\n--- Manifest ---\n");
+    expect(exitCode).toBe(2);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("names a file it cannot read and carries on", async () => {
+    const root = await install({ "system/rules/DEV-RULES.ARC.md": "", "system/methods/a.md": "", "system/methods/b.md": `---\n${fields}---\n` });
+    for (const path of ["system/rules/DEV-RULES.ARC.md", "system/methods/a.md"]) await chmod(join(root, ".arc", path), 0o000);
+    const { stdout, exitCode } = await runScript(script, [], { cwd: root });
+    expect(stdout).toContain("--- Reference Integrity ---\nERROR Cannot read .arc/system/rules/DEV-RULES.ARC.md\n\n--- Methods ---\n"
+      + "ERROR a.md: cannot be read\nPASS  b.md: frontmatter present\n\n--- Meta Files ---\n");
     expect(stdout).toMatch(/Integrity check: \d+ errors/);
     expect(exitCode).toBe(2);
   });

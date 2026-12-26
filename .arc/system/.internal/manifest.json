@@ -254,7 +254,7 @@
     },
     "system/.internal/scripts/verify-integrity.sh": {
       "classification": "Framework",
-      "pristine_hash": "ecb2398064ba40f0f90d0881d6ff575a4f5c63f7de6c65fdf63026f64d6ffe49"
+      "pristine_hash": "9cc00379800a70c95e6e5a4c232a2cdb00450417cab311212d94f34131bbf3ea"
     },
     "system/.internal/skills/README.md": {
       "classification": "Framework",
