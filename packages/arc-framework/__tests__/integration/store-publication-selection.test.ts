@@ -69,7 +69,7 @@ it.each([[true, false], [false, false], [true, true]] as const)(
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
-  await git("update-ref", "refs/remotes/origin/main", await git("rev-parse", "HEAD"));
+  await git("push", "origin", "HEAD:refs/heads/main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "implementation.ts"), "export const value = true;\n");
   await git("add", "implementation.ts");
