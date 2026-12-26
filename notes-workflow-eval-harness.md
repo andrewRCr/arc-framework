@@ -541,3 +541,16 @@ F1.
 | F5      | major | D6.1, D6.6: the run through the release command is published after it, and moves with the command.                                                                                               |
 | F6      | minor | § Checks in this repository: the claim about CI is narrowed.                                                                                                                                     |
 | F7      | minor | § Amendments is added.                                                                                                                                                                           |
+
+**Fix check, round 1 since the new pass 1.** The reviewer was independent. Its report is `e93e5ca3….md` and its prompt
+`34dfaa06….md`, in the same folder. Every finding was checked at source, and all five were approved as fixes. Each is
+about the text of the last fixes, and three causes have now come up twice. If one comes up a third time, the spec keeps
+only what must be true and the test that proves it, and the build settles the rest.
+
+| Finding | Grade | Cause                               | What the spec now says                                                                                                                                                                                                                     |
+| ------- | ----- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1      | minor | what counts as one trial            | Terms, D5.4, D5.5: each case counts as a scenario of its own wherever trials are counted, and a listing names the check, its case and its ARC version. Graded below the reviewer's major, since D5.4 already reads each version by itself. |
+| F2      | major | what counts as one trial            | New design. D1.8: a writer and its reader are one trial in a result and two to the harness, so every batch rule holds for each.                                                                                                            |
+| F3      | major | answers read from the runner's text | D3.9: a turn counts by the runner's marks and the words in the session's own record, never by the text the runner delivers.                                                                                                                |
+| F4      | major | scoring inputs                      | D3.1: the whole project is kept from the folder the trial ran in, and each check that runs it gets a fresh copy.                                                                                                                           |
+| F5      | minor |                                     | § Checks in this repository: the claim about an earlier pass is cut.                                                                                                                                                                       |
