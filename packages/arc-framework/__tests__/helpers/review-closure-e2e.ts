@@ -272,6 +272,24 @@ export async function approveScenarioFinding(fixture: { cwd: string; review: Rev
   }]);
 }
 
+/** answer a published fix's ask using the same approval and policy terms as the fixture's direct request */
+export function approveScenarioResponse(offer: {
+  continuation: { stdin: object };
+  payload: { ask?: { reference: string; revision: string; groups: { groupId: string }[] };
+    postPublicationFixQuestions?: readonly { read: string; findingId: string }[] };
+}, request: { schemaVersion: number; source: unknown; dispositions: ReturnType<typeof approveDispositionState>; policyRequest: object;
+  conditionalNextPassAuthorization?: object; supersedes?: object }): unknown {
+  const { ask, postPublicationFixQuestions: questions } = offer.payload;
+  if (ask === undefined || questions === undefined) return withReviewReport(request);
+  const { approvedBy, approvedAt } = request.dispositions.approval;
+  return { ...offer.continuation.stdin, reply: {
+    action: "approve", reference: ask.reference, revision: ask.revision, groupIds: ask.groups.map(group => group.groupId),
+    approval: { approvedBy, approvedAt }, policyRequest: request.policyRequest,
+    conditionalNextPassAuthorization: request.conditionalNextPassAuthorization,
+    postPublicationFixAnswers: questions.map(question => ({ ...question, shippedOutcomeChanged: false, addsDeferral: false })),
+  } };
+}
+
 /** approve scenario findings with their own disposition and evidence references */
 export async function approveScenarioFindings(fixture: { cwd: string; review: Review }, prepared: PreparedRead,
   approvedBy: string, findings: readonly { findingId: string; verifiedSeverity: "major" | "minor";
@@ -280,21 +298,22 @@ export async function approveScenarioFindings(fixture: { cwd: string; review: Re
   const reduced = readResult(await review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0);
   expect(reduced, JSON.stringify(reduced)).toMatchObject({ state: "findings" });
   const source = reduced.payload.responseSource;
-  const proposed = printedRespond(readResult(await review(["respond"], withReviewReport({
+  const offered = readResult(await review(["respond"], withReviewReport({
     schemaVersion: 1, source, proposal: {
       severityGatingPolicy: { minorGating: "record-only" },
       findings: findings.map(finding => ({ ...finding, sourceVerification: "verified", title: "Correct the default",
         issue: "The value should be false.", rationale: "The checked source confirms the wrong default.",
         recommendation: "Set the default to false.", openQuestions: [] })),
     },
-  })), 0));
+  })), 0);
+  const proposed = printedRespond(offered);
   if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));
   const dispositions = approveDispositionState({
     proposed: proposed.payload.proposal, approvedBy, approvedAt: "2026-10-19T12:00:00Z",
   });
   const policyRequest = await responsePolicyRequest(cwd, source);
   const request = { schemaVersion: 1, source, dispositions, policyRequest };
-  const response = readResult(await review(["respond"], withReviewReport(request)), 0);
+  const response = readResult(await review(["respond"], approveScenarioResponse(offered, request)), 0);
   return { request, dispositions, response, assessment: proposed.payload.provisionalPassAssessment };
 }
 

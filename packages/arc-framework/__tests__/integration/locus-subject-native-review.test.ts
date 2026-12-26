@@ -13,6 +13,10 @@ import { singletonReadinessFixture } from "../helpers/store/publication-fixture.
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { writeMetaCurrentWorkflow } from "../../src/lib/store/kinds/meta/writers.js";
 import { recordReferences, sameReference } from "../../src/lib/store/identity.js";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { RepositoryDeliveryPlanStore } from "../../src/lib/delivery/local-stores.js";
+import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
+import { deliverySingleMemberStackPlanFixture } from "../fixtures/delivery-plan.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { composeSessionInitStatus } from "../../src/handlers/status.js";
@@ -78,6 +82,36 @@ it("keeps the preparing singleton in execution until review starts", async () =>
   expect((await probe()).active?.context).toMatchObject({ kind: "resolved", sessionType: "execution" });
   expect(await projectedBoundary()).toBeNull();
 });
+
+it("keeps private-plan detection at a fixed read count as completed aliases grow", async () => {
+  const { h, cwd, exec, name, probe } = await singletonCheckout("prepare-work-unit");
+  const store = h.reference.store;
+  const list = vi.spyOn(store, "list"), lookup = vi.spyOn(store, "lookup");
+  onTestFinished(() => { list.mockRestore(); lookup.mockRestore(); });
+  const read = async () => {
+    list.mockClear();
+    lookup.mockClear();
+    const frame = await probe();
+    expect(frame.active?.context).toMatchObject({ kind: "resolved" });
+    return { transitionLists: list.mock.calls.filter(([input]) => input.kind === "lineage/transition").length,
+      completedAliases: lookup.mock.calls.filter(([input]) => input.kind === "slug" && input.slug.startsWith("old-finished-")).length };
+  };
+  const withoutPlan = await read();
+  const plan = deliverySingleMemberStackPlanFixture(undefined, name);
+  const plans = new RepositoryDeliveryPlanStore(new RepositoryGitCommonStatePublisher(exec, cwd), DeliveryPlanV1Codec);
+  expect(await plans.publishCurrent(plan.planId, plan, null)).toMatchObject({ status: "ok" });
+  const withPlan = await read();
+  for (let index = 0; index < 12; index++) {
+    const record = await h.reference.seedMeta(`finished-${index}`, { state: "Shipped", currentWorkflow: null,
+      completed: "2026-10-01", prUrl: "https://example.test/pull/1" },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+    const stored = [...store.state.records.values()].find(value => sameReference(value.reference, record.reference));
+    if (stored === undefined) throw new Error("Expected the completed fixture record");
+    stored.formerSlugs.push(`old-finished-${index}`);
+  }
+  expect(withPlan).toEqual(withoutPlan);
+  expect(await read()).toEqual(withoutPlan);
+}, 60_000);
 
 it.each([
   ["prepare-work-unit", "prepublication", "verify-work-unit"],

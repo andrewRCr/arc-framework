@@ -30,7 +30,7 @@ const SCAN_LIMIT = 256;
 type Range = { merges: string[] } | { unavailable: string };
 
 /** the base tip a launch's look read the change against, or none where the launch admitted no read */
-export function launchBaseTip(launch: ReviewLaunch): string | undefined {
+function launchBaseTip(launch: ReviewLaunch): string | undefined {
   if (launch.codeRead?.kind === "local") return launch.codeRead.baseTipSha;
   if (launch.codeRead?.kind === "hosted") return launch.codeRead.admission.observation.baseTipSha;
   return "criteriaRead" in launch ? launch.criteriaRead?.baseTipSha : undefined;
@@ -41,11 +41,11 @@ function launchHead(launch: ReviewLaunch): string {
 }
 
 /** what names the look a command recorded: its launch, the local read it admitted, or the hosted request it admitted */
-export type RecordedLook = { launchId: string } | { localRead: { operationId: string; evaluatorRequestId: string } }
+type RecordedLook = { launchId: string } | { localRead: { operationId: string; evaluatorRequestId: string } }
   | { hostedAdmission: string };
 
 /** the launch that holds a look, the latest where a replacement holds the same read */
-export function lookLaunch(launches: readonly ReviewLaunch[], look: RecordedLook): ReviewLaunch | undefined {
+function lookLaunch(launches: readonly ReviewLaunch[], look: RecordedLook): ReviewLaunch | undefined {
   if ("launchId" in look) return launches.find(({ id }) => id === look.launchId);
   return [...launches].reverse().find(({ codeRead }) => {
     if (codeRead === undefined) return false;
@@ -85,7 +85,7 @@ async function contains(exec: GitExec, cwd: string, ancestor: string, descendant
 }
 
 /** the landings from one base tip to the next whose paths meet the change's own */
-export async function readOverlappingLandings(exec: GitExec, cwd: string, range: { from: string; to: string; head: string }):
+async function readOverlappingLandings(exec: GitExec, cwd: string, range: { from: string; to: string; head: string }):
 Promise<Range> {
   const { from, to, head } = range;
   if (from === to) return { merges: [] };

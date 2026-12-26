@@ -34,6 +34,7 @@ import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapt
 import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
 import { singletonPublicationLineage } from "./runtime/singleton-publication.js";
 import { createReviewOutcomePort } from "../../lib/store/kinds/review/outcome/access.js";
+import type { ReviewClosure } from "./review-closure-schema.js";
 import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { resolveNativeStatusPassJudgment } from "./runtime/native-status-pass-judgments.js";
 import { deriveHostedReviewTarget } from "./policy/hosted-review-target.js";
@@ -240,10 +241,10 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
   const accepted = input.judgment?.additionalPassAuthorization === undefined
     ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
-  const { later, owedRead, owesLaterRead, owedPass } = await readSingletonLaterStatus(input);
+  const { later, owedRead, owesLaterRead, owedPass, blocker } = await readSingletonLaterStatus(input);
   if (later !== undefined) return later;
   const reservation = boundary.reservation ?? reserveOwedPass(input, owedPass);
-  if (reservation === null) return { state: "settled", detail: "No hosted review was reserved across publication." };
+  if (reservation === null) return unreservedSingletonStatus(blocker);
   const { settings } = await readConfigSettings(input.cwd);
   const base = await readGitCandidateTargetBase({ ...input, revision: target.headSha,
     baseBranch: settings["branch.base"], baseRevision: input.baseTipSha });
@@ -279,9 +280,20 @@ async function readHeadBoundSingletonPassFailure(input: Parameters<typeof readHe
     lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: input.boundary.ownerUid, headSha } });
 }
 
+function unreservedSingletonStatus(blocker: ReviewClosure["blockers"][number] | undefined): RoutedReviewObligation {
+  return blocker === undefined ? { state: "settled", detail: "No hosted review was reserved across publication." }
+    : singletonClosureStatus(blocker);
+}
+
+/** name the unfinished obligation using the closure's own remedy */
+export function singletonClosureStatus(closureBlocker: ReviewClosure["blockers"][number]): RoutedReviewObligation {
+  return { state: "blocked", scope: "singleton", detail: closureBlocker.remedy, closureBlocker };
+}
+
 /** the later read status names first, else the read the closure owes on the pull request, which its request runs */
 async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]):
-Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean; owedPass?: OwedCompletePass }> {
+Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean; owedPass?: OwedCompletePass;
+  blocker?: ReviewClosure["blockers"][number] }> {
   if (input.workItem === undefined || input.judgment?.additionalPassAuthorization !== undefined) return {};
   const bound = resolveReviewInvocation(input);
   const headSha = input.target.headSha;
@@ -292,7 +304,7 @@ Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLa
   const otherwiseBlocked = closure.blockers.some(blocker => blocker.kind !== "code-fix-read-owed");
   if (laterRead === undefined || otherwiseBlocked) {
     const owedPass = await readOwedCompletePass({ cwd: input.cwd, store: bound.store, owner: input.workItem, closure, headSha });
-    return { owedPass, owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
+    return { owedPass, blocker: closure.blockers[0], owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
   }
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });

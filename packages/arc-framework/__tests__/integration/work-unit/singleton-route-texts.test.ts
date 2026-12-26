@@ -49,8 +49,7 @@ describe("singleton lifecycle routes in the shipped texts", () => {
     "documents the workflow the route selects at %s", async (locus) => {
       const row = (await read(OPERATIONS)).split("\n").find((line) => line.startsWith(`| \`${locus}\``)) ?? "";
       const { document } = routeWorkUnit({ sessionType: locus === "publication-claimed" ? "integration" : "prepublication",
-        boundary: { schemaVersion: 3, locus }, taskCursor: { status: "no-open-task" }, openTask: "none", landed: false,
-        completed: false, candidateRenewalRequired: false, deliveryCorrection: "none", planningStage: null });
+        boundary: { schemaVersion: 3, locus }, taskCursor: { status: "no-open-task" }, candidateRenewalRequired: false, deliveryCorrection: "none", planningStage: null });
       expect(row).toContain(`\`${basename(document ?? "", ".md")}\``);
     });
 

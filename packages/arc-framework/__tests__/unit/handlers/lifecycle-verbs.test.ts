@@ -39,11 +39,14 @@ import { CandidatePublishReadyBoundaryV2Schema } from "../../../src/scripts/revi
 import type { AttestContext } from "../../../src/lib/work-unit/verbs/attest.js";
 
 import { RepositoryDeliveryMemberLookup } from "../../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
+import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../../../src/lib/delivery/local-stores.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../../fixtures/delivery-plan.js";
 
 function holdPrivateDeliveryPlan() {
-  vi.spyOn(RepositoryDeliveryMemberLookup.prototype, "resolveReservationRecords")
-    .mockResolvedValue({ status: "planned", plan: deliveryStackPlanForWorkUnitFixture("foo") });
+  const plan = deliveryStackPlanForWorkUnitFixture("foo");
+  vi.spyOn(RepositoryDeliveryMemberLookup.prototype, "resolveReservationRecords").mockResolvedValue({ status: "planned", plan });
+  vi.spyOn(RepositoryDeliveryPlanStore.prototype, "enumerateCurrentReadOnly").mockResolvedValue({ status: "ok", value: [plan] });
+  vi.spyOn(RepositoryDeliveryStateStore.prototype, "read").mockResolvedValue({ status: "ok", value: null });
 }
 
 const REPO_ROOT = resolve("/repo");

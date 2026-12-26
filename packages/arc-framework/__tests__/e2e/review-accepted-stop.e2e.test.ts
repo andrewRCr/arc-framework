@@ -14,7 +14,7 @@ import {
   hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, timestamp,
 } from "../helpers/hosted-admission-e2e.js";
 import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
-import { attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
+import { approveScenarioResponse, attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 import { printedRespond } from "../helpers/printed-respond.js";
@@ -84,11 +84,12 @@ async function approveCodeFixes(fixture: Fixture) {
   const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
   const proposal = fixProposal(review.findings);
   const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, proposal }));
-  const offer = printedRespond(JSON.parse(proposed.stdout));
+  const ask = readResult(proposed, 0);
+  const offer = printedRespond(ask);
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
   const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
   const policyRequest = await responsePolicyRequest(fixture.cwd, source);
-  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
+  const response = await fixture.respond(approveScenarioResponse(ask, { schemaVersion: 1, source, dispositions, policyRequest }));
   expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: "ready-to-fix" });
   return { source, dispositions, policyRequest, proposal };
 }
@@ -131,10 +132,11 @@ it.each([
   const successorProposal = { ...proposal, findings: proposal.findings.map((finding, index) =>
     index === 0 ? finding : { ...finding, disposition: "defer", rationale: "The Owner will address the fallback separately." }) };
   const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, supersedes, proposal: successorProposal }));
-  const offer = printedRespond(JSON.parse(proposed.stdout));
+  const ask = readResult(proposed, 0);
+  const offer = printedRespond(ask);
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout + proposed.stderr);
   const successor = approveDispositionState({ approvedBy: identity, approvedAt: timestamp, proposed: offer.payload.proposal });
-  const approved = await fixture.respond(withReviewReport({
+  const approved = await fixture.respond(approveScenarioResponse(ask, {
     schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor,
   }));
   expect(JSON.parse(approved.stdout), approved.stdout + approved.stderr).toMatchObject({
@@ -551,9 +553,10 @@ async function heldPassKey(fixture: Fixture) {
 async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnType<typeof prepareRead>>, fixedValue: string) {
   const attested = await attestRead(fixture.review, prepared, "approved-fix-finding", "change.ts");
   const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
-  const proposed = printedRespond(readResult(await fixture.respond(withReviewReport({
+  const ask = readResult(await fixture.respond(withReviewReport({
     schemaVersion: 1, source, proposal: fixProposal([{ findingId: "fix-value", severity: "major" }]),
-  })), 0));
+  })), 0);
+  const proposed = printedRespond(ask);
   if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));
   const progress = await fixture.launchedProgress();
   if (progress === undefined) throw new Error("Expected launched pass progress");
@@ -563,7 +566,7 @@ async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnTyp
     dispositions: approveDispositionState({ proposed: proposed.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
     conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } };
   const ceilingOverride = { target: policyRequest.target, lane: "standard", ...passes };
-  const approved = printedRespond(readResult(await fixture.respond(withReviewReport({
+  const approved = printedRespond(readResult(await fixture.respond(approveScenarioResponse(ask, {
     ...request, policyRequest: { ...policyRequest, ceilingOverride },
   })), 0));
   expect(approved).toMatchObject({ state: "ready-to-fix" });

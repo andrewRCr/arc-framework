@@ -46,11 +46,19 @@ export function prepareContinuation(invariant: string, request?: PrepareRequest)
   if (request !== undefined) {
     return reviewContinuation({ invariant, correction: "Prepare the read again", argv: LOCAL_PREPARE_ARGV, stdin: request });
   }
-  return reviewContinuation({ invariant, correction: "Prepare a fresh read at the current head", argv: LOCAL_PREPARE_ARGV,
-    stdin: { schemaVersion: 1 }, supply: [
+  return freshPrepareContinuation(invariant);
+}
+
+function freshPrepareContinuation(invariant: string, retry?: { retryOfLaunchId?: string }): ReviewContinuation {
+  const retryOfLaunchId = retry?.retryOfLaunchId;
+  const correction = retry === undefined ? "Prepare a fresh read at the current head" : "Prepare its replacement on the approved terms";
+  return reviewContinuation({ invariant, correction, argv: LOCAL_PREPARE_ARGV,
+    stdin: { schemaVersion: 1, retryOfLaunchId }, supply: [
       { path: ["evaluatorIdentity"], detail: "The identity of the evaluator the caller launches for the read." },
       { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
       LAUNCH_SUPPLY,
+      ...(retry !== undefined && retryOfLaunchId === undefined ? [{ path: ["retryOfLaunchId"],
+        detail: "The cancelled local launch's ID when replacing a held complete pass." }] : []),
     ] });
 }
 
@@ -145,6 +153,13 @@ function nameAfterCancel(request: Operation, result: CancelResult): ReviewContin
       argv: LOCAL_RESUME_ARGV, stdin: operationRequest(request) });
   }
   return prepareContinuation("The local read is cancelled.");
+}
+
+/** carry the cancelled launch into a replacement of the same held pass */
+export function withCancelledHoldContinuation(result: CancelResult, retry: { retryOfLaunchId?: string } | undefined):
+CancelResult | (CancelResult & { continuation: ReviewContinuation }) {
+  if (result.nextAction !== "rerun-review" || retry === undefined) return result;
+  return { ...result, continuation: freshPrepareContinuation("The local read is cancelled.", retry) };
 }
 
 type ReduceResult = z.infer<typeof ReduceEnvelopeSchema>;

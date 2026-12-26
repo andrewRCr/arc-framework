@@ -12,9 +12,8 @@ import {
   criteriaResponseAsk, CriteriaAskEditSchema, requireCompleteReviewReply, requireCurrentReviewAsk,
   requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskIdentityShape, ReviewAskReplyError, reviewResponseGroups,
 } from "../core/review-response-ask.js";
-import { bindReviewFixRound, fixRoundAnswers, LocalCodeReaderUnavailableSchema } from "../core/review-fix-round.js";
-import { fixRoundCommitContext } from "../core/review-fix-round-release.js";
-import { reviewFixCommitMessage } from "../core/review-fix-commit-message.js";
+import { fixRoundAnswers, LocalCodeReaderUnavailableSchema } from "../core/review-fix-round.js";
+import { releaseCriteriaFixes } from "../core/review-fix-round-release.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
@@ -231,9 +230,8 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   const { owner, repositoryId } = look.input;
   const fixes = { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds };
   return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload,
-    criteriaFixFindingIds, fixRound: bindReviewFixRound({ repositoryId, owner, criteria: fixes, ...(answers === undefined ? {} : { answers }),
-      localCodeReaderUnavailable: request.localCodeReaderUnavailable }),
-    commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", owner), criteria: fixes }) } });
+    criteriaFixFindingIds, ...releaseCriteriaFixes({ repositoryId, owner, criteria: fixes, answers,
+      localCodeReaderUnavailable: request.localCodeReaderUnavailable }) } });
 }
 
 function criteriaOffer(payload: CriteriaOffer): RespondCriteriaEnvelope {

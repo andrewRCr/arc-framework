@@ -1,4 +1,5 @@
 /** read the exact launched facts a response proposal presents */
+import { isDesignUnitPublished, responseSingleton } from "./design-unit-publication.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
@@ -90,6 +91,23 @@ export async function readCriteriaCompanion(options: ReviewInvocationInput, oper
   const { publisher, family } = createReviewCompositionContext(input);
   const { readPendingCriteriaLaunch } = responseLaunchReaders(input, family);
   return readPendingCriteriaLaunch?.(await createRepositoryReviewResultReader(publisher, input).readResult(operationId));
+}
+
+/** read publication using the same design-unit and pull-request authority as the response ask */
+export function responsePublicationReaders(input: ReviewInvocationContext,
+  hasPullRequest: (result: ReviewResult) => Promise<boolean>):
+Pick<RespondCommandDependencies, "awaitsPublication" | "readPublishedSingleton"> {
+  if (!input.store.capabilities.stateOffBranch) return {};
+  return {
+    awaitsPublication: async result => {
+      const owner = responseSingleton(input, result);
+      return owner !== undefined && !await isDesignUnitPublished(input, owner);
+    },
+    readPublishedSingleton: async result => {
+      const owner = responseSingleton(input, result);
+      return owner !== undefined && (result.kind === "hosted" || await isDesignUnitPublished(input, owner) || await hasPullRequest(result));
+    },
+  };
 }
 
 /** bind proposal evidence to the selected review producer and its launch */

@@ -30,7 +30,7 @@ import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/comman
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { observeHostedCompletion } from "../../src/scripts/review-gate/runtime/hosted-completion-observation.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
-import { attestRead, olderCandidate, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
+import { approveScenarioResponse, attestRead, olderCandidate, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import {
@@ -42,16 +42,16 @@ import { printedRespond } from "../helpers/printed-respond.js";
 
 const laneBarTimeout = 240_000;
 
-it("observes the remote base after the provider receipt", async () => {
-  const fixture = await hostedCheckout();
-  const request = await fixture.request({ launch: await fixture.launchInput() });
-  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
-  const tip = await fixture.completeOnBase();
-  const result = await fixture.awaitReview(JSON.parse(request.stdout).action);
-  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({ state: "clean", completion: {
-    kind: "starting-point", observation: { baseTipSha: tip, pullRequestHeadSha: fixture.headSha },
-    startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
+it("refuses hosted coverage when the remote adopts a reviewed commit during polling", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly");
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  const nextTip = await fixture.git("commit-tree", `${fixture.baseTipSha}^{tree}`, "-p", fixture.baseTipSha,
+    "-p", fixture.readTarget.headSha, "-m", "Adopt the reviewed commit on the remote");
+  await fixture.deliverReceipt({ nextTip });
+  expect(await fixture.git("rev-parse", "origin/main")).toBe(fixture.baseTipSha);
+  const result = readResult(await fixture.awaitReview(request.action), 0);
+  expect(result).toMatchObject({ state: "clean", completion: {
+    kind: "refused-completion", reason: "merge-base-changed", observation: { baseTipSha: nextTip },
   } });
 }, testTimeout);
 
@@ -216,6 +216,14 @@ it.each(["errand", "singleton"] as const)("reports no read owed for a clean and 
   expect(JSON.parse((await fixture.statusAt(changed)).stdout)).toMatchObject({ state: "blocked", nextAction: "stop",
     routedObligation: { laterRead: { kind: "hosted", sources: ["codex-pr"], coverage: "complete", scope: "whole-target" } } });
   expect(await fixture.launches()).toEqual(before);
+}, testTimeout);
+
+it("leaves the unpushed singleton head clear when code review is off", async () => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "singleton", "", undefined, true, true);
+  await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  expect(readResult(await fixture.statusAt(headSha), 0)).toMatchObject({ state: "local-review-current",
+    nextAction: "none", localReadRequired: false, target: { headSha } });
 }, testTimeout);
 
 it("uses a credited hosted pair ahead of an older local pair", async () => {
@@ -901,13 +909,15 @@ it("replays a hosted result with no launch or completion observation", async () 
   expect(sealedPart(replay.stdout)).toEqual(sealedPart(first.stdout));
 }, testTimeout);
 
-it("admits the merge base of the observed remote tip instead of the local base branch", async () => {
-  const fixture = await hostedCheckout();
-  const result = await fixture.request();
-  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({
-    state: "requested", handle: { admission: { reviewTarget: { diffBaseSha: fixture.mergeBase } } },
-  });
+it("admits the live remote base even when the tracking ref is stale", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly");
+  const tip = await fixture.git("commit-tree", `${fixture.baseTipSha}^{tree}`, "-p", fixture.baseTipSha,
+    "-p", fixture.readTarget.headSha, "-m", "Adopt the earlier commit on the remote");
+  await fixture.git("push", fixture.origin, `${tip}:main`);
+  // Git 2.56 moves the tracking ref on a push by path; older versions leave it
+  await fixture.git("update-ref", "refs/remotes/origin/main", fixture.baseTipSha);
+  const { handle } = requestResult(await fixture.request());
+  expect(handle.admission.reviewTarget.diffBaseSha).toBe(fixture.readTarget.headSha);
 }, testTimeout);
 
 it("records the admitted observation under the hosted request ID in its launch", async () => {
@@ -1115,23 +1125,64 @@ it.each(["singleton", "errand"] as const)("carries a refused hosted completion a
   expect(resumed).toEqual(first);
 }, laneBarTimeout);
 
+it("requires the reply for a published design fix and its corrected approval", async () => {
+  const f = await hostedCheckout(undefined, maxPasses, "singleton");
+  const requested = requestResult(await f.request({ launch: await f.launchInput() }));
+  await f.deliverReceipt({ finding: true });
+  const finished = HostedAwaitPrintedResultSchema.parse(readResult(await f.awaitReview(requested.action), 0));
+  if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
+  const source = { kind: "hosted", attemptRef: finished.responseSourceRef };
+  const request = { schemaVersion: 1, source, proposal: fixEveryFinding(finished.findings) };
+  const approval = { approvedBy: identity, approvedAt: timestamp };
+  const first = readResult(await f.respond(withReviewReport(request)), 0);
+  const direct = (offer: typeof first) => withReviewReport({ schemaVersion: 1, source,
+    dispositions: approveDispositionState({ proposed: offer.payload.proposal, ...approval }),
+    policyRequest: offer.continuation.stdin.reply.policyRequest, supersedes: offer.continuation.stdin.supersedes });
+  const approve = (offer: typeof first) => f.respond({ ...offer.continuation.stdin, reply: {
+    ...offer.continuation.stdin.reply, approval, groupIds: offer.payload.ask.groups.map((group: { groupId: string }) => group.groupId),
+    postPublicationFixAnswers: offer.payload.postPublicationFixQuestions.map((question: object) =>
+      ({ ...question, shippedOutcomeChanged: false, addsDeferral: true })),
+  } });
+  expect(first.payload.postPublicationFixQuestions).toHaveLength(1);
+  expect(readResult(await f.respond(direct(first)), 1).error.message).toContain("reply to its ask");
+  const initial = readResult(await approve(first), 0);
+  expect(initial.state).toBe("ready-to-fix");
+  expect(readResult(await f.respond(direct(first)), 0).state).toBe("ready-to-fix");
+  const predecessorDispositionSetId = initial.payload.dispositions.dispositionSet.dispositionSetId;
+  const supersedes = { predecessorDispositionSetId, expectedFixPaths: [] };
+  const corrected = readResult(await f.respond(withReviewReport({ ...request, supersedes, proposal: { ...request.proposal,
+    findings: request.proposal.findings.map(row => ({ ...row, rationale: "New source evidence narrows the repair." })),
+  } })), 0);
+  expect(corrected.continuation.stdin.supersedes).toEqual(supersedes);
+  expect(readResult(await f.respond(direct(corrected)), 1).error.message).toContain("reply to its ask");
+  const successor = readResult(await approve(corrected), 0);
+  expect(successor).toMatchObject({ state: "ready-to-fix", payload: {
+    supersession: { status: "published", predecessorDispositionSetId },
+    postPublicationFixAnswers: [{ read: "code", addsDeferral: true }],
+  } });
+  const replay = readResult(await approve(corrected), 0);
+  expect(replay.payload).toMatchObject({ fixRound: successor.payload.fixRound, supersession: { status: "replayed" } });
+}, laneBarTimeout);
+
 it.each(["singleton", "errand"] as const)("owes the pass the Owner takes in the ask of a refused hosted completion at the fix's head on the %s", async vehicle => {
   const fixture = await hostedCheckout(undefined, 1, vehicle);
   const { finished } = await completeAfterOlderFailure(fixture, { finding: true, baseAfterReceipt: "other-base" });
   if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
   await fixture.retargetToMain();
   const source = { kind: "hosted" as const, attemptRef: finished.responseSourceRef };
-  const offered = printedRespond(readResult(await fixture.respond(withReviewReport({ schemaVersion: 1, source,
-    proposal: fixEveryFinding(finished.findings) })), 0));
+  const ask = readResult(await fixture.respond(withReviewReport({ schemaVersion: 1, source,
+    proposal: fixEveryFinding(finished.findings) })), 0);
+  const offered = printedRespond(ask);
   if (offered.state !== "awaiting-approval") throw new Error(JSON.stringify(offered));
   const passes = { exhaustedPassCount: 1, nextPass: 3 };
   const policyRequest = { ...await responsePolicyRequest(fixture.cwd, source), completedPasses: 1 };
-  const approval = withReviewReport({ schemaVersion: 1, source,
+  const approved = { schemaVersion: 1, source,
     dispositions: approveDispositionState({ proposed: offered.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
     policyRequest: { ...policyRequest, ceilingOverride: { target: policyRequest.target, lane: "standard", ...passes } },
-    conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } });
-  // the refused completion is a look of its own, so the pass follows it, and the same answer given again takes no other
-  for (const answer of ["given", "given again"]) {
+    conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } };
+  const reply = approveScenarioResponse(ask, approved);
+  // the held pass changes the ask; the recorded approval replays with the same terms
+  for (const [answer, approval] of [["given", reply], ["given again", withReviewReport(approved)]] as const) {
     expect(readResult(await fixture.respond(approval), 0), answer).toMatchObject({ state: "ready-to-fix" });
     expect(await createReviewDecisionPort(fixture.store, fixture.workItem).list(), answer).toMatchObject({ status: "complete",
       records: [{ value: { choice: { kind: "held-additional-pass", completedPasses: 1,
@@ -1441,7 +1492,7 @@ it("binds the standing local pair and keeps the base tip distinct from the merge
 }, testTimeout);
 
 it.each([
-  { change: "unavailableBase", reason: "observation-unavailable", exit: { kind: "retry" } },
+  { change: "unavailableRemoteBase", reason: "observation-unavailable", exit: { kind: "retry" } },
   { change: "retarget", reason: "base-mismatch", exit: { kind: "restore-admitted-base", base: "main" } },
 ] as const)("returns the typed $reason exit before reserving a pass", async ({ change, reason, exit }) => {
   const fixture = await hostedCheckout();

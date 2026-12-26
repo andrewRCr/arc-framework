@@ -35,8 +35,20 @@ interface RoundPayload {
 }
 
 /** the `Context:` anchor a vehicle's fix commit names */
-export function fixRoundCommitContext(vehicle: "singleton" | "errand", owner: OwnerIdentity): string {
+function fixRoundCommitContext(vehicle: "singleton" | "errand", owner: OwnerIdentity): string {
   return vehicle === "errand" ? "standalone" : `tasks-${owner.name}.md`;
+}
+
+/** compose the release for an approval that has criteria fixes alone */
+export function releaseCriteriaFixes(input: {
+  repositoryId: string;
+  owner: OwnerIdentity;
+  criteria: NonNullable<ReviewFixRound["criteria"]>;
+  answers?: ReviewFixRound["answers"];
+  localCodeReaderUnavailable?: true;
+}): { fixRound: string; commitMessage: string } {
+  return { fixRound: bindReviewFixRound(input),
+    commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", input.owner), criteria: input.criteria }) };
 }
 
 function headBoundVehicle(lineage: LaneSubjectLineage): "singleton" | "errand" | undefined {

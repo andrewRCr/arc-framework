@@ -10,6 +10,7 @@ import { z } from "zod";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { createRepositoryReviewResultReader } from "../hosts/local/review-result-reader-composition.js";
+import type { RespondCriteriaEnvelope } from "../review-respond-envelope.js";
 import { RespondEnvelopeSchema } from "../core/review-command-envelope.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { ApprovalPolicyBinding } from "../policy/approval-policy-binding.js";
@@ -76,7 +77,7 @@ async function offeredCeiling(input: ReviewInvocationInput, payload: OfferPayloa
  * @param request - The proposal the ask answers.
  * @param result - The response's result; any but an ask over a code read passes through unchanged.
  */
-export async function withApprovalRequest(input: ReviewInvocationInput, request: unknown, result: z.infer<typeof RespondEnvelopeSchema>):
+export async function withApprovalRequest(input: ReviewInvocationInput, request: unknown, result: z.infer<typeof RespondEnvelopeSchema> | Extract<RespondCriteriaEnvelope, { state: "ready-to-fix" }>):
 Promise<unknown> {
   if (result.state !== "awaiting-approval") return result;
   const { payload } = result;

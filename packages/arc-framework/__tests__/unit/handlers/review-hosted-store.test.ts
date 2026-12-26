@@ -78,6 +78,7 @@ async function fixture(workUnit = false, findings = false, threaded = false, old
   }) : await h.seedErrand(record);
   const checkout = await createReviewCheckout(h, { script: [
     ...reviewBaseTipScript(base, [head]),
+    { match: ["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },

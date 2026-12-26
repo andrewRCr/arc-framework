@@ -245,7 +245,7 @@ import { assertHostedLaunchObservation, assertHostedLaunchPass, hostedLaunchWrit
   readHostedLaunch, readHostedLaunchRequestIds, selectHostedLaunchPolicyProgress, type HostedLaunchRead }
   from "../scripts/review-gate/runtime/hosted-launch-admission.js";
 import { checkHostedEarlierCoverage, hostedChangeRequestObservationError, HostedRequestObservationError,
-  observeHostedRequestBase, projectHostedRequestRefusal, requireHostedRequestObservation }
+  hostedAdmissionBaseReader, observeHostedRequestBase, projectHostedRequestRefusal, requireHostedRequestObservation }
   from "../scripts/review-gate/runtime/hosted-request-observation.js";
 import {
   HostedRequestResultSchema,
@@ -357,10 +357,11 @@ import {
   HostedRequestCommandResultSchema, HostedSettleCommandResultSchema,
 } from "../scripts/review-gate/hosted/hosted-continuations.js";
 import {
-  continueAfterAttest, continueAfterCancel, continueAfterPrepare, continueAfterReduce, continueAfterResume, joinPendingCriteria,
+  continueAfterAttest, continueAfterCancel, continueAfterPrepare, continueAfterReduce, continueAfterResume, joinPendingCriteria, withCancelledHoldContinuation,
   LocalAttestCommandEnvelopeSchema, LocalCancelCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema,
   LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema,
 } from "../scripts/review-gate/core/review-local-continuations.js";
+import { readCancelledHeldRetry } from "../scripts/review-gate/runtime/local-launch-admission.js";
 import { cancelLocalReviewCommand, LocalCancelRequestSchema } from "../scripts/review-gate/runtime/local-cancel-command.js";
 import { createLocalAttestDependencies } from "../scripts/review-gate/runtime/local-attest-composition.js";
 import {
@@ -2205,7 +2206,7 @@ async function currentHostedBranch({ exec, cwd }: HostedCheckout, member: Delive
 }
 
 async function readHostedCheckout(checkout: HostedCheckout, target: HostedTarget, member: DeliveryMemberBinding | null,
-  observeBase: boolean) {
+  observeBase: boolean, admitCapacity: boolean) {
   const deriveLegacyTarget = () => deriveHostedCheckoutTarget(checkout);
   const deriveMemberTarget = () => member === null ? deriveLegacyTarget() : composeDeliveryMemberTarget({ ...checkout, member });
   if (!observeBase) {
@@ -2218,7 +2219,7 @@ async function readHostedCheckout(checkout: HostedCheckout, target: HostedTarget
   const { baseRef, cwd, exec } = checkout;
   const branch = await currentHostedBranch(checkout, member);
   const changeRequest = await requireHostedChangeRequest(checkout, target, branch, member, true);
-  const readBaseTip = () => readLocalReviewBaseTip(checkout);
+  const readBaseTip = hostedAdmissionBaseReader(checkout, admitCapacity);
   const snapshot = await observeHostedRequestBase({ exec, cwd, headSha: target.headSha,
     pullRequestBase: changeRequest.candidate.baseRefName, readBaseTip });
   const admissionObservation = await requireHostedRequestObservation(checkout,
@@ -2276,7 +2277,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
   }
   const observed = memberResolution.status === "unbound";
   const { reviewTarget, deriveCheckoutTarget, branch, changeRequest, admissionObservation } =
-    await readHostedCheckout(checkout, input.target, member, observed);
+    await readHostedCheckout(checkout, input.target, member, observed, input.admitCapacity);
   const { family } = createReviewCompositionContext({ ...bound, cwd: input.root, exec: input.exec });
   const store = family.ports.inFlight;
   if (input.vehicle?.kind === "errand") {
@@ -2416,7 +2417,8 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
     const compared = family.mode === "stored" && bound.workItem !== undefined && reservation.target.kind === "pinned-head"
       ? await compareSingletonReviewProducer({ cwd: input.root, exec: input.exec, store: bound.store,
         owner: bound.workItem, repositoryId, currentHeadSha: reviewTarget.headSha, outcomes: family.ports.outcomes,
-        readBaseTip: () => readLocalReviewBaseTip(checkout) })
+        readBaseTip: () => admissionObservation === undefined ? readLocalReviewBaseTip(checkout)
+          : Promise.resolve(admissionObservation.observation.baseTipSha) })
       : undefined;
     if (compared?.kind === "unavailable") throw new Error(compared.detail);
     const earlierInput = {
@@ -2750,7 +2752,9 @@ function defaultLocalCancelDependencies(context: InteractionContext, invocation:
     cancel: async (request, root) => {
       await requireReviewRepository(exec, root);
       const input = await resolveLocalReviewCancelInvocation({ ...invocationFor(root), cwd: root }, request);
-      return retainReviewOperationReference(input, await cancelLocalReviewCommand(request, createLocalAttestDependencies(input)));
+      const result = await retainReviewOperationReference(input, await cancelLocalReviewCommand(request, createLocalAttestDependencies(input)));
+      const retry = result.nextAction === "rerun-review" ? await readCancelledHeldRetry(input, result.payload.operationId) : undefined;
+      return withCancelledHoldContinuation(result, retry);
     },
   };
 }

@@ -2,7 +2,7 @@
 
 import { ContinueSingletonReviewActionSchema } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
 import { projectDeliveryReviewCursor } from "./status-delivery-cursor.js";
-import { OpenCodeLookSchema, ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
+import { OpenCodeLookSchema, ReviewClosureSchema, ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
 import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from "./status-terminus-offer.js";
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
@@ -297,6 +297,8 @@ const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const RoutedReviewObligationSchema = z.union([
+  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
+    detail: z.string().min(1), closureBlocker: ReviewClosureSchema.shape.blockers.element }),
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("errand"),
     detail: z.string().min(1), openLook: OpenCodeLookSchema }),
   z.strictObject({
@@ -1430,7 +1432,7 @@ function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBas
     : "Review actions requiring the host need the current local head published and reported by the change request.";
   return { ...local, routedObligation: obligation.state === "blocked" || "laterRead" in obligation
     ? { ...obligation, state: "blocked", detail } : { state: "blocked", detail }, state: "blocked", nextAction: "stop",
-    reason: "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
+    reason: "closureBlocker" in obligation ? "review-look-open" : "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
 }
 
 /** reduce exact or local-only target evidence to one orchestration action, stating the level of any owed review */
@@ -1679,7 +1681,7 @@ function composeObservedReviewStatus(request: z.output<typeof ReviewStatusTarget
       ...base,
       state: "blocked",
       nextAction: "stop",
-      reason: "openLook" in base.routedObligation ? "review-look-open" : "status-unavailable",
+      reason: "openLook" in base.routedObligation || "closureBlocker" in base.routedObligation ? "review-look-open" : "status-unavailable",
       detail: base.routedObligation.detail,
       remedy: reviewStatusRetryRemedy(request.target),
     };

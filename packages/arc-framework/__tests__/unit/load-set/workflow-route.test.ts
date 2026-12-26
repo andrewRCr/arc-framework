@@ -1,4 +1,4 @@
-/** the one route from recorded lifecycle state to a workflow, its installed document and its first step */
+/** the one route from recorded lifecycle state to a workflow, its installed document */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -16,47 +16,43 @@ const none: TaskListCursorFileResult = { status: "no-open-task" };
 const malformed: TaskListCursorFileResult = { status: "malformed", error: { line: 3, message: "bad marker" } };
 
 function facts(input: Partial<WorkUnitRouteFacts>): WorkUnitRouteFacts {
-  return { sessionType: "execution", boundary: null, taskCursor: none, openTask: "none", landed: false, completed: false,
+  return { sessionType: "execution", boundary: null, taskCursor: none,
     candidateRenewalRequired: false, deliveryCorrection: "none", planningStage: null, ...input };
 }
 
 describe("the route from recorded state", () => {
   it.each([
     ["planning", facts({ sessionType: "planning", planningStage: "create-spec", taskCursor: null }),
-      [null, "planning", "arc/create-spec.md", "stage"]],
-    ["an implementation task before review", facts({ taskCursor: found("1.1"), openTask: "implementation" }),
-      ["task-work", "process-task-loop", "arc/process-task-loop.md", "task"]],
-    ["the verification task before its reads", facts({ taskCursor: found("2.1"), openTask: "verification" }),
-      ["task-work", "process-task-loop", "arc/process-task-loop.md", "task"]],
+      [null, "planning", "arc/create-spec.md"]],
+    ["an implementation task before review", facts({ taskCursor: found("1.1") }),
+      ["task-work", "process-task-loop", "arc/process-task-loop.md"]],
+    ["the verification task before its reads", facts({ taskCursor: found("2.1") }),
+      ["task-work", "process-task-loop", "arc/process-task-loop.md"]],
     ["no open task before review", facts({}),
-      ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`, "verification"]],
+      ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`]],
     ["the reads with verification open", facts({ sessionType: "prepublication", boundary: singleton("review-pending"),
-      taskCursor: found("2.1"), openTask: "verification" }),
-    ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`, "reads"]],
+      taskCursor: found("2.1") }),
+    ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`]],
     ["the reads with no open task", facts({ sessionType: "prepublication", boundary: singleton("review-pending") }),
-      ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`, "reads"]],
+      ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`]],
     ["the publication ask", facts({ sessionType: "prepublication", boundary: singleton("publication-ready"),
-      taskCursor: found("2.1"), openTask: "verification" }),
-    ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`, "publication"]],
+      taskCursor: found("2.1") }),
+    ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`]],
     ["approval before the push", facts({ sessionType: "integration", boundary: singleton("publication-claimed") }),
-      [null, "integrate-work-unit", `${LIFECYCLE}/integrate-design-unit.md`, "push"]],
-    ["a merge not yet archived", facts({ sessionType: "integration", boundary: singleton("publication-claimed"), landed: true }),
-      [null, "integrate-work-unit", `${LIFECYCLE}/integrate-design-unit.md`, "archive"]],
-    ["an archived unit", facts({ sessionType: "integration", boundary: null, landed: true, completed: true }),
-      [null, "integrate-work-unit", `${LIFECYCLE}/integrate-design-unit.md`, "cleanup"]],
+      [null, "integrate-work-unit", `${LIFECYCLE}/integrate-design-unit.md`]],
     ["a task during integration", facts({ sessionType: "integration", boundary: singleton("publication-claimed"),
-      taskCursor: found("3.1"), openTask: "implementation" }),
-    ["task-work", "process-task-loop", "arc/process-task-loop.md", "task"]],
+      taskCursor: found("3.1") }),
+    ["task-work", "process-task-loop", "arc/process-task-loop.md"]],
     ["a private plan's preparation", facts({ sessionType: "prepublication", boundary: candidate }),
-      [null, "prepare-work-unit", `${LIFECYCLE}/prepare-design-unit.md`, "preparation"]],
+      [null, "prepare-work-unit", `${LIFECYCLE}/prepare-design-unit.md`]],
     ["a private plan's delivery correction", facts({ sessionType: "integration", boundary: candidate,
       deliveryCorrection: "authoring-required" }),
-    ["delivery-correction", "integrate-work-unit", `${LIFECYCLE}/integrate-design-unit.md`, "correction"]],
+    ["delivery-correction", "integrate-work-unit", `${LIFECYCLE}/integrate-design-unit.md`]],
     ["a private plan's Candidate renewal", facts({ sessionType: "integration", boundary: null, candidateRenewalRequired: true }),
-      ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`, "verification"]],
-    ["an unresolved phase", facts({ sessionType: null, taskCursor: null }), [null, null, null, null]],
-  ] as const)("routes %s", (_label, input, [workUnitStage, workflow, document, step]) => {
-    expect(routeWorkUnit(input)).toEqual({ workUnitStage, workflow, document, step });
+      ["verification-closeout", "verify-work-unit", `${LIFECYCLE}/verify-design-unit.md`]],
+    ["an unresolved phase", facts({ sessionType: null, taskCursor: null }), [null, null, null]],
+  ] as const)("routes %s", (_label, input, [workUnitStage, workflow, document]) => {
+    expect(routeWorkUnit(input)).toEqual({ workUnitStage, workflow, document });
   });
 });
 

@@ -837,8 +837,9 @@ it("rejects check evidence for another tree and accepts the check over the appro
   expect(readResult(await perform(earlier), 1).error.message).toContain(earlier.result.tree);
   const differentRequest = readResult(await f.cli(["check", "segment", "--json"]), 0);
   expect(differentRequest.result.tree).toBe(checked.result.tree);
-  expect(readResult(await perform(differentRequest), 1).error.message)
-    .toContain(`arc-check:new-head:${checked.result.tree}`);
+  const wrongForm = readResult(await perform(differentRequest), 1).error.message;
+  expect(wrongForm).toContain("The check result came from segment.");
+  expect(wrongForm).toContain(`arc ${retryCheck.join(" ")}`);
   expect(readResult(await perform(checked), 0)).toMatchObject({ state: "errand-current" });
   expect(readResult(await settle(interrupted.payload.currentTarget), 0)).toMatchObject({ state: "already-settled" });
 }, scenarioTimeout);

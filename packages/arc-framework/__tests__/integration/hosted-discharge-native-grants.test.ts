@@ -45,7 +45,7 @@ async function hostedReview(launched = false) {
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", "."); await git("commit", "-m", "Configure project");
   const baseRevision = await git("rev-parse", "HEAD");
-  await git("update-ref", "refs/remotes/origin/main", baseRevision);
+  await git("push", "origin", "HEAD:main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");

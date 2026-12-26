@@ -43,7 +43,7 @@ import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/
 import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
-import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { LocalAttestCommandEnvelopeSchema, LocalCancelCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 import { printedRespond } from "../helpers/printed-respond.js";
 import { handleReviewStop } from "../../src/handlers/review-stop.js";
 import { ReviewStopCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-continuation.js";
@@ -406,7 +406,12 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
   const heldPass = original?.codeRead?.heldPass;
   if (original === undefined || heldPass === undefined) throw new Error("Expected the launch to name the hold");
   const { operationId, operationRef, target: { headSha } } = prepared;
-  expect(await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId, operationRef })).toMatchObject({ state: "cancelled" });
+  const cancel = { schemaVersion: 1, operationId, operationRef };
+  const cancelled = LocalCancelCommandEnvelopeSchema.parse(await invoke(handleReviewLocalCancel, cancel));
+  if (cancelled.state !== "cancelled" || !("continuation" in cancelled)) throw new Error(JSON.stringify(cancelled));
+  expect(cancelled.continuation).toMatchObject({ argv: ["arc", "review", "local", "prepare", "-"],
+    stdin: { schemaVersion: 1, retryOfLaunchId: original.id } });
+  expect(await invoke(handleReviewLocalCancel, cancel)).toMatchObject({ state: "cancelled", continuation: cancelled.continuation });
   const lookup = responsePolicyRequestFixture({ headSha });
   expect(await invoke(handleReviewResolve, { ...lookup, completedPasses: 0, attempts: [] }, h.native, null)).toMatchObject({
     closure: { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey: heldPass }] },
@@ -416,7 +421,7 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
     message: expect.stringMatching(/approval.*cancelled.*retryOfLaunchId/),
   } });
   const replacement = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...originalTerms,
-    retryOfLaunchId: original.id,
+    ...cancelled.continuation.stdin as object,
   }));
   if (replacement.state !== "ready") throw new Error(JSON.stringify(replacement));
   expect(replacement.payload.operationId).not.toBe(operationId);
@@ -681,8 +686,12 @@ it("replaces a cancelled launch at its logical pass and advances the retry gener
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const [original] = await listReviewLaunches(h.reference.store, owner);
   if (original === undefined) throw new Error("Expected the original launch");
-  expect(await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId: prepared.payload.operationId,
-    operationRef: prepared.payload.operationRef })).toMatchObject({ state: "cancelled" });
+  const cancelled = LocalCancelCommandEnvelopeSchema.parse(await invoke(handleReviewLocalCancel, { schemaVersion: 1,
+    operationId: prepared.payload.operationId, operationRef: prepared.payload.operationRef }));
+  if (!("continuation" in cancelled)) throw new Error(JSON.stringify(cancelled));
+  expect(cancelled).toMatchObject({ state: "cancelled", continuation: { argv: ["arc", "review", "local", "prepare", "-"] } });
+  expect(cancelled.continuation.stdin).toEqual({ schemaVersion: 1 });
+  expect(cancelled.continuation.supply?.map(({ path }) => path)).toEqual([["evaluatorIdentity"], ["routingFacts"], ["launch"]]);
 
   expect(await invoke(handleReviewLocalPrepare, { ...request, launch,
     retryOfLaunchId: original.value.id, evaluatorIdentity: "another-independent-reviewer",

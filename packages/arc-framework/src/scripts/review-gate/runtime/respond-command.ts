@@ -137,7 +137,8 @@ import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolve
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
 import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound } from "../core/review-fix-round.js";
 import { settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
-import { stampFixRound } from "../core/review-fix-round-release.js";
+import type { RespondCriteriaEnvelope } from "../review-respond-envelope.js";
+import { releaseCriteriaFixes, stampFixRound } from "../core/review-fix-round-release.js";
 import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
   from "./respond-fix-round.js";
 
@@ -489,6 +490,8 @@ export interface RespondCommandDependencies {
   readReleaseInterlocks(): Promise<{ commit: CommitInterlock; push: PushInterlock }>;
   /** whether the result's design unit has yet to publish, so its push belongs to the publication ask and not to this approval */
   awaitsPublication?(result: ReviewResult): Promise<boolean>;
+  /** whether a singleton's fix needs the published unit's answers */
+  readPublishedSingleton?(result: ReviewResult): Promise<boolean>;
   /** Read the result's own lane and predict incremental eligibility before any proposed fix is performed. */
   readProvisionalPassFacts(input: {
     result: ReviewResult; proposal: ProposedDispositionSet;
@@ -1793,6 +1796,10 @@ async function settleApprovedReplay(
   });
 }
 
+type CodeResponse = z.infer<typeof RespondEnvelopeSchema>;
+type JointCriteriaRelease = Extract<RespondCriteriaEnvelope, { state: "ready-to-fix" }>;
+type ResponseResult = CodeResponse | JointCriteriaRelease;
+
 /**
  * Validate one approved set, append its advisory record, and compose the response-first continuation.
  *
@@ -1803,7 +1810,7 @@ async function settleApprovedReplay(
 export async function respondToReviewCommand(
   requestInput: unknown,
   dependencies: RespondCommandDependencies,
-): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+): Promise<ResponseResult> {
   // the reference form names its approval, whose record holds the rest of the request
   const input: { request: RespondRequest; fixRound?: never } | { request?: never; fixRound: RespondFixRoundRequest } =
     namesFixRound(requestInput) ? { fixRound: RespondFixRoundRequestSchema.parse(requestInput) }
@@ -1843,7 +1850,9 @@ export async function respondToReviewCommand(
       source.launchedProgress = await dependencies.readLaunchedPassProgress?.(source.result);
       const explicit = input.request ?? RespondRequestSchema.parse(await expandFixRound(input.fixRound, source, dependencies));
       const unreferenced = await withoutResponseDecisionReferences(explicit, source, dependencies);
-      return stampFixRound(await respondToResolvedReviewCommand(unreferenced, source, dependencies), {
+      const result = await respondToResolvedReviewCommand(unreferenced, source, dependencies);
+      if (result.state === "ready-to-fix" && !("fixAuthorization" in result.payload)) return result;
+      return stampFixRound(result, {
         request: unreferenced, repositoryId: source.repositoryId, owner: source.result.workItem,
         lineage: source.result.admission.lineage, ...readerJudgment(explicit),
         ...(fixRound === undefined ? {} : { carried: parseReviewFixRound(fixRound.fixRound) }) });
@@ -1991,7 +2000,7 @@ async function proposedApprovalRelease(
 }
 
 async function checkProposalSupersession(source: ResolvedResponseSource,
-  supersession: z.infer<typeof RespondSupersessionSchema>, dependencies: RespondCommandDependencies) {
+  supersession: z.infer<typeof RespondSupersessionSchema>, dependencies: RespondCommandDependencies, request: ReviewProposalRequest) {
   const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
   if (existing === null) {
     return supersessionRefusalEnvelope({
@@ -2004,6 +2013,8 @@ async function checkProposalSupersession(source: ResolvedResponseSource,
   validateApprovedDispositionRecordForResult(existing, source.result);
   const current = currentApprovedDispositionNode(existing);
   if (existing.currentDispositionSetId !== supersession.predecessorDispositionSetId) {
+    if (isSingletonSource(source) && current.predecessorDispositionSetId === supersession.predecessorDispositionSetId
+      && existing.currentDispositionSetId === prepareDispositionProposal(request, source).dispositionSet.dispositionSetId) return undefined;
     return supersessionRefusalEnvelope({
       operationId: source.operationId,
       predecessorDispositionSetId: supersession.predecessorDispositionSetId,
@@ -2050,7 +2061,7 @@ async function prepareResponseProposal(
   currentHeadSha: string,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   if (supersession !== undefined) {
-    const refusal = await checkProposalSupersession(source, supersession, dependencies);
+    const refusal = await checkProposalSupersession(source, supersession, dependencies, request);
     if (refusal !== undefined) return refusal;
   }
   const criteriaFacts = await readProposalCriteria(source.result, request.criteria, dependencies);
@@ -2103,7 +2114,7 @@ async function readProposalCheckoutHead(
 }
 
 async function respondToProposal(request: ReviewProposalRequest, source: ResolvedResponseSource,
-  dependencies: RespondCommandDependencies, launched: boolean, currentHeadSha: string): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+  dependencies: RespondCommandDependencies, launched: boolean, currentHeadSha: string): Promise<ResponseResult> {
   const prepare = (input: ReviewProposalRequest) =>
     prepareResponseProposal(applyReviewAskEdits(input), source, input.supersedes, dependencies, launched, currentHeadSha);
   const offer = await prepare(request);
@@ -2124,14 +2135,14 @@ async function approveResponseOffer(input: {
   source: ResolvedResponseSource;
   dependencies: RespondCommandDependencies;
   reply: z.infer<typeof ApproveReviewReplySchema>;
-}): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+}): Promise<ResponseResult> {
   const { request, offer, source, dependencies, reply } = input;
   const { proposal, criteria, stopPreview } = offer.payload;
   if (reply.approval.approvedBy !== source.actors.approverIdentity) {
     throw new ReviewAskReplyError(`The reply names approver ${reply.approval.approvedBy}. Reissue it with the active Owner's approval.`);
   }
   // a finding both reads fix would store one answer for two fixes, so it refuses before either read records
-  fixRoundAnswers(reply.postPublicationFixAnswers);
+  const answers = fixRoundAnswers(reply.postPublicationFixAnswers);
   const dispositions = approveDispositionState({ proposed: proposal, ...reply.approval });
   const approved = StandardRespondApprovedRequestSchema.parse({ schemaVersion: 1, source: request.source,
     dispositions, policyRequest: reply.policyRequest, tags: request.report.tags, supersedes: request.supersedes,
@@ -2144,11 +2155,22 @@ async function approveResponseOffer(input: {
     throw new ReviewAskReplyError("The selected checkout cannot record this criteria read. Run the same response in the owning design unit's checkout.");
   }
   const criteriaRecord = criteria === undefined ? undefined : await dependencies.recordProposalCriteria?.(criteria, reply.approval);
-  const response = await respondToResolvedReviewCommand(bound, source, dependencies, criteriaRecord !== undefined);
+  const response = await respondToResolvedReviewCommand(bound, source, dependencies, { criteriaRecorded: criteriaRecord !== undefined });
   if (!("dispositionRecordRef" in response.payload)) return response;
   const criteriaFixFindingIds = criteria?.dispositions.filter(finding => finding.action === "fix").map(finding => finding.findingId);
   const stopOffer = stopPreview === undefined || criteriaRecord === undefined ? undefined
     : bindResponseStopPreview(stopPreview, criteriaRecord.key.number);
+  const owner = source.result.workItem;
+  if ((response.state === "settled" || response.state === "already-settled") && isSingletonSource(source)
+    && owner?.type === "work-item" && owner.uid !== undefined && criteriaRecord !== undefined
+    && criteriaFixFindingIds !== undefined && criteriaFixFindingIds.length > 0 && offer.payload.ask !== undefined) {
+    return { schemaVersion: 1, mode: "review-respond", diagnostics: [], state: "ready-to-fix", nextAction: "apply-fix", payload: {
+      ask: offer.payload.ask, criteriaRecord, criteriaFixFindingIds, stopOffer,
+      postPublicationFixAnswers: reply.postPublicationFixAnswers,
+      ...releaseCriteriaFixes({ repositoryId: source.repositoryId, owner, answers, ...readerJudgment(request),
+        criteria: { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds } }),
+    } };
+  }
   return RespondEnvelopeSchema.parse({ ...response, payload: { ...response.payload, dispositions,
     ...(stopOffer === undefined ? {} : { stopOffer }),
     ...(criteriaRecord === undefined ? {} : { criteriaRecord }),
@@ -2878,12 +2900,26 @@ async function validateResponseScope(request: z.infer<typeof RespondRequestSchem
   }
 }
 
+async function requirePublishedFixReply(dispositions: ApprovedDispositionSet, source: ResolvedResponseSource,
+  supersession: z.infer<typeof RespondSupersessionSchema> | undefined, dependencies: RespondCommandDependencies): Promise<void> {
+  if (!isSingletonSource(source) || !dispositions.dispositionSet.findings.some(finding => finding.disposition === "fix")) return;
+  const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
+  if (existing !== null) {
+    const current = currentApprovedDispositionNode(existing);
+    if (canonicalize(current.approvedDisposition) === canonicalize(dispositions)
+      && current.predecessorDispositionSetId === (supersession?.predecessorDispositionSetId ?? null)) return;
+  }
+  if (await dependencies.readPublishedSingleton?.(source.result) !== true) return;
+  throw new RespondCommandError("invalid-input", "A fix after publication needs the Owner's answers. Run arc review respond with "
+    + "the proposal, keeping supersedes for a corrected set, then reply to its ask with the approval and postPublicationFixAnswers.");
+}
+
 async function respondToResolvedReviewCommand(
   request: z.infer<typeof RespondRequestSchema>,
   source: ResolvedResponseSource,
   dependencies: RespondCommandDependencies,
-  criteriaRecorded = false,
-): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+  approvalReply?: { criteriaRecorded: boolean },
+): Promise<ResponseResult> {
   const errand = await requireResponseErrand(source.result, () => dependencies.resolveActiveErrand());
   if (errand !== null) source.errand = errand;
   const launched = await dependencies.usesLaunchedAuthority?.(source.result) ?? isSingletonSource(source);
@@ -2911,7 +2947,7 @@ async function respondToResolvedReviewCommand(
   if ("proposal" in request) {
     return respondToProposal(request, source, dependencies, launched, position.currentTarget.headSha);
   }
-  if (!criteriaRecorded && verifiedFix === undefined && settledFixTarget === undefined) {
+  if (approvalReply?.criteriaRecorded !== true && verifiedFix === undefined && settledFixTarget === undefined) {
     await requireConcludedProposalCriteria(source.result, dependencies);
   }
   let dispositions: ApprovedDispositionSet;
@@ -2960,6 +2996,9 @@ async function respondToResolvedReviewCommand(
       source, dispositions, verifiedFix, changedTarget,
       deliveryMemberFixTarget, recordedFix, dispositionReportText, dependencies, launched,
     );
+  }
+  if (launched && approvalReply === undefined) {
+    await requirePublishedFixReply(dispositions, source, supersession, dependencies);
   }
   return settleHoldingPass(request, source.result, dependencies.readAnsweredPassHold, approval => settleNewApprovedResponse(
     approval, source, dispositions, dispositionReportText, unchangedCandidateLineage, dependencies));

@@ -13,7 +13,6 @@ import type { ReviewObligation } from "./policy/routing-schema.js";
 /** the level of the review a status says is owed */
 export const ReviewStatusObligationLevelSchema = z.enum(["required", "recommended", "unbound"])
   .describe("The level the review terms set for the owed review; unbound where no terms are bound at this head yet");
-export type ReviewStatusObligationLevel = z.infer<typeof ReviewStatusObligationLevelSchema>;
 
 /** a level the review terms set; exempt terms owe no review, so they set none */
 export type BoundObligationLevel = Exclude<ReviewObligation, "exempt">;
@@ -21,7 +20,7 @@ export type BoundObligationLevel = Exclude<ReviewObligation, "exempt">;
 const OWED_STATES: ReadonlySet<string> = new Set(["review-required", "approval-required", "coverage-required"]);
 
 /** whether a status result says review is owed */
-export function owesReview(result: { readonly state: string }): boolean {
+function owesReview(result: { readonly state: string }): boolean {
   return OWED_STATES.has(result.state);
 }
 

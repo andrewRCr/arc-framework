@@ -129,6 +129,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     resultReader: createRepositoryReviewResultReader(publisher, { store, workItem }), dispositions: family.ports.dispositions,
     claims: () => inFlight.readReviewPassClaims(),
     unavailableBase: () => git("update-ref", "-d", "refs/remotes/origin/main"),
+    unavailableRemoteBase: () => git("--git-dir", origin, "update-ref", "-d", "refs/heads/main"),
     advanceBase: async () => {
       const next = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance the base");
       await git("push", "origin", `${next}:main`);
@@ -386,10 +387,14 @@ else if (args[1] === ${JSON.stringify(`${endpoint}/reviews?per_page=100`)}) {
 }
 else if (args[1] === "graphql") console.log('{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}}');
 else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
-  ${completion.nextTip === undefined ? "" : `require("node:child_process").execFileSync("git",
-    ${JSON.stringify(completion.nextTip === null ? ["update-ref", "-d", "refs/remotes/origin/main"]
-      : ["update-ref", "refs/remotes/origin/main", completion.nextTip])},
-    { cwd: ${JSON.stringify(completion.cwd)} });`}
+  ${completion.nextTip === undefined ? "" : `
+  const git = require("node:child_process").execFileSync;
+  const options = { cwd: ${JSON.stringify(completion.cwd)}, encoding: "utf8" };
+  const remote = git("git", ["remote", "get-url", "origin"], options).trim();
+  git("git", ${completion.nextTip === null
+    ? '["--git-dir", remote, "update-ref", "-d", "refs/heads/main"]'
+    : `["push", remote, "+${completion.nextTip}:refs/heads/main"]`}, options);
+  `}
   require("node:fs").appendFileSync(${JSON.stringify(receiptSeen)}, "receipt");
   console.log(${JSON.stringify(JSON.stringify([completion.withoutClean === true ? [] : [receipt]]))});
 }

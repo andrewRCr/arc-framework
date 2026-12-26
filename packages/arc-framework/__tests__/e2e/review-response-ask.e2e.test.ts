@@ -243,6 +243,51 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");
 }, caseLimitMs);
 
+it("replays a joint release when the criteria read alone has an approved fix", async () => {
+  const f = await checkout(undefined, "open");
+  const { criteria, source } = await codeAndCriteria(f, "code");
+  const request = jointProposal(source, criteria);
+  const offered = readResult(await f.review(["respond"], request), 0);
+  const { reference, revision } = offered.payload.ask;
+  const change = { findingId: finding.findingId, read: "code", disposition: "reject" };
+  const revised = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
+  const approval = revised.continuation;
+  const replies = [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }];
+  const approve = () => f.cli(withResultJson(approval.argv.slice(1)), { ...approval.stdin, reply: {
+    ...approval.stdin.reply, groupIds: revised.payload.ask.groups.map((group: { groupId: string }) => group.groupId),
+    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" },
+    policyRequest: approval.stdin.reply.policyRequest ?? undefined, postPublicationFixAnswers: replies,
+  } });
+  const release = readResult(await approve(), 0);
+  const { fixRound } = release.payload;
+  expect(release).toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix", payload: {
+    criteriaRecord: { key: { number: 1 } }, postPublicationFixAnswers: replies,
+    commitMessage: expect.stringContaining("Criteria pass 1:\n- coverage:F1: criteria / fix"),
+  }, continuation: { argv: ["arc", "review", "launch", "-"], stdin: { fixRound } } });
+  expect(parseReviewFixRound(fixRound)).toEqual({ repositoryId: expect.any(String), owner: f.owner,
+    criteria: { pass: 1, findingIds: ["coverage:F1"] },
+    answers: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] });
+  expect(readResult(await approve(), 0)).toEqual(release);
+  expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [{ value: {
+    dispositionSet: { findings: [{ findingId: finding.findingId, disposition: "reject" }] },
+  } }] });
+  const checkPath = "src/report-check.ts";
+  await writeFile(join(f.cwd, checkPath), "export const checked = true;\n");
+  await f.git("add", checkPath);
+  const message = join(f.cwd, ".git", "FIX_MESSAGE");
+  await writeFile(message, `${release.payload.commitMessage}\n`);
+  await f.git("commit", "-F", message);
+  const headSha = await f.git("rev-parse", "HEAD");
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
+  const launched = readResult(await f.cli(withResultJson(release.continuation.argv.slice(1)), {
+    ...release.continuation.stdin, ...launchSizing(sizing),
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: checkPath, deviation: null }],
+  }), 0);
+  expect(launched).toMatchObject({ state: "recorded", payload: { launch: { criteriaRead: { fixesOf: 1 },
+    postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] } } });
+}, caseLimitMs);
+
 it("refuses answers one finding ID would carry for both reads before either read records them", async () => {
   const f = await checkout(undefined, "open");
   const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);

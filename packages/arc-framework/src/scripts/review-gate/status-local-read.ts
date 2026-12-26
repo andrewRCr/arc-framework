@@ -23,6 +23,9 @@ import type { ReviewStatusObservation } from "./status.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
+import { readReviewClosure } from "./runtime/review-closure.js";
+import { singletonClosureStatus } from "./status-singleton.js";
+import type { Store } from "../../lib/store/contract.js";
 import { projectLaterReviewStatus } from "./status-driver-refusal.js";
 import { boundObligationLevel, type BoundObligationLevel } from "./status-obligation-level.js";
 
@@ -118,7 +121,7 @@ async function readLocalObligation(input: LocalStatusInput, owner: LocalStatusOw
   if (accepted !== undefined) return accepted;
   const standing = await readLatestReviewStartingPointEvidence({ ...coordinates, outcomes: context.family.ports.outcomes });
   if (standing.kind === "unavailable") throw new Error(`${standing.detail} Restore the reviewed commits and retry status.`);
-  if (standing.startingPoint === null) return localRead;
+  if (standing.startingPoint === null) return readUnstartedLocalObligation(coordinates, owner);
   bindStanding(boundObligationLevel(standing.outcome.requirement?.obligation));
   const comparison = await compareReviewToHead({ ...input, baseTipSha, currentHeadSha: input.advance.target.headSha,
     startingPoint: standing.startingPoint,
@@ -130,10 +133,30 @@ async function readLocalObligation(input: LocalStatusInput, owner: LocalStatusOw
   const { settings } = await readConfigSettings(input.cwd);
   if (owner.workUnitId === undefined && settings["branch.protection"] !== "full") return localRead;
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  if (sources.length === 0) return { state: "settled", detail: "Standard review is off." };
+  if (sources.length === 0) return readReviewOffStatus(coordinates, owner);
   const { target, candidate } = input.advance;
   return projectLaterReviewStatus({ sources, target: { ...target, pullRequest: candidate?.number ?? null },
     localCodeReaderUnavailable: input.localCodeReaderUnavailable, laterRead: "difference", route: { kind: "target", target } });
+}
+
+type LocalReviewCoordinates = LocalStatusInput & {
+  store: Store; owner: OwnerIdentity; repositoryId: string; headSha: string; baseTipSha: string;
+};
+
+async function readUnstartedLocalObligation(input: LocalReviewCoordinates, owner: LocalStatusOwner): Promise<LocalObligation["routedObligation"]> {
+  if (owner.workUnitId === undefined || owner.reservedLevel !== undefined) return localRead;
+  const { settings } = await readConfigSettings(input.cwd);
+  return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0
+    ? readReviewOffStatus(input, owner) : localRead;
+}
+
+async function readReviewOffStatus(input: LocalReviewCoordinates, owner: LocalStatusOwner): Promise<LocalObligation["routedObligation"]> {
+  const settled = { state: "settled", detail: "Standard review is off." } as const;
+  if (owner.workUnitId === undefined) return settled;
+  const closure = await readReviewClosure({ ...input, expectedHeadSha: input.headSha,
+    readHead: () => Promise.resolve(input.headSha), readOnly: true, compareForSelection: true });
+  const blocker = closure.blockers[0];
+  return blocker === undefined ? settled : singletonClosureStatus(blocker);
 }
 
 /** read the branch's owner and observed base before exposing a local-only review obligation */

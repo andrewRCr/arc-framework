@@ -6,8 +6,8 @@ import { isDeepStrictEqual } from "node:util";
 import { sameOwner, type OwnerIdentity } from "../../../lib/store/identity.js";
 import type { Store } from "../../../lib/store/contract.js";
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
-import { createReviewLaunch, listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
-import { reviewAttemptLaunchRequestId, reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
+import { createReviewLaunch, listLiveReviewLaunches, listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { reviewAttemptLaunchRequestId, reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch, ReviewLaunchCodeRead } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { OrderedLocalRead } from "../../../lib/git/review-read-input.js";
 import { createLocalReviewAdmission, type LocalReviewAdmission, type LocalReviewAdmissionInput } from "../core/local-operation.js";
@@ -15,7 +15,7 @@ import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.j
 import { allocateFreshReviewPass, pendingReviewPassBlocker, pendingReviewPassRemedy, type ReviewPassClaim } from "../core/review-pass-allocation.js";
 import { recordReviewLaunch } from "./review-launch-command.js";
 import { readPriorLaunchMarks } from "./review-launch-marks.js";
-import type { ReviewInvocationInput } from "./invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { LaneProgressState, LocalReviewState } from "../core/operation-state-schema.js";
 import type { LocalReviewAuthority } from "../core/local-review-authority.js";
@@ -27,6 +27,31 @@ import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.
 import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
 import { readBoundLaunchDesign } from "./review-launch-design.js";
 import { fixRoundApproval, parseReviewFixRound } from "../core/review-fix-round.js";
+import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
+
+/** locate the cancelled dispatch's held pass launch, including after cancellation prunes the live operation */
+export async function readCancelledHeldRetry(input: ReviewInvocationInput, operationId: string):
+Promise<{ retryOfLaunchId?: string } | undefined> {
+  const { workItem: owner, store, reads } = resolveReviewInvocation(input);
+  const live = reads?.live ?? store;
+  if (!live.capabilities.stateOffBranch || owner === undefined) return undefined;
+  try {
+    const outcome = (await createReviewOutcomePort(live, owner).read(operationId))?.value;
+    if (outcome === undefined) return {};
+    if (outcome.lineage.kind === "delivery-member") return undefined;
+    const { repositoryId } = outcome.target;
+    const requestId = reviewOutcomeLaunchRequestId(outcome);
+    if (requestId === null) return undefined;
+    const launches = await listReviewLaunches(live, owner);
+    const launch = launches.map(({ value }) => value).find(value => value.repositoryId === repositoryId
+      && value.codeRead?.kind === "local" && value.codeRead.requestId === requestId);
+    if (launch !== undefined) return launch.codeRead?.heldPass === undefined ? undefined : { retryOfLaunchId: launch.id };
+    return await readHeldAdditionalPass({ store: live, owner, repositoryId }) === undefined ? undefined : {};
+  } catch {
+    // the cancel is already recorded; an unreadable launch leaves the caller to identify the replacement
+    return {};
+  }
+}
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
 type LaunchContext = ReviewInvocationInput & { store: Store; workItem: OwnerIdentity; projectId: () => Promise<string> };

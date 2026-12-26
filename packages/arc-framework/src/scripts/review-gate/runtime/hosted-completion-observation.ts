@@ -8,7 +8,7 @@ import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/re
 import type { HostedAwaitResult } from "../hosted/await.js";
 import type { GhHostedReviewPort } from "../hosted/gh-process.js";
 import { hostedAwaitAction, type HostedRequestHandle } from "../hosted/request.js";
-import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+import { observeReviewBaseTip } from "../hosts/local/repository-target.js";
 import type { ReviewCompositionContext } from "./composition-context.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 
@@ -48,7 +48,7 @@ export async function observeHostedCompletion(input: CompletionContext,
   const observe = () => completeHostedReview({ ...input, rawExec: input.reads?.rawExec(),
     ...(launch.binding.kind === "singleton" && input.workItem !== undefined
       ? { treatmentContext: workUnitPathTreatmentContext(input.workItem.name) } : {}),
-  }, request, { ...coords, kind: "live", readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: request.admittedBase }) });
+  }, request, { ...coords, kind: "live", readBaseTip: observeReviewBaseTip({ ...input, baseRef: request.admittedBase }) });
   const verdict = await (input.reads?.withLiveObjects(observe) ?? observe());
   if (verdict.kind === "completion-not-observed") return unobservedResult(handle, verdict);
   return result.state === "clean" && verdict.kind === "refused-completion"

@@ -18,6 +18,7 @@ import { projectReviewTerms } from "../../../../../src/scripts/review-gate/revie
 import { ReviewResolvePrintedEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-continuations.js";
 import { ReviewContinuationSchema, type ReviewContinuation }
   from "../../../../../src/scripts/review-gate/core/review-continuation.js";
+import { LocalCancelCommandEnvelopeSchema, withCancelledHoldContinuation } from "../../../../../src/scripts/review-gate/core/review-local-continuations.js";
 import { stopAcceptance } from "../../../../../src/scripts/review-gate/core/review-stop-continuation.js";
 import { responseApproval, separationReply } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
 
@@ -209,4 +210,13 @@ describe("the review continuation inventory", () => {
       "arc review change-request resolve closed-unmerged / reopen-change-request",
       "arc review change-request resolve open / reuse-change-request"]));
   });
+});
+
+it("asks for the cancelled launch ID when it could not be read", () => {
+  const result = LocalCancelCommandEnvelopeSchema.parse(withCancelledHoldContinuation({
+    schemaVersion: 1, mode: "review-local-cancel", diagnostics: [],
+    state: "cancelled", nextAction: "rerun-review", payload: { operationId: "local-dispatch", persistedVersion: 1 },
+  }, {}));
+  expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "local", "prepare", "-"], stdin: { schemaVersion: 1 },
+    supply: expect.arrayContaining([expect.objectContaining({ path: ["retryOfLaunchId"] })]) } });
 });

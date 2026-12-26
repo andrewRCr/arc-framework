@@ -1,4 +1,4 @@
-/** observe the remote-tracking base for hosted admission */
+/** observe the base for hosted admission */
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import { SpineRemedySchema, spineRemedy } from "../../integration/spine-refusal.js";
 import { HostedPendingLocalReviewError, HostedRequestRefusalSchema } from "../core/hosted-request-refusal.js";
@@ -24,6 +24,13 @@ import {
   type HostedReviewRequest,
 } from "../../../lib/git/hosted-review-starting-point.js";
 
+import { bindReviewBaseTip, observeReviewBaseTip, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+
+/** share one pinned base across the checkout and admission comparisons */
+export function hostedAdmissionBaseReader(input: { cwd: string; exec: GitExec; baseRef: string }, fresh: boolean): () => Promise<string> {
+  return bindReviewBaseTip(fresh ? observeReviewBaseTip(input) : () => readLocalReviewBaseTip(input));
+}
+
 export class HostedRequestObservationError extends Error {
   readonly code = "invalid-input";
   constructor(readonly refusal: HostedReviewNotAdmitted, readonly localExit = true) {
@@ -31,7 +38,7 @@ export class HostedRequestObservationError extends Error {
   }
 }
 
-/** observe the pinned base and its sole merge base without retrieving objects */
+/** read the pinned base and compute its sole merge base from local objects */
 export async function observeHostedRequestBase(input: {
   exec: GitExec;
   cwd: string;

@@ -364,9 +364,7 @@ export async function projectCheckoutSubjectMeta(options: {
       : inferredSessionType;
   const planningStage = resolvePlanningStage(record.currentWorkflow, sessionType);
   const { workUnitStage, workflow } = routeWorkUnit({
-    sessionType, boundary: integrationBoundary, taskCursor, openTask,
-    landed: options.workUnit?.record.links?.landingCommit !== undefined,
-    completed: options.metaRoot.kind === "completed" || options.workUnit?.record.placement?.kind === "completed",
+    sessionType, boundary: integrationBoundary, taskCursor,
     candidateRenewalRequired: requireExactDurableBoundary, deliveryCorrection: deliveryCorrection.status, planningStage,
   });
   const storedCohort = options.workUnit !== undefined && options.store !== undefined
