@@ -43,7 +43,7 @@ const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
 async function errand(withPriorReview = true, candidateHistory?: "absent" | "retained", checks?: object, incremental = false, ceiling = 8,
-  config = "") {
+  config: { reviewOff?: boolean; extra?: string } = {}) {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -53,9 +53,9 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
   await git("config", `url.${origin}.insteadOf`, url);
   await git("remote", "set-url", "origin", url);
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
-  const sources = candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
+  const sources = config.reviewOff === true ? "" : candidateHistory === "retained" ? "delegated-agent, codex-pr" : "delegated-agent";
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n${config}`);
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n${config.extra ?? ""}`);
   if (checks !== undefined) await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), JSON.stringify({ checks }));
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
@@ -212,8 +212,8 @@ async function completeErrandHostedPass(f: Fixture, producerId: string) {
 
 it.each([false, true])("merges without an earlier look after disjoint base movement (during host merge: %s)",
   async duringHostMerge => {
-    const f = await errand(false);
-    const approved = { ...await approval(f), lane: "auto" };
+    const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+    const approved = await approval(f);
     const tip = await moveReviewBase(f, f.base, undefined, duringHostMerge ? "next-base" : "main");
     expect(await f.point()).toEqual({ kind: "read", startingPoint: null });
 
@@ -238,8 +238,8 @@ it.each([false, true])("merges without an earlier look after disjoint base movem
   }, scenarioTimeout);
 
 it("passes on what the close it ran left behind", async () => {
-  const f = await errand(false);
-  const approved = { ...await approval(f), lane: "auto" };
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+  const approved = await approval(f);
   if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected the Errand's UID");
   const records = join(f.primary, ".git", "arc", terminalFlightLocation.root, terminalFlightLocation.namespace);
   await mkdir(records, { recursive: true });
@@ -259,9 +259,11 @@ async function checksAtAsk(f: Fixture, headSha: string) {
 it.each([
   ["no run reports", "lands"], ["a failed run stops the approved merge", "fails"], ["a moved head needs a fresh ask", "moves"],
 ] as const)("merges an Errand head with no required status check where %s", async (_label, outcome) => {
-  const f = await errand(false, undefined, undefined, false, 8, "review.checks_await_initial_poll_interval_seconds: 1\n");
+  const f = await errand(false, undefined, undefined, false, 8, {
+    reviewOff: true, extra: "review.checks_await_initial_poll_interval_seconds: 1\n",
+  });
   await f.host.reportRuns([]);
-  let approved = { ...await approval(f), lane: "auto" };
+  let approved = await approval(f);
   expect(await checksAtAsk(f, f.head)).toEqual({ status: { requiredChecks: "unreported", requiredChecksDetail: unreported },
     waited: { schemaVersion: 1, mode: "review-checks-await", repository, pullRequest, headSha: f.head,
       state: "unreported", nextAction: "complete", checks: [], detail: unreported } });
@@ -280,7 +282,7 @@ it.each([
     expect(await f.host.merges()).toEqual([]);
     if (outcome === "fails") await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
     const head = await f.git("rev-parse", "HEAD");
-    approved = { ...await approval(f, head), lane: "auto" };
+    approved = await approval(f, head);
     expect(await checksAtAsk(f, head)).toMatchObject(outcome === "fails"
       ? { status: { requiredChecks: "green" }, waited: { state: "green", checks: [{ witness: { headSha: head, runId: 151 } }] } }
       : { status: { requiredChecks: "unreported", requiredChecksDetail: unreported }, waited: { state: "unreported" } });
@@ -290,10 +292,10 @@ it.each([
 
 it.each([false, true])("returns the exact reconcile for two merge bases (base moved during host merge: %s)",
   async duringHostMerge => {
-    const f = await errand(false);
+    const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
     const tip = await createCrisscross(f.git, f.base, f.head);
     await f.git("push", "origin", "HEAD");
-    const approved = { ...await approval(f, await f.git("rev-parse", "HEAD")), lane: "auto" };
+    const approved = await approval(f, await f.git("rev-parse", "HEAD"));
     expect(await f.point()).toEqual({ kind: "read", startingPoint: null });
     await f.git("push", "origin", `${tip}:refs/heads/${duringHostMerge ? "next-base" : "main"}`);
 
@@ -325,6 +327,23 @@ it.each([false, true])("returns the exact reconcile for two merge bases (base mo
     });
     expect(await f.git("rev-list", "--parents", "-n", "1", "HEAD"))
       .toBe([reconciled.actualHead, approved.approvedTarget.headSha, tip].join(" "));
+  }, scenarioTimeout);
+
+it.each([false, true])("requires the configured reads for Errand acts even with an exempt request (review off: %s)",
+  async reviewOff => {
+    const f = await errand(false, undefined, undefined, false, 8, { reviewOff });
+    const blockers = [{ kind: "code-read-owed", headSha: f.head }];
+    for (const errandAct of ["push", "merge"]) {
+      const result = readResult(await f.cli([...resolveArgv, "--json"], {
+        schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false,
+        standardReview: { ...standardReview, obligation: "exempt" }, completedPasses: 0, attempts: [],
+        target: { repository, pullRequest, headSha: f.head },
+      }), 0);
+      expect.soft(result, JSON.stringify(result)).toMatchObject(reviewOff
+        ? { state: "act-ready", errandAct, closure: { blockers: [] }, reviewTerms: { reads: { code: false } } }
+        : { state: "closure-open", errandAct, closure: { blockers }, reviewTerms: { reads: { code: true } } });
+    }
+    if (!reviewOff) await checkMergeBlocked(f, await approval(f), { blockers });
   }, scenarioTimeout);
 
 it("blocks both Errand asks and the approved merge until a pending look concludes", async () => {

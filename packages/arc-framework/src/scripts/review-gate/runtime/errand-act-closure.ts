@@ -137,7 +137,6 @@ function errandMergeContinuation(input: { slug: string; claimId: string; branch:
  * choice. each later read has a local reader wherever one can run, and with none every read follows publication.
  */
 function sourcesAfterPublication(request: Request, sources: readonly string[]): { first?: string[]; later?: string[] } {
-  if (request.standardReview.obligation === "exempt") return {};
   const { invocation, scopeSelection, localCodeReaderUnavailable } = request;
   const onPullRequest = (listed: readonly string[]) => listed.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
   const { sources: selected } = selectReviewSources({ sources, invocation });
@@ -164,8 +163,15 @@ function lanePass(closure: ReviewClosure, request: Request) {
     retry: resolveAgain("The lane's next pass has its result.", "Recheck the act", request) };
 }
 
+/** require the Errand's configured review in the requests that discharge its act */
+export function requireErrandActReview(request: Request): Request {
+  return request.standardReview.obligation !== "exempt" ? request
+    : { ...request, standardReview: { ...request.standardReview, obligation: "required" } };
+}
+
 /** project the closure before a push or merge ask while leaving ordinary lane routing available */
-export async function resolveErrandActClosure(input: Invocation, request: Request, errandAct: Act) {
+export async function resolveErrandActClosure(input: Invocation, requested: Request, errandAct: Act) {
+  const request = requireErrandActReview(requested);
   const [live, { branch, headSha }, { settings }] = await Promise.all([
     readLocalReviewLiveContext(input), readReviewLaunchHead(input), readConfigSettings(input.cwd),
   ]);
@@ -180,11 +186,10 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   await checkActTarget(input, request, errandAct, branch, baseRef);
   const baseTipSha = await readErrandBaseTip(input, baseRef, headSha);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  const expectsCodeRead = request.standardReview.obligation !== "exempt";
   const deferred = errandAct === "push" ? sourcesAfterPublication(request, sources) : {};
   const closure = await readActReviewClosure({
     ...input, owner, repositoryId: await input.projectId(), baseTipSha, expectedHeadSha: headSha,
-    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead,
+    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead: true,
     readsAfterPublication: { first: deferred.first !== undefined, later: deferred.later !== undefined },
     hasPullRequest: request.target.pullRequest !== null, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.claimId, headSha },

@@ -82,9 +82,16 @@ describe("Errand merge contract", () => {
     { ...request, identity: { ...identity, generation: "errand-v1/example/ffffffffffffffffffffffffffffffff" } },
     { ...request, approvedTarget: { ...approvedTarget, headRef: "chore/other" } },
     { ...request, lane: "native-auto-merge" },
+    { ...request, lane: "auto" },
     { ...request, unapproved: true },
   ])("rejects an unbound identity, target, lane, or field", (invalid) => {
     expect(() => ErrandMergeRequestSchema.parse(invalid)).toThrow();
+  });
+
+  it("requires the reviewed lane in a merge result", () => {
+    expect(ErrandMergeResultSchema.safeParse({
+      ...resultBase, lane: "auto", state: "merged", nextAction: "complete", providerMergeId: oid("d"),
+    }).success).toBe(false);
   });
 
   it("accepts confirmed success without a native auto-merge arm", () => {
@@ -253,6 +260,7 @@ function dependencies(): {
     state,
     value: {
       readCurrentIdentity: async () => request.identity,
+      readClosure: async () => undefined,
       readMerged: async () => ({ merged: state.merged, providerMergeId: state.merged ? oid("d") : null }),
       refreshTarget: async (target) => target,
       observeChecks: async () => ({
@@ -587,7 +595,7 @@ describe("Errand merge operation", () => {
     const { value, state } = dependencies();
     value.observeChecks = async () => RequiredChecksObservationResultSchema.parse(observation);
 
-    await expect(mergeErrand({ ...request, lane: "auto" }, value)).resolves.toMatchObject({
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "invalidated",
       nextAction: "request-approval",
       reason,

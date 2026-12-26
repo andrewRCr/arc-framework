@@ -29,7 +29,7 @@ import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/reposit
 import { resolveMergeLock } from "../scripts/review-gate/merge-lock.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
-import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { requireErrandActReview, resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInvocationContext } from "../scripts/review-gate/runtime/invocation.js";
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
 import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
@@ -186,7 +186,7 @@ function followUp(vehicle: Vehicle) {
       return spineRemedy(invariant, "Read its review status and submit the returned review-hosted-request action unchanged",
         ["arc", "review", "status", "--target", JSON.stringify(targetRef), ...(source === undefined ? [] : ["--source", source])]);
     }
-    const { errandAct: _act, ...request } = vehicle.request;
+    const { errandAct: _act, ...request } = requireErrandActReview(vehicle.request);
     void _act;
     const target = { ...request.target, pullRequest: candidate.number };
     return spineRemedy(invariant, "Resolve the Errand's review on the opened pull request and submit a ready / hosted-request "

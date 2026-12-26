@@ -183,9 +183,10 @@ it("refuses an Errand's change request before its push while closure is open, an
   expect(unrequested).toMatchObject({ state: "blocked", reason: "invalid-input",
     remedy: { argv: ["arc", ...verb, "-"] } });
 
-  const refused = readResult(await f.follow({ ...unrequested.remedy, stdin: request }), 1);
+  const exempt = { ...request, standardReview: { ...standardReview, obligation: "exempt" } };
+  const refused = readResult(await f.follow({ ...unrequested.remedy, stdin: exempt }), 1);
   expect(refused).toMatchObject({ state: "closure-open", reason: "Review closure remains open.",
-    closure: { blockers: [{ kind: "code-read-owed" }] }, remedy: { argv: ["arc", ...verb, "-"], stdin: request } });
+    closure: { blockers: [{ kind: "code-read-owed" }] }, remedy: { argv: ["arc", ...verb, "-"], stdin: exempt } });
   expect(await f.host.pulls()).toEqual([]);
   expect(await f.remoteHead()).toBe("");
 

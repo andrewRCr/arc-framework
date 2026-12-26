@@ -84,7 +84,7 @@ describe("Errand merge handler", () => {
       { ...request, approvedTarget: { ...request.approvedTarget, headRef: "chore/other" } },
       "Approved target",
     ],
-    [{ ...request, lane: "native-auto-merge" }, "Invalid option"],
+    [{ ...request, lane: "native-auto-merge" }, 'expected "reviewed"'],
   ])("returns a typed refusal for invalid exact request input", async (invalid, detail) => {
     const { value, output, exitCodes } = dependencies();
     const invalidDependencies = {

@@ -223,7 +223,7 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
   await writeFile(request, JSON.stringify({
     schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
     approvedTarget: { repository: "owner/repo", pullRequest: 1, baseRef: "main", headRef: branch, headSha: head },
-    lane: "auto", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
+    lane: "reviewed", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
   }));
   const merge = ["errand", "merge", slug, request, "--json"];
   const unconfirmedHost = await mergedHost(repo, branch, head, null);

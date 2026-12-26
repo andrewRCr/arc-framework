@@ -55,7 +55,7 @@ export const ErrandMergeRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   identity: ErrandMergeIdentitySchema,
   approvedTarget: IntegrationMergeTargetSchema,
-  lane: z.enum(["auto", "reviewed"]),
+  lane: z.literal("reviewed"),
   mergeMethod: z.strictObject({
     method: z.enum(["merge", "rebase", "squash"]),
     policyFingerprint: DigestSchema,
@@ -76,7 +76,7 @@ const resultCommon = {
   mode: z.literal("errand-merge"),
   identity: ErrandMergeIdentitySchema,
   approvedTarget: IntegrationMergeTargetSchema,
-  lane: z.enum(["auto", "reviewed"]),
+  lane: z.literal("reviewed"),
   approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
   hostRuns: z.array(HostRunTreeSchema).optional(),
 };
@@ -237,8 +237,7 @@ export interface ErrandMergeDependencies {
     target: IntegrationMergeTarget,
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
   ): Promise<ErrandMergeFinalPlan>;
-  readClosure?(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string,
-    expectsCodeRead: boolean): Promise<ReviewClosure | undefined>;
+  readClosure(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string): Promise<ReviewClosure | undefined>;
   releaseLock(target: IntegrationMergeTarget, identity: ErrandMergeRequest["identity"]): Promise<LockReleaseResult>;
   holdLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
   /**
@@ -762,7 +761,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   if (final.plan.state === "reconcile") {
     return reconcileResult(request, final, final.plan);
   }
-  const closure = await dependencies.readClosure?.(identity, final.target, final.baseOid, request.lane === "reviewed");
+  const closure = await dependencies.readClosure(identity, final.target, final.baseOid);
   if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
   const acceptedRisk = standingAcceptedRisk(closure);
