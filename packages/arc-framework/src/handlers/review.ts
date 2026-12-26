@@ -236,7 +236,7 @@ import { resolveAcceptableDeliveryBaseRefs } from
 import { resolveReviewHeadRef } from "../scripts/review-gate/core/review-subject.js";
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
 import { resolveReviewChunkingCommand } from "../scripts/review-gate/policy/review-chunking-command.js";
-import { readReviewLaunchSizingBasis } from "../scripts/review-gate/runtime/review-launch-source.js";
+import { deriveReviewLaunchSizingSubject } from "../scripts/review-gate/runtime/review-launch-sizing.js";
 import { readCommittedReviewDifference } from "../scripts/review-gate/runtime/local-ordered-read.js";
 import { HostedPendingLocalReviewError } from "../scripts/review-gate/core/hosted-request-refusal.js";
 import { HostedRequestInputSchema, type HostedLaunchInput } from "../scripts/review-gate/runtime/hosted-request-input.js";
@@ -2537,26 +2537,21 @@ function defaultReviewChunkingResolveDependencies(context: InteractionContext, i
       await requireReviewRepository(exec, root);
       const publisher = bound.reads?.publisher ?? new RepositoryGitCommonStatePublisher(exec, root);
       const repositoryId = await resolveRepositoryIdentity(publisher, undefined, bound);
-      const derive = (coordinates: ReviewChunkingResolveRequest["target"]) =>
-        deriveLocalReviewTargetFromCoordinates({ exec, cwd: root, repositoryId, coordinates });
-      const target = await deriveReviewChunkingSubject({ exec, raw: createRawGitExec(root), cwd: root, repositoryId, request });
-      const launchBasis = request.forLaunch === true
-        ? await readReviewLaunchSizingBasis({ ...bound, cwd: root }, target) : undefined;
+      const input = { ...bound, cwd: root, repositoryId };
+      const { target, launchBasis, observation } = request.forLaunch === true
+        ? await deriveReviewLaunchSizingSubject(input, request.target)
+        : { target: await deriveReviewChunkingSubject({ ...input, raw: createRawGitExec(root), request }),
+          launchBasis: undefined, observation: undefined };
       const reviewDifference = request.localSubject === undefined
-        ? await readCommittedReviewDifference({ ...bound, cwd: root }, target) : undefined;
+        ? await readCommittedReviewDifference(input, target, observation) : undefined;
+      const selection = request.scopeSelection;
+      const scopeSelection = selection === undefined ? undefined : {
+        ...selection,
+        target: selection.target === undefined ? target
+          : await deriveLocalReviewTargetFromCoordinates({ ...input, coordinates: selection.target }),
+      };
       return ReviewChunkingResolveCommandRequestSchema.parse({
-        schemaVersion: request.schemaVersion,
-        target,
-        ...(launchBasis === undefined ? {} : { launchBasis }),
-        ...(reviewDifference === undefined ? {} : { reviewDifference }),
-        ...(request.scopeSelection === undefined
-          ? {}
-          : {
-              scopeSelection: {
-                ...request.scopeSelection,
-                target: await derive(request.scopeSelection.target),
-              },
-            }),
+        schemaVersion: request.schemaVersion, target, launchBasis, reviewDifference, scopeSelection,
       });
     },
     resolve: async (request, root) => {

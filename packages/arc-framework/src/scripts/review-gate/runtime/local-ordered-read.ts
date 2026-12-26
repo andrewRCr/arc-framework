@@ -77,9 +77,9 @@ export async function readLocalComparisonOrder(
 
 /** size a committed checkout's live review difference using its selected owner's facts */
 export async function readCommittedReviewDifference(input: ReviewInvocationInput & ReviewInvocationContext,
-  target: ReviewTarget, observedBaseTip?: string): Promise<ReviewDifferenceInput | undefined> {
+  target: ReviewTarget, observation?: { headSha: string; baseTipSha?: string }): Promise<ReviewDifferenceInput | undefined> {
   if (target.kind !== "change-set" || !input.store.capabilities.stateOffBranch) return undefined;
-  if (observedBaseTip === undefined && (await readReviewLaunchHead(input)).headSha !== target.headSha) return undefined;
+  if ((observation?.headSha ?? (await readReviewLaunchHead(input)).headSha) !== target.headSha) return undefined;
   const live = await readLocalReviewLiveContext(input);
   const owner = corroborateLocalReviewOwner(input.workItem, live);
   if (owner === undefined) return undefined;
@@ -87,7 +87,7 @@ export async function readCommittedReviewDifference(input: ReviewInvocationInput
   if (family.mode !== "stored") return undefined;
   const order = await readLocalComparisonOrder({ ...input, store, owner, sizing: true,
     treatmentContext: localComparisonTreatment(owner, live.meta !== null),
-    readBaseTip: async () => observedBaseTip ?? readLocalReviewBaseTip({ ...input, baseRef: target.baseRef }) }, target, family.ports.outcomes);
+    readBaseTip: async () => observation?.baseTipSha ?? readLocalReviewBaseTip({ ...input, baseRef: target.baseRef }) }, target, family.ports.outcomes);
   return order === undefined ? undefined : buildReviewDifferenceInput(order.comparison);
 }
 

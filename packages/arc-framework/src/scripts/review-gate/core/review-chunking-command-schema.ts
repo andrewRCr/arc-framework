@@ -10,21 +10,33 @@ import { ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.
 
 export const REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID = "review-chunking-resolve-request";
 
-/** Public request: callers supply exact Git coordinates, never repository-local identities. */
-export const ReviewChunkingResolveRequestSchema = z.strictObject({
+const RequiredTargetSchema = ReviewTargetCoordinatesSchema.optional().nonoptional("Target is required unless forLaunch is true.");
+const ScopeSelectionSchema = z.strictObject({
+  mode: z.enum(["whole-target", "chunked"]),
+  target: RequiredTargetSchema,
+  reviewDifference: ReviewDifferenceInputSchema.optional(),
+});
+const ExactReviewChunkingRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  target: ReviewTargetCoordinatesSchema,
-  forLaunch: z.literal(true).optional().describe("Capture the linked owner and artifact versions for review launch."),
+  target: RequiredTargetSchema,
+  // the empty literal set lets the schema select this arm when the launch flag is absent
+  forLaunch: z.literal([]).optional(),
   localSubject: z.enum(["index", "worktree"]).optional().describe(
     "Snapshot local content for sizing; target.headSha must be current HEAD. The returned target pins the snapshot.",
   ),
-  scopeSelection: z.strictObject({
-    mode: z.enum(["whole-target", "chunked"]),
-    target: ReviewTargetCoordinatesSchema,
-    reviewDifference: ReviewDifferenceInputSchema.optional(),
-  }).readonly().optional(),
-}).refine(request => request.forLaunch !== true || request.localSubject === undefined,
-  "Launch sizing requires the committed head without an index or worktree snapshot.");
+  scopeSelection: ScopeSelectionSchema.readonly().optional(),
+});
+
+/** accept exact Git coordinates, with the checkout supplying them by default for a launch */
+export const ReviewChunkingResolveRequestSchema = z.discriminatedUnion("forLaunch", [
+  ExactReviewChunkingRequestSchema,
+  ExactReviewChunkingRequestSchema.extend({
+    forLaunch: z.literal(true).describe("Capture the linked owner and artifact versions for review launch."),
+    target: ReviewTargetCoordinatesSchema.optional().describe("Defaults to the committed head and configured base."),
+    localSubject: z.never("Launch sizing requires the committed head without an index or worktree snapshot.").optional(),
+    scopeSelection: ScopeSelectionSchema.extend({ target: ReviewTargetCoordinatesSchema.optional() }).readonly().optional(),
+  }),
+]);
 export type ReviewChunkingResolveRequest = z.infer<typeof ReviewChunkingResolveRequestSchema>;
 
 /** Trusted internal request after the public boundary has derived canonical targets. */

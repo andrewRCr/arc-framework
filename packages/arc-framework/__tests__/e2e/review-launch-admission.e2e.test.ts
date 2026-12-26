@@ -131,6 +131,36 @@ it("launches the first look at the head sized before the mark", async () => {
   });
 }, admissionTimeout);
 
+it("derives launch sizing and scope from the design unit's configured base", async () => {
+  const { root, launch } = await checkout();
+  const diffBaseSha = await git(root, ["rev-parse", "origin/main"]);
+  const baseRef = "release";
+  const tip = await git(root, ["commit-tree", `${diffBaseSha}^{tree}`, "-p", diffBaseSha, "-m", "Advance release"]);
+  await git(root, ["update-ref", `refs/remotes/origin/${baseRef}`, tip]);
+  const config = ".arc/system/arc-config.yml";
+  const settings = await readFile(join(root, config), "utf8");
+  await writeFile(join(root, config), settings.replace(/^branch\.base:.*$/mu, `branch.base: ${baseRef}`));
+  await git(root, ["commit", "-am", "Configure the release base"]);
+  const headSha = await git(root, ["rev-parse", "HEAD"]);
+  const target = { kind: "change-set", baseRef, diffBaseSha, headSha };
+  const resolve = async (request: object, exitCode = 0) =>
+    JSON.parse((await invoke(root, ["review", "changeset", "resolve", "-"], exitCode,
+      { stdin: JSON.stringify({ schemaVersion: 1, ...request }) })).stdout) as unknown;
+
+  const explicit = await resolve({ forLaunch: true, target });
+  const sized = await resolve({ forLaunch: true });
+  expect(sized).toEqual(explicit);
+  expect(sized).toMatchObject({ payload: { target } });
+  const selected = launchSizing(await resolve({ forLaunch: true, scopeSelection: { mode: "whole-target" } }));
+  expect(selected).toEqual({ ...launchSizing(sized), scope: "whole-target" });
+  expect(JSON.parse((await launch({ ...launchRequest, ...selected })).stdout)).toMatchObject({
+    state: "recorded", payload: { launch: { binding: { singleton: { headSha } }, criteria: [markedCriterion] } },
+  });
+  await expect(resolve({}, 1)).resolves.toMatchObject({
+    error: { code: "invalid-input", message: expect.stringMatching(/target is required unless forLaunch is true/iu) },
+  });
+}, admissionTimeout);
+
 it("refuses old marks after a code-only commit, even with the unchanged criterion digest", async () => {
   const { root, launch, size } = await checkout();
   const beforeWalk = launchSizing(await size());

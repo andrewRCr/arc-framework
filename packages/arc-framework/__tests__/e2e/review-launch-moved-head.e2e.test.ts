@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostedCheckout, maxPasses, requestResult, slug, testTimeout } from "../helpers/hosted-admission-e2e.js";
-import { invoke, localPrepareRequest } from "../helpers/review-protocol.js";
+import { invoke, launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runArc, runArcWithStdin } from "./helpers.js";
 import { RecordedReviewLaunchEnvelopeSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
@@ -59,9 +59,13 @@ it("keeps marks on an ordered local launch prepared directly after a moved head"
   });
 }, testTimeout);
 
-it("records no criteria marks in an Errand's launched review", async () => {
-  const f = await hostedCheckout();
-  requestResult(await f.request({ launch: await f.launchInput() }));
+it("launches an Errand with derived sizing and records no criteria marks", async () => {
+  const f = await hostedCheckout("base-advances-cleanly");
+  const explicit = await f.launchInput();
+  const sized = await invoke(f.cwd, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true });
+  expect(sized).toMatchObject({ payload: { target: { baseRef: "main", diffBaseSha: f.mergeBase, headSha: f.headSha } } });
+  expect(launchSizing(sized).sizedAt).toEqual(explicit.sizedAt);
+  requestResult(await f.request({ launch: { ...explicit, ...launchSizing(sized) } }));
   const value = (await f.launches()).at(0)?.value;
   expect(value).toMatchObject({ binding: { kind: "errand", headSha: f.headSha }, codeRead: { kind: "hosted" } });
   expect(value).not.toHaveProperty("criteria");

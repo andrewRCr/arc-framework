@@ -8,7 +8,6 @@ import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/error
 import type { ReviewLaunchArtifacts } from "../../../lib/store/kinds/review/launch/artifacts.js";
 import { readReviewCheckoutErrandSelection } from "../hosts/local/review-errand.js";
 import type { GitExec } from "../../../lib/git/exec.js";
-import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
 import { launchDesignText } from "./review-launch-design.js";
@@ -87,14 +86,4 @@ export async function readReviewLaunchSource(input: ReviewLaunchCheckout, branch
   }
   throw new ReviewOwnerSelectionError("invalid-input", "No review work item owns the checkout branch.",
     { text: "Use the linked checkout of the design unit or Errand, then size the changeset again." });
-}
-
-/** attach the owning generation and artifact versions to a committed sizing result */
-export async function readReviewLaunchSizingBasis(input: ReviewLaunchCheckout, target: ReviewTarget): Promise<ReviewLaunchBasis> {
-  const { branch, headSha } = await readReviewLaunchHead(input);
-  if (target.kind !== "change-set" || target.headSha !== headSha) {
-    throw new ReviewOwnerSelectionError("invalid-input", "The sizing target is not the checkout's committed change-set head.",
-      { text: "Run arc review changeset resolve with the current committed change-set coordinates." });
-  }
-  return (await readReviewLaunchSource(input, branch)).basis;
 }

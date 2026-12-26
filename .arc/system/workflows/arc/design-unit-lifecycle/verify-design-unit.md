@@ -119,11 +119,10 @@ commit's SHA for Step 6. Otherwise verification adds no stop here.
 
 **Size the change before the criteria walk.** `arc review changeset resolve -` measures it, and always prints JSON.
 
-On a singleton, size the committed head:
+On a singleton, size the committed head. The command works out the head and the merge base itself:
 
 ```json
-{"schemaVersion": 1, "forLaunch": true, "target": {"kind": "change-set", "baseRef": "{base-branch}",
-  "diffBaseSha": "<merge base of the base branch and HEAD>", "headSha": "<HEAD>"}}
+{"schemaVersion": 1, "forLaunch": true}
 ```
 
 Keep `payload.sizedAt` for Step 5's launch. It binds the head, the task list and the design, and the launch refuses it
