@@ -2004,8 +2004,9 @@ Within the top families, a few files hold most of the time. In `follow`, `follow
 `follow-transport-failures` 12.7 and `follow-copy-layout` 11.0. In `withdraw`, `withdraw-entry-inverse` takes 28.1 and
 `withdraw-later-siblings` 22.6. `projection`'s 67.9 includes 33.3 from the two burst suites, whose time is the workload
 they measure, and 15.5 from `projection-checkouts-fixture`'s 3 cases. `separate` and `conformance` run one suite body
-against the separate and default stores, 102.1 minutes together, in many short cases (about 2.5 s each). Each family's
-case time and the sum of its files' durations agree to within 2 minutes, so its suite hooks add little beyond its cases.
+against the separate and default stores, 102.1 minutes together, in many short cases, under 3 s each on average. A top
+family's files take at most 7.0 minutes more than its cases (`withdraw`, 119.6 against 112.6), so its suite hooks add
+little beyond its cases.
 
 **The cut**, proposed for 7.1's approval: the top seven families, `follow` to `conformance`, which hold 49.6% of the
 time. The two conformance families run one suite body, so 7.2 profiles that body once, against both stores.
