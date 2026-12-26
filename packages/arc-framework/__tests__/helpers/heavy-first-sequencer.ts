@@ -34,11 +34,11 @@ function shardWeight(source: DurationSource, project: string, file: string): num
 function lexical(left: string, right: string): number { return left < right ? -1 : left > right ? 1 : 0; }
 
 /**
- * Prioritize recorded durations while keeping the native order for unrecorded files.
+ * start unrecorded files first so newly added files can run alongside the rest
  * @param base - Native base-sequencer order
  * @param source - One shared duration input
  * @param identify - Stable project/path identity
- * @returns Recorded files followed by the untouched unrecorded order
+ * @returns unrecorded files in native order, then recorded files from slowest to fastest
  */
 export function sortDurationFiles<T>(base: readonly T[], source: DurationSource,
   identify: (entry: T) => { project: string; file: string }): T[] {
@@ -48,7 +48,8 @@ export function sortDurationFiles<T>(base: readonly T[], source: DurationSource,
   });
   const recorded = files.filter((file) => file.duration !== undefined)
     .sort((left, right) => right.duration! - left.duration!);
-  return [...recorded, ...files.filter((file) => file.duration === undefined)].map((file) => file.entry);
+  const unrecorded = files.filter((file) => file.duration === undefined);
+  return [...unrecorded, ...recorded].map((file) => file.entry);
 }
 
 /**
