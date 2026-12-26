@@ -157,6 +157,7 @@ interface ResolvedSettingsState {
   pushInterlock: "manual" | "on-sync";
   syncInterlock: "manual" | "on-handoff";
   autoPull: boolean;
+  protection: "partial" | "full";
   pushSource: "git-config" | "yaml" | "default";
   syncSource: "git-config" | "yaml" | "default";
 }
@@ -165,6 +166,7 @@ const resolvedState: ResolvedSettingsState = {
   pushInterlock: "manual",
   syncInterlock: "on-handoff",
   autoPull: false,
+  protection: "partial",
   pushSource: "default",
   syncSource: "default",
 };
@@ -174,6 +176,8 @@ function syncResolvedSettingsMock(): void {
     settings: {
       "session.remote_sync": "enabled",
       "sync.auto_pull": resolvedState.autoPull ? "true" : "false",
+      "branch.base": "main",
+      "branch.protection": resolvedState.protection,
     },
     resolved: {
       commitInterlock: { value: "manual", source: "default" },
@@ -216,6 +220,7 @@ function resetResolvedState(): void {
   resolvedState.pushInterlock = "manual";
   resolvedState.syncInterlock = "on-handoff";
   resolvedState.autoPull = false;
+  resolvedState.protection = "partial";
   resolvedState.pushSource = "default";
   resolvedState.syncSource = "default";
   syncResolvedSettingsMock();
@@ -429,6 +434,20 @@ describe("handleSync orchestrator matrix dispatch", () => {
     ];
     expect(surfaced.some((line) => line.includes("3 unpushed commit"))).toBe(true);
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it("full protection → the base is not pushed, and the way to a pull request is named", async () => {
+    resolvedState.protection = "full";
+    setConfig("on-sync");
+    setWorktree("local-ahead", 3);
+    mockGitExec.mockImplementation(async (_command: unknown, args: unknown) => (
+      { stdout: Array.isArray(args) && args[0] === "symbolic-ref" ? "refs/heads/main" : "", stderr: "" }));
+
+    const outcome = await captureSyncJson();
+
+    expect(pushedBranchInvocations()).toEqual([]);
+    expect(outcome).toMatchObject({ cell: "noop", exitCode: 0, worktree: { action: "skip", result: "skipped", detail: "protected-base",
+      reason: expect.stringMatching(/`main` is protected.*3 unpushed commit\(s\).*pull request/u) } });
   });
 
   it("manual → a branch with no upstream is named, and nothing is pushed", async () => {
