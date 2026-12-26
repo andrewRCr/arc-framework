@@ -1,0 +1,57 @@
+findings:
+  - id: F1
+    title: Regression listings do not bind shared checks to the ARC version that triggered them
+    severity: major
+    locus: D5.4–D5.5 and Testing, Due, last, regression
+    evidence: >-
+      D5.4 lists a check and names the two results compared. D5.5 prices and runs each ARC version that a listed check belongs to. In scenarios.py:52–56 the two-task scenario has two ARC settings, and score.py:38–51 and 64–65 produce the same scripted check names for both.
+    rationale: >-
+      If a shared check drops under only one setting, the listing can identify either the check by itself or the check and setting together. Those readings produce different rerun prices and can permit a regression decision for a setting that never triggered the listing. Bind each listed check to its case and ARC version, and test a shared check that triggers under only one setting.
+    fails: Closure and propagation. The rerun count is defined per version, but the listing does not identify that version unambiguously.
+
+  - id: F2
+    title: The writer and reader retries conflict with the batch controller's trial rules
+    severity: major
+    locus: D1.8, D3.8–D3.11 and Testing, One trial
+    evidence: >-
+      D1.8 gives the writer and reader separate invocations, validity decisions and retries. D3.9–D3.11 still use the trial as the unit of retry, admission and restart, and D3.11 allows at most two attempts per trial. The prototype in batch.py:100–122 performs admission and records validity around each invocation. The new test covers a void reader using the same spec, with no case in which both sessions use their retry or the batch stops between them.
+    rationale: >-
+      A void writer followed by a valid writer and a void reader is already three invocation attempts. The reader is still owed a retry under D1.8. The batch rules also leave open whether a reader can start after admission closes and which session decisions reset the consecutive-void count. Define which controls apply per invocation, which apply to the paired trial, and what a restart retains when only the writer has finished.
+    fails: Propagation and new failure. The new trial structure leaves conflicting retry and stop behavior in the shared controller.
+
+  - id: F3
+    title: The validity check can accept a simulator error or mistake tool metadata for an answer
+    severity: major
+    locus: D2.2–D2.3, D3.9 and Testing, The failed person
+    evidence: >-
+      A focused probe of `format_messages`, `extract_utterance` and `next_user_message` showed that assistant text followed by an error result with no payload arrives as ordinary reply text. If that assistant text contains only the stop marker, the same error can arrive as the valid empty-ending placeholder. The probe also showed that a tool-event line followed by an empty success can survive extraction with the tool name as apparent text. See formatting.py:57–96, utterance.py:53–79 and user_simulator.py:335–355. `orchestrator.py:2428–2449` preserves the raw simulator output alongside the delivered text.
+    rationale: >-
+      Checking the delivered reply for an error label can score failed simulation as agent behavior. Stripping labels alone can leave a tool name in place of an agent answer. Check terminal status before normalizing text, exclude whole metadata records from the utterance, and exercise both cases with runner-shaped records while preserving the intentional empty ending.
+    fails: Closure and behavioral grounding. The delivered text does not preserve the distinctions the validity decision needs.
+
+  - id: F4
+    title: Retention leaves workspace-dependent checks without a repeatable grading input
+    severity: major
+    locus: D3.1–D3.2, D3.5 and Testing, Each scorer
+    evidence: >-
+      D3.1 promises to keep the project as the trial left it and to support regrading every check before publication. With `--workspace-dir`, `orchestrator.py:3126–3137` uses `Sandbox.capture_as`, whose copy filters out entries including `node_modules` and `.venv` in `sandbox.py:42–66` and 1539–1565. A focused probe confirmed the filter and the run-directory default in `evaluate_command.py:57–72`, which grades in place. `RunCommandChecker` executes the criterion command in its workspace in `run_command.py:56–70`. The existing two-task scorer in score.py:38–50 makes a scratch copy before running project commands.
+    rationale: >-
+      Retaining the runner's ordinary capture can discard a check's input. Grading the sole retained copy can also change what the next check or regrade sees, even inside the prescribed sandbox. Specify how the harness preserves the inputs that checks need and gives executable scoring a fresh workspace. Exercise regrading with a scripted check that writes to its workspace.
+    fails: Closure, behavioral grounding, and propagation. Keeping a project directory does not establish the promised replay behavior.
+
+  - id: F5
+    title: CI reuse requires a recorded verification marker for the tested tree
+    severity: minor
+    locus: Checks in this repository, lines 1194–1196
+    evidence: >-
+      A focused `isCodeSurfacePath` probe classified both harness files and published result files as code. Reuse depends on a cache hit for the tested merge tree and the same pull request in `.github/workflows/ci.yml:133–158` and `scripts/classify-change.sh:183–206`. The marker save is advisory and runs only for same-repository pull requests in `.github/workflows/ci.yml:1536–1559`.
+    rationale: >-
+      A prior passing run can leave an identical tree subject to heavy checks, including on a fork. State the reuse condition in terms of the recorded marker. The decision to retain code-change classification still holds.
+    fails: Behavioral grounding. The description overstates when a previous pass suppresses heavy checks.
+
+withstood:
+  - Case identity reaches release selection, pricing, completion, comparison, and the per-trial record.
+  - The first publication can precede the release command. D6.1 and D6.6 place the through-command run and its publication afterward, and tie that run and success criterion 2 to the command if it moves.
+  - The turn-exhaustion rule checks the recorded flag even when script exhaustion supplies the dialog's stop reason. The pinned runner preserves the flag before selecting the stop reason.
+
+verdict: No. At fold scope, the repairs leave material gaps in regression selection, paired-trial control, validity, and regrading. Runner independent. No author-side session files loaded.
