@@ -1,4 +1,4 @@
-/** How the hooks' shell library reads settings from the config file. */
+/** how the hooks' shell library reads settings from the config file */
 
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -23,7 +23,7 @@ async function configPath(content?: string): Promise<string> {
   return path;
 }
 
-/** Source the library as a hook does, then run a script that has the config path as `$2` and any other path as `$3`. */
+/** source the library as a hook does, then run a script that has the config path as `$2` and any other path as `$3` */
 async function withLibrary(script: string, config: string, other = ""): Promise<string[]> {
   const { stdout } = await execFileAsync("bash", ["-c", `set -eu; . "$1"; ${script}`, "bash", library, config, other],
     { env: { ...process.env, ARC_CONFIG_FILE: config } });
@@ -61,6 +61,12 @@ describe("arc_config_get", () => {
     const config = await configPath("one.key: 1\nother.key: 'two'\n");
     expect(await withLibrary('PATH=; arc_config_get "one.key" "-"; arc_config_get "other.key" "-"; arc_config_get "no.key" "-"', config))
       .toEqual(["1", "two", "-"]);
+  });
+
+  it("keeps the settings it loaded with, so that reads in subshells never open the file again", async () => {
+    const config = await configPath("one.key: 1\nother.key: 2\n");
+    expect(await withLibrary('rm "$2"; one=$(arc_config_get "one.key" "-"); other=$(arc_config_get "other.key" "-"); echo "$one $other"', config))
+      .toEqual(["1 2"]);
   });
 
   it("reads another file when a caller names one, and the first again afterwards", async () => {
