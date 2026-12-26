@@ -363,8 +363,8 @@ under the boundary.
 
 - _Goal:_ The path from a commit to a scored row is shown to hold as a whole, so that Phase 3 adds only scenarios.
 
-    - Run the two-task job from a named commit to a scored row against the stand-in, stopping the batch once and
-      starting it again.
+    - Run the two-task job from a named commit to a scored row against the stand-in. In that batch one attempt is void
+      and tried again, one is cut short, and the batch stops once and is started again.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
     - Record the ARC trial's outcome from 2.7 beside them.
 
@@ -666,7 +666,7 @@ and each of the five measures has its file.
     - `[ ]` **4.6.b What an independent read of the success criteria adds**
         - It says whose walk the read follows.
 
-    - `[ ]` **4.6.c What review findings were worth**
+    - `[ ]` 4.6.c What review findings were worth
 
     - `[ ]` **4.6.d Whether a fresh reader can answer why something was done**
         - This one may need model calls. The file says how many and at what price, and they run only on the person's yes
@@ -767,16 +767,16 @@ trials run from a clean commit. A departure from a rule is written down when it 
 - _Approach:_ Each count follows its committed file in `evals/measures/` and leaves a table with one row for each item
   counted or left out. A file that turns out wrong is changed by a reviewed commit first, and the count then says so.
 
-    - `[ ]` **5.5.a What each stop's reply was**
+    - `[ ]` 5.5.a What each stop's reply was
 
-    - `[ ]` **5.5.b What an independent read of the success criteria adds**
+    - `[ ]` 5.5.b What an independent read of the success criteria adds
 
-    - `[ ]` **5.5.c What review findings were worth**
+    - `[ ]` 5.5.c What review findings were worth
 
     - `[ ]` **5.5.d Whether a fresh reader can answer why something was done**
         - Any model calls its file names wait for the person's yes.
 
-    - `[ ]` **5.5.e What a planning fix check found, and whether the repair had caused it**
+    - `[ ]` 5.5.e What a planning fix check found, and whether the repair had caused it
 
 ### `[ ]` **5.6 Compute published figures, starting with the first trials' tables — D3.13, D6.1**
 
@@ -830,7 +830,7 @@ trials run from a clean commit. A departure from a rule is written down when it 
     - Set the lines changed so far, and what Phase 6 is likely to add, beside the forecast of 6,200 to 8,200 and the
       10,000-line mark. Put keeping it here or moving it to the person, with a recommendation.
     - If it moves, its run and the criterion on one command move with it, by an amendment, before anything in Phase 6
-      starts. The decision records and documents in 6.4 stay.
+      starts. The decision records and documents in 6.4 stay, without what they say of the release command.
 
 ### `[ ]` **5.9 Make the change a published result calls for — D6.2**
 
@@ -977,8 +977,8 @@ place.
 
     - Run the command again with no choice made. The resuming scenario is no longer due, and every other one still is,
       each with its reason.
-    - Against the stand-in, run a changed commit that drops one check, and follow it from the listing to a rerun that
-      shows it.
+    - Against the stand-in, leave one run unfinished and start a newer one, and see the older one close. Then run a
+      changed commit that drops one check, and follow it from the listing to a rerun that shows it.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
 ## **Phase 7:** Verification
