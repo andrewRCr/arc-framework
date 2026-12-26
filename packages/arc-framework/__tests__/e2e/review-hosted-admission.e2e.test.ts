@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
@@ -35,7 +35,7 @@ import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import {
   slug, identity, branch, claimId, repositoryId, repository, pullRequest, timestamp, testTimeout, maxPasses,
-  interruptedExit, type ReceiptChanges, hostedCheckout, requestResult, seedConcludedLocalRead
+  interruptedExit, type ReceiptChanges, hostedCheckout, requestFromOlderAdmission, requestResult, seedConcludedLocalRead
 } from "../helpers/hosted-admission-e2e.js";
 import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 import { printedRespond } from "../helpers/printed-respond.js";
@@ -884,7 +884,7 @@ it("seals completion observations in the result identity and replays them", asyn
 
 it("replays a hosted result with no launch or completion observation", async () => {
   const fixture = await hostedCheckout();
-  const request = await fixture.request();
+  const request = await requestFromOlderAdmission(fixture);
   expect(request.exitCode, request.stdout + request.stderr).toBe(0);
   const { action } = JSON.parse(request.stdout);
   await fixture.completeOnBase();
@@ -976,7 +976,7 @@ it("admits a same-terms redo after an ended request and replays each exact launc
 
 it("keeps a legacy terms entry readable and treats its launched redo as a new request", async () => {
   const fixture = await hostedCheckout(undefined, 1);
-  const legacy = requestResult(await fixture.request());
+  const legacy = requestResult(await requestFromOlderAdmission(fixture));
   const index = new HostedRequestOwnerIndex(fixture.publisher);
   const terms = await index.read(repositoryId, fixture.action);
   expect(terms).toMatchObject({ phase: "admitted", logicalPass: 1 });
@@ -1023,7 +1023,7 @@ it("admits and discharges a singleton's sparse hosted redo under its new launch"
 
 it("gives a singleton a fresh launch after a legacy clean result at the ceiling", async () => {
   const fixture = await hostedCheckout(undefined, 1, "singleton");
-  const original = requestResult(await fixture.request());
+  const original = requestResult(await requestFromOlderAdmission(fixture));
   await fixture.deliverReceipt({});
   const completed = await fixture.awaitReview(original.action);
   expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
@@ -1054,7 +1054,7 @@ it("can launch again after a hosted terminal failure and replay the original fai
 async function completeAfterOlderFailure(fixture: Awaited<ReturnType<typeof hostedCheckout>>,
   changes: ReceiptChanges = {}) {
   await fixture.rejectRequest();
-  const failed = await fixture.request();
+  const failed = await requestFromOlderAdmission(fixture);
   expect(JSON.parse(failed.stdout)).toMatchObject({ state: "terminal-failure", reason: expect.stringContaining("HTTP 422") });
   expect(await fixture.launches()).toEqual([]);
   await fixture.deliverReceipt(changes);
@@ -1245,12 +1245,21 @@ it("admits a held additional hosted pass three on a completed count of one", asy
     additionalPassAuthorization: { basis: { kind: "producer", producerId: grant.precedingProducerId }, decisionKey: expect.any(String) },
   } });
   const carried = routedObligation.action.additionalPassAuthorization;
-  const missing = await fixture.request({ additionalPassAuthorization: carried });
-  expect(JSON.parse(missing.stdout), missing.stdout + missing.stderr).toMatchObject({
-    error: { message: expect.stringContaining("launch") }, remedy: { text: expect.stringContaining("changeset resolve") },
-  });
-  const request = requestResult(await fixture.request({ launch: await fixture.launchInput(),
-    additionalPassAuthorization: carried }));
+  const configPath = ".arc/system/arc-config.yml";
+  const configFile = join(fixture.cwd, configPath);
+  const config = await readFile(configFile, "utf8");
+  await fixture.git("update-index", "--assume-unchanged", configPath);
+  try {
+    await writeFile(configFile, config.replace("branch.protection: full", "branch.protection: partial"));
+    const missing = await fixture.request({ additionalPassAuthorization: carried });
+    expect(JSON.parse(missing.stdout), missing.stdout + missing.stderr).toMatchObject({
+      error: { message: expect.stringContaining("launch") }, remedy: { text: expect.stringContaining("changeset resolve") },
+    });
+  } finally {
+    await writeFile(configFile, config);
+    await fixture.git("update-index", "--no-assume-unchanged", configPath);
+  }
+  const request = requestResult(await fixture.request({ additionalPassAuthorization: carried }));
   expect(request.handle.admission.logicalPass).toBe(3);
   expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: carried.decisionKey });
   expect(await createReviewDecisionPort(fixture.store, fixture.workItem).list()).toMatchObject({ status: "complete",

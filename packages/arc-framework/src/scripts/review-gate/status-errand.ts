@@ -718,8 +718,8 @@ async function nextErrandPassObligation(input: ErrandHostedLaunchRoute & {
   }
   const detail = `This Errand claim has used ${count}; the new head still requires review.`;
   if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-    const { sourceId, scope } = policy.payload;
-    const obligation = await errandHostedRequestObligation({ ...input, sourceId, scope, detail });
+    const { sourceId } = policy.payload;
+    const obligation = await errandHostedRequestObligation({ ...input, sourceId, detail });
     return !("action" in obligation) || !await headMovedPastSettledReview(input, nextPassContext.convergence)
       ? obligation
       : errandContinuationObligation({ detail, reviewedHeadSha: input.result.target.headSha,
@@ -993,8 +993,8 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     }
     const detail = `The exact Errand standard-review lane requires ${policy.state}/${policy.nextAction}.`;
     if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-      const { sourceId, scope } = policy.payload;
-      return await errandHostedRequestObligation({ sourceId, scope, detail, result, invocation: input,
+      const { sourceId } = policy.payload;
+      return await errandHostedRequestObligation({ sourceId, detail, result, invocation: input,
         localCodeReaderUnavailable: input.localCodeReaderUnavailable,
         policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest, headSha: input.target.headSha },
         ceilingOverride: grants.ceilingOverride, additionalPassAuthorization: grants.additionalPassAuthorization });

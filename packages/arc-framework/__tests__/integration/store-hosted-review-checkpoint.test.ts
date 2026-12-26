@@ -1,5 +1,4 @@
 import { verificationTaskList } from "../fixtures/verification-task.js";
-import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -74,9 +73,10 @@ async function hostedReviewCheckout() {
 
   await seedStore(cwd, identity, [projectIdentityRecord(frontlineCleanOutcome.expected.target.repositoryId)]);
   const { meta } = await seedWorkUnit(cwd, workUnit, {
-    identity, branch, bind: cwd, taskList: verificationTaskList("x"),
+    identity, branch, bind: cwd, taskList: `${verificationTaskList("x")}\n## Success Criteria\n`,
+    records: [{ kind: "work-item/spec", content: "# Design\n" }],
     content: `${makeMetaFixture(workUnit, {
-      state: "Integrating", owner: identity, branch, workClass: "Light", taskList: "tasks-example.md",
+      state: "Integrating", owner: identity, branch, workClass: "Light", taskList: "tasks-example.md", design: ["spec-example.md"],
     })}\n`
       + "## Completion Notes\n\nDelivered the implementation and completed verification.\n",
   });
@@ -240,10 +240,11 @@ it("replays a stored hosted review approval and discharges the original admissio
   const status = await resolveReviewStatus({ target: { repository, headRef: branch, headSha } }, createReviewStatusPort(invocation));
   if (status.nextAction !== "review-hosted-request") throw new Error(JSON.stringify(status));
   expect(status.action).toMatchObject({ provider, target, coverage: "complete" });
-  const requested = HostedRequestCommandResultSchema.parse(await invoke(handleReviewHostedRequest, status.action));
+  const requested = HostedRequestCommandResultSchema.parse(await invoke(handleReviewHostedRequest, {
+    ...status.action, launch: { schemaVersion: 1, purpose: "follow-up", marks: [], criteriaReaderUnavailable: true },
+  }));
   if (requested.nextAction !== "await") throw new Error(JSON.stringify(requested));
   const { handle } = requested;
-  await seedHostedReviewLaunch(access.store, access.owner, handle.admission, "2026-10-19T12:01:00Z");
   expect(handle).toMatchObject({ provider, target, admission: {
     lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: ownerUid, headSha },
   } });

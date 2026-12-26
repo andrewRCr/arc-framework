@@ -241,7 +241,7 @@ import { readCommittedReviewDifference } from "../scripts/review-gate/runtime/lo
 import { HostedPendingLocalReviewError } from "../scripts/review-gate/core/hosted-request-refusal.js";
 import { HostedRequestInputSchema, type HostedLaunchInput } from "../scripts/review-gate/runtime/hosted-request-input.js";
 import { reviewAttemptLaunchRequestId } from "../lib/store/kinds/review/launch/request-id.js";
-import { assertHostedLaunchObservation, assertHostedLaunchPass, hostedLaunchWriter, requireHeldHostedLaunch,
+import { assertHostedLaunchObservation, assertHostedLaunchPass, bindFreshHostedLaunch, hostedLaunchWriter, requireHeldHostedLaunch,
   readHostedLaunch, readHostedLaunchRequestIds, selectHostedLaunchPolicyProgress, type HostedLaunchRead }
   from "../scripts/review-gate/runtime/hosted-launch-admission.js";
 import { checkHostedEarlierCoverage, hostedChangeRequestObservationError, HostedRequestObservationError,
@@ -3200,9 +3200,6 @@ async function readHostedRequestContext(input: ReviewInvocationInput & {
   const selected = await resolveHostedRequestInvocation(input, input.request, legacy);
   const context = createReviewCompositionContext(selected);
   await requireCurrentReviewPublication({ ...selected, ...context });
-  if (input.request.vehicle?.kind !== "delivery-member") {
-    await requireHeldHostedLaunch(context, input.repositoryId, input.launchInput);
-  }
   const launchReplay = await readHostedLaunch(context, input.repositoryId, input.launchInput);
   const indexed = launchReplay === undefined ? legacy : await input.index.read(input.repositoryId, input.request, launchReplay.requestId);
   // Natively an entry naming no owner predates the flip, and its execution state stayed behind with it.
@@ -3355,27 +3352,32 @@ async function admitHostedUnderLaneLock(input: {
   try {
     const laneLock = laneContinuationOperationId({ lane: "standard", repositoryId, headSha: request.target.headSha, lineage });
     const admitted = await withRepositoryReviewOperationLock(exec, root, laneLock, 10_000,
-      () => recordHostedRequestAdmission(store, {
-        ...admission, repositoryId, lineage, reviewTarget: context.reviewTarget, requirement: context.requirement,
-        ...launchAdmission,
-        ...(observation === undefined ? {} : { confirmObservation: async () => {
-          observation = await (earlierCoverage ??= checkHostedEarlierCoverage({ ...bound, cwd: root, family, repositoryId,
-            sources: resolveConfiguredLanePolicy({ lane: "standard", settings: context.settings }).sources,
-            localCodeReaderUnavailable: launchInput.launch?.localCodeReaderUnavailable,
-            workUnit: context.candidateRecord?.attestation.workUnit ?? bound.workItem?.name }, context.admissionObservation));
-        } }),
-        authorizeCapacity: async capacity => {
-          completedPasses = await admission.authorizeCapacity(capacity);
-          // reserve before conditional capacity and pending state are written
-          if (launchAdmission.publishLaunch === undefined) await reserve(capacity.logicalPass, completedPasses);
-        },
-        confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
-          cwd: root, exec, dispositionStore, operationStore: store,
-        }),
-        confirmDispositionSetCurrent: (producerId, dispositionSetId) =>
-          confirmCurrentDispositionSet(dispositionStore, producerId, dispositionSetId),
-        now: new Date().toISOString(),
-      }), bound.reads);
+      async () => {
+        if (request.vehicle?.kind !== "delivery-member") {
+          await requireHeldHostedLaunch({ ...bound, family }, repositoryId, launchInput);
+        }
+        return recordHostedRequestAdmission(store, {
+          ...admission, repositoryId, lineage, reviewTarget: context.reviewTarget, requirement: context.requirement,
+          ...launchAdmission,
+          ...(observation === undefined ? {} : { confirmObservation: async () => {
+            observation = await (earlierCoverage ??= checkHostedEarlierCoverage({ ...bound, cwd: root, family, repositoryId,
+              sources: resolveConfiguredLanePolicy({ lane: "standard", settings: context.settings }).sources,
+              localCodeReaderUnavailable: launchInput.launch?.localCodeReaderUnavailable,
+              workUnit: context.candidateRecord?.attestation.workUnit ?? bound.workItem?.name }, context.admissionObservation));
+          } }),
+          authorizeCapacity: async capacity => {
+            completedPasses = await admission.authorizeCapacity(capacity);
+            // reserve before conditional capacity and pending state are written
+            if (launchAdmission.publishLaunch === undefined) await reserve(capacity.logicalPass, completedPasses);
+          },
+          confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
+            cwd: root, exec, dispositionStore, operationStore: store,
+          }),
+          confirmDispositionSetCurrent: (producerId, dispositionSetId) =>
+            confirmCurrentDispositionSet(dispositionStore, producerId, dispositionSetId),
+          now: new Date().toISOString(),
+        });
+      }, bound.reads);
     if (admitted.state === "admitted") {
       await index.markAdmitted({ repositoryId, request, requestId, lineage, logicalPass: admitted.admission.logicalPass });
     }
@@ -3403,7 +3405,7 @@ async function executeDefaultHostedRequest(
   await requireReviewRepository(exec, root);
   const initial = resolveReviewInvocation({ ...invocation, cwd: root, exec });
   const { launch, launchId, ...action } = HostedRequestInputSchema.parse(input);
-  const launchInput = { launch, launchId };
+  const submittedLaunch = { launch, launchId };
   let request: HostedRequestEnvelope = action;
   const index = new HostedRequestOwnerIndex(publisher);
   const repositoryId = await resolveRepositoryIdentity(publisher, undefined, initial);
@@ -3415,7 +3417,7 @@ async function executeDefaultHostedRequest(
     10_000,
     async () => {
       const { family, replay, launchReplay, indexed, ...bound } = await readHostedRequestContext({ ...initial, cwd: root, exec,
-        index, repositoryId, request, launchInput });
+        index, repositoryId, request, launchInput: submittedLaunch });
       vehicleOwner = bound;
       // every request the host acknowledged states the count, a replay of it as much as its first run
       const counted = async <T,>(result: T): Promise<T> => {
@@ -3446,7 +3448,8 @@ async function executeDefaultHostedRequest(
         admitCapacity: true,
         ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
       });
-      const launched = launch !== undefined || launchReplay !== undefined;
+      const launchInput = await bindFreshHostedLaunch({ ...bound, cwd: root }, context.lineage, submittedLaunch);
+      const launched = launchInput.launch !== undefined || launchReplay !== undefined;
       checkHostedLaunchTarget(launchReplay, context.admissionObservation, launched);
       if (request.coverage === "incremental") throw new HostedIncrementalCoverageError(context.statusTarget);
       const { supersessionAncestors, inheritedProgress, resolveGrants } = await createHostedPassJudgmentContext({
@@ -3466,9 +3469,6 @@ async function executeDefaultHostedRequest(
         const launchedCapacity = launched ? { completedPasses: 0, ...launchedProgress, next: logicalPass } : undefined;
         const indexedCompletedPasses = launchedCapacity?.completedPasses ?? laneProgress?.completedPasses ?? 0;
         request = await resolveGrants(request, progress, launchedCapacity);
-        if (deliveryVehicle === null && !launched) {
-          await requireHeldHostedLaunch({ ...bound, family }, context.repositoryId, launchInput);
-        }
         if (deliveryVehicle !== null) {
           if (context.reservation === null) {
             throw new Error("Hosted delivery-member review requires a carried reservation.");
@@ -3588,7 +3588,7 @@ async function executeDefaultHostedRequest(
           return authorizeLaterHostedCapacity({
             request, standardReview, laterRead, logicalPass, completedPasses: indexedCompletedPasses,
             completePasses: launchedCapacity?.completePasses ?? 0, progress,
-            localCodeReaderUnavailable: launch?.localCodeReaderUnavailable,
+            localCodeReaderUnavailable: launchInput.launch?.localCodeReaderUnavailable,
             evidence: {
               sources: owedPass === undefined ? policy.sources : sources, maxPasses: policy.maxPasses,
               resultReader: createRepositoryReviewResultReader(publisher, bound), dispositionStore: family.ports.dispositions,
@@ -3669,8 +3669,11 @@ async function executeDefaultHostedRequest(
           progress, target: context.reviewTarget,
           lineage: context.lineage, standardReview, operationStore: context.store, resultReader, dispositionStore,
           launchedProgress, policyTarget: request.target, baseTipSha: context.admissionObservation?.observation.baseTipSha });
-        const predecessorPass = nextPassContext.carriedPredecessor?.logicalPass;
-        const admissionAttempts = predecessorPass === undefined ? currentAttempts : currentAttempts.filter(attempt =>
+        // a refused clean receipt spent its pass, so the held redo starts a new source sequence
+        const refusedPass = held === undefined ? undefined : currentAttempts.filter(attempt =>
+          attempt.outcome === "clean" && attempt.hosted?.sealedResult?.completion?.kind === "refused-completion").at(-1);
+        const predecessorPass = Math.max(nextPassContext.carriedPredecessor?.logicalPass ?? 0, refusedPass?.logicalPass ?? 0);
+        const admissionAttempts = predecessorPass === 0 ? currentAttempts : currentAttempts.filter(attempt =>
           attempt.logicalPass > predecessorPass && attempt.hosted?.sealedResult?.completion?.kind !== "refused-completion");
         const latestAttempt = admissionAttempts.at(-1);
         const admission = await assertEvidenceBoundReviewExecutionAdmission({

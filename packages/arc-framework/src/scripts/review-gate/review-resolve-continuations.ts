@@ -4,7 +4,7 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
   from "./core/review-continuation.js";
 import { LAUNCH_SUPPLY, LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { stopOfferRemedy } from "./core/review-stop-continuation.js";
-import type { ReviewLaunchRequest } from "./core/review-launch-command-schema.js";
+import { errandHostedLaunch, HostedRequestInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "./review-resolve-envelope.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
@@ -60,29 +60,20 @@ function prepareRead(invariant: string, request: Request, extra: { path: string[
 /** what a lane's hosted request binds beyond its target: its vehicle, and whether a launch records the vehicle's reads */
 export interface HostedLane { errand: boolean; launches: boolean }
 
-/** the code-only follow-up that records a hosted Errand pass */
-export function errandHostedLaunch({ scope, localCodeReaderUnavailable }: Pick<ReviewLaunchRequest, "scope" | "localCodeReaderUnavailable">):
-ReviewLaunchRequest {
-  return { schemaVersion: 1, purpose: "follow-up", marks: [],
-    ...(scope === undefined ? {} : { scope }),
-    ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }) };
-}
-
 /** the Errand's own launch, or the author-supplied launch for a vehicle with criteria */
 function hostedLaunch(request: Request, { errand, launches }: HostedLane) {
   if (!launches) return { stdin: {}, supply: [] };
   if (!errand) return { stdin: {}, supply: [LAUNCH_SUPPLY] };
-  return { stdin: { launch: errandHostedLaunch({
-    scope: request.scopeSelection?.mode, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
-  }) }, supply: [] };
+  return { stdin: { launch: errandHostedLaunch(request.localCodeReaderUnavailable) }, supply: [] };
 }
 
 /** request a provider's complete pass at the lane's target, under its own vehicle and launch */
-function requestCompletePass(invariant: string, request: Request, provider: string, lane: HostedLane): ReviewContinuation {
+function requestCompletePass(invariant: string, request: Request, provider: string, lane: HostedLane,
+  action?: HostedRequestCommandInput): ReviewContinuation {
   const { target, standardReview, ceilingOverride, additionalPassAuthorization } = request;
   const launch = hostedLaunch(request, lane);
   return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV, supply: launch.supply, stdin: {
-    schemaVersion: 1, target, provider, coverage: "complete",
+    ...action, schemaVersion: 1, target, provider, coverage: "complete",
     ...(lane.errand ? { vehicle: { kind: "errand", standardReview } } : {}),
     ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
     ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }), ...launch.stdin,
@@ -156,6 +147,7 @@ export function unreadableLaterRead(closure: ReviewClosure, request: Request, la
 }
 
 const HostedReadySchema = z.looseObject({ state: z.literal("ready"), nextAction: z.literal("hosted-request"),
+  action: HostedRequestInputSchema.optional(),
   payload: z.looseObject({ sourceId: z.string().min(1), coverage: z.literal("complete").optional() }) });
 
 /**
@@ -171,7 +163,8 @@ export async function withErrandHostedRequest(result: unknown, request: Request,
   const lane = await readLane();
   if (!lane.errand || !lane.launches) return result;
   const { sourceId } = ready.data.payload;
-  return { ...ready.data, continuation: requestCompletePass(`The hosted read by ${sourceId} is next.`, request, sourceId, lane) };
+  const continuation = requestCompletePass(`The hosted read by ${sourceId} is next.`, request, sourceId, lane, ready.data.action);
+  return { ...ready.data, action: continuation.stdin, continuation };
 }
 
 function hostedRequest(request: Request, result: Extract<Result, { state: "ready" }>): ReviewContinuation {

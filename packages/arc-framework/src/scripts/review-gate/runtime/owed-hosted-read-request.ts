@@ -1,13 +1,10 @@
 /** the hosted request that runs the code read a singleton's closure owes on its pull request */
 import type { HostedRequestEnvelope } from "../hosted/request.js";
 import { launchOwedReadAt, type ReviewClosure } from "../review-closure-schema.js";
-import { HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./hosted-request-input.js";
+import { hostedFollowUpLaunch, HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./hosted-request-input.js";
 
 export type OwedPullRequestRead = ReviewClosure["owedOnPullRequest"];
 type OwedReadRequestBasis = Pick<HostedRequestEnvelope, "target"> & Partial<Omit<HostedRequestEnvelope, "target">>;
-
-// a code-only follow-up at the owing launch's head carries that launch's criteria, so the read needs no marks
-const OWED_READ_LAUNCH = { schemaVersion: 1, purpose: "follow-up", marks: [] } as const;
 
 /**
  * the request for the read the closure owes on the pull request, recorded as a follow-up of the launch that owes it.
@@ -27,6 +24,6 @@ HostedRequestCommandInput | undefined {
     return undefined;
   }
   const composed = HostedRequestCommandInputSchema.safeParse({ ...request, schemaVersion: 1, provider, coverage: "complete",
-    launch: OWED_READ_LAUNCH });
+    launch: hostedFollowUpLaunch() });
   return composed.success ? composed.data : undefined;
 }

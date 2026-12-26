@@ -13,18 +13,31 @@ import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { ReviewPassClaim } from "../core/review-pass-allocation.js";
 import type { HostedRequestOwnerIndexRecord } from "../hosts/local/hosted-request-owner-index.js";
 import type { ReviewCompositionContext } from "./composition-context.js";
-import type { HostedLaunchInput } from "./hosted-request-input.js";
+import { errandHostedLaunch, hostedFollowUpLaunch, type HostedLaunchInput } from "./hosted-request-input.js";
+import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { prepareReviewLaunch } from "./review-launch-command.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
-import { readAttestedLocalFailure } from "./accepted-stop-policy.js";
+import { readAttestedLocalFailure, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 
 export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { stopped?: boolean };
 
 class HostedLaunchError extends Error {
   readonly code = "invalid-input";
+}
+
+/** bind a fresh request to the launch that records its read, after any older admission has been replayed */
+export async function bindFreshHostedLaunch(input: ReviewInvocationInput, lineage: LaneSubjectLineage,
+  submitted: HostedLaunchInput): Promise<HostedLaunchInput> {
+  if (submitted.launchId !== undefined) return submitted;
+  const errand = lineage.kind === "head-bound" && lineage.vehicleKind === "errand";
+  if (submitted.launch !== undefined) {
+    return errand ? { launch: { ...submitted.launch, scope: "whole-target" } } : submitted;
+  }
+  if (!await usesLaunchedReviewAuthority(input, lineage)) return submitted;
+  return { launch: errand ? errandHostedLaunch() : hostedFollowUpLaunch() };
 }
 
 /** require a fresh hosted pass owed by a held decision to have a launch */

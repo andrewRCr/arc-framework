@@ -3,12 +3,10 @@
 import { z } from "zod";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import { HostedProviderIdSchema } from "./hosted/request.js";
-import { HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
+import { errandHostedLaunch, HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import { usesLaunchedReviewAuthority } from "./runtime/accepted-stop-policy.js";
-import { errandHostedLaunch } from "./review-resolve-continuations.js";
 import type { ReviewInvocationInput } from "./runtime/invocation.js";
 import type { ReviewResult } from "./core/review-result.js";
-import type { ReviewScopeMode } from "./core/review-primitives.js";
 import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride } from "./policy/review-policy-driver.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import type { RoutedReviewObligation } from "./status.js";
@@ -66,7 +64,6 @@ export async function errandHostedRequestObligation(input: {
   readonly policyTarget: HostedRequestCommandInput["target"];
   readonly result: ReviewResult;
   readonly sourceId: string;
-  readonly scope: ReviewScopeMode;
   readonly detail: string;
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
@@ -74,8 +71,7 @@ export async function errandHostedRequestObligation(input: {
   const provider = HostedProviderIdSchema.safeParse(input.sourceId);
   if (!provider.success) return { state: "review-required", detail: input.detail };
   const launch = await usesLaunchedReviewAuthority(input.invocation, input.result.admission.lineage)
-    ? errandHostedLaunch({ scope: input.scope === "whole-target" ? undefined : input.scope,
-      localCodeReaderUnavailable: input.localCodeReaderUnavailable }) : undefined;
+    ? errandHostedLaunch(input.localCodeReaderUnavailable) : undefined;
   return {
     state: "review-required", scope: "errand",
     detail: `${input.detail} The next hosted pass reviews complete coverage.`,

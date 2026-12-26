@@ -6,6 +6,7 @@ import { ReviewRemarkingRequiredError } from "../../../lib/store/kinds/review/er
 import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { reviewContinuation, type ReviewContinuation } from "../core/review-continuation.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode } from "../core/review-command-envelope.js";
+import { hostedFollowUpLaunch, HostedRequestInputSchema } from "./hosted-request-input.js";
 
 // Pre-publication takes its work unit as an operand, not a request, and supplies its own retry.
 const COMMAND_PATHS: Record<Exclude<ReviewCommandMode, "review-pre-publication">, readonly string[]> = {
@@ -65,9 +66,12 @@ export function reviewFailureRequestRemedy(mode: string, error: unknown, submitt
 
 // the request goes again as it was sent, with the sizing and every criterion's mark its launch needs
 function remarkedHostedRequest(error: ReviewRemarkingRequiredError, request: unknown): ReviewContinuation {
+  const parsed = HostedRequestInputSchema.safeParse(request);
+  const stdin = parsed.success && parsed.data.launch === undefined && parsed.data.launchId === undefined
+    ? { ...parsed.data, launch: hostedFollowUpLaunch() } : request;
   return reviewContinuation({ invariant: error.condition,
     correction: "Size the head with `arc review changeset resolve` for a launch, re-mark the criteria, then resubmit the request",
-    argv: ["arc", "review", "hosted", "request", "-"], stdin: request, supply: [
+    argv: ["arc", "review", "hosted", "request", "-"], stdin, supply: [
       { path: ["launch", "sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at this head." },
       { path: ["launch", "marks"], detail: "The author's marks for every current criterion, the changed ones re-marked." }] });
 }

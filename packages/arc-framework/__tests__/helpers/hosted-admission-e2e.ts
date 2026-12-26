@@ -9,6 +9,10 @@ import { canonicalize, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { HostedRequestActionSchema } from "../../src/scripts/review-gate/hosted/request.js";
+import { createReviewRequirement } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
+import { recordOlderHostedAdmission } from "./store/hosted-admission.js";
+import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
@@ -182,6 +186,31 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
         : [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:change.ts", deviation: null }] };
     },
   };
+}
+
+/** resume an older admission with the fixture's normal hosted request */
+export async function requestFromOlderAdmission(fixture: Awaited<ReturnType<typeof hostedCheckout>>): Promise<RunCliResult> {
+  const { action: request, workItem, readTarget, inFlight, publisher } = fixture;
+  const progressVehicle = request.vehicle?.kind === "errand"
+    ? { ...request.vehicle, key: slug, claimId, branch, sources: [request.provider] } : undefined;
+  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected an owned hosted admission");
+  const lineage = progressVehicle === undefined
+    ? singletonPublicationLineage(workItem.uid, readTarget.headSha)
+    : { kind: "head-bound" as const, vehicleKind: "errand" as const, vehicleIdentity: claimId, headSha: readTarget.headSha };
+  const requirement = createReviewRequirement({
+    target: readTarget,
+    projection: progressVehicle?.standardReview ?? { obligation: "required", reasons: ["sensitive-change-set"], count: 1,
+      retrigger: "full-final", rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
+      rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
+    acceptableSources: [{ sourceKind: "hosted", qualifier: request.provider }],
+    initialAdmission: "automatic",
+  });
+  if (requirement === null) throw new Error("Expected hosted review terms");
+  const index = new HostedRequestOwnerIndex(publisher);
+  await recordOlderHostedAdmission(inFlight, index, workItem, {
+    repositoryId, lineage, request, progressVehicle, reviewTarget: readTarget, requirement, actorIdentity: "123", now: timestamp,
+  });
+  return fixture.request();
 }
 
 export async function interruptHostedWrite(bin: string, interruption: HostedWriteInterruption): Promise<NodeJS.ProcessEnv> {
