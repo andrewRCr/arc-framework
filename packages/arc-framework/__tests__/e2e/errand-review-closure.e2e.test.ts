@@ -13,7 +13,9 @@ import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/sc
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
+import { nativeReviewInFlightRecordPrefix } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { terminalFlightLocation } from "../../src/scripts/review-gate/runtime/terminal-review-records.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
@@ -100,7 +102,7 @@ async function errand(withPriorReview = true, candidateHistory?: "absent" | "ret
     return guard ? guard.check(args, result) : result;
   };
   const routing = incremental ? localPrepareRequest() : reviewRequest;
-  return { cwd, git, branch, base, head, adopted, prior, routing, host, cli, owner, hostedBin: join(primary, ".git", "hosted-review"),
+  return { cwd, primary, git, branch, base, head, adopted, prior, routing, host, cli, owner, hostedBin: join(primary, ".git", "hosted-review"),
     review: (args: string[], input: unknown) => cli(["review", ...withResultJson(args), "-"], input),
     point: () => readLatestReviewStartingPoint({ cwd, exec, store, owner, repositoryId, outcomes: family.ports.outcomes }),
     outcome: (id: string) => family.ports.outcomes.read(id),
@@ -162,8 +164,10 @@ async function checkReady(f: Fixture, approved: Approved, closure: object = { bl
 }
 
 async function finishMerge(f: Fixture, approved: Approved, facts: object = {}) {
-  expect(readResult(await merge(f, approved), 0)).toMatchObject({ state: "merged", ...facts });
+  const merged = readResult(await merge(f, approved), 0);
+  expect(merged).toMatchObject({ state: "merged", ...facts });
   expect(await f.host.merges()).toHaveLength(1);
+  return merged;
 }
 
 async function reviewErrandHead(f: Fixture) {
@@ -224,10 +228,25 @@ it.each([false, true])("merges without an earlier look after disjoint base movem
       expect(await f.host.merges()).toEqual([]);
     }
     // the merge closes the landed generation, which proves its checkout still held the approved head before removing it
-    await finishMerge(f, approved, { close: { state: "closed", outcome: "applied" } });
+    const { close } = await finishMerge(f, approved, { close: { state: "closed", outcome: "applied" } });
     expect(await f.host.attempts()).toEqual(duringHostMerge ? [f.base, tip] : [tip]);
-    expect(existsSync(f.cwd)).toBe(false);
+    // Windows keeps a folder another program holds, and only then does the close say how to remove it
+    const kept = existsSync(f.cwd);
+    if (process.platform !== "win32") expect(kept).toBe(false);
+    if (kept) expect(close.notice).toContain("Windows left its folder");
+    else expect(close).not.toHaveProperty("notice");
   }, scenarioTimeout);
+
+it("passes on what the close it ran left behind", async () => {
+  const f = await errand(false);
+  const approved = { ...await approval(f), lane: "auto" };
+  if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected the Errand's UID");
+  const records = join(f.primary, ".git", "arc", terminalFlightLocation.root, terminalFlightLocation.namespace);
+  await mkdir(records, { recursive: true });
+  await writeFile(join(records, `${nativeReviewInFlightRecordPrefix(f.owner.uid)}damaged.json`), "{");
+  const { close } = await finishMerge(f, approved, { close: { state: "closed", outcome: "applied" } });
+  expect(close.notice).toContain(`Review cleanup left 1 clone-local review record(s) for ${slug}`);
+}, scenarioTimeout);
 
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
 async function checksAtAsk(f: Fixture, headSha: string) {

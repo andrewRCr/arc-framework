@@ -58,6 +58,8 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
    */
   readonly landed?: ConfirmedCloseLanding;
   readonly onAuthority?: (authority: Awaited<ReturnType<typeof authorizeErrandTerminal>>) => void;
+  /** what the close left for a person, apart from the prompt that also carries it */
+  readonly onNotice?: (notice: string) => void;
   /** read-only inbox readiness after authority, before checkout or ref cleanup */
   readonly prepareInbox?: (parentCheckoutPath: string | null) => Promise<
     { kind: "ready" } | Extract<CloseInboxResult, { kind: "refused" | "error" }>
@@ -157,8 +159,9 @@ export async function closeOrdinaryErrandAtRuntime(
   const reviewNotice = await cleanTerminalErrandReview({ ...options, exec, outcome: result, operation: "close",
     primary: fallbackCwd, retiredOwner });
   const notices = [removalNotice, lockNotice, reviewNotice].filter((notice) => notice !== undefined);
-  return notices.length === 0 ? result
-    : { ...result, recommendedPromptText: [result.recommendedPromptText, ...notices].join(" ") };
+  if (notices.length === 0) return result;
+  options.onNotice?.(notices.join(" "));
+  return { ...result, recommendedPromptText: [result.recommendedPromptText, ...notices].join(" ") };
 }
 
 /**

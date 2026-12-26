@@ -476,9 +476,10 @@ role before the session can leave.
 ### Complete
 
 Under full protection, `arc errand merge` closes the Errand it lands. Follow the result's `close`: `closed` is done, so
-run no second close, and `not-run` or `blocked` gives a `detail` and a `remedy` to follow. Then return to the
-`parentCheckoutPath` retained at launch, or to the primary checkout when there was none. That is the
-`restorationCheckoutPath` below, and `arc errand next --json` there supplies `nextOffer`, `leftOut` and `skipped`.
+run no second close, and relay its `notice` where it has one; `not-run` or `blocked` gives a `detail` and a `remedy` to
+follow. Then return to the `parentCheckoutPath` retained at launch, or to the primary checkout when there was none. That
+is the `restorationCheckoutPath` below, and `arc errand next --json` there supplies `nextOffer`, `leftOut` and
+`skipped`.
 
 On exact no-tracked-change proof or a merge made outside this workflow (full), or final commit (partial), invoke
 `arc errand close <slug> --json` and consume the typed terminal result above. Its exact `subject` / `generation`,

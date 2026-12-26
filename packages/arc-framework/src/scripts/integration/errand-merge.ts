@@ -97,7 +97,7 @@ const nonSuccess = {
 
 /** the merged generation's close, run by the merge for exactly the generation it landed */
 const ErrandCloseStateSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("closed"), outcome: z.enum(["applied", "idempotent"]) }),
+  z.strictObject({ state: z.literal("closed"), outcome: z.enum(["applied", "idempotent"]), notice: DetailSchema.optional() }),
   z.strictObject({ state: z.literal("not-run"), detail: DetailSchema, remedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), detail: DetailSchema, remedy: SpineRemedySchema }),
 ]);
@@ -241,7 +241,7 @@ export interface ErrandMergeDependencies {
    * the caller closes apart
    */
   closeGeneration?(identity: ErrandMergeRequest["identity"], landed: ConfirmedErrandLanding): Promise<
-    { outcome: "applied" | "idempotent" } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
+    { outcome: "applied" | "idempotent"; notice?: string } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
   mergePinned(
     target: IntegrationMergeTarget,
     method: "merge" | "rebase" | "squash",
@@ -301,7 +301,7 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
   const closed = await dependencies.closeGeneration(request.identity,
     { target: request.approvedTarget, mergeCommitSha: providerMergeId })
     .catch((error: unknown) => ({ outcome: "error" as const, detail: failureDetail(error) }));
-  if (!("detail" in closed)) return { state: "closed", outcome: closed.outcome };
+  if (!("detail" in closed)) return { state: "closed", ...closed };
   return { state: "blocked", detail: closed.detail, remedy: retry("The merged Errand closes after its landing.",
     "Resolve the reported condition, then re-run the merge, which closes the merged generation without merging again") };
 }

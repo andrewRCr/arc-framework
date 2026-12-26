@@ -1356,7 +1356,7 @@ async function runErrandCloseHandler(
 export async function closeFullProtectionErrand(input: {
   cwd: string; base: string; identity: string; io: ReturnType<typeof createUserIOContext>; store: Store; execInput: GitExecInput;
   operand: string; selected: { slug: string; selectedRecord?: StoreRecord }; confirmForeignGeneration?: string;
-  landed?: ConfirmedCloseLanding;
+  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void;
 }): Promise<ErrandTerminalResult> {
   const { cwd, base, identity, io, store, execInput, selected } = input;
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
@@ -1381,6 +1381,7 @@ export async function closeFullProtectionErrand(input: {
       readFrame: () => runDerivedLocusStateProbe({ cwd, identity, baseBranch: base, exec: io.exec, store }),
       confirmForeignGeneration: input.confirmForeignGeneration,
       ...(input.landed === undefined ? {} : { landed: input.landed }),
+      ...(input.onNotice === undefined ? {} : { onNotice: input.onNotice }),
       onAuthority: (authority) => { observedAuthority = authority; },
       ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null) => {
         const offer = await resolveQueueExecutionOffer(inboxContext, parentCheckoutPath);

@@ -25,10 +25,13 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
       : { outcome: selected.result.outcome === "error" ? "error" : "refused", detail: selected.result.recommendedPromptText };
   }
   const { closeFullProtectionErrand } = await import("./errand.js");
+  let notice: string | undefined;
   const closed = await closeFullProtectionErrand({ cwd, base: settings["branch.base"].trim(), identity, io, store: reads.store,
     execInput: io.execInput, operand: generation.slug, selected, confirmForeignGeneration: generation.generation,
-    landed: { repository: landed.target.repository, baseRef: landed.target.baseRef, headRef: landed.target.headRef,
+    onNotice: text => { notice = text; }, landed: { repository: landed.target.repository, baseRef: landed.target.baseRef, headRef: landed.target.headRef,
       headSha: landed.target.headSha, mergeCommitSha: landed.mergeCommitSha } });
-  if (closed.outcome === "applied" || closed.outcome === "idempotent") return { outcome: closed.outcome };
+  if (closed.outcome === "applied" || closed.outcome === "idempotent") {
+    return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }) };
+  }
   return { outcome: closed.outcome, detail: closed.recommendedPromptText };
 }
