@@ -22,6 +22,7 @@ import {
 import { createGhChangeRequestOpenWrites, createGhChangeRequestResolutionPort } from "../scripts/review-gate/hosts/github/change-request.js";
 import { readLocalReviewLiveContext } from "../scripts/review-gate/hosts/local/live-context.js";
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
+import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/repository-target.js";
 import { resolveMergeLock } from "../scripts/review-gate/merge-lock.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
@@ -161,12 +162,12 @@ async function readSingletonPublication(bound: Bound, owner: OwnerIdentity, inpu
   return boundary;
 }
 
-async function readSingletonClosure(bound: Bound, owner: OwnerIdentity, input: ChangeRequestOpenCliInput):
-  Promise<ChangeRequestOpenClosure> {
+async function readSingletonClosure(bound: Bound, owner: OwnerIdentity, input: ChangeRequestOpenCliInput,
+  readObservedBaseTip: () => Promise<string>): Promise<ChangeRequestOpenClosure> {
   const boundary = await readSingletonPublication(bound, owner, input);
   const reservation = boundary.reservation;
   const closure = await readSingletonLandingClosure({ ...bound, owner, repositoryId: await bound.projectId(), workUnit: owner.name,
-    act: "publish", expectedHeadSha: input.headSha,
+    act: "publish", expectedHeadSha: input.headSha, readObservedBaseTip,
     hostedReservationHead: reservation?.target.kind === "pinned-head" ? reservation.target.headSha : undefined });
   const blocker = closure.blockers[0];
   if (blocker !== undefined) return { kind: "open", closure, remedy: blocker.remedy };
@@ -206,6 +207,7 @@ async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, 
   }
   const vehicle = await readVehicle(bound, input, request);
   const baseRef = settings["branch.base"];
+  const readBaseTip = observeReviewBaseTip({ ...bound, baseRef: baseRef.trim() });
   const resolution = createGhChangeRequestResolutionPort(bound.exec, root);
   const repository = await resolution.resolveRepository();
   const { markReady, ...writes } = createGhChangeRequestOpenWrites(bound.exec, root, { repository, baseRef, headRef: input.headRef,
@@ -215,7 +217,7 @@ async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, 
     ...writes,
     resolve: requireRemote => resolveChangeRequest({ headRef: input.headRef, headSha: input.headSha, baseRef, requireRemote },
       { ...resolution, resolveRepository: () => Promise.resolve(repository) }),
-    readClosure: () => vehicle.kind === "errand" ? readErrandClosure(bound, vehicle.request) : readSingletonClosure(bound, vehicle.owner, input),
+    readClosure: () => vehicle.kind === "errand" ? readErrandClosure(bound, vehicle.request) : readSingletonClosure(bound, vehicle.owner, input, readBaseTip),
     // a singleton's publication puts its request before people, so a draft it reuses is marked ready
     ...(vehicle.kind === "singleton"
       ? { requirePublished: async () => { await readSingletonPublication(bound, vehicle.owner, input); }, markReady } : {}),

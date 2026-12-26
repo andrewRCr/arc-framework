@@ -84,6 +84,7 @@ async function fixture(project = true, head = "a".repeat(40)) {
     { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },
+    { match: ["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], responses: [{ stdout: "" }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", base, head], responses: [{ stdout: base }] },
     { match: ["merge-tree", "--write-tree", base, base], responses: [{ stdout: "c".repeat(40) }] },

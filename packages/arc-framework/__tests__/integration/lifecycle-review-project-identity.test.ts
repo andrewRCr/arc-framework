@@ -108,8 +108,8 @@ async function seedHostedBoundary(h: Awaited<ReturnType<typeof checkout>>) {
     repository: "owner/repo", headSha: head, obligation: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } });
   const readinessBinding = await singletonReadinessFixture({ ...h.native, store, owner, repositoryId: projectId });
   const boundary = SingletonPublicationBoundarySchema.parse({ ...pending, locus: "publication-claimed", reservation,
-    readinessBinding, nextAction: { kind: "continue-publication", command: `git push -u origin ${h.branch}`,
-      interactionText: "Push the published head and open or resume its change request." } });
+    readinessBinding, nextAction: { kind: "continue-publication", command: "arc review pre-publication example",
+      interactionText: "Check the reviews against the base again, then push the published head and open or resume its change request." } });
   await writeSubmissionBoundary(h.cwd, boundary, null, { store, owner });
   return boundary;
 }

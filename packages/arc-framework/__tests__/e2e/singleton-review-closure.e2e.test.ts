@@ -882,7 +882,8 @@ it("reads a saved cause restart in a later process and counts only the launched 
 async function restartAtPush(f: Fixture) {
   const started = readResult(await f.cli(["status", "--session-init", "--json"]), 0);
   expect(started.active, JSON.stringify(started.active)).toMatchObject({ ok: true,
-    value: { sessionType: "integration", currentWorkflow: "integrate-work-unit", integrationBoundary: { locus: "publication-claimed" } } });
+    value: { sessionType: "integration", currentWorkflow: "integrate-work-unit", integrationBoundary: { locus: "publication-claimed",
+      nextAction: { kind: "continue-publication", command: `arc review pre-publication ${slug}` } } } });
   expect(started.loadSet.value.entries.map((entry: { path: string }) => entry.path))
     .toContain(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md");
 }

@@ -4,6 +4,7 @@ import { describeHeadMergeGate, readCheckedOutHeadTree } from "../lib/checks/hea
 
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import { readActReviewClosure, readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/repository-target.js";
 import { standingAcceptedRisk } from "../scripts/review-gate/review-closure-schema.js";
 import { describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import * as p from "../lib/terminal.js";
@@ -687,7 +688,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
         source: input.criteriaResult, readText: source => defaultReviewHandlerBoundary().readText(source) });
     if (acted.status === "rejected") { await base.reads?.close(); refuseWithRemedy(acted.reason, acted.remedy, input.json === true); return; }
     return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: acted.snapshot,
-      trackDesignDocs: settings["storage.track_design_docs"] });
+      trackDesignDocs: settings["storage.track_design_docs"], baseRef: settings["branch.base"].trim() });
   }
   const rawGit = base.reads?.rawExec() ?? createRawGitExec(base.cwd);
   const readCandidateAuthorization = async () => {
@@ -905,7 +906,7 @@ async function publishSingleton(args: {
   base: VerbBase; input: PublishOptions; target: string; reference?: RecordReference;
   executor: Awaited<ReturnType<typeof buildExecutor>>["executor"];
   reviewInvocation: Awaited<ReturnType<typeof resolveNamedReviewWorkUnitInvocation>>;
-  snapshot: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>; trackDesignDocs: string;
+  snapshot: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>; trackDesignDocs: string; baseRef: string;
 }): Promise<void> {
   const { base, input, target, executor, reviewInvocation, reference, snapshot } = args;
   const { store, workItem: owner } = reviewInvocation;
@@ -925,8 +926,9 @@ async function publishSingleton(args: {
     ? await readPublicationCopy({ ...reviewInvocation, ...checkout, owner, trackDesignDocs: args.trackDesignDocs }) : null;
   const head = await readPublicationHead(checkout, boundary.headSha, copy);
   let published = head === null || boundary.locus !== "publication-ready" ? boundary : boundaryAtPublishedHead(boundary, head);
+  const readObservedBaseTip = observeReviewBaseTip({ ...reviewInvocation, baseRef: args.baseRef });
   const readClosure = (readOnly = false) => readSingletonLandingClosure({ ...reviewInvocation, owner, repositoryId, workUnit: target,
-    act: "publish", readHead, readOnly, hostedReservationHead: published.reservation?.target.kind === "pinned-head"
+    act: "publish", readHead, readOnly, readObservedBaseTip, hostedReservationHead: published.reservation?.target.kind === "pinned-head"
       ? published.reservation.target.headSha : undefined });
   let closure = await readClosure();
   const blocker = closure.blockers[0];

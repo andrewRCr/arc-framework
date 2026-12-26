@@ -314,6 +314,14 @@ export async function stopWithFix(review: Review, term: object) {
   return stop.payload;
 }
 
+/** push to the base as another clone does: this checkout's own record of the base stays where its last fetch left it */
+async function pushFromElsewhere(git: (...args: string[]) => Promise<string>, tip: string, destination: string) {
+  const tracking = `refs/remotes/origin/${destination}`;
+  const seen = await git("rev-parse", "--verify", "--quiet", tracking).catch(() => undefined);
+  await git("push", "origin", `${tip}:refs/heads/${destination}`);
+  await (seen === undefined ? git("update-ref", "-d", tracking) : git("update-ref", tracking, seen));
+}
+
 /** Commit a path-disjoint edit on base or remove an adopted contribution. */
 export async function moveReviewBase(fixture: {
   cwd: string; git: (...args: string[]) => Promise<string>; branch: string;
@@ -329,7 +337,7 @@ export async function moveReviewBase(fixture: {
     await git("commit", "-m", "Remove adopted reviewed content");
   }
   const tip = await git("rev-parse", "HEAD");
-  await git("push", "origin", `${tip}:refs/heads/${destination}`);
+  await pushFromElsewhere(git, tip, destination);
   await git("switch", branch);
   return tip;
 }
@@ -362,7 +370,7 @@ export async function revertAdoptedReview(fixture: Parameters<typeof moveReviewB
   await git("switch", "--detach", base);
   await git("revert", "--no-edit", adopted);
   const tip = await git("rev-parse", "HEAD");
-  await git("push", "origin", `${tip}:refs/heads/${destination}`);
+  await pushFromElsewhere(git, tip, destination);
   await git("switch", branch);
   return tip;
 }

@@ -2,6 +2,8 @@
 import type { ReviewInvocationContext, ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/repository-target.js";
+import { readConfigSettings } from "../lib/config/status-reader.js";
 import { readSingletonPublicationReadiness } from "../scripts/review-gate/runtime/readiness-binding.js";
 import { singletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
 import { createPrePublicationCompositionDependencies } from "../scripts/review-gate/policy/pre-publication-composition.js";
@@ -143,8 +145,10 @@ export async function reviewSingletonPrePublication(input: SingletonPrePublicati
   const saved = snapshot.boundary?.schemaVersion === 3 ? snapshot.boundary : null;
   const carriesReadiness = saved !== null && saved.locus !== "review-pending" && saved.headSha === headSha
     && saved.readinessBinding === progress.digest;
+  const baseRef = (await readConfigSettings(cwd)).settings["branch.base"].trim();
   // a published unit has the pull request a read can run on, whether or not this head has reached it
   const closureInput = { cwd, exec, store, reads: input.reads, owner, workUnit, repositoryId, act: "publish" as const, expectedHeadSha: headSha,
+    readObservedBaseTip: observeReviewBaseTip({ cwd, exec, baseRef }),
     hasPullRequest: published,
     hostedReservationHead: saved?.reservation?.target.kind === "pinned-head" ? saved.headSha : undefined };
   const returned = await admitReturnedCriteria(input, await readSingletonLandingClosure(closureInput));
@@ -424,7 +428,7 @@ function projectSingletonBoundary(input: {
         interactionText: selfReviewPending ? "Run the author self-review, then re-enter." : "Complete the review, then re-enter." } });
   }
   const nextAction = published
-    ? { kind: "continue-publication", command: `git push -u origin ${input.branch}`, interactionText: "Continue integration on the approved head." }
+    ? { kind: "continue-publication", command: `arc review pre-publication ${workUnit}`, interactionText: "Continue integration on the approved head." }
     : { kind: "publish", command: `arc publish ${workUnit}`, interactionText: "Publish the design unit." };
   return SingletonPublicationBoundarySchema.parse({ ...common, locus: published ? "publication-claimed" : "publication-ready",
     readinessBinding: readiness, reservation: input.reservation, nextAction });

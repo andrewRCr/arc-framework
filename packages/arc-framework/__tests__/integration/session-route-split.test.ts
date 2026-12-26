@@ -74,7 +74,7 @@ async function singletonUnit(initialTasks = tasks("x", " ")) {
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
-  await git("update-ref", "refs/remotes/origin/main", await git("rev-parse", "HEAD"));
+  await git("push", "origin", "HEAD:refs/heads/main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("add", "example.ts");

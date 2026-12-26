@@ -1,6 +1,7 @@
 /** Canonical local Git target derivation for review preparation. */
 
-import { gitConfigGet, type GitExec } from "../../../../lib/git/exec.js";
+import { boundedGitInvocation, gitConfigGet, type GitExec } from "../../../../lib/git/exec.js";
+import { DEFAULT_NETWORK_TIMEOUT_MS } from "../../../../lib/git/remote-ref-reader.js";
 import { resolveSoleMergeBase } from "../../../../lib/git/base-overlap.js";
 import { isGitObjectId } from "../../../../lib/git/object-id.js";
 import { resolveReviewMergeBase } from "../../../../lib/git/review-merge-base.js";
@@ -92,13 +93,47 @@ export function bindReviewBaseTip(read: () => Promise<string>): () => Promise<st
   return () => tip ??= read();
 }
 
+/** the remote the base branch tracks, which its reviews are compared against */
+async function reviewBaseRemote(exec: GitExec, baseRef: string): Promise<string> {
+  const remote = await gitConfigGet(exec, `branch.${baseRef}.remote`) ?? "origin";
+  if (remote === "" || remote === ".") throw new Error("The base must track a Git remote.");
+  return remote;
+}
+
+/**
+ * read the base tip the remote holds now, for a command that publishes. the first read fetches the base branch, so a
+ * landing made elsewhere counts, and later reads take the fetched ref again. a failed fetch leaves the tip unavailable
+ * instead of answering from the last fetch.
+ */
+export function observeReviewBaseTip(input: GitBoundary & { baseRef: string }): () => Promise<string> {
+  let fetched: Promise<void> | undefined;
+  return async () => {
+    await (fetched ??= fetchReviewBase(input));
+    return readLocalReviewBaseTip(input);
+  };
+}
+
+async function fetchReviewBase(input: GitBoundary & { baseRef: string }): Promise<void> {
+  const { baseRef } = input;
+  const exec = repositoryGit(input);
+  try {
+    const remote = await reviewBaseRemote(exec, baseRef);
+    const fetched = await boundedGitInvocation(exec, ["fetch", "--no-tags", remote,
+      `+refs/heads/${baseRef}:refs/remotes/${remote}/${baseRef}`], DEFAULT_NETWORK_TIMEOUT_MS);
+    if (fetched.outcome === "ok") return;
+  } catch {
+    // report the same retry route for an untracked base and a failed fetch
+  }
+  throw new LocalTargetDerivationError("unavailable-base-tip",
+    `Could not fetch ${baseRef} from its remote. Check the connection and the base branch's remote configuration, and retry.`);
+}
+
 /** pin the configured remote's base commit from the local tracking ref */
 export async function readLocalReviewBaseTip(input: GitBoundary & { baseRef: string }): Promise<string> {
   const exec = repositoryGit(input);
   let ref = `the remote-tracking ref for ${input.baseRef}`;
   try {
-    const remote = await gitConfigGet(exec, `branch.${input.baseRef}.remote`) ?? "origin";
-    if (remote === "" || remote === ".") throw new Error("The base must track a Git remote.");
+    const remote = await reviewBaseRemote(exec, input.baseRef);
     ref = `refs/remotes/${remote}/${input.baseRef}`;
     const tip = (await exec("git", ["rev-parse", "--verify", `${ref}^{commit}`], { objectAccess: "local-only" })).stdout.trim();
     if (isGitObjectId(tip)) return tip;

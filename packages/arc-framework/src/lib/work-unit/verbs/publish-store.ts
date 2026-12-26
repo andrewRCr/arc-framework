@@ -251,8 +251,8 @@ async function claimSingletonPublication(ctx: ExecuteTransitionContext & { store
   const { primary, metaPath } = latest;
   if (await params.readHead() !== params.boundary.headSha) return reject("The checkout moved after pre-publication readiness.");
   const boundary = SingletonPublicationBoundarySchema.parse({ ...params.boundary, locus: "publication-claimed",
-    nextAction: { kind: "continue-publication", command: `git push -u origin ${latest.branch}`,
-      interactionText: "Push the published head and open or resume its change request." } });
+    nextAction: { kind: "continue-publication", command: `arc review pre-publication ${params.name}`,
+      interactionText: "Check the reviews against the base again, then push the published head and open or resume its change request." } });
   const verified = await verifyPublicationWitnesses({ ...params, requireClosedVerificationTask: true }, ctx.store, primary.reference.owner);
   if (verified.status === "rejected") return verified;
   const blocker = await params.readClosureBlocker?.();

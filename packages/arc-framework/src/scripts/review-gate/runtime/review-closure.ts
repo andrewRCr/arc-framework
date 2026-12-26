@@ -73,6 +73,8 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
 type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
 type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | "reads"> &
   { readHead?: () => Promise<string>; observedHeadSha?: string; expectedHeadSha?: string; baseTipSha?: string;
+    /** the command's own observation of the base tip, where it makes one; otherwise the last fetched tip */
+    readObservedBaseTip?: () => Promise<string>;
     act?: "publish" | "merge"; ownerAccepted?: boolean;
     expectsCodeRead?: boolean; readOnly?: boolean; compareForSelection?: boolean;
     /** the code reads an Errand's push leaves to the pull request: its first, and each one after it once a request is open */
@@ -319,7 +321,7 @@ Promise<{ remedy: string; laterRead?: LaterReviewSource } | null> {
     : laterReadRemedy(laterRead) };
   if (standing.startingPoint === null) return rerun;
   const verdict = await compareReviewToHead({ ...input, rawExec: input.reads?.rawExec(), currentHeadSha: headSha, startingPoint: standing.startingPoint,
-    baseTipSha: input.baseTipSha ?? await readLocalReviewBaseTip({ ...input, baseRef }),
+    baseTipSha: input.baseTipSha ?? await (input.readObservedBaseTip?.() ?? readLocalReviewBaseTip({ ...input, baseRef })),
     treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} });
   if (verdict.kind === "carries") return null;
   if (verdict.kind === "could-not-run") return { remedy: `${verdict.detail} ${verdict.recovery.remedy}` };
@@ -437,7 +439,7 @@ async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClo
   if (input.act === undefined && sources.length === 0) return readResolveComparisonClosure(input.stopComparison?.comparison, headSha);
   const standing = input.stopComparison?.comparison === undefined
     ? await compareStandingReviewEvidence({ ...input, outcomes, currentHeadSha: headSha,
-    readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: settings["branch.base"] }),
+    readBaseTip: input.readObservedBaseTip ?? (() => readLocalReviewBaseTip({ ...input, baseRef: settings["branch.base"] })),
     treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} })
     : { comparison: input.stopComparison.comparison };
   const { comparison } = standing;
