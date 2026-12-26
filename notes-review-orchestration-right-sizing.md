@@ -531,8 +531,8 @@ scenario ran again after the fixes. The vehicle matrix and 93 shipped-text test 
   Errand took 12 commands, 60 s and 29 kB. The Errand under a stop took 11 commands, 58 s and 19 kB. The singleton's
   one refusal is the ordinary one that asks for the criteria read's result.
 - **Sizes.** The installed files measured 30,593 bytes for `verify-design-unit.md`, 36,863 for
-  `integrate-design-unit.md` and 37,983 for `run-errand.md`. The author check's text fixes brought them to 31,011,
-  37,320 and 38,310.
+  `integrate-design-unit.md` and 37,983 for `run-errand.md`. The fixes after the author check and the criteria read
+  brought them to 31,031, 37,368 and 38,466.
 
 Amendment evidence from the installed walk and supporting tests:
 
