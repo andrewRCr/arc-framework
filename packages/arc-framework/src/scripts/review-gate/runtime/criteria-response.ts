@@ -20,6 +20,7 @@ import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource } from "../policy/review-source-eligibility.js";
+import { launchOwedReadAt } from "../review-closure-schema.js";
 import { RespondCriteriaEnvelopeSchema, type RespondCriteriaEnvelope } from "../review-respond-envelope.js";
 import { recordApprovedAdversarialPass, requireCriteriaLaunch } from "./adversarial-record-command.js";
 import { createReviewCompositionContext } from "./composition-context.js";
@@ -158,10 +159,10 @@ async function readCriteriaLane(look: CriteriaLook, findingIds: string[]) {
   };
 }
 
-function criteriaCodeRead({ code, closure, launch }: CriteriaLook): CriteriaOffer["codeRead"] {
+function criteriaCodeRead({ code, closure, input }: CriteriaLook): CriteriaOffer["codeRead"] {
   if (code?.outcome === "clean") return { kind: "clean", producerId: code.attemptId };
-  const owed = closure.owedOnPullRequest;
-  if (owed !== undefined && "launchId" in owed && owed.launchId === launch.id) {
+  const owed = launchOwedReadAt(closure.owedOnPullRequest, input.headSha);
+  if (owed !== undefined) {
     return { kind: "owed", sources: owed.sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) };
   }
   return { kind: "skipped" };

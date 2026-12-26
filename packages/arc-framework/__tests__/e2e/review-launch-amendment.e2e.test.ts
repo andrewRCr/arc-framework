@@ -1,5 +1,7 @@
 /** exercise fixed-head criteria rereads across separate packaged CLI invocations */
 import { expect, it, onTestFinished } from "vitest";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
 import { launchSizing, invoke } from "../helpers/review-protocol.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -18,18 +20,25 @@ const nextMark = { ...firstMark, locus: "Success Criteria > 2", evidence: "sourc
 async function checkout() {
   const root = await createTempRepo("arc-amended-review-");
   onTestFinished(() => cleanupTempDir(root));
+  await git(root, ["config", "arc.identity", identity]);
   const initialized = await runArc(["init", "--yes", "--name", "amended-review"], root);
   expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "Install ARC"]);
   const base = await git(root, ["rev-parse", "HEAD"]);
-  await git(root, ["update-ref", "refs/remotes/origin/main", base]);
+  await git(root, ["remote", "add", "origin", "."]);
+  await git(root, ["fetch", "origin", "main"]);
   const branch = "feat/example";
   await git(root, ["switch", "-c", branch]);
-  await git(root, ["commit", "--allow-empty", "-m", "Implement report"]);
+  const config = ".arc/system/arc-config.yml";
+  await writeFile(join(root, config), (await readFile(join(root, config), "utf8"))
+    .replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [codex-pr]"));
+  await writeFile(join(root, "report.txt"), "The report is stable.\n");
+  await git(root, ["add", config, "report.txt"]);
+  await git(root, ["commit", "-m", "Implement report"]);
   const headSha = await git(root, ["rev-parse", "HEAD"]);
   const seeded = await seedWorkUnit(root, "example", { identity, branch, bind: root, meta: {
-    design: ["spec-example.md"], taskList: "tasks-example.md",
+    owner: identity, design: ["spec-example.md"], taskList: "tasks-example.md",
   }, taskList: criteria, records: [{ kind: "work-item/spec", content: design }] });
   const spec = seeded.records[0];
   if (spec === undefined || seeded.taskList === undefined) throw new Error("Expected the design and task-list records");
@@ -62,6 +71,20 @@ it("recovers the exact bounded criteria scope from stored launch versions in a f
     },
   });
   expect(bounded.launch.id).not.toBe(initial.launch.id);
+  const { rubric, pass, report } = header;
+  const ask = await invoke(root, ["review", "respond", "-", "--json"], {
+    schemaVersion: 1, source: { kind: "criteria", launchId: bounded.launch.id,
+      dispositions: [{ findingId: "receipt", action: "fix", account: "Retain the receipt." }],
+      record: { rubric, pass, report, stopReason: null } },
+  });
+  expect(ask).toMatchObject({ state: "awaiting-approval", payload: {
+    codeRead: { kind: "owed", sources: ["codex-pr"] },
+    dispositionReportText: expect.stringContaining("owed on the pull request by codex-pr"),
+    criteriaFixRead: { code: null },
+  } });
+  expect(ask).not.toHaveProperty("payload.stopPreview");
+  expect(ask).not.toHaveProperty("payload.stopOffer");
+  expect(ask).not.toHaveProperty("payload.stopUnavailable");
   await seedStore(root, identity, [{ reference: amended.reference, expected: amended.version, content: "# Later design\n" }]);
   expect(await record(bounded.launch.id)).toMatchObject({
     state: "recorded", payload: { criteriaReadScope: bounded.criteriaAmendment?.affected },
