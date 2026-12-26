@@ -719,15 +719,13 @@ approver. Pre-publication stores an additional-pass decision before replaying it
 using the sources that can run. A runnable local read or launch gets its own printed step and keeps re-entry as the
 retry.
 
-The driver runs every printed step in a fresh process and counts asks by kind and release stops.
-Each of the six singleton cases asked twice. Before publication an unfinished criteria read names
-`--criteria-result -` with its input.
-After publication it names `arc review adversarial record -` with the approval fields. The previous remedy returned
-the same refusal. A settled singleton needing reconcile points to the checkpoint. Marks formerly depended on all
-artifact versions, so closing Verification voided them and a hosted follow-up looped asking for full marks. They now
-follow criterion identity. A clean bounded criteria read clears its fix read at publication. A checkpoint still needs
-the read at the fix head and names the record remedy. The manual design-copy commit gets its own release stop and
-retry.
+The driver runs every printed step in a fresh process and counts asks by kind and release stops. Each of the six
+singleton cases asked twice. Before publication an unfinished criteria read names `--criteria-result -` with its input.
+After publication it names `arc review adversarial record -` with the approval fields. The previous remedy returned the
+same refusal. A settled singleton needing reconcile points to the checkpoint. Marks formerly depended on all artifact
+versions, so closing Verification voided them and a hosted follow-up looped asking for full marks. They now follow
+criterion identity. A clean bounded criteria read clears its fix read at publication. A checkpoint still needs the read
+at the fix head and names the record remedy. The manual design-copy commit gets its own release stop and retry.
 
 The Errand merge ask can still record another pass. The sizing call remains before the walk. The driver enters
 workflow starts, sizing, judgment, status actions and facts only the session knows by hand. Publication and merge asks
