@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       portability_files:
-        description: 'Diagnostic only: run just these space-separated repository-relative test files on the Windows/macOS pair'
+        description: 'Diagnostic only: run just these space-separated repository-relative test files on the Windows/macOS pair, skipping other test jobs'
         type: string
         default: ''
       store_per_change:
@@ -320,13 +320,15 @@ jobs:
         include-hidden-files: true
         if-no-files-found: error
 
+  # a named-file or timing-only run skips this job, and with it every Linux test job that waits on it; each platform's
+  # own job builds for itself
   build:
     name: Build
     permissions:
       contents: read
       actions: write
     needs: [classify, setup]
-    if: ${{ !inputs.portability_timing_only && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || needs.classify.outputs.integration_target == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
+    if: ${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || needs.classify.outputs.integration_target == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -368,7 +370,7 @@ jobs:
     needs: [classify, setup, build]
     # Documentation and default checks run on light and heavy push/PR runs.
     # The shared build is optional when the classifier selected light weight.
-    if: ${{ !inputs.portability_timing_only && !cancelled() && github.event_name != 'schedule' && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && needs.setup.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && github.event_name != 'schedule' && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && needs.setup.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -488,7 +490,7 @@ jobs:
       contents: read
       actions: write # upload-artifact under workflow-level contents-only defaults
     needs: [classify, setup]
-    if: ${{ !inputs.portability_timing_only && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
+    if: ${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
