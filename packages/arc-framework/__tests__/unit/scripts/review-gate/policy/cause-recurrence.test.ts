@@ -106,6 +106,28 @@ it("retains nonconsecutive material occurrences for the trend across clean looks
   expect(lane.recurrenceStops).toEqual([]);
 });
 
+it("starts the restarted cause's streak and material series with the next look", async () => {
+  const { facts, looks, records } = await history(Array.from({ length: 6 }, () => [major("lookup")]));
+  const record = records[2]!;
+  const node = currentApprovedDispositionNode(record);
+  const ask = (index: number) => proposeDispositionSet(
+    currentApprovedDispositionNode(records[index]!).approvedDisposition.dispositionSet);
+  const occurrences = looks.map(({ producerId }) => ({ producerId, findingIds: ["finding-1"] }));
+
+  expect((await facts(ask(2))).recurrenceStops).toEqual([{ cause: "lookup", looks: occurrences.slice(0, 3) }]);
+  records[2] = ApprovedDispositionRecordSchema.parse({ ...record, approvedDispositionLineage: [{
+    ...node, approvedDisposition: approveDispositionState({ proposed: ask(2), approvedBy: "andrew",
+      approvedAt: "2026-09-09T20:00:00Z", restartCause: "lookup" }),
+  }] });
+  expect(await facts(ask(2))).toMatchObject({ recurrenceStops: [], materialOccurrences: [] });
+  expect((await facts(ask(3))).recurrenceStops).toEqual([]);
+  expect((await facts(ask(4))).recurrenceStops).toEqual([]);
+  const sixth = await facts();
+  const restarted = [{ cause: "lookup", looks: occurrences.slice(3) }];
+  expect(sixth.recurrenceStops).toEqual(restarted);
+  expect(sixth.materialOccurrences).toEqual(restarted);
+});
+
 it("restarts only the cause the Owner names, including after a successor replaces the approved set", async () => {
   const { facts, records } = await history([
     [minor("lookup"), minor("ordering")], [minor("lookup"), minor("ordering")],

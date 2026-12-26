@@ -41,10 +41,6 @@ export function projectReviewCauseHistory(looks: readonly CodeLook[]): {
   const material = new Map<string, Occurrence[]>();
   let consecutive = new Map<string, Occurrence[]>();
   for (const look of looks) {
-    for (const cause of look.restarts) {
-      material.delete(cause);
-      consecutive.delete(cause);
-    }
     // a fix's read that does not draw a cause leaves its streak standing, since approving a repair restarts no count;
     // a complete pass where a cause carries no key ends its streak, and the session counts what it recognizes there
     const grouped = groupLook(look);
@@ -54,6 +50,11 @@ export function projectReviewCauseHistory(looks: readonly CodeLook[]): {
       if (streak.length < 3) streak.push(occurrence.all);
       next.set(cause, streak);
       addMaterial(material, cause, occurrence.material);
+    }
+    // the Owner's decision follows the look that asked for it
+    for (const cause of look.restarts) {
+      material.delete(cause);
+      next.delete(cause);
     }
     consecutive = next;
   }
