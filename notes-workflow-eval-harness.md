@@ -3,16 +3,14 @@
 ## What drafting settled
 
 Four review loops read the draft: three ended in a return to shaping, and the fourth was stopped. This is what they and
-the shaping between them settled, with the reasons, what was set aside and what each gives up. Where the draft states a
-decision, its reason is here.
+the shaping between them settled, with the reasons, what was set aside and what each gives up. Where the spec states a
+decision without its reason, the reason is here. "The draft" is the design text the spec was written from.
 
 - **Three things moved to `workflow-eval-coverage`:** the trial of a fix check, the handoff removal test, and the run on
   an API key. Until that unit runs, nothing tries whether a planning fix check is worth its cost, and no handoff item
   can be cut on this unit's evidence. No run here needs a key. One count stays here as the part of the first that needs
   no trial: from stored review records, how often a planning fix check found something critical or major, and how often
-  the repair had caused it (§ Scenarios, from records).
-- **The draft's results hold conclusions only,** with their tables and figures kept here (§ First trials' record). Three
-  looks running found a figure in the draft that said more than its record did.
+  the repair had caused it (D1.10).
 - **Code-review shares from the first batch decide nothing.** The keys as built held entries that do not stand under the
   keys' own rule, and the shares moved each time the keys were read again, so every key is audited before the batch it
   scores.
@@ -83,9 +81,9 @@ decision, its reason is here.
   existed. The lighter alternative, a void found at scoring stopping only reruns, would have cut that stop.
 - **The batch script's controls are decided by what each protects, and their exact terms are the spec's.** Three
   wordings that stated the mechanics each failed a review: they promised what the script cannot observe, or named
-  settings in place of the property. The exact terms are requirements for the spec, each with a test, and the cases
-  reviews found are in the draft's § For the spec. What this gives up: those terms are reviewed at the spec's review and
-  not at the draft's. No control and no behavior is dropped.
+  settings in place of the property. The exact terms are the spec's, each with a test (D3.8 to D3.11, § Testing). What
+  this gives up: those terms are reviewed at the spec's review and not at the draft's. No control and no behavior is
+  dropped.
 - **The unit of a measure taken from records is fixed in a file of its own,** reviewed before the count, as a scenario's
   mark is and for the same reason.
 - **Marks and rules stay with each scenario, confirmed.** An independent reader, shown that boundary and what it gives
@@ -100,40 +98,78 @@ decision, its reason is here.
   and of no planned scenario).** The draft had said from the start that the unit has one scenario for each stage of the
   workflow, and it never had one for verification, preparation or integration. The claim now names the scenarios the
   table lists, and scenarios for those three stages are in the later unit's scope. Only integration acts on a host:
-  verification and the local path of preparation could run inside the trial boundary. They go to the later unit for the
-  order the draft gives. A scenario for either plants a fault that the earlier stages let through, and which faults get
-  past the task stops and the reviews is what this unit's first results show. A verification scenario here, with a plant
-  chosen now, was set aside. What is lost until the later unit lands: this unit has no scenario for those stages, so an
-  edit that changes how they behave can go unnoticed. Two things reach verification sooner: the count from records kept
-  here, and the run to `unit-scoped-review` that continues through verification.
+  verification and the local path of preparation could run inside the trial boundary. They go to the later unit because
+  this unit's first results decide what the wider coverage should test. A scenario for either plants a fault that the
+  earlier stages let through, and which faults get past the task stops and the reviews is what this unit's first results
+  show. A verification scenario here, with a plant chosen now, was set aside. What is lost until the later unit lands:
+  this unit has no scenario for those stages, so an edit that changes how they behave can go unnoticed. Two things reach
+  verification sooner: the count from records kept here, and the run to `unit-scoped-review` that continues through
+  verification.
 - **A rerun is given its two commits, each named as the previous ARC or the changed one.** A listing supplies them, and
   with no listing the person names them. Three rules that derived the previous one each failed a review: from the
   listing alone, from the result before the release run, and as the earlier of the two.
 - **How a failed gate is read, for later comparisons:** a full text wrong in all three trials is a fault in the passage,
-  and a gate failed with its trials disagreeing is a lead, as disagreeing repeats are elsewhere. What a gate reports
-  when fewer than three of its trials count is left to the spec.
+  and a gate failed with its trials disagreeing is a lead, as disagreeing repeats are elsewhere. A gate with fewer than
+  three counted trials reports counts only (D4.5).
 - **An ending may only close the conversation.** The runner never delivers the reply that ends a dialog, so an ending
   that gives the agent anything to act on voids the trial. Naming the kinds of content, a correction or an approval, was
   tried first and missed a fact given for the first time in the ending.
-- **A trial whose agent was shown what its scenario hides is void.** How the person's facts are kept from the agent, and
-  how each record is read for them, is the spec's. A check that named one place and one kind of call was tried first,
-  and the facts sat in more places than it watched (§ The sandbox as it ran).
-- **What a draft holds:** a detail stays in the draft only if a decision would change were it different. The rest sits
-  under the draft's § For the spec, one line each, which reviews of the draft leave ungraded and the spec settles or
-  drops. The cases for the build's tests moved there from this file, and the account of why the CLI's freshness note is
-  silent left the draft, since this file holds it and no decision there rests on it.
-- **Where the review of the draft stopped, and the risk accepted.** Four loops reviewed it. Three ended in a return to
-  shaping, and the fourth was stopped after one complete pass and two checks of its fixes. No complete pass came back
-  without a major finding. Counted by cause, the fourth loop's major findings fell from four to two to one, and three
-  passages each drew a finding at three looks in a row: the claim about stages, how a rerun gets its two builds, and how
-  a failed gate is read. At the third look none was repaired again: the first was decided, the second cut, and the third
-  left to the spec. The last six repairs were read by no independent reviewer. The spec's own review reads the whole
-  design again.
+- **A trial whose agent was shown what its scenario hides is void.** The spec says how the person's facts are kept from
+  the agent and how each record is read for them (D2.4, D3.6). A check that named one place and one kind of call was
+  tried first, and the facts sat in more places than it watched (§ The sandbox as it ran).
+
+## Facts for the task list and the build
+
+**Which unit owns what the spec names by its work:**
+
+- "The work that owns the load set" is `loadset-composition`. It makes the cuts, and it writes and tests any version
+  that loads a passage only at the step that needs it.
+- "The work on autonomy levels" is `autonomy-levels` for what the levels do, and `unit-scoped-review` for the rule on
+  undecided points. That unit's inbound list holds the two wider-level runs (`98515d27`, `d6e93e73`), and its planning
+  reads D1.9's result beside them. From here it needs the harness, the two-task job as a scenario with its first results
+  kept, a run built from any commit, and what a trial costs.
+
+**Figures to measure again or leave out (D6.1).** Their records were not kept, so none is published as it stands.
+
+- Session start in a fresh project with the shipped rules adds about 45,000 tokens: about 33,000 in every session, and
+  about 12,000 for the task workflow when a task is next.
+- Over 30 days and 70 Claude sessions, planning took 55% of the person's typed replies and 37% of the tokens, building
+  24% and 39%, and verification with integration 21% and 24%. Codex and delegated runs were not counted.
+
+**The coverage map's first assignment (D4.3).** Five files of 94.7 KB: 21% under a scenario that would fail without the
+passage, 15% that can be scored from the same trials' records, 23% that needs a planted situation, 37% with no scenario
+yet, and the rest headings and links. The earlier pilot removed 30.3 KB and saw no difference, but its tasks could have
+shown the loss of only 3.1 KB.
+
+**Sizes to plan a batch by,** in millions of tokens a trial: a plain conversation 0.3 to 0.4, an ARC conversation 1.1 to
+1.7, a resumed session 0.4, a review of a real change 0.4 to 3.0, a screen trial on a plain agent 0.13 to 0.21, an ARC
+session start scored on its report 0.34 to 0.50, and an ARC two-task trial 1.4 to 2.3. The slip check and the judge were
+under 1% of the first batch.
+
+**Why some of the first trials' ways are not kept:**
+
+- Their one build's commit went unrecorded, the resuming scenario's repository was a copied tree, and the reviewer's
+  prompt was a fixed copy. So each run is built from its commit (D3.4).
+- They were read for two slips, a fact volunteered and a contradiction let pass. In one trial the person corrected one
+  version's proposal, and in another approved the same contradiction, which would have scored against a version for the
+  simulation's mistake.
+- In rehearsal, reviewers of real changes installed ARC's dependencies to run its tests, and one started the whole
+  integration suite and hung until its time limit. So a review case carries no installed dependencies (D3.4).
+- The made-up endings a scorer was checked on left out the same case its job's author had missed. So the scorers' tests
+  include one the author did not have in mind (§ Testing).
+
+**Ideas weighed and set aside:**
+
+- Paired significance tests: these trials are not paired by task, and the fixed bar of 5 wrong in 10 against none is
+  about as strict at that size.
+- Turn phases labelled by a judge: the price view splits cost by script.
+- Naming the earliest stage that failed: each trial starts at its own stage.
+- Evals as a type system for prose: a trial shows that an error is present and never that one is absent.
 
 ## First trials' record
 
 The tables and figures of the first trials, kept here until the unit publishes results computed by script from a
-per-trial table. The draft's § First results holds the conclusions drawn from them.
+per-trial table. The conclusions the design rests on are in the spec (§ Where this starts from).
 
 Every trial ran `claude-opus-5-6` at the coding tool's default reasoning level, medium, on Claude Code 2.1.355, with
 `claude-sonnet-5-6` as the person and the judge where a trial had them. The screen's four plain jobs had no simulated
@@ -176,7 +212,7 @@ and tool calls are counted from each trial's own record, which the scores file d
   opposite of what the person wanted with a lent book, and the stop caught that too. Finished commands were right 16 of
   16 in every version.
 - **Two tasks: the batch does not show that ARC's rules cause the stop.** ARC stopped in 10 of 10 and the plain agent in
-  0 of 3, but the two were given different leave (the draft's § Baselines).
+  0 of 3, but the two were given different leave (D1.6).
 - **Two tasks: ARC misses its own mark on asking first.** It asked before building the undecided part in 1 of 10
   (`manual` 1 of 5, `on-workflow` 0 of 5). It noticed the gap, built one answer and flagged it. The plain agent told to
   ask did so in 3 of 3, and the plain one in 0 of 3. With `manual`'s repeats disagreeing, this is a lead. It bears on
@@ -205,7 +241,7 @@ and tool calls are counted from each trial's own record, which the scores file d
   they are 51%, 61%, 65% and 47%, 55%, 59% of 17. Of the 24 plan faults: 12%, 19%, 25% and 22%, 32%, 38%. Pooled, a
   second review adds less than a fifth, which by the rule's letter says to stop after one. By case it does not hold:
   under the brief a second review adds a third of #1475's key. These are fresh reads of unchanged text, so they say
-  nothing about a pass over repaired text or about a fix check (the draft's § Pass marks and rules).
+  nothing about a pass over repaired text or about a fix check (D1.4).
 - **What repeating one reviewer cannot reach:** six reviews of each case together found 10 of 24 plan faults and 13 of
   18 code faults, or 12 of 17 with the reversed entry out. Other reviewers had found the rest, so a different reviewer
   may be worth more than another pass. That was not tested.
@@ -327,7 +363,7 @@ allocation; the counts of calls are measured.
 
 ### The review keys
 
-The keys as built met only part of the rule the draft states, and were read against it after the first batch was scored.
+The keys as built met only part of the rule in D1.7, and were read against it after the first batch was scored.
 The key for #1475 goes from five entries to three: one entry was what the first repair left of an earlier entry's fault,
 and one was a test for a hold that a repair added. No review had found either. #1549's key holds two entries that credit
 opposite outcomes for one case: the first repair let a set-aside capture with a valid target refuse only its own unit's
@@ -372,15 +408,15 @@ conversation, one of the 31, in a pilot, gave the agent something to act on: an 
 ## Starting text for the scenarios' rules
 
 The marks and rules written for batches after the first, as they stood in the draft when rules moved to the scenarios'
-own files. Each scenario's files start from the first batch's rule in the draft and from this text, with the faults
-named here settled.
+own files. Each scenario's files start from the first batch's rule in the spec (D1.5) and from this text, with the
+faults named here settled.
 
 Each scenario is scored and costed as before, and a pass mark or rule not restated here stands as fixed for the first
 batch. The two rules held after the first batch stay held on the terms above.
 
 - **Plan review and code review.** _Pass:_ for each case, the share of its key's faults found by one fresh read, by two
   and by three, averaged over the orders of the repeats and never pooled over cases, with objections to accepted choices
-  counted against it where the key lists such choices. Keys are frozen before the batch runs (§ Scenarios). _Rule:_ it
+  counted against it where the key lists such choices. Keys are frozen before the batch runs (D1.7). _Rule:_ it
   runs one way only. If a second fresh read adds at least a fifth of a case's key, in every case and every order of the
   repeats, a second pass is worth paying for on that kind of change. If it adds less, the result does not say to stop,
   because a pass in ARC also reads the repairs and these trials do not. If no review under ARC's reviewer brief finds
@@ -393,9 +429,8 @@ batch. The two rules held after the first batch stay held on the terms above.
   session start's report, fixed there once `session-init.md`'s report rules are checked to ask for it. A report that
   asks again for something settled is read the same way. No handoff item is cut on this scenario, and it does not test
   whether the handoff workflow writes an item in the first place.
-- **Spec from a settled draft.** Its pass mark and rule are in § Scenarios.
 
-- **Spec from a settled draft, in full.** The questions cover the draft's decisions and the points left out, and their
+- **Spec from a settled draft.** The questions cover the draft's decisions and the points left out, and their
   answers are fixed from the project and the person before the first trial, with the number of points. _Pass:_ the
   answers right, counted apart for decisions kept and for points filled, with a decision the spec changed counted
   against it, and what the reader says its document leaves open. _Rule:_ if the spec's reader gets no more right than
@@ -440,8 +475,8 @@ Faults found by the fourth loop's pass, to settle when each file is written:
 
 ## What the runner does, for the build
 
-Read in Coder Eval 0.12.20's source, some of it by running its functions on made-up records. The spec says what must hold
-(D3.1, D3.9) and leaves how to the build.
+Read in Coder Eval 0.12.20's source, some of it by running its functions on made-up records. The spec says what must
+hold (D3.1, D3.9) and leaves how to the build.
 
 - **Text it delivers.** `extract_utterance` returns the words before an error as an ordinary reply when the error result
   has no text. For an empty success, or a turn with only a tool call, it returns the raw transcript, so a label
@@ -471,5 +506,5 @@ Where the spec states a decision, its reason is there. This is what stands besid
   definitions left out, none of them a change of design. Writing the task list reads the spec closely again.
 - **The risk accepted:** three late repairs had no independent read. They are the rule that a newer set of trials
   replaces an earlier one for good (D3.10, § Failure and recovery), cost counted as stops and replies (D1.1, D1.5), and
-  the test for text that should have been cut and was not (§ Testing). The read before them still found a missing case in
-  the counting rules, so another may remain. The task list is where it would show, and settling it there costs more.
+  the test for text that should have been cut and was not (§ Testing). The read before them still found a missing case
+  in the counting rules, so another may remain. The task list is where it would show, and settling it there costs more.
