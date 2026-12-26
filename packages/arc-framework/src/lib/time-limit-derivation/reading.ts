@@ -32,7 +32,11 @@ export interface DerivationReading extends TimeLimitReading {
  */
 export function readDerivation(window: RunWindow, knownFailures: readonly KnownFailureEntry[],
   port: DerivationPort = githubDerivationPort): DerivationReading {
-  const reports = readRunReports(window, port);
+  return readDerivationReports(readRunReports(window, port), knownFailures);
+}
+
+/** read samples and classify stops from already selected and downloaded reports */
+export function readDerivationReports(reports: readonly RunReports[], knownFailures: readonly KnownFailureEntry[]): DerivationReading {
   const { cases, rows } = readReportRows(reports);
   const runs = reports.map(({ id, kind, attempt, headSha, platforms, artifacts }) => ({
     id, kind, attempt, headSha, platforms, archives: artifacts.map(({ name, digest }) => ({ name, digest })),

@@ -2,6 +2,7 @@
 
 import { derivationArtifact, SHA256_DIGEST_PATTERN, type DerivationArtifact, type DerivationPlatform } from "./artifacts.js";
 import { githubDerivationPort, type DerivationPort } from "./github.js";
+import type { DerivationRecord } from "./table-file.js";
 
 const workflowPath = ".github/workflows/full-portability.yml";
 const commit = /^[0-9a-f]{40}$/u;
@@ -84,11 +85,50 @@ function readReports(run: DerivationRun, port: DerivationPort): RunReports {
   if (artifacts.length === 0 && run.kind !== "night") {
     throw new Error(`Run ${run.id} has no report archive at attempt 1. Read a run with attempt 1 reports or drop run ${run.id}.`);
   }
+  const platforms = [...new Set(artifacts.map(artifact => artifact.platform))];
+  return downloadReports({ ...run, platforms }, artifacts, port);
+}
+
+function downloadReports(run: DerivationRun & Pick<RunReports, "platforms">,
+  artifacts: readonly ReportArchive[], port: DerivationPort): RunReports {
   const downloaded = [...artifacts.length === 0 ? [] : port.download(run.id, artifacts)];
   const reports = new Map(downloaded.map(([name, { report }]) => [name, report]));
   const records = new Map(downloaded.flatMap(([name, { record }]) => record === undefined ? [] : [[name, record]]));
-  const platforms = [...new Set(artifacts.map(artifact => artifact.platform))];
-  return { ...run, platforms, artifacts, reports, records };
+  return { ...run, artifacts, reports, records };
+}
+
+type RecordedRun = DerivationRecord["runs"][number];
+
+function recordedArchive(run: DerivationRun, { name, digest }: RecordedRun["archives"][number],
+  listing: ReadonlyMap<string, ReturnType<DerivationPort["artifacts"]>[number]>): ReportArchive {
+  const prefix = `Run ${run.id} report archive ${name}`;
+  const artifact = derivationArtifact(name);
+  if (artifact?.attempt !== run.attempt) throw new Error(`${prefix} is not a report for attempt ${run.attempt}.`);
+  const listed = listing.get(name);
+  if (listed === undefined) throw new Error(`${prefix} is missing. Replay needs every recorded archive.`);
+  if (listed.expired) throw new Error(`${prefix} is expired. Replay needs every recorded archive.`);
+  const observed = typeof listed.digest === "string" ? listed.digest : "(no SHA-256 digest)";
+  if (observed !== digest) throw new Error(`${prefix} has a different digest. Expected ${digest}, listed ${observed}.`);
+  return { ...artifact, digest };
+}
+
+function readRecordedRun({ archives, ...run }: RecordedRun, port: DerivationPort): RunReports {
+  if (archives.length === 0) return downloadReports(run, [], port);
+  let listed: ReturnType<DerivationPort["artifacts"]>;
+  try {
+    listed = port.artifacts(run.id);
+  } catch (error) {
+    const names = archives.map(({ name }) => name).join(", ");
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Cannot list run ${run.id} to check its recorded report archives (${names}). ${reason}`, { cause: error });
+  }
+  const listing = new Map(listed.map(item => [item.name, item]));
+  return downloadReports(run, archives.map(archive => recordedArchive(run, archive, listing)), port);
+}
+
+/** read only the report archives recorded for replay, checking the listed evidence before downloading it */
+export function readRecordedRunReports(runs: DerivationRecord["runs"], port: DerivationPort): RunReports[] {
+  return runs.map(run => readRecordedRun(run, port));
 }
 
 /** read attempt 1 reports from the completed scheduled window and any named runs */

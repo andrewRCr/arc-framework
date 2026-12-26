@@ -30,6 +30,7 @@ function run(args: readonly string[], overrides: Partial<DerivationCommand> = {}
   const exit = runTimeLimitDerivation(args, {
     read: () => reading,
     write: () => { throw new Error("Unexpected write"); },
+    replay: () => { throw new Error("Unexpected replay"); },
     stdout: text => { stdout += text; },
     stderr: text => { stderr += text; },
     ...overrides,
@@ -87,4 +88,45 @@ it("keeps the reading and its exit code when no write is requested", () => {
 
   expect(actual).toEqual({ exit: 0, stdout: `${describeReading(reading)}\n`, stderr: "" });
   expect(actual.stdout).toContain("Runs read: 0");
+});
+
+const resultFile = "results/recorded table.json";
+const sha = `sha256:${"a".repeat(64)}`;
+const otherSha = `sha256:${"b".repeat(64)}`;
+
+it("passes the replay file path intact and prints the matching digest with exit 0", () => {
+  const actual = run(["--replay", resultFile], {
+    replay: file => {
+      if (file !== resultFile) throw new Error(`Cannot read ${file}`);
+      return { status: "matched", digest: sha };
+    },
+  });
+  expect(actual).toEqual({ exit: 0, stdout: `Replay matches ${sha}.\n`, stderr: "" });
+});
+
+it.each([
+  ["--replay"], ["--replay", ""], ["--replay", "--write"], ["--replay", resultFile, "--nights", "1"],
+  ["--write", "--replay", resultFile], ["--run", "--replay", resultFile], ["--replay", resultFile, "--replay", resultFile],
+].map(args => ({ args })))("exits 1 with usage on malformed replay arguments $args", ({ args }) => {
+  expect(run(args)).toMatchObject({ exit: 1, stdout: "", stderr: expect.stringMatching(/^Usage: [\s\S]+--replay <table file>/u) });
+});
+
+it.each([
+  { actual: otherSha, message: `Replay differs. Expected ${sha}, reproduced ${otherSha}.\n` },
+  { actual: null, message: `Replay differs. Expected ${sha}, but no output would be written.\n` },
+])("prints the replay difference and exits 1 when the recomputed digest is $actual", ({ actual, message }) => {
+  expect(run(["--replay", resultFile], { replay: () => ({ status: "different", expected: sha, actual }) }))
+    .toEqual({ exit: 1, stdout: "", stderr: message });
+});
+
+it("prints the replay stop and its listing and exits 1", () => {
+  const reason = "Check out the recorded revision clean and retry.";
+  const lists = [{ kind: "tree", files: ["vitest.config.ts"] }];
+  expect(run(["--replay", resultFile], { replay: () => ({ status: "stopped", reason, lists }) }))
+    .toEqual({ exit: 1, stdout: `${JSON.stringify(lists[0])}\n`, stderr: `${reason}\n` });
+});
+
+it("reports a replay file read failure and exits 1", () => {
+  expect(run(["--replay", resultFile], { replay: () => { throw new Error(`Cannot read ${resultFile}`); } }))
+    .toEqual({ exit: 1, stdout: "", stderr: `Cannot read ${resultFile}\n` });
 });
