@@ -723,8 +723,9 @@ not run again, and is scored if it has no score. An attempt that ended undecided
 scenario's full run (D5.3), added repeats (D1.5), a rehearsal, a screen's three more trials (D4.4), a gate or a
 comparison (D4.5), or a rerun (D5.5). So a stopped batch knows what it still owes, down to a scenario it never reached.
 
-**A newer set replaces the earlier one of its kind for good.** Once the newer set's first trial starts, a restart skips
-the earlier set, scoring included. Added repeats and a rehearsal replace nothing.
+**A newer set replaces the earlier one for good.** Once the newer set's first trial starts, a restart skips the earlier
+set, scoring included. This holds for a scenario's full run, a screen's three more trials, a gate or a comparison, and a
+rerun. Added repeats and a rehearsal replace nothing.
 
 #### D3.11 — Caps, and what is counted
 
@@ -759,8 +760,8 @@ the judge; the coding tool's and the runner's versions; the set of trials it bel
 seconds, stops, replies and tool calls; each check's outcome; and why any attempt was void.
 
 A second table lists the sets (D3.10): what each is, when it started, the trials it planned, and, for a screen's three
-more trials or for added repeats, the run they add to. Once a result is published, these tables are all that is left to
-say which run was which.
+more trials or for added repeats, the run they add to. A trial's records may be gone once its result is published, so
+these tables have to say which run was which.
 
 Seconds run from the trial's start to its end, with the slip check and scoring left out. Tool calls are those of the
 agent and of every session it started. The harness records the commit and the tool's version itself. The runner's own
@@ -1129,12 +1130,12 @@ them.
 instrument from its first results would cost a second spec and task list and land the results second, and nothing needs
 the instrument before them.
 
-The task list has six phases of work and one of verification, at about 1,000 lines, and the change is forecast at 6,200
-to 8,200 lines. The first two are at this project's marks for deciding the boundary again (`assess-boundary-fit.md`),
-and the third is under its 10,000-line mark. Decided on that evidence, it stays whole. The one cut the design suggests
-is to move the release command out. That would add a second spec, task list and set of reviews, and would take choosing,
-pricing and running a release with one command out of this change. The check after the first published results can still
-move it.
+The task list has six phases of work and one of verification, at about 1,100 lines, and the change is forecast at 6,200
+to 8,200 lines. The first two are at or past this project's marks for deciding the boundary again
+(`assess-boundary-fit.md`), and the third is under its 10,000-line mark. Decided on that evidence, it stays whole. The
+one cut the design suggests is to move the release command out. That would add a second spec, task list and set of
+reviews, and would take choosing, pricing and running a release with one command out of this change. The check after the
+first published results can still move it.
 
 The change is still a large review, so it is reviewed in chunks. If the build shows it passing the 10,000-line mark, the
 boundary is decided again.
