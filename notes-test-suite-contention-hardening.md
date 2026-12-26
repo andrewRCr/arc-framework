@@ -909,6 +909,20 @@ Phase 4's 186 changed and importing test files at `50df43c7b0`, on the Windows a
 - **No further Windows batches** run this phase. The twice-failed cases vary between attempts at today's limits, so
   Phase 4's Windows evidence comes from `main`'s nightly and from 5.6's dispatch at the derived limits.
 
+## Limits raised on `main` before the next base merge, 2026-12-26
+
+`review-orchestration-right-sizing` raises three limits in `9aa2d15bb5`, expected on `main` before this unit's next base
+merge, each from measured hosted durations.
+
+- **The settled-copies setup in `store-cli-counts.e2e.test.ts`**, its `beforeAll` (`SETTLED_COPIES_TIMEOUT_MS` there),
+  from 360 s to 600 s: setup medians of about 158 s and 173 s, an estimated 405 to 430 s on a slow hosted runner, and
+  timeouts at 360 s in hosted runs `51676685174` and `51699259875`. It conflicts with this branch's
+  `FIXTURE_COPIES_TIMEOUT_MS = timeLimit("interim360s")`, which both of the file's setup hooks take. The merge keeps
+  that setup at 600 s or more through a class of that value, which the interim table does not yet hold. The script never
+  sizes a hook (1.5), so the first derivation carries it as an evidenced move (1.8) and lowers nothing (A11).
+- **Two Windows limits:** `cliTimeout` in `__tests__/helpers/hosted-admission-e2e.ts`, a file the merge brings, to
+  120 s, and one case in `review-older-history.e2e.test.ts` to 180 s, which that unit is still measuring.
+
 ## Interim classes
 
 Task 2.1.a, at `fce9843b53`. A syntax scan of `__tests__/` (fixtures aside) and `vitest.config.ts` read every case,
