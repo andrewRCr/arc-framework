@@ -40,20 +40,16 @@ export function shardJobs(id: string, port: Pick<CheckPort, "jobs">, run: Run): 
   });
 }
 
+/** leave out the jobs GitHub lists again under a later attempt that did not run them, which keep their start time */
+export function jobsThatRan<T extends { name: string; attempt: number; started_at?: string | null | undefined }>(jobs: readonly T[]): T[] {
+  return jobs.filter(({ name, attempt, started_at }) => started_at === undefined
+    || !jobs.some(earlier => earlier.name === name && earlier.attempt === attempt - 1 && earlier.started_at === started_at));
+}
+
 /** find the last attempt that ran each shard */
 export function lastShardAttempts(shards: readonly ShardJob[]): LastAttempts {
   const last = { Windows: new Map<number, number>(), macOS: new Map<number, number>() };
-  const starts = new Map<number, Map<string, string | null>>();
-  for (const { name, attempt, started_at } of shards) {
-    const jobs = starts.get(attempt) ?? new Map<string, string | null>();
-    jobs.set(name, started_at);
-    starts.set(attempt, jobs);
-  }
-  for (const { name, os, shard, attempt, started_at } of shards) {
-    // GitHub returns carried jobs under the new attempt but keeps their original start time
-    if (attempt > 1 && started_at === starts.get(attempt - 1)?.get(name)) continue;
-    last[os].set(shard, Math.max(attempt, last[os].get(shard) ?? 0));
-  }
+  for (const { os, shard, attempt } of jobsThatRan(shards)) last[os].set(shard, Math.max(attempt, last[os].get(shard) ?? 0));
   return last;
 }
 
