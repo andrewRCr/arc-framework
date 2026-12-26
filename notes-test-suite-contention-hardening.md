@@ -1773,7 +1773,6 @@ Found by the audits of 5.3 and 5.4. Each at depth `medium`, a contained set of d
   running a second pass, and the task audits before 5.3 and 5.4 start check these fixes against the code. Stop reason:
   `owner-accepted`.
 
-
 ## Grounding audit of 5.3 and 5.4, 2026-12-26
 
 Grounding-only audit of 5.3 and 5.4 as A9 to A11 and their pass-1 fixes left them, against the code at `6eabedbeac`, by
@@ -1804,4 +1803,5 @@ findings, each verified at source.
   the protected values and every final limit.
 - **Confirmed.** The lifted run's finished setups bound the hook class at 600,000 effective ms on Windows;
   `NESTED_CALL_LIMIT` needs 214,750 ms on Windows at a class ratio of 3.2 and a factor of 2, which A11 forces.
+
 ---
