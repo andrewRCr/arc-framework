@@ -972,11 +972,11 @@ design unit's stop is honored at zero passes today (`resolveReviewPolicy` checks
 source); the Errand whose first source cannot run has no stop today, and gains this one.
 
 **One command and one record, for every vehicle.** The stop is a typed command and never a hand-composed lane judgment.
-It needs no open pull request. Its record holds the pair (D1.5), the fixes it was given with, and for fixes made after
-publication whether they change a shipped outcome or add a deferral (D2.11), the head and pass count it was given at,
-and the Owner's reason for accepting the risk, as the Owner gave it. The pass count is provenance of the judgment and
-not authority over a later head. Today the stop is dropped when a Candidate advances, so the fix it authorized destroys
-it, and an Errand's stop is per head and cannot be given in the ask that approves a fix. Both go.
+It needs no open pull request. Its record holds the pair (D1.5), the fixes it was given with, and for a design unit's
+fixes made after publication whether they change a shipped outcome or add a deferral (D2.11; A13), the head and pass
+count it was given at, and the Owner's reason for accepting the risk, as the Owner gave it. The pass count is provenance
+of the judgment and not authority over a later head. Today the stop is dropped when a Candidate advances, so the fix it
+authorized destroys it, and an Errand's stop is per head and cannot be given in the ask that approves a fix. Both go.
 
 For an Errand and a singleton the stop is the only acceptance. The stored applicability selections go (D1.15), and the
 pending re-verification state goes with the Candidate, so a re-verification needs no stop of its own.
@@ -1582,13 +1582,15 @@ resets the integration boundary to `candidate-review-pending` (`reopen-store.ts`
 recorded a deviation, a supersession or a deferral, or a fix made after publication changed a shipped outcome or added a
 deferral. A `[x]` mark is given both for a criterion met as planned and for one met through a named deviation
 (`validate-criteria`), so the walk's entry names its deviation, or none, and the launch records it beside the mark
-(D1.2). A fix made after publication says at its ask whether it changes a shipped outcome or adds a deferral, which need
-not touch any criterion, so the answer is the launch's and not a criterion's: the next launch at a head holding the fix
-records it, as each such head gets one for its read or its re-marking (D1.13), and where a stop given with the fix
-leaves no launch there, the stop's record holds it (D1.11). Readiness reads the last launch's marks and deviations and
-every such answer recorded since publication, and not whether the section is present. Otherwise the archive is composed
-from the criteria marks and the pull request's description. Release notes are unchanged. Code requires the section today
-(`readiness-artifact-facts.ts` reports `missing-completion-notes`), and that fact changes with the text.
+(D1.2). A design unit's fix made after publication says at its ask whether it changes a shipped outcome or adds a
+deferral, which need not touch any criterion, so the answer is the launch's and not a criterion's: the next launch at a
+head holding the fix records it, as each such head gets one for its read or its re-marking (D1.13), and where a stop
+given with the fix leaves no launch there, the stop's record holds it (D1.11). Readiness reads the last launch's marks
+and deviations and every such answer recorded since publication, and not whether the section is present. Otherwise the
+archive is composed from the criteria marks and the pull request's description. Release notes are unchanged. Code
+requires the section today (`readiness-artifact-facts.ts` reports `missing-completion-notes`), and that fact changes
+with the text. An Errand's fix is asked neither, since an Errand composes no completion notes and nothing would read the
+answers (A13).
 
 **A fix made after publication**, whatever drew it (a hosted reviewer, a failed CI run, a local read), refreshes the
 release notes and the pull request's description where it changes a shipped outcome or adds a deferral, and counts as a
@@ -2268,5 +2270,7 @@ through its amendment route.
   _Supersedes:_ none. _Trigger:_ 6.6.b must-stop. _Work:_ 6.6.R. _Revalidated:_ 7.6.
 - **A12** — 2026-12-26 — task: publication compares with the base the remote holds now, and its printed steps say so.
   _Supersedes:_ none. _Trigger:_ 7.6 segment. _Work:_ 7.R2. _Revalidated:_ 7.6.
+- **A13** — 2026-12-26 — design: after publication only a design unit's fix is asked its two questions, not an Errand's.
+  _Supersedes:_ D1.11, One command and one record. _Trigger:_ door. _Work:_ 7.R3. _Revalidated:_ pending → 8.1.
 
 ---
