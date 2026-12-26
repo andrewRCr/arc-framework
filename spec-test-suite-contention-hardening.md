@@ -183,14 +183,16 @@ project's `hookTimeout` unless the hook declares a limit (`beforeEach` and its p
 **1.6 Helper limits.** Every limit a test helper applies, whether a constant, a parameter default, a limit in a worker
 process or a limit in code a test generates for its child, is a named class times the platform factor.
 
-- A helper's class is a reviewed input. The first derivation's diff sets it from today's value rounded up to a class,
-  and only an evidenced move (1.8) changes it. The script never sizes it, and lists it for review when a stop at that
-  limit appears (§ 8.4).
+- A helper's class is a reviewed input. The first derivation's diff sets it from today's effective limit on every
+  platform, rounded up to a class (A11), and only an evidenced move (1.8) changes it. The script never sizes it, and
+  lists it for review when a stop at that limit appears (§ 8.4).
 - A helper that stops at its own limit hands back `TestTimeLimitError` (§ 13). A limit inside a worker process or
   generated child code, or a watchdog that rejects with a plain error, reaches the test as an ordinary failure instead
   (§ Stated limits).
 - A watchdog built from a timer, which rejects or fails a wait when the timer fires, is a helper limit too, as in
   `__tests__/helpers/store/read-only-git-remote.ts`, which gives its Git daemon 5 s to become ready.
+- A wait that gives up at a deadline, `vi.waitFor`, `vi.waitUntil` or `expect.poll`, takes that deadline from a class,
+  and one called with no timeout takes an explicit class at today's 1 s default (A10).
 - A helper in a separate worker process takes the class its parent passes. Two limits that must keep their order take
   named classes in that order, which a common factor preserves: `BARRIER_WAIT_TIMEOUT_MS` (30 s) in
   `__tests__/e2e/race-worker.ts` must outlast `DEFAULT_READY_TIMEOUT_MS` (20 s) in `__tests__/e2e/true-race.ts`.
@@ -228,8 +230,8 @@ reads no samples from it.
 - The script raises a declaration's class or a platform's factor when one sample needs it, and never lowers one.
 - It lists what could come down (§ 8.4). A session lowers from that list in a reviewed change, re-checking the effective
   limits that result, every class and factor it lowers taken together, against the samples of every case they reach and
-  against every ordered pair (1.6, A7). The first derivation is such a change: it sets each declaration's class from its
-  samples, below today's value where they allow (§ 8.3).
+  against every ordered pair (1.6, A7). The first derivation is such a change, but lowers nothing: no effective limit it
+  writes is below today's on any platform (§ 8.3, A11).
 - Outside the script, a declaration moves to a slower class only in an ordinary reviewed change that carries the case's
   measured durations (an evidenced move). A move up stands, since the script never lowers.
 - A declaration the first derivation protects with a floor (8.3) carries it in the table: its effective limit on the
@@ -255,8 +257,10 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
 - **The table.** A checked-in data file beside the module holds each class's Linux value, each platform's factor, the
   hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the ordered pairs (1.6, A7), the
   reviewed inputs each with the source revision its change was made against (8.6), each declaration they concern named
-  by a reference that survives a line shift (8.6, A8), and the derivation record: each run ID and attempt read with its
-  platform, the locating run (8.5, A8), and the source revision the table was derived at.
+  by a reference that survives a line shift (8.6, A8), and the derivation record: each run read, by ID, attempt, head,
+  platforms and role (a night, a branch-head dispatch, the locating run (8.5, A8) or the lifted run), with the name and
+  digest of each report archive read; the declarations the session edited (8.6), by reference; and the source revision
+  the table was derived at (A9).
 - **The lift.** The class function is the one place a lift applies: under a lift it returns ten times its value, capped
   by the lift cap. Only the lifted run's throwaway branch switches the lift on (§ 7); `main` carries no lift switch.
   Until the first derivation, `nestedRunLimit` applies the cap again after its Windows ×3, so no lifted limit exceeds
@@ -298,7 +302,8 @@ rules' tests.
   their modifiers, and the hooks in 1.5), and a `timeout` property in their options object; any `timeout` or `timeoutMs`
   property or parameter default anywhere under `__tests__/`; and the argument of `AbortSignal.timeout`.
 - **What it accepts:** a call to the class function, or a name.
-- **What it rejects:** a numeric literal, arithmetic on one, and a name that resolves within the same file to either.
+- **What it rejects:** a numeric literal, arithmetic on one, a name that resolves within the same file to either, and a
+  `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no timeout, which would wait Vitest's unscaled 1 s (A10).
 - **The exception:** a limit a test checks passes through the unscaled constructor (§ 2) and carries the rule's disable
   comment with its reason (ESLint's `--` description); the rule rejects the constructor anywhere else.
 - **Helpers, through the type check.** Tests are linted without type information (`tseslint.configs.disableTypeChecked`
@@ -451,8 +456,12 @@ shared declarations; other listed items are expected rarely, each costing a read
 
 **8.3 The first derivation** reads `main`'s nightlies in the window, the branch-head dispatches (§ 5), a whole-suite
 dispatch at the head it edits (8.5) and the lifted run, the last three by run ID. It replaces the interim classes and
-factors with derived ones, folds in `nestedRunLimit`'s ×3, and proposes every named setting's default. It may set a
-class below today's value, as a reviewed lowering (1.8). Its rules:
+factors with derived ones, folds in `nestedRunLimit`'s ×3, and proposes every named setting's default. It lowers nothing
+(A11): each declaration, helper, project default and other class call takes the smallest class that meets the rules
+below and whose effective limit on every platform is at least today's there, `nestedRunLimit`'s ×3 included, and a
+factor the fit would set below today's 1 stays 1, to come down only from the list (8.4). Where keeping a limit at
+today's would break the ceiling, the script writes nothing and lists it. It finds every class call under the tests, not
+only those a row reaches, and writes each that no row reaches by the rule for a declaration with no sample. Its rules:
 
 - a declaration with samples takes the smallest class that covers them on every platform with the margin, or, when no
   class within the ceiling does, the highest the ceiling allows (1.7, A6);
@@ -462,13 +471,14 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
   platform (1.8);
 - a declaration whose case failed in a report without the shard record is held at today's effective limit or above
   (§ 6);
-- a declaration with no sample on any platform, skipped or failing for another reason everywhere, keeps today's value
-  rounded up to a class;
+- a declaration with no sample on any platform, skipped or failing for another reason everywhere, keeps today's
+  effective limit on every platform, rounded up to a class;
 - a declaration that registers several cases takes the highest class any of them needs;
 - a classed declaration in an ordered pair takes a class that keeps the pair in order on every platform its test runs, a
   classed outer at least one class above a classed inner, and one that no class keeps in order is listed (1.6, A7);
-- each helper class takes today's value rounded up to a class, each project default as 1.4 states, and every project's
-  `hookTimeout` the hook class, at least the lifted limits its suite hooks finished under (1.5).
+- each helper class takes today's effective limit on every platform, rounded up to a class, each project default as 1.4
+  states, and every project's `hookTimeout` the hook class, at least the lifted limits its suite hooks finished under
+  (1.5).
 
 **8.4 Lists.** Each run prints:
 
@@ -503,21 +513,31 @@ location that a wrapper maps; a row whose file, wrapper source or binding file c
 and the source the script reads; and a row whose call the script does not recognize. A renamed case starts a new history
 (§ 6). Before it writes, the script checks that the head is still the one it read and that no file under the package's
 tests or its Vitest config differs from that head, a new file included; any difference withholds every write, which is
-listed for the session to run it again. The script rewrites the class at each declaration, upward only outside the first
-derivation, to the highest any of its rows needs.
+listed for the session to run it again. The script rewrites the class at each declaration, upward only, the first
+derivation included (A11), to the highest any of its rows needs.
 
 **8.6 Reproducibility.** Helper classes, the hook class, the floors, the ordered pairs (A7) and evidenced moves are
 reviewed inputs: the script never derives them. The table names the declaration each concerns by a reference that
 survives a line shift: a named constant by its file and binding, an unnamed call by its file and the full names of the
-cases it registers (A8); a limit with neither, a hook's, a helper's or one inside a test body, takes a named binding in
-the change that records it. A reference that does not resolve to exactly one declaration in the source the script reads
-stops the change it guards, which is listed. The table records each with the source revision the change that set it was
-made against, since a change cannot name its own commit, beside the runs read, the settings and the source revision. A
-replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case
-classes and factors: given the prior table, the reviewed inputs, that revision and those runs, the script reproduces its
-raises and its lists while the runs' report artifacts are kept (`retention-days: 90` in
-`/.github/actions/full-portability-shard/action.yml`). Edits a session made for rows the script listed (8.5) and its
-lowerings from the list are not the script's, and their reviewed diffs name them.
+cases it registers (A8); a limit with neither, a hook's, a helper's, one inside a test body or a project's hook default,
+takes a named binding in a commit that changes no limit's value and lands before the derivation that records it reads
+the source, so every reference resolves at the source revision the table records (A10). A reference that does not
+resolve to exactly one declaration in the source the script reads stops the change it guards, which is listed. The table
+records each with the source revision the change that set it was made against, since a change cannot name its own
+commit, beside the runs read, the settings and the source revision. A replay takes the reviewed inputs as given, the
+first derivation's from the table it wrote, and recomputes only case classes and factors: given the prior table, the
+reviewed inputs, that revision and those runs, the script reproduces its raises and its lists while the runs' report
+artifacts are kept (`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`). Edits a session made
+for rows the script listed (8.5) and its lowerings from the list are not the script's, and their reviewed diffs name
+them, as the record does by reference (A9).
+
+The script reads every report its record will name, or stops: a run named to it, or one a record names, with no report
+at its attempt, or a report whose digest differs from the record's, stops it before it writes, so a missing run never
+reads as an empty one (A9). A replay checks out the recorded source revision clean and runs that revision's own script
+on the record alone: the recorded reports, each matched to its digest; the settings, all nine, the ceiling as its share
+of the job, and the reviewed inputs that the result's table records; and the known-failures list as that revision holds
+it. It compares its whole output with the result, the table, every declaration's class and the lists, leaving out the
+session edits the record names, and a missing, expired or changed report stops it before it writes (A9).
 
 **8.7 When it runs.** When the near-limit list (§ 9) asks for it, at the re-derivation cadence, and at each inbox drain
 (§ 10). A scheduled workflow opening pull requests is set aside: the table changes rarely and is a reviewed record.
@@ -564,8 +584,8 @@ as an Errand. Fixes keep fresh mutable repositories, real Git and every assertio
 2. **The lifted run** (§ 7), once its conditions hold.
 3. **The first derivation** (§ 8.3) with the derivation script's raising and mapping (8.1, 8.2, 8.5, 8.6): one reviewed
    diff setting the classes, factors, settings, hook class, helper classes, project defaults and every declaration's
-   class, and removing the interim classes and `nestedRunLimit`. The cut-case sites (§ 15) land first, before the
-   dispatch that locates every case (A3).
+   class, and removing the interim classes and `nestedRunLimit`. The cut-case sites (§ 15) and the names and classes
+   8.6 and 1.6 ask for (A10) land first, before the dispatch that locates every case (A3).
 4. **The near-limit list and re-derivation:** the metadata for every project and the nightly step (§ 9), and the
    script's lists (8.4).
 5. **The store-suite profile** (§ 11).
@@ -862,6 +882,16 @@ This change lands when:
     the same file and full name, list a row that run lacks, holds in rows that do not share one location, or holds only
     with no location no wrapper maps, and map a one-limit wrapper's unlocated rows; and a table reference resolves to
     exactly one declaration or stops the change it guards.
+16. **A replay reproduces the derivation from its record** (A9): from a clean checkout of the recorded source revision,
+    given the reports the record names, each matched to its digest, and the recorded settings and reviewed inputs, the
+    script reproduces the table, every declaration's class and the lists, apart from the session edits the record names;
+    a missing, expired or changed report stops it before it writes, as one stops the first read.
+17. **Every limit is named and classed before a derivation reads it** (A10): each reference the table records resolves
+    to exactly one declaration at the source revision it records; no `vi.waitFor`, `vi.waitUntil` or `expect.poll` call
+    under `__tests__/` waits on a deadline no class sets, and the lint rule rejects one given no timeout; and no
+    watchdog timer uses a bare value.
+18. **The first derivation lowers nothing** (A11): in its diff no effective limit on any platform is below the one it
+    replaces, and no factor is below 1.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -904,3 +934,9 @@ the Linux leg's shard count.
   _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.R2. _Revalidated:_ pending → 5.6.
 - **A8** — 2026-12-24 — design: one run locates every row, a one-limit wrapper maps unlocated rows, and the table
   names declarations durably. _Supersedes:_ § 8.5 ¶1. _Trigger:_ 5.2 door. _Work:_ 5.2.R. _Revalidated:_ pending → 5.6.
+- **A9** — 2026-12-26 — spec-depth: the table records each report it read, and a replay runs the recorded revision's
+  script on that record alone. _Supersedes:_ none. _Trigger:_ 5.3 door. _Work:_ 5.3.R. _Revalidated:_ pending → 5.6.
+- **A10** — 2026-12-26 — design: reviewed inputs' names, and classes for default polls and watchdogs, land before
+  the derivation. _Supersedes:_ § 8.6 ¶1. _Trigger:_ 5.3 door. _Work:_ 5.R3. _Revalidated:_ pending → 5.6.
+- **A11** — 2026-12-26 — design: the first derivation lowers no effective limit below today's on any platform.
+  _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
