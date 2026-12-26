@@ -3,6 +3,7 @@ import { boundHolderLookup } from "../helpers/store/bound-checkout.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { afterEach, expect, it } from "vitest";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -168,15 +169,48 @@ it("hands over a branchless unit whose detached checkout is at published base", 
   expect(await runHandover(f.context, { name: "example", to: "another-user" })).toMatchObject({ status: "handed-over",
     report: { branch: null, unsharedCommits: [], heldOnlyCommits: [], warnings: [] } });
 });
-it.each([true, false])("counts commits only the local base holds as unshared, detached=%s", async (detached) => {
+it.each(["detached", "base", "protected base"])("counts commits only the local base holds as unshared, checkout=%s", async (checkout) => {
   const f = await detachedFixture();
   await f.exec("git", ["commit", "--allow-empty", "-m", "local base"]);
   const sha = (await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim();
-  if (detached) await f.held("git", ["switch", "--detach", "main"]);
-  const context = detached ? f.context : { ...f.context, locusPorts: { ...f.context.locusPorts, findHoldingCheckout: boundHolderLookup(f.record, () => f.root) } };
-  expect(await runHandover(context, { name: "example", to: "another-user" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(sha),
-    remedy: detached ? {} : { argv: ["git", "push", "-u", "origin", "main"] } });
+  if (checkout === "detached") await f.held("git", ["switch", "--detach", "main"]);
+  const context = checkout === "detached" ? f.context : { ...f.context, baseProtected: checkout === "protected base",
+    locusPorts: { ...f.context.locusPorts, findHoldingCheckout: boundHolderLookup(f.record, () => f.root) } };
+  const refusal = await runHandover(context, { name: "example", to: "another-user" });
+  expect(refusal).toMatchObject({ status: "rejected", reason: expect.stringContaining(sha) });
+  if (checkout === "base") expect(refusal).toMatchObject({ remedy: { argv: ["git", "push", "-u", "origin", "main"] } });
+  else {
+    expect(refusal).toMatchObject({ reason: expect.stringContaining("git switch -c <name>") });
+    expect(refusal).not.toHaveProperty("remedy.argv");
+  }
 });
+it("counts the holder's commit when its branch is renamed during the check", async () => {
+  const f = await detachedFixture(), sha = await f.commit();
+  await f.held("git", ["switch", "-c", "feat/before"]);
+  const exec: GitExec = async (command, args, options) => {
+    const result = await f.exec(command, args, options);
+    if (args[0] === "symbolic-ref") await f.held("git", ["branch", "-m", "feat/after"]);
+    return result;
+  };
+  expect(await runHandover({ ...f.context, exec }, { name: "example", to: "another-user" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(sha) });
+});
+it.each([true, false])("refuses until a fetched base resolves and the commits are on origin, linked=%s", async (linked) => {
+  const f = linked ? await fixture(false) : await detachedFixture(false), params = { name: "example", to: "another-user" };
+  const holder = "held" in f ? f.held : f.exec, branch = "feat/example";
+  if ("commit" in f) await f.commit();
+  // a shallow origin whose missing parent this clone lacks: Git reports success and leaves the tracking ref unset
+  const upstream = await repository(false), shallow = join(upstream.root, ".git", "shallow.git");
+  for (const message of ["upstream", "upstream tip"]) await upstream.exec("git", ["commit", "--allow-empty", "-m", message]);
+  await upstream.exec("git", ["clone", "--bare", "--depth", "1", pathToFileURL(upstream.root).href, shallow]);
+  await f.exec("git", ["remote", "add", "origin", shallow]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "rejected", reason: expect.stringContaining("origin/main still does not resolve") });
+  expect(await runPause(f.context, { name: "example", identity: "test-user", reason: "Wait." })).toMatchObject({ status: "paused", report: { kind: "unobservable" } });
+  await upstream.exec("git", ["--git-dir", shallow, "fetch", "--unshallow", pathToFileURL(upstream.root).href]);
+  if (!linked) await holder("git", ["switch", "-c", branch]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "rejected", remedy: { argv: ["git", "push", "-u", "origin", branch] } });
+  await holder("git", ["push", "-u", "origin", branch]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "handed-over", report: { branch, unsharedCommits: [] } });
+}, HANDOVER_TIMEOUT_MS);
 it("reports a branchless unit's detached commits as held only here when no origin exists", async () => {
   const f = await detachedFixture(false), sha = await f.commit();
   expect(await runHandover(f.context, { name: "example", to: "another-user" })).toMatchObject({ status: "handed-over",

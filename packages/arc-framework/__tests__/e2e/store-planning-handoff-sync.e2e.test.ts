@@ -71,6 +71,16 @@ it.each([
   }
 }, LIFECYCLE_TIMEOUT_MS);
 
+it.each([
+  { protection: "full" as const, advice: /Run git switch -c <name> in [\s\S]*git push -u origin <name>/u },
+  { protection: "partial" as const, advice: /Run git push -u origin main/u },
+])("advises a push the base branch allows under $protection protection", async ({ protection, advice }) => {
+  const h = await lifecycleRepository({ remote: true, protection });
+  expectLifecycleResult(await h.run(["start", "design", "--new", "--here"]), 0, /design/u);
+  await git(h.repo, ["commit", "--allow-empty", "-m", "Work on the base branch"]);
+  expectLifecycleResult(await h.run(["pause", "design", "--reason", "Changing hands"]), 0, advice);
+}, LIFECYCLE_TIMEOUT_MS);
+
 it.each(["unclaimed", "dirty Planning"])("keeps the branch leg blocked for a detached %s checkout", async (kind) => {
   const h = await lifecycleRepository({ remote: true });
   await git(h.repo, ["config", "arc.pushInterlock", "on-workflow"]);

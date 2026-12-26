@@ -3,6 +3,7 @@ import { z } from "zod";
 import * as p from "../lib/terminal.js";
 import { SlugSchema } from "../lib/kernel/index.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import { isProtectedBranch } from "../lib/release/interlock-validation.js";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import { runPause, runResumePaused, runHandover, type PauseHandoverContext, type CollaborationRejection } from "../lib/work-unit/verbs/pause-handover.js";
 import { publishCommands, type UnsharedWorkResult } from "../lib/work-unit/verbs/unshared-work.js";
@@ -27,10 +28,15 @@ export const collaborationCommandInputRegistrations = [
 /** Public pause options preserve Commander clearing values. */
 export type PauseCommandOptions = Omit<z.input<typeof PauseCommandInputSchema>, "slug">;
 type BoundExecutor = Awaited<ReturnType<typeof buildExecutor>>["executor"];
+type Settings = Awaited<ReturnType<typeof buildExecutor>>["settings"];
 
 function collaborationContext(base: VerbBase, executor: BoundExecutor, baseBranch: string): PauseHandoverContext & { identity: string } {
   return { cwd: base.cwd, identity: base.identity, store: executor.store, exec: base.io.exec, baseBranch,
     locusPorts: executor.locusPorts, projectId: executor.projectId };
+}
+function sharingContext(base: VerbBase, executor: BoundExecutor, settings: Settings): PauseHandoverContext & { identity: string } {
+  const baseBranch = settings["branch.base"];
+  return { ...collaborationContext(base, executor, baseBranch), baseProtected: isProtectedBranch(settings, baseBranch) };
 }
 async function target(base: VerbBase, executor: BoundExecutor, slug?: string): Promise<string | null> {
   if (slug !== undefined) return slug;
@@ -62,7 +68,7 @@ export async function handlePause(slug: string | undefined, opts: PauseCommandOp
   const base = await resolveVerbBase(interaction); if (base === null) return;
   const { executor, settings } = await buildExecutor(base);
   const name = await target(base, executor, input.slug); if (name === null) return;
-  const result = await runPause(collaborationContext(base, executor, settings["branch.base"]), { ...input, name, identity: base.identity });
+  const result = await runPause(sharingContext(base, executor, settings), { ...input, name, identity: base.identity });
   if (result.status === "rejected") { rejected(result); return; }
   p.log.success(`Paused ${result.name}.`); reportSharing(result.report);
 }
@@ -77,7 +83,7 @@ export async function handleHandover(slug: string | undefined, opts: { to?: stri
   const base = await resolveVerbBase(interaction); if (base === null) return;
   const { executor, settings } = await buildExecutor(base);
   const name = await target(base, executor, input.slug); if (name === null) return;
-  const result = await runHandover(collaborationContext(base, executor, settings["branch.base"]), { name, to: input.to });
+  const result = await runHandover(sharingContext(base, executor, settings), { name, to: input.to });
   if (result.status === "rejected") { rejected(result); return; }
   p.log.success(`Handed ${result.name} from ${result.previousOwner} to ${result.owner}.`); reportSharing(result.report);
 }

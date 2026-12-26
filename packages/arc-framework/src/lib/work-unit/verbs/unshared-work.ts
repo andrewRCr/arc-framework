@@ -11,11 +11,12 @@ import { ownerHolderRequest, type LocusPorts, type HoldingCheckoutResult } from 
 import { createLocusPorts } from "../../locus/lifecycle-ports.js";
 import type { Store } from "../../store/contract.js";
 
-/** Checkout and Git boundaries used by pause and handover. */
-export interface UnsharedWorkContext { cwd: string; exec: GitExec; baseBranch: string; store?: Store; locusPorts?: LocusPorts; repository?: string }
+/** checkout and Git boundaries used by pause and handover; `baseProtected` says the project takes no direct push to base */
+export interface UnsharedWorkContext { cwd: string; exec: GitExec; baseBranch: string; baseProtected?: boolean; store?: Store; locusPorts?: LocusPorts; repository?: string }
 /**
  * observed sharing evidence; a missing remote deliberately has no unshared count. `branch` is the unit's linked branch
- * or, when it has none, the branch its checkout is on. it is null for a detached checkout and for no checkout.
+ * or, when it has none, the branch its checkout is on. it is null for a detached checkout, a protected base and no
+ * checkout.
  */
 export interface UnsharedWorkReport {
   kind: "observed"; checkoutPath: string | null; changedPaths: string[]; branch: string | null;
@@ -28,7 +29,7 @@ export type UnsharedWorkResult = UnsharedWorkReport | { kind: "unobservable"; de
 interface HeldWork { tip: string; branch: string | null }
 type SharingEvidence = Pick<UnsharedWorkReport, "origin" | "unsharedCommits" | "heldOnlyCommits" | "warnings">;
 
-/** name the commands that publish a report's unshared commits; detached commits need a branch first */
+/** name the commands that publish a report's unshared commits; commits on no branch, or on a protected base, need one first */
 export function publishCommands(report: UnsharedWorkReport): string {
   return report.branch === null
     ? `git switch -c <name> in ${report.checkoutPath ?? "the holding checkout"}, then git push -u origin <name>`
@@ -106,15 +107,18 @@ function linkedBranch(ctx: UnsharedWorkContext, record: StoreRecord): string | n
   return selected.kind === "none" ? null : workBranchName(selected.link.ref);
 }
 
-/** read a unit with no linked branch at its checkout's HEAD, where activation would take a branch over or find none */
+/** read a unit with no linked branch at its checkout's commit, whatever branch that is on, since activation would take it over */
 async function checkoutWork(ctx: UnsharedWorkContext, checkoutPath: string | null): Promise<HeldWork | null> {
   if (checkoutPath === null) return null;
-  try {
-    const ref = (await ctx.exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: checkoutPath })).stdout.trim();
-    return { tip: ref, branch: workBranchName(ref) };
-  } catch (error) { if (!(error instanceof GitProcessError && error.exitCode === 1)) throw error; }
-  const head = await ctx.exec("git", ["--no-replace-objects", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { cwd: checkoutPath, objectAccess: "local-only" });
-  return { tip: head.stdout.trim(), branch: null };
+  const tip = await readHead(ctx, checkoutPath, ["--no-replace-objects", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
+  if (tip === null) return null;
+  const ref = await readHead(ctx, checkoutPath, ["symbolic-ref", "--quiet", "HEAD"]), branch = ref === null ? null : workBranchName(ref);
+  return { tip, branch: ctx.baseProtected === true && branch === ctx.baseBranch ? null : branch };
+}
+/** read one fact about a checkout's HEAD, or null where Git exits 1 to say there is none */
+async function readHead(ctx: UnsharedWorkContext, checkoutPath: string, args: string[]): Promise<string | null> {
+  try { return (await ctx.exec("git", args, { cwd: checkoutPath, objectAccess: "local-only" })).stdout.trim(); }
+  catch (error) { if (error instanceof GitProcessError && error.exitCode === 1) return null; throw error; }
 }
 
 async function localSharing(ctx: UnsharedWorkContext, work: HeldWork | null, linked: boolean): Promise<SharingEvidence> {
@@ -130,8 +134,11 @@ async function publishedSharing(ctx: UnsharedWorkContext, work: HeldWork | null)
   const branch = work?.branch ?? null, refreshed = await refreshSharingRefs(ctx, branch);
   const published = await existingRefs(ctx, [...(branch === null || refreshed.branchAbsent ? [] : [`refs/remotes/origin/${branch}`]),
     `refs/remotes/origin/${ctx.baseBranch}`]);
-  // with nothing published to compare against, the walk would list the whole history
+  // with nothing published to compare against, an empty list would read as nothing unshared and a walk would list the whole history
   const listed = work !== null && published.length > 0;
+  if (work !== null && !listed && refreshed.reachable) {
+    throw new Error(`origin was fetched, but origin/${ctx.baseBranch} still does not resolve, as when origin is a shallow clone`);
+  }
   return { origin: refreshed.reachable ? "refreshed" : "unreachable", unsharedCommits: listed ? await walk(ctx, work.tip, published) : [], heldOnlyCommits: [],
     warnings: [...(refreshed.reachable ? [] : ["origin was not refreshed; this report uses the refs the clone holds."]),
       ...(work === null || listed ? [] : ["No published base resolves, so unshared commits cannot be listed."])] };
