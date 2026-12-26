@@ -662,6 +662,58 @@ The local new-head check and hosted result can be joined on tree. The host resul
 head's tree when the head contains that base. The Errand reports trees only when its existing check read sees those
 runs. A bare base merge and overlap in a hand-resolved Errand conflict remain unavailable.
 
+### The landings on an installed build (Task 7.6)
+
+The two workflows and `run-errand` were followed as shipped, from the package installed in a scratch project whose
+remote was a private repository on GitHub. The package was built at `acfcc96ff2` (its SHA-256 starts `52c58c09d34dcf63`);
+the one later commit in this task's range changes a test only. The first walk, at `9aa2d15bb5`, found the four gaps of
+[A12](#a12--publication-compares-with-the-base-the-remote-holds-now-2026-12-26), and every scenario below was run again
+after the fixes.
+
+- **Effective configuration:** full protection, `review.standard_sources: [delegated-agent]`, two complete passes at
+  most, `storage.track_design_docs: none`, `archive.cadence: with-integration`, no merge lock, merge commits, and both
+  interlocks `manual`. The partial Errand's project differs in its protection, `partial`.
+
+| Scenario                                        | Review decisions           | Release stops |
+| ----------------------------------------------- | -------------------------- | ------------- |
+| Clean singleton, resumed before the push        | publication, merge         | commit, push  |
+| Clean full Errand                               | change gate, merge         | commit, push  |
+| Full Errand under an accepted stop, two posts   | change gate, stop, merge   | commit, push  |
+| Partial Errand                                  | change gate only           | commit, push  |
+
+- **The clean singleton** was approved, then base took an unrelated commit from another checkout. A new session's stored
+  step named `arc review pre-publication`, which fetched, carried the reads and named the push. No tracked file changed
+  at verification, the head the reads covered is the head that merged, and nothing of it was left in flight.
+- **The accepted stop** was given at no completed pass. A comment on the pull request before the merge approval and one
+  on the changed line after it brought no new offer, and the merge ask named the accepted risk.
+- **Base removing what the reads covered:** the reads started before the topic's commit, and base took that commit and
+  reverted it after the approval. From a checkout that had last fetched the earlier base, the resume and the
+  change-request step each refused before any push and named the exact difference. Its read reported the missing
+  implementation as major and its tests as minor. The unit was left unlanded.
+- **A private delivery plan's** entry, return, correction and terminal steps read complete in the installed copy.
+- **Measures:** `approvalAskedAgain` was observed at 0 on all three merges, and the base-merge measure was not
+  applicable, since each had one look. The singleton took 15 commands, 69 s of command time and 51 kB of printed output;
+  the clean Errand 12 commands, 60 s and 29 kB; the Errand under a stop 11 commands, 58 s and 19 kB. The singleton's one
+  refusal is the ordinary one that asks for the criteria read's result.
+- **Sizes in the installed copy:** `verify-design-unit.md` 30,593 bytes, `integrate-design-unit.md` 36,863 and
+  `run-errand.md` 37,983.
+
+The amendments this verifier closes, by their evidence:
+
+- **A1** — `local-cancel-command-native.test.ts` (criterion 29).
+- **A2** — criterion 19 stays `[~]` (A2). `errand-review-comparison.e2e.test.ts` shows no disclosure at the merge ask, and
+  `respond-command-report.test.ts` keeps it in the findings ask.
+- **A3** — no criterion changed and nothing was built. `review-older-history.e2e.test.ts` reads older records as history.
+- **A4** — no criterion changed. The older build's advice was read in Phase 4's entry re-check.
+- **A5** — criterion 15, `supplemental`: each unit that landed left no in-flight file, beside the teardown tests.
+- **A6** — `cause-recurrence.test.ts` keeps a streak across fix reads that do not draw the cause (criterion 20).
+- **A7** — criterion 18, `supplemental`: the merge named the archive, which followed with no further approval.
+- **A8** — the tests that read the shipped text (criterion 30).
+- **A9** — the repository requires no check, and status, the checkpoint and the ask each carried that note.
+- **A10** — `published-head-checks.test.ts` and `checks-await.test.ts`; the repository has no required check to show it on.
+- **A11** — the two landing grids, rerun at this head (criteria 5, 10 and 11).
+- **A12** — the resumed singleton, the reverted base and the release note above.
+
 ### Merged review behavior and compatibility
 
 A Candidate owner with no live launch keeps the earlier applicability projection. A singleton with no launch still
@@ -685,7 +737,7 @@ launches needs the new comparison, so Candidate lineage alone is also insufficie
 
 ### Amendments
 
-[A1 through A11](#a1--a-cancels-mark-decides-a-receiptless-failure-beside-it) record the changes to the spec and build.
+[A1 through A12](#a1--a-cancels-mark-decides-a-receiptless-failure-beside-it) record the changes to the spec and build.
 
 #### A1 — a cancel's mark decides a receiptless failure beside it
 
