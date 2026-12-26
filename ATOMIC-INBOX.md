@@ -4228,3 +4228,25 @@
 
 - _Also:_ close `c9d595ec` when this lands, since nothing of it remains for that unit but the CLI's text, a separate
   entry.
+
+### `[ ]` **Lowercase "errand" in the text the CLI prints**
+
+- _Created:_ `2026-12-26`
+- _Id:_ `36bbab5c`
+
+- _Kind:_ Improve
+- _Area:_ Guidance and skills
+- _Waits on:_ `2f614b55`, which states the rule and lands first
+
+- _Observation:_ help text, results and refusals in `packages/arc-framework/src/` write "Errand" mid-sentence, on up to
+  394 lines in 100 files. About 114 test lines in 64 files check that wording.
+
+- _Approach:_ apply the rule `2f614b55` states to text a person reads, and update the tests that check it, in one
+  mechanical change. Change no behavior. Reuse that entry's fixing mode where it can read a string literal; otherwise
+  keep the script used, so a branch open during the sweep can merge the base and run it. Count again before starting.
+
+- _Leave alone:_ a value that code compares, parses or stores, read one by one (21 lines hold exactly `"Errand"`:
+  section names, record labels and a review's vehicle among them); text that starts a sentence, a line or a label; code
+  comments and test names.
+
+- _Check:_ search the shipped workflows for any quoted CLI message that changes, and update the quote with it.
