@@ -904,7 +904,8 @@ it("resumes at the push after a restart between the approval and the push, and r
   await restartAtPush(f);
   const advanced = await moveReviewBase(f, f.adopted);
   expect(readResult(await openAtPush(f, f.head), 0)).toMatchObject({ state: "push-required", nextAction: "push",
-    closure: { comparison: { kind: "carries" }, blockers: [] }, continuation: { argv: ["git", "push", "-u", "origin", branch] } });
+    closure: { comparison: { kind: "carries" }, blockers: [] },
+    continuation: { argv: ["git", "push", "origin", `${f.head}:refs/heads/${branch}`] } });
   await revertAdoptedReview(f, advanced, f.adopted);
   const owed = readResult(await openAtPush(f, f.head), 1);
   expect(owed, JSON.stringify(owed)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
@@ -942,5 +943,5 @@ it("sends only a conflict with the base to the reconcile after a restart, then s
   expect(readResult(await readiness(f), 0)).toMatchObject({ locus: "publication-claimed", headSha: head,
     closure: { blockers: [], creditedLook: { producerId: prepared.operationId, headSha: head } } });
   expect(readResult(await openAtPush(f, head), 0)).toMatchObject({ state: "push-required",
-    continuation: { argv: ["git", "push", "-u", "origin", branch] } });
+    continuation: { argv: ["git", "push", "origin", `${head}:refs/heads/${branch}`] } });
 }, testTimeout);

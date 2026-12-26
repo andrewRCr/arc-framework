@@ -1424,7 +1424,7 @@ it("reports a landed merge when its link write fails and repairs the link on an 
     landingLink: { state: "not-written", detail: expect.stringContaining("Metadata changed"),
       remedy: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] } } } });
   expect(readCommandResult(result)).toMatchObject({ stream: "stdout",
-    text: expect.stringMatching(/merged: Landing link: .*Metadata changed.*\nNext: retry\nRun: arc integrate merge/u) });
+    text: expect.stringMatching(/merged: Landing link: .*Metadata changed.*\nNext: retry\nRemedy: Repair the reported condition .*\nRun: arc integrate merge/u) });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(h.meta);
   h.store.write = write;
   expect(await mergeIntegration(request, h.value)).toMatchObject({ state: "merged", payload: { landingLink: { state: "written" } } });
@@ -1444,8 +1444,10 @@ it.each(["blocked", "not-run"] as const)("promotes a delivery closeout that is %
   expect(result).toMatchObject({ state: "merged", nextAction: "retry",
     continuation: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] },
     payload: { closeout: { state: status, detail } } });
+  const correction = status === "blocked" ? "re-run the merge, which resumes the closeout without merging again." : "re-run the merge.";
   expect(readCommandResult(result)).toEqual({ stream: "stdout",
-    text: `merged: Delivery closeout: ${detail}\nNext: retry\nRun: arc integrate merge example --checkpoint ${checkpointHandle}` });
+    text: `merged: Delivery closeout: ${detail}\nNext: retry\nRemedy: Resolve the reported condition, then ${correction}\n`
+      + `Run: arc integrate merge example --checkpoint ${checkpointHandle}` });
   value.closeoutDelivery = async () => ({ status: "closed-out", planIds: [], workUnitId: "example", recommendedActionText: "" });
   await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "merged", nextAction: "archive" });
   expect(merge).toHaveBeenCalledOnce();

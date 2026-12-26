@@ -50,6 +50,7 @@ describe("a result's reading", () => {
       continuation }).text.split("\n")).toEqual([
       "ready: The head is ready to merge.",
       "Next: request-approval",
+      "Remedy: With the Owner's approval, merge it.",
       `Run: arc integrate merge unit --checkpoint ${handle}`,
       `Reference ${handle}: It binds the checkpoint's base, head and review facts.`,
     ]);
@@ -61,8 +62,35 @@ describe("a result's reading", () => {
     expect(readCommandResult({ schemaVersion: 1, mode: "review-reduce", diagnostics: [],
       error: { code: "invalid-input", message: "Expected an object." }, remedy })).toEqual({ stream: "stderr", text: [
       "refused invalid-input: Expected an object.",
+      "Remedy: Correct the request and retry.",
       `Run: printf '%s\\n' '{}' | arc review reduce -`,
     ].join("\n") });
+  });
+
+  it("names the review owed before retrying the opening command", () => {
+    const detail = "Review closure remains open.";
+    const argv = ["arc", "review", "change-request", "open", "--head-ref", "topic"];
+    const remedy = spineRemedy(detail, "Run arc review local prepare before retrying.", argv);
+
+    expect(readCommandResult({ state: "closure-open", nextAction: "finish-review", remedy })).toEqual({
+      stream: "stderr", text: [
+        "closure-open: Review closure remains open.",
+        "Next: finish-review",
+        "Remedy: Run arc review local prepare before retrying.",
+        "Run: arc review change-request open --head-ref topic",
+      ].join("\n"),
+    });
+  });
+
+  it("keeps the steps a continuation needs before its command", () => {
+    const continuation = reviewContinuation({ invariant: "The fix must be verified.",
+      correction: "Commit the fix, check it, then submit the verified fix", argv: ["arc", "review", "respond", "-"], stdin: {} });
+
+    expect(readCommandResult({ state: "fix-approved", continuation }).text.split("\n")).toEqual([
+      "fix-approved: The fix must be verified.",
+      "Remedy: Commit the fix, check it, then submit the verified fix.",
+      `Run: printf '%s\\n' '{}' | arc review respond -`,
+    ]);
   });
 
   it("prints a stop with its detail and remedy on stderr", () => {

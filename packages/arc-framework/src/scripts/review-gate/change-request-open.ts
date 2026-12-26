@@ -1,6 +1,7 @@
 /** open the change request for one exact head, under the live merge lock, finding it again after every host write */
 import { z } from "zod";
 
+import type { ReleaseRoute } from "../../lib/release/routing.js";
 import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import {
@@ -102,6 +103,7 @@ export interface ChangeRequestOpenRequest {
   /** this verb's own command line, for every retry */
   readonly argv: readonly string[];
   readonly stdin?: unknown;
+  readonly push: { readonly route: ReleaseRoute; readonly requiresApproval: boolean };
   /** the first review request on the opened pull request */
   followUp(targetRef: ChangeRequestTargetRef, candidate: ChangeRequestCandidate, reservedSources?: readonly string[]): SpineRemedy;
 }
@@ -176,7 +178,7 @@ function stopOnResolution(context: Context, resolution: Unsettled): ChangeReques
       : `The host shows ${resolution.candidates.length} requests for ${headRef} that this head cannot choose between.`;
     return blockedOpen(context.targetRef, "ambiguous", detail, spineRemedy(detail, published
       ? "Wait for the host to observe the pushed head, then run the verb again"
-      : "Close or retarget the requests that do not belong to this branch, then run the verb again", argv, stdin),
+      : "Retarget the requests that do not belong to this change to another base, then run the verb again", argv, stdin),
     { candidates: resolution.candidates });
   }
   return blockedOpen(resolution.targetRef ?? context.targetRef, resolution.reason, resolution.detail,
@@ -249,11 +251,16 @@ function closureOpen(context: Context, closure: Extract<ChangeRequestOpenClosure
 }
 
 function pushRequired(context: Context, closure: Extract<ChangeRequestOpenClosure, { kind: "ready" }>): ChangeRequestOpenResult {
-  const { headRef, headSha } = context.request;
+  const { headRef, headSha, push } = context.request;
   const detail = `The remote branch ${headRef} does not carry ${headSha} yet.`;
+  const wrapper = push.route === "wrapper";
+  const argv = wrapper ? ["arc", "release", "push", "origin", headRef]
+    : ["git", "push", "origin", `${headSha}:refs/heads/${headRef}`];
+  const instruction = wrapper ? `Run the wrapper only while ${headRef} is at ${headSha}`
+    : push.requiresApproval ? "Wait for the Owner's approval before pushing" : "Push it";
   return { schemaVersion: 1, mode: CHANGE_REQUEST_OPEN_MODE, targetRef: context.targetRef, state: "push-required",
     nextAction: "push", detail, ...(closure.closure === undefined ? {} : { closure: closure.closure }),
-    continuation: spineRemedy(detail, "Push the exact head under the push interlock", ["git", "push", "-u", "origin", headRef]),
+    continuation: spineRemedy(detail, instruction, argv),
     retry: retry(context, "After the push, the verb checks again against the tip observed then and opens at the pushed head.") };
 }
 

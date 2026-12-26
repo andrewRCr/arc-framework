@@ -141,10 +141,10 @@ async function replacesReader(laterRead: "hosted" | "accepted-stop", fixRound: s
 
 /** return the decision to the Owner, who accepts a stop at the fix head or takes the hosted pass kept beside it */
 function returnToOwner(closure: ReviewClosure, hosted: ReviewContinuation, fixRound: string | undefined): NextSteps {
-  const { text, ...step } = hosted;
-  return { continuation: closureStopTerms(closure, "The local reader cannot run this fix's read, and a complete hosted pass would "
-    + `replace it, so the Owner decides between that pass and a stop.${acceptanceTakes(fixRound)}`),
-  retry: { ...step, text: `Where the Owner takes the complete hosted pass instead: ${text}` } };
+  const stop = closureStopTerms(closure, "The local reader cannot run this fix's read, and a complete hosted pass would "
+    + `replace it, so the Owner decides between that pass and a stop.${acceptanceTakes(fixRound)}`);
+  return { continuation: { ...stop, choiceCondition: "If the Owner accepts a stop." },
+    retry: { ...hosted, choiceCondition: "If the Owner takes the complete hosted pass." } };
 }
 
 /** name the next look of a recorded verified fix by resolving the lane at its head */

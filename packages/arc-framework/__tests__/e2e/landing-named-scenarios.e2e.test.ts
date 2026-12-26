@@ -8,7 +8,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { cleanCriteriaValues, landingDriver } from "../helpers/landing-driver.js";
-import { exportPath, landFrom, marks, mergeAtCheckpoint, publicationAsk, publish, reads, readsAt, singleton, type Fixture }
+import { approval, exportPath, landFrom, marks, mergeAtCheckpoint, publicationAsk, publish, reads, readsAt, singleton, type Fixture }
   from "../helpers/landing-singleton.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -80,8 +80,24 @@ it("counts publication's design copy commit as a release stop apart from the two
   expect(d.steps.find(entry => entry.how === "release")?.command).toMatch(new RegExp(`^git commit .* -- ${exportPath}$`, "u"));
 }, testTimeout);
 
-it("commits publication's design copy itself where the commit interlock is not manual, stopping only at the push", async () => {
+it("stages publication's design copy and waits for a separate commit under task-only approval", async () => {
   const f = await singleton({ trackDesignDocs: "specs", interlocks: { commit: "on-task-approval", push: "manual" } });
+  const d = f.session();
+  const { pending, headSha } = await readsAt(f, d);
+  const stopped = await d.next(await publicationAsk(f, d, pending), approval) ?? {};
+  expect(stopped, JSON.stringify(stopped)).toMatchObject({ status: "commit-required",
+    continuation: { argv: expect.arrayContaining(["git", "commit", "--", exportPath]) } });
+  expect(await f.head()).toBe(headSha);
+  expect(await f.git("diff", "--cached", "--name-only")).toBe(exportPath);
+
+  const published = await d.next(stopped) ?? {};
+  expect(published, JSON.stringify(published)).toMatchObject({ status: "published" });
+  expect(await f.git("rev-parse", "HEAD^")).toBe(headSha);
+  expect(await f.git("diff", "--name-only", headSha, "HEAD")).toBe(exportPath);
+}, testTimeout);
+
+it("commits publication's design copy itself under workflow approval, stopping only at the push", async () => {
+  const f = await singleton({ trackDesignDocs: "specs", interlocks: { commit: "on-workflow", push: "manual" } });
   const d = f.session();
   const { pending, headSha } = await readsAt(f, d);
   const merged = await landFrom(f, d, await publicationAsk(f, d, pending));

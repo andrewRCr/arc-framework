@@ -33,6 +33,7 @@ export const ReviewContinuationReferenceSchema = z.strictObject({
 export const ReviewContinuationSchema = SpineRemedySchema.extend({
   supply: z.array(ReviewContinuationSupplySchema).min(1).optional(),
   reference: ReviewContinuationReferenceSchema.optional(),
+  choiceCondition: z.string().min(1).optional().describe("When this command is an alternative the Owner chooses"),
   awaits: z.literal("owner-decision").optional()
     .describe("The continuation waits on the Owner's decision, which its caller obtains before running it"),
 }).superRefine((continuation, context) => {

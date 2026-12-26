@@ -159,7 +159,7 @@ describe("Errand merge handler", () => {
       expectedBase: null, expectedHead: oid("c") });
 
     expect(formatErrandMergeResult(result, false)).toEqual({ stream: "stderr", text: [
-      "blocked: The expected base is not an object ID.", "Next: stop", "Run: arc base merge --help",
+      "blocked: The expected base is not an object ID.", "Next: stop", "Remedy: Review command usage.", "Run: arc base merge --help",
     ].join("\n"), exitCode: 1 });
     const json = formatErrandMergeResult(result, true);
     expect({ ...json, text: JSON.parse(json.text) as unknown }).toEqual({ stream: "stdout", text: result, exitCode: 1 });

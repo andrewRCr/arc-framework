@@ -84,7 +84,7 @@ function pullAt(overrides: Partial<Pull> = {}): Pull {
 }
 
 const request: ChangeRequestOpenRequest = {
-  headRef, headSha, argv,
+  headRef, headSha, argv, push: { route: "raw", requiresApproval: true },
   followUp: (targetRef, candidate, reservedSources) => spineRemedy(`#${candidate.number} is open.`, "Read its review status",
     ["arc", "review", "status", "--target", JSON.stringify(targetRef), ...(reservedSources?.[0] === undefined ? [] : ["--source", reservedSources[0]])]),
 };
@@ -212,7 +212,7 @@ describe("opening a change request", () => {
   it("returns the push while the remote lacks the head, and opens at the pushed head when run again", async () => {
     const fixture = host({ remote: null });
     expect(await open(fixture)).toMatchObject({ state: "push-required", nextAction: "push",
-      continuation: { argv: ["git", "push", "-u", "origin", headRef] }, retry: { argv } });
+      continuation: { argv: ["git", "push", "origin", `${headSha}:refs/heads/${headRef}`] }, retry: { argv } });
     expect(fixture.state.writes).toEqual([]);
     fixture.state.remote = headSha;
     expect(await open(fixture)).toMatchObject({ state: "open", effect: "created", candidate: { headRefOid: headSha } });
@@ -231,11 +231,18 @@ describe("opening a change request", () => {
     expect(fixture.state.writes).toEqual([]);
   });
 
-  it("stops on two requests for the branch, and reuses the one left after the other closes", async () => {
+  it("keeps a closed request in the ambiguity and reuses the match after the other request is retargeted", async () => {
     const fixture = host({ pulls: [pullAt(), pullAt({ number: 43, url: `https://github.com/${repository}/pull/43` })] });
     expect(await open(fixture)).toMatchObject({ state: "blocked", reason: "ambiguous", candidates: [{ number: 41 }, { number: 43 }],
       remedy: { argv } });
-    fixture.state.pulls.splice(1, 1);
+
+    fixture.pull(43).state = "CLOSED";
+    const stopped = await open(fixture);
+    expect(stopped).toMatchObject({ state: "blocked", reason: "ambiguous", candidates: [{ number: 41 }, { number: 43, state: "CLOSED" }],
+      remedy: { argv, text: expect.stringContaining("Retarget the requests") } });
+    expect(stopped).toMatchObject({ remedy: { text: expect.not.stringMatching(/\bclose\b/iu) } });
+
+    fixture.pull(43).baseRefName = "release";
     expect(await open(fixture)).toMatchObject({ state: "open", effect: "reused", candidate: { number: 41 } });
   });
 

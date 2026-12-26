@@ -400,7 +400,8 @@ describe("Errand merge operation", () => {
       detail: confirmationDetail ?? "The host did not report the Errand's landing commit.",
       remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
     expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
-      text: expect.stringContaining(`Next: retry\nRun: printf '%s\\n' '${JSON.stringify(request)}' | arc errand merge example - --json`) });
+      text: expect.stringContaining("Next: retry\nRemedy: Resolve the reported confirmation condition, then re-run the same merge to confirm "
+        + `the landing and close the Errand.\nRun: printf '%s\\n' '${JSON.stringify(request)}' | arc errand merge example - --json`) });
     value.readMerged = async () => ({ merged: true, providerMergeId: oid("c") });
     const remedy = stopped.state === "merged" && stopped.close?.state === "not-run" ? stopped.close.remedy : null;
     await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value))
@@ -419,7 +420,7 @@ describe("Errand merge operation", () => {
       detail: "The Errand checkout has uncommitted changes.",
       remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
     expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
-      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRun:/u) });
+      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRemedy: Resolve the reported condition, .*\nRun:/u) });
     refused = false;
     const remedy = stopped.state === "merged" && stopped.close?.state === "blocked" ? stopped.close.remedy : null;
     const settled = await mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value);
