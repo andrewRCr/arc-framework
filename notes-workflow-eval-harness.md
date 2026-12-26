@@ -492,3 +492,19 @@ being repaired again. If the next look finds either cause, it goes back as a des
 | F1      | major | review trial inputs  | D3.4 states what must be true: both reviewers get one repository and are told one target, and nothing there shows how a fault was settled. How ARC's brief is composed moves to the scenario's own files, with a line in D1.3's table for their review. |
 | F3      | minor | review trial inputs  | D3.4: a commit whose brief those files cannot compose is refused before any trial. Graded below the reviewer's major: it takes a hand-picked old commit.                                                                                                |
 | F2      | major | trials read together | D4.4, D5.1, D5.2, D5.3: the release list shows only what is due. A run is continued at its own commit, or the scenario runs afresh.                                                                                                                     |
+
+**Fix check, round 3 since pass 1.** The reviewer was independent. Its report is `e2e7401c….md` and its prompt
+`393f5bc5….md`, in the same folder. Every finding was checked at source, and all three were approved as fixes. The same
+two causes came up for a fourth look, and the cut in round 2 had dropped three requirements with the mechanics. Each
+cause was a question the design had never answered, so each is now settled as a stated rule. Reopening the two sections
+under a new review was the alternative, set aside because each question has a short answer that covers every earlier
+finding on it. If the next look finds either cause again, the recommendation is to reopen them.
+
+| Finding | Grade | Cause                | What the spec now says                                                                                                                                                                                                                                                                    |
+| ------- | ----- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | review trial inputs  | D3.4: every ARC text the reviewer works by, and whatever those send it on to, comes from the commit under test. The plan or change, the source and the project's description of itself come from the case. The brief is the one for a first complete pass, with no rubric a project adds. |
+| F3      | minor | review trial inputs  | § Testing: a commit that cannot supply ARC's side is refused before either side of a rerun starts.                                                                                                                                                                                        |
+| F2      | major | trials read together | D5.3: a scenario has one open release run, its newest, and only that one can be continued. A fresh run ends the chance to finish an older one.                                                                                                                                            |
+
+Two corrections were made while grounding these fixes: D5.3 says that closing a complete run leaves its result in place,
+and D5.5 names ARC's side of the brief in place of the reviewer's prompt.
