@@ -698,7 +698,8 @@ them, each part tested has a decision or the reason it has none, and the change 
 
 _Design decisions:_ Every ask for a run names its trials, its price in tokens and its cap, which has room for the trials
 in flight, slip checks and scoring. The first trial of each scenario is read in full before the rest start. Counting
-trials run from a clean commit. A departure from a rule is written down when it happens, for the published account.
+trials run from a clean commit, and are built from that same commit, so that each full run is also its scenario's last
+result. A departure from a rule is written down when it happens, for the published account.
 
 ### `[ ]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
@@ -869,6 +870,8 @@ place.
   its newest complete release run.
 
     - `[ ]` **6.1.a Find what is due**
+        - No trial runs through this code, so it stays out of `evals/harness/`. A change there would end every baseline,
+          and the last results of Phase 5 could no longer be compared.
         - Build `test-first` (one behavior at a time):
             - each reason in the spec's list makes a scenario due, and the reason is given
             - a change to the lock file, the README, a test, a result or the release and publishing scripts does not
@@ -887,7 +890,8 @@ place.
         - Build `test-first` (one behavior at a time):
             - a trial with another model, reasoning level, locked tool or scenario file does not join
             - a level that moved during a run leaves it open until its plain trials have run
-            - a rerun, a rehearsal, a run of changed text and the first trials are never a last result
+            - a full run that a batch made without the release command is a last result like any other
+            - a rerun, a rehearsal, a run of changed text and the first trials never are
 
     - `[ ]` **6.1.d Reuse a plain version's baseline**
         - Build `test-first` (one behavior at a time):
@@ -975,8 +979,8 @@ place.
 - _Goal:_ One command is shown to take a scenario from the list to a last result that the next release can be read
   against.
 
-    - Run the command again with no choice made. The resuming scenario is no longer due, and every other one still is,
-      each with its reason.
+    - Run the command again with no choice made. The resuming scenario is no longer due, and every other one is listed
+      or left out as the rules say, each listed one with its reason.
     - Against the stand-in, leave one run unfinished and start a newer one, and see the older one close. Then run a
       changed commit that drops one check, and follow it from the listing to a rerun that shows it.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
