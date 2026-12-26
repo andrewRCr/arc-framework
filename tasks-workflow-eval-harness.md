@@ -515,8 +515,8 @@ written after it, in 5.1.
         - The second two-task job and the versions of the first trials' other runs are not moved.
 
     - `[ ]` **3.7.b Measure the coverage map against the shipped files**
-        - Start from `context/coverage-map.tsv`, which covers five files by line number. Each row gets the spec's fields
-          and one of its four states.
+        - Start from `context/coverage-map.tsv`, which covers five files by line number. The map is a `.csv` in
+          `evals/texts/`. Each row gets the spec's fields and one of its four states.
         - The rows for the stop between tasks read could not register. The two sections of 3.7.a read shown to fail
           without, as a pair.
         - Build `test-first` (one behavior at a time):
