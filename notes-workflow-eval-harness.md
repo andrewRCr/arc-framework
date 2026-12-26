@@ -525,3 +525,19 @@ four states of a release run. Both were checked against every finding of the end
 it. Working the states through showed one case that no review had found: a paused batch can hold a scenario it never
 reached, and running that scenario later would have replaced a newer result. One rule now covers it and the findings:
 the first trial of a run closes every other run of its scenario.
+
+**A new review, pass 1 of 2.** Same rubric, over the whole spec. The reviewer was independent. Its report is
+`3bedbf3f….md` and its prompt `cfdc667c….md`, in the same folder. It found nothing on the two reworked sections. Every
+finding was checked at source, and all seven were approved as fixes. F1 and F2 share a cause, what counts as one trial
+when a scenario has parts. Every scenario was read for other instances, which added the design conversation's requests to
+F1.
+
+| Finding | Grade | What the spec now says                                                                                                                                                                           |
+| ------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1      | major | New design. Terms, § Choosing and reading a release's runs, D3.13, D5.5: a case counts as a scenario of its own in a release, and a rerun runs ten trials a build for each ARC version it reads. |
+| F2      | major | New design. D1.8: one trial is one writer and one reader, each with its own validity and second attempt. A spec is read for one trial only.                                                      |
+| F3      | major | D3.9: a turn is read with the runner's labels taken off, and one that ran out of steps or time voids whatever reason the dialog ended for.                                                       |
+| F4      | major | D3.1, D3.2: a trial's project is kept as long as its records, so every check can be scored again until the result is published.                                                                  |
+| F5      | major | D6.1, D6.6: the run through the release command is published after it, and moves with the command.                                                                                               |
+| F6      | minor | § Checks in this repository: the claim about CI is narrowed.                                                                                                                                     |
+| F7      | minor | § Amendments is added.                                                                                                                                                                           |
