@@ -17,30 +17,32 @@ import {
 const execFileAsync = promisify(execFile);
 
 /** Run a fixture Git command with the repository's configured hooks. */
-async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("git", args, { cwd });
+async function git(cwd: string, args: string[], env: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await execFileAsync("git", args, { cwd, env: { ...process.env, ...env } });
   return stdout;
 }
 
 /** Init-only default or Claude starts, plus committed default or arc-in-git starts. */
 type InitializedStart = "initialized" | "claude-initialized" | "initialized-and-committed" | "arc-in-git-and-committed";
+type InitializedStore = "in-repo" | "ref";
 
 const initializedTemplates = new Map<string, Promise<PreparedRepositoryTemplate>>();
 
-function initializedShape(start: InitializedStart, selection: string): PreparedRepositoryShape {
+function initializedShape(start: InitializedStart, selection: InitializedStore): PreparedRepositoryShape {
   return { kind: "plain", key: `errand-e2e-${start}-${selection}-v1` };
 }
 
-/** Run `arc init` once for one start, so each test copies the result instead of initializing its own. */
-async function buildInitializedStart(start: InitializedStart): Promise<string> {
+/** run `arc init` for the store shared by copies of this template */
+async function buildInitializedStart(start: InitializedStart, store: InitializedStore): Promise<string> {
+  const env = { [IN_REPO_STORE_OVERRIDE]: store === "in-repo" ? "1" : "" };
   const root = await createTempRepo();
   try {
     const pmMode = start === "arc-in-git-and-committed" ? ["--pm-mode", "arc-in-git"] : [];
     const tools = start === "claude-initialized" ? ["--tools", "claude"] : [];
-    const init = await runArc(["init", "--yes", "--name", "test-project", ...pmMode, ...tools], root);
+    const init = await runArc(["init", "--yes", "--name", "test-project", ...pmMode, ...tools], root, { env });
     expect(init.exitCode, init.stderr || init.stdout).toBe(0);
     if (start === "initialized-and-committed" || start === "arc-in-git-and-committed") {
-      await git(root, ["commit", "--allow-empty", "--no-verify", "-m", "init"]);
+      await git(root, ["commit", "--allow-empty", "--no-verify", "-m", "init"], env);
     }
     return root;
   } catch (error) {
@@ -49,17 +51,19 @@ async function buildInitializedStart(start: InitializedStart): Promise<string> {
   }
 }
 
-/** An independent copy of one initialized start, built on first use for each store the test process selects, so the
- * template matches the store the test's commands open.
- * @param start - The start to initialize.
- * @returns The copy's root.
+/**
+ * return the root of an independent copy of an initialized start, built on first use for its selected store
+ * @param options - store to use, defaulting to the process's selection at the call
  */
-export async function initializedRepository(start: InitializedStart): Promise<string> {
-  const selection = process.env[IN_REPO_STORE_OVERRIDE] ? "in-repo" : "ref";
+export async function initializedRepository(
+  start: InitializedStart,
+  options?: { store: InitializedStore },
+): Promise<string> {
+  const selection = options?.store ?? (process.env[IN_REPO_STORE_OVERRIDE] ? "in-repo" : "ref");
   const shape = initializedShape(start, selection), key = `${start}:${selection}`;
   let template = initializedTemplates.get(key);
   if (template === undefined) {
-    template = prepareRepositoryTemplate(shape, () => buildInitializedStart(start));
+    template = prepareRepositoryTemplate(shape, () => buildInitializedStart(start, selection));
     initializedTemplates.set(key, template);
   }
   return copyPreparedRepository(await template, shape);

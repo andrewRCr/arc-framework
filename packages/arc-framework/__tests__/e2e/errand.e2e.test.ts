@@ -437,7 +437,9 @@ describe("arc review respond for an Errand", () => {
   beforeAll(async () => {
     initializedTemplate = await prepareRepositoryTemplate(initializedShape, async () => {
       const root = await createTempRepo("arc-errand-review-response-");
-      const initialized = await runArc(["init", "--yes", "--name", "errand-review"], root);
+      const initialized = await runArc(["init", "--yes", "--name", "errand-review"], root, {
+        env: { [IN_REPO_STORE_OVERRIDE]: "" },
+      });
       expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
       await setFullProtection(root);
       await git(root, ["add", "-A"]);

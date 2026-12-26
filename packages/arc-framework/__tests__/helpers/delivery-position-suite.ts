@@ -392,7 +392,9 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
   const store = onStore();
   const prepared = initializedTemplates.get(store) ?? prepareRepositoryTemplate(initializedShape, async () => {
     const repository = await createTempRepo("arc-delivery-position-template-");
-    const initialized = await runArc(["init", "--yes", "--name", "delivery-position"], repository);
+    const initialized = await runArc(["init", "--yes", "--name", "delivery-position"], repository, {
+      env: { [IN_REPO_STORE_OVERRIDE]: store ? "" : "1" },
+    });
     expect(initialized.exitCode, initialized.stderr).toBe(0);
     const localArcBin = join(repository, "node_modules", ".bin");
     await mkdir(localArcBin, { recursive: true });
