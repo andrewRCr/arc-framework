@@ -1189,7 +1189,7 @@ under 39,000 bytes.
     - `[x]` **7.5.b The amendments**
         - ADR-029 and ADR-034 each carry a dated amendment pointing to ADR-051.
 
-### `[ ]` **7.R The verification text names each check by what the session did — D2.3 (A8)**
+### `[x]` **7.R The verification text names each check by what the session did — D2.3 (A8)**
 
 - _Goal:_ The text Tasks 7.1 to 7.3 write names each check by what the session did, with `source-grounding`'s runner
   labels, and says "author" only of the side accountable for the work (A8).
