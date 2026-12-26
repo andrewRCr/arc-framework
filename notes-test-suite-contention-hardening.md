@@ -1559,6 +1559,129 @@ without a third round:
 The post-settle reread then corrected three overstatements in place: the Testing line, the log row's summary, and §
 15's sites, which reviews of both changes found. Stop reason: `owner-accepted`.
 
+### The places, at `11e4a6760d`
+
+Read from the twelve files § 15 names at the merged head, by a syntax scan for every change or read of a process
+setting, program launch, call to a queue, template build, value a file's cases share, and cleanup registration, then at
+each one's source. The mechanism comes first, then the lines, what the case or helper changes, builds or shares, and
+whether the rule holds there. A launch that depends on no setting a case changes, such as a `git` run with hooks
+disabled, is not listed.
+
+`helpers/handler.ts`:
+
+- 1, L19–34 and L47–75: `processTurn` orders the `runHandlerAt` and `runInProcessAt` calls and drops a waiting turn
+  whose signal aborted, and `captureHandler` sets only its own turn's environment, working directory and exit code and
+  restores them. Holds wherever the caller passes the case's signal; it does not order against `runWithPath`.
+
+`helpers/in-repo-store-override.ts`:
+
+- 1, L7–24: the override is a process environment key that `useInRepoStore` (L29–32, restored when its case finishes),
+  `withInRepoStore` and `withoutInRepoStore` (L39–54, around one operation) and `useInRepoStoreForEach` (L59–63, in the
+  block's hooks) set and restore outside any turn. Breaks: every caller's change, and what depends on it, runs outside a
+  turn.
+- 3, L5 and L31: the module's `overrides` stack holds every caller's restore across the file's cases, and
+  `useInRepoStore` registers its restore through the imported `onTestFinished`, so a caller past its first await
+  attaches it to whichever case is running. Breaks: a cleanup list the file's cases share.
+
+`helpers/initialized-repository.ts`:
+
+- 2, L57–66: `initializedRepository` keys its template on the process's override (L58), and the build's `arc init` (L40)
+  and committing `git` (L43), which runs the repository's hooks, inherit whatever override is set when it runs. Breaks:
+  the build is not given the store it is keyed on.
+
+`helpers/candidate-lineage-suite.ts`:
+
+- 1, holds: each case's signal is kept in `caseSignal` (L170), every helper calls `stopIfCut` before it starts anything,
+  `runArc` and `runArcWithStdin` pass the signal to `runHandlerAt` (L192, L231), `inRepository` passes it to
+  `runInProcessAt` (L2270–2273), and `suiteMode` (L159) is set once when the file registers its cases.
+- 2, L409–423, holds: the template build names its store in `arc init`'s environment and runs outside any case's signal.
+- 1, L2791: the registration wrapper calls `useInRepoStore` for the 14 in-repo subjects (L2763–2778) outside a turn, and
+  `onStore` (L405–407) reads it to choose the template. Breaks.
+- 1, L976–991: `mockPrivateOrigin` reads `PATH` and stubs it with a fake `gh` through `vi.stubEnv` after its awaits,
+  outside a turn, for the handler turns that launch it. Breaks.
+- 1, L190 and L229: in E2E mode `runBuiltArc` and `runBuiltArcWithStdin` spawn the CLI outside a turn, and it inherits
+  the override and the `PATH` stub from `process.env` when it starts. Breaks.
+- 3, L397, L432–434, L462 and L1179: the module's `roots` is a cleanup list the file's cases share, emptied by
+  `afterEach`, which `fixture` and one case push to after an await. Breaks.
+- 3, L990: `mockPrivateOrigin` registers the stub's removal through the imported `onTestFinished` after its awaits.
+  Breaks.
+
+`helpers/delivery-position-suite.ts`:
+
+- 1, L293–298 and L327–333: `runArc` and `runArcWithStdin` call `runHandlerAt` with no signal, so a cut case's waiting
+  turn still runs. Breaks.
+- 1, L386–388: `useInRepoDeliveryEntry` sets the override outside a turn, from `memberReviewFixture` (L977) and seven
+  cases (L1040, L1291, L1377, L1981, L2391, L3240, L5101), whose handler turns, template choice (`onStore`, L378–380)
+  and built-CLI launches (L2887–3032, L3191–3230) depend on it. Breaks.
+- 1, L399 and L772: the template build and `positionFixture` read `PATH` outside a turn to build fake programs, while
+  another case's running turn may hold its own. Breaks.
+- 2, L391–413: `initializedTemplate` keys on the process's override (L392), and its `arc init` (L395) runs in a handler
+  turn that is not given that store, so it reads whatever override is set when the build runs. Breaks.
+- 3, L250, L429–431, L467, L723, L2707 and L3890: the module's `roots` is a cleanup list the file's cases share, emptied
+  by `afterEach`, which `positionFixture` and two cases push to after an await. Breaks.
+
+`integration/integration-landing-link-native.test.ts`:
+
+- 1, L84–106: `landed`'s `host` sets `PATH` to a fake `gh` outside a turn (L93), and its `run` changes the working
+  directory outside a queue around `handleIntegrationMerge`, which launches it. Breaks.
+- 1, L123: one case sets the override with `useInRepoStore` outside a turn before `landed` composes its store and `run`
+  reads it. Breaks.
+- 1, L239–243: one case stubs `TMPDIR` or `TEMP` after an await, outside a turn, for the cleanup it then runs. Breaks.
+- 3, L40, L82, L95, L240 and L242: cleanups registered through the imported `onTestFinished` after an await. Breaks.
+
+`integration/review-status-errand-fallback.test.ts`:
+
+- 1, L140–196: the case sets `PATH` and the working directory in its body (L144–145), outside a turn, around the
+  handlers and host launches it runs, and restores them at its end. Breaks.
+- 1, L107 and L138: the in-repo block sets the override through `useInRepoStoreForEach`, and `fallbackErrand` reads
+  `PATH` outside a turn for its fake host. Breaks.
+- 3, L32–35, L43 and L62: the module's `roots` is a cleanup list the file's cases share, emptied by `afterEach` and
+  pushed to after an await. Breaks.
+
+`integration/init.test.ts`:
+
+- 3, L62–96 and L506–806: the first block's hook writes four module variables, and six later blocks' hooks a block
+  variable, after their awaits, and each `afterEach` removes the folder the variable names. Each case copies the values
+  in its first statement, which holds, but a cut hook's late write lands in the next case's variable. Breaks for the
+  hooks.
+- 3, L755–767: the join case reads `joinRecipe` after an await. Breaks.
+
+`integration/start-dispatch.test.ts`:
+
+- 3, L205–209: the block's `h` is written by `beforeEach` after its await and read by all 25 cases after theirs, the
+  pushes to `h.spawned` and `h.cleanupPaths` included. Breaks.
+- 3, L131–140: `setup` registers its cleanup on its test context after its first await. Breaks.
+- 1: 17 cases call `useInRepoStore` (L212 to L952) outside a turn before the `git` launches and handlers that depend on
+  it, and 13 `runHandlerAt` calls pass no signal (L301, L336, L381, L401, L424, L452, L503, L562, L578, L770, L796,
+  L939, L984). Breaks.
+
+`e2e/wu-reconcile.e2e.test.ts`:
+
+- 1, L44: the first block sets the override through `useInRepoStoreForEach`, outside a turn, and every built CLI and
+  hook-running `git` its cases launch inherits it from `process.env` when it starts. Breaks.
+- 3, L47–85: the first block's hook writes four block variables after its await, and cases copy them in their first
+  statement. Breaks for the hook.
+- 3, L516–518: the store block's cases assign the block's `repo` after an await and read it after later ones, and
+  `afterEach` removes it. Breaks.
+
+`e2e/errand.e2e.test.ts`:
+
+- 1, L931, L978 and L2086: three blocks set the override through `useInRepoStoreForEach`, outside a turn; their CLI
+  launches inherit it, and `designateStateRemote` (L142–146) reads it. Breaks.
+- 2, L437–447: the review-response block's template names no store and is built in `beforeAll` under whatever override
+  the process holds; no earlier block sets one. Breaks by the rule's letter: its `arc init` is not given its store.
+- 3, L435, L453 and L461–462: the review-response block's `dirs` is a cleanup list its cases share, emptied by
+  `afterEach` and pushed to after an await; L1966 and L2083, two blocks' `roots`, are pushed to by `beforeEach` after
+  its await. Breaks.
+- 3: twelve blocks' hooks write `createdTmpDir` or `createdRepository` after their awaits, and cases copy it in their
+  first statement. Breaks for the hooks.
+
+`e2e/delivery-plan.e2e.test.ts`:
+
+- 1, L263: the second block sets the override through `useInRepoStoreForEach`, and its CLI launches inherit it. Breaks.
+- 3, L50 and L265: two blocks' hooks write `createdRepository` after their awaits, and cases copy it in their first
+  statement. Breaks for the hooks.
+
 ## Amendment A4: a case a hook hides in both lifted runs, 2026-12-24
 
 § 7 sent a case inconclusive twice to the session's read of the job's log and left how it then closes unsaid.
