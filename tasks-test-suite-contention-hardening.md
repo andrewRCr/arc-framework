@@ -573,7 +573,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           template and the review-response block's in `errand.e2e.test.ts` now do; a caller that names no store still
           selects from the process's override at the call. `candidate-lineage-suite.ts`'s build already held.
           `initialized-repository.e2e.test.ts` switches the override while both stores' templates build, then has a
-          later case reuse both cached templates.
+          later case reuse both cached templates. Commit `25802b7e05`.
 
     - `[ ]` **5.R.d Keep per-case values and cleanup in the case**
         - Each place listed under the third mechanism keeps what it builds in its own variables or on the test context,
