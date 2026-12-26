@@ -181,6 +181,7 @@ function createCapturedGitRun(maxBuffer: number, environment: NodeJS.ProcessEnv 
           cancelSignal,
           maxBuffer,
           stripFinalNewline: false,
+          windowsVerbatimArguments: options?.windowsVerbatimArguments,
           ...(options?.input !== undefined ? { input: options.input }
             : options?.interaction?.ambientStdin === "closed" ? { stdin: "ignore" as const } : {}),
         });

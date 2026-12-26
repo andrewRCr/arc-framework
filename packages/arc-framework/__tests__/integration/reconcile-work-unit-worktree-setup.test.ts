@@ -16,7 +16,7 @@ import {
 import { commitAll, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
-const postCreateScript = "node project-setup.cjs";
+const postCreateScript = 'node project-setup.cjs "two words"';
 const branch = "chore/setup-hooks";
 const identity: LocusIdentityV1 = {
   kind: "errand", key: "setup-hooks", claimId: "a".repeat(32), protection: "full",
@@ -32,6 +32,8 @@ it.each(["errand", "work-unit"] as const)("rolls back %s setup and replays after
     await writeFile(join(primary, "project-setup.cjs"), `
 const { execFileSync } = require("node:child_process");
 const { mkdirSync } = require("node:fs");
+const { deepEqual } = require("node:assert/strict");
+deepEqual(process.argv.slice(2), ["two words"]);
 const repaired = execFileSync("git", ["config", "--bool", "--get", "fixture.setupRepaired"], { encoding: "utf8" });
 if (repaired.trim() === "true") mkdirSync(".hooks/generated", { recursive: true });
 `);
@@ -66,7 +68,7 @@ if (repaired.trim() === "true") mkdirSync(".hooks/generated", { recursive: true 
     };
 
     await expect(provision()).rejects.toThrow(
-      /worktree\.post_create failed: Configured core\.hooksPath '\.hooks\/generated'.*Repair the setup command 'node project-setup\.cjs'/u,
+      /worktree\.post_create failed: Configured core\.hooksPath '\.hooks\/generated'.*Repair the setup command 'node project-setup\.cjs "two words"'/u,
     );
     await expect(stat(linked)).rejects.toMatchObject({ code: "ENOENT" });
     expect(resolvedWorktreePaths((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(linked));
