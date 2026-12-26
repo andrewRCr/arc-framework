@@ -975,6 +975,28 @@
 - _Files:_ `packages/arc-framework/src/scripts/review-gate/policy/local-review-coverage-selection.ts`,
   `packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-prepare.test.ts`
 
+### `[ ]` **Read `main`'s success run for derived test time limits**
+
+- _Created:_ `2026-12-26`
+- _Id:_ `715cac79`
+
+- _Observation:_ `test-suite-contention-hardening` replaces case-by-case time limits with limits derived from measured
+  hosted durations, and its success criterion is read only after it lands: `main`'s nightlies under the known-failures
+  check, from the first nightly after that check starts counting time limits. The check reports time limits without
+  counting them until the known-failures change's verification Errand makes its last change, which follows this
+  landing; from then on an unlisted time limit is red. The run passes when, over consecutive counted nights as long as
+  the table's success-run setting (`settings` in `packages/arc-framework/__tests__/helpers/time-limits.json`, set in
+  the first derivation's reviewed diff), every counted night is green. A night is green only when the check and its
+  timing jobs pass; the check already turns a missing shard or record red.
+- _Approach:_ Read only completed runs, each at attempt 1. A green night counts. A night red for an unlisted time limit
+  on Windows or macOS, in the check or in a Windows or macOS timing job's log, breaks the run: meet it with an
+  evidenced move or a suspected-hang listing, and restart the count from the next night. A night red only for other
+  failures, or whose run has more than one attempt, is passed over and the next night continues the run; each night
+  passed over costs the run one night. A Linux job, timing jobs included, never affects the count.
+- _Waits on:_ `test-suite-contention-hardening`'s pull request merging, then the known-failures check counting time
+  limits.
+- _Captured during:_ `test-suite-contention-hardening`, Task 6.5, so closeout cannot lose the reading.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
