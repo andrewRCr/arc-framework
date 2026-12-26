@@ -258,6 +258,9 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           a launched request. Status, the response, the next policy action, the ceiling and the additional-pass grant
           read the logical pass apart from the completed count (`review-hosted-admission.e2e.test.ts`).
 
+- _Outcome:_ Verification then had a fresh hosted request and its completion read the base from the remote, so a landing
+  this clone had not fetched is no longer missed.
+
 ### `[x]` **2.6 What witnesses verification at a head — D1.2**
 
 - _Goal:_ The checkpoint, publication and an Errand's merge read verification from what already exists at the head — the
@@ -381,6 +384,10 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           repair. Sizing and next-pass facts measure one union of changed and conflicted paths, a conflict-only path
           counting as one file.
 
+- _Outcome:_ Verification found that a refused hosted completion cleared the complete pass still owed. The bar now comes
+  from credited reads alone. Status names the first unfinished read where no hosted pass is reserved, and a pull-request
+  read still owed keeps the source order it was launched with.
+
 ### `[x]` **3.2 The Owner-accepted stop — D1.5, D1.11**
 
 - _Goal:_ The Owner's accepted stop is one typed command and one record on every head-bound vehicle; it holds through
@@ -419,6 +426,10 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           and a fresh offer, and a withdrawn set's performance is refused; a criteria fix is withdrawn per finding. The
           stop, resolve, status, publication, the checkpoint and both merges report accepted risk with the Owner's
           reason and pass count, that a later hosted finding is not taken in, and that another pass can be taken.
+
+- _Outcome:_ Verification then had the offer read the base the remote holds now, let a stop supersede a local launch
+  interrupted before its read was admitted, and left a stop whose fix was amended away to the comparison. The
+  accepted-risk text no longer gives a pass count.
 
 ### `[x]` **3.3 An additional complete pass held by the change — D1.12**
 
@@ -464,6 +475,10 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           that set runs under the new launch; where none can run, the result says the author's marks are the only
           check and the recorder refuses a pass for the skipped read. The code pass and its findings stand, and the
           result names the design versions it was given (`review-launch-earlier-code.ts`). No stored shape changed.
+
+- _Outcome:_ Verification then had publication and the checkpoint say when every criterion is owed a new mark
+  (`landingReads.criteriaMarksOwed`), required a sizing with any marks, and let a criteria fix be witnessed after an
+  unrelated task-list edit.
 
 ### `[x]` **3.5 A hand-resolved base merge read before its push — D1.14**
 
@@ -649,6 +664,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
 
 - _Outcome:_ A singleton's and an Errand's clean landing start 1,310 Git processes instead of 2,092, and 740 repeat an
   earlier one instead of 1,530. The rest are live reads under a lock, movement checks, and the projection's own.
+  Verification had the delivery-plan lookup skip the lineage inventory, so its cost does not grow with finished units.
 
     - `review-read-counts.e2e.test.ts` counts them over a singleton, an Errand and a stack member from linked worktrees.
       It runs the commands with `--skip-projection`, whose reads belong to no review command.
@@ -748,7 +764,9 @@ with the CLI carrying every step between asks.
 
 - _Outcome:_ A code-only reply is refused while the look's criteria result awaits its record. The revision is derived
   from the offer and stores nothing, so a reply sent with the earlier draft it answered is not caught. No stored shape
-  changed (`notes-review-orchestration-right-sizing.md` § Task 5.2, first round).
+  changed (`notes-review-orchestration-right-sizing.md` § Task 5.2, first round). Verification added the release of a
+  joint answer that leaves only criteria fixes, the refusal of an approval that skips a published fix's two questions,
+  and the replay of a corrected set.
 
 ### `[x]` **5.3 Fixes and their reads — D2.6**
 
@@ -784,6 +802,9 @@ with the CLI carrying every step between asks.
           Errand's review: the unit reads only its own records, and fixes approved but not made are each kept as the
           unit's work or withdrawn (`--keep-fixes`, `--withdraw-fixes`).
 
+- _Outcome:_ Verification then tied a fix round's answers to the approval that gave them, so two approvals with the same
+  answers stay apart. A check result proves a fix only when every row passed or was left out for a stated reason.
+
 ### `[x]` **5.4 What ends a review lane — D2.7**
 
 - _Goal:_ A lane ends by itself when a complete pass has no critical or major code finding and its fixes' reads are
@@ -813,6 +834,9 @@ with the CLI carrying every step between asks.
           ends its streak, and the session counts what it recognizes there (`notes-review-orchestration-right-sizing.md`
           § Task 5.4.b as built).
 
+- _Outcome:_ Verification restored the earlier ending rule for a stack member and a Candidate, which the bar had
+  replaced: their lane ends once its response is performed.
+
 ### `[x]` **5.5 A local review cancelled before a result — D2.8**
 
 - _Goal:_ A cancel marks its attempt with a decision written before the ended outcome, so the attempt blocks neither
@@ -827,8 +851,8 @@ with the CLI carrying every step between asks.
   is left). The approval admits one replacement on the terms `conditional-retry-contract.ts` compares; once that is
   cancelled too, both refusals name an Owner-accepted stop at that head, or a new head where a fresh approval has its
   own key, and nothing renews the spent approval. After a hosted terminal failure, status offers the accepted stop
-  (`stopRemedy`) beside the new-head remedy, with a held pass by its key (`notes-review-orchestration-right-sizing.md`
-  § Task 5.5 as built).
+  (`stopRemedy`) beside the new-head remedy, with a held pass by its key (`notes-review-orchestration-right-sizing.md` §
+  Task 5.5 as built). Verification had the cancel print a held pass's replacement with the cancelled launch's ID.
 
 ### `[x]` **5.R A cancel's mark decides a look that ended with no receipt — D1.16, D2.8**
 
@@ -898,9 +922,10 @@ continuation, session start follows the split, and the asks read what they show 
           (`owed-hosted-read-request.ts`; notes § Task 6.1.d's second half). An Errand's entry request is composed as
           now until `review-request-contracts` lands.
 
-- _Outcome:_ A head-bound review result names what runs next as a command line with its input, reads first as text,
-  and carries a fix round by one reference. Publication's first hosted request on a singleton read only by a hosted
-  source, which looped before, now discharges the read it owes.
+- _Outcome:_ A head-bound review result names what runs next as a command line with its input, reads first as text, and
+  carries a fix round by one reference. Publication's first hosted request on a singleton read only by a hosted source,
+  which looped before, now discharges the read it owes. Verification had each text result show what to correct before
+  its command, and print alternatives as a choice.
 
 ### `[x]` **6.2 Publication, the change request and the landing asks — D1.2, D2.4, D2.9, D2.12**
 
@@ -934,6 +959,10 @@ continuation, session start follows the split, and the asks read what they show 
           returns before publication shows as `returned` (`arc review pre-publication --criteria-result`), and the
           approved `arc publish --criteria-result` writes its record, closes verification and publishes, each once on a
           retry. One returned after publication is recorded when it returns, and the merge ask shows it.
+
+- _Outcome:_ Verification then had the opening print the push the project's release settings call for, at the reviewed
+  commit, resolve the body file once, and name retargeting for a request that is not this change's. Publication commits
+  the design copy itself only under `on-workflow`. The asks show a cancelled, failed or unconfirmed read as what it is.
 
 ### `[x]` **6.3 Reopen, the archive and the merge's closeout — D2.10, D2.11, D2.12**
 
@@ -971,6 +1000,11 @@ continuation, session start follows the split, and the asks read what they show 
           merge names `arc archive <unit> --pr-url <url>`; `lifecycle-incomplete` runs no archive.
         - _Amended in:_ 6.6.R (A11)
 
+- _Outcome:_ Verification found that a merge replayed after its unit's name was reused could retire the newer unit's
+  delivery records; closeout now checks which unit landed. An Errand closes only on a confirmed landing commit, an
+  effect left unfinished returns `merged / retry` with its continuation, the checkpoint merges only in the unit's own
+  checkout, and a conflict in regenerable files goes to hand resolution.
+
 ### `[x]` **6.4 Session start and recovery follow the split — D2.1**
 
 - _Goal:_ For a singleton, session start and recovery select the first workflow until publication is approved, as the
@@ -980,10 +1014,10 @@ continuation, session start follows the split, and the asks read what they show 
 - _Outcome:_ The two workflows keep today's files and stored values: the first is `verify-design-unit`
   (`verify-work-unit`), which now runs through the reads to the publication ask, and the second `integrate-design-unit`
   (`integrate-work-unit`). One pure mapping (`src/lib/load-set/workflow-route.ts`), keyed on the session phase, the
-  boundary's version and locus, the task cursor and the landing commit, gives the workflow, its document and its first
-  step to session start, subject resolution, the load set, the status check, recovery and the agenda. The first step
-  stays off the wire. A singleton's open verification leaf reaches the first workflow once pre-publication writes the
-  boundary; before that it stays in the task loop, as for every unit. Notes: § Task 6.4, as built.
+  boundary's version and the task cursor, gives the workflow and its document to session start, subject resolution, the
+  load set, the status check, recovery and the agenda. A singleton's open verification leaf reaches the first workflow
+  once pre-publication writes the boundary; before that it stays in the task loop, as for every unit. Notes: § Task 6.4,
+  as built.
 
 ### `[x]` **6.5 Measures from command results — D2.14**
 
