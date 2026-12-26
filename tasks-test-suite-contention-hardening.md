@@ -416,7 +416,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.1's audit, 2026-12-24, and § Amendments A5
   to A7
 
-    - `[ ]` **5.1.a Fit factors and classes**
+    - `[x]` **5.1.a Fit factors and classes**
         - `fitFactors` and `fitClasses`, pure functions in `src/lib/time-limit-derivation/` (`arithmetic.ts`,
           `slowest.ts`, `factors.ts`, `classes.ts`), take each platform's factor from per-case ratios above the Linux
           floor and each declaration's smallest class covering its cases' slowest passes on every sampled platform,
