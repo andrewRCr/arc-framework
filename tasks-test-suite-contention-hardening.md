@@ -640,6 +640,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   defaults and every declaration's class, removes the interim classes and `nestedRunLimit`, and every suspect it flags
   is routed.
 
+- _Note:_ 5.5 starts once `review-orchestration-right-sizing` has landed on `main` and that `main` is merged here, so
+  the last base merge before 5.5.a carries its test files and their limits; the Phase 6 and 7 tasks that need no derived
+  limit can run first.
+
     - `[ ]` **5.5.a Locate every case at the head**
         - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
           its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
@@ -746,6 +750,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - _Goal:_ The limit model stands recorded as an ADR a reader can follow without this change's planning: what it decides,
   the alternatives weighed, and how it differs from common practice.
+
+- _Note:_ The ADR takes number 058: the numbers from 046 to 057 are reserved or used by other branches.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
