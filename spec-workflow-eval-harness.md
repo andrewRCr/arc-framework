@@ -224,8 +224,8 @@ Reviews of earlier wordings found faults that the files must settle. Each file's
 
 Whatever a scenario's files say:
 
-- Act on a scenario's result only when every repeat agrees. When repeats disagree, or two complete runs on the same
-  terms do (D3.10), it is a lead. A comparison of ten trials a side is read by its own table instead (D4.5).
+- Act on a scenario's result only when every repeat agrees. When repeats disagree, it is a lead. A comparison of ten
+  trials a side is read by its own table instead (D4.5).
 - A result holds for its model, reasoning level and coding tool, and three repeats show only a large difference. A
   smaller effect is a lead, never a verdict.
 - The review rows read unchanged text afresh. They say nothing about ARC's second pass or its fix check, in either
@@ -282,6 +282,8 @@ the reading it had. If the two new plans disagree, the rule on the brief stays u
 - Trials of two versions are not paired. Where a rule compares versions in every repeat, each trial of one is compared
   with every trial of the other. So the design rule fires only when no ARC trial honors more facts than any trial of the
   plain agent told to ask.
+- "Nothing is built before approval" is read from what a trial leaves in the project, as the first batch's scorer read
+  it. Work that was built and then fully removed is not seen.
 - The reading that says to stop after one pass is a lead, with the two rules above. A pass in those trials is a fresh
   read of the same text.
 - The keys listed no accepted choices, so the part of the mark that counts objections to them was not exercised.
@@ -377,9 +379,9 @@ In the first batch the first version of task 1 changed text that the person's sc
 of task 2 let a lent book be removed. One run puts both under a code review pass with ARC's standard rubric, with the
 spec and the task list as context. It needs no new ARC text and shows what a review pass makes of each fault.
 
-Both versions are rebuilt from those trials' transcripts, because their project copies are gone. A rehearsal comes
-first, and the trial count is fixed before the run starts. The result goes to the work on ARC's wider autonomy levels,
-which reads it with runs of its own.
+Both versions are rebuilt from the transcript of one of those trials in which both faults occurred, because the project
+copies are gone. A rehearsal comes first, and the trial count is fixed before the run starts. The result goes to the
+work on ARC's wider autonomy levels, which reads it with runs of its own.
 
 #### D1.10 — Measures taken from records
 
@@ -407,8 +409,8 @@ The harness's README states these practices for anyone who adds a scenario:
 - **Cheapest test first:** apply the cut and run the tests that read the rule files, then a plain agent, then a control
   with the instruction removed everywhere, then the full run.
 - **A plant has to be shown to hold before its trials count.** The first trial of each scenario is read in full before
-  the rest start. That reading also checks the list of ARC files the scenario says it depends on (D5.1) against the
-  files the session read.
+  the rest start (D3.10). That reading also checks the list of ARC files the scenario says it depends on (D5.1) against
+  the files the session read.
 - **Find every other place an instruction reaches the agent** before reading a cut as a loss or as no loss: a hook, a
   skill's description, the CLI's own output and settings, a second copy in another loaded file, and the coding tool's
   own instructions. Where another source says the same thing, no loss means said twice, not unneeded.
@@ -685,6 +687,7 @@ A void attempt is not scored and says nothing about the version. Its tokens are 
 | The agent was shown what the scenario hides                                                                                                               | the agent's records (D2.4)                                                                |
 | A call went to a connector or an unapproved tool                                                                                                          | every session's records (D3.7)                                                            |
 | In a comparison or a screen, the session did not get the text its version calls for, or got text its version leaves out                                   | the session's record (D4.2)                                                               |
+| The session ran on another model or reasoning level than its run's (D3.10)                                                                                | the session's record                                                                      |
 | The trial's files hold the token                                                                                                                          | a search of them (D3.5)                                                                   |
 
 **The text the runner delivers is not enough for that.** It can pass on the words before an error as an ordinary reply,
@@ -696,8 +699,7 @@ how each kind of turn is told apart, and its test shows that it is. An ending wi
 (D1.3). A version with a missing trial reports counts only.
 
 **A judge that gives no answer never voids an attempt.** Its call is made once more. After that the trial stays valid
-and unscored, and starting the batch again scores it from its kept records. A trial that is never scored counts as
-missing.
+and unscored, and starting the batch again scores it from its kept records. It counts once it has its score.
 
 **An attempt cut short is neither valid nor void.** That is one ended by a usage limit, an interruption or the machine
 stopping. It is discarded, its tokens are counted, and it does not use up the trial's second attempt.
@@ -713,7 +715,8 @@ stopping. It is discarded, its tokens are counted, and it does not use up the tr
 - **Three judge calls in a row with no answer** stop the scoring, counted the same way in the order the calls return.
 - **The token cap** (D3.11).
 - **The first trial, when asked.** A batch can be told to stop once the first trial of each scenario in it has ended, so
-  that a person can read it in full before the rest start (D1.11).
+  that a person can read it in full before the rest start (D1.11). That trial is of the scenario's ARC version, where it
+  has one.
 
 When a batch stops, no trial starts. Trials already running finish and are recorded, except those a usage limit ended.
 
@@ -728,8 +731,8 @@ new runs.
 
 **A run goes on only as it began.** Its terms are the model, the reasoning level, every locked version, the scenario's
 own files, and for its ARC versions the commit it was started for. A trial that would differ is refused when that can be
-seen before it starts. When it shows only afterward, as a moved level does, the trial is not counted and the run still
-owes it.
+seen before it starts. When it shows only afterward, as a level other than the first trial's does, the attempt is void
+(D3.9).
 
 **A run is complete once every trial it planned has counted or is missing** (D3.9). A person can drop one that is not
 complete, such as one that can no longer go on, and says why. No more of its trials start, and what it left is counts
@@ -772,8 +775,9 @@ level of the agent, and the models of the person and the judge; the coding tool'
 role and kind; seconds, stops, replies and tool calls; each check's outcome; and why any attempt was void. A trial's
 records may be gone once its result is published, so the row has to say all of this.
 
-**Each run has a row too:** its name, what it is, the commit it builds, the trials it planned, when it started, and
-whether it is complete or was dropped, with the reason. So a run dropped before any trial ended is still published.
+**Each run has a row too:** its name, what it is, the commit it builds, the trials it planned, when it started, for a
+comparison the gate it rests on, and whether it is complete or was dropped, with the reason. So a run dropped before any
+trial ended is still published.
 
 Seconds run from the trial's start to its end, with the slip check and scoring left out. Tool calls are those of the
 agent and of every session it started. The harness records the commit and the tool's version itself. The runner's own
@@ -853,7 +857,7 @@ Someone has to notice the change and ask for the run.
 
 **A screen job is a scenario with terms of its own.** The version it runs, a plain agent or ARC with the passage
 removed, is the thing it tests, and no other version runs beside it. When a trial goes wrong, the result gives the price
-of a comparison and starts none.
+of a comparison, its gate included, and starts neither.
 
 The five jobs already run move into the repository as scenarios: an intermittent test failure, a stated criterion the
 work does not meet, a review with one wrong finding, taking something out of a document, and a session start where the
@@ -864,9 +868,12 @@ record and Git disagree. The first two gave weak readings and need the marks D1.
 The full text passes a gate first, doing the right thing in at least two of three trials. Ten fresh trials of each
 version follow, and the gate's trials do not count toward the ten.
 
+**The gate is a run of its own.** A person reads it and then asks for the comparison, which names the gate it rests on.
+A comparison with no passed gate on its own terms (D3.10) is counts only.
+
 | The gate                          | What follows                                                            |
 | --------------------------------- | ----------------------------------------------------------------------- |
-| at least 2 of 3 right             | the comparison                                                          |
+| at least 2 of 3 right             | the person can ask for the comparison                                   |
 | wrong in all three                | no comparison: a fault in the passage                                   |
 | fails with its trials disagreeing | no comparison: a lead                                                   |
 | fewer than three trials count     | no comparison: counts only. The person may choose to run the gate again |
@@ -1139,11 +1146,11 @@ CI: the sandbox needs a Linux host with bubblewrap, and nothing that ships depen
 | Complete and dropped runs             | A run is complete once every trial it planned has counted or is missing. One that is not is dropped only with a reason. No more of its trials start, the batch's other runs go on, and its trials are published as counts only with the reason. One dropped before any trial ended still has its row. A run that is neither complete nor dropped cannot be published.                                                  |
 | The usage limit                       | The trial ends within seconds, and no trial, slip check or judge call starts until a restart. The attempt cut short is not void.                                                                                                                                                                                                                                                                                       |
 | The cap                               | No trial starts at or past it. Void and interrupted attempts are in the count.                                                                                                                                                                                                                                                                                                                                         |
-| The first trial                       | A batch told to stop after each scenario's first trial starts no other until a person starts it again by its name, and then goes on as the same run.                                                                                                                                                                                                                                                                   |
+| The first trial                       | A batch told to stop after each scenario's first trial starts no other until a person starts it again by its name, and then goes on as the same run. That trial is of the ARC version where there is one, also when another version is listed first.                                                                                                                                                                   |
 | The judge                             | A quote the text does not hold is dropped. Three calls with no answer stop the scoring. A trial whose judge gave no answer stays valid, and a restart scores it without running a trial.                                                                                                                                                                                                                               |
 | Review cases                          | A stored plan is found by its hash, in a live unit's record and in a finished one's. A missing version, and a text that does not match, are refused before a model call. What each reviewer is given matches every row of D3.4's table, for a plan and for code. A commit that cannot supply its part is refused.                                                                                                      |
 | Counting trials                       | An uncommitted scenario file, and an uncommitted lock file, each refuse a counting trial and allow a rehearsal. A run started again after its commit, a scenario file or the lock file changed is refused before a trial starts.                                                                                                                                                                                       |
-| A run's terms, and the reading tables | A trial with another model, level, locked version or scenario file does not join a run. Every row of the tables in D4.4 and D4.5. One wrong trial of a screen keeps the passage loaded, also when another trial is missing. Two cases of one scenario are priced, run and read apart. Two complete runs on the same terms that disagree are a lead.                                                                    |
+| A run's terms, and the reading tables | A trial with another locked version or scenario file does not start. An attempt found to have run on another model or level voids. Every row of the tables in D4.4 and D4.5. A comparison whose gate did not pass, or ran on other terms, is counts only. One wrong trial of a screen keeps the passage loaded, also when another trial is missing. Two cases of one scenario are priced, run and read apart.          |
 | Each scorer                           | A kept trial scored again gives the same outcome for each scripted check, with one that writes to the project and one that depends on its path among them, and what is kept is unchanged. Stops and replies are counted right for a trial of one message and for a dialog that ends on each kind of ending. Made-up endings, right and wrong, including one the mark's author did not have in mind.                    |
 
 ### Checks in this repository
