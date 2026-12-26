@@ -1,6 +1,7 @@
 /** every Vitest project declares its case and hook limits through the class function, which lint does not check */
 import { expect, it, vi } from "vitest";
-import { timeLimit } from "../helpers/time-limit.js";
+import { E2E_CASE_TIMEOUT, E2E_HOOK_TIMEOUT, INTEGRATION_CASE_TIMEOUT, INTEGRATION_HOOK_TIMEOUT, UNIT_CASE_TIMEOUT,
+  UNIT_HOOK_TIMEOUT } from "../helpers/project-time-limits.js";
 
 const { execFileSync } = vi.hoisted(() => ({ execFileSync: vi.fn() }));
 
@@ -14,11 +15,11 @@ it("declares each project's case and hook limits as its named classes", async ()
   const projects = (config.test?.projects ?? []) as { test?: ProjectLimits }[];
   const limits = Object.fromEntries(projects.map(({ test }) =>
     [test?.name, { testTimeout: test?.testTimeout, hookTimeout: test?.hookTimeout }]));
-  const unit = { testTimeout: timeLimit("interim5s"), hookTimeout: timeLimit("interim10s") };
-  const integration = { testTimeout: timeLimit("interim30s"), hookTimeout: timeLimit("interim10s") };
+  const unit = { testTimeout: UNIT_CASE_TIMEOUT, hookTimeout: UNIT_HOOK_TIMEOUT };
+  const integration = { testTimeout: INTEGRATION_CASE_TIMEOUT, hookTimeout: INTEGRATION_HOOK_TIMEOUT };
   expect(limits).toEqual({
     unit, "unit-mocks": unit,
     integration, "integration-timing": integration, "integration-bursts": integration,
-    e2e: { testTimeout: timeLimit("interim30s"), hookTimeout: timeLimit("interim60s") },
+    e2e: { testTimeout: E2E_CASE_TIMEOUT, hookTimeout: E2E_HOOK_TIMEOUT },
   });
 });

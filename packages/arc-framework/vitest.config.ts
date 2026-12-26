@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 
 import { ISOLATED_UNIT_MOCK_FILES } from "./__tests__/helpers/isolated-unit-mock-files.js";
 import { integrationRunRootPath, selectIntegrationTempRoot } from "./__tests__/helpers/integration-temp-root.js";
-import { E2E_HOOK_TIMEOUT, INTEGRATION_HOOK_TIMEOUT, UNIT_HOOK_TIMEOUT } from "./__tests__/helpers/project-time-limits.js";
+import { E2E_CASE_TIMEOUT, E2E_HOOK_TIMEOUT, INTEGRATION_CASE_TIMEOUT, INTEGRATION_HOOK_TIMEOUT, UNIT_CASE_TIMEOUT,
+  UNIT_HOOK_TIMEOUT } from "./__tests__/helpers/project-time-limits.js";
 import { resolveVitestMaxWorkers } from "./__tests__/helpers/vitest-worker-policy.js";
-import { timeLimit } from "./__tests__/helpers/time-limit.js";
 
 // Absolute package root from this config file — not process.cwd(). `root: "."`
 // resolves against the invoker's cwd, so `npx vitest --config …` from the monorepo
@@ -74,12 +74,12 @@ const integrationTest = {
   root: packageRoot,
   ...(integrationRunRoot === undefined ? {} : { env: { TMPDIR: integrationRunRoot } }),
   globalSetup: ["__tests__/integration/global-setup.ts"],
-  testTimeout: timeLimit("interim30s"),
+  testTimeout: INTEGRATION_CASE_TIMEOUT,
   hookTimeout: INTEGRATION_HOOK_TIMEOUT,
   ...emptySuiteRuntimeOptions,
 };
 // the unit projects declare the case and hook limits Vitest would otherwise give them
-const unitTimeLimits = { testTimeout: timeLimit("interim5s"), hookTimeout: UNIT_HOOK_TIMEOUT };
+const unitTimeLimits = { testTimeout: UNIT_CASE_TIMEOUT, hookTimeout: UNIT_HOOK_TIMEOUT };
 
 export default defineConfig({
   test: {
@@ -150,7 +150,7 @@ export default defineConfig({
           setupFiles: ["__tests__/helpers/removal-sweep.ts"],
           include: ["__tests__/e2e/**/*.test.ts"],
           globalSetup: ["__tests__/e2e/global-setup.ts"],
-          testTimeout: timeLimit("interim30s"),
+          testTimeout: E2E_CASE_TIMEOUT,
           hookTimeout: E2E_HOOK_TIMEOUT,
           ...emptySuiteRuntimeOptions,
         },

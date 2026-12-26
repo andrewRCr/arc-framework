@@ -1,9 +1,11 @@
 /** the source index over the package's own tests and Vitest config, held to what any tree it indexes must satisfy */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { beforeAll, expect, it } from "vitest";
 import { configDefaults } from "vitest/config";
-import { spotId } from "../../src/lib/time-limit-derivation/declarations.js";
+import { scanClassCalls } from "../../src/lib/time-limit-derivation/class-calls.js";
+import { declarationSites, spotId } from "../../src/lib/time-limit-derivation/declarations.js";
 import { FIT_PLATFORMS, limitsOf } from "../../src/lib/time-limit-derivation/limits.js";
 import { resolveReference } from "../../src/lib/time-limit-derivation/references.js";
 import { resolveReview } from "../../src/lib/time-limit-derivation/reviewed-limits.js";
@@ -79,20 +81,25 @@ it("resolves CALL_LIMIT and NESTED_CALL_LIMIT to different declarations", () => 
 });
 
 it.each([
-  ["integration", "INTEGRATION_HOOK_TIMEOUT"],
-  ["integration-timing", "INTEGRATION_HOOK_TIMEOUT"],
-  ["integration-bursts", "INTEGRATION_HOOK_TIMEOUT"],
-  ["unit", "UNIT_HOOK_TIMEOUT"],
-  ["unit-mocks", "UNIT_HOOK_TIMEOUT"],
-  ["e2e", "E2E_HOOK_TIMEOUT"],
-])("takes the %s hook default through %s", (project, name) => {
+  ["integration", "INTEGRATION"],
+  ["integration-timing", "INTEGRATION"],
+  ["integration-bursts", "INTEGRATION"],
+  ["unit", "UNIT"],
+  ["unit-mocks", "UNIT"],
+  ["e2e", "E2E"],
+])("takes the %s case and hook defaults through the %s bindings", (project, prefix) => {
   const file = "__tests__/helpers/project-time-limits.ts";
-  const source = index.projects?.find(({ name: candidate }) => candidate === project)?.hookTimeout;
-  expect(source?.through).toMatchObject([{ file, name }]);
-  expect(source?.kind).toBe("class");
-  if (source?.kind !== "class") return;
-  expect(resolveReference({ kind: "binding", file, name }, index, { declarations: [] }))
-    .toEqual({ found: "one", id: spotId(source.call) });
+  const defaults = index.projects?.find(({ name }) => name === project);
+  for (const [name, source] of [
+    [`${prefix}_CASE_TIMEOUT`, defaults?.testTimeout],
+    [`${prefix}_HOOK_TIMEOUT`, defaults?.hookTimeout],
+  ] as const) {
+    expect.soft(source?.through).toMatchObject([{ file, name }]);
+    expect(source?.kind).toBe("class");
+    if (source?.kind !== "class") continue;
+    expect.soft(resolveReference({ kind: "binding", file, name }, index, { declarations: [] }))
+      .toEqual({ found: "one", id: spotId(source.call) });
+  }
 });
 
 it("selects each registration, and it alone, at the location the runner records for it", () => {
@@ -143,3 +150,41 @@ it("lists as a binding's uses exactly the registrations whose own limit it reach
   });
   expect(disagreeing.map(({ binding }) => binding.id)).toEqual([]);
 });
+
+// the live tree calls the class function by its exported name
+function literalClassCalls(file: string): string[] {
+  const text = port.read(file);
+  if (text === undefined) return [];
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  const ids: string[] = [];
+  function visit(node: ts.Node): void {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "timeLimit") {
+      const [argument] = node.arguments;
+      if (argument !== undefined && ts.isStringLiteralLike(argument)) {
+        const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source));
+        ids.push(`${file}:${line + 1}:${character + 1}`);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return ids;
+}
+
+it("finds the race window and generated deadline among all class calls the declaration index misses", () => {
+  const covered = declarationSites(index).sites;
+  const { sites, listed } = scanClassCalls({ port, table, covered });
+  expect.soft(sites).toEqual(expect.arrayContaining([
+    expect.objectContaining({ today: { linux: 2_000, win32: 2_000, darwin: 2_000 }, cases: [],
+      call: expect.objectContaining({ file: "__tests__/e2e/true-race.ts" }) }),
+    expect.objectContaining({ today: { linux: 45_000, win32: 45_000, darwin: 45_000 }, cases: [],
+      call: expect.objectContaining({ file: "__tests__/integration/dev-build-replaced.test.ts" }) }),
+  ]));
+  expect.soft(listed).toEqual([expect.objectContaining({ reason: "class-argument",
+    at: expect.objectContaining({ file: "__tests__/unit/helpers/time-limit.test.ts" }) })]);
+  const files = [...port.list(TEST_DIRECTORY).filter(isModulePath), "vitest.config.ts"];
+  const actual = [...covered.keys(), ...sites.map(({ id }) => id)].sort();
+  const expected = files.flatMap(literalClassCalls).sort();
+  expect(actual.length).toBe(expected.length);
+  expect(actual.filter((id, at) => id !== expected[at])).toEqual([]);
+}, timeLimit("interim60s"));

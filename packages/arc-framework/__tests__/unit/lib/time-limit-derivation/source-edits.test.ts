@@ -13,7 +13,7 @@ import { packageSourcePort, type TestSourcePort } from "../../../../src/lib/time
 import { LINUX_REPORT, readNamedRun, runReport } from "../../../helpers/time-limit-runs.js";
 
 const disk = packageSourcePort(fileURLToPath(new URL("../../../../", import.meta.url)));
-const unit = (name: string): string => `__tests__/unit/${name}`;
+const unit = <Name extends string>(name: Name): `__tests__/unit/${Name}` => `__tests__/unit/${name}`;
 const helper = (name: string): string => `__tests__/helpers/${name}`;
 const vitest = 'import { describe, it } from "vitest";';
 const classImport = 'import { timeLimit } from "../helpers/time-limit.js";';
@@ -133,7 +133,7 @@ it("lists a raise the mapping has no declaration for, or whose call no longer na
     ] });
 });
 
-it("writes a lower class only under the first derivation's flag, and never at a declaration the mapping holds", () => {
+it("lists a lower class in both modes, including at a held declaration", () => {
   const held = [vitest, classImport, "", 'it("kept", () => {}, timeLimit("interim30s"));', ""].join("\n");
   const files = { ...base, [unit("twins.test.ts")]: twins, [unit("held.test.ts")]: held };
   // a row of the held file with no location holds every declaration its file reaches
@@ -158,11 +158,7 @@ it("writes a lower class only under the first derivation's flag, and never at a 
 
   expect(mapping.declarations.find(({ id }) => id === idOf("kept"))?.held).toBe(true);
   expect(changed(lower)).toEqual({ edited: {}, listed: [["lowering", idOf("kept")], ["lowering", idOf("pair")]] });
-  expect(changed(lower, true)).toEqual({
-    edited: { [unit("twins.test.ts")]: twins.replace('"pair", () => {}, timeLimit("interim30s")',
-      '"pair", () => {}, timeLimit("interim20s")') },
-    listed: [["held", idOf("kept")]],
-  });
+  expect(changed(lower, true)).toEqual({ edited: {}, listed: [["lowering", idOf("kept")], ["lowering", idOf("pair")]] });
   // a held declaration's raise still goes through
   expect(changed([{ id: idOf("kept"), from: "interim30s", to: to("interim60s", 60_000) }])).toEqual({
     edited: { [unit("held.test.ts")]: held.replace("interim30s", "interim60s") }, listed: [] });
@@ -301,4 +297,112 @@ it("carries the checkout's head the index read, which the write checks, not the 
   } }, ...edits })).toEqual({ outcome: "written", written: [unit("twins.test.ts")] });
   expect(held[unit("twins.test.ts")]).toBe(twins.replace('"twin", () => {}, timeLimit("interim30s")',
     '"twin", () => {}, timeLimit("interim60s")'));
+});
+
+it("rewrites an equal-value class in the first derivation and reads it back at its call", () => {
+  const file = unit("twins.test.ts");
+  const files = { ...base, [file]: twins };
+  const { input } = derive(files, { [file]: [["pair", 'it("pair"', 100]] });
+  const id = input.mapping.declarations.find(({ cases }) => cases.some(({ fullName }) => fullName === "pair"))?.id ?? "";
+  const to = { name: "derived30000ms", linuxMs: 30_000, added: true };
+  const plan = { raises: [{ id, from: "interim30s", to }], listed: [] };
+  const result = planSourceEdits({ ...input, plan, firstDerivation: true });
+  const after = edited(files, result.edits);
+
+  expect(after).toEqual({ [file]: twins.replace("interim30s", to.name) });
+  expect(result.rewritten).toEqual([{ id, className: to.name }]);
+  expect(result.listed).toEqual([]);
+  const index = indexTestSources({ port: portOf({ ...files, ...after }), defaultExclude: [],
+    table: { ...table, classes: { ...table.classes, [to.name]: to.linuxMs } } });
+  expect(index.registrations.find(({ title }) => title === "pair")?.limit?.source)
+    .toMatchObject({ kind: "class", call: { className: to.name } });
+});
+
+it("replaces whole nested calls and removes only the nested imports whose uses were all rewritten", () => {
+  const only = unit("only.test.ts");
+  const shared = unit("shared.test.ts");
+  const retained = unit("retained.test.ts");
+  const typeQuery = unit("type-query.test.ts");
+  const nestedImport = 'import { nestedRunLimit } from "../helpers/call-limit.js";';
+  const sharedImport = 'import { CALL_LIMIT, nestedRunLimit as nested } from "../helpers/call-limit.js";';
+  const keptImport = 'import { nestedRunLimit as nested, CALL_LIMIT } from "../helpers/call-limit.js";';
+  const files = {
+    ...base,
+    [only]: [vitest, nestedImport, classImport, 'it("only", () => {}, nestedRunLimit(timeLimit("interim30s")));', ""]
+      .join("\n"),
+    [shared]: [vitest, sharedImport, classImport, 'it("shared", () => { void CALL_LIMIT; }, nested(timeLimit("interim30s")));',
+      ""].join("\n"),
+    [retained]: [vitest, keptImport, classImport,
+      'it("renamed", () => { void CALL_LIMIT; }, nested(timeLimit("interim30s")));',
+      'it("kept", () => {}, nested(timeLimit("interim30s")));', ""].join("\n"),
+    [typeQuery]: [vitest, nestedImport, classImport, "export type Scale = typeof nestedRunLimit;",
+      'it("type query", () => {}, nestedRunLimit(timeLimit("interim30s")));', ""].join("\n"),
+  };
+  const { input } = derive(files, {
+    [only]: [["only", 'it("only"', 100]],
+    [shared]: [["shared", 'it("shared"', 100]],
+    [retained]: [["renamed", 'it("renamed"', 100], ["kept", 'it("kept"', 100]],
+    [typeQuery]: [["type query", 'it("type query"', 100]],
+  });
+  const changes = input.mapping.declarations.flatMap(({ id, cases }) => {
+    const name = cases[0]?.fullName;
+    if (name === undefined) return [];
+    const to = name === "kept" ? { name: "interim20s", linuxMs: 20_000, added: false }
+      : { name: "derived90000ms", linuxMs: 90_000, added: true };
+    return [{ id, from: "interim30s", to }];
+  });
+  const result = planSourceEdits({ ...input, plan: { raises: changes, listed: [] }, firstDerivation: true });
+  const after = edited(files, result.edits);
+
+  expect.soft(after[only]).toBe(files[only].replace(`${nestedImport}\n`, "")
+    .replace('nestedRunLimit(timeLimit("interim30s"))', 'timeLimit("derived90000ms")'));
+  expect.soft(after[shared]).toBe(files[shared].replace(sharedImport, sharedImport.replace(", nestedRunLimit as nested", ""))
+    .replace('nested(timeLimit("interim30s"))', 'timeLimit("derived90000ms")'));
+  expect.soft(after[retained]).toBe(files[retained].replace('nested(timeLimit("interim30s"))', 'timeLimit("derived90000ms")'));
+  expect.soft(after[typeQuery]).toBe(files[typeQuery].replace('nestedRunLimit(timeLimit("interim30s"))',
+    'timeLimit("derived90000ms")'));
+  expect.soft(result.edits.filter(({ newText }) => newText === 'timeLimit("derived90000ms")')).toHaveLength(4);
+  expect.soft(result.unwritten).toEqual([changes.find(({ to }) => to.name === "interim20s")?.id]);
+  expect.soft(result.listed).toEqual([expect.objectContaining({ reason: "lowering", cases: [{ file: retained, fullName: "kept" }] })]);
+
+  const index = indexTestSources({ port: portOf({ ...files, ...after }), defaultExclude: [],
+    table: { ...table, classes: { ...table.classes, derived90000ms: 90_000 } } });
+  expect(index.registrations.map(({ title, limit }) => [title, limit?.source.kind === "class" ? limit.source.call.className
+    : limit?.source.kind])).toEqual([
+    ["only", "derived90000ms"], ["renamed", "derived90000ms"], ["kept", "nested"], ["shared", "derived90000ms"],
+    ["type query", "derived90000ms"],
+  ]);
+});
+
+it("adds the class import for a placed first-derivation limit and reports the class that read back", () => {
+  const file = unit("bare.test.ts");
+  const bare = ['import { it } from "vitest";', 'it("needs more", () => {});', ""].join("\r\n");
+  const files = { ...base, [file]: bare };
+  const { input } = derive(files, { [file]: [["needs more", 'it("needs more"', 7000]] });
+  const result = planSourceEdits({ ...input, firstDerivation: true });
+  const after = edited(files, result.edits);
+
+  expect.soft(after[file]).toBe(bare.replace('"vitest";', `"vitest";\r\n${classImport}`)
+    .replace("() => {})", '() => {}, timeLimit("interim10s"))'));
+  expect.soft(result).toMatchObject({ placedDefaultClasses: ["interim10s"], listed: [] });
+  const index = indexTestSources({ port: portOf({ ...files, ...after }), table, defaultExclude: [] });
+  expect(index.registrations.find(({ title }) => title === "needs more")?.limit?.source)
+    .toMatchObject({ kind: "class", call: { className: "interim10s" } });
+});
+
+it("adds no case override when the rewritten default already takes its highest class", () => {
+  const file = unit("slow.test.ts");
+  const files = { ...base, [file]: [vitest, 'it("slow", () => {});'].join("\n") };
+  const { input } = derive(files, { [file]: [["slow", 'it("slow"', 7000]] });
+  const item = input.plan.listed.find(listing => listing.kind === "default-case");
+  if (item?.kind !== "default-case") throw new Error("Expected a case needing more than its interim default");
+  const to = { name: "derived10000ms", linuxMs: 10_000, added: true };
+  const result = planSourceEdits({ ...input, firstDerivation: true,
+    plan: { raises: [{ id: item.id, from: item.className, to }],
+      listed: [{ ...item, outcome: "too-slow", needs: to }] } });
+
+  expect(edited(files, result.edits)).toEqual({
+    "vitest.config.ts": base["vitest.config.ts"]?.replace("interim5s", to.name),
+  });
+  expect(result.placedDefaultClasses).toEqual([]);
 });

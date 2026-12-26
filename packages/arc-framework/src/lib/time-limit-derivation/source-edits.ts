@@ -1,14 +1,17 @@
-/** turn a raise plan into edits of the source the mapping read: each declaration's class, and a default's case's own */
+/** turn planned classes into source edits at their declarations and at cases that need more than their default */
 
 import { posix } from "node:path";
 import ts from "typescript";
+import { isSyntaxValueReference } from "../syntax-bindings.js";
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import { compareText } from "./arithmetic.js";
 import type { FitClass } from "./classes.js";
-import { CLASS_FUNCTION_MODULE, LimitResolver, type ClassCall } from "./limit-sources.js";
-import type { ClassRaise, Listed, RaisePlan } from "./plan.js";
+import type { FirstDerivationListing } from "./first-derivation.js";
+import { CLASS_FUNCTION_MODULE, LimitResolver, NESTED_RUN_LIMIT_MODULE, type ClassCall,
+  type LimitFunction } from "./limit-sources.js";
+import type { ClassRaise, Listed } from "./plan.js";
 import { limitArgument, RegistrationFinder, runnerPosition, type FoundRegistration } from "./registrations.js";
-import type { MappedDeclaration, RowMapping } from "./row-mapping.js";
+import type { MappedDeclaration } from "./row-mapping.js";
 import type { CaseKey } from "./slowest.js";
 import { TEST_DIRECTORY, type Registration, type TestSourceIndex } from "./source-index.js";
 import { SourceModules, spotOf, unwrap, type SourceModule, type SourceSpot } from "./source-modules.js";
@@ -26,8 +29,8 @@ export interface SourceEdit {
 
 /** why a class change or a default's case's class is listed instead of written */
 export type EditReason =
-  /** a lower class outside the first derivation, or at a declaration the mapping holds from lowering */
-  | "lowering" | "held"
+  /** a lower class, or a rename without a raise in raise mode */
+  | "lowering"
   /** the mapping has no declaration of that ID naming that class, or the source no one class call naming it there */
   | "no-declaration" | "no-class-call"
   /** no call the mapping took the case through is found at its location, or the call takes no added limit */
@@ -56,13 +59,20 @@ export interface SourceEdits {
   /** every class an edit names that the table lacks, by Linux value, for the table write to add */
   readonly added: readonly FitClass[];
   readonly listed: readonly EditListing[];
+  /** in first mode, the classes successfully placed at calls that inherit their default */
+  readonly placedDefaultClasses?: readonly string[];
+  /** in first mode, the IDs of declarations whose own class change could not be written */
+  readonly unwritten?: readonly string[];
 }
+
+/** a mapped or scanned class call and the registrations through which it serves cases */
+export type SourceEditDeclaration = Pick<MappedDeclaration, "id" | "className" | "cases" | "call" | "nested" | "calls">;
 
 /** what the edits are made from */
 export interface SourceEditInput {
-  /** the class changes to write, a lower class among them only under `firstDerivation`, and the default-case items */
-  readonly plan: Pick<RaisePlan, "raises" | "listed">;
-  readonly mapping: Pick<RowMapping, "declarations">;
+  /** the class changes to write and the listings that can give a default's cases their own classes */
+  readonly plan: { readonly raises: readonly ClassRaise[]; readonly listed: readonly FirstDerivationListing[] };
+  readonly mapping: { readonly declarations: readonly SourceEditDeclaration[] };
   readonly index: Pick<TestSourceIndex, "registrations">;
   /** the source as the index read it */
   readonly port: TestSourcePort;
@@ -73,7 +83,7 @@ export interface SourceEditInput {
   readonly readAt: string;
   /** the table as it stands, whose Linux values say which way a change moves */
   readonly table: TimeLimitTable;
-  /** the first derivation may set a lower class, apart from at a declaration the mapping holds from lowering */
+  /** replace nested wrappers and permit equal-value renames in the first derivation */
   readonly firstDerivation?: boolean;
 }
 
@@ -97,7 +107,7 @@ interface Context {
   readonly modules: SourceModules;
   readonly resolver: LimitResolver;
   readonly finder: RegistrationFinder;
-  readonly declarations: ReadonlyMap<string, MappedDeclaration>;
+  readonly declarations: ReadonlyMap<string, SourceEditDeclaration>;
   readonly registrations: ReadonlyMap<string, Registration>;
 }
 
@@ -106,7 +116,7 @@ type DefaultCase = Extract<Listed, { readonly kind: "default-case" }>;
 /** a call whose cases inherit a default, and the highest class any of them needs */
 interface CallNeed {
   readonly registration: string;
-  readonly declaration: MappedDeclaration;
+  readonly declaration: SourceEditDeclaration;
   readonly needs: FitClass;
   readonly cases: readonly CaseKey[];
 }
@@ -119,6 +129,7 @@ interface Written {
 
 interface Rewritten extends Required<Written> {
   readonly id: string;
+  readonly nested?: true;
 }
 
 /** a limit to add at a call: its edit, the module and the place its registration starts, and whether it needs an import */
@@ -155,35 +166,59 @@ function callsAt(source: ts.SourceFile, position: number): ts.CallExpression[] {
   return found;
 }
 
-// the class name inside the quotes of the one class call at a spot, when it names that class
-function classText({ modules, resolver }: Context, call: ClassCall, className: string): SourceEdit | undefined {
-  const module = modules.module(call.file);
-  const position = module === undefined ? undefined : offsetOf(module, call);
-  if (module === undefined || position === undefined) return undefined;
-  const calls = callsAt(module.source, position).filter(found => resolver.functionOf(module, found) === "class");
-  const [only] = calls;
-  const argument = only?.arguments.length === 1 ? only.arguments[0] : undefined;
+function limitCallAt({ resolver }: Context, module: SourceModule, at: SourceSpot,
+  kind: LimitFunction): ts.CallExpression | undefined {
+  const position = offsetOf(module, at);
+  if (position === undefined) return undefined;
+  const calls = callsAt(module.source, position).filter(found => resolver.functionOf(module, found) === kind);
+  return calls.length === 1 ? calls[0] : undefined;
+}
+
+function replacement(module: SourceModule, start: number, end: number, newText: string): SourceEdit {
+  return { file: module.path, start, end, oldText: module.source.text.slice(start, end), newText };
+}
+
+function classText(context: Context, site: ClassCall, className: string):
+  { readonly module: SourceModule; readonly call: ts.CallExpression; readonly edit: SourceEdit } | undefined {
+  const module = context.modules.module(site.file);
+  if (module === undefined) return undefined;
+  const call = limitCallAt(context, module, site, "class");
+  const argument = call?.arguments.length === 1 ? call.arguments[0] : undefined;
   const literal = argument === undefined ? undefined : unwrap(argument);
-  if (calls.length !== 1 || literal === undefined || !ts.isStringLiteralLike(literal)) return undefined;
-  const start = literal.getStart(module.source) + 1;
-  const end = literal.end - 1;
-  return module.source.text.slice(start, end) === className
-    ? { file: call.file, start, end, oldText: className, newText: className } : undefined;
+  if (call === undefined || literal === undefined || !ts.isStringLiteralLike(literal) || literal.text !== className) {
+    return undefined;
+  }
+  const edit = replacement(module, literal.getStart(module.source) + 1, literal.end - 1, className);
+  return edit.oldText === className || context.input.firstDerivation === true ? { module, call, edit } : undefined;
+}
+
+function withoutWrapper(context: Context, found: NonNullable<ReturnType<typeof classText>>, at: SourceSpot,
+  name: string): SourceEdit | undefined {
+  const { module, call, edit } = found;
+  if (module.path !== at.file) return undefined;
+  const outer = limitCallAt(context, module, at, "nested");
+  const argument = outer?.arguments.length === 1 ? outer.arguments[0] : undefined;
+  if (outer === undefined || argument === undefined || unwrap(argument) !== call) return undefined;
+  const { source } = module;
+  const inner = source.text.slice(call.getStart(source), edit.start) + name + source.text.slice(edit.end, call.end);
+  return replacement(module, outer.getStart(source), outer.end, inner);
 }
 
 function raised(context: Context, { id, from, to }: ClassRaise): Rewritten | EditListing | undefined {
   const declaration = context.declarations.get(id);
   const listed = (reason: EditReason): EditListing => ({ reason, id, from, to: to.name, cases: declaration?.cases ?? [] });
   const fromMs = context.input.table.classes[from];
+  const first = context.input.firstDerivation === true;
   if (declaration?.className !== from || fromMs === undefined) return listed("no-declaration");
-  if (to.name === from) return undefined;
-  // a class no higher on Linux is no higher on any platform, since every class there takes one factor
-  if (to.linuxMs <= fromMs) {
-    if (context.input.firstDerivation !== true) return listed("lowering");
-    if (to.linuxMs < fromMs && declaration.held) return listed("held");
-  }
+  if (to.linuxMs < fromMs) return listed("lowering");
+  const wrapper = first ? declaration.nested?.outer : undefined;
+  if (to.name === from && wrapper === undefined) return undefined;
+  if (!first && to.linuxMs === fromMs) return listed("lowering");
   const found = classText(context, declaration.call, from);
-  return found === undefined ? listed("no-class-call") : { id, edit: { ...found, newText: to.name }, to };
+  if (found === undefined) return listed("no-class-call");
+  if (wrapper === undefined) return { id, edit: { ...found.edit, newText: to.name }, to };
+  const edit = withoutWrapper(context, found, wrapper, to.name);
+  return edit === undefined ? listed("no-class-call") : { id, edit, to, nested: true };
 }
 
 // a default's cases by the call the mapping took each through, each call at the highest class its cases need
@@ -267,6 +302,79 @@ function importedName(context: Context, module: SourceModule): string | undefine
   return undefined;
 }
 
+function namesBinding(node: ts.Identifier): boolean {
+  const { parent } = node;
+  if (ts.isExportSpecifier(parent)) {
+    return parent.parent.parent.moduleSpecifier === undefined && (parent.propertyName ?? parent.name) === node;
+  }
+  return ts.isTypeQueryNode(parent) || isSyntaxValueReference(node);
+}
+
+function usedNestedImports(module: SourceModule, removed: readonly SourceEdit[]): ReadonlySet<ts.Node> {
+  const used = new Set<ts.Node>();
+  const visit = (node: ts.Node): void => {
+    if (removed.some(({ start, end }) => node.pos >= start && node.end <= end)) return;
+    if (ts.isIdentifier(node) && namesBinding(node)) {
+      const binding = module.lookup(node);
+      const at = node.getStart(module.source);
+      if (binding !== undefined && !removed.some(({ start, end }) => start <= at && at < end)) used.add(binding);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(module.source);
+  return used;
+}
+
+function dropNames(module: SourceModule, bindings: ts.NamedImports, dropped: ReadonlySet<ts.ImportSpecifier>):
+  SourceEdit[] {
+  const edits: SourceEdit[] = [];
+  let first: ts.ImportSpecifier | undefined;
+  let kept: ts.ImportSpecifier | undefined;
+  for (const name of bindings.elements) {
+    if (dropped.has(name)) {
+      first ??= name;
+      continue;
+    }
+    if (first !== undefined) edits.push(replacement(module, first.getStart(module.source), name.getStart(module.source), ""));
+    first = undefined;
+    kept = name;
+  }
+  if (first !== undefined && kept !== undefined) edits.push(replacement(module, kept.end, bindings.elements.end, ""));
+  return edits;
+}
+
+function dropNestedImport(context: Context, module: SourceModule, declaration: ts.ImportDeclaration,
+  used: ReadonlySet<ts.Node>, edits: readonly Written[]): SourceEdit[] {
+  const { source } = module;
+  const clause = declaration.importClause;
+  const bindings = clause?.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
+  const dropped = new Set(bindings.elements.filter(element => {
+    if (element.isTypeOnly || used.has(element)) return false;
+    const found = context.modules.declared(module, element.name);
+    return found.kind === "declaration" && found.module.path === NESTED_RUN_LIMIT_MODULE
+      && ts.isFunctionDeclaration(found.node) && found.node.name?.text === "nestedRunLimit";
+  }));
+  if (dropped.size === 0) return [];
+  if (dropped.size < bindings.elements.length) return dropNames(module, bindings, dropped);
+  if (clause?.name !== undefined) return [replacement(module, clause.name.end, bindings.end, "")];
+  const end = declaration.end;
+  const insertAtEnd = edits.some(({ edit }) => edit.file === module.path && edit.start === end);
+  const newline = insertAtEnd ? "" : /^[ \t]*\r?\n/u.exec(source.text.slice(end))?.[0] ?? "";
+  return [replacement(module, declaration.getStart(source), end + newline.length, "")];
+}
+
+function nestedImports(context: Context, rewrites: readonly Rewritten[], written: readonly Written[]): Written[] {
+  const removed = rewrites.filter(rewrite => rewrite.nested).map(({ edit }) => edit);
+  return [...new Set(removed.map(({ file }) => file))].flatMap(file => {
+    const module = context.modules.module(file);
+    if (module === undefined) return [];
+    const used = usedNestedImports(module, removed.filter(edit => edit.file === file));
+    return valueImports(module).flatMap(declaration => dropNestedImport(context, module, declaration, used, written))
+      .map(edit => ({ edit }));
+  });
+}
+
 // the class function's import: a name added to the module's import of its module, else a line after its last import
 function importEdit({ modules }: Context, module: SourceModule): SourceEdit {
   const { source, path } = module;
@@ -340,12 +448,14 @@ function readsBack(context: Context, file: string, edits: readonly SourceEdit[],
 }
 
 // each call a default's cases need more at, placed or listed, apart from one whose need the default already meets
-function placements(context: Context): { readonly placed: readonly Placed[]; readonly listed: readonly EditListing[] } {
+function placements(context: Context, rewrites: readonly Rewritten[]): { readonly placed: readonly Placed[]; readonly listed: readonly EditListing[] } {
   const { table, plan } = context.input;
+  const rewritten = new Map(rewrites.map(({ id, to }) => [id, to.linuxMs]));
   const items = plan.listed.filter((item): item is DefaultCase => item.kind === "default-case");
   const outcomes = callNeeds(context, items).flatMap(need => {
     if (!("needs" in need)) return [need];
-    const defaultMs = table.classes[need.declaration.className];
+    const interim = table.classes[need.declaration.className];
+    const defaultMs = context.input.firstDerivation === true ? rewritten.get(need.declaration.id) ?? interim : interim;
     return defaultMs !== undefined && need.needs.linuxMs <= defaultMs ? [] : [place(context, need)];
   });
   return { placed: outcomes.filter((outcome): outcome is Placed => "edit" in outcome),
@@ -353,19 +463,23 @@ function placements(context: Context): { readonly placed: readonly Placed[]; rea
 }
 
 // a file whose added limits do not all read back, beside the other edits in it, keeps none of them nor their import
-function callLimits(context: Context, others: readonly Written[]): { written: Written[]; listed: EditListing[] } {
-  const { placed, listed } = placements(context);
+function callLimits(context: Context, rewrites: readonly Rewritten[]):
+  { written: Written[]; listed: EditListing[]; classes: string[] } {
+  const { placed, listed } = placements(context, rewrites);
   const written: Written[] = [];
+  const classes = new Set<string>();
   const unread: EditListing[] = [];
   for (const file of new Set(placed.map(({ edit }) => edit.file))) {
     const own = placed.filter(({ edit }) => edit.file === file);
     const importer = own.find(({ imports }) => imports)?.module;
     const added = [...own, ...importer === undefined ? [] : [{ edit: importEdit(context, importer) }]];
-    const edits = [...others, ...added].flatMap(({ edit }) => edit.file === file ? [edit] : []);
-    if (readsBack(context, file, edits, own)) written.push(...added);
-    else unread.push(...own.map(({ unread: listing }) => listing));
+    const edits = [...rewrites, ...added].flatMap(({ edit }) => edit.file === file ? [edit] : []);
+    if (readsBack(context, file, edits, own)) {
+      written.push(...added);
+      for (const { to } of own) classes.add(to.name);
+    } else unread.push(...own.map(({ unread: listing }) => listing));
   }
-  return { written, listed: [...listed, ...unread] };
+  return { written, listed: [...listed, ...unread], classes: [...classes].sort(compareText) };
 }
 
 // each class the edits name that the table lacks, once by name
@@ -398,13 +512,16 @@ export function planSourceEdits(input: SourceEditInput): SourceEdits {
   const rewrites = changes.filter((change): change is Rewritten => "edit" in change);
   const calls = callLimits(context, rewrites);
   const written = [...rewrites, ...calls.written];
+  if (input.firstDerivation === true) written.push(...nestedImports(context, rewrites, written));
+  const refused = changes.filter((change): change is EditListing => "reason" in change);
   return {
     readAt: input.readAt,
     edits: written.map(({ edit }) => edit).sort((left, right) => compareText(left.file, right.file)
       || left.start - right.start),
     rewritten: rewrites.map(({ id, to }) => ({ id, className: to.name })),
     added: additions(input.table, written),
-    listed: [...changes.filter((change): change is EditListing => "reason" in change), ...calls.listed]
+    ...input.firstDerivation === true ? { placedDefaultClasses: calls.classes, unwritten: refused.map(({ id }) => id) } : {},
+    listed: [...refused, ...calls.listed]
       .sort((left, right) => compareText(left.id, right.id) || compareText(left.reason, right.reason)),
   };
 }
