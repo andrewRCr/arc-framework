@@ -1265,100 +1265,100 @@ under 39,000 bytes.
 
 ## Success Criteria
 
-- `[ ]` A clean singleton landing with a local review source, where verification changed no tracked file, reaches its
+- `[x]` A clean singleton landing with a local review source, where verification changed no tracked file, reaches its
   merge on an end-to-end run with two review decisions, publication and merge; under a `manual` commit or push
   interlock each release keeps its own stop, counted apart.
 
-- `[ ]` A partial Errand lands as today on an end-to-end run, pushing and closing with no review step and no ask
+- `[x]` A partial Errand lands as today on an end-to-end run, pushing and closing with no review step and no ask
   beyond its project's push interlock.
 
-- `[ ]` A look with findings ends in one disposition ask, and no further review ask is raised through the fixes'
+- `[x]` A look with findings ends in one disposition ask, and no further review ask is raised through the fixes'
   reads except for a fix outside the findings' scope or grown past approval, a fix's read finding its finding
   unresolved, a new finding, a lost approved reader whose replacement is a complete hosted pass or a stop, a hosted
   fix read whose delivery is ambiguous, a refused hosted fix read whose replacement would pass the ceiling, or a fix's
   local read refused because its evaluator received the author's reasoning.
 
-- `[ ]` A lane whose last allowed pass met the bar ends with no ceiling ask, and under `incremental` routing the last
+- `[x]` A lane whose last allowed pass met the bar ends with no ceiling ask, and under `incremental` routing the last
   allowed pass's ask also offers closing on the fixes' local reads.
 
-- `[ ]` With hosted sources only, a singleton landing on which neither read finds anything asks twice, publication and
+- `[x]` With hosted sources only, a singleton landing on which neither read finds anything asks twice, publication and
   merge, and each read that leaves something to decide adds one ask of its own.
 
-- `[ ]` A singleton's and an Errand's landing create and read no Candidate record, and `arc attest` is not part of
+- `[x]` A singleton's and an Errand's landing create and read no Candidate record, and `arc attest` is not part of
   either.
 
-- `[ ]` Every row of the design's acceptance tables passes as a test.
+- `[x]` Every row of the design's acceptance tables passes as a test.
 
-- `[ ]` `arc candidate applicability resolve` refuses a singleton and an Errand and serves a stack member, and nobody
+- `[x]` `arc candidate applicability resolve` refuses a singleton and an Errand and serves a stack member, and nobody
   is asked whether a review still covers a moved head on those vehicles.
 
-- `[ ]` An accepted stop given with fixes holds through them and through a base move that lands the same content, on a
+- `[x]` An accepted stop given with fixes holds through them and through a base move that lands the same content, on a
   singleton and a full Errand, holds through an edit and its revert, ends where the comparison finds a difference, and
   no result or report renders it as a clean review.
 
-- `[ ]` An Errand whose first source cannot run can be given an accepted stop at zero passes, and the session cannot
+- `[x]` An Errand whose first source cannot run can be given an accepted stop at zero passes, and the session cannot
   skip that review any other way.
 
-- `[ ]` An additional complete pass the Owner chose survives a fix commit and a new session; publication and merge
+- `[x]` An additional complete pass the Owner chose survives a fix commit and a new session; publication and merge
   refuse past it until it concludes or a stop names it, only the merge where it can run only on the pull request; and
   cancelling a dispatch of it does not release it.
 
-- `[ ]` With `storage.track_design_docs: none`, the head a singleton's reads covered is the head that merges on a clean
+- `[x]` With `storage.track_design_docs: none`, the head a singleton's reads covered is the head that merges on a clean
   landing, or one the comparison carries after a clean base reconcile.
 
-- `[ ]` On a singleton and an Errand, a local review cancelled before a result blocks neither another source nor an
+- `[x]` On a singleton and an Errand, a local review cancelled before a result blocks neither another source nor an
   accepted stop at that head, an attested `failed` run still blocks, and an attestation after a cancel's mark is
   refused.
 
-- `[ ]` A review under way when the source list is emptied keeps an Errand's publication and merge closed until it
+- `[x]` A review under way when the source list is emptied keeps an Errand's publication and merge closed until it
   finishes, is cancelled or is stopped, and a look pending at a head the change moved off is retired and named.
 
-- `[ ]` After teardown or an Errand's close in the clone that ran the review, the unit's in-flight review state and
+- `[x]` After teardown or an Errand's close in the clone that ran the review, the unit's in-flight review state and
   hosted-request owner entries are gone from that clone's Git common directory, except a source another live review
   holds, and so are the in-flight records of every archived owner, except another owner's pending look.
 
-- `[ ]` A stack member's tests pass unmodified.
+- `[x]` A stack member's tests pass unmodified.
 
-- `[ ]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
+- `[x]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
   input, and neither of the two workflows carries a dispatch table.
 
-- `[ ]` One verb opens the change request, the checkpoint runs the reconcile it plans, and the merge calls closeout.
+- `[x]` One verb opens the change request, the checkpoint runs the reconcile it plans, and the merge calls closeout.
 
-- `[ ]` The publication ask and each Errand landing ask show the disclosure line in each of its three renderings.
+- `[~]` The publication ask and each Errand landing ask show the disclosure line in each of its three renderings.
 
-- `[ ]` One cause drawing findings in three consecutive looks stops, minor findings included and with approved fixes
+- `[x]` One cause drawing findings in three consecutive looks stops, minor findings included and with approved fixes
   between, and the shipped trend rule still fires as today.
 
-- `[ ]` Each of the two workflows is under 39,000 bytes, and `integrate-design-unit`, `run-errand` and
+- `[x]` Each of the two workflows is under 39,000 bytes, and `integrate-design-unit`, `run-errand` and
   `adversarial-review` are no larger than their recorded sizes.
 
-- `[ ]` The counting test passes on every vehicle.
+- `[x]` The counting test passes on every vehicle.
 
-- `[ ]` Each landing reports the design's landing measures, each from the source the design assigns it.
+- `[x]` Each landing reports the design's landing measures, each from the source the design assigns it.
 
-- `[ ]` The throughline stands in `strategy-integration` without the ADR, and the new ADR and the ADR-029 and ADR-034
+- `[x]` The throughline stands in `strategy-integration` without the ADR, and the new ADR and the ADR-029 and ADR-034
   amendments are delivered with the change.
 
-- `[ ]` Each shipped text the design lists as changing says what the design says, in both copies where the package
+- `[x]` Each shipped text the design lists as changing says what the design says, in both copies where the package
   ships it.
 
-- `[ ]` A clean full Errand landing asks twice, at its change gate and its merge, beyond any release stop under a
+- `[x]` A clean full Errand landing asks twice, at its change gate and its merge, beyond any release stop under a
   `manual` interlock, and a look with findings carries its publication in one ask.
 
-- `[ ]` No step of the two workflows, `run-errand` § Ship — full protection, or `code-review` § Stop line and § Errand
+- `[x]` No step of the two workflows, `run-errand` § Ship — full protection, or `code-review` § Stop line and § Errand
   stop rechecks what a command checks before it acts; each listed recheck is dropped, or kept as the host's or Owner's.
 
-- `[ ]` No landing forces a run of a check whose inputs already passed.
+- `[x]` No landing forces a run of a check whose inputs already passed.
 
-- `[ ]` A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
+- `[x]` A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
   a recorded receipt ends as attested (A1).
 
-- `[ ]` The verification text the two workflows and the review methods ship names each check by what the session did,
+- `[x]` The verification text the two workflows and the review methods ship names each check by what the session did,
   with `source-grounding`'s runner labels, and says "author" only of the side accountable for the work (A8).
 
-- `[ ]` After publication, an Errand's ask for a fix puts no question about a shipped outcome or a deferral, and a design
+- `[x]` After publication, an Errand's ask for a fix puts no question about a shipped outcome or a deferral, and a design
   unit's puts both (A13).
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
