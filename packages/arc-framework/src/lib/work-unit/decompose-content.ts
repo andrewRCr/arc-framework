@@ -15,6 +15,7 @@ interface SourceLine {
 
 interface HeadingBoundary {
   start: number;
+  end: number;
   level: number;
   headingSource: string;
 }
@@ -241,7 +242,7 @@ function markdownBoundaries(content: string, allLevels = false): HeadingBoundary
       container = null;
       paragraph = [];
       if (allLevels || atx.level === 2) {
-        headings.push({ start: line.start, level: atx.level, headingSource: atx.headingSource });
+        headings.push({ start: line.start, end: line.end, level: atx.level, headingSource: atx.headingSource });
       }
       continue;
     }
@@ -250,6 +251,7 @@ function markdownBoundaries(content: string, allLevels = false): HeadingBoundary
       if (first !== undefined) {
         headings.push({
           start: first.start,
+          end: line.end,
           level: 2,
           headingSource: normalizeDecomposeHeadingSource(paragraph.map((part) => part.body).join("\n")),
         });
@@ -263,6 +265,7 @@ function markdownBoundaries(content: string, allLevels = false): HeadingBoundary
         if (first !== undefined) {
           headings.push({
             start: first.start,
+            end: line.end,
             level: 1,
             headingSource: normalizeDecomposeHeadingSource(paragraph.map((part) => part.body).join("\n")),
           });
@@ -411,6 +414,13 @@ export function scanV3DecomposeContent(artifact: string, bytes: Uint8Array): V3D
     headingIndex += 1;
   }
   return { status: "scanned", units };
+}
+
+/** give a unit's text without the heading it opens with, when it opens with one */
+export function v3DecomposeUnitText({ locator, content }: V3DecomposeContentUnit): string {
+  const heading = locator.kind === "whole-file" ? undefined : markdownBoundaries(content.replace(/^\uFEFF/u, " "), true)[0];
+  const titled = heading !== undefined && content.slice(0, heading.start).trim() === "";
+  return (titled ? content.slice(heading.end) : content).trim();
 }
 
 /** Resolve one complete hierarchy-qualified v3 locator exactly once. */
