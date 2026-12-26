@@ -102,9 +102,12 @@ describe.each(["default", "separate"] as const)("withdrawal entry boundaries in 
         ...independent === "published empty" ? [{ action: "put" as const, reference, expected: null, content: "" }] : [],
       ], provenance }));
       success(await h.b.store.push());
-      expect(success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
+      const notices = success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices);
+      expect(notices).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
       const record = success(await h.a.store.read({ reference }));
       expect(record.content).toBe(held);
+      expect(notices.filter(({ kind }) => kind === "conflict-filed")).toEqual(independent === "published empty" ? []
+        : [expect.objectContaining({ record: reference, conflicts: record.conflicts })]);
       if (independent !== "published empty") {
         const conflicts = await Promise.all(record.conflicts.map(async reference => ConflictRecordSchema.parse(JSON.parse(success(await h.a.store.read({ reference })).content))));
         expect(conflicts).toContainEqual(expect.objectContaining({ location: { kind: "record" }, base: expect.objectContaining({ content: after }),
