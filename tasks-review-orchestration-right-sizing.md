@@ -799,7 +799,8 @@ with the CLI carrying every step between asks.
           `full-final` a verified major missed below the ceiling, fixed, deferred or rejected, offers another complete
           pass or a stop. The offer is typed on the proposal and on resolve (`laneOffer`: counts, runnable complete
           sources with any override, the stop, closing on local fix reads), with closure's `codeBar`. A refused hosted
-          completion goes to a fresh read or the ceiling choice, never `select-coverage`.
+          completion goes to a fresh read or the ceiling choice, never `select-coverage`. A stack's lane, its Candidate's
+          included, still ends once its response is performed (`endsOnResponse`).
 
     - `[x]` **5.4.b One counter and the recurrence stop**
         - One counter, complete passes a launch names against the ceiling: respond's position and forecast,
