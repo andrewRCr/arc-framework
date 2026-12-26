@@ -88,6 +88,15 @@ describe("resolving a reference", () => {
   const binding = { kind: "binding", file, name: "SHARED_MS" } as const;
   const call = { kind: "call", file, cases: ["call a", "call b"] } as const;
 
+  it("resolves a binding to the literal the unscaled limit declares", () => {
+    const source = original + '\nimport { unscaledTimeLimit } from "../helpers/time-limit.js";'
+      + '\nconst FIXED = unscaledTimeLimit(7_319);';
+    const { index, mapping } = mapped(source, rows);
+
+    expect(resolveReference({ kind: "binding", file, name: "FIXED" }, index, mapping))
+      .toEqual({ found: "fixed", ms: 7_319 });
+  });
+
   it("resolves each reference to its declaration after a line shift", () => {
     const shifted = `/** cases a reference names */\n\n${original}`;
     const { index, mapping } = mapped(shifted, rows);

@@ -11,7 +11,7 @@ import type { RowMapping } from "./row-mapping.js";
 import type { TestSourceIndex } from "./source-index.js";
 import type { DerivationTableFile } from "./table-file.js";
 
-/** a reviewed input whose reference has no unique declaration */
+/** a reviewed input whose reference has no unique editable declaration */
 export type UnresolvedInput = {
   readonly kind: "unresolved-reference";
   readonly input: "floor" | "helper" | "move" | "pair outer" | "pair inner";

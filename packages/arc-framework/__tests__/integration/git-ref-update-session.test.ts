@@ -9,6 +9,7 @@ import { GitRefUpdateSession } from "../../src/lib/git/ref-update-session.js";
 import { makeGitExec, makeGitExecInput } from "../helpers/integration.js";
 import { readGitTrace } from "../helpers/store/read-session-cli.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 const sessions: GitRefUpdateSession[] = [];
@@ -136,7 +137,7 @@ describe.each(["files", "reftable"])("Git ref update session (%s)", (format) => 
     await updateRefTransaction(ports, [{ ref, next: first, expected: null }], options);
     const pid = tracePid((await starts())[0]?.sid);
     process.kill(pid, "SIGTERM");
-    await expect.poll(() => processExists(pid)).toBe(false);
+    await expect.poll(() => processExists(pid), { timeout: timeLimit("interim1s") }).toBe(false);
 
     const exit = process.platform === "win32" ? { exitCode: 1 } : { signal: "SIGTERM" };
     const changes = [{ ref, next: second, expected: first }];

@@ -18,7 +18,7 @@ it("renews native artifact ownership while the compiler child is blocked", async
     await vi.waitFor(async () => {
       const after = await readSettledLockHolder(lockPath);
       expect(after.leaseUntil).toBeGreaterThan(before.leaseUntil!);
-    });
+    }, { timeout: timeLimit("interim1s") });
     expect(await readFile(join(fixture.packageRoot, "dist/cli.js"), "utf8")).toContain("previous-live-runtime");
     await writeFile(fixture.releasePath, "release");
     await fixture.done;

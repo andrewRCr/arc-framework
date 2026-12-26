@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readStat, readStatSync } from "../../../../src/lib/store/projection/change-detection.js";
 import { readProjectionStats } from "../../../../src/lib/store/projection/stat-observations.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 let checkout: string;
 beforeEach(async () => { checkout = await mkdtemp(join(tmpdir(), "arc-stat-observations-")); });
@@ -32,7 +33,7 @@ it("bounds Windows stat observations at 32 simultaneous native reads", async () 
     active++; peak = Math.max(peak, active);
     try { await held; return await readStat(path); } finally { active--; }
   } });
-  try { await vi.waitFor(() => expect(active).toBe(32)); }
+  try { await vi.waitFor(() => expect(active).toBe(32), { timeout: timeLimit("interim1s") }); }
   finally { release(); await batch; }
   expect(peak).toBe(32);
   expect((await batch).size).toBe(67);
@@ -52,7 +53,7 @@ it("drains in-flight native reads before surfacing a worker failure", async () =
     const result = await readStat(path); completed++; return result;
   } }).then(() => { settled = true; return null; }, error => { settled = true; return error as unknown; });
   try {
-    await vi.waitFor(() => expect(waiting).toBe(2));
+    await vi.waitFor(() => expect(waiting).toBe(2), { timeout: timeLimit("interim1s") });
     expect(settled).toBe(false);
   } finally { release(); }
   expect(await batch).toBe(failure);

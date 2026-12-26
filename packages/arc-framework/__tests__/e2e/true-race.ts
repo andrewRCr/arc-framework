@@ -147,7 +147,7 @@ async function failedBeforeBarrier(
     (error: unknown) => ({ outcome: "could not start",
       output: error instanceof Error ? error.message : String(error) }));
     const settled = await Promise.race([failure,
-      new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, 2_000); })]);
+      new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, timeLimit("interim2s")); })]);
     clearTimeout(timer);
     if (settled !== undefined) return { ...settled, index };
   }

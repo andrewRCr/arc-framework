@@ -33,7 +33,7 @@ import { createDevBuildGuardDeps, rerunDevCommand, runDevBuildGuard } from "./li
 const gate = process.argv[2];
 const start = readdirSync(gate).filter((file) => file.startsWith("loaded-")).length + 1;
 writeFileSync(join(gate, \`loaded-\${start}\`), "");
-const deadline = Date.now() + 45_000;
+const deadline = Date.now() + ${timeLimit("interim45s")};
 while (!existsSync(join(gate, \`release-\${start}\`))) {
   if (Date.now() > deadline) throw new Error(\`start \${start} was never released\`);
   await new Promise((settle) => setTimeout(settle, 20));

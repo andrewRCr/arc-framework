@@ -44,7 +44,9 @@ from this directory: `npx eslint --rule '{"arc/comment-final-period": "error"}' 
 `arc/time-limit-class` holds every limit a test declares to a named class: a case's, suite's or hook's own limit, any
 `timeout` or `timeoutMs` property or parameter default, and the argument of `AbortSignal.timeout`. A limit passes as a
 call to `timeLimit` or a name, and fails when it holds a numeric literal outside such a call, following names declared
-in the same file. Tests are linted without type information, so a helper's limit parameter is typed `TimeLimit` and the
+in the same file. Pass `{ timeout: timeLimit("<class>") }` to `vi.waitFor`, `vi.waitUntil` and `expect.poll`.
+The rule requires a timeout property in an object literal and accepts options passed as another expression.
+Tests are linted without type information, so a helper's limit parameter is typed `TimeLimit` and the
 test type check rejects a bare number passed to it. A limit a test checks goes through `unscaledTimeLimit`, which the
 rule reports anywhere, under the rule's disable comment with its reason after `--`. `arc/time-limit-disable-reason`
 reports such a comment with no reason, since a directive suppresses every report of the rules it names. A number

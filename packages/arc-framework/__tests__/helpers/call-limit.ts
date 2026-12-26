@@ -32,5 +32,5 @@ export function nestedRunLimit(limit: TimeLimit, platform: string = process.plat
   return (lift === undefined ? scaled : Math.min(scaled, lift.cap)) as TimeLimit;
 }
 
-/** The time limit for one nested test run: a test controller, a test-cost measurement, or a CI preparation step. */
-export const NESTED_CALL_LIMIT = nestedRunLimit(CALL_LIMIT);
+/** the time limit for one nested test run: a test controller, a test-cost measurement, or a CI preparation step */
+export const NESTED_CALL_LIMIT = nestedRunLimit(timeLimit("interim30s"));

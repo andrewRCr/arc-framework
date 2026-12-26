@@ -71,6 +71,28 @@ function isAbortSignalTimeout(node: CallExpression): boolean {
     && callee.property.type === "Identifier" && callee.property.name === "timeout";
 }
 
+function isPoll(node: CallExpression): boolean {
+  const callee = unwrap(node.callee);
+  if (callee.type !== "MemberExpression" || callee.computed) return false;
+  const { object, property } = callee;
+  if (object.type !== "Identifier" || property.type !== "Identifier") return false;
+  return (object.name === "vi" && (property.name === "waitFor" || property.name === "waitUntil"))
+    || (object.name === "expect" && property.name === "poll");
+}
+
+function pollTimeouts(optionsArgument: Node | undefined): Node[] | undefined {
+  if (optionsArgument === undefined) return [];
+  const options = unwrap(optionsArgument);
+  if (options.type !== "ObjectExpression") return undefined;
+  return options.properties.flatMap(property => {
+    if (property.type !== "Property") return [];
+    const { key, computed, value } = property;
+    const timeout = key.type === "Identifier" ? !computed && key.name === "timeout"
+      : key.type === "Literal" && key.value === "timeout";
+    return timeout ? [value] : [];
+  });
+}
+
 function initializersForReads(sourceCode: SourceCode): Map<Node, Node[]> {
   const initializers = new Map<Node, Node[]>();
   for (const scope of sourceCode.scopeManager.scopes) {
@@ -149,6 +171,7 @@ export const timeLimitClassRule: Rule.RuleModule = {
     schema: [],
     messages: {
       bareLimit: "Name a time-limit class through timeLimit(...) or a name bound to it.",
+      missingPollTimeout: 'Pass { timeout: timeLimit("<class>") } to set the poll deadline.',
       unscaled: "Use unscaledTimeLimit(...) only for a limit the test checks, under a disable comment for arc/time-limit-class with its reason.",
     },
   },
@@ -168,6 +191,11 @@ export const timeLimitClassRule: Rule.RuleModule = {
       CallExpression(node) {
         if (isNamedCall(node, "unscaledTimeLimit")) context.report({ node, messageId: "unscaled" });
         if (isAbortSignalTimeout(node)) checkLimit(node.arguments[0]);
+        if (isPoll(node)) {
+          const limits = pollTimeouts(node.arguments[1]);
+          if (limits?.length === 0) context.report({ node, messageId: "missingPollTimeout" });
+          for (const limit of limits ?? []) checkLimit(limit);
+        }
         for (const limit of registrationLimits(node)) checkLimit(limit);
       },
       Property(node) {

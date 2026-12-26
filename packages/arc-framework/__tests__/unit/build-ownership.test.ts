@@ -15,6 +15,7 @@ import { ADVISORY_LEASE_DURATION_MS } from "../../src/lib/renewable-lease.js";
 import { shouldSkipDevBuildStaleness } from "../../src/lib/dev-check.js";
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
 import { withLocalHeavyTestAdmission } from "../../src/lib/local-test-admission.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = (): void => undefined;
@@ -97,7 +98,7 @@ it("acquires CPU admission before checkout artifacts and releases both after the
     return "executed under both owners";
   }, { admission: { git: admissionGit(packageRoot), writeLine: () => { waiting = true; } } });
   try {
-    await vi.waitFor(() => expect(waiting).toBe(true));
+    await vi.waitFor(() => expect(waiting).toBe(true), { timeout: timeLimit("interim1s") });
     await expect(readFile(artifactPath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     release?.();
     await first;
@@ -206,7 +207,7 @@ it("queues a same-checkout builder until the consuming action releases", async (
     const state = await Promise.race([second.then(() => "built"),
       new Promise<string>((resolve) => setTimeout(() => resolve("queued"), 50))]);
     expect(state).toBe("queued");
-    await vi.waitFor(() => expect(diagnostics.join("\n")).toContain("integration closing"));
+    await vi.waitFor(() => expect(diagnostics.join("\n")).toContain("integration closing"), { timeout: timeLimit("interim1s") });
     expect(diagnostics.join("\n")).toContain("interrupt this command to cancel");
     release?.();
     await first;
@@ -263,7 +264,7 @@ it("allows another checkout to progress while the first retains ownership", asyn
   const second = withBuildArtifactOwnership({ packageRoot: secondRoot, operation: "full build" }, async () => {
     secondComplete = true;
   });
-  try { await vi.waitFor(() => expect(secondComplete).toBe(true)); }
+  try { await vi.waitFor(() => expect(secondComplete).toBe(true), { timeout: timeLimit("interim1s") }); }
   finally {
     release?.();
     await Promise.allSettled([first, second]);

@@ -133,7 +133,7 @@ describe("verify-integrity.sh", () => {
         cwd: root, timeout: timeLimit("interim15s"), env: { ...process.env, FORCE_COLOR: undefined },
       }).then(() => null, (error: unknown) => error);
       try {
-        await expect.poll(async () => readFile(join(root, "maintenance-ready")).then(() => true, () => false))
+        await expect.poll(async () => readFile(join(root, "maintenance-ready")).then(() => true, () => false), { timeout: timeLimit("interim1s") })
           .toBe(true);
         const lock = join(root, ".git/objects/maintenance.lock");
         expect(await readFile(lock, "utf-8")).toBe("");

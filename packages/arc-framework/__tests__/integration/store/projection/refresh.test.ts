@@ -25,6 +25,7 @@ import { projectionProcessState } from "../../../../src/lib/store/projection/pro
 import { writeFileSync } from "node:fs";
 import { PROJECTION_REFERENCE, readStatSync } from "../../../../src/lib/store/projection/change-detection.js";
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const observation = vi.hoisted(() => ({ file: "", index: "", reference: "", events: [] as string[],
   firstHeader: null as (() => Promise<void>) | null }));
@@ -190,7 +191,7 @@ it("reads its header, walked partition, and file stats while the issued store re
   } });
   const start = startProjection({ store, checkout: h.f.root });
   try {
-    await vi.waitFor(() => expect(observation.events).toEqual(expect.arrayContaining(["state-started", "header-read", "partition-read", "file-stat"])));
+    await vi.waitFor(() => expect(observation.events).toEqual(expect.arrayContaining(["state-started", "header-read", "partition-read", "file-stat"])), { timeout: timeLimit("interim1s") });
     expect(observation.events.indexOf("state-started")).toBeLessThan(observation.events.indexOf("header-read"));
     expect(observation.events).not.toContain("index");
   } finally { release(); await start; }

@@ -12,6 +12,7 @@ import {
   resolveProcessVisibilityScope,
   withLocalHeavyTestAdmission,
 } from "../../src/lib/local-test-admission.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 function admissionGit() {
   return scriptGitExec([
@@ -198,7 +199,7 @@ describe("withLocalHeavyTestAdmission", () => {
       { cwd: "/repo/worktree-a", env: {}, tier: "e2e" },
       async () => {
         heartbeat?.();
-        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledOnce(), { timeout: timeLimit("interim1s") });
       },
       {
         acquireLock: vi.fn(async () => handle),
@@ -232,10 +233,10 @@ describe("withLocalHeavyTestAdmission", () => {
       { cwd: "/repo/worktree-a", env: {}, tier: "portability" },
       async () => {
         heartbeat?.();
-        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledTimes(1), { timeout: timeLimit("interim1s") });
         expect(terminationRequests).toBe(0);
         heartbeat?.();
-        await vi.waitFor(() => expect(terminationRequests).toBe(1));
+        await vi.waitFor(() => expect(terminationRequests).toBe(1), { timeout: timeLimit("interim1s") });
       },
       {
         acquireLock: vi.fn(async () => ({ path: "/repo/.git/lock", pid: 42, token: "ours" })),
@@ -281,15 +282,15 @@ describe("withLocalHeavyTestAdmission", () => {
         heartbeat?.();
         await vi.waitFor(() => expect(lines).toContain(
           "Unable to renew the local heavy-test lock heartbeat: write denied",
-        ));
+        ), { timeout: timeLimit("interim1s") });
         expect(terminationRequests).toBe(0);
 
         clock = 90_000;
         heartbeat?.();
-        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledTimes(2), { timeout: timeLimit("interim1s") });
         clock = 110_000;
         rejectPendingRenewal?.(new Error("write denied"));
-        await vi.waitFor(() => expect(terminationRequests).toBe(1));
+        await vi.waitFor(() => expect(terminationRequests).toBe(1), { timeout: timeLimit("interim1s") });
         expect(lines).toContain(
           "Unable to renew the local heavy-test lock before its last confirmed lease deadline: write denied; "
           + "stopping the admitted test controller.",
@@ -327,7 +328,7 @@ describe("withLocalHeavyTestAdmission", () => {
       async () => {
         clock = 110_000;
         heartbeat?.();
-        await vi.waitFor(() => expect(terminationRequests).toBe(1));
+        await vi.waitFor(() => expect(terminationRequests).toBe(1), { timeout: timeLimit("interim1s") });
       },
       {
         acquireLock: vi.fn(async () => ({ path: "/repo/.git/lock", pid: 42, token: "ours" })),
@@ -366,12 +367,12 @@ describe("withLocalHeavyTestAdmission", () => {
       async () => {
         clock = 190_000;
         heartbeat?.();
-        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledTimes(1), { timeout: timeLimit("interim1s") });
         expect(terminationRequests).toBe(0);
 
         clock = 290_000;
         heartbeat?.();
-        await vi.waitFor(() => expect(terminationRequests).toBe(1));
+        await vi.waitFor(() => expect(terminationRequests).toBe(1), { timeout: timeLimit("interim1s") });
       },
       {
         acquireLock: vi.fn(async () => {
@@ -413,7 +414,7 @@ describe("withLocalHeavyTestAdmission", () => {
       { cwd: "/repo/worktree-a", env: {}, tier: "integration" },
       async () => {
         scheduled[0]?.();
-        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(renewLock).toHaveBeenCalledOnce(), { timeout: timeLimit("interim1s") });
 
         clock = 110_000;
         scheduled[0]?.();
@@ -635,7 +636,7 @@ describe("withLocalHeavyTestAdmission", () => {
       },
     );
 
-    await vi.waitFor(() => expect(releaseLock).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(releaseLock).toHaveBeenCalledOnce(), { timeout: timeLimit("interim1s") });
     expect(unregisterExitCleanup).not.toHaveBeenCalled();
     finishRelease?.();
     await run;
@@ -658,10 +659,10 @@ describe("withLocalHeavyTestAdmission", () => {
         scheduleEvery: (callback) => { heartbeat = callback; return () => {}; },
       },
     );
-    await vi.waitFor(() => expect(finishRelease).toBeDefined());
+    await vi.waitFor(() => expect(finishRelease).toBeDefined(), { timeout: timeLimit("interim1s") });
     clock += 60_000;
     heartbeat?.();
-    await vi.waitFor(() => expect(deadline).toBe(clock + 120_000));
+    await vi.waitFor(() => expect(deadline).toBe(clock + 120_000), { timeout: timeLimit("interim1s") });
     finishRelease?.();
     await expect(run).resolves.toEqual({ result: "complete" });
   });

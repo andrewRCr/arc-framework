@@ -10,6 +10,9 @@ import { startRefWriter } from "../../helpers/store/ref-process.js";
 import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
 import { timeLimit, unscaledTimeLimit, type TimeLimit } from "../../helpers/time-limit.js";
 
+const REF_WRITER_LIMIT = timeLimit("interim60s");
+const MALFORMED_REPORT_BOUND = timeLimit("interim5s");
+
 const launch = vi.hoisted(() => vi.fn<(file: string, args: readonly string[], options: SpawnOptions) => ChildProcess>());
 vi.mock("node:child_process", async (importOriginal) => ({
   ...await importOriginal<typeof import("node:child_process")>(),
@@ -105,8 +108,8 @@ it.each([false, true])("hands back a failed projection writer exit (output held 
 
 it("rejects both ref writer promises with its first malformed report long before its limit", async () => {
   launchProgram('console.log("{"); console.log("]"); console.log("READY"); setInterval(() => {}, 1000)');
-  const { ready, result } = refWriter(timeLimit("interim60s"));
-  const bounded = (settling: Promise<unknown>) => Promise.race([settling, delay(5_000, "still pending")]);
+  const { ready, result } = refWriter(REF_WRITER_LIMIT);
+  const bounded = (settling: Promise<unknown>) => Promise.race([settling, delay(MALFORMED_REPORT_BOUND, "still pending")]);
   const reasons = await Promise.allSettled([ready, result].map(bounded));
   for (const reason of reasons) {
     expect(reason).toEqual({ status: "rejected", reason: expect.any(Error) });

@@ -10,6 +10,7 @@ import type { ProjectionLocation } from "../../../../src/lib/store/projection/lo
 import {
   PROJECTION_LOCK_FILE, SIBLING_LOCK_WAIT_MS, withProjectionLock,
 } from "../../../../src/lib/store/projection/lock.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 let gitDir: string;
 let location: ProjectionLocation;
@@ -185,7 +186,7 @@ describe("the projection lock", () => {
       // The first renewal reads the holder, then finds the folder gone; the second, queued behind it, finds no holder.
       tick();
       tick();
-      await vi.waitFor(async () => { await expect(session.step()).rejects.toThrow(); });
+      await vi.waitFor(async () => { await expect(session.step()).rejects.toThrow(); }, { timeout: timeLimit("interim1s") });
       await session.step();
       return "finished";
     }, {}, {

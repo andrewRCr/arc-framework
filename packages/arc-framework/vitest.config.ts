@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { ISOLATED_UNIT_MOCK_FILES } from "./__tests__/helpers/isolated-unit-mock-files.js";
 import { integrationRunRootPath, selectIntegrationTempRoot } from "./__tests__/helpers/integration-temp-root.js";
+import { E2E_HOOK_TIMEOUT, INTEGRATION_HOOK_TIMEOUT, UNIT_HOOK_TIMEOUT } from "./__tests__/helpers/project-time-limits.js";
 import { resolveVitestMaxWorkers } from "./__tests__/helpers/vitest-worker-policy.js";
 import { timeLimit } from "./__tests__/helpers/time-limit.js";
 
@@ -74,11 +75,11 @@ const integrationTest = {
   ...(integrationRunRoot === undefined ? {} : { env: { TMPDIR: integrationRunRoot } }),
   globalSetup: ["__tests__/integration/global-setup.ts"],
   testTimeout: timeLimit("interim30s"),
-  hookTimeout: timeLimit("interim10s"),
+  hookTimeout: INTEGRATION_HOOK_TIMEOUT,
   ...emptySuiteRuntimeOptions,
 };
 // the unit projects declare the case and hook limits Vitest would otherwise give them
-const unitTimeLimits = { testTimeout: timeLimit("interim5s"), hookTimeout: timeLimit("interim10s") };
+const unitTimeLimits = { testTimeout: timeLimit("interim5s"), hookTimeout: UNIT_HOOK_TIMEOUT };
 
 export default defineConfig({
   test: {
@@ -150,7 +151,7 @@ export default defineConfig({
           include: ["__tests__/e2e/**/*.test.ts"],
           globalSetup: ["__tests__/e2e/global-setup.ts"],
           testTimeout: timeLimit("interim30s"),
-          hookTimeout: timeLimit("interim60s"),
+          hookTimeout: E2E_HOOK_TIMEOUT,
           ...emptySuiteRuntimeOptions,
         },
       },

@@ -249,7 +249,7 @@ describe("projection command entry", () => {
     } };
     const start = startProjection({ store, checkout: h.checkout, ports: () => ports });
     try {
-      await vi.waitFor(() => expect(observed).toEqual([join(h.checkout, h.path)]));
+      await vi.waitFor(() => expect(observed).toEqual([join(h.checkout, h.path)]), { timeout: timeLimit("interim1s") });
     } finally { release(); await start; }
     expect(await start).toMatchObject({ kind: "ready" });
   });

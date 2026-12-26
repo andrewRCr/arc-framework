@@ -31,6 +31,30 @@ const bare = (line = 1) => ({ ruleId, messageId: "bareLimit", line });
 const unscaled = (line = 1) => ({ ruleId, messageId: "unscaled", line });
 const missingReason = (line = 1) => ({ ruleId: reasonRuleId, messageId: "missingReason", line });
 
+const polls = ["vi.waitFor", "vi.waitUntil", "expect.poll"];
+
+it.each(polls)("requires a timeout when %s receives no options", async (poll) => {
+  expect(await reported(`${poll}(() => ready());`)).toEqual([{ ruleId, messageId: "missingPollTimeout", line: 1 }]);
+});
+
+it.each(polls)("requires a timeout when %s receives options with only an interval", async (poll) => {
+  expect(await reported(`${poll}(() => ready(), { interval: 50 });`))
+    .toEqual([{ ruleId, messageId: "missingPollTimeout", line: 1 }]);
+});
+
+it.each(polls)("accepts explicit classed and opaque options for %s", async (poll) => {
+  expect(await reported([
+    'const LIMIT = timeLimit("interim1s");',
+    `${poll}(() => ready(), { timeout: timeLimit("interim1s") });`,
+    `${poll}(() => ready(), { timeout: LIMIT });`,
+    `${poll}(() => ready(), options);`,
+  ].join("\n"))).toEqual([]);
+});
+
+it.each(polls)("rejects a bare numerical timeout for %s", async (poll) => {
+  expect(await reported(`${poll}(() => ready(), { timeout: 1_000 });`)).toEqual([bare()]);
+});
+
 it.each([
   'it("case", () => {}, LIMIT);',
   'test("case", async () => {}, LIMIT);',

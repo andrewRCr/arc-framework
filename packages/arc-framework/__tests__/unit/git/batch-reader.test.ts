@@ -48,6 +48,7 @@ function waitingForOutput(abort: () => void): EventEmitter {
 
 describe("native Git batch reader failures", () => {
   it("releases inherited stderr before awaiting the canceled child's close", async () => {
+    const closeLimit = timeLimit("interim100ms");
     const platform = Object.getOwnPropertyDescriptor(process, "platform");
     Object.defineProperty(process, "platform", { value: "darwin" });
     const controller = new AbortController();
@@ -68,7 +69,7 @@ describe("native Git batch reader failures", () => {
     try {
       const outcome = await Promise.race([
         pending,
-        new Promise<"still-open">(resolve => setTimeout(() => resolve("still-open"), timeLimit("interim100ms"))),
+        new Promise<"still-open">(resolve => setTimeout(() => resolve("still-open"), closeLimit)),
       ]);
       expect(outcome).toMatchObject({ kind: "canceled", descendantsUnconfirmed: true });
       expect(readerChild.stderr.destroyed).toBe(true);

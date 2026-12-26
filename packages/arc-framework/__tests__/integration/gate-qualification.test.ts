@@ -15,6 +15,10 @@ import { qualifyGatePair, summarizeGateSamples } from "../helpers/gate-qualifica
 import type { GateArm, GateSample, GateTrial } from "../helpers/gate-qualification/model.js";
 import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
+const PREPARATION_POLL_LIMIT = timeLimit("interim8s");
+// eslint-disable-next-line arc/time-limit-class -- the trial must hit the controller deadline while preparation is stalled
+const CONTROLLER_DEADLINE = unscaledTimeLimit(10_000);
+
 const localIt = it.runIf(process.platform === "linux");
 // these controllers shut down from a SIGTERM handler, and Windows delivers no SIGTERM
 const sigtermIt = it.skipIf(process.platform === "win32");
@@ -291,8 +295,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
 `);
   const trial = f.trial("routed-unsharded", "stalled");
   trial.runnerConfiguration = { file: join(f.scratch, "stalled-machine.yml"), argv: [process.execPath, adapter] };
-  // eslint-disable-next-line arc/time-limit-class -- the trial must hit the controller deadline while preparation is stalled
-  trial.timeoutMs = unscaledTimeLimit(10_000);
+  trial.timeoutMs = CONTROLLER_DEADLINE;
   let preparation: StalledPreparation | undefined;
   let sample: GateSample | undefined;
   const running = runGateChild(trial, [], { timeLimitResult: true });
@@ -301,7 +304,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
     catch { return undefined; }
   };
   try {
-    const deadline = performance.now() + timeLimit("interim8s");
+    const deadline = performance.now() + PREPARATION_POLL_LIMIT;
     while (preparation === undefined && performance.now() < deadline) {
       try { preparation = JSON.parse(await readFile(observed, "utf8")); }
       catch { await new Promise(resolve => setTimeout(resolve, 20)); }

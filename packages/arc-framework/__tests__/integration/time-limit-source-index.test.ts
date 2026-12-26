@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeAll, expect, it } from "vitest";
 import { configDefaults } from "vitest/config";
+import { spotId } from "../../src/lib/time-limit-derivation/declarations.js";
 import { FIT_PLATFORMS, limitsOf } from "../../src/lib/time-limit-derivation/limits.js";
+import { resolveReference } from "../../src/lib/time-limit-derivation/references.js";
 import { isModulePath } from "../../src/lib/time-limit-derivation/source-modules.js";
 import { indexTestSources, TEST_DIRECTORY, type Registration, type SourceIndexInput,
   type TestSourceIndex } from "../../src/lib/time-limit-derivation/source-index.js";
@@ -22,6 +24,57 @@ beforeAll(() => {
   index = indexTestSources({ port, table, defaultExclude: configDefaults.exclude });
   byId = new Map(index.registrations.map(registration => [registration.id, registration]));
 }, timeLimit("interim60s"));
+
+const classBindings = [
+  ["__tests__/helpers/store/read-only-git-remote.ts", "GIT_DAEMON_READY_LIMIT", "interim5s"],
+  ["__tests__/helpers/removal-sweep.ts", "SWEEP_FINISH_LIMIT", "interim90s"],
+  ["__tests__/integration/gate-qualification.test.ts", "PREPARATION_POLL_LIMIT", "interim8s"],
+  ["__tests__/integration/helpers/store-process-time-limits.test.ts", "REF_WRITER_LIMIT", "interim60s"],
+  ["__tests__/integration/helpers/store-process-time-limits.test.ts", "MALFORMED_REPORT_BOUND", "interim5s"],
+  ["__tests__/helpers/project-time-limits.ts", "INTEGRATION_HOOK_TIMEOUT", "interim10s"],
+  ["__tests__/helpers/project-time-limits.ts", "UNIT_HOOK_TIMEOUT", "interim10s"],
+  ["__tests__/helpers/project-time-limits.ts", "E2E_HOOK_TIMEOUT", "interim60s"],
+] as const;
+
+it.each(classBindings)("%s names %s at a unique %s declaration", (file, name, className) => {
+  const source = index.bindings.find(({ binding }) => binding.file === file && binding.name === name)?.source;
+  expect(source?.kind).toBe("class");
+  if (source?.kind !== "class") return;
+  expect(source.call).toMatchObject({ file, className });
+  expect(resolveReference({ kind: "binding", file, name }, index, { declarations: [] }))
+    .toEqual({ found: "one", id: spotId(source.call) });
+});
+
+it("resolves the stalled preparation case's controller deadline to its fixed value", () => {
+  const reference = { kind: "binding", file: "__tests__/integration/gate-qualification.test.ts",
+    name: "CONTROLLER_DEADLINE" } as const;
+  expect(resolveReference(reference, index, { declarations: [] })).toEqual({ found: "fixed", ms: 10_000 });
+});
+
+it("resolves CALL_LIMIT and NESTED_CALL_LIMIT to different declarations", () => {
+  const file = "__tests__/helpers/call-limit.ts";
+  const ordinary = resolveReference({ kind: "binding", file, name: "CALL_LIMIT" }, index, { declarations: [] });
+  const nested = resolveReference({ kind: "binding", file, name: "NESTED_CALL_LIMIT" }, index, { declarations: [] });
+  expect([ordinary.found, nested.found]).toEqual(["one", "one"]);
+  expect(nested).not.toEqual(ordinary);
+});
+
+it.each([
+  ["integration", "INTEGRATION_HOOK_TIMEOUT"],
+  ["integration-timing", "INTEGRATION_HOOK_TIMEOUT"],
+  ["integration-bursts", "INTEGRATION_HOOK_TIMEOUT"],
+  ["unit", "UNIT_HOOK_TIMEOUT"],
+  ["unit-mocks", "UNIT_HOOK_TIMEOUT"],
+  ["e2e", "E2E_HOOK_TIMEOUT"],
+])("takes the %s hook default through %s", (project, name) => {
+  const file = "__tests__/helpers/project-time-limits.ts";
+  const source = index.projects?.find(({ name: candidate }) => candidate === project)?.hookTimeout;
+  expect(source?.through).toMatchObject([{ file, name }]);
+  expect(source?.kind).toBe("class");
+  if (source?.kind !== "class") return;
+  expect(resolveReference({ kind: "binding", file, name }, index, { declarations: [] }))
+    .toEqual({ found: "one", id: spotId(source.call) });
+});
 
 it("selects each registration, and it alone, at the location the runner records for it", () => {
   expect(byId.size).toBe(index.registrations.length);

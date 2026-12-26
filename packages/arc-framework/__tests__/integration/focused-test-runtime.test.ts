@@ -54,7 +54,7 @@ it("consumes the prepared native generation", async () => {
   await vi.waitFor(() => {
     const cpu = JSON.parse(readFileSync(${JSON.stringify(join(fixture.root, ".git/arc/test-suite/.local-heavy-tests.lock"))}, "utf8"));
     expect(cpu.metadata.tier).toBe("focused");
-  });
+  }, { timeout: ${timeLimit("interim1s")} });
   expect(existsSync(${JSON.stringify(join(fixture.packageRoot, ".arc-build.lock"))})).toBe(true);
   const evidence = JSON.parse(readFileSync(${JSON.stringify(join(fixture.packageRoot, "dist/dev-build-stamp.json"))}, "utf8"));
   expect(inject("arcRuntimeBuild").generation).toBe(evidence.generation);

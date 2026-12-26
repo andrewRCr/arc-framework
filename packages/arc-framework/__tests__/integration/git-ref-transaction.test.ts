@@ -38,7 +38,7 @@ async function holdLock(path: string) {
     const path = process.argv[1];
     fs.writeFileSync(path, "held", { flag: "wx" });
     const release = () => { fs.rmSync(path, { force: true }); process.exit(0); };
-    setTimeout(release, 5000);
+    setTimeout(release, ${timeLimit("interim5s")});
     process.stdin.resume();
     process.stdin.on("end", release);
     process.stdout.write("ready\\n");

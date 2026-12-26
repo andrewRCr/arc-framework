@@ -299,7 +299,7 @@ describe("release commit hook ordering", () => {
       }
     })();
 
-    await expect.poll(() => readHookLog()).toContain("retained-output-descendant-finish");
+    await expect.poll(() => readHookLog(), { timeout: timeLimit("interim1s") }).toContain("retained-output-descendant-finish");
     expect(await readHookLog()).toEqual([
       "delayed-pre-commit-start",
       "delayed-pre-commit-finish",

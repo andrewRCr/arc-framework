@@ -171,6 +171,30 @@ it("lists every candidate of an ambiguous floor reference and writes nothing", (
   expect(writes).toEqual([]);
 });
 
+it("lists a fixed reference for each reviewed input that needs an editable declaration", () => {
+  const fixed = { ...outer, name: "FIXED" };
+  const source = testSource + 'import { unscaledTimeLimit } from "../helpers/time-limit.js";\n'
+    + 'const FIXED = unscaledTimeLimit(7_319);\n';
+  const { ports, files, writes } = fixture({ ...prior,
+    floors: [{ reference: fixed, platform: "linux", effectiveMs: 1000, revision: priorRevision }],
+    reviewedInputs: [
+      { kind: "helper", reference: fixed, revision: priorRevision },
+      { kind: "move", reference: fixed, revision: priorRevision },
+      { ...pair, outer: fixed },
+      { ...pair, inner: fixed },
+    ],
+  }, source);
+  const classModule = "__tests__/helpers/time-limit.ts";
+  files.set(classModule, files.get(classModule) + "\nexport function unscaledTimeLimit(ms: number): number { return ms; }");
+
+  expect(deriveAndWrite({}, ports)).toMatchObject({
+    status: "stopped",
+    lists: ["floor", "helper", "move", "pair outer", "pair inner"].map(input =>
+      ({ kind: "unresolved-reference", input, reference: fixed, found: "fixed", ms: 7_319 })),
+  });
+  expect(writes).toEqual([]);
+});
+
 it("lists an unlocated row and leaves the exact table bytes and previous record when nothing rises", () => {
   const { ports, files, writes } = fixture();
   const original = `\n${writeTableFile(prior)}\n`;
