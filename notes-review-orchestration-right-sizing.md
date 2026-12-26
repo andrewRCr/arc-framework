@@ -554,8 +554,8 @@ Amendment evidence from the installed walk and supporting tests:
 - **A12** — the resumed singleton, the reverted base and the release note at the end of its file.
 - **A13** — `respond-command-report.test.ts` holds the Errand's ask to no question and a design unit's to both
   (criterion 31).
-- **A14** — the continuation inventories, `RESPOND_KEPT_STATES` and `NO_SOURCE_COMMAND`, name the results that print no
-  command, and `code-review` and `run-errand` state their steps (criterion 32).
+- **A14** — `review-continuation-inventory.test.ts` lists each result that names no command, with its reason, and
+  `code-review`, `run-errand` and `integrate-design-unit` state their steps (criterion 32).
 - **A15** — `landing-grid-errand.e2e.test.ts` launches an Errand's pull-request review with its request.
 
 ## Performance and portability
@@ -760,8 +760,9 @@ continuation: a command line with its input", and criterion 17 said the same of 
 Errand's path. The claim drew findings in at least three looks in a row: A11, A12, the author check, and the criteria
 read, which found four results without a command. Each repair had closed one gap and left the claim wider than the code.
 Two of the four were deliberate and commented as such: a settled thread needs a reply the session writes, and a source
-that is unavailable hands the lane back to its caller. The claim now names the five cases the text covers. Printing a
-command for each was set aside as four more repairs of one cause.
+that is unavailable hands the lane back to its caller. A first draft of the amendment counted five cases, and
+`review-continuation-inventory.test.ts` already listed more. The claim now rests on that test, which fails when a result
+names no command and is not on its list. Printing a command for each was set aside as more repairs of one cause.
 
 ### A15. When an Errand's pull-request review is owed
 
