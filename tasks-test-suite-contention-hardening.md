@@ -642,6 +642,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   the last base merge before 5.5.a carries its test files and their limits; the Phase 6 and 7 tasks that need no derived
   limit can run first.
 
+- _Note:_ `verify-integrity.test.ts` runs much faster on `main` since #1649 (merge `0d8d8ab1e8`): hosted Windows run
+  `52006417727` took 50.4 s for the file, its first case 7.4 s and the other ten about 3.1 to 3.7 s (61.0 s and 3.8 to
+  3.9 s in run `52001314479`), where those eleven cases used to need up to 10 s each night. Durations read before the
+  merge that brings it here overstate the file, so 5.5's task audit decides whether they are re-measured or the file's
+  cases left to the runs after that merge.
+
     - `[ ]` **5.5.a Locate every case at the head**
         - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
           its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
