@@ -508,17 +508,19 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.3.R Record what the derivation read, and replay from that record alone (A9)**
         - Build `test-first` (one behavior at a time):
-            - the record holds each run read by ID, attempt, head, platforms and role, the name and digest of each
-              report archive read, and the session's edits by reference (§ 2)
+            - the record holds each run read by ID, attempt, head, platforms and kind, which of them located the rows,
+              the name and digest of each report archive read, and a digest of the script's own output (§ 2)
             - a run named to the script, or one a record names, with no report at its attempt, or a report whose digest
               differs, stops it before it writes
             - a replay checks out the recorded source revision clean and runs its script on the record alone, with all
-              nine settings, the ceiling given as its share of the job and taken to whole milliseconds, and compares the
-              table, every declaration's class and the lists with the result, leaving out the session's edits
+              nine settings, the ceiling given as its share of the job and taken to whole milliseconds, and compares its
+              output, the table, each class it writes and its lists, with the recorded output digest
             - a reviewed input whose reference resolves to no declaration or to several withholds the change it guards
               and is listed
-            - a round trip: derive and write the record, then a fresh invocation replays from the record alone and
-              matches an independently stated result, and each loss of required evidence stops it without a write
+            - a round trip with a floor and an ordered pair among its reviewed inputs: derive and write the record, then
+              a fresh invocation replays from the record alone and matches an independently stated result, a later
+              lowering below the floor or out of the pair's order is refused, and each loss of required evidence stops
+              it without a write
 
 ### `[ ]` **5.4 Apply the first derivation's rules — § 1.5, § 8.3**
 
@@ -548,12 +550,18 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
               helper, project default and other class call takes the smallest class that meets § 8.3's rules and keeps
               its effective limit at or above today's on every platform, `nestedRunLimit`'s ×3 included
             - a factor the fit would set below 1 stays 1
-            - every class call under the tests is found, and one no row reaches is written by the no-sample rule
+            - every class call under the tests is found, and one no row reaches is written by the no-sample rule; a
+              class call that only states another declaration's expected class, as in
+              `vitest-project-time-limits.test.ts`, follows that declaration's new class
             - where keeping a limit at today's would break the ceiling, the script writes nothing and lists it
+            - the hook class on each platform the lifted run ran at least the largest capped lifted limit of a suite
+              setup it shows finished there, a setup counting as finished when a case under it passed and no teardown
+              counting (§ 1.5)
             - a check of the whole result: every limit at or above today's on every platform, each covering its samples
-              with the margin apart from a declaration too slow for the ceiling (A6), within the ceiling and with every
-              pair in order
-            - `planSourceEdits` writes upward only, its first-derivation lowering removed
+              with the margin apart from a declaration too slow for the ceiling (A6), the hook class at its bound,
+              within the ceiling and with every pair in order
+            - `planSourceEdits` accepts a rename whose effective limit is at least the old one's on every platform, an
+              equal one included, and refuses any lower; its first-derivation flag goes
         - 5.R2.a lands before this subtask, so the fit already keeps every pair.
 
 ### `[ ]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
@@ -619,15 +627,18 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.R3.a List what to name and class**
         - At the head, after 5.R2.b's search: every `vi.waitFor`, `vi.waitUntil` and `expect.poll` call under
-          `__tests__/` given no timeout; every watchdog timer on a bare value; `batch-reader.test.ts`'s limit, read
-          after it switches `process.platform`; and every hook, helper and test-body limit a reviewed input will name,
-          the pair sides and the config's hook defaults among them, that has no binding a reference can name. The list
-          goes into the notes' § Amendments A9 to A11 before anything changes.
+          `__tests__/` given no timeout, one in code a test generates for its child included
+          (`focused-test-runtime.test.ts`); every watchdog timer on a bare value; `batch-reader.test.ts`'s limit, read
+          after it switches `process.platform`; every binding that reaches another's class call, as `NESTED_CALL_LIMIT`
+          reaches `CALL_LIMIT`'s through `nestedRunLimit` in `call-limit.ts`; and every hook, helper and test-body limit
+          a reviewed input will name, the pair sides and the config's hook defaults among them, that has no binding a
+          reference can name. The list goes into the notes' § Amendments A9 to A11 before anything changes.
 
     - `[ ]` **5.R3.b Name and class them in one commit**
-        - Each listed limit takes a named binding, the config's hook defaults through a helper's; each default poll an
-          explicit class at today's 1 s; each bare watchdog a class at today's value; and `batch-reader.test.ts` reads
-          its limit before the switch. No limit's value changes.
+        - Each listed limit takes a named binding, the config's hook defaults through a helper's; each binding that
+          reaches another's class call a class call of its own at the same value; each default poll an explicit class at
+          today's 1 s, a generated one through a class its test passes in; each bare watchdog a class at today's value;
+          and `batch-reader.test.ts` reads its limit before the switch. No limit's value changes.
         - Build `test-first`: the lint rule rejects a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no
           timeout, and each new binding resolves through `resolveReference` to exactly one declaration.
 
@@ -864,9 +875,9 @@ behavior under test and their Git process starts counted, and each fix found is 
   more than one stops the change it guards (A8).
 
 - `[ ]` From a clean checkout of the recorded source revision, the derivation script given the record's reports, each
-  matched to its digest, and its settings and reviewed inputs reproduces the table, every declaration's class and the
-  lists, apart from the session's recorded edits, and a missing, expired or changed report stops it before it writes
-  (A9).
+  matched to its digest, and its settings and reviewed inputs produces output, the table, each class it writes and its
+  lists, that matches the output digest the record holds, and a missing, expired or changed report stops it before it
+  writes (A9).
 
 - `[ ]` Each reference the table records resolves to exactly one declaration at the source revision it records; no
   `vi.waitFor`, `vi.waitUntil` or `expect.poll` call under `__tests__/` waits on a deadline no class sets, and the lint
