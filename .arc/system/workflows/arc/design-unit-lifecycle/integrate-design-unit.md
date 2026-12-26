@@ -38,7 +38,9 @@ tail.
 ### 1) Push the branch and open the PR
 
 On entry or after handoff, run `arc status {name} --json`. An `active` unit returns to
-[`prepare-design-unit.md`](prepare-design-unit.md). For `integrating` or `shipped`, resume below.
+[`prepare-design-unit.md`](prepare-design-unit.md). On a resume, name the unit by its UID, found as
+[`archive-design-unit.md`][archive-design-unit] Step 1 describes, in this step's `arc status` and `arc view` commands and
+in Step 11's teardown.
 
 On interruption, re-enter delivery status only through the public typed protocol. Resume an operation with its
 self-contained handle; never reconstruct status from workflow prose or narrative meta fields.
@@ -706,16 +708,16 @@ here at teardown once the archive and any reported cohort Closeout are complete.
 archived the unit when its merge was confirmed.
 
 After archival and delivery closeout succeed, run `arc teardown <design-unit-name>` under the pre-merge
-`integration-interlock` approval. This is the **physical** branch/worktree teardown the archive (Step 10) leaves: it
-runs post-merge, since a merged branch can only be reaped once its PR lands. The verb resolves the shipped
-design unit's branch and composes the cleanup deterministically, presence-guarded throughout — a resume after partial
-teardown skips completed steps:
+`integration-interlock` approval. The verb resolves the shipped design unit's branch and composes the cleanup
+deterministically, presence-guarded throughout — a resume after partial teardown skips completed steps:
 
-- reaps the merged branch with a **merged-safe** delete, containment-checked against the upstream — so squash and
-  rebase ships are handled where a reachability-from-base delete would refuse, and never a force delete;
-- deletes the live remote head too when the branch has provably landed in the base (a plain merge leaves it to
-  linger; a host's delete-on-merge already removed it — the idempotent no-op). When only the upstream copy proves
-  preservation, the remote head is left intact and surfaced;
+- reaps the merged branch with a **merged-safe** delete, once its commits have provably landed in the base — so squash
+  and rebase ships are handled where a reachability-from-base delete would refuse, and never a force delete. A copy on
+  the remote is not proof, since the remote can delete it, so a branch whose landing cannot be confirmed is kept and
+  surfaced;
+- deletes the live remote head too when its own latest commit has provably landed in the base (a plain merge leaves it
+  to linger; a host's delete-on-merge already removed it — the idempotent no-op). A remote head whose landing cannot be
+  confirmed is left intact and surfaced;
 - from outside a distinct linked worktree, removes it after the existing clean and user-surface guards;
 - from inside that worktree, preflights cleanliness, preservation, and every user-surface reconciliation before
   detaching `HEAD`; the personal `arc.selfTeardownMode` preference defaults to `husk`, leaving an unlocked,

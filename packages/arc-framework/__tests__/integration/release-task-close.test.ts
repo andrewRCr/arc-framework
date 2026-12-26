@@ -27,7 +27,7 @@ async function fixture(ids?: string) {
   await exec("git", ["add", "."], { cwd }); await exec("git", ["commit", "-m", "base"], { cwd });
   await exec("git", ["branch", "-M", "main"], { cwd }); await exec("git", ["switch", "-c", "feat/demo"], { cwd });
   const { store, seedMeta, seed } = createLifecycleHarness();
-  const primary = await seedMeta("demo", {}, { kind: "active" }, { branches: [{ repository: "repo", ref: "feat/demo", linkedAs: "created", excluded: [] }] });
+  const primary = await seedMeta("demo", { nextAction: "Start Task 1.1 — Increment" }, { kind: "active" }, { branches: [{ repository: "repo", ref: "feat/demo", linkedAs: "created", excluded: [] }] });
   const tasks = "# Task List: demo\n\n### `[ ]` **1.1 Increment**\n\n- _Goal:_ Implement.\n";
   await seed(recordReferences["work-item/task-list"](primary.reference.owner), tasks);
   const ctx: TaskVerbContext = { store, cwd, slug: "demo", projectId: async () => "repo", exec, execRaw: createExecaRawGitExec(cwd), baseBranch: "main" };
@@ -57,6 +57,8 @@ it("--close commits and captures the cursor's increment", async () => {
   const head = (await h.exec("git", ["rev-parse", "HEAD"], { cwd })).stdout;
   expect((await h.captured())?.["1.1"]?.map((commit) => commit.sha)).toEqual([head]);
   expect(h.reports).toMatchObject([{ status: "closed", ids: ["1.1"], captured: [head], earlier: [] }]);
+  expect(lifecycleSuccess(await h.store.read({ reference: h.primary.reference })).fields)
+    .toMatchObject({ nextAction: "Task list complete" });
 });
 it("a split increment's close captures every commit and names the ones made before it", async () => {
   const h = await fixture("1.1"); await h.prepare("part one\n"); await h.exec("git", ["commit", "-m", "part one"], { cwd });

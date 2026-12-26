@@ -11,7 +11,7 @@ import {
 } from "../../../src/commands/status.js";
 import { projectDerivedActiveSession } from "../../../src/commands/status/run.js";
 import { ActiveSessionInitResultSchema } from "../../../src/commands/active/schema.js";
-import { SessionInitProbeResultSchema } from "../../../src/commands/status/schema.js";
+import { SessionInitProbeResultSchema, SessionRecoverProbeResultSchema } from "../../../src/commands/status/schema.js";
 import { buildBaseDistanceNotApplicable } from "../../../src/lib/git/base-distance.js";
 import type {
   HandoffSyncInterlock,
@@ -962,6 +962,14 @@ describe("runRecoverStatus — lean recover envelope", () => {
     expect(result.worktree.ok).toBe(false);
   });
 
+  it("keeps the recovery worktree slot when the identity reads unknown", async () => {
+    const probes = sessionRecoverProbes({ worktreeIdentity: vi.fn(async () => ({ kind: "unknown" as const })) });
+    const result = await runRecoverStatus({ identity: "andrew", role: "maintainer", probes });
+
+    expect(result.worktree).toMatchObject({ ok: true, value: { identity: { kind: "unknown" } } });
+    assertSchemaAccepts(SessionRecoverProbeResultSchema, result);
+  });
+
   it("isolates an unavailable derived frame across recovery projections", async () => {
     const probes = sessionRecoverProbes({
       derivedLocusState: vi.fn(async () => { throw new Error("entering checkout unreadable"); }),
@@ -1284,7 +1292,7 @@ describe("runSessionInitStatus — worktree slot", () => {
     }
   });
 
-  it("defaults identity to primary when the identity probe fails; worktree slot still resolves", async () => {
+  it("publishes an unknown identity when the identity probe fails; worktree slot still resolves", async () => {
     const probes = sessionInitProbes({
       worktreeIdentity: async () => { throw new Error("rev-parse failed"); },
     });
@@ -1295,7 +1303,7 @@ describe("runSessionInitStatus — worktree slot", () => {
     });
     expect(result.worktree.ok).toBe(true);
     if (result.worktree.ok) {
-      expect(result.worktree.value.identity).toEqual({ kind: "primary" });
+      expect(result.worktree.value.identity).toEqual({ kind: "unknown" });
       expect(result.worktree.value.state).toBe("clean");
     }
   });
@@ -2285,16 +2293,25 @@ describe("runSessionInitStatus — inbox-state slot", () => {
     }));
   });
 
-  it.each(["andrew", null])("runs the primary-only scans on the primary coerce of an unresolved worktree identity, identity=%s",
-    async identity => {
+  const failedCheck = async (): Promise<never> => { throw new Error("identity boom"); };
+  it.each([
+    { identity: "andrew", check: "fails", worktreeIdentity: failedCheck },
+    { identity: null, check: "fails", worktreeIdentity: failedCheck },
+    { identity: "andrew", check: "reads unknown", worktreeIdentity: async () => ({ kind: "unknown" as const }) },
+  ])("publishes a valid envelope without the primary-only scans when the identity check $check, identity=$identity",
+    async ({ identity, worktreeIdentity }) => {
       const probes = sessionInitProbes({
-        worktreeIdentity: async () => { throw new Error("identity boom"); },
+        worktreeIdentity,
+        active: vi.fn(async () => activeSessionInit({ resolution: "single", path: ".arc/active/meta-x.md" })),
       });
       const result = await runSessionInitStatus({ identity, role: "maintainer", probes });
-      expect(probes.sweep).toHaveBeenCalledTimes(1);
-      expect(probes.orphanBranchSweep).toHaveBeenCalledTimes(1);
-      expect("pausedWork" in result).toBe(identity !== null);
-      if (identity === null) expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
+      expect(result.worktree).toMatchObject({ ok: true, value: { identity: { kind: "unknown" } } });
+      for (const slot of ["roster", "sweep", "orphanBranchSweep", "errandSweep", "inboxState", "pausedWork",
+        "userReferenceReconcile"]) expect(result).not.toHaveProperty(slot);
+      expect(probes.roster).not.toHaveBeenCalled();
+      expect(probes.sweep).not.toHaveBeenCalled();
+      expect(probes.orphanBranchSweep).not.toHaveBeenCalled();
+      assertSchemaAccepts(SessionInitProbeResultSchema, result);
     });
 
   it("omits the slot when identity is absent", async () => {

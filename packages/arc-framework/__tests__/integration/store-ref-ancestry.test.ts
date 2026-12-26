@@ -200,7 +200,8 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
     }
     if (divergent) {
       await applyRemedy(h, remedy, choice);
-      expect(success(await h.b.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
+      expect(success(await h.b.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual(choice === "Merge both"
+        ? [expect.objectContaining({ kind: "conflict-filed", record: h.reference })] : []);
       const record = success(await h.b.store.read({ reference: h.reference }));
       expect(record.content).toBe(choice === "Keep ours" ? "Second published value.\n" : "Rewritten remote value.\n");
       if (choice === "Merge both") {

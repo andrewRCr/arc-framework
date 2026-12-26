@@ -10,7 +10,7 @@ export const HandoffWriteRequestSchema = z.strictObject({ schemaVersion: z.liter
   nextAction: z.string().trim().min(1), sessionType: z.enum(["planning", "execution"]).optional() });
 /** Current handoff request. */
 export type HandoffWriteRequest = z.infer<typeof HandoffWriteRequestSchema>;
-const authoringRefusal = z.strictObject({ code: z.enum(["invalid-handoff-request", "no-current-work-unit", "git-head-unresolved", "unsupported-handoff", "work-unit-unreadable"]),
+const authoringRefusal = z.strictObject({ code: z.enum(["invalid-handoff-request", "no-current-work-unit", "git-head-unresolved", "unsupported-handoff", "work-unit-unreadable", "newer-handoff"]),
   class: z.literal("recoverable"), condition: z.string(), remedy: RemedySchema });
 /** Landed writes remain successful if subsequent local maintenance fails. */
 const serviceResult = z.discriminatedUnion("status", [

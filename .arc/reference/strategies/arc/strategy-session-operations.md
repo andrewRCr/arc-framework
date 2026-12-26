@@ -495,10 +495,10 @@ session lifecycle.
 
 ### Commit-Interlock Release
 
-Under `arc.commitInterlock: on-task-approval`, the approval signal that advances the task
-also releases the commit-interlock. First-word affirmatives (`y` / `yes` / `yeah`) release the
-interlock; redirect grammar is preserved (`y, also <X>` / `y; <redirect>`) and queues the
-redirect after the commit path completes.
+`arc.commitInterlock: on-workflow` does everything `on-task-approval` does, and also releases the commits a workflow
+declares. Under either, the approval signal that advances the task also releases the commit-interlock. First-word
+affirmatives (`y` / `yes` / `yeah`) release the interlock; redirect grammar is preserved (`y, also <X>` /
+`y; <redirect>`) and queues the redirect after the commit path completes.
 
 The released commit path follows [arc-commit § Step 2-6][arc-commit-skill]: assess atomicity,
 load commit-format methods, stage the single logical change, verify staged diff, and commit with

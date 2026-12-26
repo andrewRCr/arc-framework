@@ -136,7 +136,9 @@ describe("nodeReconcileWorkUnitWorktreeFs.copyDirectory", () => {
     );
 
     const copiedLink = join(destination, ".claude", "skills", "arc-inbox");
-    expect(await readlink(copiedLink)).toBe(relativeTarget);
+    const copiedTarget = await readlink(copiedLink);
+    expect(isAbsolute(copiedTarget)).toBe(false);
+    expect(resolve(dirname(copiedLink), copiedTarget)).toBe(destinationSkill);
     expect(await realpath(copiedLink)).toBe(await realpath(destinationSkill));
     expect(await readFile(join(copiedLink, "SKILL.md"), "utf8")).toBe("linked\n");
     expect(await readFile(join(destination, ".claude", "settings.json"), "utf8")).toBe("{}\n");

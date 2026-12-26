@@ -711,7 +711,7 @@ spec. The meta carries the full chain end-to-end.
 | `draft-*` | `**Origin:**` (default `[Internal]`)                                         | `**Purpose:**` follows as document thesis |
 | `spec-*`  | `**Origin:**` (default `[Internal]`)                                         | `**Purpose:**` follows as document thesis |
 | `tasks-*` | `**Design:**` (the upstream spec artifact)                                   | (no thesis — derived execution surface)   |
-| `notes-*` | (none — companion to the entire design unit; no formal upstream)             | (free-form content)                       |
+| `notes-*` | (none — companion to the entire design unit; no formal upstream)             | ([what a reader needs][notes-purpose])    |
 
 ### Bounded duplication and drift cost
 
@@ -1123,3 +1123,4 @@ guidance.
 [commit-format-method]: ../../../system/methods/commit-format.md
 [cb-spec]: https://conventional-branch.github.io/
 [route-discovered-work]: ../../../system/methods/route-discovered-work.md
+[notes-purpose]: ../../../system/methods/planning-review.md#the-design-units-notes

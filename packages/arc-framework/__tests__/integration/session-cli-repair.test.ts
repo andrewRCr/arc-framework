@@ -19,7 +19,9 @@ it("overwrites handoff context, refuses a boundary without writing, then accepts
   await writeFile(file, JSON.stringify({ schemaVersion: 1, sessionContext: "Prior session context", nextAction: "Continue", sessionType: "execution" }));
   expect(await repairCli(f, ["handoff", "write", file])).toMatchObject({ result: { status: "written" } });
   const prior = success(await f.h.context.store.read({ reference: meta.reference }));
-  expect(ParsedMetaRecordSchema.parse(prior.fields)).toMatchObject({ sessionContext: "Prior session context", sessionType: "execution" });
+  expect(ParsedMetaRecordSchema.parse(prior.fields)).toMatchObject({
+    sessionContext: expect.stringMatching(/^_Written \d{4}-\d{2}-\d{2}\._\n\nPrior session context$/u), sessionType: "execution",
+  });
   const version = success(await f.h.context.store.version());
   const invalid = { schemaVersion: 1, sessionContext: "Keep\n## Escaped section", nextAction: "Continue" };
   const refused = await repairCli(f, ["handoff", "write", "-"], { stdin: JSON.stringify(invalid) });
@@ -28,7 +30,10 @@ it("overwrites handoff context, refuses a boundary without writing, then accepts
   expect(success(await f.h.context.store.read({ reference: meta.reference }))).toEqual(prior);
   expect(await repairCli(f, ["handoff", "write", "-"], { stdin: JSON.stringify({ ...invalid, sessionContext: "Repaired replacement context" }) })).toMatchObject({ result: { status: "written", stateAtHandoff: version, commitAtHandoff: f.head.trim() } });
   const after = success(await f.h.context.store.read({ reference: meta.reference }));
-  expect(ParsedMetaRecordSchema.parse(after.fields)).toMatchObject({ sessionContext: "Repaired replacement context", sessionType: null, stateAtHandoff: version, commitAtHandoff: f.head.trim() });
+  expect(ParsedMetaRecordSchema.parse(after.fields)).toMatchObject({
+    sessionContext: expect.stringMatching(/^_Written \d{4}-\d{2}-\d{2}\._\n\nRepaired replacement context$/u),
+    sessionType: null, stateAtHandoff: version, commitAtHandoff: f.head.trim(),
+  });
   expect(after.content).not.toContain("Prior session context");
   expect(success(await f.h.context.store.history({ reference: meta.reference }))).toHaveLength(3);
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);

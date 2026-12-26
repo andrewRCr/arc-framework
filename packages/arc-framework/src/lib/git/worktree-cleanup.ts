@@ -16,9 +16,9 @@
  *   only on stamp provenance, tree cleanliness, and exact HEAD equality.
  *
  * The `merged` signal `decideWorktreeCleanup` consumes is resolved by the callers
- * from the shared branch-containment oracle (`isLandedInBase`), which proves
- * patch-equivalence via `git cherry` and so detects squash- and rebase-merges,
- * not just fast-forward / merge-commit ancestry.
+ * from the shared branch-containment oracle (`isLandedInBase`), which detects
+ * squash and rebase merges, not just fast-forward and merge-commit ancestry, and
+ * reads work it cannot find on base as unmerged.
  *
  * @module
  */

@@ -9,18 +9,16 @@ vi.mock("../../src/lib/git/worktree-identity.js", async (importOriginal) => ({
   resolveWorktreeIdentity: readCheckoutIdentity,
 }));
 
-it("prints no session-init envelope after the checkout identity probe rejects", async () => {
+it("starts the session without the primary-only checks after the checkout identity probe rejects", async () => {
   const { root } = await readSessionFixture();
   readCheckoutIdentity.mockRejectedValueOnce(new Error("Could not read checkout identity"));
-  let failure: unknown;
   const output = await runHandlerAt(root, async () => {
-    try {
-      await dispatchRegisteredCli(["--no-input", "--skip-projection", "status", "--session-init", "--json"]);
-    } catch (error) {
-      failure = error;
-    }
+    await dispatchRegisteredCli(["--no-input", "--skip-projection", "status", "--session-init", "--json"]);
   }, { env: { FORCE_COLOR: "0" } });
 
-  expect(output.stdout).toBe("");
-  expect(failure).toMatchObject({ code: "session-envelope.invalid", message: expect.stringMatching(/errandSweep:.+inboxState:/u) });
+  const envelope = JSON.parse(output.stdout) as Record<string, unknown>;
+  expect(envelope).toMatchObject({ mode: "session-init", worktree: { ok: true, value: { identity: { kind: "unknown" } } } });
+  for (const slot of ["sweep", "orphanBranchSweep", "errandSweep", "inboxState", "pausedWork", "userReferenceReconcile"]) {
+    expect(envelope).not.toHaveProperty(slot);
+  }
 });

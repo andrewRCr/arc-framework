@@ -25,6 +25,10 @@ async function revisionMap(h: Awaited<ReturnType<typeof createDecomposeTerminalF
       allocation.disposition.destinationId = "z-added";
       allocation.disposition.targetLocator.artifact = `${targetRole}-added.md`;
     }
+    // the notes' opening would share the draft's target
+    if (role === "tasks" && source?.sourceLocator.artifact === "notes-origin.md" && source.sourceLocator.kind === "preamble") {
+      allocation.disposition = { kind: "drop", reason: "It holds only the title." };
+    }
   }
   return map;
 }

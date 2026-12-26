@@ -5,6 +5,7 @@ import type { RefBackendContext } from "./context.js";
 import { readBatchObjects, readRefTrees, type RefTreeEntry } from "./batch-read.js";
 import { readEarlierWithdrawLineage } from "./sync-withdraw-earlier-lineage.js";
 import { materializeWithdrawJournal, UnavailableWithdrawJournal, type WithdrawJournalDescription, type WithdrawJournalStep } from "./sync-withdraw-journal.js";
+import type { FiledConflict } from "../conflict-diagnostics.js";
 import type { WithdrawEnd } from "./sync-withdraw-commit.js";
 import { withdrawRefTargets } from "./sync-withdraw-targets.js";
 import { inverseWithdrawStep } from "./sync-withdraw-inverse.js";
@@ -31,7 +32,7 @@ export interface WithdrawalBasis {
 
 /** Materialize original, current, and published trees before preparing the atomic inverse. */
 export async function prepareWithdrawEnd(context: RefBackendContext, basis: WithdrawalBasis): Promise<{
-  targets: Map<string, string>; prepared: Map<string, Map<string, RefTreeEntry>>;
+  targets: Map<string, string>; prepared: Map<string, Map<string, RefTreeEntry>>; filed: FiledConflict[];
 }> {
   const journal = [...await materializeWithdrawJournal(context, basis.journal),
     ...await readEarlierWithdrawLineage(context, basis.held, basis.incoming, basis.end)];
@@ -45,12 +46,12 @@ export async function prepareWithdrawEnd(context: RefBackendContext, basis: With
   const retained = await laterSiblingEnds(context, basis, journal);
   const targets = await withdrawRefTargets(context, journal, basis.incoming, basis.batches);
   for (const ref of retained.keys()) targets.delete(ref);
-  const prepared = new Map<string, Map<string, RefTreeEntry>>();
+  const prepared = new Map<string, Map<string, RefTreeEntry>>(), filed: FiledConflict[] = [];
   for (const step of journal) {
     const current = prepared.get(step.ref) ?? new Map((trees.get(step.ref) ?? []).map((entry) => [entry.path, entry]));
     const remote = new Map((published.get(step.ref) ?? []).map((entry) => [entry.path, entry]));
     prepared.set(step.ref, retained.has(step.ref) ? current : await inverseWithdrawStep(context, step, current, basis.batches, remote,
-      [basis.state, basis.held, basis.incoming]));
+      [basis.state, basis.held, basis.incoming], filed));
   }
   const registry = prepared.get("refs/arc/project/registry");
   if (registry) await preserveSiblingLineage(context, [...retained.values()], trees.get("refs/arc/project/registry") ?? [], registry);
@@ -61,7 +62,7 @@ export async function prepareWithdrawEnd(context: RefBackendContext, basis: With
       condition: `The withdrawn-end inverse on ${ref} collides at ${collision.path} and ${collision.other}.`,
       remedy: { text: "Repair the colliding retained source paths in a new commit, then retry the pull to withdraw the unpublished end." } });
   }
-  return { targets, prepared };
+  return { targets, prepared, filed };
 }
 
 /** Compare the original before-commit with the captured incoming tip, never a reconciled tip. */

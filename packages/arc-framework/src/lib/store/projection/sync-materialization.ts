@@ -10,7 +10,7 @@ import { readProjectionIndex, type HeldProjectionIndexRead } from "./index-file.
 import { materializeProjectionRoot } from "./materialization.js";
 import { projectionProcessState, projectionSwitchedOff, type ProjectionRootState } from "./process-state.js";
 import { canonicalCheckout } from "./checkout-identity.js";
-import type { ProjectionLockResult } from "./lock.js";
+import { describeProjectionLockHolder, type ProjectionLockResult } from "./lock.js";
 import { captureWriteBackFile } from "./write-back.js";
 import { isStoredMarkdownVersion } from "./unchanged-file.js";
 import { refuseProjectionEdit } from "./rights-binding.js";
@@ -119,7 +119,7 @@ async function settleStartCopies(root: ProjectionRootState, takeIn: TakeInPort):
 
 /** The lease status that stopped a restoration, with its detail and the remedy that fits it. */
 function restorationStopped(checkout: string, result: Exclude<ProjectionLockResult<unknown>, { status: "done" }>): { reason: string; remedy: string } {
-  if (result.status === "held") return { reason: `Projection restoration waited on a lease another command holds: ${JSON.stringify(result.holder)}.`,
+  if (result.status === "held") return { reason: `Projection restoration waited on a lease. ${describeProjectionLockHolder(result.holder)}`,
     remedy: "Retry arc sync once that command finishes." };
   if (result.status === "lost") return { reason: `Projection restoration lost its lease: ${result.report}`, remedy: "Retry arc sync." };
   if (result.status === "mismatch") {

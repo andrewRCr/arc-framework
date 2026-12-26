@@ -15,7 +15,7 @@ import { resolveAgendaRow } from "./row.js";
 import type { AgendaCompileInput } from "./compile-input.js";
 import type { AgendaRefusal } from "./parse.js";
 import { type AgendaStep, type SessionInitAgenda } from "./schema.js";
-import { renderDegradedSlot, renderLocus } from "./render.js";
+import { renderDegradedSlot, renderLocus, renderUnknownCheckout } from "./render.js";
 
 /** A compiled agenda or an actionable input refusal. */
 export type AgendaCompileResult = { ok: true; agenda: SessionInitAgenda } | { ok: false; refusal: AgendaRefusal };
@@ -69,6 +69,8 @@ function compileStop(input: AgendaCompileInput, locus = renderLocus(input.envelo
   if (locus !== null) steps.push(locus);
   const degradedHusk = renderDegradedSlot("currentHusk", envelope.currentHusk);
   if (degradedHusk !== null) steps.push(degradedHusk);
+  const unknownCheckout = renderUnknownCheckout(envelope.worktree);
+  if (unknownCheckout !== null) steps.push(unknownCheckout);
   steps.push({ type: "gate", kind: "stop", autoProceed: false });
   return createSessionInitAgenda(input, { shape: "none" }, steps);
 }

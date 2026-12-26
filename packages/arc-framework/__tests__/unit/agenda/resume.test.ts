@@ -252,6 +252,16 @@ describe("agenda work-unit resume", () => {
     expect(agenda.residual).not.toHaveProperty("inboxState");
   });
 
+  it("says which checks an unknown checkout identity skipped, and stops automatic proceed there", async () => {
+    const agenda = await compile(await input({ worktreeIdentity: async () => { throw new Error("rev-parse failed"); } }, { next: true }));
+    expect(agenda.steps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ surface: "header", text: "**ARC session initialized** · `feat/work` · clean" }),
+      { type: "render", surface: "degraded-slot",
+        text: expect.stringMatching(/main checkout or a linked one.*were skipped.*git rev-parse/s) },
+    ]));
+    expect(agenda.steps.at(-1)).not.toHaveProperty("autoProceed", true);
+  });
+
   it("orders delivery, locus, degraded probes and published guidance while keeping remedies as text", async () => {
     const references = projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "decompose" } }],

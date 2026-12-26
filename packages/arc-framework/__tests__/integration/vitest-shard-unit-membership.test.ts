@@ -33,9 +33,11 @@ it.each(["unset", "empty", "available", "empty-file"] as const)(
         expect(selected.map(member => `${member.project}:${member.file}`).sort()).toEqual(expected);
         expect(shards.map(run => run.observations[0]!.assigned).flat()).not.toContainEqual({ project: "unit", file: "tests/b.test.mjs" });
         if (state === "available") {
-          expect(shards.map(run => run.observations[0]!.ordered[0])).toEqual([
+          const orders = shards.map(run => run.observations[0]!.ordered);
+          expect(orders.map(ordered => ordered.at(-1))).toEqual([
             { project: "unit", file: "tests/c.test.mjs" }, { project: "unit-mocks", file: "tests/a.test.mjs" },
           ]);
+          for (const ordered of orders) expect(ordered.length).toBeGreaterThan(1);
         }
       } finally { await captured.dispose(); }
     } finally { await removeGitBackedDir(fixture.root); }

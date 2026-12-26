@@ -88,11 +88,12 @@ each finding:
   may be a _different, later session_ — possibly several sessions downstream — so a carry-as-context finding is
   useful only if recorded durably, never left in the audit conversation alone.
 
-**Give carry-as-context findings a durable home.** Record each where the implementing session will meet it:
-absorbed into the relevant task's description, or, when a `notes-{name}.md` companion exists, documented there
-and cross-referenced **explicitly from the task-level description** (not the phase) so it is read at impl time. A
-significant finding with no notes file is a signal to create one. Sole exception: an audit scoped to a single
-task the auditing agent is about to implement directly — the context lives in its own working memory.
+**Give carry-as-context findings a durable home.** Record each where the implementing session will meet it: absorbed
+into the relevant task's description, or, when a `notes-{name}.md` companion exists, documented there and
+cross-referenced **explicitly from the task-level description** (not the phase) so it is read at impl time. A
+significant finding with no notes file is a signal to create one, written for [its reader][notes-purpose]. Sole
+exception: an audit scoped to a single task the auditing agent is about to implement directly — the context lives in its
+own working memory.
 
 **Recommend actions.** For fix-before-starting findings, suggest specific task-description edits, missing
 subtasks, or design decisions to resolve. For ordering risks, suggest concrete resequencing with rationale. Do
@@ -130,3 +131,4 @@ already dispositions, which is exactly what a directly-consuming caller needs.
 [arc-task-audit-skill]: ../.internal/skills/arc-task-audit/SKILL.md
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [source-grounding]: source-grounding.md
+[notes-purpose]: planning-review.md#the-design-units-notes

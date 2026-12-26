@@ -5,6 +5,7 @@ import { ownerHolderRequest } from "../../lib/work-unit/locus-ports.js";
 import { pullStoreStatus, readStoreStatusLocus, type StoreLifecycleStatusPorts } from "./store-locus.js";
 import * as p from "../../lib/terminal.js";
 import { readFile } from "node:fs/promises";
+import { z } from "zod";
 import { runActiveStatus } from "../../commands/active.js";
 import { renderInFlightWarning } from "../../lib/git/in-flight-derivation.js";
 import type { GitExec } from "../../lib/git/index.js";
@@ -28,7 +29,7 @@ import {
   type ScopeWindowFact,
 } from "../../lib/status/slug-position.js";
 import { readStatusCheckoutRoster } from "./checkout-roster.js";
-import { resolveLifecycleSubject } from "../../lib/store/lifecycle-subject.js";
+import { resolveLifecycleSubject, resolveLifecycleSubjectByUid } from "../../lib/store/lifecycle-subject.js";
 import type { SlugStateQuery } from "../../lib/work-unit/lifecycle-query.js";
 import {
   parseIntegrationBoundaryLocus,
@@ -41,7 +42,7 @@ import type { SessionStatusContext } from "./session-context.js";
 /**
  * Render one lifecycle subject from local or explicitly live evidence.
  * @param context - Selected operational store, synchronization port and checkout readers.
- * @param slug - Validated work-unit slug.
+ * @param slug - validated work-unit slug or UID
  * @param opts - Validated status options.
  * @returns Completion after writing the lifecycle query.
  */
@@ -235,7 +236,9 @@ async function resolveSlugOperationalBoundary(options: {
 async function handleStoreLifecycleStatus(store: Store, slug: string, opts: StatusCliOptions,
   local: { cwd: string; exec: GitExec; identity: string | null; sync?: StoreSyncPort }, ports?: StoreLifecycleStatusPorts): Promise<void> {
   const refreshWarnings = opts.fetch === true && !opts.local ? (await pullStoreStatus(local)).map(warning => warning.rendered) : [];
-  const selection = await resolveLifecycleSubject({ ...local, store }, slug);
+  const uid = z.uuid().safeParse(slug);
+  const selection = uid.success ? await resolveLifecycleSubjectByUid(local.cwd, store, uid.data.toLowerCase())
+    : await resolveLifecycleSubject({ ...local, store }, slug);
   if (selection.status === "refused") { renderStoreQueryRefusal(selection.refusal, opts, refreshWarnings); return; }
   if (selection.result.backend !== "store") throw new Error("Expected Store lifecycle selection");
   const { view, record, query } = selection.result;

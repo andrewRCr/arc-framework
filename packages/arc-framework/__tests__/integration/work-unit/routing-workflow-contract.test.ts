@@ -313,6 +313,24 @@ describe("routing workflow contract", () => {
       .toMatch(softWrappedPattern(/`arc status --json`[^.]*\.[^.]*no\s+`files`\s+or\s+`copies`\s+entries[^.]*conflict\s+blocks/u));
   });
 
+  it("reruns spec creation's alignment checks when a later amendment changes scope or technical choices", async () => {
+    const [spec, activation, tasks] = await Promise.all([
+      shipped("system/workflows/arc/create-spec.md"),
+      shipped("system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"),
+      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
+    ]);
+    const checks = section(spec, "## PROJECT-PRD alignment check", "## Write and save the spec");
+    expect(checks, "the rule follows both checks it reruns").toMatch(/^## TECHNICAL-OVERVIEW alignment check[^]*^## Rerun on amendment$/mu);
+    expect(section(checks, "## Rerun on amendment")).toMatch(softWrappedPattern(
+      /\bchanges\s+the\s+spec's\s+scope\s+or\s+technical\s+choices\b[^.]*\blater\s+stage\b[^.]*\brerun\s+both\s+alignment\s+checks\b[^.]*\bbefore\s+saving\b/u));
+
+    expect(section(tasks, "# Workflow: Generate Task List", "\n---\n"), "every spec edit in task generation takes it").toMatch(softWrappedPattern(
+      /\bscope\s+or\s+technical\s+choices\s+also\s+\[reruns[^\]]*\]\(create-spec\.md#rerun-on-amendment\)\s+before\s+saving\b/u));
+    expect(section(activation, "A `fold` amends the spec", "`arc save`"), "activation takes it before the save").toMatch(softWrappedPattern(
+      /`fold`\s+that\s+changes\s+the\s+spec's\s+scope\s+or\s+technical\s+choices\s+also\s+\[reruns[^\]]*\]\[create-spec-rerun\]\s+before\s+it\s+is\s+saved\b/u));
+    expect(activation).toContain("\n[create-spec-rerun]: ../create-spec.md#rerun-on-amendment\n");
+  });
+
   it("confirms a fold or mint is stored, checked, and conflict-free before removing its capture", async () => {
     const route = section(await shipped(drain), "### 4. Route", "Split a capture");
     expect(route).toMatch(softWrappedPattern(/before\s+removing\s+the\s+capture\s+of\s+a\s+fold\s+or\s+a\s+mint[^.]*`arc check increment`/iu));

@@ -22,27 +22,27 @@ does not touch the meta file's `**State:**` field.
 
 ## Notes File Consolidation
 
-Notes files accumulate repetition during work — the same decision explained in multiple places, duplicate
-code examples, scattered information about the same topic. Consolidate when keeping the notes file for
-archival.
+The notes are reference-ready when someone who saw none of the sessions can learn from them [what the file is
+for][notes-purpose]: what was decided and why, what was tried, what was measured, and the known limits. A table of
+contents over a session log is not reference-ready.
 
-**Step 1: Deduplicate.**
+**Step 1: Cut to what that reader needs.**
 
-1. Read through the entire notes file identifying repeated information.
-2. For duplicates: keep the most complete version, delete clear duplicates, consolidate related sections.
-3. **Bias toward preservation:** different perspectives on the same decision, chronological progression, and
-   investigation journeys all have value. Only remove exact duplicates and redundant restatements.
+1. Read the whole file first. Leave the history of a planning review that is still running, and any approval still in
+   force. An ended review, whatever its stop reason, goes by the next two steps.
+2. Keep each decision with its reason, rejected option, failed attempt, finding, measurement, and limit. State it once,
+   in its most complete version, at its final outcome.
+3. Remove who approved what and when, review rounds and their finding tables, session events, scratch paths, file
+   hashes, and placeholders such as "To be filled" or "Status: PENDING". When something to keep appears only inside such
+   a passage, move it to the section on its subject first.
 
-**Step 2: Format for archival.**
+**Step 2: Arrange by subject.**
 
-- **Add Table of Contents** at top (after metadata). Group by category; use markdown anchor links.
-- **Update section headers** — remove task or phase scope prefixes (e.g., "Task 5.5: Token Validation
-  Implementation" → "Token Validation Issue Resolution"; "Phase 2.R Audit Findings" → "Sync Invariants
-  Audit"). Make headers descriptive and standalone.
-- **Remove temporal markers** — delete "To be filled", "Pending approval", "Status: PENDING". Update
-  decision records to show final outcomes.
-- **Consolidate verbose explorations** — preserve the journey but add a summary at the top of long sections.
-- **Verify consistency** — check anchor links and metadata.
+- **Name sections for what they say**, without a task, phase, pass, or date (e.g., "Task 5.5: Token Validation
+  Implementation" → "Token Validation Issue Resolution"; "Phase 2.R Audit Findings" → "Sync Invariants Audit").
+- **Open a long section with its outcome**, then the reasoning and evidence behind it.
+- **Add a table of contents** at the top, after any metadata, grouped by category with anchor links.
+- **Check references**: the file's own anchors, and each section the spec or task list cites by name.
 
 ## Task List Temporal-Noise Pass
 
@@ -56,7 +56,8 @@ archival.
 > threshold — DEFERRED to observability sprint`). These document what actually happened and must stay
 > verbatim.
 
-**What gets removed:** Temporal markers and scaffolding that only made sense during active work.
+**What gets removed:** Temporal markers, session narration (who approved what and when, review rounds, handoffs), and
+scaffolding that only made sense during active work.
 
 **What stays:** All task lines verbatim, research summaries, detailed completion notes, decision rationale,
 implementation findings, quality gate results.
@@ -76,7 +77,8 @@ Standard task list structure to preserve:
 
 Non-standard sections — evaluate each:
 
-- **Temporal scaffolding** (urgency rationale, status snapshots, "next steps", coordination notes) → Remove
+- **Temporal scaffolding and session narration** (urgency rationale, status snapshots, "next steps", coordination notes,
+  approval and review logs) → Remove
 - **Substantive content** (implementation findings, research, architectural decisions not captured
   elsewhere) → Keep in place
 - **Completion summaries** → Belong in the meta file's archive-phase composition (Release Notes Entry +
@@ -128,3 +130,4 @@ grep -in "next step\|resume at\|blocked on" tasks-*.md
 
 [prepare]: ../design-unit-lifecycle/prepare-design-unit.md
 [verify]: ../design-unit-lifecycle/verify-design-unit.md
+[notes-purpose]: ../../../methods/planning-review.md#the-design-units-notes

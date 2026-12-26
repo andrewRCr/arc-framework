@@ -236,6 +236,7 @@ it.each(["landed", "multi-commit-squash"])("classifies an externally %s complete
     if (args[0] === "rev-parse" && args.at(-1) === "origin/main") return { stdout: "b".repeat(40) };
     if (args[0] === "cherry" && args[1] === "b".repeat(40) && args[2] === "a".repeat(40)) return {
       stdout: outcome === "landed" ? `- ${"c".repeat(40)}\n` : `+ ${"c".repeat(40)}\n+ ${"d".repeat(40)}\n` };
+    if (args[0] === "rev-list" && args[1] === "--min-parents=2" && args[3] === `^${"b".repeat(40)}`) return { stdout: "" };
     throw new Error("Unexpected patch identity command");
   };
   expect((await frame(h.io)).roster[0]?.kind).toBe(outcome === "landed" ? "retired" : "work-unit");

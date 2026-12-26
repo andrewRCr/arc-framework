@@ -90,15 +90,16 @@ describe("indexed Markdown snapshot", () => {
       cwd: root,
     });
 
+    const renamed = process.platform === "win32" ? "renamed [file].md" : "renamed\nfile.md";
     await execFileAsync("git", ["rm", "delete me.md"], { cwd: root });
-    await execFileAsync("git", ["mv", "rename me.md", "renamed\nfile.md"], { cwd: root });
+    await execFileAsync("git", ["mv", "rename me.md", renamed], { cwd: root });
 
     const snapshot = await loadIndexedMarkdownSnapshot({
       root,
       exec: makeGitExec(root),
       readBlob: (cwd, path) => readGitBlobBytes(cwd, null, path),
     });
-    expect([...snapshot]).toEqual([["renamed\nfile.md", "# Rename\n"]]);
+    expect([...snapshot]).toEqual([[renamed, "# Rename\n"]]);
   });
 
   it("loads the independent index owned by a linked worktree", async () => {

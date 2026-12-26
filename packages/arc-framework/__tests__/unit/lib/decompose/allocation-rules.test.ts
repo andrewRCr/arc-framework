@@ -1,7 +1,7 @@
 /** Allocation conservation reports authored loci and admits corrected decisions. */
 import { expect, it } from "vitest";
 import { cutMapFixture } from "../../../fixtures/decompose-v4.js";
-import { checkDecomposeAllocations } from "../../../../src/lib/decompose/allocation-rules.js";
+import { checkDecomposeAllocations, checkDecomposeTargetHeadings } from "../../../../src/lib/decompose/allocation-rules.js";
 import type { CutMap } from "../../../../src/lib/decompose/cut-map-schema.js";
 import { createDecomposeOriginFixture } from "../../../fixtures/decompose-origin.js";
 import { prepareDecomposePreflight } from "../../../../src/lib/decompose/preflight.js";
@@ -92,6 +92,22 @@ it.each(["work-unit", "draft-block", "document"] as const)("checks a %s home's c
     locus: "authoring.sourceAllocations.0.disposition.targetLocator" });
   allocation.disposition.targetLocator = locator;
   expect(checkDecomposeAllocations(map)).toBeUndefined();
+});
+
+it("refuses one heading reached through two destinations for the same unit, and keeps two documents of one name apart", () => {
+  const map = cutMapFixture();
+  map.authoring.shape = "heterogeneous";
+  const [one, two] = map.authoring.sourceAllocations;
+  if (one === undefined || two === undefined) throw new Error("Expected two allocations.");
+  const locator = { artifact: "draft-home.md", kind: "section", level: 2, headingSource: "Combined", ancestry: [], occurrence: 0 } as const;
+  map.authoring.destinations.push({ kind: "existing-home", destinationId: "y-unit", target: { kind: "work-unit", slug: "home" } },
+    { kind: "existing-home", destinationId: "z-block", target: { kind: "draft-block", slug: "home", locator: { ...locator, ancestry: [] } } });
+  one.disposition = { kind: "target", destinationId: "y-unit", targetLocator: { ...locator, ancestry: [] } };
+  two.disposition = { kind: "target", destinationId: "z-block", targetLocator: { ...locator, ancestry: [] } };
+  expect(checkDecomposeTargetHeadings(map)).toMatchObject({ reason: "shared-target-heading", locus: "authoring.sourceAllocations.1.disposition.targetLocator" });
+  map.authoring.destinations.splice(-2, 2, { kind: "existing-home", destinationId: "y-unit", target: { kind: "document", path: "one/draft-home.md" } },
+    { kind: "existing-home", destinationId: "z-block", target: { kind: "document", path: "two/draft-home.md" } });
+  expect(checkDecomposeTargetHeadings(map)).toBeUndefined();
 });
 
 it.each(["work-unit", "cohort-coordination", "draft-block", "document"] as const)("deduplicates %s destinations by their complete identity", kind => {

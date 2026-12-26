@@ -51,39 +51,33 @@ is_external() {
     esac
 }
 
-# Strip query and fragment suffixes before resolving a target path.
-strip_anchor() {
-    local path="${1%%#*}"
-    printf '%s\n' "${path%%\?*}"
-}
-
-# Normalize absolute paths lexically, including paths that do not exist.
+# normalize an absolute path lexically into `normalized`, including a path that does not exist
 normalize_path() {
-    printf '%s\n' "$1" | awk '
-        {
-            count = split($0, parts, "/"); depth = 0
-            for (i = 1; i <= count; i++) {
-                if (parts[i] == "" || parts[i] == ".") continue
-                if (parts[i] == "..") { if (depth > 0) depth--; continue }
-                stack[++depth] = parts[i]
-            }
-            result = ""
-            for (i = 1; i <= depth; i++) result = result "/" stack[i]
-            print (result == "" ? "/" : result)
-        }
-    '
+    local rest="$1/" part
+    normalized=""
+    while [ -n "$rest" ]; do
+        part="${rest%%/*}"
+        rest="${rest#*/}"
+        case "$part" in
+            ''|.) ;;
+            ..) normalized="${normalized%/*}" ;;
+            *) normalized+="/$part" ;;
+        esac
+    done
+    [ -n "$normalized" ] || normalized=/
 }
 
-# Decode percent bytes once; preserve malformed escapes for existence feedback.
+# decode percent bytes once into `decoded`; keep malformed escapes for the existence check to report
 decode_path() {
-    local rest="$1" decoded="" byte
+    local rest="$1" byte
+    decoded=""
     while [[ "$rest" =~ ^([^%]*)%([[:xdigit:]]{2})(.*)$ ]]; do
         decoded+="${BASH_REMATCH[1]}"
         printf -v byte '%b' "\x${BASH_REMATCH[2]}"
         decoded+="$byte"
         rest="${BASH_REMATCH[3]}"
     done
-    printf '%s\n' "$decoded$rest"
+    decoded+="$rest"
 }
 
 # Recognize movable targets across every lifecycle directory.
@@ -92,23 +86,53 @@ is_movable_target() {
         .arc/active/*|.arc/backlog/*|.arc/completed/*) ;;
         *) return 1 ;;
     esac
-    [[ "$(basename "$1")" =~ ^[a-z]+-.+\.md$ ]]
+    [[ "${1##*/}" =~ ^[a-z]+-.+\.md$ ]]
 }
 
-# Sanitize markdown content: drop fenced code blocks, mask inline code spans.
-# Link-like text inside backticks is replaced with a placeholder so the
-# link-extraction regexes don't match it.
-sanitize() {
-    awk '
-        BEGIN { in_fence = 0 }
-        /^```/ { in_fence = !in_fence; next }
-        !in_fence {
-            while (match($0, /`[^`]*`/)) {
-                $0 = substr($0, 1, RSTART - 1) "CODESPAN" substr($0, RSTART + RLENGTH)
-            }
-            print
+# print each source's links as records in source order: its reference definitions' targets, then its inline targets, as
+# `T <source> <target>`, then each usage of an undefined reference as `R <source> <reference>`
+# fenced blocks are dropped and code spans masked first, so link-like text inside backticks is not a link
+extract_links() { # reads each source's text after a line `<marker> <source>`
+    LC_ALL=C awk -v marker="$marker " '
+        # the text after the last opening bracket that has any, without the closing one
+        function last_group(text, open,    end) {
+            end = length(text) - 1
+            for (start = end - 1; start > 0 && substr(text, start, 1) != open; start--);
+            return substr(text, start + 1, end - start)
         }
-    ' "$@"
+        function finish(    i) {
+            printf "%s%s", definitions, inline
+            for (i = 1; i <= usages; i++) {
+                if (tolower(usage[i]) in defined) continue
+                # only the ASCII letters are folded here, so the caller compares again when either side has others
+                if ((usage[i] labels) ~ /[^\001-\177]/) printf "%s", labels
+                print "R " source " " usage[i]
+            }
+            definitions = inline = labels = ""; usages = fenced = 0; split("", defined)
+        }
+        index($0, marker) == 1 { finish(); source = substr($0, length(marker) + 1); next }
+        /^```/ { fenced = !fenced; next }
+        fenced { next }
+        {
+            while (match($0, /`[^`]*`/)) $0 = substr($0, 1, RSTART - 1) "CODESPAN" substr($0, RSTART + RLENGTH)
+            if (match($0, /^\[[^]]+\]:/)) {
+                label = substr($0, 2, RLENGTH - 3); target = substr($0, RLENGTH + 1)
+                sub(/^[ \t\r\f\v]+/, "", target)
+                if (target != "") {
+                    defined[tolower(label)]; labels = labels "L " source " " label "\n"
+                    sub(/ .*/, "", target); definitions = definitions "T " source " " target "\n"
+                }
+            }
+            for (rest = $0; match(rest, /\[[^]]*\]\([^)]+\)/); rest = substr(rest, RSTART + RLENGTH)) {
+                target = last_group(substr(rest, RSTART, RLENGTH), "(")
+                sub(/ .*/, "", target); inline = inline "T " source " " target "\n"
+            }
+            if ($0 ~ /^\[[^]]*\]:/) next
+            for (rest = $0; match(rest, /\[[^]]*\]\[[^]]+\]/); rest = substr(rest, RSTART + RLENGTH))
+                usage[++usages] = last_group(substr(rest, RSTART, RLENGTH), "[")
+        }
+        END { finish() }
+    '
 }
 
 # Determine if a file is a movable artifact: a work item's or cohort's record
@@ -118,28 +142,23 @@ is_movable() {
         */.arc/active/*|*/.arc/backlog/*) ;;
         *) return 1 ;;
     esac
-    [[ "$(basename "$1")" =~ ^[a-z]+-.+\.md$ ]]
+    [[ "${1##*/}" =~ ^[a-z]+-.+\.md$ ]]
 }
 
-# Validate that a resolved target exists.
+# resolve one link target: report a violation that needs no lookup, or leave the path in `resolved` for the caller
 # Args: source_file source_dir target movable
-validate_target() {
-    local source_file="$1"
-    local source_dir="$2"
-    local target="$3"
-    local movable="$4"
-
-    # Trim a trailing title (markdown allows `path "title"` in definitions).
-    target="${target%% *}"
+resolve_target() {
+    local source_file="$1" source_dir="$2" target="$3" movable="$4" file_part
+    resolved=""
 
     [ -z "$target" ] && return 0
     is_external "$target" && return 0
 
-    # Anchor-only link — self-reference, no file to check.
-    case "$target" in \#*) return 0 ;; esac
-
-    local file_part
-    file_part=$(decode_path "$(strip_anchor "$target")")
+    # without its query and fragment, an anchor-only link leaves no file to check
+    file_part="${target%%#*}"
+    file_part="${file_part%%\?*}"
+    decode_path "$file_part"
+    file_part="$decoded"
     [ -z "$file_part" ] && return 0
 
     # A relative link from a movable artifact breaks on its next relocation.
@@ -147,132 +166,145 @@ validate_target() {
         case "$file_part" in
             /*) ;;
             *)
-                diagnostic "$source_file: relative link in movable artifact -> $target"
+                violation="$source_file: relative link in movable artifact -> $target"
                 return 0
                 ;;
         esac
     fi
 
-    local resolved
     case "$file_part" in
-        /*) resolved="${repo_root}/${file_part#/}" ;;
-        *)  resolved="${source_dir}/${file_part}" ;;
+        /*) normalize_path "${repo_root}/${file_part#/}" ;;
+        *)  normalize_path "${source_dir}/${file_part}" ;;
     esac
-    resolved=$(normalize_path "$resolved")
-
-    case "$resolved" in
+    case "$normalized" in
         "$repo_root"/.arc/*)
-            local relative="${resolved#"$repo_root"/}"
-            if is_movable_target "$relative"; then
-                diagnostic "$source_file: link to movable artifact -> $target"
+            if is_movable_target "${normalized#"$repo_root"/}"; then
+                violation="$source_file: link to movable artifact -> $target"
                 return 0
-            fi
-            if [ "$has_repository" = 1 ]; then
-                local ignored_status=0
-                git -C "$repo_root" check-ignore -q -- "$relative" || ignored_status=$?
-                if [ "$ignored_status" = 0 ]; then
-                    diagnostic "$source_file: link to ignored ARC path -> $target"
-                    return 0
-                elif [ "$ignored_status" != 1 ]; then
-                    diagnostic "$source_file: cannot inspect ARC target ignore rules -> $target"
-                    return 0
-                fi
             fi
             ;;
     esac
-
-    if [ ! -e "$resolved" ]; then
-        # Package source convention: rendered output paths (`<file>.md`) may be
-        # backed by `<file>.template.md` in `packages/arc-framework/arc/`. Try the
-        # templated form before reporting a broken link. See
-        # `src/lib/classification.ts` `toOutputPath()` for the rename canonical.
-        case "$resolved" in
-            *.md)
-                if [ -e "${resolved%.md}.template.md" ]; then
-                    return 0
-                fi
-                ;;
-        esac
-        diagnostic "$source_file: broken link -> $target"
-    fi
+    resolved="$normalized"
 }
 
-# Validate a single markdown file.
-validate_file() {
-    local source_file="$1"
-    if [ "$staged" = 0 ] && [ ! -f "$source_file" ]; then return 0; fi
-    case "$source_file" in *.md) ;; *) return 0 ;; esac
+# determine if a resolved path exists
+target_exists() {
+    [ -e "$1" ] && return 0
+    # Package source convention: rendered output paths (`<file>.md`) may be
+    # backed by `<file>.template.md` in `packages/arc-framework/arc/`. Try the
+    # templated form before reporting a broken link. See
+    # `src/lib/classification.ts` `toOutputPath()` for the rename canonical.
+    case "$1" in
+        *.md) [ -e "${1%.md}.template.md" ] ;;
+        *) return 1 ;;
+    esac
+}
+
+# leave an operand's folder in `folder` and its file name in `name`
+# whether a backslash separates folders depends on the system, which `dirname` and `basename` know
+split_operand() {
+    case "$1" in
+        *\\*) folder=$(dirname -- "$1"); name=$(basename -- "$1") ;;
+        */*) folder="${1%/*}"; name="${1##*/}" ;;
+        *) folder=.; name="$1" ;;
+    esac
+    [ -n "$folder" ] || folder=/
+}
+
+# determine if an operand is a source whose links are checked
+is_checked_source() {
+    # an empty file has no links, and `awk` would not report opening it
+    if [ "$staged" = 0 ] && { [ ! -f "$1" ] || [ ! -s "$1" ]; }; then return 1; fi
+    case "$1" in *.md) ;; *) return 1 ;; esac
 
     # Skip template source files. Their links use post-install-relative
     # paths (e.g., `AGENT-BRIEF.ARC.md` from a template, or
     # `[ARCHIVE_PATH]` placeholders) that resolve at install destination,
     # not at storage location. Install-integration tests validate the
     # rendered output.
-    local basename
-    basename=$(basename "$source_file")
-    case "$basename" in
-        *.template.md|template-*.md) return 0 ;;
+    split_operand "$1"
+    case "$name" in
+        *.template.md|template-*.md) return 1 ;;
     esac
 
     # Skip archived content. Archives document prior state at archival
     # time; rewriting links violates "document what is, not what was"
     # (DEV-RULES.ARC § Documentation Boundaries).
-    case "$source_file" in
-        */completed/*|completed/*) return 0 ;;
+    case "$1" in
+        */completed/*|completed/*) return 1 ;;
     esac
+}
 
-    local source_dir
-    local sanitized
+# find each staged source's blob in one Git call; an unreadable one keeps an empty entry in `blobs`
+find_staged_blobs() {
+    local file object found IFS=$'\n'
+    found=$(
+        for file in "${sources[@]}"; do
+            case "$file" in
+                # one line names one object, so a name holding a line break is looked up on its own
+                (*$'\n'*) git rev-parse --verify --quiet ":$file" || echo - ;;
+                (*) printf ':%s\n' "$file" ;;
+            esac
+        done | git cat-file --batch-check='%(objecttype) %(objectname)'
+    )
+    blobs=()
+    set -f
+    for object in $found; do
+        case "$object" in
+            "blob "*) blobs+=("${object#blob }") ;;
+            *) blobs+=("") ;;
+        esac
+    done
+    set +f
+}
+
+# print each source's text after a line `<marker> <source>`
+read_sources() {
+    local i file
+    local operands=()
     if [ "$staged" = 1 ]; then
-        source_dir=$(normalize_path "$repo_root/$(dirname "$source_file")")
-        local staged_content
-        if ! staged_content=$(git show ":$source_file" 2>/dev/null); then
-            diagnostic "$source_file: could not read staged Markdown; restage the file and retry"
-            return 0
-        fi
-        sanitized=$(printf '%s\n' "$staged_content" | sanitize)
+        for ((i = 0; i < ${#sources[@]}; i++)); do
+            [ -z "${blobs[i]:-}" ] || printf '%s %s\n' "${blobs[i]}" "$i"
+        done | git cat-file --batch="$marker %(rest)"
     else
-        source_dir=$(cd "$(dirname "$source_file")" && pwd -P)
-        sanitized=$(sanitize "$source_file")
+        for file in "${sources[@]}"; do
+            # `awk` would read a bare `a=b.md` as setting a variable
+            if [[ "$file" =~ ^[A-Za-z_][A-Za-z_0-9]*= ]]; then file="./$file"; fi
+            operands+=("$file")
+        done
+        LC_ALL=C awk -v marker="$marker" 'FNR == 1 { print marker " " source++ } { print }' "${operands[@]}"
     fi
+}
 
-    local movable=0
-    is_movable "$source_dir/$basename" && movable=1
+# list in `ignored` which of the `arc_paths` Git ignores, in one call; fails when Git cannot say
+find_ignored() {
+    local path last
+    ignored=()
+    while IFS= read -r -d '' path; do
+        ignored+=("$path")
+    done < <(
+        status=0
+        printf '%s\0' "${arc_paths[@]}" | git -C "$repo_root" check-ignore -z --stdin 2>/dev/null || status=$?
+        printf '%s\0' "$status"
+    )
+    last=$((${#ignored[@]} - 1))
+    path="${ignored[last]}"
+    unset "ignored[last]"
+    [ "$path" -le 1 ]
+}
 
-    # Reference definitions: "[key]: value" at start of line.
-    local defs
-    defs=$(echo "$sanitized" | grep -E '^\[[^]]+\]:[[:space:]]*[^[:space:]]' || true)
-
-    # Validate each reference definition's target.
-    while IFS= read -r line; do
-        [ -z "$line" ] && continue
-        local value
-        value=$(echo "$line" | sed -nE 's/^\[[^]]+\]:[[:space:]]*(.+)$/\1/p')
-        [ -n "$value" ] && validate_target "$source_file" "$source_dir" "$value" "$movable"
-    done < <(echo "$defs")
-
-    # Validate inline link targets: [text](target).
-    while IFS= read -r match; do
-        [ -z "$match" ] && continue
-        local target
-        target=$(echo "$match" | sed -E 's/.*\(([^)]+)\)$/\1/')
-        validate_target "$source_file" "$source_dir" "$target" "$movable"
-    done < <(echo "$sanitized" | grep -oE '\[[^]]*\]\([^)]+\)' || true)
-
-    # Compare whole definitions' labels as text, including punctuation.
-    local def_labels
-    def_labels=$(printf '%s\n' "$defs" | sed -nE 's/^\[([^]]+)\]:.*$/\1/p')
-
-    # Validate reference usages: [text][ref]. Skip definition lines which start
-    # with "[key]:" — the usage regex would otherwise false-match them.
-    while IFS= read -r match; do
-        [ -z "$match" ] && continue
-        local ref
-        ref=$(echo "$match" | sed -E 's/.*\[([^]]+)\]$/\1/')
-        if ! printf '%s\n' "$def_labels" | grep -Fqix -- "$ref"; then
-            diagnostic "$source_file: undefined reference -> [$ref]"
-        fi
-    done < <(echo "$sanitized" | grep -v '^\[[^]]*\]:' | grep -oE '\[[^]]*\]\[[^]]+\]' || true)
+# print 0 when Git ignores the path and 1 when it does not; any other number means Git could not say
+ignored_status() {
+    local path status=0
+    if [ "$ignore_known" = 1 ]; then
+        for path in ${ignored[@]+"${ignored[@]}"}; do
+            [ "$path" != "$1" ] || { echo 0; return; }
+        done
+        echo 1
+    else
+        git -C "$repo_root" check-ignore -q -- "$1" || status=$?
+        echo "$status"
+    fi
 }
 
 # Main
@@ -284,11 +316,130 @@ fi
 
 has_repository=1
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || { repo_root=$(pwd -P); has_repository=0; }
-repo_root=$(cd "$repo_root" && pwd -P)
-repo_root=$(normalize_path "$repo_root")
+normalize_path "$(cd "$repo_root" && pwd -P)"
+repo_root="$normalized"
 
+sources=()
 for file in "$@"; do
-    validate_file "$file"
+    if is_checked_source "$file"; then sources+=("$file"); fi
+done
+[ "${#sources[@]}" -gt 0 ] || exit 0
+
+# text no source holds, so a line starting with it is a boundary
+marker="arc-source-$$-$RANDOM$RANDOM$RANDOM"
+[ "$staged" = 0 ] || find_staged_blobs
+if ! records=$(set -o pipefail; read_sources | extract_links); then
+    for ((i = 0; i < ${#sources[@]}; i++)); do
+        if [ "$staged" = 1 ] && ! git cat-file blob "${blobs[i]:-}" >/dev/null 2>&1; then
+            diagnostic "${sources[i]}: could not read staged Markdown; restage the file and retry"
+        fi
+    done
+    [ "$errors" -gt 0 ] || diagnostic "could not read the Markdown sources; retry the check"
+    exit 1
+fi
+
+# settle what needs no lookup, and gather the ARC targets for one ignore query
+found_violations=()
+found_sources=()
+found_targets=()
+found_paths=()
+arc_paths=()
+labels=""
+current=-1
+
+add_finding() { # <violation> <target> <path>
+    found_sources+=("$current")
+    found_violations+=("$1")
+    found_targets+=("$2")
+    found_paths+=("$3")
+}
+
+# move to a source, reporting on the way each one before it that could not be read
+enter_source() {
+    while [ "$current" -lt "$1" ]; do
+        current=$((current + 1))
+        [ "$current" -lt "${#sources[@]}" ] || return 0
+        if [ "$staged" = 1 ] && [ -z "${blobs[current]:-}" ]; then
+            add_finding "${sources[current]}: could not read staged Markdown; restage the file and retry" "" ""
+        fi
+    done
+}
+
+# split in memory: `read` takes a pipe one byte at a time, which is slow on Windows
+entered=-1
+set -f
+IFS=$'\n'
+for record in $records; do
+    kind="${record%% *}"
+    record="${record#* }"
+    index="${record%% *}"
+    value="${record#* }"
+    if [ "$index" != "$entered" ]; then
+        enter_source "$index"
+        entered="$index"
+        labels=""
+        source_file="${sources[index]}"
+        split_operand "$source_file"
+        if [ "$staged" = 1 ]; then
+            normalize_path "$repo_root/$folder"
+            source_dir="$normalized"
+        else
+            source_dir=$(cd "$folder" && pwd -P)
+        fi
+        movable=0
+        if is_movable "$source_dir/$name"; then movable=1; fi
+    fi
+    case "$kind" in
+        L) labels+="$value"$'\n' ;;
+        R)
+            if [ -z "$labels" ] || ! printf '%s' "$labels" | grep -Fqix -- "$value"; then
+                add_finding "$source_file: undefined reference -> [$value]" "" ""
+            fi
+            labels=""
+            ;;
+        T)
+            violation=""
+            resolve_target "$source_file" "$source_dir" "$value" "$movable"
+            if [ -n "$violation$resolved" ]; then add_finding "$violation" "$value" "$resolved"; fi
+            case "$resolved" in
+                "$repo_root"/.arc/*) arc_paths+=("${resolved#"$repo_root"/}") ;;
+            esac
+            ;;
+    esac
+done
+unset IFS
+set +f
+enter_source "${#sources[@]}"
+
+ignore_known=1
+ignored=()
+if [ "$has_repository" = 1 ] && [ "${#arc_paths[@]}" -gt 0 ] && ! find_ignored; then ignore_known=0; fi
+
+for ((i = 0; i < ${#found_sources[@]}; i++)); do
+    if [ -n "${found_violations[i]}" ]; then
+        diagnostic "${found_violations[i]}"
+        continue
+    fi
+    source_file="${sources[found_sources[i]]}"
+    path="${found_paths[i]}"
+    case "$has_repository$path" in
+        "1$repo_root"/.arc/*)
+            if [ "$ignore_known" = 0 ] || [ "${#ignored[@]}" -gt 0 ]; then
+                case "$(ignored_status "${path#"$repo_root"/}")" in
+                    0)
+                        diagnostic "$source_file: link to ignored ARC path -> ${found_targets[i]}"
+                        continue
+                        ;;
+                    1) ;;
+                    *)
+                        diagnostic "$source_file: cannot inspect ARC target ignore rules -> ${found_targets[i]}"
+                        continue
+                        ;;
+                esac
+            fi
+            ;;
+    esac
+    target_exists "$path" || diagnostic "$source_file: broken link -> ${found_targets[i]}"
 done
 
 if [ "$errors" -gt 0 ]; then

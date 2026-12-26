@@ -46,7 +46,7 @@ it.each(["file", "stdin"])("saves pending notes before anchoring a %s handoff an
   const notes = recordReferences["work-item/notes"](meta.reference.owner);
   expect(stored(await store.read({ reference: notes, asOf: written.stateAtHandoff })).content).toBe(initial + edit);
   const saved = stored(await store.read({ reference: meta.reference }));
-  expect(saved.fields).toMatchObject({ sessionContext: fileRequest.sessionContext, stateAtHandoff: written.stateAtHandoff });
+  expect(saved.fields).toMatchObject({ sessionContext: expect.stringContaining("\n\n" + fileRequest.sessionContext), stateAtHandoff: written.stateAtHandoff });
   expect(parseStampedFile(await readFile(join(current, `meta-${slug}.md`), "utf8")).content).toBe(saved.content);
 }, SESSION_COMMAND_TIMEOUT_MS);
 
@@ -86,7 +86,7 @@ it("computes file handoff anchors, refuses forged anchors and escaped sections, 
     maintenance: { growth: [], contention: null }, diagnostics: [],
   });
   const written = await f.read();
-  expect(written.fields).toMatchObject({ sessionContext: fileRequest.sessionContext, nextAction: fileRequest.nextAction,
+  expect(written.fields).toMatchObject({ sessionContext: expect.stringContaining("\n\n" + fileRequest.sessionContext), nextAction: fileRequest.nextAction,
     sessionType: "execution", stateAtHandoff: version, commitAtHandoff: f.head });
   const basis = stored(await f.store.version());
   const history = stored(await f.store.history({ reference: f.meta.reference }));
@@ -110,7 +110,7 @@ it("computes file handoff anchors, refuses forged anchors and escaped sections, 
   expect(await f.run(replacement)).toMatchObject({ status: "written", reference: f.meta.reference,
     stateAtHandoff: basis, commitAtHandoff: f.head });
   const repaired = await f.read();
-  expect(repaired.fields).toMatchObject({ sessionContext: replacement.sessionContext, nextAction: replacement.nextAction,
+  expect(repaired.fields).toMatchObject({ sessionContext: expect.stringContaining("\n\n" + replacement.sessionContext), nextAction: replacement.nextAction,
     sessionType: null, stateAtHandoff: basis, commitAtHandoff: f.head });
   expect(repaired.content).not.toContain("Prior context");
   expect(stored(await f.store.history({ reference: f.meta.reference }))).toHaveLength(history.length + 1);
@@ -195,7 +195,7 @@ exec git "$@"
     maintenance: { growth: [], contention: null },
     diagnostics: [expect.stringContaining("fixture: local Git maintenance unavailable")],
   });
-  expect(await f.read()).toMatchObject({ fields: { sessionContext: replacement.sessionContext, stateAtHandoff: basis } });
+  expect(await f.read()).toMatchObject({ fields: { sessionContext: expect.stringContaining("\n\n" + replacement.sessionContext), stateAtHandoff: basis } });
   await f.unchangedCheckout();
 
   const repairedBasis = stored(await f.store.version());

@@ -56,6 +56,7 @@ const SCHEMA_OWNED_TYPES: readonly TypeLocus[] = [
     { file: "lib/git/base-distance.ts", type: "BaseDistanceSnapshotAnalysisResult" },
     { file: "lib/git/base-distance.ts", type: "BaseDistanceNotApplicableResult" },
     { file: "lib/git/worktree-identity.ts", type: "WorktreeIdentity" },
+    { file: "lib/git/worktree-identity.ts", type: "WorktreeIdentityReading" },
     { file: "lib/git/supersession.ts", type: "SupersessionResult" },
     { file: "lib/git/supersession.ts", type: "SupersessionSnapshotAnalysisResult" },
     { file: "lib/session-init/current-husk-advisory.ts", type: "CurrentHuskAdvisory" },

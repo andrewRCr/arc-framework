@@ -19,7 +19,7 @@
  * @module
  */
 
-import { assessReapSafety } from "../../git/branch-containment.js";
+import { isLandedInBase } from "../../git/branch-containment.js";
 import type { GitExec } from "../../git/exec.js";
 import { normalizeGitRejection } from "../../git/process-error.js";
 
@@ -35,20 +35,18 @@ export interface ReconcileBranchContext {
  *
  * - `rename` — rotate `branch` → `toBranch` (the `plan/ → <type>/` activate flip).
  * - `delete-merged` — a **local-only** merged-safe delete: remove `branch` only
- *   when its commits are provably preserved — contained in its upstream
- *   (`remote`/`branch`, pushed) or landed in `base` (merged), via the shared
- *   {@link assessReapSafety} oracle. The base leg holds even when the
+ *   when `base` provably holds its commits, via the shared {@link isLandedInBase}
+ *   proof. A copy on the remote does not count, and the proof holds even when the
  *   remote-tracking ref was pruned at merge. The post-merge teardown path; it
- *   never touches the remote ref itself, since preservation may rest on that ref
- *   alone — the teardown verb owns the remote-head cleanup, gated on the
- *   stricter landed-in-base proof (see {@link deleteRemoteBranch}).
+ *   never touches the remote ref itself — the teardown verb owns the remote-head
+ *   cleanup, gated on that head's own landing (see {@link deleteRemoteBranch}).
  * - `preserve` — leave the branch untouched.
  * - `create` — a no-op here; `reconcile-work-unit-worktree` creates the branch (spawn via
  *   `git worktree add -b`, in-place via `git checkout -b`).
  */
 export type ReconcileBranchOp =
   | { mutation: "rename"; branch: string; toBranch: string }
-  | { mutation: "delete-merged"; branch: string; base: string; remote?: string }
+  | { mutation: "delete-merged"; branch: string; base: string }
   | { mutation: "preserve" }
   | { mutation: "create" };
 
@@ -57,7 +55,7 @@ export type ReconcileBranchOp =
  *
  * Rotate renames locally (`git branch -m`) and clears any inherited upstream,
  * with same-name renames treated as no-ops. Merged-safe delete removes only the
- * local branch, and only when its tip is contained in its upstream. Preserve and
+ * local branch, and only when its commits have provably landed. Preserve and
  * create perform no git operation.
  *
  * @param ctx - Injected git seam.
@@ -82,19 +80,11 @@ export async function reconcileBranch(
       return;
     }
     case "delete-merged": {
-      // Provably-preserved check via the shared oracle: contained in the upstream
-      // (pushed) or landed in `base` (merged, patch-equivalence). The base leg
-      // holds even when the remote-tracking ref was pruned at merge — the
-      // delete-on-merge case an upstream-only check false-negatives. Unsafe →
-      // refuse (no delete), leaving the branch for the caller to surface.
-      const safety = await assessReapSafety(ctx.exec, {
-        branch: op.branch,
-        base: op.base,
-        remote: op.remote,
-      });
-      if (!safety.safe) return;
-      // Preservation is proven, so force-delete: `-d` re-checks base-reachability,
-      // which false-negatives under squash / rebase merges (the bug this guards).
+      // a tag can share the branch's short name, and Git would pick the tag. An
+      // unproven branch stays for the caller to surface.
+      if (!await isLandedInBase(ctx.exec, `refs/heads/${op.branch}`, op.base)) return;
+      // the landing is proven, so force-delete: `-d` re-checks base-reachability,
+      // which false-negatives under squash / rebase merges.
       await ctx.exec("git", ["branch", "-D", op.branch]);
       return;
     }

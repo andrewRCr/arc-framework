@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
+import { assertSchemaAccepts, assertSchemaRefuses } from "../../helpers/schema-assertion.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 
-import { WorktreeIdentitySchema, resolveWorktreeIdentity } from "../../../src/lib/git/worktree-identity.js";
+import { WorktreeIdentityReadingSchema, WorktreeIdentitySchema, resolveWorktreeIdentity } from "../../../src/lib/git/worktree-identity.js";
 
 /**
  * Script each `rev-parse` flag and retain the fake's invocation recorder.
@@ -59,14 +59,25 @@ describe("resolveWorktreeIdentity", () => {
     expect(calls.every((c) => c.command === "git" && c.args[0] === "rev-parse")).toBe(true);
   });
 
-  it("falls back to primary (no surface) when rev-parse fails", async () => {
-    const { exec } = buildExec({
+  it.each([
+    ["neither Git directory can be read", {
       "--git-common-dir": new Error("not a git repository"),
       "--git-dir": new Error("not a git repository"),
-    });
+    }],
+    ["only one Git directory can be read", {
+      "--git-common-dir": "/Users/dev/repo/.git",
+      "--git-dir": new Error("unable to read current working directory"),
+    }],
+    ["a linked worktree's path cannot be read", {
+      "--git-common-dir": "/Users/dev/repo/.git",
+      "--git-dir": "/Users/dev/repo/.git/worktrees/arc-wu-b",
+      "--show-toplevel": new Error("unable to read current working directory"),
+    }],
+  ])("reports unknown when %s", async (_name, responses) => {
+    const identity = await resolveWorktreeIdentity(buildExec(responses).exec);
 
-    const identity = await resolveWorktreeIdentity(exec);
-
-    expect(identity).toEqual({ kind: "primary" });
+    expect(identity).toEqual({ kind: "unknown" });
+    assertSchemaAccepts(WorktreeIdentityReadingSchema, identity);
+    assertSchemaRefuses(WorktreeIdentitySchema, identity, ["kind"]);
   });
 });

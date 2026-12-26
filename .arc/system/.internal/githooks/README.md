@@ -150,22 +150,19 @@ GNU-specific dependencies required.
 ## Shared Library
 
 All three hooks source `.arc/system/.internal/scripts/arc-lib.sh` for config reading (`arc_config_get`);
-the shell-owned `pre-commit` and `pre-push` checks also use its color definitions. If you add custom
-shell checks, source the same library to avoid duplicating the config parser:
-
-```bash
-. "$(dirname "$0")/../scripts/arc-lib.sh"
-```
+the shell-owned `pre-commit` and `pre-push` checks also use its color definitions.
 
 ## Customization
 
 Commit-message grammar belongs in `arc-config.yml`, not the shell shim. Set `commit.format` and its
 related keys there; `commit.custom_pattern` is ECMAScript pattern source consumed by the CLI validator.
 
-Edit the scripts directly only for project-specific checks that remain shell-owned. Common additions:
+Don't add checks to the scripts in this directory. `arc update` replaces them with ARC's versions, so an added check
+stops running, and the update's summary doesn't name it. Declare the check in `.arc/system/arc-checks.yml` instead and
+give it the `commit` or `push` gate: the hooks run it, and updates leave that file alone. This suits checks such as:
 
-- Project-specific sensitive file patterns (pre-commit, `CHECK[sensitive-files]`)
-- Additional debug statement patterns (pre-commit, `CHECK[debug-statements]`)
+- Project-specific sensitive file patterns
+- Additional debug statement patterns
 
 ## Hook Manager Compatibility
 
@@ -176,8 +173,8 @@ hooks run through the same manager.
 
 If you're **not** using a hook manager, ARC sets `core.hooksPath` directly. Git supports only one
 `core.hooksPath`, so hooks in `.git/hooks/` or other locations won't run in this mode. If your
-project needs additional hooks beyond ARC's, either adopt a hook manager (recommended) or add
-custom checks directly to the hook scripts in this directory.
+project needs additional hooks beyond ARC's, adopt a hook manager. To add only a check at commit or
+push, declare it as [Customization](#customization) describes.
 
 ## Troubleshooting
 

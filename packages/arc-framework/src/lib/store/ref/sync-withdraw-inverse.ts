@@ -9,7 +9,9 @@ import { inverseEntryDocument, type WithdrawEntryResult } from "./sync-withdraw-
 import { repairWithdrawnLineage } from "./sync-withdraw-lineage.js";
 import type { WithdrawJournalStep } from "./sync-withdraw-journal.js";
 import type { ConflictRecord } from "../conflict.js";
+import type { FiledConflict } from "../conflict-diagnostics.js";
 import { appendRefConflicts } from "./write-conflicts.js";
+import { retiredWithoutRecord } from "./sync-ended-conflicts.js";
 import { refPrototype } from "./read.js";
 import { viewRefFamily } from "./view-state.js";
 import { expandStoredPath } from "../stored-path.js";
@@ -17,10 +19,10 @@ import { RefSyncLabelError } from "./sync-label.js";
 import { refObjectFault } from "./object-fault.js";
 import { independentlyPublished, sameWithdrawRecord, selectedWithdrawFormat, withdrawRecordDefinition, withdrawSnapshotMetadata, withdrawComposedMetadata } from "./sync-withdraw-records.js";
 
-/** Undo an unpublished end in an already merged snapshot, selecting untouched published entries. */
+/** undo an unpublished end in an already merged snapshot, selecting untouched published entries and collecting each clash filed */
 export async function inverseWithdrawStep(context: RefBackendContext, step: WithdrawJournalStep,
   current: ReadonlyMap<string, RefTreeEntry>, batches: ReadonlySet<string>, published: ReadonlyMap<string, RefTreeEntry>,
-  tipSets: readonly ReadonlyMap<string, string>[]): Promise<Map<string, RefTreeEntry>> {
+  tipSets: readonly ReadonlyMap<string, string>[], filed: FiledConflict[]): Promise<Map<string, RefTreeEntry>> {
   const entries = new Map(current);
   const objects = await readBatchObjects(context, [...new Set([...current.values(), ...step.before.values(), ...step.after.values(), ...step.ancestor.values(), ...published.values()].map(({ oid }) => oid))]);
   if (isArchiveRef(step.ref)) return inverseArchive(step.ref, entries, objects, batches);
@@ -32,7 +34,7 @@ export async function inverseWithdrawStep(context: RefBackendContext, step: With
   }
   await repairWithdrawnLineage(context, step, entries, current, objects);
   await retainSelectedFormats(context, step, current, entries, formats);
-  await preserveInverseConflicts(context, step, current, entries, conflicts);
+  filed.push(...await preserveInverseConflicts(context, step, current, entries, conflicts));
   return entries;
 }
 
@@ -166,17 +168,19 @@ async function retainSelectedFormats(context: RefBackendContext, step: WithdrawJ
   if (changed) entries.set(home.metadataPath, { ...entry, oid: await writeRefBlob(context, canonicalize(metadata)) });
 }
 
-async function preserveInverseConflicts(context: RefBackendContext, step: WithdrawJournalStep, current: ReadonlyMap<string, RefTreeEntry>, entries: Map<string, RefTreeEntry>, conflicts: readonly ConflictRecord[]): Promise<void> {
+async function preserveInverseConflicts(context: RefBackendContext, step: WithdrawJournalStep, current: ReadonlyMap<string, RefTreeEntry>, entries: Map<string, RefTreeEntry>, conflicts: readonly ConflictRecord[]): Promise<FiledConflict[]> {
   const ref = step.ref;
-  if (!conflicts.length) return;
+  if (!conflicts.length) return [];
   const live = ref.replace("refs/arc/history/", "refs/arc/"), family = viewRefFamily(live);
   if (!family) throw new Error("An entry inverse has no conflict namespace");
   const home = expandStoredPath(refPrototype(context, live, family), { registry: context.registry }), entry = entries.get(home.metadataPath);
   if (!entry) throw new RefSyncLabelError(ref, refObjectFault(ref, "no-metadata").refusal);
   const metadata = withdrawComposedMetadata(ref, entry, await readBatchObjects(context, [entry.oid]),
     step.before.get(home.metadataPath), current.get(home.metadataPath));
-  await appendRefConflicts(context, ref, { entries, metadata }, conflicts);
+  const filed = await appendRefConflicts(context, ref, { entries, metadata }, conflicts);
   entries.set(home.metadataPath, { ...entry, oid: await writeRefBlob(context, canonicalize(metadata)) });
+  // a pull reports these itself once it merges the published end, with the commands an ended item needs
+  return retiredWithoutRecord(ref, metadata) ? [] : filed;
 }
 
 /**

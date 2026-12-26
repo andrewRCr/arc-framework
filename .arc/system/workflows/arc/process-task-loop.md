@@ -110,7 +110,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
          (belongs in next task entry or Next Action).
 
          **Soft cap:** ~3 lines for atomic subtasks, ~6 lines for parent tasks summarizing rolled-up scope.
-         Longer content belongs in `notes-{name}.md`.
+         Longer content belongs in `notes-{name}.md`, written for [its reader][notes-purpose].
 
          **Per-subtask outcome content:** the indented description bullet under each subtask shifts from plan
          to outcome at completion. Same shape, no label change — the indent under a closed task already signals
@@ -304,11 +304,14 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      - [ ] Quality request completed; enforcement passed and feedback failures reported
      - [ ] Completion note written and description updated to reflect actual work
      - [ ] Member report recorded and Success Criteria unchanged (when item 3 applied)
+     - [ ] Prompt's prefix read from the resolved `arc.commitInterlock`: `Proceed` or `Commit and proceed`
      - [ ] Ready to report completion to user
      ```
 
      - **Third**: **REPORT** completed work to the user with a summary of changes.
      - **Fourth**: ⛔ **MANDATORY STOP** - Wait for user approval before proceeding.
+       - **The commit waits for the answer:** whatever the commit setting, commit only after the user replies to this
+         report. Staging may come first, since some checks read the staged files.
        - **Structured prompt** — end the completion report with `<Prefix> <Target>?`:
            - **Prefix:** `Proceed` (default — `arc.commitInterlock: manual`) or
              `Commit and proceed` (when `arc.commitInterlock ∈ {on-task-approval, on-workflow}`).
@@ -469,3 +472,4 @@ updates**. Always update the task list file before reporting completion.
 [strat-tlf]: ../../../reference/strategies/arc/strategy-task-list-formatting.md
 [amend-design]: supplemental/amend-design.md
 [amend-design-gate]: supplemental/amend-design.md#entry-gate
+[notes-purpose]: ../../methods/planning-review.md#the-design-units-notes

@@ -30,7 +30,9 @@ gaps that block it — each tagged by kind, so the caller can route without re-j
 1. **All settle-able design is settled.** Test it by divergence: where two competent engineers handed this draft
    would build materially different things, a _design_ decision is still open and belongs here. Where they would
    each make the same local call without a second thought — variable names, internal structure, a tactical choice —
-   that is an _implementation detail_, and leaving it open is fine. Open design decision → not ready.
+   that is an _implementation detail_, and leaving it open is fine. So is a detail that would change no decision in the
+   draft, by [what a draft holds][draft-holds], and nothing under `## For the spec` counts against the draft unless it
+   is an open decision. Open design decision → not ready.
 2. **A stateable success signal exists.** The author can name a concrete outcome or behavior that will show the
    work succeeded — the seed of the spec's success criteria. An aspiration too vague to observe ("make it
    cleaner") does not count.
@@ -82,6 +84,7 @@ Return `{ ready, gaps }`.
 ---
 
 [draft-design]: ../workflows/arc/draft-design.md
+[draft-holds]: ../workflows/arc/draft-design.md#what-a-draft-holds
 [create-spec]: ../workflows/arc/create-spec.md
 [resolve-planning-depth]: resolve-planning-depth.md
 [adr-methodology]: ../../reference/strategies/arc/strategy-adr-methodology.md

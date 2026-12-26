@@ -255,7 +255,11 @@ it("reports handoff restate changes from persisted records and Git with the save
     tasksClosedSinceHandoff: ["1.1.a"], noteFileChangesSinceHandoff: [expect.stringMatching(/notes-session-subject\.md$/u)],
   } } });
   expect(stored(await f.store.read({ reference: f.meta.reference }))).toMatchObject({ reference: f.meta.reference,
-    fields: { stateAtHandoff: basis, commitAtHandoff: f.head, sessionContext: "Saved session context" } });
+    fields: {
+      stateAtHandoff: basis, commitAtHandoff: f.head,
+      sessionContext: expect.stringMatching(/^_Written \d{4}-\d{2}-\d{2}\._\n\nSaved session context$/u),
+    },
+  });
   expect(stored(await f.store.read({ reference: note, asOf: basis })).content).toBe(notesBefore);
   expect(stored(await f.store.read({ reference: note })).content).toBe(notesAfter);
   expect(stored(await f.store.read({ reference: f.taskList.reference, asOf: basis })).content).toBe(tasks);

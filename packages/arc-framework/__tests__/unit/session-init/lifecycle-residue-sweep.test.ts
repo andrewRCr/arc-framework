@@ -403,7 +403,7 @@ describe("runLandedRetirementSweep", () => {
       readLocalProjection,
       readRemoteRef,
       readRemoteSourceRef,
-      readShippedEvidence: async () => null,
+      readShippedEvidence: async () => ({ status: "refused", reason: "evidence-missing" }),
       readGitTransitionProof: async () => ({ status: "refused", reason: "evidence-missing" }),
     };
 

@@ -3,6 +3,7 @@ import type { Store } from "../store/contract.js";
 import type { OwnerIdentity } from "../store/identity.js";
 import { checkCreationAdmission, renderCreationAdmissionRefusal } from "../store/creation-admission.js";
 import type { StoreRecord } from "../store/read.js";
+import { uidFormCondition } from "../store/uid-form-name.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
 import { decomposeStoreRefusal } from "./refusal.js";
@@ -69,6 +70,8 @@ async function checkNamespaceName(store: Store, named: AcquiredName,
     }
     return nameCollision(named.locus, rendered.condition);
   }
+  const uidForm = uidFormCondition(named.name);
+  if (uidForm !== undefined) return nameCollision(named.locus, uidForm);
   const held = cohorts.find(({ record }) => record.reference.owner.name === named.name);
   if (held !== undefined) return nameCollision(named.locus, `${JSON.stringify(named.name)} is held by a cohort document.`);
   const lookup = await store.lookup({ kind: "slug", slug: SlugSchema.parse(named.name) });

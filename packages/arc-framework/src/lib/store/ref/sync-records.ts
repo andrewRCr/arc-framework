@@ -14,6 +14,7 @@ import { RecordReferenceSchema, type RecordReference, type OwnerIdentity } from 
 import type { FamilyId } from "../catalog.js";
 import type { CapturedWriteGroup } from "./write-current.js";
 import { appendRefConflicts } from "./write-conflicts.js";
+import type { FiledConflict } from "../conflict-diagnostics.js";
 import { mergeLineText, mergeEntryText } from "../concurrency/index.js";
 import { entryIdProblem } from "../concurrency/entry-ids.js";
 import { writeRefBlob } from "./tree-write.js";
@@ -36,9 +37,9 @@ interface RecordChoice { selected: IndexedRecord | undefined; conflicts: Conflic
 interface PlannedRecord { records: RecordTriple; choice: RecordChoice }
 interface SyncRecordNamespace { family: FamilyId; owner: OwnerIdentity; metadata: RefMetadata }
 
-/** Reconcile semantic records while retaining opaque entries outside the registered record set. */
+/** reconcile semantic records while retaining opaque entries outside the registered record set, and return every clash filed */
 export async function reconcileSyncRecords(context: RefBackendContext, ref: string, base: SyncTreeSide, local: SyncTreeSide,
-  incoming: SyncTreeSide, objects: ReadonlyMap<string, BatchObject | null>, group: CapturedWriteGroup, metadataConflicts: readonly string[][], tipSets: readonly ReadonlyMap<string, string>[], currentSide: "local" | "incoming", controls: SyncControlSelections): Promise<SyncCheckRecord[]> {
+  incoming: SyncTreeSide, objects: ReadonlyMap<string, BatchObject | null>, group: CapturedWriteGroup, metadataConflicts: readonly string[][], tipSets: readonly ReadonlyMap<string, string>[], currentSide: "local" | "incoming", controls: SyncControlSelections): Promise<{ records: SyncCheckRecord[]; filed: FiledConflict[] }> {
   const [previous, current, remote] = await Promise.all([
     indexRecords(context, ref, base, objects, tipSets, true),
     indexRecords(context, ref, local, objects, tipSets, false),
@@ -60,8 +61,8 @@ export async function reconcileSyncRecords(context: RefBackendContext, ref: stri
     choices.push({ records, choice });
   }
   installSelectedRecords(context, ref, group, choices, changedOpaquePaths(base, [[local, current], [incoming, remote]]));
-  await appendRefConflicts(context, ref, group, conflicts);
-  return choices.flatMap(({ records, choice }) => checkRecords(ref, group.metadata, records.local, choice.selected));
+  const filed = await appendRefConflicts(context, ref, group, conflicts);
+  return { filed, records: choices.flatMap(({ records, choice }) => checkRecords(ref, group.metadata, records.local, choice.selected)) };
 }
 
 function installSelectedRecords(context: RefBackendContext, ref: string, group: CapturedWriteGroup,

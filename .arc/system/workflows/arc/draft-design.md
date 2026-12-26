@@ -38,8 +38,15 @@ as a backlog stub.
 
 **Session-init planning entry:** `stub` identifies the selected backlog stub.
 
-A draft belongs to a design unit and can only be saved as part of that unit's records. For a named idea, use
-`arc status <slug>` to check whether the design unit exists. If it does, continue to **Resolve depth & Class**.
+A draft belongs to a design unit and can only be saved as part of that unit's records. For a named idea, follow the
+state after the arrow in `arc status <slug>`:
+
+- **`provisional`, `planned` or `planning`** → continue to **Resolve depth & Class**.
+- **`shipped` or `nonexistent`** → the idea has no design unit yet. If a shipped unit had the name, tell the developer.
+  Then choose a route below.
+- **Any other state** → its design is settled, so don't draft it here. Tell the developer that changing it belongs to a
+  session in that unit's own checkout, and that a separate idea needs another name.
+
 For an idea with no design unit yet, choose a route based on whether the idea warrants a design unit and **confirm with
 the developer** before acting:
 
@@ -97,6 +104,17 @@ surface, not a private note.
 
 On a draft-producing path, run `arc view meta --for {name} --path` for the selected design unit and write
 `draft-{name}.md` beside that meta file, including when drafting for a backlog stub.
+
+### What a draft holds
+
+Keep a detail only if a decision in the draft would change were the detail different; when unsure, keep it. A decision
+is a choice someone would approve or could object to: what the work does or promises, who may do what, what is in scope,
+which approach it takes, what cost or limit it accepts, how success is judged, or which unit owns something. How the
+code carries a choice out is the spec's, and a detail worth keeping for its author goes under a `## For the spec`
+heading after the design's own sections, one line each.
+
+State each rule once and point to it from elsewhere. Answer a review finding the same way: change the decision, or
+correct the fact it rests on, and add nothing about how the code will do it.
 
 ### `low` — quick determinacy-confirm (no draft artifact)
 
@@ -211,7 +229,8 @@ On a draft-producing path, run `arc check increment` before readiness approval a
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop when the draft (or determinacy confirmation) is ready. Surface it for review; await
-> approval before persisting `Class` and saving any draft.
+> approval before persisting `Class` or advancing the stage. ARC may already have stored the draft; that approves
+> nothing.
 
 **Re-entry valve (the loop's floor-raising back-edge):** follow
 [resolve-planning-depth's mid-stage route][resolve-planning-depth] when the design runs deeper than the resolved

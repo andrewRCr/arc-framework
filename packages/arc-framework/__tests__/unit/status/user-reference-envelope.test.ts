@@ -34,9 +34,11 @@ it("refuses a personal references slot in a linked checkout holding a unit", asy
   assertSchemaAccepts(SessionInitProbeResultSchema, result);
 });
 
-it("requires personal references on a primary identity published after a probe failure", async () => {
+it("refuses personal references on an unknown identity published after a probe failure", async () => {
   const result = await envelope({ worktreeIdentity: async () => { throw new Error("Could not read checkout identity"); } });
-  expect(result.worktree).toMatchObject({ ok: true, value: { identity: { kind: "primary" } } });
-  delete result.userReferenceReconcile;
-  assertSchemaRefuses(SessionInitProbeResultSchema, result, ["userReferenceReconcile"]);
+  expect(result.worktree).toMatchObject({ ok: true, value: { identity: { kind: "unknown" } } });
+  assertSchemaAccepts(SessionInitProbeResultSchema, result);
+  assertSchemaRefuses(SessionInitProbeResultSchema, {
+    ...result, userReferenceReconcile: await cleanReferences(),
+  }, ["userReferenceReconcile"]);
 });

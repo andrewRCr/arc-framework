@@ -136,6 +136,12 @@ The spec's boundary inherits the draft's and sharpens it; never silently drop a 
 Where no `draft-*` exists, the inheritance arrives as the determinacy-confirm carried from `draft-design`
 rather than a draft section — carry it forward the same way.
 
+### Details left for the spec (all forms)
+
+When the draft has a `## For the spec` section, settle each item in the spec or drop it, and name the dropped ones at
+Gate 1. The draft's review didn't check these items, so ground each one before using it. Take an item back to
+[draft-design](draft-design.md) when settling it would change a decision in the draft.
+
 ### `brief` — intent + scope + one signal
 
 The design is determinate. Confirm three things are concrete: the intent, the scope boundary, and the one
@@ -212,6 +218,11 @@ create-spec time the spec hasn't been approved yet.
 **On pass — cite the section by name** · `[invariant]`. Not "checked, passes" — "checked against § 2 Architecture
 Components — passes".
 
+## Rerun on amendment
+
+When an amendment changes the spec's scope or technical choices, in this workflow or a later stage, rerun both alignment
+checks above over the amended spec before saving it.
+
 ## Write and save the spec
 
 Select the template for the resolved form (and subtype) from the spec template family, and generate the spec
@@ -285,8 +296,8 @@ a second, separate approval:
 
 > [!IMPORTANT]
 > `workflow-interlock` — Gate 2 (proceed-to-finalize): Only after Gate 1 clears. The steps below are
-> irreversible — the save, draft retirement (`notes-*` migration + draft removal), and the meta update. State that
-> finalize is about to run and await explicit approval before saving and updating the meta.
+> irreversible — draft retirement (`notes-*` migration + draft removal) and the meta update. State that finalize is
+> about to run and await explicit approval before starting them.
 
 1. **Audit the draft for reference content.** For a started design unit, run
    `arc repoint-design spec-finalized --audit-draft`. Audit the stored text in `draft.content` and retain its

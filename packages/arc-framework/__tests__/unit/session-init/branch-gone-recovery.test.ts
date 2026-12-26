@@ -44,6 +44,7 @@ function buildExec(opts: { dirty?: Set<string>; merged?: Set<string> } = {}): Gi
       const cwd = options?.cwd ?? "";
       return { stdout: opts.dirty?.has(cwd) ? " M file.ts\n" : "", stderr: "" };
     }
+    if (args[0] === "rev-list" && args[1] === "--min-parents=2") return { stdout: "", stderr: "" };
     if (args[0] === "cherry") {
       const branch = args[2];
       if (branch !== undefined && opts.merged?.has(branch)) return { stdout: "", stderr: "" };
@@ -153,7 +154,8 @@ describe("runBranchGoneRecovery", () => {
         };
       }
       if (args[0] === "status") return { stdout: "", stderr: "" };
-      if (args[0] === "cherry" && args[1] === baseOid && args[2] === "feat/a") {
+      if ((args[0] === "cherry" && args[1] === baseOid && args[2] === "feat/a")
+        || (args[0] === "rev-list" && args[1] === "--min-parents=2" && args[2] === "feat/a" && args[3] === `^${baseOid}`)) {
         if (options?.objectAccess !== "local-only") throw new Error("object access was not local-only");
         return { stdout: "", stderr: "" };
       }
