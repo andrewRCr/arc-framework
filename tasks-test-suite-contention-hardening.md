@@ -549,8 +549,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** inbound `9c741a69`; `notes-test-suite-contention-hardening.md` § Amendment A3
 
     - `[ ]` **5.R.a List every place the mechanisms apply**
-        - Each file § 15 names is read at the merged head against its three mechanisms, and every place one applies
-          goes into the notes' § Amendment A3, with its mechanism, before anything changes.
+        - The twelve files § 15 names were read at `11e4a6760d`, the merge that brought `main` in, and every place is in
+          `notes-test-suite-contention-hardening.md` § Amendment A3, "The places, at `11e4a6760d`", with its mechanism
+          and whether the rule holds there. `candidate-lineage-suite.ts` already keeps its signal per case and builds
+          its template for its store; the hooks that write a block's variable after an await are listed under the third
+          mechanism.
 
     - `[ ]` **5.R.b Keep shared process settings in one turn**
         - Each place listed under the first mechanism takes its settings, and what its program launches inherit, from
