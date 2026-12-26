@@ -138,6 +138,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   with the margin. A limit covers a sample with the margin when it is at least the sample times the margin, a multiplier
   above 1 (A5). The tail of ratios the percentile leaves out so lands a case in a higher class instead of raising the
   factor for every case. A case with no Linux sample is sized on its other platforms alone.
+- A sample is a passing row's reported duration rounded up to a whole millisecond as it is read, and every ratio, cover
+  and stop comparison uses it. With the fit's settings given to at most four decimal places and a class ratio of at
+  least 1.01, which the fit refuses otherwise, every product it rounds is then exact (A5).
 
 **1.2 The fit's named settings.** The Linux floor, the percentile, the class ratio, the margin and the number of nights
 read, beside the near-limit share (§ 9), the ceiling's share of the job (1.7), the re-derivation cadence (§ 8.7) and
@@ -258,9 +261,9 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
   hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the ordered pairs (1.6, A7), the
   reviewed inputs each with the source revision its change was made against (8.6), each declaration they concern named
   by a reference that survives a line shift (8.6, A8), and the derivation record: each run read, by ID, attempt, head,
-  platforms and role (a night, a branch-head dispatch, the locating run (8.5, A8) or the lifted run), with the name and
-  digest of each report archive read; the declarations the session edited (8.6), by reference; and the source revision
-  the table was derived at (A9).
+  platforms and kind (a night, a branch-head dispatch or the lifted run), with the name and digest of each report
+  archive read; which of them located the rows (8.5, A8); a digest of the script's own output, the table, the class it
+  wrote at each declaration and its lists; and the source revision the table was derived at (A9).
 - **The lift.** The class function is the one place a lift applies: under a lift it returns ten times its value, capped
   by the lift cap. Only the lifted run's throwaway branch switches the lift on (§ 7); `main` carries no lift switch.
   Until the first derivation, `nestedRunLimit` applies the cap again after its Windows ×3, so no lifted limit exceeds
@@ -529,15 +532,16 @@ first derivation's from the table it wrote, and recomputes only case classes and
 reviewed inputs, that revision and those runs, the script reproduces its raises and its lists while the runs' report
 artifacts are kept (`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`). Edits a session made
 for rows the script listed (8.5) and its lowerings from the list are not the script's, and their reviewed diffs name
-them, as the record does by reference (A9).
+them.
 
 The script reads every report its record will name, or stops: a run named to it, or one a record names, with no report
 at its attempt, or a report whose digest differs from the record's, stops it before it writes, so a missing run never
 reads as an empty one (A9). A replay checks out the recorded source revision clean and runs that revision's own script
 on the record alone: the recorded reports, each matched to its digest; the settings, all nine, the ceiling as its share
 of the job, and the reviewed inputs that the result's table records; and the known-failures list as that revision holds
-it. It compares its whole output with the result, the table, every declaration's class and the lists, leaving out the
-session edits the record names, and a missing, expired or changed report stops it before it writes (A9).
+it. It compares its whole output, the table, the class it writes at each declaration and its lists, with the output
+digest the record holds, and a missing, expired or changed report stops it before it writes. The result differs from
+that output only by the session's edits, which its reviewed diff names (A9).
 
 **8.7 When it runs.** When the near-limit list (§ 9) asks for it, at the re-derivation cadence, and at each inbox drain
 (§ 10). A scheduled workflow opening pull requests is set aside: the table changes rarely and is a reviewed record.
@@ -884,8 +888,8 @@ This change lands when:
     exactly one declaration or stops the change it guards.
 16. **A replay reproduces the derivation from its record** (A9): from a clean checkout of the recorded source revision,
     given the reports the record names, each matched to its digest, and the recorded settings and reviewed inputs, the
-    script reproduces the table, every declaration's class and the lists, apart from the session edits the record names;
-    a missing, expired or changed report stops it before it writes, as one stops the first read.
+    script's output, the table, the class it writes at each declaration and its lists, matches the output digest the
+    record holds; a missing, expired or changed report stops it before it writes, as one stops the first read.
 17. **Every limit is named and classed before a derivation reads it** (A10): each reference the table records resolves
     to exactly one declaration at the source revision it records; no `vi.waitFor`, `vi.waitUntil` or `expect.poll` call
     under `__tests__/` waits on a deadline no class sets, and the lint rule rejects one given no timeout; and no
