@@ -524,31 +524,37 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 
 ## Review of the task list, still running
 
-Two reviews have ended, and a third starts with one complete pass over the spec and the task list. The first ended
-because one rule in the spec was rewritten, the second because the release command moved out.
+Two reviews have ended, and a third is running: one complete pass is done, and a check of its fixes follows. The first
+ended because one rule in the spec was rewritten, the second because the release command moved out.
 
 **The first complete pass** found 15 faults, 10 major and 5 minor once verified, and 14 were fixed. **The check of those
 fixes** found 12 more, 6 major and 6 minor, and all were fixed. **The second complete pass** found 19, 11 major and 8
 minor, and 16 were fixed. **Its first check** found 11, 3 major and 8 minor, and 10 were fixed. **Its second check**
 found 6, 4 major and 2 minor. All four major ones were in the rules for which run counts, so those rules moved out with
-the release command, and the other two went with that or were cut.
+the release command, and the other two went with that or were cut. **The third complete pass** found 13, 3 major and 10
+minor, and 12 were fixed. The three major ones were a comparison with no stated link to its gate, no test that keeps two
+cases of a scenario apart, and a first trial that need not be an ARC one.
 
 Left as they are, each with its reason:
 
-- True claims that do not name the function behind them, raised by both complete passes. Nothing built depends on it.
-- A tool's default reasoning level that moves partway through ARC's own trials. D3.10 answers it: the odd trial is not
-  counted, and the run still owes it.
+- True claims that do not name the function behind them, raised by all three complete passes. Nothing built depends on
+  it.
 
 What they settled, each with its reason:
 
 - **Each run is read by itself, and every one but a rehearsal is published (D3.10).** Which of several runs counts drew
   a major finding at five looks, under four rules. Nothing here needs one to count over another. Publishing them all, a
-  dropped one with its reason, keeps a run from being picked over another.
+  dropped one with its reason, keeps a run from being picked over another. A rule that two finished runs which disagree
+  are only a lead was tried and cut, since both are in front of the person who decides.
 - **A screen with one wrong trial runs no more trials (D4.4).** The passage stays loaded, and a comparison can be asked
   for. Three more trials needed a rule for joining two runs, and could only have led to that comparison or left the
   passage loaded.
 - **One slip-check call judges everything, the ending included (D2.3).** If it misses the known bad ending, its prompt
   is changed. Two calls would need rules for retrying and deciding together.
+- **The gate of a comparison is a run of its own (D4.5).** The person sees that the full text works before agreeing to
+  the larger spend. One batch that scores its gate and then goes on would need a step the batch script does not have.
+- **The design mark is read from what is left in the project (D1.5).** Work built and removed again before the end is
+  not seen. Reading every trial for it would be a new check for a rare case.
 - **The new runs alone decide the two held rules (D1.5).** The first batch's readings are leads, and one of its keys
   changes in its audit.
 - **Trials of two versions are compared all against all (D1.5).** Nothing pairs one trial with another, so a match by
@@ -566,7 +572,8 @@ What they settled, each with its reason:
 
 The prompts and reports are in the unit's `adversarial-review/` scratch folder: `a7799dbe….md` and `0fcaeb2e….md` for
 the first pass, `d94f6e12….md` and `009ffa5c….md` for its check, `f5096360….md` and `7f186d2c….md` for the second pass,
-`8dc01052….md` and `ca17ee54….md` for its first check, and `67aa14cc….md` and `bf25b44b….md` for its second.
+`8dc01052….md` and `ca17ee54….md` for its first check, `67aa14cc….md` and `bf25b44b….md` for its second, and
+`3291fb3c….md` and `4c71ba7d….md` for the third pass.
 
 ## What the spec review settled
 
