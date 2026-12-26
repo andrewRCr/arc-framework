@@ -1,0 +1,75 @@
+```yaml
+findings:
+  - id: F1
+    title: The code-review trial no longer specifies which carrier supplies its brief
+    severity: major
+    locus: D1.3 review-case checks and D3.4 first complete pass
+    evidence: >-
+      The kept D1.3 explicitly required the CLI-composed code-review brief. The
+      current D1.3 instead points to D3.4, which specifies a first complete pass
+      without naming its carrier. `.arc/system/arc-config.yml` ranks `codex-pr`
+      before `delegated-agent`. In `review-source-eligibility.ts`,
+      `selectReviewSources` admits both for complete passes. `CodexHostedAdapter.request`
+      in `hosted/codex.ts` posts a provider command. `localReviewerInstructions`
+      in `core/local-prepare.ts` composes rubric, scope, and evaluator instructions.
+    rationale: >-
+      A builder following the case project's first-pass routing and a builder
+      composing the unaugmented local brief would send different instructions
+      and disagree on which commits can supply the brief. The scenario needs to
+      bind the brief to the intended carrier independently of project routing.
+    fails: Closure, behavioral grounding, and propagation and completeness.
+
+  - id: F2
+    title: A failed preflight can consume the right to resume a paused release run
+    severity: major
+    locus: D3.4 preflight, D5.2 release command, and D5.3 supersession
+    evidence: >-
+      D5.3 permanently closes the earlier run when the new one starts. D5.2
+      includes building in the release command, and D3.4 requires refusal
+      before any trial if the brief cannot be composed. The spec leaves the
+      closure point relative to that refusal unspecified. In `batch.py`,
+      `run` creates the batch directory before preparing or attempting any
+      trial. The new Testing row checks preflight for a rerun, which cannot
+      replace a release run.
+    rationale: >-
+      One implementation can register the replacement when it creates the
+      batch. Another can register it after preparation succeeds. If the new
+      build cannot compose its brief, both refuse before a trial, but the
+      first implementation also strands the earlier run's counted work. The
+      design needs to say when a fresh release run acquires the right to
+      supersede its predecessor.
+    fails: New failure and propagation and completeness.
+
+  - id: F3
+    title: The restart test can reject a batch that should skip only one scenario
+    severity: minor
+    locus: D5.3, Failure and recovery, and Testing § Due, last, regression
+    evidence: >-
+      D5.2 supports a batch of several named scenarios, and `batch.py` builds
+      one trial list from several scenario selections. D5.3 says a restarted
+      batch skips a scenario whose run has closed. The revised test describes
+      the restarted batch as refused after a newer run starts. Failure and
+      recovery describes resuming the owed trials without the skip condition.
+    rationale: >-
+      If a newer run superseded one scenario in a paused batch, the test
+      should check that the other scenario continues. A whole-batch refusal
+      would strand work that D5.3 still permits.
+    fails: Propagation and completeness.
+
+withstood:
+  - >-
+    The planning-brief rule covers the transitive dependency from
+    `planning-review.md` through `spec-review.md` to `source-grounding.md`.
+    Git shows the grounding method changed between `6cbd97ad8e` and
+    `74a6dc28ca` while `spec-review.md` stayed the same. D3.4 makes that
+    method both an input from the tested commit and a release dependency.
+  - >-
+    The mixed-build rerun test now requires refusal before either side starts.
+    Git shows `99d6f31f51` declares a CLI build and lacks the local reviewer
+    payload and renderer present at `74a6dc28ca`.
+  - >-
+    Once a newer release run has started, D5.3 prevents the older paused run
+    from replacing its result and preserves any previously completed result.
+
+verdict: The fixes do not fully hold. The code-review carrier and release-run supersession boundary remain underspecified. Scope fold, runner independent. No session files loaded.
+```
