@@ -1199,7 +1199,7 @@ under 39,000 bytes.
 - Built with those tasks' text: no check is called the implementer's pass, and none says the verifying session wrote
   the change; the author check keeps its name. Whether a non-builder's code check shrinks is not this task's.
 
-### `[ ]` **7.R2 A design unit's publication as it meets a real host — D1.7, D1.17, D2.11, D2.12 (A12)**
+### `[x]` **7.R2 A design unit's publication as it meets a real host — D1.7, D1.17, D2.11, D2.12 (A12)**
 
 - _Goal:_ A design unit's publication compares its reviews with the base the remote holds at that moment, a resumed one
   names that check before the push, a well-formed release note passes the merge check wherever it sits in the file, and
