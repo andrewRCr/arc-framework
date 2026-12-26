@@ -1212,7 +1212,7 @@ under 39,000 bytes.
   described as the caller's. The tests missed the stale base because their helper moved it from the unit's own checkout;
   it now restores the last-fetched ref. See `notes-review-orchestration-right-sizing.md` § Amendments, A12.
 
-### `[ ]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
+### `[x]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion is shown on the unit's build through the two workflows, not only by scripted CLI runs.
 
