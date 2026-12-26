@@ -1,0 +1,127 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. Do the work yourself; don't delegate. Advisor: none.
+
+This checkout is a disposable read-only clone at commit `6eabedbeac`, with no node_modules installed. Write only under
+`review-probes/`. Some files were copied in because Git does not track them; they are named below. Paths are relative
+to the clone's root.
+
+Rubric:
+
+Gate question: do amendments A9, A10 and A11 close the gaps they name, coherently with the rest of the design record,
+grounded in the source, proportionate to what they protect, and fully carried into the affected tasks, without breaking
+an obligation around them? And do the fixes recorded for A8's independent pass 1 hold?
+
+Apply each of these over the amendments' footprint (read each method file):
+- `.arc/system/methods/assess-design-proportionality.md`: every mechanism the amendments add traces to a stated goal,
+  real constraint or observed failure, and nothing simpler would do.
+- `.arc/system/methods/design-audit.md`: the amended design still meets its goal; the amended statements are sound.
+- `.arc/system/methods/spec-review.md`, its coherence and grounding slices: the amended text agrees with itself and
+  with every section that cites or depends on it; each claim about today's code is true of the code at this commit.
+- `.arc/system/methods/task-audit.md`, its grounding floor (through `.arc/system/methods/source-grounding.md`) over the
+  affected tasks: the task text carries each amended obligation and names real code.
+
+A second, bounded question, a fix check: for each finding of A8's independent pass 1 that the notes' § Amendment A8
+("Independent pass 1") records as fixed, is it fixed in the current records? Report a fix that did not hold as a
+finding; do not re-review A8 beyond those fixes.
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a task would change if it were
+  corrected. Otherwise report it as a correction at `minor`, saying that no task changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories the code cannot witness, the plan should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+
+The footprint (keep untouched elements outside it):
+- In `.arc/active/current/spec-test-suite-contention-hardening.md` (copied in): every passage marked (A9), (A10) or
+  (A11): § 1.6 (the helper-class bullet and the new bullet on waits), § 1.8's second bullet, § 2's table bullet (the
+  derivation record), § 4's "What it rejects", § 8.3's opening paragraph and its no-sample and helper bullets, § 8.5's
+  last sentence, both paragraphs of § 8.6, and § 12's third item; Success Criteria 16 to 18; and the A9 to A11 rows
+  under § Amendments. Also every passage that cites or depends on them, for example § 1.4, § 1.5, § 1.7, § 8.2, § 8.4,
+  Success Criteria 3, 4 and 12 to 15, and § 14's limit-model text.
+- In `.arc/active/current/tasks-test-suite-contention-hardening.md` (copied in): the Phase 5 preamble (its exit
+  criterion's Amended line); the `_Amended in:_` lines under 3.2, 3.3, 3.7, 5.2, 5.4 and 5.6; Task 5.3 with its new
+  5.3.R; Task 5.4 with its new 5.4.R; Task 5.R2; the new Task 5.R3; Tasks 5.5 and 5.6; and the Success Criteria
+  section's last entries.
+- In `.arc/active/current/notes-test-suite-contention-hardening.md` (copied in): § Amendments A9 to A11, 2026-12-26;
+  the dispositions at the end of § Task 5.3's audit and § Task 5.4's audit; the last bullet of § Phase 4's platform run.
+  § Amendment A8 and § Amendments A5 to A7 give the decisions these build on.
+- `.arc/active/current/inbound-test-suite-contention-hardening.md` (copied in): entry `6d42736d`, which A10 and A11
+  partly settle.
+
+Artifacts (paths — read them directly before forming any finding):
+- The design record, task list and notes named above, and the meta
+  `.arc/active/current/meta-test-suite-contention-hardening.md` (its header only).
+- Key code (not necessarily complete): `packages/arc-framework/src/lib/time-limit-derivation/` (the reader:
+  `samples.ts`, `github.ts`, `runs.ts`, `timeouts.ts`, `reading.ts`; the fit: `arithmetic.ts`, `classes.ts`,
+  `factors.ts`, `raise.ts`, `raise-check.ts`, `stops.ts`; the mapping and rewrite: `source-index.ts`,
+  `declarations.ts`, `references.ts`, `row-mapping.ts`, `source-edits.ts`, `source-writes.ts`),
+  `packages/arc-framework/src/scripts/time-limit-derivation.ts`, `packages/arc-framework/__tests__/helpers/time-limit.ts`,
+  `packages/arc-framework/__tests__/helpers/time-limits.json`, `packages/arc-framework/__tests__/helpers/call-limit.ts`,
+  `packages/arc-framework/eslint/time-limit-class.ts`, `packages/arc-framework/vitest.config.ts`,
+  `packages/arc-framework/__tests__/e2e/true-race.ts`,
+  `packages/arc-framework/__tests__/integration/git-ref-transaction.test.ts`,
+  `packages/arc-framework/__tests__/integration/helpers/store-process-time-limits.test.ts`,
+  `packages/arc-framework/__tests__/unit/git/batch-reader.test.ts`, `.github/workflows/full-portability.yml` and
+  `.github/actions/full-portability-shard/action.yml`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+- The task audits of 5.3 and 5.4 that prompted these amendments: `review-probes/prior/audit-5.3.report.md` and
+  `review-probes/prior/audit-5.4.report.md`. How each finding was handled is recorded at the end of the notes'
+  § Task 5.3's audit and § Task 5.4's audit. Use them as context, not as the search frontier.
+- A8's independent pass 1: `review-probes/prior/amend-A8.codex-report.md`, with its dispositions in the notes'
+  § Amendment A8 ("Independent pass 1"). This is the subject of the fix check above.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You have no network access to GitHub. You may write probes under `review-probes/` and run them with Node, and run
+focused tests through arc-offload from the clone's root (`arc-offload npm run -s test:file -- <file>`). Write your
+report to `review-probes/amend-A9-A11.report.md` early and keep it current, so a stopped run still leaves findings.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
