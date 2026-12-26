@@ -1,0 +1,68 @@
+```yaml
+findings:
+  - id: F1
+    title: Plan-review trials can use an older copy of a method the rubric invokes
+    severity: major
+    locus: D1.3 review-case file checks, D3.4 brief composition, and D5.1 dependency paths
+    evidence: >-
+      The fold retains the requirement to include the named rubrics and drops
+      the explicit requirement to include the methods they invoke.
+      .arc/system/workflows/arc/create-spec.md calls planning-review for spec
+      finalization. .arc/system/methods/planning-review.md selects spec-review,
+      which invokes source-grounding. A Git comparison of 6cbd97ad8e and
+      74a6dc28ca found identical spec-review text and different source-grounding
+      text. D3.4 keeps the case repository at its historical revision and
+      requires dependency paths for the sources used to compose the brief.
+    rationale: >-
+      A builder can embed the directly named rubrics and leave their links
+      pointing into the case repository. The reviewer then applies the
+      historical grounding rules, and an edit to those rules can leave the
+      scenario off the release list. The brief and its dependency list need
+      to cover the methods the rubric actually invokes at the commit under test.
+    fails: Behavioral grounding and propagation and completeness.
+
+  - id: F2
+    title: Completing an older paused release run can replace a newer result
+    severity: major
+    locus: D5.3 restart and last-result rules, D5.1 due selection, and D5.4 regression comparison
+    evidence: >-
+      D5.3 now pins a restarted batch to its original commit and gives the
+      most recent complete release run the last-result slot. A Git probe
+      confirmed that 9b622b2c03 precedes a66eed069b and that the range changes
+      session-init.md, process-task-loop.md, and the agenda context source.
+      With matching scenario files, model, level, and tools, the written rules
+      allow a batch at the first commit to finish after a release run at the
+      second. D5.1 and D5.4 both consult that single last-result slot.
+    rationale: >-
+      Promoting the resumed result makes the already completed newer commit
+      appear due again. It can also hide a later regression if the check
+      passed in the newer result and failed in the older one. The spec needs
+      a rule for whether a resumed older run can replace the result used
+      by the release list and regression comparison.
+    fails: New failure and propagation and completeness.
+
+  - id: F3
+    title: The review-case tests omit an unsupported build in a manual rerun
+    severity: minor
+    locus: D3.4 preflight refusal, D5.5 manual reruns, and the Review cases test
+    evidence: >-
+      Git shows that 99d6f31f51 declares a CLI build in
+      packages/arc-framework/package.json and lacks the local review
+      renderer and source-payload composer present at 74a6dc28ca.
+      D3.4 requires refusal before any trial. The Review cases test covers
+      stored-plan lookup and target equality, and the rerun test covers
+      obtaining each side's build and prompt.
+    rationale: >-
+      Both listed tests can pass if the runner starts the supported side
+      before discovering that it cannot compose the other side's brief.
+      A mixed-build case should verify that the whole rerun stops before
+      its first trial.
+    fails: Propagation and completeness of the preflight refusal.
+
+withstood:
+  - D3.4 now gives both code reviewers the same explicit base and head in the same case repository. The local prepare source confirms that the CLI supplies those coordinates separately from its rendered instructions.
+  - D4.4 and D5.2 move the priced follow-up to the screen result. D5.3 binds the extra three trials to the original commit, so selecting them after an unrelated commit cannot mix builds in the six-trial result.
+  - D3.4 now explicitly refuses a commit whose review brief cannot be composed. D5.5 draws each side's prompt from its own commit, so that refusal applies when either side lacks the composer.
+
+verdict: The fixes do not fully hold. Plan-review dependencies can be missed, and a resumed older run can displace a newer result. Scope fold, runner independent. No session files loaded.
+```
