@@ -580,7 +580,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Every ordered pair, each side a classed limit or a limit a test checks, is a reviewed input in the table and
   keeps its order on every platform its test runs, in the first derivation and under every raise and lowering (A7).
 
-    - `[ ]` **5.R2.a Keep every ordered pair in the fit**
+    - `[x]` **5.R2.a Keep every ordered pair in the fit**
         - A pair side is a classed declaration or a fixed limit, a binding to one unscaled literal compared at the value
           the source gives it (`PairSide`, from `resolveReview`). The planner withholds and lists a class or factor
           raise that would put a pair out of order on a platform the pair names, a fixed side included, and the
