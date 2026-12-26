@@ -1360,8 +1360,9 @@ under 39,000 bytes.
   unit's puts both (A13).
 
 - `[ ]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
-  input, or is one of the five cases the design lists, whose step `code-review` or `run-errand` states; and neither of
-  the two workflows carries a dispatch table (A14).
+  input, or a test lists it, with its reason, among those that name none; `code-review` or the vehicle's workflow states
+  the step wherever the printed command is missing or is not the whole step; and neither of the two workflows carries a
+  dispatch table (A14).
 
 - `[x]` All quality gates pass (tests, linting, type checking)
 
