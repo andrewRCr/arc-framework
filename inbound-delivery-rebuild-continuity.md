@@ -521,3 +521,17 @@
   not attribute, and stop or ask when that is all of them.
 
 - _Captured during:_ a read-through of the shipped workflow text on 2026-12-24.
+
+### `[ ]` **Give a Candidate whose owner has no launch one treatment in every review command**
+
+- _Shapes:_ `D11 — The stack on the head-bound model`
+- _Created:_ `2026-12-26`
+- _Id:_ `cf0308c2`
+
+- _Observation:_ For a stacked-change Candidate whose owner has no live launch record, the merge's discharge reader keeps
+  the earlier applicability stop, while `arc review pre-publication` and `arc review respond` answer as if a launch
+  governed. A singleton and an Errand no longer reach this path. It matters only for a stack, whose review still runs on
+  the Candidate until this unit moves it.
+- _Approach:_ When the stack moves onto the head-bound model, use one test for "no launch governs this review" in all
+  three commands, or drop the case with the Candidate record.
+- _Captured during:_ `review-orchestration-right-sizing`, after Task 7.6; deferred there by the Owner, 2026-12-26
