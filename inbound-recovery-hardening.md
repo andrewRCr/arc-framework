@@ -413,3 +413,29 @@
   files.
 
 - _Captured during:_ a read-through of session start and recovery on 2026-12-23. Read in the code, not reproduced.
+
+### `[ ]` **Evidence: a gate on file edits alone would miss most skipped recoveries on Claude Code**
+
+- _Shapes:_ `§ Alternatives, gate breadth, and the entry "Re-assert post-compaction recovery on Claude Code until it is discharged"`
+- _Created:_ `2026-12-26`
+- _Id:_ `afa6b70f`
+
+- _Observation, how often:_ read from this project's Claude Code transcripts, two counts made separately agree. From
+  mid-November to 2026-12-13 the audit was skipped after 3 of 333 compactions, and from 2026-12-14 to 2026-12-26 after 8
+  of about 375. A skip means the audit never ran, or ran only after 40 or more tool calls. The rise could be chance
+  (Fisher's exact test, p = 0.23). The injected text was present every time, so delivery works and the text is ignored.
+
+- _Observation, what a skip looks like:_ in all 8 the first or second tool call was a shell command. Only 3 of the 8
+  ever used an edit or write tool, at calls 6, 11 and 26. So a gate on those tools, which the draft leans toward, would
+  have caught 3 of 8, and only after work had started. One that lets file reads and searches through and holds every
+  other tool until the audit has run would have caught all 8 at the first or second call.
+
+- _Observation, what that gate would cost:_ of the 368 recoveries that ran, 325 made the audit their first tool call and
+  26 made some call other than a read or search before it. Those 26 would each have been turned back once.
+
+- _Observation, a lead on the cause:_ all 8 followed a compaction whose summary the harness wrote ahead of time (8 of
+  264, against 0 of 111 for the rest; p = 0.11).
+
+- _Approach:_ hold the call only until the audit has run, whatever it reports, so a stop that turns out harmless never
+  blocks work. That separates this gate from calibrating the audit's stops. Don't take a session's own account as
+  evidence of a skip: one reported three skips where its transcript shows none.
