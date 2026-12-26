@@ -59,7 +59,9 @@ const archive = z.strictObject({ name, digest });
 const run = z.strictObject({
   id: runId, attempt: z.literal(1), headSha: revision, kind: z.enum(["night", "dispatch", "lifted"]),
   platforms: z.array(z.enum(["Windows", "macOS", "Linux"])), archives: z.array(archive),
-});
+  liftCapMs: positiveInteger.optional(),
+}).refine(({ kind, liftCapMs }) => liftCapMs === undefined || kind === "lifted",
+  { path: ["liftCapMs"], message: "Set a lift cap only on a lifted run." });
 const record = z.strictObject({
   sourceRevision: revision.nullable(), locatingRunId: runId.nullable(), runs: z.array(run), outputDigest: digest.nullable(),
 });

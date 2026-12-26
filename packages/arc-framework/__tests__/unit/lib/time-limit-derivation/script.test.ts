@@ -130,3 +130,27 @@ it("reports a replay file read failure and exits 1", () => {
   expect(run(["--replay", resultFile], { replay: () => { throw new Error(`Cannot read ${resultFile}`); } }))
     .toEqual({ exit: 1, stdout: "", stderr: `Cannot read ${resultFile}\n` });
 });
+
+it("passes the first confirmation and the lift cap for its named run", () => {
+  const actual = run(["--first", "--write", "--lift-cap", "6000", "--lifted", "300"], {
+    write: options => ({ status: "unchanged", written: [], record, lists: [options] }),
+  });
+
+  expect(actual).toEqual({ exit: 0, stdout: `${JSON.stringify({
+    namedRuns: [{ id: "300", kind: "lifted" }], first: true, liftCapMs: 6000,
+  })}\n`, stderr: "" });
+});
+
+it.each([
+  ["--first", "--nights", "1"],
+  ["--write", "--first", "--first"],
+  ["--run", "--first", "300", "--write"],
+  ["--write", "--lift-cap", "6000", "--run", "300"],
+  ["--write", "--lifted", "300", "--lift-cap", "0"],
+  ["--write", "--lifted", "300", "--lift-cap", "6.5"],
+  ["--write", "--lifted", "300", "--lift-cap", "9007199254740992"],
+].map(args => ({ args })))("shows both new flags in usage on malformed arguments $args", ({ args }) => {
+  expect(run(args)).toMatchObject({
+    exit: 1, stdout: "", stderr: expect.stringMatching(/^Usage: .*--first.*--lift-cap <ms>/u),
+  });
+});

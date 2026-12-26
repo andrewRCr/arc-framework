@@ -6,14 +6,16 @@ import type { RunRead } from "./reading.js";
 import type { DerivationRecord, DerivationTableFile } from "./table-file.js";
 
 /** record the runs and the run that located their rows */
-export function recordRuns(runs: readonly RunRead[], locator: Pick<RunRead, "id">):
+export function recordRuns(runs: readonly RunRead[], locator: Pick<RunRead, "id">, liftCaps?: ReadonlyMap<string, number>):
   Pick<DerivationRecord, "runs" | "locatingRunId"> {
   return {
     locatingRunId: locator.id,
-    runs: runs.map(({ id, attempt, headSha, kind, platforms, archives }) => ({
-      id, attempt, headSha, kind, platforms: [...platforms],
-      archives: [...archives].sort((left, right) => compareText(left.name, right.name)),
-    })),
+    runs: runs.map(({ id, attempt, headSha, kind, platforms, archives }) => {
+      const liftCapMs = kind === "lifted" ? liftCaps?.get(id) : undefined;
+      return { id, attempt, headSha, kind, platforms: [...platforms],
+        archives: [...archives].sort((left, right) => compareText(left.name, right.name)),
+        ...liftCapMs === undefined ? {} : { liftCapMs } };
+    }),
   };
 }
 

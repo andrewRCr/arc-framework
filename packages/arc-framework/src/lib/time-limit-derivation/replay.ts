@@ -29,7 +29,8 @@ function replayTable(result: DerivationTableFile, files: DerivationPorts["files"
   if (text === undefined) throw new Error(`Cannot read ${TABLE_FILE}. Restore the checkout's table and retry.`);
   const prior = readTableFile(text, TABLE_FILE);
   const { settings, hookClass, floors, reviewedInputs } = result;
-  return { ...prior, settings, hookClass, floors, reviewedInputs };
+  return { ...prior, settings, hookClass: prior.derivation.sourceRevision === null ? prior.hookClass : hookClass,
+    floors, reviewedInputs };
 }
 
 /** reproduce a recorded write in memory against its original clean checkout */
@@ -44,7 +45,8 @@ export function replayDerivation(result: DerivationTableFile, ports: DerivationP
     const knownFailures = readCheckoutKnownFailures(ports.files);
     const reading = readDerivationReports(readRecordedRunReports(runs, ports.runs), knownFailures);
     const table = replayTable(result, ports.files);
-    const computed = computeDerivation({ table, reading, readAt, locatingRunId }, ports);
+    const liftCaps = new Map(runs.flatMap(({ id, liftCapMs }) => liftCapMs === undefined ? [] : [[id, liftCapMs] as const]));
+    const computed = computeDerivation({ table, reading, readAt, locatingRunId, liftCaps }, ports);
     if (computed.status === "stopped") return computed;
     const actual = computed.status === "ready" ? computed.output.table.derivation.outputDigest : null;
     return actual === expected ? { status: "matched", digest: expected } : { status: "different", expected, actual };

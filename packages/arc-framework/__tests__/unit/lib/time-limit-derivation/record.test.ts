@@ -83,3 +83,12 @@ it.each([
 ] satisfies [string, Partial<DerivationOutput>][])("changes the output digest when %s changes", (_, change) => {
   expect(outputDigest({ ...output, ...change })).not.toBe(outputDigest(output));
 });
+
+it("records the cap of 6000 ms only on its lifted run", () => {
+  const run: RunRead = { id: "105", attempt: 1, headSha: revision, kind: "night", platforms: [], archives: [] };
+  const lifted: RunRead = { ...run, id: "190", kind: "lifted", platforms: ["Windows"], archives: [liftedArchive] };
+
+  expect(recordRuns([run, lifted], run, new Map([["190", 6000]]))).toEqual({
+    locatingRunId: "105", runs: [run, { ...lifted, liftCapMs: 6000 }],
+  });
+});

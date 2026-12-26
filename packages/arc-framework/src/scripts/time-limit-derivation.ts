@@ -14,7 +14,7 @@ import { gitSourceTree, packageSourceFiles } from "../lib/time-limit-derivation/
 import { readTableFile } from "../lib/time-limit-derivation/table-file.js";
 import { packageSourcePort } from "../lib/time-limit-derivation/test-sources.js";
 
-const usage = "Usage: npm run -s time-limits:derive -- [--nights <n> | --write] [--run <run-id>]... [--lifted <run-id>] [--locating-run <run-id>]\n"
+const usage = "Usage: npm run -s time-limits:derive -- [--nights <n> | --write [--first]] [--run <run-id>]... [--lifted <run-id> [--lift-cap <ms>]] [--locating-run <run-id>]\n"
   + "       npm run -s time-limits:derive -- --replay <table file>\n"
   + "Without --write, pass --nights, --run, or --lifted. --locating-run must name a run read.";
 
@@ -22,15 +22,22 @@ const runId = /^[1-9]\d*$/u;
 
 function validSingleOption(option: string, value: string): boolean {
   if (option === "--nights") return /^\d+$/u.test(value);
+  if (option === "--lift-cap") return runId.test(value) && Number.isSafeInteger(Number(value));
   return (option === "--lifted" || option === "--locating-run") && runId.test(value);
 }
 
-function parseOptions(args: readonly string[]): WriteOptions | undefined {
+function parseOptions(args: readonly string[], writing = false): WriteOptions | undefined {
   const single = new Map<string, string>();
   const namedRuns: NamedDerivationRun[] = [];
-  for (let index = 0; index < args.length; index += 2) {
-    const option = args[index];
-    const value = args[index + 1] ?? "";
+  const switches = new Set<string>();
+  for (let index = 0; index < args.length;) {
+    const option = args[index++];
+    if (option === "--write" || option === "--first") {
+      if (!writing || switches.has(option)) return undefined;
+      switches.add(option);
+      continue;
+    }
+    const value = args[index++] ?? "";
     if (option === "--run") {
       if (!runId.test(value)) return undefined;
       namedRuns.push({ id: value, kind: "dispatch" });
@@ -40,9 +47,18 @@ function parseOptions(args: readonly string[]): WriteOptions | undefined {
     single.set(option, value);
     if (option === "--lifted") namedRuns.push({ id: value, kind: "lifted" });
   }
+  return runOptions(single, namedRuns, switches.has("--first"));
+}
+
+function runOptions(single: ReadonlyMap<string, string>, namedRuns: readonly NamedDerivationRun[], first: boolean):
+  WriteOptions | undefined {
+  const liftCap = single.get("--lift-cap");
+  if (liftCap !== undefined && !single.has("--lifted")) return undefined;
   const nights = single.get("--nights");
   const locatingRunId = single.get("--locating-run");
-  return { namedRuns, ...nights === undefined ? {} : { nights: Number(nights) },
+  return { namedRuns, ...first ? { first: true } : {},
+    ...liftCap === undefined ? {} : { liftCapMs: Number(liftCap) },
+    ...nights === undefined ? {} : { nights: Number(nights) },
     ...locatingRunId === undefined ? {} : { locatingRunId } };
 }
 
@@ -67,10 +83,8 @@ function usageError(command: DerivationCommand): number {
   return 1;
 }
 
-function runWrite(args: readonly string[], flag: number, command: DerivationCommand): number {
-  // a switch in a value position, or a repeated switch, would change how the remaining flags pair up
-  if (flag % 2 !== 0 || flag !== args.lastIndexOf("--write")) return usageError(command);
-  const options = parseOptions(args.filter((_, index) => index !== flag));
+function runWrite(args: readonly string[], command: DerivationCommand): number {
+  const options = parseOptions(args, true);
   if (options === undefined) return usageError(command);
   const result = command.write(options);
   for (const listing of result.lists) command.stdout(`${JSON.stringify(listing)}\n`);
@@ -101,8 +115,7 @@ function runReplay(args: readonly string[], command: DerivationCommand): number 
 export function runTimeLimitDerivation(args: readonly string[], command: DerivationCommand): number {
   try {
     if (args.includes("--replay")) return runReplay(args, command);
-    const write = args.indexOf("--write");
-    if (write >= 0) return runWrite(args, write, command);
+    if (args.includes("--write")) return runWrite(args, command);
     const window = parseWindow(args);
     if (window === undefined) return usageError(command);
     command.stdout(`${describeReading(command.read(window))}\n`);

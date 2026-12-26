@@ -42,7 +42,7 @@ const prior: DerivationTableFile = {
   reviewedInputs: [{ kind: "pair", outer: { kind: "binding", file: protectedPath, name: "OUTER" },
     inner: { kind: "binding", file: protectedPath, name: "INNER" },
     platforms: ["linux", "win32", "darwin"], revision: revisionReviewed }],
-  derivation: { sourceRevision: null, locatingRunId: null, runs: [], outputDigest: null },
+  derivation: { sourceRevision: revisionReviewed, locatingRunId: null, runs: [], outputDigest: null },
 };
 
 const protectedSource = [

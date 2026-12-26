@@ -123,3 +123,23 @@ it("projects the fit settings with its exact whole-millisecond ceiling", () => {
     linuxFloorMs: 25, percentile: 0.9751, classRatio: 1.01, margin: 1.1, ceilingMs: 5_992_200,
   });
 });
+
+it("round trips a cap of 6000 ms on a lifted entry", () => {
+  const capped = { ...fixture, derivation: { ...fixture.derivation,
+    runs: [{ ...fixture.derivation.runs[0], kind: "lifted", liftCapMs: 6000 }],
+  } };
+  const table = readTableFile(JSON.stringify(capped));
+  expect(readTableFile(writeTableFile(table))).toEqual(capped);
+});
+
+it.each([
+  { kind: "night", liftCapMs: 6000, problem: /liftCapMs.*only.*lifted/u },
+  { kind: "dispatch", liftCapMs: 6000, problem: /liftCapMs.*only.*lifted/u },
+  { kind: "lifted", liftCapMs: 0, problem: /liftCapMs.*positive integer/u },
+  { kind: "lifted", liftCapMs: 6000.5, problem: /liftCapMs.*positive integer/u },
+])("refuses $liftCapMs ms on a $kind entry when it is invalid", ({ kind, liftCapMs, problem }) => {
+  const candidate = { ...fixture, derivation: { ...fixture.derivation,
+    runs: [{ ...fixture.derivation.runs[0], kind, liftCapMs }],
+  } };
+  expect(() => readTableFile(JSON.stringify(candidate))).toThrow(problem);
+});

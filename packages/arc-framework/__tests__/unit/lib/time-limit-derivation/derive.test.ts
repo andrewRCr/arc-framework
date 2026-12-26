@@ -4,6 +4,7 @@ import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/g
 import { readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
 import { outputDigest } from "../../../../src/lib/time-limit-derivation/record.js";
 import { readTableFile, writeTableFile, type DerivationTableFile } from "../../../../src/lib/time-limit-derivation/table-file.js";
+import { runTimeLimitDerivation } from "../../../../src/scripts/time-limit-derivation.js";
 import { LINUX_REPORT, runReport } from "../../../helpers/time-limit-runs.js";
 
 const tablePath = "__tests__/helpers/time-limits.json";
@@ -102,6 +103,37 @@ it("refuses a nights argument even when it matches the table", () => {
     status: "stopped", reason: expect.stringMatching(/--nights.*--write.*table.*retry/u),
   });
   expect(writes).toEqual([]);
+});
+
+const interim: DerivationTableFile = {
+  ...prior, derivation: { sourceRevision: null, locatingRunId: null, runs: [], outputDigest: null },
+};
+
+it.each([
+  { table: prior, args: ["--write", "--first"], remedy: "Use --write without --first" },
+  { table: interim, args: ["--write"], remedy: "Use --write --first" },
+  { table: interim, args: ["--write", "--first", "--lifted", "110"], remedy: "Pass --lift-cap <ms>" },
+])("refuses $args before reading reports or source and says $remedy", ({ table, args, remedy }) => {
+  const { ports, files, writes } = fixture(table);
+  const before = new Map(files);
+  const premature = (): never => { throw new Error("Read too soon"); };
+  let stderr = "";
+  const exit = runTimeLimitDerivation(args, {
+    read: premature,
+    write: options => deriveAndWrite(options, {
+      ...ports, runs: { ...ports.runs, nightlies: premature },
+      source: { list: premature, read: premature }, tree: { ...ports.tree, head: premature },
+      files: { ...ports.files, read: path => path === tablePath ? files.get(path) : premature() },
+    }),
+    replay: premature,
+    stdout: () => {},
+    stderr: text => { stderr += text; },
+  });
+
+  expect(exit).toBe(1);
+  expect(stderr).toContain(remedy);
+  expect(writes).toEqual([]);
+  expect(files).toEqual(before);
 });
 
 const outer = { kind: "binding", file: testPath, name: "OUTER" } as const;
@@ -352,4 +384,182 @@ it("writes a case's explicit raise even when its project default and every facto
   expect(deriveAndWrite({}, ports)).toMatchObject({ status: "written", written: [testPath, tablePath] });
   expect(files.get(testPath)).toBe(source.replace('it("outer", () => {});', 'it("outer", () => {}, timeLimit("large"));'));
   expect(readTableFile(files.get(tablePath) ?? "")).toMatchObject({ classes: prior.classes, factors: prior.factors });
+});
+
+const configPath = "vitest.config.ts";
+const macReport = "full-portability-report-macOS-1-1";
+const cap = 6000;
+const firstSource = [
+  'import { beforeAll, it } from "vitest";',
+  'import { timeLimit } from "../helpers/time-limit.js";',
+  'import { nestedRunLimit } from "../helpers/call-limit.js";',
+  'const OUTER = timeLimit("large");',
+  'beforeAll(() => {});',
+  'it("outer", () => {}, OUTER);',
+  'it("inner", () => {}, nestedRunLimit(timeLimit("small")));',
+  'void `watchdog: ${timeLimit("helper")}`;',
+  "",
+].join("\n");
+
+const firstConfig = [
+  'import { timeLimit } from "./__tests__/helpers/time-limit.js";',
+  'export default { test: { projects: [{ test: { name: "unit", include: ["__tests__/unit/*.test.ts"],',
+  '  testTimeout: timeLimit("small"), hookTimeout: timeLimit("small") } }] } };',
+  "",
+].join("\n");
+
+const firstTable: DerivationTableFile = {
+  ...interim, classes: { small: 1000, large: 2000, helper: 3000, unused: 500 },
+  settings: { ...prior.settings, ceilingShare: 0.001, nights: 1 },
+};
+
+function firstFixture(table = firstTable, source = firstSource): Fixture {
+  const { files, ports, ...rest } = fixture(table, source);
+  files.set(configPath, firstConfig);
+  files.set("__tests__/helpers/call-limit.ts", "export const WINDOWS_NESTED_RUN_FACTOR = 3;\n"
+    + "export function nestedRunLimit(limit: number): number { return limit * WINDOWS_NESTED_RUN_FACTOR; }\n");
+  const durations = new Map([[LINUX_REPORT, 500], [windowsReport, 1000], [macReport, 250]]);
+  const runs: DerivationPort = {
+    ...ports.runs,
+    artifacts: id => (id === "110" ? [windowsReport] : [...durations.keys()])
+      .map(name => ({ name, digest: linuxDigest, expired: false })),
+    download: (id, archives) => new Map(archives.map(({ name }) => [name, { report: runReport({ [testPath]:
+      ["outer", "inner", "inherited"].flatMap(fullName => {
+        const line = source.split("\n").findIndex(text => text.startsWith(`it("${fullName}"`)) + 1;
+        const duration = durations.get(name) ?? 0;
+        return line === 0 ? [] : [{
+        fullName, status: id === "110" && fullName === "inner" ? "skipped" : "passed",
+          duration: fullName === "inherited" ? duration * 2.2 : duration, location: { line, column: 1 },
+        }];
+      }),
+    }) }])),
+  };
+  return { files, ports: { ...ports, runs }, ...rest };
+}
+
+const firstOptions = { first: true, namedRuns: [{ id: "110", kind: "lifted" }], liftCapMs: cap } as const;
+
+it("writes the complete ladder, every site's class and the cap with the first record", () => {
+  const table: DerivationTableFile = { ...firstTable, reviewedInputs: [
+    { ...pair, inner: { kind: "call", file: testPath, cases: ["inner"] } },
+  ] };
+  const { ports, files, writes } = firstFixture(table);
+
+  const result = deriveAndWrite(firstOptions, ports);
+
+  expect(result).toMatchObject({ status: "written" });
+  if (result.status !== "written") throw new Error(JSON.stringify(result));
+  expect(writes.sort()).toEqual([tablePath, testPath, configPath].sort());
+  // 2 × 2000 covers the nested 3 × 1000 on Windows. the pair takes another rung.
+  expect(files.get(testPath)).toBe(firstSource
+    .replace('import { nestedRunLimit } from "../helpers/call-limit.js";\n', "")
+    .replace('nestedRunLimit(timeLimit("small"))', 'timeLimit("derived2000ms")')
+    .replace('timeLimit("large")', 'timeLimit("derived4000ms")')
+    .replace('timeLimit("helper")', 'timeLimit("derived4000ms")'));
+  // the inherited setup finished under min(10 × 1000, 6000), requiring the 8000 ms Windows limit
+  expect(files.get(configPath)).toBe(firstConfig
+    .replace('testTimeout: timeLimit("small")', 'testTimeout: timeLimit("derived1000ms")')
+    .replace('hookTimeout: timeLimit("small")', 'hookTimeout: timeLimit("derived4000ms")'));
+  const archive = (name: string): { name: string; digest: string } => ({ name, digest: linuxDigest });
+  const expected: DerivationTableFile = {
+    ...table, classes: { derived1000ms: 1000, derived2000ms: 2000, derived4000ms: 4000 },
+    factors: { linux: 1, win32: 2, darwin: 1 }, hookClass: { className: "derived4000ms", revision },
+    derivation: { sourceRevision: revision, locatingRunId: "90", outputDigest: null, runs: [
+      { id: "90", kind: "night", attempt: 1, headSha: "90".padStart(40, "0"), platforms: ["Linux", "Windows", "macOS"],
+        archives: [archive(LINUX_REPORT), archive(windowsReport), archive(macReport)] },
+      { id: "110", kind: "lifted", attempt: 1, headSha: "110".padStart(40, "0"), platforms: ["Windows"],
+        archives: [archive(windowsReport)], liftCapMs: 6000 },
+    ] },
+  };
+  const digest = outputDigest({ table: expected, lists: result.lists, classes: [
+    { id: `${testPath}:4:15`, className: "derived4000ms" },
+    { id: `${testPath}:7:38`, className: "derived2000ms" },
+    { id: `${testPath}:8:19`, className: "derived4000ms" },
+    { id: `${configPath}:3:16`, className: "derived1000ms" },
+    { id: `${configPath}:3:49`, className: "derived4000ms" },
+  ] });
+  expect(readTableFile(files.get(tablePath) ?? "")).toEqual({
+    ...expected, derivation: { ...expected.derivation, outputDigest: digest },
+  });
+});
+
+const nestedAlias = 'const INNER = timeLimit("kept");\n';
+const aliasSource = firstSource.replace('it("inner"', nestedAlias + 'it("inner"')
+  .replace('nestedRunLimit(timeLimit("small"))', 'nestedRunLimit(INNER)');
+const aliasTable = { ...firstTable, classes: { ...firstTable.classes, kept: 1200 } };
+
+it("keeps the interim class a refused nested binding still names", () => {
+  const { ports, files } = firstFixture(aliasTable, aliasSource);
+
+  expect(deriveAndWrite(firstOptions, ports)).toMatchObject({ status: "written", lists: expect.arrayContaining([
+    expect.objectContaining({ kind: "source-unwritten", id: `${testPath}:7:15`, className: "kept",
+      proposed: { name: "derived2000ms", linuxMs: 2000, added: true } }),
+    expect.objectContaining({ reason: "no-class-call", id: `${testPath}:7:15`, from: "kept", to: "derived2000ms" }),
+  ]) });
+  expect(files.get(testPath)).toContain(nestedAlias + 'it("inner", () => {}, nestedRunLimit(INNER));');
+  expect(readTableFile(files.get(tablePath) ?? "").classes).toEqual({
+    derived1000ms: 1000, derived2000ms: 2000, derived4000ms: 4000, kept: 1200,
+  });
+});
+
+it("lists every hard ceiling cause before writing any file", () => {
+  const table: DerivationTableFile = {
+    ...firstTable, settings: { ...firstTable.settings, ceilingShare: 0.0005 },
+    floors: [{ reference: outer, platform: "linux", effectiveMs: 3500, revision: priorRevision }],
+    reviewedInputs: [{ ...pair, inner: { kind: "call", file: testPath, cases: ["inner"] } }],
+  };
+  const { ports, files, writes } = firstFixture(table);
+  const before = new Map(files);
+
+  const result = deriveAndWrite(firstOptions, ports);
+  expect(result).toMatchObject({ status: "stopped", reason: expect.stringMatching(/ceiling.*retry/u) });
+  expect(result.lists.filter(item => item !== null && typeof item === "object"
+    && "kind" in item && (item.kind === "site-over-ceiling" || item.kind === "pair-over-ceiling"))).toEqual([
+    { kind: "site-over-ceiling", id: `${testPath}:4:15`, rule: "floor",
+      platform: "linux", requiredMs: 3500, highestMs: 2000, ceilingMs: 4500 },
+    { kind: "site-over-ceiling", id: `${testPath}:8:19`, rule: "today",
+      platform: "linux", requiredMs: 3000, highestMs: 2000, ceilingMs: 4500 },
+    { kind: "site-over-ceiling", id: `${testPath}:8:19`, rule: "today",
+      platform: "darwin", requiredMs: 3000, highestMs: 2000, ceilingMs: 4500 },
+    { kind: "site-over-ceiling", id: `${configPath}:3:49`, rule: "hook",
+      platform: "win32", requiredMs: 6000, highestMs: 4000, ceilingMs: 4500 },
+    { kind: "pair-over-ceiling", outer: `${testPath}:4:15`, inner: `${testPath}:7:38`,
+      platform: "win32", innerMs: 4000, highestMs: 4000, ceilingMs: 4500 },
+  ]);
+  expect(writes).toEqual([]);
+  expect(files).toEqual(before);
+});
+
+it("withholds every write when a retained nested limit exceeds the fitted ceiling", () => {
+  const { ports, files, writes } = firstFixture({
+    ...aliasTable, settings: { ...aliasTable.settings, ceilingShare: 0.0007 },
+    classes: { ...aliasTable.classes, helper: 2000 },
+  }, aliasSource);
+  const before = new Map(files);
+
+  expect(deriveAndWrite({ ...firstOptions, liftCapMs: 3000 }, ports)).toMatchObject({
+    status: "stopped", lists: expect.arrayContaining([
+      { kind: "unwritten-over-ceiling", id: `${testPath}:7:15`, className: "kept",
+        platform: "win32", limitMs: 7200, ceilingMs: 6300 },
+    ]),
+  });
+  expect(writes).toEqual([]);
+  expect(files).toEqual(before);
+});
+
+it("places the explicit class exposed when a project's default edit is refused", () => {
+  const { ports, files } = firstFixture(aliasTable, firstSource + 'it("inherited", () => {});\n');
+  files.set(configPath, 'import { nestedRunLimit } from "./__tests__/helpers/call-limit.js";\n'
+    + 'import { timeLimit } from "./__tests__/helpers/time-limit.js";\n'
+    + 'const CASE = timeLimit("kept");\n'
+    + 'export default { test: { projects: [{ test: { name: "unit", include: ["__tests__/unit/*.test.ts"],\n'
+    + '  testTimeout: nestedRunLimit(CASE), hookTimeout: timeLimit("small") } }] } };\n');
+
+  // the 1100 ms Linux pass needs 1320 ms with margin. the refused default stays at 1200 ms there.
+  expect(deriveAndWrite(firstOptions, ports)).toMatchObject({ status: "written", lists: expect.arrayContaining([
+    expect.objectContaining({ kind: "default-case", case: { file: testPath, fullName: "inherited" },
+      needs: { linuxMs: 2000, name: "derived2000ms", added: true } }),
+  ]) });
+  expect(files.get(testPath)).toContain('it("inherited", () => {}, timeLimit("derived2000ms"));');
+  expect(readTableFile(files.get(tablePath) ?? "").classes["kept"]).toBe(1200);
 });
