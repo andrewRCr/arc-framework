@@ -4145,6 +4145,9 @@
 - _Created:_ `2026-12-26`
 - _Id:_ `31adfc7e`
 
+- _Kind:_ Fix
+- _Area:_ Checks and hooks
+
 - _Observation:_ under `branch.protection: full`, `arc release push` checks the local branch's name, not where the push
   goes. It pushes the base when a tag shares the base's name, when `push.default` is `upstream` and the branch tracks
   the base, and when a push mapping names the base. Reproduced with the built CLI in scratch repositories: all three
