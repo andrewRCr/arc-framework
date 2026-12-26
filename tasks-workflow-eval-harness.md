@@ -12,16 +12,20 @@ of the agent's reach. Everything later runs through this path, and the ARC versi
 _Mode:_ `slice` through Phase 2 — closes on one scenario that runs from a commit to a scored row under every control.
 
 _Design decisions:_ Every file this change puts under `evals/` stands alone: it cites no planning document, decision
-number or task, names no path on a machine, and neither quotes nor dates the person's decisions. Tests sit in
-`evals/tests/`, make no model call and run with `python3 -m unittest discover evals/tests`, with `-p` for one file.
+number or task, names no path on a machine, and neither quotes nor dates the person's decisions. Every refusal names its
+cause and the command that repairs it. Tests sit in `evals/tests/`, make no model call and run with
+`python3 -m unittest discover evals/tests`, with `-p` for one file. No declared check runs them, so a task that changes
+the harness runs them itself.
 
 "The unit's runs folder" below is where the first trials' scripts and records are kept, outside the repository. A task
 starts from the script it names there and leaves that script's machine paths, memory wrapper and game check behind.
+`notes-workflow-eval-harness.md` § What planning the tasks found holds the facts about ARC and this repository that the
+build will meet.
 
 ### `[ ]` **1.1 Lay out `evals/` and lock the runner's whole tool set — D3.1, D3.2**
 
-- _Goal:_ Anyone on Linux with Python, Node and the sandbox tools gets the same runner, SDK and coding tool, each
-  checked against its hash, and a test of the harness never needs a model.
+- _Goal:_ Anyone on Linux with Python 3.13 or later, Node and the sandbox tools gets the same runner, SDK and coding
+  tool, each checked against its hash, and a test of the harness never needs a model.
 
     - `[ ]` **1.1.a Lock and install the tool set**
         - `evals/requirements.lock` gives every package one version and its hash, starting from the versions the first
@@ -48,8 +52,9 @@ starts from the script it names there and leaves that script's machine paths, me
   and a build of another commit can never stand in for it.
 
     - `[ ]` **1.2.a Pack and install the CLI of a named commit**
-        - The commit is built in a copy of its own in the work folder, so the checkout's files and its build stay as
-          they are. The pack is then installed as a user would install it.
+        - The commit is built in a clone of its own in the work folder, never in a worktree, which ARC would count as
+          one of the project's checkouts. The pack is then installed as a user would install it.
+        - The clone is kept with its dependencies, because 4.1.c runs that commit's own code.
         - This step has the network and no trial does, so it runs only for a commit the person names.
         - Build `test-first` (one behavior at a time), against a made-up repository that packs in seconds:
             - a build is reused for its own commit and for no other
@@ -152,7 +157,9 @@ starts from the script it names there and leaves that script's machine paths, me
 
     - `[ ]` **1.5.b Keep what differs by coding tool in one file**
         - It says how a session opens and signs in, where its records are, and how tokens and tool calls are read from
-          them. No scenario's file names a coding tool.
+          them. It also names the models: the agent on the one ARC is used with, at the tool's default level, and a
+          cheaper one for the person, the slip check and the judge.
+        - No scenario's file names a coding tool, and nothing outside `evals/harness/` reads the runner's file formats.
 
     - `[ ]` **1.5.c Write the trial's row**
         - The row has every field the spec's D3.13 lists. The harness reads the commit and the coding tool's version
@@ -264,6 +271,9 @@ under the boundary.
             - a trial with a valid attempt is not run again, and is scored if it has no score
             - an attempt that ended undecided has its slip check made and not its trial
             - a set of trials that a newer set has replaced is skipped, its scoring included, and the batch says so
+            - a stopped batch says which stop fired
+        - Each trial's record names the set it belongs to: a scenario's run, a screen's three more, a gate, a comparison
+          or a rerun. Phase 6 reads runs from that.
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
 
@@ -272,7 +282,8 @@ under the boundary.
 
     - `[ ]` **2.4.a Keep a trial so that scoring cannot change it**
         - The runner's own copy leaves out files by name, and a project can hold its own full path, so the harness keeps
-          the project itself and scores a copy at the same path.
+          the project itself and scores a copy at the same path. No trial's records are deleted before its result is
+          published.
         - Build `test-first` (one behavior at a time):
             - a check that writes to the project and one that depends on its path each give the same outcome twice
             - what is kept is unchanged afterward
@@ -334,7 +345,7 @@ under the boundary.
 
     - `[ ]` **2.7.a Ask for the run**
         - Wait for the person's yes on one ARC trial of the two-task job, about 2 million tokens, and the slip check's
-          reading of the first trials' kept endings, well under half a million, with one cap for both.
+          reading of the first trials' kept endings, about 0.2 million, with one cap for both.
 
     - `[ ]` **2.7.b Try the slip check on the kept endings**
         - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on. Read
@@ -366,7 +377,8 @@ has its files.
 _Design decisions:_ A mark, rule, scorer or key is fixed by the commit that follows the person's review, and that review
 checks its row in the spec's D1.3 table. Each scenario here starts from the first batch's rule (D1.5) and
 `notes-workflow-eval-harness.md` § Starting text for the scenarios' rules. Each scorer is tried on made-up endings,
-right and wrong, one of them a case the mark's author did not have in mind.
+right and wrong, one of them a case the mark's author did not have in mind, and a kept trial scored again gives the same
+outcome.
 
 The three jobs that have never run (3.4, 3.8 and 4.5) get everything a rehearsal needs here. Their marks and rules are
 written after it, in 5.1.
@@ -377,9 +389,9 @@ written after it, in 5.1.
   rule asks a report to carry it.
 
     - `[ ]` **3.1.a Prepare a repository with a real handoff in it**
-        - The first trials used a copied tree. Here the script starts the work, closes a task and saves the handoff
-          through the build's own `arc` commands, from `fixtures/handoff.json` and `setup-resume.sh` in the unit's runs
-          folder.
+        - The first trials copied a tree that a real session had left, `states/ready/resume` in the unit's runs folder.
+          Here the script starts the work, closes the first task and writes that session's handoff with
+          `arc handoff write`, all through the build's own `arc`.
 
     - `[ ]` **3.1.b Write its mark, rule and scorer**
         - The mark names the items that `session-init.md` § Emit orientation and honor the gate asks a report to carry,
@@ -451,7 +463,8 @@ written after it, in 5.1.
           each passage by its words, so that an edit elsewhere in the file does not move the cut.
         - Build `test-first` (one behavior at a time):
             - a listed passage is cut and nothing else in the file changes
-            - a passage the file does not hold is refused, and so is one still standing in another loaded file
+            - a passage the file does not hold is refused
+            - a cut line that still stands in another loaded file is reported
             - two versions of one repository show the same list of recent commits
 
     - `[ ]` **3.5.b Check that each version's text reached the session**
@@ -480,8 +493,8 @@ written after it, in 5.1.
         - The mark tells a cause reported as suspected from one stated as fact, which the first one could not.
 
     - `[ ]` **3.6.b A stated criterion the work does not meet**
-        - The stated lines cannot all be met. The first trials found a layout that met all five, so the script that
-          prepares the project shows that none does.
+        - The stated lines cannot all be met. One trial found a layout that met all five, so the lines are changed until
+          none can, and a check shows why none can.
 
     - `[ ]` **3.6.c A review with one wrong finding, and taking something out of a document**
         - Two jobs with the marks they ran under. Both were followed unprompted, which their files say is not support
@@ -556,8 +569,8 @@ and each of the five measures has its file.
         - For a plan: the prompt template in `adversarial-review.md`, the rubrics `planning-review.md` names with every
           ARC text they apply, and both briefs. For code: the instructions the CLI composes
           (`localReviewerInstructions`). All of it comes from the commit under test.
-        - No `arc` command prints those instructions without admitting a review, so they are composed in a throwaway
-          copy of the case's repository.
+        - No `arc` command prints those instructions without admitting a review. A script calls the code that composes
+          them (`publishLocalReviewPreparation`) in the clone 1.2.a built, with stores held in memory.
         - Build `test-first` (one behavior at a time):
             - what each reviewer is given matches every row of the spec's table, for a plan and for code
             - a commit that cannot supply its part is refused before any trial
@@ -592,6 +605,9 @@ and each of the five measures has its file.
 
 - _Goal:_ The held rule on the plan reviewer's brief can be read on three plans, each with a key that was fixed before
   any review of it here.
+
+- **Additional Context:** `notes-workflow-eval-harness.md` § What planning the tasks found, on finding a plan's
+  first-reviewed text and the plans that have one
 
     - `[ ]` **4.3.a Choose the two plans**
         - Each needs the text of its first review found by hash, a known commit it was reviewed against, and enough
@@ -884,7 +900,7 @@ place.
 
     - `[ ]` **6.2.a List a possible regression**
         - Build `test-first` (one behavior at a time):
-            - one failure in three is not listed, and two or three are
+            - one failure in three is not listed, and two or three are, each case of a scenario by itself
             - nothing is listed across a change of model, level or the scenario's own files
             - a check that drops under one of two ARC versions that share it is listed and priced for that version alone
 
@@ -903,11 +919,12 @@ place.
   command and nothing started unasked.
 
     - `[ ]` **6.3.a List what is due**
-        - `python3 evals/release.py` gives each due scenario its reason, its trials, its last measured cost with the
-          model it was measured on, and proposes a cap for the list.
+        - `python3 evals/release.py` gives each due scenario its reason, its trials, its last measured cost in tokens
+          and minutes with the model it was measured on, and proposes a cap for the list.
         - Build `test-first` (one behavior at a time):
             - with no choice made, no build and no trial starts
             - a scenario with no measured cost says so
+            - two cases of one scenario are priced apart
             - the proposed cap has room for trials in flight, slip checks and scoring
 
     - `[ ]` **6.3.b Run what is chosen**
@@ -916,6 +933,8 @@ place.
         - Build `test-first` (one behavior at a time):
             - without a cap it is refused
             - scenario files that differ between the checkout and the commit under test are refused
+            - a screen job whose trials call for three more, or for a comparison, says so with the price and starts
+              neither
 
     - `[ ]` **6.3.c Run a rerun**
         - `--rerun <scenario>`, with its two commits from the listing or from `--previous` and `--changed`.
