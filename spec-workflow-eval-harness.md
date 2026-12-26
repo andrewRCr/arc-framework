@@ -1173,8 +1173,8 @@ shows it passing the mark, the boundary is decided again.
 
 Every refusal names its cause and the command that repairs it: a missing sandbox, a token file others can read, no
 memory limit, no cap, an uncommitted scenario file, a review case whose text is not found. A stopped batch says which
-stop fired, and starting it again continues from the trials still owed. It skips a scenario whose release run has closed
-since, and says so (D5.3).
+stop fired, and starting it again continues from the trials still owed. It skips a set of trials that a newer one has
+replaced since, and says so (D3.10).
 
 ### Cost at scale
 
