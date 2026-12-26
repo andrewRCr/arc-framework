@@ -579,16 +579,22 @@ describe("projected checkout release", () => {
     expect(await h.store.read({ reference: h.record.reference })).toMatchObject({ status: "ok", result: { content: "A held edit must survive release.\n" } });
   });
 
-  it("refuses a held native lease with its holder and releases after the lease ends", async () => {
+  it.each([
+    ["with its holder", undefined, "Projection lock held by {"],
+    ["whose holder can't be read", (): Promise<string> => Promise.reject(Object.assign(new Error("denied"), { code: "EACCES" })),
+      "Another command holds the projection lock. Retry"],
+  ] as const)("refuses a held native lease %s and releases after the lease ends", async (_case, readHolder, named) => {
     const h = await anchoredRelease();
-    h.configure({ ports: checkout => ({ ...createProjectionEnginePorts(checkout), maxWaitMs: 50 }) });
+    h.configure({ ports: checkout => ({ ...createProjectionEnginePorts(checkout), maxWaitMs: 50,
+      ...(readHolder === undefined ? {} : { lock: { readFile: readHolder } }) }) });
     await h.edit("An edit waiting for release.\n");
     const held = await withProjectionLock(h.location, async () => {
-      expect(await h.remove()).toMatchObject({ status: "rejected", reason: expect.stringContaining("holder") });
+      expect(await h.remove()).toMatchObject({ status: "rejected", reason: expect.stringContaining(named) });
       expect(await readWorktreeMarker(h.checkout)).toMatchObject({ kind: "present" });
       expect(await h.store.read({ reference: h.record.reference })).toMatchObject({ status: "ok", result: { version: h.record.version } });
     });
     expect(held.status).toBe("done");
+    h.configure({ ports: createProjectionEnginePorts });
     expect(await h.remove()).toMatchObject({ status: "torn-down" });
     expect(await h.store.read({ reference: h.record.reference })).toMatchObject({ status: "ok", result: { content: "An edit waiting for release.\n" } });
   });

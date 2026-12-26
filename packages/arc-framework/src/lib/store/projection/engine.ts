@@ -9,7 +9,7 @@ import type { RefusedMark } from "./index-schema.js";
 import { canonicalCheckoutSync } from "./checkout-identity.js";
 import { createProjectionEnginePorts, type ProjectionEnginePorts } from "./engine-ports.js";
 import { locateProjection, type ProjectionLocation } from "./location.js";
-import { type ProjectionLockResult } from "./lock.js";
+import { describeProjectionLockHolder, type ProjectionLockResult } from "./lock.js";
 import type { TrackedStateRefusal } from "../selection.js";
 import { beginProjectionCommand, projectionProcessState, projectionSwitchedOff, recordEngineStoreCapability, type ProjectionSkip,
   type ProjectionCommandBinding } from "./process-state.js";
@@ -165,7 +165,7 @@ export async function endProjection(command: ProjectionCommandInput): Promise<vo
 
 /** Retain a lock failure and its retry remedy for command reporting and remaining projection work. */
 export function recordProjectionLockSkip(checkout: string, result: Exclude<ProjectionLockResult<never>, { status: "done" }>, pending: ReadonlySet<string>): Extract<ProjectionStart, { kind: "skipped" }> {
-  const reason = result.status === "held" ? `Projection lock held by ${JSON.stringify(result.holder)}.`
+  const reason = result.status === "held" ? describeProjectionLockHolder(result.holder)
     : result.status === "lost" ? `Projection lease lost: ${result.report}`
     : result.status === "mismatch" || result.status === "unwritable" ? result.report : "The worktree's Git directory is missing.";
   const skip: ProjectionSkip = { reason: result.status, mark: { reason, remedy: {
