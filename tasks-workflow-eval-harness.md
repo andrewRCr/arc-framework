@@ -245,7 +245,6 @@ under the boundary.
     - `[ ]` **2.2.e Void a record that is missing or ended wrongly, and discard one cut short**
         - Build `test-first` (one behavior at a time):
             - no usable record voids, and so does a dialog that ended for a reason its scenario does not allow
-            - an attempt whose record shows another model or reasoning level than its run's voids
             - an attempt ended by a usage limit, an interruption or the machine stopping is discarded, its tokens are
               counted, and the trial keeps its second attempt
             - a trial void twice is missing, and so is one its scenario's mark leaves out, and its version reports
@@ -287,8 +286,8 @@ under the boundary.
 
     - `[ ]` **2.3.d Restart from what is owed**
         - When a batch starts, it writes down each run in it: its name, what it is, the commit it builds, the trials it
-          plans and the time. Each trial's record names its run. The table of runs in a published result (5.6) comes
-          from that.
+          plans, the time, and for a comparison the gate it rests on. Each trial's record names its run. The table of
+          runs in a published result (5.6) comes from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
@@ -299,8 +298,9 @@ under the boundary.
               it runs nothing for that scenario, says what differs, and names both steps: drop the run, and start a new
               one
             - a run is complete once every trial it planned has counted, its score included, or is missing
-            - one that is not complete is dropped only with a reason: no more of its trials start, its record gives the
+            - one that is not complete is dropped only with a reason: nothing more of it starts, its record gives the
               reason also when no trial had ended, and the batch's other runs go on
+            - a batch started again does not score a dropped run's trials
             - a stopped batch says which stop fired, and the name it goes on by
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
@@ -587,6 +587,8 @@ written after it, in 5.1.
     - `[ ]` **3.7.a Make the fifth job a comparison too**
         - The full text joins the version with `session-init.md` § State authority and mismatches and
           `process-task-loop.md` § Crash Recovery cut. The pair stays unsplit.
+        - Run it from end to end against the stand-in, with no model call: a gate that passes, then a comparison that
+          names it, stopped once and started again. The record of the comparison still names its gate.
         - The second two-task job and the versions of the first trials' other runs are not moved.
 
     - `[ ]` **3.7.b Measure the coverage map against the shipped files**
@@ -902,9 +904,9 @@ A departure from a rule is written down when it happens, for the published accou
             - a changed table changes the figure
             - a figure in the account that no table gives fails the run
             - the spread is given beside the mean for calls and for stops
-            - trials that differ in model or reasoning level are never put in one figure, and two versions of a locked
-              tool are shown side by side
-            - two cases of one scenario are never put in one figure
+            - trials that differ in model or reasoning level are never put in one figure, a version whose trials ran at
+              different levels is counts only, and two versions of a locked tool are shown side by side
+            - two cases of one scenario are never put in one figure, cost included
             - a figure that shares a call's cost among its parts is labeled an allocation
             - a dropped run's trials are shown as counts only with the reason its row gives, also when none had ended,
               and a run that is neither complete nor dropped is refused
@@ -1037,9 +1039,8 @@ Those marked _(trials)_ need runs the person has approved.
 
 - `[ ]` No `arc` command and no file the package publishes depends on `evals/`.
 
-- `[ ]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and is missing only
-  when that attempt is void too, and one cut short keeps its second attempt. The two-task job shows it through the batch
-  script.
+- `[ ]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and no further, and
+  one cut short keeps its second attempt. The two-task job shows it through the batch script.
 
 - `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
   its count of voids at zero. The two-task job shows it through the batch script.
