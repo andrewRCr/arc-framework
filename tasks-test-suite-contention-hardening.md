@@ -561,6 +561,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           when its file loads.
         - Its test holds a case with a waiting turn and one with a running turn past their ends, and checks that the
           next case's setup, its program launches and its turn see only their own settings.
+        - _Note:_ The listed files stop calling `useInRepoStore` and `useInRepoStoreForEach` rather than the helper
+          changing: a handler turn takes the store in its `env` with the case's signal, a built CLI or hook-running
+          `git` takes it in its own environment, and an in-process call that reads the process's settings runs in a
+          `runInProcessAt` turn, which takes an `env` of its own. The helper's own rows are left to the files § 15 does
+          not name.
 
     - `[ ]` **5.R.c Build each shared template for its keyed store**
         - Each shared template listed, among them `delivery-position-suite.ts`'s `initializedTemplate`, the template
@@ -568,6 +573,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `arc init` the store it is keyed on when it starts, and neither reads nor restores the process's override.
         - Its test switches the store while a template builds, under both stores, then has a later case reuse the
           cached template, extending `initialized-repository.e2e.test.ts`.
+        - _Note:_ The template build in `candidate-lineage-suite.ts` already gives `arc init` its store; the builds to
+          change are `delivery-position-suite.ts`'s, `initialized-repository.ts`'s and the review-response block's in
+          `errand.e2e.test.ts`.
 
     - `[ ]` **5.R.d Keep per-case values and cleanup in the case**
         - Each place listed under the third mechanism keeps what it builds in its own variables or on the test context,
@@ -575,6 +583,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           file's cases.
         - Its test has a value and a resource arrive after the cut case's teardown, and checks that the next case
           neither reads nor removes them.
+        - _Note:_ A resource a case keeps in its own variable and removes in its own `finally` stays as it is: no later
+          case reads or removes it.
 
     - Each changed file's tests pass in every tier that runs them.
 
