@@ -749,12 +749,11 @@ could delay discovery until after the push but could not authorize an unread lan
 
 ### A13. Errand fix questions
 
-A13 was settled on December 26, 2026. A full Errand no longer asks whether an approved fix after publication changes
-a shipped outcome or adds a deferral. Readiness, completion notes and alignment checks read those answers only for
-design units. An Errand's round already
-carried neither answer, and writing either into the stop or adding it to the launch would give it no reader. The reply
-now refuses unasked answers. The stop retains its optional field, and design unit and stack member asks retain the
-questions.
+A13 was settled on December 26, 2026. A full Errand no longer asks whether an approved fix after publication changes a
+shipped outcome or adds a deferral. Readiness, completion notes and alignment checks read those answers only for design
+units. An Errand's round already carried neither answer, and writing either into the stop or adding it to the launch
+would give it no reader. The reply now refuses unasked answers. The stop retains its optional field, and design unit
+and stack member asks retain the questions.
 
 ### A14. Which steps a result prints
 
