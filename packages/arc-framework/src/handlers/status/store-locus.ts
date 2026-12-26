@@ -19,18 +19,20 @@ export async function pullStoreStatus(ports: { sync?: StoreSyncPort } = {}): Pro
   return renderStorePullWarnings(await (ports.sync ?? createStoreSyncPort()).pull());
 }
 
-/** render an incomplete pull's summary and the notices and advisories it raised */
+/** render the pull's summary and any notices it does not already carry */
 export function renderStorePullWarnings(pull: PullResult): ProjectReadinessWarning[] {
-  const warnings: ProjectReadinessWarning[] = [];
-  if (pull.status !== "pulled" && pull.status !== "noop" && pull.status !== "no-remote") {
-    const orientation = describeStorePull(pull);
-    const parts = [orientation.summary];
-    if ("remedy" in pull && pull.remedy && !orientation.summary.includes(pull.remedy.text)) parts.push(pull.remedy.text);
-    warnings.push({ code: "pull-incomplete", rendered: parts.join(" ") });
-  }
-  return [...warnings, ...pullResultNotices(pull).map(notice => ({ code: "pull-notice" as const, rendered: renderPullNotice(notice) })),
+  const notices: ProjectReadinessWarning[] = [
+    ...pullResultNotices(pull).map(notice => ({ code: "pull-notice" as const, rendered: renderPullNotice(notice) })),
     ...(pull.advisories ?? []).map(advisory => ({ code: "pull-notice" as const,
-      rendered: renderExplained([advisory.condition], advisory.remedy) }))];
+      rendered: renderExplained([advisory.condition], advisory.remedy) })),
+  ];
+  if (pull.status === "pulled" || pull.status === "noop" || pull.status === "no-remote") return notices;
+
+  const { summary } = describeStorePull(pull);
+  const parts = [summary];
+  if ("remedy" in pull && pull.remedy && !summary.includes(pull.remedy.text)) parts.push(pull.remedy.text);
+  const rendered = parts.join(" ");
+  return [{ code: "pull-incomplete", rendered }, ...notices.filter(notice => !rendered.includes(notice.rendered))];
 }
 
 /** Keep a failed holder observation visible in the path field rather than fabricating absence. */
