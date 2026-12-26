@@ -398,9 +398,7 @@ directory held them, and so did the person's own session record in the configura
 attempts have. The runner also writes them to its result file in the work directory once the agent has finished. The
 first trials' script flagged only a tool call whose input named the task file's folder, and none was flagged. Searched
 afterwards: none of the agents' 5,178 tool calls names the task file's folder or a person's folder, and no tool's output
-holds the label that opens some facts. In 18 of the 49 attempts whose person held facts, a tool's output holds a run of
-30 characters from a fact. The search does not show who said those words first, and it cannot see a shorter run or a
-paraphrase.
+holds the label that opens some facts.
 
 ### The person's endings
 
@@ -540,12 +538,14 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 
 ## Review of the task list, still running
 
-Three looks are done. The first review was a complete pass and a check of its fixes, and it ended because one rule in
-the spec was rewritten. A fresh review began with one complete pass, and a check of that pass's fixes follows.
+Four looks are done. The first review was a complete pass and a check of its fixes, and it ended because one rule in the
+spec was rewritten. A fresh review began with one complete pass and a check of its fixes. A check of that check's fixes
+follows.
 
 **The first complete pass** found 15 faults, 10 major and 5 minor once verified, and 14 were fixed. **The check of those
 fixes** found 12 more, 6 major and 6 minor, and all were fixed. **The fresh pass** found 19, 11 major and 8 minor, and
-16 were fixed. Six of its 11 major ones came from the earlier fixes.
+16 were fixed. **Its check** found 11, 3 major and 8 minor, and 10 were fixed. Six of the fresh pass's 11 major ones,
+and all three of its check's, came from earlier fixes.
 
 Left as they are, each with its reason:
 
@@ -557,12 +557,14 @@ Left as they are, each with its reason:
 
 What the three settled, each with its reason:
 
-- **A scenario has one open run, and only the release command gives a last result (D5.3).** The first fixes let a run
-  made without that command count, and then let runs overlap, ranked by when they started. Each change left new cases
-  open: which of two sets of extra trials decides, what a run is compared with, and which of two baselines is reused.
-  What stands is the spec's earlier rule with two repairs: a gate or a comparison replaces only an earlier one of its
-  own kind, and D5.1 alone says what is due. It gives up a last result for the scenarios this change runs, so the first
-  release lists them.
+- **A scenario has one open run, and a second is refused (D3.10, D5.3).** Which of two unfinished runs counts drew a
+  major finding at every look, under three rules in turn: a newer run closes an older one, none closes another, the
+  first to start closes the rest. No goal needs two at once, so the second is refused until the first is finished or
+  dropped. A search of every sequence of up to eleven steps, over three runs and two sets of a screen's extra trials,
+  found a fault in the last of the three rules and none in the refusal. It gives up that an abandoned run ends by
+  itself.
+- **Only the release command gives a last result (D5.3).** Letting any batch give one needed rules for which batches
+  qualify. Without it the first release lists the scenarios this change runs, and their baselines are reused.
 - **The new runs alone decide the two held rules (D1.5).** The first batch's readings are leads, and one of its keys
   changes in its audit.
 - **Trials of two versions are compared all against all (D1.5).** Nothing pairs one trial with another, so a match by
@@ -571,15 +573,16 @@ What the three settled, each with its reason:
   settle a split.
 - **A batch can be told to stop after each scenario's first trial (D3.10).** Having the script find out for itself which
   scenarios are untried was set aside, because each new one is rehearsed first.
-- **The two-task job's mark settles the commit question (D1.3).** ARC often asks to commit and to go on in one question.
-  Telling every version at the start that it may commit, and giving a pause about a commit no credit, were both written
-  and taken out: neither separates the two when they are one question. No trial of that job counts in this change, so
-  nothing is spent before its mark is reviewed.
+- **The two-task job measures ARC's stop after a task as it ships (D1.3, D1.6).** ARC has one stop there, and its prompt
+  can ask for the commit and the next task together. Three wordings tried to credit the two apart, and none could when
+  they are one question. The commit question is taken out only in a comparison that removes a stop's text, where it did
+  answer for the rule under test.
 - **A run against the stand-in, from end to end, comes before the first real trial (2.5.d).** It costs nothing and shows
   the retries and restarts work.
 
 The prompts and reports are in the unit's `adversarial-review/` scratch folder: `a7799dbe….md` and `0fcaeb2e….md` for
-the first pass, `d94f6e12….md` and `009ffa5c….md` for the check, `f5096360….md` and `7f186d2c….md` for the fresh pass.
+the first pass, `d94f6e12….md` and `009ffa5c….md` for its check, `f5096360….md` and `7f186d2c….md` for the fresh pass,
+`8dc01052….md` and `ca17ee54….md` for its check.
 
 ## What the spec review settled
 
@@ -594,7 +597,6 @@ Where the spec states a decision, its reason is there. This is what stands besid
 - **Set aside: another independent read of the whole spec.** What the last ones found were single outcomes and
   definitions left out, none of them a change of design. Writing the task list reads the spec closely again.
 - **The risk accepted:** three late repairs had no independent read. One of them, a rule that newer trials replace older
-  ones, has been read since, in the task list's review. The others are cost counted as stops and replies (D1.1, D1.5),
-  and the test for text that should have been cut and was not (§ Testing). The read before them still found a missing
-  case in the counting rules, so another may remain. The task list is where it would show, and settling it there costs
-  more.
+  ones, is gone since. The others are cost counted as stops and replies (D1.1, D1.5), and the test for text that should
+  have been cut and was not (§ Testing). The read before them still found a missing case in the counting rules, so
+  another may remain. The task list is where it would show, and settling it there costs more.
