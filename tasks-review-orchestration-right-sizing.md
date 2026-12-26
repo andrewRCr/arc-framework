@@ -1205,11 +1205,12 @@ under 39,000 bytes.
   names that check before the push, a well-formed release note passes the merge check wherever it sits in the file, and
   the criteria read's printed input says what each value is (A12).
 
-- `arc review pre-publication`, `arc publish` and `arc review change-request open` fetch the base once before they
-  compare; a failed fetch leaves the tip unavailable, never answered from the last fetch.
-- A claimed publication's stored next step is `arc review pre-publication <slug>`, not a bare push.
-- A rule that ends the Release Notes Entry separates sections and is no part of the entry.
-- The criteria result's `rubric`, `pass` and `stopReason` are described as the caller composes them.
+- _Outcome:_ The three commands of a singleton's publication fetch the base once each before they compare
+  (`observeReviewBaseTip`); a failed fetch refuses and names the remote instead of answering from the last fetch. A
+  claimed publication stores `arc review pre-publication <slug>` as its next step, while a delivery's boundary keeps its
+  push. The release-notes reader ends the entry at a closing rule, and the criteria result's three composed values are
+  described as the caller's. The tests missed the stale base because their helper moved it from the unit's own checkout;
+  it now restores the last-fetched ref. See `notes-review-orchestration-right-sizing.md` § Amendments, A12.
 
 ### `[ ]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
 
