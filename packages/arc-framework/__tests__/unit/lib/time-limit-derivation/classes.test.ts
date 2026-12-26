@@ -150,6 +150,11 @@ describe("inputs the class fit cannot apply", () => {
     expect(() => fit([], [], { settings: { ...settings, margin: 1 } })).toThrow("Invalid time-limit fit setting margin: 1.");
   });
 
+  it("refuses a class ratio below 1.01, under which the ladder climbs too slowly to reach the ceiling", () => {
+    expect(() => fit([], [], { settings: { ...settings, classRatio: 1.0099 } }))
+      .toThrow("Invalid time-limit fit setting classRatio: 1.0099.");
+  });
+
   it.each([
     [{ classes: {}, factors: table.factors }, "The time-limit table holds no class."],
     [{ classes: { small: 0 }, factors: table.factors }, "Time-limit class small is 0 ms."],

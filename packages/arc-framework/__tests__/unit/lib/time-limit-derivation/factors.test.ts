@@ -54,6 +54,18 @@ function pair(fullName: string, windowsMs: number): CaseSamples[] {
 }
 
 describe("a platform's factor", () => {
+  it("stores the ratio rounded up to two decimals, however small the fraction above them", () => {
+    // 3,980,002 over 2,000,001 ms is 1.99 and under half a millionth of a hundredth
+    const cases = [observed("Linux", "long", [2_000_001]), observed("Windows", "long", [3_980_002])];
+
+    expect(fitFactors(cases, settings).win32).toMatchObject({ status: "fitted", factor: 2 });
+  });
+
+  it("refuses a percentile given to more than four decimal places", () => {
+    expect(() => fitFactors(pair("doubles", 2000), { ...settings, percentile: 0.50000001 }))
+      .toThrow("Invalid time-limit fit setting percentile: 0.50000001.");
+  });
+
   it("takes the ratio at nearest rank ⌈p × n⌉ of the ascending ratios, never an interpolation", () => {
     const cases = [...pair("triples", 3000), ...pair("halves", 500), ...pair("doubles", 2000), ...pair("matches", 1000)];
     const chosen = (percentile: number) => fitFactors(cases, { ...settings, percentile }).win32.chosen?.fullName;

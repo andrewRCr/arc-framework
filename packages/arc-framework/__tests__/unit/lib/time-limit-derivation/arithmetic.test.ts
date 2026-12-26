@@ -10,6 +10,11 @@ describe("the class ladder", () => {
     // 100 × 1.1² carries noise above 121
     expect(ladderValue(100, 1.1, 2)).toBe(121);
   });
+
+  it("rounds up a fraction too small for six decimals to show", () => {
+    // 2,000 × 1.0989⁸ is 4,253 ms and a fraction under half a millionth of a millisecond
+    expect(ladderValue(2000, 1.0989, 8)).toBe(4254);
+  });
 });
 
 describe("covering a sample with the margin", () => {
@@ -27,16 +32,22 @@ describe("covering a sample with the margin", () => {
 describe("the fit's settings", () => {
   const settings: TimeLimitFitSettings = { linuxFloorMs: 0, percentile: 1, margin: 1.01, classRatio: 1.01, ceilingMs: 1 };
 
-  it("accepts each setting at the edge of its range", () => {
+  it("accepts each setting at the edge of its range, to four decimal places", () => {
     expect(() => checkFitSettings(settings)).not.toThrow();
+    expect(() => checkFitSettings({ linuxFloorMs: 500.5, percentile: 0.9999, margin: 1.0001, classRatio: 1.0101,
+      ceilingMs: 4_500_000.25 })).not.toThrow();
   });
 
   it.each([
     ["linuxFloorMs", -1, "0 or more"], ["linuxFloorMs", Number.NaN, "0 or more"],
     ["percentile", 0, "above 0 and at most 1"], ["percentile", 1.01, "above 0 and at most 1"],
-    ["margin", 1, "a finite multiplier above 1"], ["classRatio", 1, "a finite multiplier above 1"],
-    ["classRatio", Number.POSITIVE_INFINITY, "a finite multiplier above 1"],
+    ["margin", 1, "a finite multiplier above 1"], ["classRatio", 1, "a finite multiplier of at least 1.01"],
+    ["classRatio", 1 + Number.EPSILON, "of at least 1.01"], ["classRatio", 1.0099, "of at least 1.01"],
+    ["classRatio", Number.POSITIVE_INFINITY, "a finite multiplier of at least 1.01"],
     ["ceilingMs", 0, "above 0"], ["ceilingMs", Number.POSITIVE_INFINITY, "above 0"],
+    ["linuxFloorMs", 500.00001, "at most four decimal places"], ["percentile", 0.50000001, "at most four decimal places"],
+    ["margin", 1.100000004, "at most four decimal places"], ["classRatio", 1.10001, "at most four decimal places"],
+    ["ceilingMs", 4000.00001, "at most four decimal places"],
   ] as const)("refuses %s of %s, naming the range it takes", (name, value, range) => {
     expect(() => checkFitSettings({ ...settings, [name]: value }))
       .toThrow(`Invalid time-limit fit setting ${name}: ${value}. Set it to`);

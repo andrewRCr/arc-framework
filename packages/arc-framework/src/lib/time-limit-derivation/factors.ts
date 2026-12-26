@@ -47,7 +47,7 @@ function caseRatios(passes: ReadonlyMap<string, SlowestPasses>, platform: Factor
 function platformFactor(platform: FactorPlatform, ratios: readonly CaseRatio[], percentile: number): PlatformFactor {
   const chosen = ratios[nearestRank(ratios.length, percentile) - 1];
   if (chosen === undefined) return { platform, counted: 0, status: "fitted", factor: linuxFactor };
-  const computed = storedFactor(chosen.ratio);
+  const computed = storedFactor(chosen.platformMs, chosen.linuxMs);
   const basis = { platform, counted: ratios.length, chosen };
   // a passing row can take 0 ms, and a factor of 0 would make every limit on its platform 0, which timers read as none
   return Number.isFinite(computed) && computed > 0 ? { ...basis, status: "fitted", factor: computed }

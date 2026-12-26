@@ -260,11 +260,12 @@ function report(...files: ReturnType<typeof reportFile>[]): string {
 }
 
 describe("duration samples and failed rows", () => {
-  it("keeps every passing duration and failed row in a mixed file", () => {
+  it("keeps every passing duration, rounded up to a whole millisecond, and failed row in a mixed file", () => {
     const failureMessages = ["Error: bad record\n    at sample.test.ts:16:4", "Error: teardown failed"];
     const content = report(reportFile(repoPath, [
       assertion({ location, meta: { [TEST_COST_VITEST_TIMEOUT_META]: 3000, unrelated: true } }),
       assertion({ fullName: "zero duration", duration: 0 }),
+      assertion({ fullName: "just past a whole millisecond", duration: 1000.0000001 }),
       assertion({ fullName: "old passing row", duration: undefined }),
       assertion({ fullName: "string duration", duration: "25" }),
       assertion({ fullName: "null duration", duration: null }),
@@ -282,12 +283,16 @@ describe("duration samples and failed rows", () => {
     expect(cases).toEqual([
       {
         platform: "Windows", file, fullName,
-        samples: [{ runId: "104", platform: "Windows", artifactName: windows, durationMs: 14.25, location, limitMs: 3000 }],
+        samples: [{ runId: "104", platform: "Windows", artifactName: windows, durationMs: 15, location, limitMs: 3000 }],
         failures: [{ runId: "104", platform: "Windows", artifactName: windows, failureMessages, location: { line: 16, column: 4 }, limitMs: 3000 }],
       },
       {
         platform: "Windows", file, fullName: "zero duration",
         samples: [{ runId: "104", platform: "Windows", artifactName: windows, durationMs: 0 }], failures: [],
+      },
+      {
+        platform: "Windows", file, fullName: "just past a whole millisecond",
+        samples: [{ runId: "104", platform: "Windows", artifactName: windows, durationMs: 1001 }], failures: [],
       },
     ]);
   });
@@ -329,9 +334,9 @@ describe("every row of a run, with its location", () => {
       { runId: "104", platform: "macOS", artifactName: macOS, file, fullName: "skipped row", row: 0, status: "skipped" },
     ]);
     expect(reading.cases).toEqual([
-      { platform: "Windows", file, fullName, samples: [{ ...origin, durationMs: 14.25, location: at(10) }],
+      { platform: "Windows", file, fullName, samples: [{ ...origin, durationMs: 15, location: at(10) }],
         failures: [{ ...origin, failureMessages, location: at(10) }] },
-      { platform: "Windows", file: otherFile, fullName, samples: [{ ...origin, durationMs: 14.25, location: at(4) }],
+      { platform: "Windows", file: otherFile, fullName, samples: [{ ...origin, durationMs: 15, location: at(4) }],
         failures: [] },
     ]);
   });

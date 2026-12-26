@@ -1,7 +1,7 @@
 /** read each recorded time limit by the timer that ended it into flags and lists for a session, raising nothing */
 
 import type { TimeLimitTimer } from "../portability-check/rule.js";
-import { compareText, coversSample, FACTOR_PLATFORM } from "./arithmetic.js";
+import { checkFitSetting, compareText, coversSample, FACTOR_PLATFORM } from "./arithmetic.js";
 import type { DerivationPlatform } from "./artifacts.js";
 import type { LimitDeclaration } from "./classes.js";
 import { wholeLimit } from "./limits.js";
@@ -235,9 +235,7 @@ function heldCases(input: StopReadingInput): HeldCase[] {
 /** read the stops of the runs read against the cases' passes and the raise plan, writing and raising nothing */
 export function readStops(input: StopReadingInput): StopReading {
   const { margin } = input;
-  if (!Number.isFinite(margin) || margin <= 1) {
-    throw new Error(`Invalid time-limit fit setting margin: ${margin}. Set it to a finite multiplier above 1 and retry.`);
-  }
+  checkFitSetting("margin", margin);
   const placed = input.timeLimits.flatMap(({ platform, file, fullName, stops }) =>
     stops.map((stop): PlacedStop => ({ platform, file, fullName, stop })));
   const context: Context = { margin, passes: slowestPasses(input.cases), tooSlow: tooSlowCases(input) };

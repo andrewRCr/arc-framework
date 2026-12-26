@@ -64,6 +64,11 @@ describe("the final check of a raise plan", () => {
     expect(() => checkRaisePlan(checked, planned)).toThrow(`${message} This is a defect in the fit, not in its input.`);
   });
 
+  it("refuses settings the fit would refuse, before it checks the plan", () => {
+    expect(() => checkRaisePlan(input({ settings: { ...settings, margin: 1.100000004 } }), plan()))
+      .toThrow("Invalid time-limit fit setting margin: 1.100000004.");
+  });
+
   it("lets a raise the plan lists as too slow fall short of its samples, and no other", () => {
     const tooSlow = input({ settings: { ...settings, ceilingMs: 9000 }, cases: [linux("too slow", 5000)],
       declarations: [declaration("below", "case", "small", "too slow")] });

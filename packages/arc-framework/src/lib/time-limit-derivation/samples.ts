@@ -86,7 +86,8 @@ function parseReport(content: string, origin: ReportOrigin): z.infer<typeof repo
 
 function addRow(cases: Map<string, CaseSamples>, origin: ReportOrigin, file: string, row: Assertion): void {
   const failed = row.status === "failed";
-  const durationMs = row.status === "passed" ? row.duration : undefined;
+  // a duration read up to a whole millisecond keeps every product the fit rounds exact, and only lengthens the sample
+  const durationMs = row.status === "passed" && row.duration !== undefined ? Math.ceil(row.duration) : undefined;
   if (!failed && durationMs === undefined) return;
 
   const { platform } = origin;

@@ -1,7 +1,7 @@
 /** check a raise plan against its input, refusing one that breaks what every write must keep */
 
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
-import { coversSample, type FactorPlatform } from "./arithmetic.js";
+import { checkFitSettings, coversSample, type FactorPlatform } from "./arithmetic.js";
 import { classNamesByValue, factorOf, FIT_PLATFORMS as platforms, limitsOf, wholeLimit } from "./limits.js";
 import { orderPairs, pairLimits, type ClassOf } from "./pairs.js";
 import type { ClassRaise, RaiseInput, RaisePlan } from "./plan.js";
@@ -77,8 +77,12 @@ function checkFloors({ table, declarations }: RaiseInput, written: TimeLimitTabl
   }
 }
 
-/** refuse a plan whose raises fall short of their samples, or break the ceiling, a whole millisecond, a pair or a floor */
+/**
+ * refuse settings the fit refuses, and a plan whose raises fall short of their samples or break the ceiling, a whole
+ * millisecond, a pair or a floor
+ */
 export function checkRaisePlan(input: RaiseInput, plan: RaisePlan): void {
+  checkFitSettings(input.settings);
   const { table, declarations } = input;
   const added = Object.fromEntries(plan.added.map(({ name, linuxMs }) => [name, linuxMs]));
   const written = { classes: { ...table.classes, ...added }, factors: { ...table.factors, ...plan.factors } };

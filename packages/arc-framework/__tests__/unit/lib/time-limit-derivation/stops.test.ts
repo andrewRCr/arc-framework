@@ -318,7 +318,9 @@ it("reads the same flags, lists and held cases in a fixed order whatever the ord
 });
 
 it.each([
-  { label: "a margin of 1", changes: { margin: 1 }, refusal: /^Invalid time-limit fit setting margin: 1\. Set it to a finite multiplier above 1 and retry\.$/u },
+  { label: "a margin of 1", changes: { margin: 1 }, refusal: /^Invalid time-limit fit setting margin: 1\. Set it to a finite multiplier above 1, given to at most four decimal places, and retry\.$/u },
+  { label: "a margin given to more than four decimal places", changes: { margin: 1.100000004 },
+    refusal: /margin: 1\.100000004\. Set it to a finite multiplier above 1, given to at most four decimal places/u },
   { label: "a margin that is not a number", changes: { margin: Number.NaN }, refusal: /margin: NaN\. Set it to a finite multiplier above 1/u },
   { label: "a too-slow item naming no declaration given", changes: { plan: { listed: [tooSlow("gone", "a slow case")] } },
     refusal: /^The raise plan lists gone as too slow, but no declaration gone is given\. Read the stops with the declarations the plan was made from and retry\.$/u },
