@@ -7,6 +7,7 @@ import type { Slug } from "../../kernel/index.js";
 import { isProjectedLifecyclePath, projectedRootPaths, projectedRootPatterns } from "../../layout/index.js";
 import { PROJECTION_ASIDE_ROOT, PROJECTION_LOCAL_ROOT } from "./paths.js";
 import { readStat } from "./change-detection.js";
+import { projectionLinkRemedy, readProjectionLinkBoundary } from "./discovery-links.js";
 import { PERSONAL_NPM_IGNORE, readPersonalNpmIgnore } from "../../personal-npm-ignore.js";
 
 /** Where the line that would ignore a root belongs. */
@@ -148,25 +149,40 @@ export function refuseEveryRoot(identity: Slug, failure: string): GuardFailedVer
   return guardFailed(guardedProjectionRoots(identity), new Error(failure));
 }
 
-/** Return a typed all-root refusal for failed reads, with a specific repair for the required npm policy. */
-export function refuseIgnoreRead(
+/** return a typed all-root refusal for failed reads, with a specific repair for the required npm policy or a linked root */
+export async function refuseIgnoreRead(
   input: Pick<ProjectionIgnoreGuardInput, "root" | "identity">, error: unknown,
-): GuardFailedVerdict {
+): Promise<GuardFailedVerdict> {
   const refused = guardFailed(guardedProjectionRoots(input.identity), error);
   if (typeof error === "object" && error !== null && "path" in error
     && error.path === join(input.root, PERSONAL_NPM_IGNORE)) {
     return { ...refused,
       remedy: `Restore read access to ${PERSONAL_NPM_IGNORE} or repair the policy as a readable regular file, then retry the command.` };
   }
-  return refused;
+  const link = await linkedRoot(input);
+  return link === null ? refused : { ...refused, remedy: `${NO_ROOT_WRITTEN}. ${projectionLinkRemedy(link).text}` };
 }
+
+/** find a symbolic link at or above a guarded root, since Git refuses to look past one however often it is asked */
+async function linkedRoot(input: Pick<ProjectionIgnoreGuardInput, "root" | "identity">): Promise<string | null> {
+  const paths = guardedProjectionRoots(input.identity).map(({ path }) => path.slice(0, -1));
+  try {
+    const linkAt = await readProjectionLinkBoundary(input.root, paths);
+    return paths.map(linkAt).find((link) => link !== null) ?? null;
+  } catch {
+    // the guard's own failure is the one to report
+    return null;
+  }
+}
+
+const NO_ROOT_WRITTEN = "The projection writes into no root until the guard passes";
 
 /** Fail closed: a call that did not answer refuses every root for the command, typed apart from a missing line. */
 function guardFailed(guarded: readonly GuardedRoot[], error: unknown): GuardFailedVerdict {
   return {
     kind: "refused", reason: "guard-failed", paths: guarded.map((root) => root.path),
     failure: error instanceof Error ? error.message : String(error),
-    remedy: "The projection writes into no root until the guard passes; run the command again.",
+    remedy: `${NO_ROOT_WRITTEN}; run the command again.`,
   };
 }
 

@@ -1,5 +1,5 @@
 /** The projection's ignore guard over real repositories. */
-import { lstat, mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -197,6 +197,29 @@ it("refuses a global-only pattern in a regular nested .gitignore and permits its
   expect(await packed()).not.toContain(personal);
 }, 30_000);
 
+
+it.each([".arc/user/andrew", ".arc/user", ".arc/active"])("names the symbolic link at %s that no retry gets past, and passes once it is replaced", async (link) => {
+  const cwd = await repository(), target = await mkdtemp(join(tmpdir(), "arc-projection-link-target-"));
+  directories.push(target);
+  await rm(join(cwd, link), { recursive: true, force: true });
+  await symlink(target, join(cwd, link), "dir");
+  const refused = await guardProjectionIgnores({ root: cwd, identity, exec: execInput, fs });
+  expect(refused).toMatchObject({ kind: "refused", reason: "guard-failed", remedy: expect.stringContaining(`Replace the symbolic link ${link} with`) });
+  expect(refused).toMatchObject({ remedy: expect.stringContaining("writes into no root") });
+  expect(refused).not.toMatchObject({ remedy: expect.stringContaining("run the command again") });
+  await rm(join(cwd, link));
+  await writeLines(cwd, ".arc/user/.npmignore", ["*"]);
+  expect(await guardProjectionIgnores({ root: cwd, identity, exec: execInput, fs })).toMatchObject({ kind: "passed" });
+});
+
+it("keeps the guard's own failure when the search for a link fails too", async () => {
+  const cwd = await repository(), failure = makeGitProcessError({ command: "git", args: ["check-ignore"], timedOut: true });
+  // a name too long for the file system makes every look for a link throw
+  const root = join(cwd, "x".repeat(5000));
+  expect(await guardProjectionIgnores({ root, identity, exec: async () => { throw failure; }, fs })).toMatchObject({
+    kind: "refused", reason: "guard-failed", failure: failure.message, remedy: expect.stringContaining("run the command again"),
+  });
+});
 
 it("fails closed when the worktree-context query fails and permits retry", async () => {
   const cwd = await repository();

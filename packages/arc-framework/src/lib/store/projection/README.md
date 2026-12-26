@@ -50,10 +50,11 @@ worktree `.gitignore` in that second query; npm exclusion has its own policy pro
 that file cannot supply the worktree proof. `--no-index` judges the rules alone, so a root holding tracked files still
 reads as ignored; a path re-included by a `!` pattern reads as not ignored. A refusal names each path and the line that
 would ignore it; a call that fails otherwise refuses every root, typed apart, with the remedy of running the command
-again. A pass returns the union of both queries' source files — `info/exclude` in the common Git directory, every
-`.gitignore` on the path to each guarded root, present or not, the personal npm policy, and every file a match names —
-so a caller can skip the guard while none changes. `predictableIgnoreFiles` names the predictable Git sources and npm
-policy, which every pass rests on whatever the queries answer.
+again, or of replacing a symbolic link at or above a guarded root, which Git never looks past. A pass returns the union
+of both queries' source files — `info/exclude` in the common Git directory, every `.gitignore` on the path to each
+guarded root, present or not, the personal npm policy, and every file a match names — so a caller can skip the guard
+while none changes. `predictableIgnoreFiles` names the predictable Git sources and npm policy, which every pass rests on
+whatever the queries answer.
 
 `index-file.ts` publishes a header naming content-addressed root partitions. A commit smudges each partition whose
 entries changed, writes those partitions and then the header by temp-and-rename into the state folder, never creating
