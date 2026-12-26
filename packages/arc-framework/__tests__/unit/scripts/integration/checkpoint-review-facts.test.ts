@@ -1,5 +1,6 @@
 /** the checkpoint states the review facts it read, and which an earlier exit left unread */
 import { describe, expect, it } from "vitest";
+import { acceptedStopDisclosure } from "../../../../src/lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { IntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint.js";
 import { runIntegrationCheckpoint } from "../../../../src/scripts/integration/checkpoint-reconcile.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
@@ -37,6 +38,31 @@ function singleton(closure: ReviewClosure, hostReview: HostReviewStatus = { stat
 const run = (deps: IntegrationCheckpointDependencies) => runIntegrationCheckpoint({ schemaVersion: 1, workUnit: "example" }, deps);
 
 describe("the checkpoint's review facts", () => {
+  it.each([
+    { marks: "owed", state: "exceptions", evidence: "- Criteria marks: Every criterion is owed a new mark at the approved head. "
+      + "Run `arc review launch -` as a marks-only launch, then rerun the checkpoint." },
+    { marks: "unconfirmed", state: "exceptions", evidence: "- Criteria marks: The accepted stop left the marks unconfirmed." },
+    { marks: "current", state: "clean", evidence: "Machine evidence: 10 checks clean." },
+  ])("shows $marks criteria marks in the merge question", async ({ marks, state, evidence }) => {
+    const closure: ReviewClosure = { blockers: [], retired: [] };
+    if (marks === "unconfirmed") {
+      closure.acceptedStop = { kind: "holds", decisionKey: KEY, risk: {
+        ...acceptedStopDisclosure, outcome: "accepted-risk", decisionKey: KEY, acceptedPassCount: 1,
+        covers: "the open review", reason: "Proceed with the marks unconfirmed.", fixes: [], withdrawals: [],
+        criteriaMarks: "accepted-unconfirmed",
+      } };
+    }
+    const deps = singleton(closure);
+    deps.readLandingReads = async () => ({ launchId: "b7975f91-d74e-47cd-a306-1571b3c83b1f", headSha: oid("c"),
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }],
+      ...(marks === "owed" ? { criteriaMarksOwed: true } : {}),
+    });
+
+    expect(await run(deps)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: {
+      interlockSurface: { machineEvidence: { state, text: expect.stringContaining(evidence) } },
+    } });
+  });
+
   it("states closure, the comparison's verdict, the host's own review and the fixes that change the landing at a ready head", async () => {
     const result = await run(singleton({ blockers: [], retired: [], comparison: { kind: "carries" } }, CHANGES_REQUESTED));
     expect(result).toMatchObject({ state: "ready", reviewFacts: {

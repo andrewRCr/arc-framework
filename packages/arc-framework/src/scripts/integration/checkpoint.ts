@@ -58,6 +58,7 @@ import {
 import {
   CheckpointInterlockSurfaceSchema,
   composeCheckpointInterlockSurface,
+  criteriaMarksSignals,
 } from "./interlock-surface.js";
 import type { DeliveryCheckpointArmResult } from "./delivery-checkpoint.js";
 import type { DeliveryTerminalDriftResult } from "../../lib/delivery/terminal-integration.js";
@@ -1936,6 +1937,7 @@ function renderReadyCheckpoint(input: ReadyCheckpointInput, observations: {
         kind: "candidate", label: "Candidate", clean: true,
         evidence: `Candidate ${candidate.candidateId} is current and converged at ${composition.approvedHead}.`,
       },
+      ...criteriaMarksSignals(landingReads, acceptedRisk),
       {
         kind: "lifecycle",
         label: "Lifecycle",

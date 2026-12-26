@@ -136,6 +136,9 @@ it.each([
   const checkpoint = await d.next(settled) ?? {};
   expect(checkpoint).toMatchObject({ state: "ready", payload: {
     approvedHead: fixHead, landingReads: { criteriaMarksOwed: true },
+    interlockSurface: { machineEvidence: { state: "exceptions", text: expect.stringContaining(
+      "- Criteria marks: Every criterion is owed a new mark at the approved head. "
+      + "Run `arc review launch -` as a marks-only launch, then rerun the checkpoint.") } },
   } });
   expect(await d.next(checkpoint)).toMatchObject({ state: "merged" });
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
