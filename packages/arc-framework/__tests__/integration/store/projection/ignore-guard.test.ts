@@ -204,9 +204,8 @@ it.each([".arc/user/andrew", ".arc/user", ".arc/active"])("names the symbolic li
   await rm(join(cwd, link), { recursive: true, force: true });
   await symlink(target, join(cwd, link), "dir");
   const refused = await guardProjectionIgnores({ root: cwd, identity, exec: execInput, fs });
-  expect(refused).toMatchObject({ kind: "refused", reason: "guard-failed", remedy: expect.stringContaining(`Replace the symbolic link ${link} with`) });
-  expect(refused).toMatchObject({ remedy: expect.stringContaining("writes into no root") });
-  expect(refused).not.toMatchObject({ remedy: expect.stringContaining("run the command again") });
+  expect(refused).toMatchObject({ kind: "refused", reason: "guard-failed", remedy: "The projection writes into no root until the guard passes. "
+    + `Replace the symbolic link ${link} with the folder that belongs at that path, then run the command again.` });
   await rm(join(cwd, link));
   await writeLines(cwd, ".arc/user/.npmignore", ["*"]);
   expect(await guardProjectionIgnores({ root: cwd, identity, exec: execInput, fs })).toMatchObject({ kind: "passed" });

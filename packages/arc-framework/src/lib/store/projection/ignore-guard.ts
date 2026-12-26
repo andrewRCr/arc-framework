@@ -7,7 +7,7 @@ import type { Slug } from "../../kernel/index.js";
 import { isProjectedLifecyclePath, projectedRootPaths, projectedRootPatterns } from "../../layout/index.js";
 import { PROJECTION_ASIDE_ROOT, PROJECTION_LOCAL_ROOT } from "./paths.js";
 import { readStat } from "./change-detection.js";
-import { projectionLinkRemedy, readProjectionLinkBoundary } from "./discovery-links.js";
+import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { PERSONAL_NPM_IGNORE, readPersonalNpmIgnore } from "../../personal-npm-ignore.js";
 
 /** Where the line that would ignore a root belongs. */
@@ -154,13 +154,17 @@ export async function refuseIgnoreRead(
   input: Pick<ProjectionIgnoreGuardInput, "root" | "identity">, error: unknown,
 ): Promise<GuardFailedVerdict> {
   const refused = guardFailed(guardedProjectionRoots(input.identity), error);
+  // a link comes first, since the unreadable policy may be a file behind it
+  const link = await linkedRoot(input);
+  if (link !== null) {
+    return { ...refused, remedy: `${NO_ROOT_WRITTEN}. Replace the symbolic link ${link} with the folder that belongs at that path, then run the command again.` };
+  }
   if (typeof error === "object" && error !== null && "path" in error
     && error.path === join(input.root, PERSONAL_NPM_IGNORE)) {
     return { ...refused,
       remedy: `Restore read access to ${PERSONAL_NPM_IGNORE} or repair the policy as a readable regular file, then retry the command.` };
   }
-  const link = await linkedRoot(input);
-  return link === null ? refused : { ...refused, remedy: `${NO_ROOT_WRITTEN}. ${projectionLinkRemedy(link).text}` };
+  return refused;
 }
 
 /** find a symbolic link at or above a guarded root, since Git refuses to look past one however often it is asked */
