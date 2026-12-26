@@ -434,8 +434,8 @@ from the launch, and nothing reads `HEAD` afterwards. The session never types a 
 - A criterion is identified as `validate-criteria` identifies it: its locus, the heading path and ordinal, and the
   SHA-256 of its text without the bullet and checkbox. That method specifies the digest and no code computes it today;
   the launch computes it.
-- An Errand has no criteria, so its launch binds the head alone, and an Errand on which no read runs records no launch. A
-  code pass it takes on the pull request is held from its request, whose launch names it, and not from the opening of
+- An Errand has no criteria, so its launch binds the head alone, and an Errand on which no read runs records no launch.
+  A code pass it takes on the pull request is held from its request, whose launch names it, and not from the opening of
   the pull request (A15): where the source list is emptied before that request, review is off and nothing is owed. A
   launch that did record the pass as owed keeps the merge closed after the list is emptied, until the list is restored
   and the pass runs, or a stop ends it.
@@ -2288,7 +2288,7 @@ through its amendment route.
 - **A13** — 2026-12-26 — design: after publication only a design unit's fix is asked its two questions, not an Errand's.
   _Supersedes:_ D1.11, One command and one record. _Trigger:_ door. _Work:_ 7.R3. _Revalidated:_ pending → 8.1.
 - **A14** — 2026-12-26 — design: a result prints its next command where one carries the step; the text covers five cases.
-  _Supersedes:_ D2.12, One dispatch; `Success Criteria > 17`. _Trigger:_ C19 review. _Work:_ none. _Revalidated:_ pending → 8.1.
+  _Supersedes:_ D2.12; `Success Criteria > 17`. _Trigger:_ C19 review. _Work:_ none. _Revalidated:_ pending → 8.1.
 - **A15** — 2026-12-26 — design: an Errand's pull-request review is held from its request, not from the opening.
   _Supersedes:_ D1.2, The head is bound once. _Trigger:_ C4 review. _Work:_ none. _Revalidated:_ pending → 8.1.
 
