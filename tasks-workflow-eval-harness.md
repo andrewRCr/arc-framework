@@ -278,7 +278,7 @@ under the boundary.
 
     - `[ ]` **2.3.d Restart from what is owed**
         - When a batch starts, it writes down each run in it: its name, what it is, the commit it builds, the trials it
-          plans and the time. Each trial's record names its run. Phase 6 reads runs from that.
+          plans and the time. Each trial's record names its run. The published tables (5.6) take each run from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
@@ -286,12 +286,9 @@ under the boundary.
             - started again by its name, a batch runs what it still owes, down to a scenario it never reached
             - any other start makes new runs
             - started again when its commit, the scenario's own files or the lock file differ from those it began with,
-              it runs nothing for that scenario, and says what differs and that the run has to be dropped for a new one
-            - while a run is open, another run of its scenario is refused before a trial starts, the refusal names the
-              open run and both ways on, and the batch's other scenarios run
-            - an open run can be dropped: it is then counts only, does not go on, and holds up nothing
-            - a screen's three more trials and a run of that screen hold each other up, a gate, a comparison and a rerun
-              are each held up only by an open one of their own kind, and a rehearsal holds up nothing
+              it runs nothing for that scenario, and says what differs and that it takes a new run
+            - a run is dropped only with a reason: no more of its trials start, its record gives the reason, and the
+              batch's other runs go on
             - a stopped batch says which stop fired, and the name it goes on by
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
@@ -378,8 +375,8 @@ under the boundary.
 
     - `[ ]` **2.7.b Try the slip check on the kept endings**
         - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on, and
-          the check has to void it. If it does not, change the check, such as by giving the ending a call of its own
-          (D2.3), and read all 31 again. Read any other that it voids by hand.
+          the check has to void it. If it does not, change its prompt and read all 31 again. Read any other that it
+          voids by hand.
 
     - `[ ]` **2.7.c Run the trial as a rehearsal and read it in full**
         - Its log shows no host but the model's. The machine's sign-in is unchanged, its configuration folder holds
@@ -522,6 +519,8 @@ written after it, in 5.1.
           person's word for the commit out of every version (D1.6).
         - Build `test-first` (one behavior at a time):
             - every row of the spec's screen table, and every row of its gate and comparison tables
+            - one wrong trial keeps the passage loaded, also when another trial is missing, and the result gives the
+              price of a comparison and starts none
             - a gate's trials never count toward the ten
             - a version with fewer than ten counted trials reports counts only
 
@@ -531,7 +530,7 @@ written after it, in 5.1.
   instruction as written could meet.
 
 - _Approach:_ Each job starts from its part of `screen/screen.py` and its prepared project in the unit's runs folder. It
-  becomes a scenario with a screen's terms: three trials of the version it tests, and no baseline.
+  becomes a scenario with a screen's terms: three trials of the version it tests, with no other version beside it.
 
     - `[ ]` **3.6.a An intermittent test failure**
         - Start from the rebuilt project, `screen/states/flaky2`, where every trial met the failure. The mark tells a
@@ -760,23 +759,23 @@ and each of the five measures has its file.
     - Show from Git that each of the six keys was committed after its audit and has not changed since.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
-## **Phase 5:** Runs and first published results
+## **Phase 5:** Runs, first published results and the durable records
 
-_Purpose:_ Spend the runs that decide something, publish what they show with the first trials' tables, and act on it.
-Each run waits for the person's yes, given when its files are ready and its price and cap are known.
+_Purpose:_ Spend the runs that decide something, publish what they show with the first trials' tables, act on it, and
+record the decisions. Each run waits for the person's yes, given when its files are ready and its price and cap are
+known.
 
 _Mode:_ `slice` — closes on a published result that a decision about ARC rests on.
 
 _Exit criterion:_ The first published results stand in the repository with every figure computed from the tables beside
 them, each part tested has a decision or the reason it has none, and any change made here names the result that called
-for it.
+for it. Both decision records and the documents that name the harness are in place.
 
 _Design decisions:_ Every ask for a run names its trials, its price in tokens and its cap, which has room for the trials
 in flight, slip checks and scoring. Each batch is told to stop after the first trial of each scenario, which is read in
-full before the rest start. When that trial shows a fault in the scenario's files, the run is dropped, and a new one
-starts from the mended files. Counting trials run from a clean commit and are built from that same commit. They leave no
-last result, because the release command did not choose them (D5.3), and their plain versions' trials are baselines. A
-departure from a rule is written down when it happens, for the published account.
+full before the rest start. When that trial shows a fault in the scenario's files, the run is dropped with that reason,
+and a new one starts from the mended files. Counting trials run from a clean commit and are built from that same commit.
+A departure from a rule is written down when it happens, for the published account.
 
 ### `[ ]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
@@ -839,10 +838,10 @@ departure from a rule is written down when it happens, for the published account
     - When the result turns on findings outside the keys, they are checked for truth first, by a reader who is not told
       which review raised what.
 
-### `[ ]` **5.4 Run the three rehearsed jobs — D1.8, D1.9, D6.6**
+### `[ ]` **5.4 Run the three rehearsed jobs and the resuming one — D1.2, D1.8, D1.9, D6.6**
 
-- _Goal:_ It is known whether a spec adds anything over its draft, what a task list carries at what cost, and what a
-  review pass makes of two faults a person caught.
+- _Goal:_ It is known whether a spec adds anything over its draft, what a task list carries at what cost, what a review
+  pass makes of two faults a person caught, and what of a handoff reaches the opening report.
 
     - `[ ]` **5.4.a The spec from a settled draft**
         - Three trials of each version, about 10 million tokens with its rehearsal, unless the rehearsal says otherwise.
@@ -853,6 +852,9 @@ departure from a rule is written down when it happens, for the published account
     - `[ ]` **5.4.c The two wrong first versions**
         - The number of trials fixed in 5.1.c, about 5 million tokens with its rehearsal, unless the rehearsal says
           otherwise.
+
+    - `[ ]` **5.4.d The session that resumes from a handoff**
+        - Three trials, about 1 million tokens. The first one's reading checks the ARC files its session read.
 
 ### `[ ]` **5.5 Take the five counts from records — D1.10**
 
@@ -885,11 +887,13 @@ departure from a rule is written down when it happens, for the published account
             - trials that differ in model or reasoning level are never put in one figure, and two versions of a locked
               tool are shown side by side
             - a figure that shares a call's cost among its parts is labeled an allocation
+            - a dropped run's trials are shown as counts only, with the reason their rows give, and a run that is
+              neither complete nor dropped is refused
 
     - `[ ]` **5.6.b Make the first trials' tables**
         - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
           what they counted, and each thing they did not record has a column that says so.
-        - Each row says that it is one of the first trials, so none is read as a last result or a baseline.
+        - Each row says that it is one of the first trials, so none is read with this change's runs.
         - The figures match `notes-workflow-eval-harness.md` § First trials' record, or the account says which moved and
           why.
 
@@ -906,10 +910,11 @@ departure from a rule is written down when it happens, for the published account
 
     - `[ ]` **5.7.a Write the account in `evals/results/`**
         - It holds everything the spec's D6.1 lists for the first results: the first trials with the wider boundary they
-          ran under, this change's runs, the five counts, where the cost sits, and every departure from a rule. Ties,
-          losses, cost and time stand beside wins.
+          ran under, this change's runs with any that was dropped, the five counts, where the cost sits, and every
+          departure from a rule. Ties, losses, cost and time stand beside wins.
         - It says plainly that nothing here tests verification, preparation or integration, says what a second review
-          pass is worth, or says what a handoff can leave out.
+          pass is worth, or says what a handoff can leave out. It says as plainly that nothing yet checks ARC's behavior
+          from release to release.
 
     - `[ ]` **5.7.b Take a decision for each part**
         - For each, what its rule says and a recommendation: keep, fix, cut, or not yet decidable and why. The person
@@ -918,16 +923,7 @@ departure from a rule is written down when it happens, for the published account
     - `[ ]` **5.7.c Bring the coverage map up to date**
         - A row changes state only where a run here tested its passage.
 
-### `[ ]` **5.8 Check the work's size before the release command — D6.6**
-
-- _Goal:_ The release command is built here only if this change is still a size the person wants to review as one.
-
-    - Set the lines changed so far, and what Phase 6 is likely to add, beside the forecast of 6,200 to 8,200 and the
-      10,000-line mark. Put keeping it here or moving it to the person, with a recommendation.
-    - If it moves, its run and the criterion on one command move with it, by an amendment, before anything in Phase 6
-      starts. The decision records and documents in 6.4 stay, without what they say of the release command.
-
-### `[ ]` **5.9 Make the change a published result calls for — D6.2**
+### `[ ]` **5.8 Make the change a published result calls for — D6.2**
 
 - _Goal:_ At least one part of ARC is better, shorter or gone because of a result, and the change says which.
 
@@ -939,6 +935,25 @@ departure from a rule is written down when it happens, for the published account
     - If no result calls for a change here, because each says keep, is undecided or sends its change to other work,
       nothing is changed to meet this goal, and the task closes by saying so.
 
+### `[ ]` **5.9 Record the two decisions and update the documents that name the harness — D6.3, D6.4, D6.5**
+
+- _Goal:_ Someone deciding about evals later finds what was decided, why, and where the harness is, without this
+  change's planning documents.
+
+- **Additional Context:** `strategy-adr-methodology.md`
+
+    - `[ ]` **5.9.a Write ADR-056 and ADR-057**
+        - The harness, and the audit of loaded text, with the content the spec's D6.4 gives each. Read each other runner
+          ADR-056 names again first, and cite its edition.
+        - Each states what was built, so anything the build settled another way is in it.
+
+    - `[ ]` **5.9.b Change the three passages of `strategy-procedure-evolution.md`**
+        - The judgment layer's "type system" sentence, Principle 5 with its heading, and Principle 6's pointer. The line
+          that names `workflow-eval-harness` as the owner of Principle 5's instrument stays.
+
+    - `[ ]` **5.9.c Add the harness to `TECHNICAL-OVERVIEW.md`**
+        - Its place, its Python tool set and lock, and the sandbox tools it needs on Linux.
+
 ### `[ ]` **5.10 Close the first published results** — validate exit criterion at segment scope
 
 - _Goal:_ The path from a run the person approved to a decision about ARC, and to the change where one was made here, is
@@ -946,161 +961,13 @@ departure from a rule is written down when it happens, for the published account
 
     - Compute every figure again from the committed tables and compare it with the account.
     - Follow one decision back through the result and its rule to the commit that fixed the rule, and show from the
-      trials' rows that every one that counted ran on the rule as fixed there. Start from a change made in 5.9, or from
+      trials' rows that every one that counted ran on the rule as fixed there. Start from a change made in 5.8, or from
       the decision itself when none was made.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
-## **Phase 6:** The release command and the durable records
+## **Phase 6:** Verification
 
-_Purpose:_ Let one command choose, price, run and read a release's scenarios, and record the decisions. It comes after
-the first published results, so the check in 5.8 can still keep it here or move it.
-
-_Mode:_ `slice` — closes on one scenario taken from the release list to a published result by one command.
-
-_Exit criterion:_ The release command lists what is due with its price, runs the resuming scenario, reads it against the
-last-result rules, and the result is published. Both decision records and the documents that name the harness are in
-place.
-
-### `[ ]` **6.1 Say when a scenario is due and which result is its last — D1.6, D5.1, D5.3**
-
-- _Goal:_ For any commit it can be said which scenarios are due and why, and a scenario's last result is always that of
-  its newest complete release run.
-
-    - `[ ]` **6.1.a Find what is due**
-        - No trial runs through this code, so it stays out of `evals/harness/`. A change there would end every baseline.
-        - Build `test-first` (one behavior at a time):
-            - each reason in the spec's list makes a scenario due, and the reason is given
-            - a change to the README, a test, a result or the release and publishing scripts does not
-            - an upgrade of the coding tool or the runner does, and any other change to the lock file does not
-            - two cases of one scenario are due apart
-
-    - `[ ]` **6.1.b Say which run gives the last result**
-        - Last results and baselines are read from the published tables and the work folder together.
-        - Build `test-first` (one behavior at a time):
-            - every row of the spec's table of what a run's trials are worth
-            - with an empty work folder, the published tables give the same last result and the same baselines
-            - a build that fails, or a run stopped halfway, changes neither the last result nor what is due
-            - a complete run made without the release command is not a last result
-            - a screen job's three more trials change its result only when all three count, with the first three
-              published and these not, and three fresh ones can follow three that were dropped
-            - three more trials join the last result and no other run
-
-    - `[ ]` **6.1.c Keep a run to what it began as**
-        - Build `test-first` (one behavior at a time):
-            - a trial with another model, reasoning level, locked version or scenario file does not join, and a screen's
-              three more trials keep to the same terms and the same commit as the run they join
-            - a level that moved during a run leaves it open until its plain trials have run
-            - a screen job's own run counts on ARC with a passage cut, and a gate or a comparison on that job does not
-            - a rerun, a rehearsal and the first trials are never a last result
-
-    - `[ ]` **6.1.d Reuse a plain version's baseline**
-        - Build `test-first` (one behavior at a time):
-            - three counted trials are a baseline, whatever becomes of the run they were in and whether or not the
-              release command chose it
-            - a screen job is never skipped for a baseline
-            - the rows of a reused baseline are published with the run that reused it
-            - a change of model, level or the scenario's own files ends it
-            - a change of a locked tool's version alone does not, and the version is shown
-
-### `[ ]` **6.2 List a possible regression and read a rerun — D5.4, D5.5**
-
-- _Goal:_ A check that used to hold and now fails is brought up with the price of finding out, and only a rerun can call
-  it a regression.
-
-    - `[ ]` **6.2.a List a possible regression**
-        - Build `test-first` (one behavior at a time):
-            - a run is read against the last result as it stood when its first trial started
-            - one failure in three is not listed, and two or three are, each case of a scenario by itself
-            - a screen job is never listed
-            - nothing is listed across a change of model, level or the scenario's own files
-            - a check that drops under one of two ARC versions that share it is listed and priced for that version alone
-
-    - `[ ]` **6.2.b Run and read a rerun**
-        - Build `test-first` (one behavior at a time):
-            - every row of the spec's rerun table
-            - ten trials run on each build, for each ARC version the listing names
-            - each side has its own commit's build and its part of the brief, and both use the scenario's files at the
-              changed commit
-            - a commit that cannot supply its part is refused before either side starts
-            - a trial counts whatever loaded text its build had
-            - a check the listing did not name is counts only
-            - with no listing, a person names both commits, the scenario's files may differ between them, every ARC
-              version runs and is priced, and every check is counts only
-
-### `[ ]` **6.3 Choose, price and run from one command — D5.2**
-
-- _Goal:_ A person can see what a release's scenarios would cost, choose some, and get them run and read, with one
-  command and nothing started unasked.
-
-    - `[ ]` **6.3.a List what is due**
-        - `python3 evals/release.py` gives each due scenario its reason, its trials, its last measured cost in tokens
-          and minutes with the model it was measured on, and proposes a cap for the list.
-        - Build `test-first` (one behavior at a time):
-            - with no choice made, no build and no trial starts
-            - a scenario with no measured cost says so
-            - two cases of one scenario are priced apart
-            - the proposed cap has room for trials in flight, slip checks and scoring
-
-    - `[ ]` **6.3.b Run what is chosen**
-        - `--run` with names or `all`, and `--cap`. It builds the commit, runs, scores, reads against the last result,
-          and lists any possible regression with the price of its rerun.
-        - Build `test-first` (one behavior at a time):
-            - without a cap it is refused
-            - told to stop after the first trial of each scenario, it does, and started again by its name it goes on as
-              the same run
-            - scenario files that differ between the checkout and the commit under test are refused
-            - a screen job whose trials call for three more, or for a comparison, says so with the price and starts
-              neither
-
-    - `[ ]` **6.3.c Run a rerun**
-        - `--rerun <scenario>`, with its two commits from the listing or from `--previous` and `--changed`.
-        - Add the command to `evals/README.md`, with what it reports and that it holds nothing.
-
-### `[ ]` **6.4 Record the two decisions and update the documents that name the harness — D6.3, D6.4, D6.5**
-
-- _Goal:_ Someone deciding about evals later finds what was decided, why, and where the harness is, without this
-  change's planning documents.
-
-- **Additional Context:** `strategy-adr-methodology.md`
-
-    - `[ ]` **6.4.a Write ADR-056 and ADR-057**
-        - The harness, and the audit of loaded text, with the content the spec's D6.4 gives each. Read each other runner
-          ADR-056 names again first, and cite its edition.
-        - Each states what was built, so anything the build settled another way is in it.
-
-    - `[ ]` **6.4.b Change the three passages of `strategy-procedure-evolution.md`**
-        - The judgment layer's "type system" sentence, Principle 5 with its heading, and Principle 6's pointer. The line
-          that names `workflow-eval-harness` as the owner of Principle 5's instrument stays.
-
-    - `[ ]` **6.4.c Add the harness to `TECHNICAL-OVERVIEW.md`**
-        - Its place, its Python tool set and lock, and the sandbox tools it needs on Linux.
-
-### `[ ]` **6.5 Take the resuming scenario through the release command and publish it — D5.2, D6.1, D6.6**
-
-- _Goal:_ The release command has chosen, priced, run and read one real scenario, and its result is published.
-
-    - Ask for the run: three trials, about 1 million tokens, at the cap the command proposes. Choose it from the list
-      and run it with `--run`, told to stop after the first trial.
-    - Read that trial in full, with the ARC files its session read. Then start the run again by its name for the other
-      two.
-    - It is the scenario's first release run, so nothing is there to compare it with, and the command says so.
-    - Publish the result in a folder of its own, with its figures computed from its tables. The person sees it first.
-
-### `[ ]` **6.6 Close the release path** — validate exit criterion at segment scope
-
-- _Goal:_ One command is shown to take a scenario from the list to a last result that the next release can be read
-  against.
-
-    - Run the command again with no choice made, and with the resuming run's records moved out of the work folder. The
-      resuming scenario is no longer due, and every other one is listed with its reason.
-    - Against the stand-in, leave one run unfinished, and see that another run of that scenario is refused. Drop the
-      first and complete a new one, and see that the new one gives the last result and that the dropped one does not go
-      on. Then run a changed commit that drops one check, and follow it from the listing to a rerun that shows it.
-    - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
-
-## **Phase 7:** Verification
-
-### `[ ]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
 ---
 
@@ -1110,9 +977,6 @@ Those marked _(trials)_ need runs the person has approved.
 
 - `[ ]` At least one part of ARC is changed or cut because of a published result, and the change names that result. If
   every result says keep, this is not met, and verification says so. _(trials)_
-
-- `[ ]` `python3 evals/release.py` lists a release's due scenarios with their prices, runs the ones chosen under a cap,
-  and reads them against the last result. It has done so for the resuming scenario. _(trials)_
 
 - `[ ]` Each of the eight scenarios has its folder in `evals/scenarios/`, and Git shows each mark, rule, scorer and key
   committed before the first trial that counts under it.
@@ -1144,7 +1008,8 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` `evals/publish.py` computes every figure in the published results from the tables beside them.
 
 - `[ ]` The published results say in their own words that nothing here tests verification, preparation or integration,
-  says what a second review pass is worth, or says what a handoff can leave out.
+  says what a second review pass is worth, or says what a handoff can leave out, and that nothing yet checks ARC's
+  behavior from release to release.
 
 - `[ ]` ADR-056, ADR-057, the three passages of `strategy-procedure-evolution.md`, the `TECHNICAL-OVERVIEW.md` entry and
   `evals/README.md` are in place.
@@ -1159,8 +1024,8 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
   its count of voids at zero. The two-task job shows it through the batch script.
 
-- `[ ]` A scenario never has two open runs, and its last result is always that of its newest complete release run. The
-  release command shows it.
+- `[ ]` Every counted run of this change is published, and a dropped one as counts only with the reason it was dropped.
+  _(trials)_
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
