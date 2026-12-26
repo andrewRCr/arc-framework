@@ -5,6 +5,7 @@ function fact(code: string, path: string, message: string): ReviewReadinessFact 
   return { code, path, message };
 }
 
+/** each body of a level-two section; a rule after its last content separates sections, so it is no part of the body */
 function sectionBodies(content: string, heading: string): string[] {
   const lines = content.split(/\r?\n/u);
   const bodies: string[] = [];
@@ -16,7 +17,7 @@ function sectionBodies(content: string, heading: string): string[] {
       if (line === undefined || /^## /u.test(line)) break;
       body.push(line);
     }
-    bodies.push(body.join("\n").trim());
+    bodies.push(body.join("\n").trim().replace(/(?:^|\n)\s*---$/u, "").trimEnd());
   }
   return bodies;
 }
