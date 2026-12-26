@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-26)
 
 Delivered with the change that completes `review-orchestration-right-sizing`. It displaces, for a singleton and an
 Errand, parts of ADR-029's second and fifth items and of ADR-034's 2026-09-10 amendment; each carries a dated annotation
