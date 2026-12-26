@@ -1071,12 +1071,17 @@ shipped text changes, except by D6.2.
 
 #### D6.6 — Order, runs and size
 
-**Order.** The harness and its controls come first, then the scenarios and keys, then the runs and the first published
-results, then the release command. The run through the release command comes last and is published after it. Right after
-the first published results there is a check: if the work has outgrown what its task list expected, the release command
-goes back to the person to keep here or move. If it moves, its run and success criterion 2 move with it, by an
-amendment. If something has to move before then, the scenario that writes a spec from a draft goes first, and until it
-lands nothing shows whether a spec adds anything over its draft.
+**Order.** The harness and its controls come first, with the two-task job as the first scenario through them, then the
+other scenarios and the keys, then the runs and the first published results, then the release command. The run through
+the release command comes last and is published after it. Right after the first published results there is a check: if
+the work has outgrown what its task list expected, the release command goes back to the person to keep here or move. If
+it moves, its run and success criterion 2 move with it, by an amendment. If something has to move before then, the
+scenario that writes a spec from a draft goes first, and until it lands nothing shows whether a spec adds anything over
+its draft.
+
+**One run comes ahead of the other scenarios:** the ARC trial that proves the boundary. It is an ARC version of the
+two-task job, run once the harness's controls pass their tests, because no ARC trial has run under the boundary (D3.5)
+and every later scenario needs one to work there. It is a rehearsal, so it joins no result (D1.3).
 
 **Runs.** Each needs the person's yes when its files are ready, and none has it from this spec. Sizes are in millions of
 tokens, from the first trials' measured means; the three marked with an asterisk, 24 million together, are guesses with
@@ -1094,14 +1099,23 @@ from what the rehearsal cost.
 | Task list from a settled spec, with its rehearsal           | 3 of each version                   | 9\*   |
 | One scenario through the release command, the resuming one  | 3                                   | 1     |
 
-Together about 61 million. The two-task job and its other setting are not run again here. Their first-batch results are
-published, and they have no last result until a release runs them.
+Together about 61 million. Beyond the trial that proves the boundary, the two-task job is not run again here, and
+neither is its other setting. Their first-batch results are published, and they have no last result until a release runs
+them.
 
 **Size, and why this stays one design unit.** The concern is one instrument and the results that prove it. Splitting the
 instrument from its first results would cost a second spec and task list and land the results second, and nothing needs
-the instrument before them. The forecast is six phases and 6,200 to 8,200 changed lines, under this project's
-10,000-line mark. That is still a large review, so the change set is reviewed in chunks. If the task list or the build
-shows it passing the mark, the boundary is decided again.
+the instrument before them.
+
+The task list has six phases of work and one of verification, at about 1,000 lines, and the change is forecast at 6,200
+to 8,200 lines. The first two are at this project's marks for deciding the boundary again (`assess-boundary-fit.md`),
+and the third is under its 10,000-line mark. Decided on that evidence, it stays whole. The one cut the design suggests
+is to move the release command out. That would add a second spec, task list and set of reviews, and would take choosing,
+pricing and running a release with one command out of this change. The check after the first published results can still
+move it.
+
+The change is still a large review, so it is reviewed in chunks. If the build shows it passing the 10,000-line mark, the
+boundary is decided again.
 
 ## Alternatives & Rationale
 
