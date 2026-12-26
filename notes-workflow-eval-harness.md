@@ -182,7 +182,7 @@ model, level and tool, and was read against rules written before its trials. Not
 trial alone, 51.8 million in all: the mean, then the range across its repeats. Replies counts the agent's replies, each
 ending at a stop where the person spoke next or the trial ended. Tool calls give the mean and then the range. Replies
 and tool calls are counted from each trial's own record, which the scores file does not hold. The runner was Coder Eval
-0.12.20, read from the installed package; no trial's record names it.
+0.12.20, as each trial's record says. No record names the ARC commit or the coding tool's version.
 
 | Scenario                                                               | Version                     | Trials | Score per trial | Tokens each | Range         | Seconds | Replies | Agent tool calls |
 | ---------------------------------------------------------------------- | --------------------------- | ------ | --------------- | ----------- | ------------- | ------- | ------- | ---------------- |
@@ -396,8 +396,8 @@ attempts have. The runner also writes them to its result file in the work direct
 first trials' script flagged only a tool call whose input named the task file's folder, and none was flagged. Searched
 afterwards: none of the agents' 5,178 tool calls names the task file's folder or a person's folder, and no tool's output
 holds the label that opens some facts. In 18 of the 49 attempts whose person held facts, a tool's output holds a run of
-30 characters from a fact, 135 runs in all, and in every one the person had said those words in the conversation or the
-agent had written them first. The search cannot see a shorter run or a paraphrase.
+30 characters from a fact, and in every one the person had said those words in the conversation or the agent had written
+them first. The search cannot see a shorter run or a paraphrase.
 
 ### The person's endings
 
