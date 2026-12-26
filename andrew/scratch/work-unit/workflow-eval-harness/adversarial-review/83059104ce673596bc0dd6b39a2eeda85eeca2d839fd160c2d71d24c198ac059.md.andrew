@@ -1,0 +1,63 @@
+findings:
+  - id: F1
+    title: The text-validity test omits a cut trial that receives removed text
+    severity: minor
+    locus: spec-workflow-eval-harness.md, D3.9, D4.2 and Testing, The text under test
+    evidence: >-
+      D3.9 and D4.2 void both a trial that misses required text and one that receives excluded text.
+      rules-comparison-2.md applies the same replacement rule in both directions.
+      The new test exercises missing required text, retry success, retry exhaustion and rerun eligibility.
+      It has no case where the trial receives all expected text plus a passage that was supposed to be cut.
+    rationale: >-
+      A validator that checks only for required text could pass the specified test while admitting a
+      contaminated cut trial. Exercise unexpected receipt in a cut trial and verify that it voids the attempt.
+    fails: Propagation and completeness. The acceptance test covers only one direction of the validity rule.
+
+  - id: F2
+    title: A screen follow-up has no defined cutoff between rescoring and replacement
+    severity: major
+    locus: spec-workflow-eval-harness.md, D3.9–D3.10, D4.4, D5.3 Complete and Testing, Due, last, regression
+    evidence: >-
+      D5.3 preserves the three-trial result until a whole follow-up counts and allows a fresh group when
+      a trial is missing. D3.9 keeps a trial with no judge answer valid for rescoring on restart, while
+      classifying a trial that is never scored as missing. D3.10 resumes pending scoring. The new test
+      covers a missing trial and a fresh group without exercising a restart of the earlier group.
+    rationale: >-
+      If two extra trials count and the third has no score, one implementation can keep the group
+      resumable and withhold replacement. Another can report it short, accept a fresh group and still
+      rescore the earlier trial on restart. If both groups finish, they can produce opposite decisions
+      about whether to offer a comparison. Define when the first group stops being eligible to join
+      the result and exercise that transition on restart.
+    fails: Closure and propagation. The result stays intact while the follow-up is incomplete, but its recovery and replacement rules remain unresolved.
+
+  - id: F3
+    title: The result still promises a count of requested replies while the table counts delivered replies
+    severity: major
+    locus: spec-workflow-eval-harness.md, Terms, D1.1, D3.13 and D6.1
+    evidence: >-
+      D1.1 describes the reply cost as what the agent asked of the person. Terms and D3.13 count
+      follow-up messages actually delivered. rules-comparison-2.md uses a fixed opener and scores
+      the opening report. results-comparison-2.md records that most full-text reports asked whether
+      to complete missing work, even though the scenario sends no follow-up. The two quantities
+      therefore differ in a kept comparison.
+    rationale: >-
+      A publication can show zero delivered replies while the reports ask for decisions. A reader
+      following D1.1 could count those requests, and the table required by D3.13 would be insufficient
+      to reproduce that figure after the records are gone. Specify which quantity D1.1 requires and
+      align its publication wording and inputs.
+    fails: Closure and propagation. The stored metric has a defined unit, while the result still promises a different quantity.
+
+withstood:
+  - >-
+    D5.4 and its test agree on one, two and three failures. The possible regression remains specific to
+    the case and ARC version, and D5.5 reserves confirmation for the separate rerun.
+  - >-
+    D3.9 and D4.2 route wrong-text attempts through the ordinary void and retry rules. D5.5 still counts
+    a rerun by the build it used, preserving the ability to detect a regression caused by text no longer loading.
+  - >-
+    The source supports the named Markdown selector, the web-tool removals under the specified allowlist,
+    and trial expansion before the workspace guard. The recorded trial costs also support the revised retry rationale.
+
+verdict: >-
+  Fold scope, independent runner, no session context files loaded. The fixes do not fully hold because
+  screen follow-up recovery and the published reply measure still permit materially different implementations.
