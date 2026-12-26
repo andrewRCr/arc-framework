@@ -497,31 +497,23 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24, § Amendments A9 to
   A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
 
-    - Build `test-first` (one behavior at a time):
-        - § 8.6's record: every run ID and attempt read with its platform, the settings and the source revision
-        - each reviewed input with the source revision its change was made against, since the change that sets it
-          cannot name its own commit
-        - the script reading the known-failures list and the source as the revision it records holds them, and stopping
-          when the working copy of any file it reads differs from that revision
-        - a replay from the prior table, the reviewed inputs, the revision and the runs reproduces the raises,
-          recomputing only case classes and factors
-
     - `[ ]` **5.3.R Record what the derivation read, and replay from that record alone (A9)**
-        - Build `test-first` (one behavior at a time):
-            - the record holds each run read by ID, attempt, head, platforms and kind, which of them located the rows,
-              the name and digest of each report archive read, and a digest of the script's own output (§ 2)
-            - a run named to the script with no report at its attempt, or a report archive a record names that is
-              missing or whose digest differs, stops it before it writes; a run recorded with no archive replays with
-              none
-            - a replay checks out the recorded source revision clean and runs its script on the record alone, with all
-              nine settings, the ceiling given as its share of the job and taken to whole milliseconds, and compares its
-              output, the table, each class it writes and its lists, with the recorded output digest
-            - a reviewed input whose reference resolves to no declaration or to several withholds the change it guards
-              and is listed
-            - a round trip with a floor and an ordered pair among its reviewed inputs: derive and write the record, then
-              a fresh invocation replays from the record alone and matches an independently stated result, a later
-              lowering below the floor or out of the pair's order is refused, and each loss of required evidence stops
-              it without a write
+        - The record holds each run read by ID, attempt, head, platforms and kind (`night`, `dispatch` or `lifted`), the
+          locating run, GitHub's digest of each report archive and the digest of the script's canonical output
+          (`table-file.ts`, `record.ts`); a dispatch or lifted run with no attempt 1 report stops the read, and a night
+          with none is read and recorded empty. A reviewed input or floor whose reference finds none or several is
+          listed and the run writes nothing (`reviewed-limits.ts`). `--replay <table file>` (`replay.ts`) needs a clean
+          checkout at the recorded revision, checks every recorded archive is listed, unexpired and at its digest before
+          downloading only those, recomputes in memory with the result's settings and reviewed inputs and the checkout's
+          classes and factors, and compares the output digest, writing nothing. The round trip in
+          `time-limit-replay.test.ts` checks the written result against hand-stated values, replays it, and stops on
+          each lost piece of evidence and on a later lowering below a floor or out of a pair's order.
+
+- _Outcome:_ `time-limits:derive -- --write` now runs the whole derivation: it reads the table's nine settings (none
+  defaulted in code) and the nights they name, maps, fits and plans, and writes the source edits and then the table with
+  its record, only from a clean checkout of the files it reads, the known-failures list and its own modules included
+  (`derive.ts`); a run that raises nothing leaves the table byte-identical. The ceiling is the share's ten-thousandths
+  times 900 ms. Commits `f91cd15cdc`, `7eb0be8324` and `b711394cf3`.
 
 ### `[ ]` **5.4 Apply the first derivation's rules — § 1.5, § 8.3**
 
@@ -657,6 +649,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           located.
 
     - `[ ]` **5.5.b Run the first derivation**
+        - _Note:_ `--write` refuses a checkout whose table differs from its head, so the settings and reviewed inputs
+          this derivation uses are committed before it runs, and its review covers that commit with the derivation's
+          (`notes-test-suite-contention-hardening.md` § Grounding audit of 5.3 and 5.4, 2026-12-26).
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
           lifted run (4.5), the last three by run ID. The window read goes into the notes. The lifted run's first read
           names all 13 Windows archives 4.5 read, or the derivation stops, since its samples exist nowhere else.
