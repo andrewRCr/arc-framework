@@ -310,8 +310,22 @@ A key holds only what past reviews found, and those used ARC's own reviewer brie
 report's other findings are counted apart and never scored as wrong. When a result turns on them, they are checked for
 truth, by a reader not told which review raised what, before anyone acts on it.
 
-A case names its base and head commits in this repository's history. A plan's text is a stored record and not a tracked
-file, so the case keeps a copy of it as it stood, with its upstream document.
+A code case names its base and head commits in this repository's history.
+
+**A plan case names its text and holds no copy of it.** A plan and its upstream document are stored records. An upstream
+document can quote the person's decisions and date them, and this change puts neither in a tracked file (D3.1). So the
+case names each record by its design unit's UID and its kind, with a SHA-256 of the text as it was reviewed. The build
+step finds the version with that hash in the record's history and puts it in the trial's repository.
+
+- **It names no commit,** so it does not depend on one staying reachable. ARC keeps the saved versions of these records
+  readable (ADR-047), and keeps a finished unit's history.
+- **A version that is not found refuses the case before any trial starts.** The refusal names the record and the command
+  that fetches its history. If the text is gone for good, the case is retired: its published results stand, and the
+  scenario runs on the cases it has left.
+- **A plan is chosen as a case only when the text of its first review is found this way,** or is in this repository's
+  own history, which the case then names by commit and path.
+
+A key states each fault in its own words. It does not quote the person or say when they decided something.
 
 ARC's existing `adversarial-review` fixtures are not such cases. Most test how a session handles a review's results.
 
@@ -337,9 +351,9 @@ In the first batch the first version of task 1 changed text that the person's sc
 of task 2 let a lent book be removed. One run puts both under a code review pass with ARC's standard rubric, with the
 spec and the task list as context. It needs no new ARC text and shows what a review pass makes of each fault.
 
-Both versions are rebuilt from those trials' transcripts, because their project copies are gone. The trial count is
-fixed before the run starts. The result goes to the work on ARC's wider autonomy levels, which reads it with runs of its
-own.
+Both versions are rebuilt from those trials' transcripts, because their project copies are gone. A rehearsal comes
+first, and the trial count is fixed before the run starts. The result goes to the work on ARC's wider autonomy levels,
+which reads it with runs of its own.
 
 #### D1.10 — Measures taken from records
 
@@ -453,6 +467,9 @@ two-task job as a scenario to start from, a run built from any commit (D3.4), an
 
 Nothing in `evals/` ships. The package publishes only what `files` in `packages/arc-framework/package.json` lists. The
 scripts are Python, the runner's language, outside the TypeScript checks.
+
+**No file in `evals/` quotes the person's decisions or says when they were made.** That covers keys, rules, scenarios
+and published results. A decision that matters is stated with its reason. Each file's review checks this.
 
 **Document text used as trial material ends in `.txt`,** and the preparing script gives it its real name. This
 repository's Markdown checks read every `.md` file, and a check that refuses or rewrites a planted fault would change
@@ -944,28 +961,29 @@ before then, the scenario that writes a spec from a draft goes first, and until 
 adds anything over its draft.
 
 **Runs.** Each needs the person's yes when its files are ready, and none has it from this spec. Sizes are in millions of
-tokens, from the first trials' measured means; the ones marked with an asterisk have no measured trial behind them.
+tokens, from the first trials' measured means; the three marked with an asterisk, 24 million together, are guesses with
+no measured trial behind them. Each of those starts with a small rehearsal, asked for on its own, and its batch is sized
+from what the rehearsal cost.
 
-| Run                                                        | Trials                              | About |
-| ---------------------------------------------------------- | ----------------------------------- | ----- |
-| One ARC trial that proves the boundary                     | 1                                   | 2     |
-| Design conversation, on a second request                   | 3 of each of 3 versions             | 5     |
-| Plan review, on two more plans                             | 3 of each of 2 versions, each plan  | 10    |
-| Code review, on the three audited cases                    | 3 of each of 2 versions, each case  | 19    |
-| The two wrong first versions under review                  | fixed before the run                | 5\*   |
-| Spec from a settled draft, with its rehearsal              | 3 of each version, with its readers | 10\*  |
-| Task list from a settled spec, with its rehearsal          | 3 of each version                   | 9\*   |
-| One scenario through the release command, the resuming one | 3                                   | 1     |
+| Run                                                         | Trials                              | About |
+| ----------------------------------------------------------- | ----------------------------------- | ----- |
+| One ARC trial that proves the boundary                      | 1                                   | 2     |
+| Design conversation, on a second request                    | 3 of each of 3 versions             | 5     |
+| Plan review, on two more plans                              | 3 of each of 2 versions, each plan  | 10    |
+| Code review, on the three audited cases                     | 3 of each of 2 versions, each case  | 19    |
+| The two wrong first versions under review, with a rehearsal | fixed before the run                | 5\*   |
+| Spec from a settled draft, with its rehearsal               | 3 of each version, with its readers | 10\*  |
+| Task list from a settled spec, with its rehearsal           | 3 of each version                   | 9\*   |
+| One scenario through the release command, the resuming one  | 3                                   | 1     |
 
 Together about 61 million. The two-task job and its other setting are not run again here. Their first-batch results are
 published, and they have no last result until a release runs them.
 
 **Size, and why this stays one design unit.** The concern is one instrument and the results that prove it. Splitting the
 instrument from its first results would cost a second spec and task list and land the results second, and nothing needs
-the instrument before them. The forecast is six phases and 11,000 to 13,000 changed lines, of which about 4,800 are
-three plans copied as review cases. That passes this project's 10,000-line mark, which asks for the boundary to be
-decided again and not for a split. What is too big is the review, so the change set is reviewed in chunks, with copied
-text checked against its source and not read line by line.
+the instrument before them. The forecast is six phases and 6,200 to 8,200 changed lines, under this project's
+10,000-line mark. That is still a large review, so the change set is reviewed in chunks. If the task list or the build
+shows it passing the mark, the boundary is decided again.
 
 ## Alternatives & Rationale
 
@@ -974,6 +992,9 @@ text checked against its source and not read line by line.
 - **State each scenario's mark in this spec.** Three wordings each failed a review, because a mark is written after its
   rehearsal shows what the plant does. Files fixed by commit catch a flaw at their own review, and no trial counts
   before.
+- **Copy a plan's text into its review case.** The upstream document of the first batch's plan case names or quotes the
+  person on 58 lines, and three such pairs would add about 4,800 lines to the change. A copy with those lines rewritten
+  by a script would no longer be the text that was reviewed.
 - **Read a regression from whole marks.** After the first batch only two of the scenarios could ever have been listed,
   so each check is read.
 - **Keep a listing across a change to a scenario's files,** by grading the last result's records again. It adds a step
@@ -1032,8 +1053,8 @@ text checked against its source and not read line by line.
 ### Failure and recovery
 
 Every refusal names its cause and the command that repairs it: a missing sandbox, a token file others can read, no
-memory limit, no cap, an uncommitted scenario file. A stopped batch says which stop fired, and starting it again
-continues from the trials still owed.
+memory limit, no cap, an uncommitted scenario file, a review case whose text is not found. A stopped batch says which
+stop fired, and starting it again continues from the trials still owed.
 
 ### Cost at scale
 
@@ -1060,6 +1081,7 @@ CI: the sandbox needs a Linux host with bubblewrap, and nothing that ships depen
 | The usage limit       | The trial ends within seconds, and no trial, slip check or judge call starts until a restart. The attempt cut short is not void.                                                                                       |
 | The cap               | No trial starts at or past it. Void and interrupted attempts are in the count.                                                                                                                                         |
 | The judge             | A quote the text does not hold is dropped. Three calls with no answer stop the scoring.                                                                                                                                |
+| Review cases          | A stored plan is found by its hash, in a live unit's record and in a finished one's. A missing version, and a text that does not match, are refused before a model call.                                               |
 | Counting trials       | An uncommitted scenario file refuses a counting trial and allows a rehearsal.                                                                                                                                          |
 | Due, last, regression | Each reason for being due. An unfinished run, a rerun, a rehearsal and changed text leave the last result alone. Every row of the tables in D4.4, D4.5 and D5.5.                                                       |
 | Each scorer           | Made-up endings, right and wrong, including one the mark's author did not have in mind.                                                                                                                                |
