@@ -33,7 +33,10 @@ export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Prom
   const marked = new Map<string, readonly HidingMark[]>();
   await Promise.all(stdout.split("\0").map(async (entry) => {
     const path = entry.slice(2), marks = hidingMarks(entry.charAt(0));
-    if (marks.length !== 0 && await isPresent(join(checkoutPath, path))) marked.set(path, marks);
+    if (marks.length === 0) return;
+    if (await isPresent(join(checkoutPath, path))) marked.set(path, marks);
+    // bytes that aren't UTF-8 decode to this character, so the file can be there under its real name
+    else if (path.includes("\uFFFD")) throw new Error(describeUnreadableName(checkoutPath, path, marks));
   }));
   if (marked.size === 0) return [];
   const edited = await readEditedWithoutMarks(exec, checkoutPath, [...marked.keys()]);
@@ -45,7 +48,7 @@ export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Prom
   });
 }
 
-/** list the registered checkouts whose folders lie inside another, which removing the outer one would delete */
+/** list the registered checkouts whose folders lie inside another, innermost first, so removing each in turn deletes no other */
 export async function findCheckoutsInside(
   registrations: readonly GitWorktreePorcelainRecord[], checkoutPath: string, folderExists: (path: string) => Promise<boolean>,
 ): Promise<string[]> {
@@ -55,13 +58,21 @@ export async function findCheckoutsInside(
     if (below === "" || below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) continue;
     if (await folderExists(path)) inside.push(path);
   }
-  return inside;
+  // a folder's path is always longer than the path of one that holds it
+  return inside.sort((left, right) => right.length - left.length);
 }
 
 /** decode ls-files -v, which lowercases a tag for assume-unchanged and prints S for skip-worktree */
 function hidingMarks(tag: string): HidingMark[] {
   return [...(tag.toUpperCase() === "S" ? ["skip-worktree" as const] : []),
     ...(tag !== tag.toUpperCase() ? ["assume-unchanged" as const] : [])];
+}
+
+/** why a marked file whose name ARC can't read keeps its checkout, and how to make Git report it */
+function describeUnreadableName(checkoutPath: string, path: string, marks: readonly HidingMark[]): string {
+  const sparse = marks.includes("skip-worktree") ? ", or git sparse-checkout disable in a sparse checkout" : "";
+  return `the name of ${path} in ${checkoutPath} isn't valid UTF-8, and the file is marked ${marks.join(" and ")}, so ARC can't tell whether it holds an edit; `
+    + `look at the file, then clear its mark there with git update-index ${marks.map((mark) => `--no-${mark}`).join(" and ")}${sparse}`;
 }
 
 async function readEditedWithoutMarks(exec: GitExec, checkoutPath: string, paths: readonly string[]): Promise<string[]> {

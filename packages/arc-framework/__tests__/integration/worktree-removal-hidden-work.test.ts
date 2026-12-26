@@ -6,6 +6,7 @@ import { afterEach, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
+import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { isWorktreeClean } from "../../src/lib/git/worktree-cleanup.js";
 import {
   checkWorktreeRemoval, describeRemovalRefusal, lockSpawnedCheckout, PROJECTION_LOCK_REASON, readCheckoutChanges, removeWorktreeCheckout,
@@ -58,6 +59,20 @@ it("keeps a nested checkout that has no changes, since only its registration may
   expect(existsSync(h.nested)).toBe(true);
 });
 
+it("suggests removing the innermost nested checkout first, so no suggested command deletes another", async () => {
+  const h = await fixture(), innermost = join(h.nested, "ignored", "inner");
+  await h.nest();
+  await h.exec("git", ["worktree", "add", "-b", "inner", innermost]);
+  const refused = await h.remove();
+  if (refused.kind !== "refused" || refused.check.reason !== "nested-checkout") throw new Error(`Expected a refusal, got ${JSON.stringify(refused)}`);
+  expect(refused.check.paths).toEqual([expect.stringMatching(/agent.ignored.inner$/u), expect.stringMatching(/ignored.agent$/u)]);
+  for (const path of refused.check.paths) {
+    expect(existsSync(path)).toBe(true);
+    await h.exec("git", ["worktree", "remove", path]);
+  }
+  expect(await h.remove()).toEqual({ kind: "removed" });
+});
+
 it("removes a checkout beside another whose name it begins", async () => {
   const h = await fixture();
   await h.exec("git", ["worktree", "add", "-b", "longer", `${h.path}-longer`]);
@@ -97,6 +112,36 @@ it.each([
   }
   expect((await h.git("git", ["status", "--porcelain"])).stdout).toContain("settings.txt");
   await h.git("git", ["restore", "settings.txt"]);
+  expect(await h.remove()).toEqual({ kind: "removed" });
+});
+
+// macOS and Windows refuse to create such a name
+it.runIf(process.platform === "linux").each([
+  { mark: "skip-worktree", exit: "clearing the mark" }, { mark: "assume-unchanged", exit: "clearing the mark" },
+  { mark: "skip-worktree", exit: "leaving the sparse checkout" },
+])("keeps a checkout whose $mark file has a name that isn't UTF-8, until $exit", async ({ mark, exit }) => {
+  const h = await fixture(), name = Buffer.from([0x63, 0x61, 0x66, 0xe9]), file = Buffer.concat([Buffer.from(`${h.path}/`), name]);
+  const setMark = (option: string) => createExecaRawGitExec(h.path)(["update-index", option, "-z", "--stdin"], { input: Buffer.concat([name, Buffer.from([0])]) });
+  await writeFile(file, "shared\n");
+  await h.git("git", ["add", "."]);
+  await h.git("git", ["commit", "-m", "old encoding"]);
+  if (exit === "leaving the sparse checkout") await h.git("git", ["sparse-checkout", "set", "--no-cone", "/settings.txt"]);
+  else { await setMark(`--${mark}`); await writeFile(file, "mine\n"); }
+
+  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "unobservable" } });
+  expect(existsSync(file)).toBe(exit === "clearing the mark");
+  const text = await h.refusal();
+  expect(text).toContain(`the name of caf\uFFFD in ${h.path} isn't valid UTF-8, and the file is marked ${mark}`);
+  if (exit === "leaving the sparse checkout") {
+    expect(text).toContain("git sparse-checkout disable");
+    await h.git("git", ["sparse-checkout", "disable"]);
+  } else {
+    expect(text).toContain(`git update-index --no-${mark}`);
+    await setMark(`--no-${mark}`);
+    expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "dirty" } });
+    expect(await readFile(file, "utf8")).toBe("mine\n");
+    await h.git("git", ["restore", "."]);
+  }
   expect(await h.remove()).toEqual({ kind: "removed" });
 });
 
