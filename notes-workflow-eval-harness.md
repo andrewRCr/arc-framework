@@ -182,7 +182,8 @@ model, level and tool, and was read against rules written before its trials. Not
 trial alone, 51.8 million in all: the mean, then the range across its repeats. Replies counts the agent's replies, each
 ending at a stop where the person spoke next or the trial ended. Tool calls give the mean and then the range. Replies
 and tool calls are counted from each trial's own record, which the scores file does not hold. The runner was Coder Eval
-0.12.20, as each trial's record says. No record names the ARC commit or the coding tool's version.
+0.12.20, as the runner's record of each trial says. That record names neither the ARC commit nor the coding tool's
+version. The tool's own session records name its version, 2.1.355 in every trial.
 
 | Scenario                                                               | Version                     | Trials | Score per trial | Tokens each | Range         | Seconds | Replies | Agent tool calls |
 | ---------------------------------------------------------------------- | --------------------------- | ------ | --------------- | ----------- | ------------- | ------- | ------- | ---------------- |
@@ -535,33 +536,34 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 
 ## Review of the task list, still running
 
-Pass 1 of at most 2, independent, over the task list, the spec and these notes. It found 15: 10 major and 5 minor once
-verified. Fourteen were fixed and one was left. The first two fixes add small new rules, and the rest correct what was
-there. A check of the fixes follows.
+Two looks are done. The first review ended after them, because one rule in the spec was rewritten, and a fresh review
+follows with one complete pass.
 
-- F2, major: a batch says what each set of trials is and which trials it plans before the first starts, and only a full
-  run opens, closes or completes a release run.
-- F3, major: each trial's row names its set, a second published table lists the sets, and last results are read from the
-  published tables.
-- F1, major: a screen job's own run counts on cut text, and a comparison on the same cut does not.
-- F4, major: a plan reviewer's project brief and key-file pointers come from the case, and ARC's text from the commit
-  under test.
-- F5, major: every version of the two-task job may commit from the start, and a pause that only asks about a commit
-  earns the stop no credit.
-- F7, major: the new runs alone decide the two held rules.
-- F8, major: a run against the stand-in, from end to end, comes before the first real trial.
-- F9, major: a batch can be told to stop after each scenario's first trial. Having the script find out for itself which
-  scenarios are untried was dropped, because each new one is rehearsed first.
-- F10, major: Phase 5 can close on a decision that changes nothing here.
-- F11, major: each scorer has its own list of behaviors to test first.
-- F6, minor: the intermittent-test job starts from the rebuilt project, and a repair is checked the same way each time.
-- F12, minor: a rerun with no listing has its own test.
-- F13 and F14, minor: a count is cut from these notes, and what the runner records about versions is corrected.
-- F15, minor, left: two true claims do not name the function behind them, and nothing built depends on that.
+**The complete pass** found 15 faults, 10 major and 5 minor once verified. Fourteen were fixed. One was left, that two
+true claims do not name the function behind them, because nothing built depends on it. **The check of those fixes**
+found 12 more, 6 major and 6 minor, most of them where a fix stopped short. All were fixed.
 
-Its prompt is `a7799dbe0ddcf1e0aba11dbd470230fdf8c3a07319fed72263c850785b83318f.md` and its report
-`0fcaeb2e4f505ee73c1bca65083a28d49dd2fa3d15d4bab968bec81d9a1db12e.md`, in the unit's `adversarial-review/` scratch
-folder.
+What the two settled, each with its reason:
+
+- **No run cancels another (D5.3).** Before, a scenario's run was waiting, open, complete or closed, and a newer one
+  closed an older. That rule drew findings at both looks here and at every look of the spec's first review, whichever
+  way it was repaired: whether a gate closes a run, what orders two runs that never started, what an open run makes due,
+  and how a command tells going on from starting over. Ranking complete runs by when they started answers all of them.
+  It gives up skipping an outdated run by itself. Counting only the release command's runs was set aside: most of those
+  cases arise inside that command, and everything this change runs would be due again at the first release.
+- **The new runs alone decide the two held rules (D1.5).** The first batch's readings are leads, and one of its keys
+  changes in its audit.
+- **No trials are added to a split result (D1.5).** Results count only when every repeat agrees, so more of them cannot
+  settle a split.
+- **A batch can be told to stop after each scenario's first trial (D3.10).** Having the script find out for itself which
+  scenarios are untried was set aside, because each new one is rehearsed first.
+- **In the two-task job, every version may commit from the start (2.5.a).** In the first trials the question about a
+  commit kept agents stopping after the stop rule was removed. A pause that only asks about one earns the stop nothing.
+- **A run against the stand-in, from end to end, comes before the first real trial (2.5.d).** It costs nothing and shows
+  the retries and restarts work.
+
+The prompts and reports are in the unit's `adversarial-review/` scratch folder: `a7799dbe….md` and `0fcaeb2e….md` for
+the pass, `d94f6e12….md` and `009ffa5c….md` for the check.
 
 ## What the spec review settled
 
@@ -571,11 +573,11 @@ Where the spec states a decision, its reason is there. This is what stands besid
   what must hold and the test that shows it. Naming the runner's mechanism was tried first, and each wording missed a
   case the runner's source holds (§ What the runner does, for the build). The same goes for a harness detail found
   later: when it changes no decision, no result and no cost of the trials, the build settles it, with a test.
-- **What a review trial gives its reviewer (D3.4) and the states of a release run (D5.3) are tables on purpose.** As
+- **What a review trial gives its reviewer (D3.4) and what a run's trials are worth (D5.3) are tables on purpose.** As
   separate rules, each repair left another case open. A change to either is checked against every row.
 - **Set aside: another independent read of the whole spec.** What the last ones found were single outcomes and
   definitions left out, none of them a change of design. Writing the task list reads the spec closely again.
-- **The risk accepted:** three late repairs had no independent read. They are the rule that a newer set of trials
-  replaces an earlier one for good (D3.10, § Failure and recovery), cost counted as stops and replies (D1.1, D1.5), and
-  the test for text that should have been cut and was not (§ Testing). The read before them still found a missing case
-  in the counting rules, so another may remain. The task list is where it would show, and settling it there costs more.
+- **The risk accepted:** three late repairs had no independent read. One of them, a rule that newer trials replace older
+  ones, is gone since. The others are cost counted as stops and replies (D1.1, D1.5), and the test for text that should
+  have been cut and was not (§ Testing). The read before them still found a missing case in the counting rules, so
+  another may remain. The task list is where it would show, and settling it there costs more.
