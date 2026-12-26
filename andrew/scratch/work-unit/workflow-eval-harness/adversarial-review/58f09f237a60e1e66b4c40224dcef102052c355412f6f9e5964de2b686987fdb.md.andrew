@@ -1,0 +1,250 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The gate question: is this specification correct and complete enough to generate a task list from and to validate the
+finished work against?
+Apply these three rubrics to the specification, each as its own file defines it:
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`, at its spec audit point.
+- `.arc/system/methods/spec-review.md`, at the resolved form `detailed` (RFC), over the complete specification.
+
+Grade by two standing rules of this project's design reviews:
+- A wrong or incomplete claim about today's code, or about a recorded result, is critical or major only where a
+  decision in the specification would change if the claim were corrected. Otherwise report it as minor, as a correction.
+- Where the specification states a limit, something it does not do or cannot show, grade it as a stated limit: check
+  that what is lost, how often it bites and how it would be closed are stated and true. The limit itself is not a defect.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/spec-workflow-eval-harness.md`: the specification under review. It is a stored record copied into
+  this clone, so Git history does not hold it. Its first line is a marker the tool writes, not part of the text.
+- Upstream chain: `.arc/active/current/draft-workflow-eval-harness.md`, the finished draft the specification was written
+  from. Also a stored record copied in.
+- Key files, not necessarily complete:
+  - `.arc/backlog/planned/workflow-eval-coverage/draft-workflow-eval-coverage.md`: the draft of the later unit that
+    holds what this one moves out. Also a stored record copied in.
+  - `packages/arc-framework/src/commands/agenda/context.ts`
+  - `packages/arc-framework/package.json`
+  - `packages/arc-framework/src/scripts/review-gate/`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `session-handoff.md` beside it
+  - `.arc/system/workflows/arc/process-task-loop.md` and `.arc/system/workflows/arc/create-spec.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/system/methods/review-model.md`, and `adversarial-review.md` and `planning-review.md` beside it
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - `.arc/reference/strategies/project/strategy-storage-evolution.md`
+  - `.arc/reference/PROJECT-PRD.md` and `.arc/reference/TECHNICAL-OVERVIEW.md`
+  - the merge histories of pull requests #1475, #1549 and #1562 in this repository's Git history
+  - the Git ref `refs/arc/work/f1cadcd2-7119-44a1-b5ef-50e048906c10` in this clone: one design unit's stored record
+    history, as ARC keeps it. Read it with plain Git only.
+  - `review-probes/evidence/`: records to check the specification's figures and claims against. They carry no authority
+    over the design. They hold:
+    - the first trials' rules and results (`rules-*.md`, `results-*.md`), each trial's score (`batch-1-scores.txt`),
+      the review answer keys (`key.json`), the cost analyses (`where-tokens-go.md`, `cost-view-table.md`,
+      `batch-1-cost-raw.txt`), a check of one plan review's unmatched findings (`plan1216-unmatched-findings.md`), the
+      text one trial was sent (`sent-plain.txt`), the coverage map (`coverage-map.tsv`), and the unit's inbound list as
+      it stood before it was drained (`inbound-before-drain.md`);
+    - the scripts that ran the first trials (`box.sh`, `batch.py`, `score.py`, `launch.sh`, `scenarios.py`), the
+      package-manager and registry commands found in the first batch's session records
+      (`batch-1-package-commands.txt`), how the kept trials' dialogs ended (`dialog-endings.txt`), what the prepared
+      repositories held (`prepared-*`), and a scan for the simulated person's facts (`hidden-facts-scan*`);
+    - the two rehearsals of the trial boundary: their scripts (`rehearsal-box-token.sh`, `rehearsal-box-net.sh`,
+      `rehearsal-run.py`, each with the location of the private token file removed), their run logs
+      (`rehearsal-1-run.log`, `rehearsal-2-run.log`), the network filter's logs from the second
+      (`rehearsal-2-egress-*.log`), and the log of a dry check of the runner's container commands
+      (`rehearsal-podman.log`);
+    - the Python source of the Coder Eval runner at the pinned version, 0.12.20 (`coder_eval/`), and of the Claude
+      Agent SDK installed with it, 0.2.202 (`claude_agent_sdk/`);
+    - the parts of the unit's notes that the upstream draft cites (`notes-extract.md`).
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+The first complete pass of this review, and two checks of its fixes, reported the findings below, each with its approved
+action. The specification changed after each, so a locus names the text as it then stood.
+
+The first complete pass:
+- F1 (major): Release runs and regression reruns lack a counting rule for multiple cases and ARC settings
+  Reported locus: D1.3, D1.7, D3.13, D5.2–D5.5 and D6.6
+  Approved action: fix. each case counts as a scenario of its own when a release is chosen, priced, run and compared. A rerun runs ten trials a build for each ARC version that a listed check belongs to, and its price covers them all. Each trial's row names its case.
+- F2 (major): The spec-writing scenario has no execution contract connecting generated documents to their fresh readers
+  Reported locus: D1.8 lines 340–347, D3.1, D3.8–D3.10, D3.13, D5.3 and D6.6 line 1059
+  Approved action: fix. one trial is one writer and one reader, so three trials are three specs, each read once. The two sessions have their own validity and second attempt, and a failed reading is run again on the same spec. A spec is never reused for another trial, build or commit.
+- F3 (major): The validity checks can accept missing simulator replies and incomplete agent turns
+  Reported locus: D2.2–D2.3, D3.9 lines 658–663 and Testing lines 1164–1165
+  Approved action: fix. read each turn with the runner's labels taken off, and void one with no words left. Void an agent's turn that ran out of steps or time, whatever reason the dialog ended for. Test both.
+- F4 (major): Project deletion leaves the promised regrading behavior undefined
+  Reported locus: D3.1 lines 484–486, D3.2 line 503, D3.5 and D3.12
+  Approved action: fix. keep the project as long as the trial's records, until the result is published. Every check can be scored again until then.
+- F5 (major): The first publication depends on a release command scheduled after publication
+  Reported locus: D6.1 lines 985–990, D6.6 lines 1041–1045 and 1061, success criteria 2 and 4
+  Approved action: fix. publish that run separately, after the command exists. If the command moves to later work, its run and success criterion 2 move with it, by an amendment.
+- F6 (minor): The CI description overstates what a heavy pull request runs
+  Reported locus: Checks in this repository lines 1177–1179
+  Approved action: fix. say it runs the checks for a code change.
+- F7 (minor): The standalone detailed RFC omits its final amendment section
+  Reported locus: End of spec-workflow-eval-harness.md lines 1215–1224
+  Approved action: fix. add the section with "None" in it.
+
+The first check of its fixes:
+- F1 (major): Regression listings do not bind shared checks to the ARC version that triggered them
+  Reported locus: D5.4–D5.5 and Testing, Due, last, regression
+  Approved action: fix. each entry names the check, its case and its ARC version, and the rerun reads it only for those. The rule that each case counts as its own scenario moves to the list of terms, so it holds everywhere.
+- F2 (major): The writer and reader retries conflict with the batch controller's trial rules
+  Reported locus: D1.8, D3.8–D3.11 and Testing, One trial
+  Approved action: fix. to a result, a writer and its reader are one trial. To the harness they are two, so every rule about boxes, attempts, voids, caps and restarts applies to each. A batch that stopped between them goes on with the reader.
+- F3 (major): The validity check can accept a simulator error or mistake tool metadata for an answer
+  Reported locus: D2.2–D2.3, D3.9 and Testing, The failed person
+  Approved action: fix. stop using the runner's text for this. A turn counts only if the runner marks no crash, error or limit for it, and the session's own record holds words its model wrote. The same rule covers the agent and the simulated person.
+- F4 (major): Retention leaves workspace-dependent checks without a repeatable grading input
+  Reported locus: D3.1–D3.2, D3.5 and Testing, Each scorer
+  Approved action: fix. keep the whole project from the folder the trial ran in, and never run anything in it. Each check that runs the project gets a fresh copy.
+- F5 (minor): CI reuse requires a recorded verification marker for the tested tree
+  Reported locus: Checks in this repository, lines 1194–1196
+  Approved action: fix. cut that half of the sentence.
+
+The second check:
+- F1 (minor): The shared-check test does not isolate a regression in one ARC version
+  Reported locus: Testing, Due, last, regression
+  Approved action: fix. change the test: a check gets worse under one of two settings, and only that one is listed, priced and rerun.
+- F2 (major): A valid writer that produces no spec leaves the paired trial without a completion rule
+  Reported locus: D1.8, D3.10, D5.3 and Testing, One trial
+  Approved action: fix. say when the trial counts: once its reader does, or once its writer does and has left no spec, which the mark then scores. Test it.
+- F3 (major): The pinned runner drops the simulated person's structured completion status
+  Reported locus: D3.9 and Testing, A turn with no answer
+  Approved action: fix. cut it back. The spec keeps the rule that a turn must end in an answer its model wrote, that the delivered text alone can't show it, and the test. The build decides how to read it. One new sentence says the same for all the harness details in D3.8 to D3.12.
+- F4 (major): A complete project copy can still lose path-bound grading inputs
+  Reported locus: D3.1–D3.2, D3.5 and Testing, Each scorer
+  Approved action: fix. cut it back. The spec keeps the promise that every scripted check can be run again with the same outcome, and that no check changes what's kept. The build decides how, and the test includes a check that depends on its location.
+- F5 (minor): Code-surface classification does not guarantee a heavy CI run
+  Reported locus: Checks in this repository
+  Approved action: fix. say only that such a change isn't classed as documentation.
+
+An earlier review loop has ended. These are its findings, as its reviewers reported them, with no account of what was done
+about them. The specification was reshaped after that loop, so a locus names the text as it then stood. They are context
+for this pass, not its search frontier.
+
+A complete pass reported:
+- F1 (major): Historical plan cases freeze the documents but leave the project source under review unspecified
+  Reported locus: D1.2, D1.7 lines 314–327, D3.4 and the Review cases test
+- F2 (major): The prescribed source for ARC reviewer prompts does not select the applicable rubrics
+  Reported locus: D3.4 lines 524–526, D1.9 and D5.1
+- F3 (major): The loaded-text screens cannot consistently complete a release run under the last-result rules
+  Reported locus: D4.4–D4.7, D5.1–D5.3 and success criterion 2
+- F4 (major): The checkout equality requirement conflicts with the promised rerun across a scenario change
+  Reported locus: Terms line 49, D3.4 lines 528–530, D5.5 lines 870–891 and Alternatives lines 1001–1004
+- F5 (major): A reasoning-level change discovered during a run invalidates plain baselines after their trials were omitted
+  Reported locus: D1.6, D3.13, D5.1 lines 825–833 and D5.2–D5.4
+- F6 (major): Late judge failures leave attempt validity, replacement trials and restart behavior contradictory
+  Reported locus: D3.9 lines 625–634, D3.10 lines 641–650, D3.12 and Testing
+- F7 (major): The containment contract omits execution of agent-produced programs during scripted scoring
+  Reported locus: D2.4, D3.5 lines 543–549, D3.12, Cross-cutting Considerations and Testing
+- F8 (major): The simulated person's independent tool configuration is missing from the preventive tool rule
+  Reported locus: D3.6–D3.7 and the Tool rule test
+- F9 (major): The publication contract requires non-trial measures to be recomputed from a per-trial table
+  Reported locus: D1.10, D3.1, D3.13, D6.1 and success criteria 11–12
+- F10 (major): The required historical key audit lacks an independently identifiable case list
+  Reported locus: D1.7 lines 306–308, D6.6 and success criterion 6
+- F11 (minor): Two repository-check claims overstate the scope of existing checks
+  Reported locus: D3.1 lines 475–477 and Checks in this repository lines 1092–1094
+
+A first check of its fixes reported:
+- F1 (major): Pinning the plan checkout leaves later source and review records visible through Git
+  Reported locus: D1.7 historical plan preparation, D2.4, and the Review cases test
+- F2 (major): The specified code-review prompt bypasses the renderer that supplies ARC's effective rubric
+  Reported locus: D3.4 reviewer prompt and D5.1 shipped dependencies
+- F3 (major): A listed screen follow-up can outlive the result that justified it
+  Reported locus: D4.4 extra trials, D5.1–D5.3, and the Due, last, regression test
+- F4 (major): The rerun can give both review builds the changed build's prompt
+  Reported locus: Terms, D3.4 reviewer prompt, D5.5, and the rerun test
+- F5 (major): The same-commit rule can complete a release with mismatched reasoning levels
+  Reported locus: D5.1 completion of omitted plain trials, D3.13, and the Due, last, regression test
+- F6 (minor): The scoring boundary test omits the no-token requirement
+  Reported locus: D3.5 offline scoring and the Boundary test
+- F7 (major): The publication repair leaves short-session cost attribution without reproducible inputs
+  Reported locus: D3.13, D6.1, and success criterion 12
+
+A second check reported:
+- F1 (major): Code-review trials can lose the exact diff target
+  Reported locus: D1.7 code cases, D3.4 review inputs, and the Review cases test
+- F2 (major): A new commit can leave an incompatible screen follow-up on the release list
+  Reported locus: D4.4, D5.1–D5.3, and the Due, last, regression test
+- F3 (major): A named previous build can predate the required code-review renderer
+  Reported locus: D3.4 commit selection and D5.5 manual reruns
+
+A third check reported:
+- F1 (major): Plan-review trials can use an older copy of a method the rubric invokes
+  Reported locus: D1.3 review-case file checks, D3.4 brief composition, and D5.1 dependency paths
+- F2 (major): Completing an older paused release run can replace a newer result
+  Reported locus: D5.3 restart and last-result rules, D5.1 due selection, and D5.4 regression comparison
+- F3 (minor): The review-case tests omit an unsupported build in a manual rerun
+  Reported locus: D3.4 preflight refusal, D5.5 manual reruns, and the Review cases test
+
+A fourth check reported:
+- F1 (major): The code-review trial no longer specifies which carrier supplies its brief
+  Reported locus: D1.3 review-case checks and D3.4 first complete pass
+- F2 (major): A failed preflight can consume the right to resume a paused release run
+  Reported locus: D3.4 preflight, D5.2 release command, and D5.3 supersession
+- F3 (minor): The restart test can reject a batch that should skip only one scenario
+  Reported locus: D5.3, Failure and recovery, and Testing § Due, last, regression
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only, and read no file outside it. Write nothing except under `review-probes/`, and change no file
+  under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite. Run no `arc` command. Start no trial and call no model.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
