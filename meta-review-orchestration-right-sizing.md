@@ -104,7 +104,8 @@ with no Candidate record. The launch records what each read was given. One compa
 covers a head or base that moved. An accepted stop and an additional pass the Owner chose both survive later commits.
 Each look ends in one ask that carries its fixes and their reads, and the lane ends on its bar. `verify-design-unit`
 runs through publication and `integrate-design-unit` from the pull request to the merge, and results name their next
-command wherever one command carries the step. ADR-051 records the sequence, with amendments to ADR-029, ADR-034 and ADR-035.
+command wherever one command carries the step. ADR-051 records the sequence, with amendments to ADR-029, ADR-034 and
+ADR-035.
 
 **Deviations.** Fifteen amendments, A1 to A15, are in the spec's log. Two criteria are superseded. The landing asks
 show no disclosure line, because attestation already refuses a run given the author's reasoning, and the findings ask
