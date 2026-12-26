@@ -1804,4 +1804,41 @@ findings, each verified at source.
 - **Confirmed.** The lifted run's finished setups bound the hook class at 600,000 effective ms on Windows;
   `NESTED_CALL_LIMIT` needs 214,750 ms on Windows at a class ratio of 3.2 and a factor of 2, which A11 forces.
 
+
+### 5.R3's list, at `b711394cf3`
+
+Found with the source index (`declarationSites`) for sites and bindings, a syntax-tree scan of the tests for timers and
+delays given a literal, and a search of template strings for generated code. 5.R2.b's search for ordered pairs ran
+first, since the pairs' sides are among what takes a name; the pairs go into the table once their sides are named.
+
+- **Ordered pairs** (5.R2.b's search, each a limit a test needs in a set order): P1, the readiness case in
+  `race-process-time-limits.test.ts` (10 s) over `readOnlyGitEndpoint`'s 5 s readiness limit in
+  `helpers/store/read-only-git-remote.ts`; P2, the 90 s `afterAll` in `helpers/removal-sweep.ts` over `SWEEP_BUDGET_MS`
+  (60 s); P3, the 8 s preparation poll in `gate-qualification.test.ts` under its fixed 10 s controller deadline; P4,
+  `BARRIER_WAIT_TIMEOUT_MS` (30 s) over `DEFAULT_READY_TIMEOUT_MS` (20 s) in `e2e/true-race.ts`, the helper pair; and
+  P5, `refWriter`'s 60 s limit in `helpers/store-process-time-limits.test.ts` over the 5 s bound its malformed-report
+  case waits within, which checks the rejection comes long before that limit. The helper-limit tests that hold a child
+  open for a fixed time pair only with limits they check (§ 1.9), which no class moves.
+- **Names needed**, a limit a pair names with no binding a reference can name: P1's 5 s readiness limit, inline in
+  `readOnlyGitEndpoint`; P2's `afterAll`; P3's 8 s poll and 10 s controller deadline, both in the test body; and P5's 60
+  s limit and 5 s bound, both in the test body. The config's three hook defaults (`vitest.config.ts` lines 77, 81 and
+  153) take theirs through a helper's binding. Every helper site the index sees, 18 of them, already has a binding, and
+  no floor or evidenced move exists yet.
+- **A binding that reaches another's class call:** only `NESTED_CALL_LIMIT`, through `nestedRunLimit` over
+  `CALL_LIMIT`'s call at `helpers/call-limit.ts:11`.
+- **Default polls**, given no timeout: 25 direct calls in 10 files (22 `vi.waitFor`, 3 `expect.poll`, no
+  `vi.waitUntil`): `release-commit.e2e.test.ts:302`, `build-generation-lifetime.test.ts:18`,
+  `git-ref-update-session.test.ts:139`, `scripts/verify-integrity.test.ts:136`, `store/projection/engine.test.ts:252`,
+  `store/projection/refresh.test.ts:193`, `build-ownership.test.ts` (100, 209, 266), `local-test-admission.test.ts`
+  (201, 235, 238, 282, 289, 292, 330, 369, 374, 416, 638, 661, 664), `store/projection/lock.test.ts:188` and
+  `store/projection/stat-observations.test.ts` (35, 55); and one in the child code `focused-test-runtime.test.ts`
+  generates, at line 54.
+- **Deadlines and watchdogs on bare values:** in test code, the 2 s early-failure window in `e2e/true-race.ts:150` and
+  P5's 5 s bound at `store-process-time-limits.test.ts:109`; in generated code, the 45 s release deadline in
+  `dev-build-replaced.test.ts:36` and the 5 s lock-release watchdog in the child `git-ref-transaction.test.ts:41`
+  spawns. The 1 s limits in the cases and hook `helpers/deny-read.test.ts` generates are limits its test checks, and
+  stay unscaled. Every other literal timer is a delay, a hold-open timer, a fake operation or a fake-timer window, which
+  sets no limit.
+- **`batch-reader.test.ts`:** its 100 ms limit (line 71) is read after the test sets `process.platform` to `darwin`
+  (line 52), so it takes macOS's factor on every platform.
 ---
