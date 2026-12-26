@@ -7,7 +7,7 @@ import { checkTable, fitClasses, type ClassNeed, type DecidingSample, type FitCl
 import { fitFactors, type PlatformFactor } from "./factors.js";
 import { classNamesByValue, factorOf, FIT_PLATFORMS as platforms, limitsOf, wholeLimit,
   type PlatformFactors } from "./limits.js";
-import { brokenPairs, orderPairs, type ClassOf, type PlatformPair } from "./pairs.js";
+import { brokenPairs, orderPairs, pairSideId, type ClassOf, type PlatformPair } from "./pairs.js";
 import type { Breach, ClassRaise, Listed, RaiseInput, RaisePlan } from "./plan.js";
 import { checkRaisePlan } from "./raise-check.js";
 import type { CaseKey } from "./slowest.js";
@@ -95,10 +95,10 @@ function declarationsOf({ table, settings, declarations, pairs }: RaiseInput): M
     declared.set(id, declaration);
   }
   for (const { outer, inner } of pairs) {
-    const missing = [outer, inner].find(id => !declared.has(id));
-    if (missing !== undefined) {
-      throw new Error(`Time-limit pair ${outer} over ${inner} names no declaration ${missing}. Pair only declarations the `
-        + "fit is given and retry.");
+    const missing = [outer, inner].find(side => typeof side === "string" && !declared.has(side));
+    if (typeof missing === "string") {
+      throw new Error(`Time-limit pair ${pairSideId(outer)} over ${pairSideId(inner)} names no declaration ${missing}. `
+        + "Pair only declarations the fit is given and retry.");
     }
   }
   return declared;
@@ -198,7 +198,10 @@ interface Kept {
 
 function keepPairsInOrder({ current, ordered }: Context, table: TimeLimitTable, proposed: readonly ClassRaise[]): Kept {
   const byInner = new Map<string, PlatformPair[]>();
-  for (const entry of ordered) byInner.set(entry.pair.inner, [...byInner.get(entry.pair.inner) ?? [], entry]);
+  for (const entry of ordered) {
+    const { inner } = entry.pair;
+    if (typeof inner === "string") byInner.set(inner, [...byInner.get(inner) ?? [], entry]);
+  }
   const classesOf = (raises: readonly ClassRaise[]): ReadonlyMap<string, string> =>
     new Map(raises.map(({ id, to }) => [id, to.name]));
   // the pairs a raise breaks where it is the inner, beside the other raises in effect

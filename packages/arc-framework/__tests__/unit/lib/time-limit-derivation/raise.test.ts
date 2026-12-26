@@ -83,6 +83,22 @@ describe("factors", () => {
           innerMs: 2 }] }],
     });
   });
+
+  it("withholds a factor raise above a fixed outer on the pair's platform", () => {
+    const cases = [
+      observed("Linux", "measured", [1000]), observed("Windows", "measured", [2000]), observed("macOS", "measured", [2000]),
+    ];
+    const declarations = [declaration("poll", "helper", "small")];
+    const outer = { fixed: `${file}#DEADLINE`, ms: 1800 };
+    const result = plan(cases, declarations, { pairs: [{ outer, inner: "poll", platforms: ["win32"] }] });
+
+    expect(result).toEqual({
+      factors: { linux: 1, win32: 1.5, darwin: 2 }, added: [], raises: [],
+      listed: [{ kind: "factor-withheld", platform: "win32", fitted: 2, kept: 1.5,
+        breaches: [{ check: "pair", outer: `${file}#DEADLINE`, inner: "poll", platform: "win32",
+          outerMs: 1800, innerMs: 2000 }] }],
+    });
+  });
 });
 
 describe("the ceiling", () => {
@@ -205,6 +221,53 @@ describe("classes", () => {
 });
 
 describe("ordered pairs", () => {
+  it("withholds a class raise that would meet or exceed a fixed outer", () => {
+    const cases = [observed("Linux", "needs large", [3000])];
+    const declarations = [declaration("poll", "case", "small", "needs large")];
+    const outer = { fixed: `${file}#DEADLINE`, ms: 4000 };
+
+    expect(plan(cases, declarations, { pairs: [{ outer, inner: "poll", platforms: ["linux", "darwin"] }] })).toEqual({
+      factors: current, added: [], raises: [],
+      listed: [{ kind: "raise-withheld", id: "poll", from: "small", to: { name: "large", linuxMs: 4000, added: false },
+        breaches: [
+          { check: "pair", outer: `${file}#DEADLINE`, inner: "poll", platform: "linux", outerMs: 4000, innerMs: 4000 },
+          { check: "pair", outer: `${file}#DEADLINE`, inner: "poll", platform: "darwin", outerMs: 4000, innerMs: 5000 },
+        ] }],
+    });
+  });
+
+  it("writes a classed outer's raise above a fixed inner", () => {
+    const cases = [observed("Linux", "needs medium", [1500])];
+    const declarations = [declaration("waits", "case", "small", "needs medium")];
+    const inner = { fixed: `${file}#DEADLINE`, ms: 900 };
+
+    expect(plan(cases, declarations, { pairs: [{ outer: "waits", inner }] })).toEqual({
+      factors: current, added: [], listed: [],
+      raises: [{ id: "waits", from: "small", to: { name: "medium", linuxMs: 2000, added: false } }],
+    });
+  });
+
+  it("lists fixed pairs already out of order by ID and lets the factor rise", () => {
+    const cases = [observed("Linux", "measured", [1000]), observed("Windows", "measured", [2000])];
+    const a = { fixed: `${file}#A`, ms: 1000 };
+    const b = { fixed: `${file}#B`, ms: 1000 };
+    const c = { fixed: `${file}#C`, ms: 2000 };
+
+    expect(plan(cases, [], { pairs: [
+      { outer: b, inner: c, platforms: ["win32"] },
+      { outer: a, inner: c, platforms: ["win32"] },
+      { outer: c, inner: a, platforms: ["win32"] },
+      { outer: a, inner: b, platforms: ["win32"] },
+    ] })).toEqual({
+      factors: { linux: 1, win32: 2, darwin: 1.25 }, added: [], raises: [],
+      listed: [
+        { kind: "pair-out-of-order", outer: `${file}#A`, inner: `${file}#B`, platform: "win32", outerMs: 1000, innerMs: 1000 },
+        { kind: "pair-out-of-order", outer: `${file}#A`, inner: `${file}#C`, platform: "win32", outerMs: 1000, innerMs: 2000 },
+        { kind: "pair-out-of-order", outer: `${file}#B`, inner: `${file}#C`, platform: "win32", outerMs: 1000, innerMs: 2000 },
+      ],
+    });
+  });
+
   it("lists a pair already out of order on each platform, and lets it block nothing", () => {
     const cases = [observed("Linux", "needs large", [3000])];
     const declarations = [declaration("outer", "helper", "small"), declaration("inner", "case", "medium", "needs large")];

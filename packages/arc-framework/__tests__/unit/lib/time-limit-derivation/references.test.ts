@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/github.js";
 import { readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
 import { referenceOf, resolveReference } from "../../../../src/lib/time-limit-derivation/references.js";
+import { resolveReview } from "../../../../src/lib/time-limit-derivation/reviewed-limits.js";
 import { mapRows, type RowMapping } from "../../../../src/lib/time-limit-derivation/row-mapping.js";
 import { indexTestSources, type SourceIndexInput,
   type TestSourceIndex } from "../../../../src/lib/time-limit-derivation/source-index.js";
@@ -94,7 +95,26 @@ describe("resolving a reference", () => {
     const { index, mapping } = mapped(source, rows);
 
     expect(resolveReference({ kind: "binding", file, name: "FIXED" }, index, mapping))
-      .toEqual({ found: "fixed", ms: 7_319 });
+      .toEqual({ found: "fixed", id: `${file}#FIXED`, ms: 7_319 });
+  });
+
+  it("resolves a fixed pair side from source and leaves its floor reference unresolved", () => {
+    const source = original + '\nimport { unscaledTimeLimit } from "../helpers/time-limit.js";'
+      + '\nconst FIXED = unscaledTimeLimit(37_319);';
+    const { index, mapping } = mapped(source, rows);
+    const fixed = { kind: "binding", file, name: "FIXED" } as const;
+    const revision = "3".repeat(40);
+    const reviewed = resolveReview({
+      floors: [{ reference: fixed, platform: "linux", effectiveMs: 20_000, revision }],
+      reviewedInputs: [{ kind: "pair", outer: fixed, inner: binding, platforms: ["linux"], revision }],
+    }, index, mapping);
+
+    expect(reviewed.pairs).toEqual([{
+      outer: { fixed: `${file}#FIXED`, ms: 37_319 }, inner: `${file}:3:19`, platforms: ["linux"],
+    }]);
+    expect(reviewed.unresolved).toEqual([
+      { kind: "unresolved-reference", input: "floor", reference: fixed, found: "fixed", ms: 37_319 },
+    ]);
   });
 
   it("resolves each reference to its declaration after a line shift", () => {

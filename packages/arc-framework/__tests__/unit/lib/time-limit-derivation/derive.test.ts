@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { deriveAndWrite, type DerivationPorts } from "../../../../src/lib/time-limit-derivation/derive.js";
+import { computeDerivation, deriveAndWrite, type DerivationPorts } from "../../../../src/lib/time-limit-derivation/derive.js";
 import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/github.js";
+import { readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
 import { outputDigest } from "../../../../src/lib/time-limit-derivation/record.js";
 import { readTableFile, writeTableFile, type DerivationTableFile } from "../../../../src/lib/time-limit-derivation/table-file.js";
 import { LINUX_REPORT, runReport } from "../../../helpers/time-limit-runs.js";
@@ -48,7 +49,8 @@ function fixture(table = prior, source = testSource, duration = 400, innerDurati
     [tablePath, writeTableFile(table)],
     [testPath, source],
     [failuresPath, JSON.stringify({ entries: [] })],
-    ["__tests__/helpers/time-limit.ts", "export function timeLimit(name: string): number { return 0; }"],
+    ["__tests__/helpers/time-limit.ts", "export function timeLimit(name: string): number { return 0; }\n"
+      + "export function unscaledTimeLimit(ms: number): number { return ms; }"],
   ]);
   const at = (name: string): number => source.split("\n").findIndex(line => line.startsWith(`it("${name}"`)) + 1;
   const report = (scale: number): string => runReport({ [testPath]: [
@@ -107,6 +109,9 @@ const inner = { kind: "binding", file: testPath, name: "INNER" } as const;
 const pair: Extract<DerivationTableFile["reviewedInputs"][number], { kind: "pair" }> = {
   kind: "pair", outer, inner, platforms: ["win32"], revision: priorRevision,
 };
+const fixed = { ...outer, name: "FIXED" };
+const fixedSource = testSource + 'import { unscaledTimeLimit } from "../helpers/time-limit.js";\n'
+  + 'const FIXED = unscaledTimeLimit(7_319);\n';
 
 it("stops on a prior floor breach even when the samples would repair it", () => {
   const { ports, files, writes } = fixture({ ...prior, floors: [
@@ -134,6 +139,19 @@ it("stops on a prior pair tied by rounding on one of its platforms", () => {
     ],
   });
   expect(writes).toEqual([]);
+});
+
+it("stops on a prior classed inner above its fixed outer on a named platform", () => {
+  const table: DerivationTableFile = { ...prior, factors: { ...prior.factors, win32: 8 },
+    reviewedInputs: [{ ...pair, outer: fixed }] };
+  const { ports } = fixture(table, fixedSource);
+  const reading = readDerivation({ nights: 2 }, [], ports.runs);
+
+  expect(computeDerivation({ table, reading, readAt: revision }, ports)).toEqual({
+    status: "stopped", reason: expect.stringMatching(/prior table.*ordered pair.*retry/u),
+    lists: [{ kind: "pair-out-of-order", outer: `${testPath}#FIXED`, inner: `${testPath}:4:15`,
+      platform: "win32", outerMs: 7_319, innerMs: 8_000 }],
+  });
 });
 
 it("lists every missing reviewed reference, including a pair side and a floor for an unnamed call", () => {
@@ -172,10 +190,7 @@ it("lists every candidate of an ambiguous floor reference and writes nothing", (
 });
 
 it("lists a fixed reference for each reviewed input that needs an editable declaration", () => {
-  const fixed = { ...outer, name: "FIXED" };
-  const source = testSource + 'import { unscaledTimeLimit } from "../helpers/time-limit.js";\n'
-    + 'const FIXED = unscaledTimeLimit(7_319);\n';
-  const { ports, files, writes } = fixture({ ...prior,
+  const { ports, writes } = fixture({ ...prior,
     floors: [{ reference: fixed, platform: "linux", effectiveMs: 1000, revision: priorRevision }],
     reviewedInputs: [
       { kind: "helper", reference: fixed, revision: priorRevision },
@@ -183,13 +198,11 @@ it("lists a fixed reference for each reviewed input that needs an editable decla
       { ...pair, outer: fixed },
       { ...pair, inner: fixed },
     ],
-  }, source);
-  const classModule = "__tests__/helpers/time-limit.ts";
-  files.set(classModule, files.get(classModule) + "\nexport function unscaledTimeLimit(ms: number): number { return ms; }");
+  }, fixedSource);
 
   expect(deriveAndWrite({}, ports)).toMatchObject({
     status: "stopped",
-    lists: ["floor", "helper", "move", "pair outer", "pair inner"].map(input =>
+    lists: ["floor", "helper", "move"].map(input =>
       ({ kind: "unresolved-reference", input, reference: fixed, found: "fixed", ms: 7_319 })),
   });
   expect(writes).toEqual([]);

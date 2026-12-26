@@ -21,10 +21,10 @@ export type ReferenceRefusal = "hook" | "helper" | "default" | "no-cases" | "unn
 /** a declaration's reference, or why it has none */
 export type Referenced = { readonly reference: DeclarationReference } | { readonly refused: ReferenceRefusal };
 
-/** a unique declaration, a fixed limit's value, or the absence of a unique match */
+/** a unique declaration, a fixed limit's binding and value, or the absence of a unique match */
 export type Resolved =
   | { readonly found: "one"; readonly id: string }
-  | { readonly found: "fixed"; readonly ms: number }
+  | { readonly found: "fixed"; readonly id: string; readonly ms: number }
   | { readonly found: "none" }
   | { readonly found: "several"; readonly ids: readonly string[] };
 
@@ -64,7 +64,7 @@ export function referenceOf(id: string, { declarations }: Declarations): Referen
 /**
  * the declaration a reference names in the source and mapping as they stand: a binding by its file and name, which must
  * be the only one of that name there, or an unnamed call by the one call every named case is mapped to. a binding to a
- * single checked literal resolves to its value.
+ * single checked literal resolves to its binding ID and value.
  */
 export function resolveReference(reference: DeclarationReference, index: TestSourceIndex, { declarations }: Declarations):
   Resolved {
@@ -73,8 +73,10 @@ export function resolveReference(reference: DeclarationReference, index: TestSou
     const [only] = named;
     if (only === undefined) return { found: "none" };
     if (named.length === 1) {
-      const { source } = only;
-      if (source.kind === "checked" && source.valueMs !== undefined) return { found: "fixed", ms: source.valueMs };
+      const { binding, source } = only;
+      if (source.kind === "checked" && source.valueMs !== undefined) {
+        return { found: "fixed", id: binding.id, ms: source.valueMs };
+      }
       return resolved(sitesOf(source));
     }
     return { found: "several", ids: [...new Set(named.flatMap(({ source }) => sitesOf(source)))].sort(compareText) };

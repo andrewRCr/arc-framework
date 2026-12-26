@@ -1,8 +1,8 @@
-/** the effective limits of ordered pairs of declarations, and which pairs a table and set of classes keep in order */
+/** the effective limits of ordered pairs, and which pairs a table and set of classes keep in order */
 
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import { compareText, type FactorPlatform } from "./arithmetic.js";
-import type { OrderedLimitPair } from "./classes.js";
+import type { OrderedLimitPair, PairSide } from "./classes.js";
 import { FIT_PLATFORMS as platforms, limitsOf } from "./limits.js";
 import type { PairLimits } from "./plan.js";
 
@@ -21,17 +21,26 @@ export interface PairOrder {
   readonly outOfOrder: readonly PairLimits[];
 }
 
+/** the declaration or fixed binding ID used to list a pair side */
+export function pairSideId(side: PairSide): string {
+  return typeof side === "string" ? side : side.fixed;
+}
+
+function effectiveMs(table: TimeLimitTable, classOf: ClassOf, side: PairSide, platform: FactorPlatform): number {
+  return typeof side === "string" ? limitsOf(table, classOf(side))[platform] : side.ms;
+}
+
 /** a pair's outer and inner effective limits on its platform */
 export function pairLimits(table: TimeLimitTable, classOf: ClassOf, { pair, platform }: PlatformPair): PairLimits {
   const { outer, inner } = pair;
-  return { outer, inner, platform, outerMs: limitsOf(table, classOf(outer))[platform],
-    innerMs: limitsOf(table, classOf(inner))[platform] };
+  return { outer: pairSideId(outer), inner: pairSideId(inner), platform,
+    outerMs: effectiveMs(table, classOf, outer, platform), innerMs: effectiveMs(table, classOf, inner, platform) };
 }
 
 /** split each pair on each platform by whether its outer limit is above its inner one */
 export function orderPairs(table: TimeLimitTable, classOf: ClassOf, pairs: readonly OrderedLimitPair[]): PairOrder {
-  const sorted = [...pairs].sort((left, right) => compareText(left.outer, right.outer)
-    || compareText(left.inner, right.inner));
+  const sorted = [...pairs].sort((left, right) => compareText(pairSideId(left.outer), pairSideId(right.outer))
+    || compareText(pairSideId(left.inner), pairSideId(right.inner)));
   const ordered: PlatformPair[] = [];
   const outOfOrder: PairLimits[] = [];
   for (const entry of sorted.flatMap(pair => (pair.platforms ?? platforms).map(platform => ({ pair, platform })))) {

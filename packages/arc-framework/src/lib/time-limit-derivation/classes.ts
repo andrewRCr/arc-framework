@@ -21,10 +21,13 @@ export interface LimitDeclaration {
   readonly floors?: Readonly<Partial<Record<FactorPlatform, number>>>;
 }
 
-/** two declarations whose limits a test needs in order, the outer's effective value above the inner's */
+/** a classed declaration ID or a fixed limit's binding ID and source value in milliseconds */
+export type PairSide = string | { readonly fixed: string; readonly ms: number };
+
+/** two limits a test needs in order, the outer's effective value above the inner's */
 export interface OrderedLimitPair {
-  readonly outer: string;
-  readonly inner: string;
+  readonly outer: PairSide;
+  readonly inner: PairSide;
   /** the platforms that must keep the order, every fit platform when omitted */
   readonly platforms?: readonly FactorPlatform[];
 }

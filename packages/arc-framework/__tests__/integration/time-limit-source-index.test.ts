@@ -6,6 +6,7 @@ import { configDefaults } from "vitest/config";
 import { spotId } from "../../src/lib/time-limit-derivation/declarations.js";
 import { FIT_PLATFORMS, limitsOf } from "../../src/lib/time-limit-derivation/limits.js";
 import { resolveReference } from "../../src/lib/time-limit-derivation/references.js";
+import { resolveReview } from "../../src/lib/time-limit-derivation/reviewed-limits.js";
 import { isModulePath } from "../../src/lib/time-limit-derivation/source-modules.js";
 import { indexTestSources, TEST_DIRECTORY, type Registration, type SourceIndexInput,
   type TestSourceIndex } from "../../src/lib/time-limit-derivation/source-index.js";
@@ -48,7 +49,25 @@ it.each(classBindings)("%s names %s at a unique %s declaration", (file, name, cl
 it("resolves the stalled preparation case's controller deadline to its fixed value", () => {
   const reference = { kind: "binding", file: "__tests__/integration/gate-qualification.test.ts",
     name: "CONTROLLER_DEADLINE" } as const;
-  expect(resolveReference(reference, index, { declarations: [] })).toEqual({ found: "fixed", ms: 10_000 });
+  expect(resolveReference(reference, index, { declarations: [] }))
+    .toEqual({ found: "fixed", id: `${reference.file}#CONTROLLER_DEADLINE`, ms: 10_000 });
+});
+
+it("resolves the controller deadline over the preparation poll's declaration on Linux", () => {
+  const file = "__tests__/integration/gate-qualification.test.ts";
+  const outer = { kind: "binding", file, name: "CONTROLLER_DEADLINE" } as const;
+  const inner = { kind: "binding", file, name: "PREPARATION_POLL_LIMIT" } as const;
+  const source = index.bindings.find(({ binding }) => binding.file === file && binding.name === inner.name)?.source;
+  if (source?.kind !== "class") throw new Error("Expected the preparation poll to name a class");
+
+  const reviewed = resolveReview({ floors: [], reviewedInputs: [
+    { kind: "pair", outer, inner, platforms: ["linux"], revision: "a".repeat(40) },
+  ] }, index, { declarations: [] });
+
+  expect(reviewed.unresolved).toEqual([]);
+  expect(reviewed.pairs).toEqual([{
+    outer: { fixed: `${file}#CONTROLLER_DEADLINE`, ms: 10_000 }, inner: spotId(source.call), platforms: ["linux"],
+  }]);
 });
 
 it("resolves CALL_LIMIT and NESTED_CALL_LIMIT to different declarations", () => {

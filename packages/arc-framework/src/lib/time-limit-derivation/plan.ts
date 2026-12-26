@@ -10,7 +10,7 @@ import type { CaseKey } from "./slowest.js";
 export interface RaiseInput extends Omit<ClassFitInput, "table"> {
   /** the table as it stands, whose classes and factors the plan only raises */
   readonly table: TimeLimitTable;
-  /** pairs of declaration IDs, each outer's effective limit needing to stay above its inner's */
+  /** pairs whose outer limit must stay above the inner on the pair's platforms */
   readonly pairs: readonly OrderedLimitPair[];
 }
 

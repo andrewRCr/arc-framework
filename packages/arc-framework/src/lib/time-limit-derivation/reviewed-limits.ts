@@ -2,7 +2,7 @@
 
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import type { FactorPlatform } from "./arithmetic.js";
-import type { LimitDeclaration, OrderedLimitPair } from "./classes.js";
+import type { LimitDeclaration, OrderedLimitPair, PairSide } from "./classes.js";
 import { FIT_PLATFORMS, limitsOf } from "./limits.js";
 import { brokenPairs, type ClassOf } from "./pairs.js";
 import type { Listed } from "./plan.js";
@@ -16,7 +16,7 @@ export type UnresolvedInput = {
   readonly kind: "unresolved-reference";
   readonly input: "floor" | "helper" | "move" | "pair outer" | "pair inner";
   readonly reference: DeclarationReference;
-} & Exclude<Resolved, { found: "one" }>;
+} & (Exclude<Resolved, { found: "one" | "fixed" }> | { readonly found: "fixed"; readonly ms: number });
 
 /** the declarations with their floors and the ordered pairs the fit must keep */
 export interface ReviewedLimits {
@@ -25,24 +25,29 @@ export interface ReviewedLimits {
   readonly unresolved: readonly UnresolvedInput[];
 }
 
-/** tie the reviewed inputs to the declarations the index and mapping establish */
-export function resolveReview(table: DerivationTableFile, index: TestSourceIndex, mapping: RowMapping): ReviewedLimits {
+/** tie reviewed inputs to the classed declarations and fixed limits the source establishes */
+export function resolveReview({ floors: reviewedFloors, reviewedInputs }: Pick<DerivationTableFile, "floors" | "reviewedInputs">,
+  index: TestSourceIndex, mapping: Pick<RowMapping, "declarations">): ReviewedLimits {
   const unresolved: UnresolvedInput[] = [];
-  const resolve = (input: UnresolvedInput["input"], reference: DeclarationReference): string | undefined => {
+  const resolve = (input: UnresolvedInput["input"], reference: DeclarationReference): PairSide | undefined => {
     const result = resolveReference(reference, index, mapping);
     if (result.found === "one") return result.id;
-    unresolved.push({ kind: "unresolved-reference", input, reference, ...result });
+    if (result.found === "fixed" && (input === "pair outer" || input === "pair inner")) {
+      return { fixed: result.id, ms: result.ms };
+    }
+    const refused = result.found === "fixed" ? { found: result.found, ms: result.ms } : result;
+    unresolved.push({ kind: "unresolved-reference", input, reference, ...refused });
     return undefined;
   };
   const floors = new Map<string, Partial<Record<FactorPlatform, number>>>();
-  for (const { reference, platform, effectiveMs } of table.floors) {
+  for (const { reference, platform, effectiveMs } of reviewedFloors) {
     const id = resolve("floor", reference);
-    if (id === undefined) continue;
+    if (typeof id !== "string") continue;
     const limits = floors.get(id) ?? {};
     limits[platform] = Math.max(limits[platform] ?? 0, effectiveMs);
     floors.set(id, limits);
   }
-  const pairs = table.reviewedInputs.flatMap((input): OrderedLimitPair[] => {
+  const pairs = reviewedInputs.flatMap((input): OrderedLimitPair[] => {
     if (input.kind !== "pair") {
       resolve(input.kind, input.reference);
       return [];
