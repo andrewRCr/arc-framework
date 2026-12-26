@@ -481,3 +481,14 @@ rule, which is new design.
 
 Two corrections were made while grounding these fixes: D3.4 and D5.5 no longer say that a review case's repository is
 rebuilt with the ARC build.
+
+**Fix check, round 2 since pass 1.** The reviewer was independent. Its report is `7c2ed53f….md` and its prompt
+`2cd5203c….md`, in the same folder. Every finding was checked at source, and all three were approved as fixes. The same
+two causes had now drawn findings in three looks in a row, so both rules were cut back to what must be true instead of
+being repaired again. If the next look finds either cause, it goes back as a design decision, with no further repair.
+
+| Finding | Grade | Cause                | What the spec now says                                                                                                                                                                                                                                  |
+| ------- | ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | review trial inputs  | D3.4 states what must be true: both reviewers get one repository and are told one target, and nothing there shows how a fault was settled. How ARC's brief is composed moves to the scenario's own files, with a line in D1.3's table for their review. |
+| F3      | minor | review trial inputs  | D3.4: a commit whose brief those files cannot compose is refused before any trial. Graded below the reviewer's major: it takes a hand-picked old commit.                                                                                                |
+| F2      | major | trials read together | D4.4, D5.1, D5.2, D5.3: the release list shows only what is due. A run is continued at its own commit, or the scenario runs afresh.                                                                                                                     |
