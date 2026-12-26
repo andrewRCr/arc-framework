@@ -182,7 +182,9 @@ prose. Offer no companion: Step 5's launch admits the independent criteria read.
 
 Mark each criterion in the task list's Success Criteria section (see [task-list-formatting
 strategy][task-list-formatting] § Success Criteria Section for format) using the three-state model. On a singleton,
-write the marks there after Step 5's launch records them, since the sizing binds the task list as it was:
+write the marks there after Step 5's launch records them, since the sizing binds the task list as it was. Change only
+the checkboxes, since the launch knows each criterion by its text; a note goes in the mark's `deviation` and the
+[verification record](#verification-record) instead.
 
 - `[x]` — **Met.** Criterion satisfied as planned, or addressed differently (add a
   **Deviation** note).
@@ -371,8 +373,8 @@ off. A routed code read that no reader can run ends only in [an accepted stop][c
 - The code read follows [code-review's local operation][code-local-operation]. When its source reads on the pull
   request, it is owed there after publication, and only the criteria read runs here.
 - The criteria read follows the [independent companion][verification-companion]'s brief, with no offer. Give it the
-  design the launch or the prepared read returned, both parts of a layered one. A project or a missing reader can skip
-  it; the ask then says that only the walk verified the criteria.
+  design the launch or the prepared read returned, both parts of a layered one. Only a missing reader skips it; the ask
+  then says that only the walk verified the criteria.
 
 **Ask once for the look.** When both have returned, put everything they leave to decide to the Owner in one [findings
 round][code-findings-round], with any finding the author check left for the Owner. When neither leaves anything, there
@@ -385,11 +387,12 @@ pushed before publication. A fix that changes what ships updates Step 4's notes.
 
 ### Mark the criteria again after a fix
 
-A fix, or any other change that got a read, leaves the marks standing for the earlier head. **No result names this
-step,** so take it from the event: every fix owes it once its reads are done. A code fix the comparison carries gets no
-read and keeps the marks. A launch may also show it, with `criteriaMarks` at `re-mark-after-read` or
-`re-mark-required`, but a prepared or hosted read shows nothing. Size the current head, walk every criterion again, and
-record the walk with `arc review launch - --json`:
+A fix, or any other change that got a read, leaves the marks standing for the earlier head, and every criterion is owed
+a new one once the change's reads are done. A code fix the comparison carries gets no read and keeps the marks. The
+result each ask reads says so with `landingReads.criteriaMarksOwed`, and a launch may say it sooner, with
+`criteriaMarks` at `re-mark-after-read` or `re-mark-required`. Where the head still needs a launch to record a read that
+no reader can run, make that launch first. Size the current head, walk every criterion again, and record the walk with
+`arc review launch - --json`:
 
 ```json
 {"schemaVersion": 1, "purpose": "marks-only", "sizedAt": "<payload.sizedAt>", "marks": ["<one for each criterion>"]}
@@ -419,9 +422,10 @@ waits for the answer.
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop before publication. Show the design unit and its head; from `landingReads`, each
-> criterion's mark, evidence and deviation, and each read's result, its reason for being skipped, or that the code read
-> is still owed on the pull request; the composed notes; and the `Active → Integrating` transition. Say that approval
-> closes the verification task. Close with `Approve publication?` and await approval.
+> criterion's mark, evidence and deviation, whether every criterion is owed a new mark, and each read's result, its state
+> where it has none, its reason for being skipped, or that the code read is still owed on the pull request; the composed
+> notes; and the `Active → Integrating` transition. Say that approval closes the verification task. Close with
+> `Approve publication?` and await approval.
 
 The Owner may choose another complete pass instead. Enter Step 5's command again with the lane file's
 `standard.additionalPassAuthorization` set to `headSha`, `precedingProducerId` from `closure.creditedLook.producerId`,
@@ -443,7 +447,7 @@ That is not an approval to publish.
    often publication is retried.
 
 Read `status`, since a stop can exit 0. `commit-required` means the review copy of the design is staged and publication
-is not claimed:
+is not claimed, as it is wherever the project's commit interlock is not `on-workflow`:
 
 > [!CAUTION]
 > `commit-interlock` release — run the printed `continuation`, which commits that one path as `workflowCommit`.

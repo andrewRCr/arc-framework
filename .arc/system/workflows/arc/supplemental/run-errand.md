@@ -296,7 +296,8 @@ pass for the same content counts. Save each result as it arrives, for [the landi
    command that opens the pull request; give it the two files. It first returns the push this head needs:
 
    > [!CAUTION]
-   > `push-interlock` release — `workflowPush`: `-u origin <branch>`.
+   > `push-interlock` release — `workflowPush`: the printed push. Where it runs the release wrapper, first confirm that
+   > the branch is still at the printed head.
 
    Its `retry` then opens, reopens or reuses the pull request under the project's merge lock. Never create one by hand.
    `merged-at-head / complete` enters Complete. From here every request carries the pull request's number. Publish each
@@ -417,6 +418,8 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    only on that typed result:
 
    - `merged / complete` enters Complete.
+   - `merged / retry` landed the Errand without closing it. Repair what its `detail` reports, then run its continuation,
+     which closes the Errand without merging again.
    - `review-closure-open / retry` finishes the review it names by Step 2 or 4, then runs its continuation.
    - `awaiting-checks / retry`, `host-pending / retry`, and any other `retry` stop with the exact continuation intact. A
      later re-entry runs only that continuation; never poll or repeat the merge.
@@ -429,14 +432,14 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    Dispatch that base merge's own result:
 
    - `merged / run-quality-gates` — when `dependencyChange` is not null, reinstall the project's dependencies first.
-     Then request `arc check new-head --from <pre-merge head> --json`, using the returned `expectedHead`, publish by
-     Step 3, and return to Step 5 for fresh approval.
+     Then run its continuation, the check of the merged head, publish by Step 3, and return to Step 5 for fresh approval.
    - `skipped-clean / continue-reconcile`, `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
      `head-contained-by-base / rerun-checkpoint` return to Step 5 without gates or push.
    - `conflict / stop` with a `remedy` leaves the merge in progress. Resolve the named paths, stop as Step 3 says before
-     committing, then run the remedy. Its `merged / run-quality-gates` also names the `review` the resolution owes. Run
-     a `local-read` before the push, preparing it with the supplied difference and paths. For `push-for-hosted`, push
-     the checked head under the push interlock, then run its continuation for the hosted request. `accepted-stop` takes
+     committing, then run the remedy, with `localCodeReaderUnavailable: true` where the configured local reader cannot
+     run. Its `merged / run-quality-gates` also names the `review` the resolution owes. Run a `local-read` by its printed
+     prepare after the check and before the push. For `push-for-hosted`, push the checked head under the push interlock,
+     then run its continuation for the hosted request. `accepted-stop` takes
      the [stop line][code-stop-line]. Publish a head not yet pushed by Step 3, then return to Step 5.
    - Any other `conflict / stop` or `blocked / stop` renders the supplied explanation and stops.
 
@@ -475,11 +478,11 @@ role before the session can leave.
 
 ### Complete
 
-Under full protection, `arc errand merge` closes the Errand it lands. Follow the result's `close`: `closed` is done, so
-run no second close, and relay its `notice` where it has one; `not-run` or `blocked` gives a `detail` and a `remedy` to
-follow. Then return to the `parentCheckoutPath` retained at launch, or to the primary checkout when there was none. That
-is the `restorationCheckoutPath` below, and `arc errand next --json` there supplies `nextOffer`, `leftOut` and
-`skipped`.
+Under full protection, `arc errand merge` closes the Errand it lands once the host confirms the landing commit. Follow
+the result's `close`: `closed` is done, so run no second close, and relay its `notice` where it has one. Otherwise
+finish Step 6's `merged / retry` first. Then return to the `parentCheckoutPath` retained at launch, or to the primary
+checkout when there was none. That is the `restorationCheckoutPath` below, and `arc errand next --json` there supplies
+`nextOffer`, `leftOut` and `skipped`.
 
 On exact no-tracked-change proof or a merge made outside this workflow (full), or final commit (partial), invoke
 `arc errand close <slug> --json` and consume the typed terminal result above. Its exact `subject` / `generation`,

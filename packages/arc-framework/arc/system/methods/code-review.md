@@ -123,18 +123,18 @@ before its merge gate so fixes precede verification evidence.
 **Signature:** At a ready local action, resume, reduction, or operator repair, take the immutable operation and caller
 continuation; leave its public typed result or explicit stop.
 
-Launch only from `ready / launch-review`. When no fresh context can run the evaluator, the lane is not skipped: report
-that the review could not run, and stop. On a singleton or an Errand, report it as `localCodeReaderUnavailable: true` in
-the printed step's input, which routes the read to another source or offers the stop. Only the project turns standard
-review off, with `review.standard_sources: []`.
+Launch only from `ready / launch-review`. When no fresh context can run the evaluator, never skip the lane: report that
+the review could not run, and stop. On a singleton or an Errand, give `localCodeReaderUnavailable: true` in the printed
+step's input (`--local-code-reader-unavailable` on `arc review status`), which routes the read to another source or
+offers the stop. Only the project turns standard review off, with `review.standard_sources: []`.
 
 When the returned instructions name earlier findings to re-examine, hand the evaluator each one's text word for word
 from the report that raised it, and nothing of your own about them: no summary, title, disposition, or reason for the
 fix. Where you no longer have that report, hand over nothing in its place; the instructions give each location.
 
-An evaluator in a separate session starts in the returned review root. The evaluator returns its status, result,
-findings, run identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own
-checkout, whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
+An evaluator in a separate session starts in the returned review root. It returns its status, result, findings, run
+identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own checkout,
+whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
 report that explains it by its run's `reviewRunId`, not by a path, and its `findingId` ends in the number its reviewer
 gave it, as `pass-2-F4`, which labels it in the findings report. Keep each returned report outside the review root,
 where that `reviewRunId` finds it, for as long as its findings are unanswered, and leave no copy in the root. Resume
@@ -159,8 +159,8 @@ failure the Owner accepted; otherwise it returns one of three stops and records 
 For a rerun by a fresh evaluator of the same kind, call `arc review local prepare -` again: it returns the pending
 review with its stored instructions. For another kind of evaluator, cancel the review and prepare it again. On a
 singleton or an Errand, a cancelled pass the Owner chose has one replacement on that approval, by the same evaluator on
-the same terms: prepare it with a new launch and the cancelled one's ID as `retryOfLaunchId`. Another evaluator for it
-needs fresh approval.
+the same terms: run the printed prepare with a new launch and, where it asks, the cancelled one's ID as
+`retryOfLaunchId`. Another evaluator for it needs fresh approval.
 
 A recorded result returns its `disclosureLine`, as do resume for an ended review and reduce. The line names anything the
 evaluator read that may hold the author's notes, or a review it was not assigned, and is otherwise null. With a delivery
@@ -480,16 +480,16 @@ pass; leave a recorded accepted stop, or review continuing.
 
 An accepted stop ends a singleton's or a full Errand's review on the Owner's word. It is recorded as accepted risk and
 never reads as a clean result. The Owner can give one at any point, before the first pass and before a pull request
-included. Where no reader can run a routed review, it is the only way on: never skip a review yourself.
+included. Where no reader can run a routed review, it is the only way on.
 
 1. **Offer it** where a printed step does, where a look's ask carries one, or where the Owner asks to end review or
    declines a read. With nothing printed, run `arc review stop - --json` with `{"schemaVersion": 1, "action": "offer"}`,
    plus `terms` where the stop settles anything: the approved `fixes` that get no read, the `withdrawals`, and the
    `heldPass` it ends. A code withdrawal names its whole approved set.
-2. **Show it** from `payload.offer` and `disclosure`: the head and base it accepts, the complete passes behind it, the
-   reads its fixes would otherwise get, the criteria it leaves unconfirmed, and any held pass it ends. Say that later
-   hosted findings stay on the pull request, outside this review, and that another complete pass stays available.
-   Recommend by [review-model's successor passes][successor-passes].
+2. **Show it** from `payload.offer` and `disclosure`: the head and base it accepts, the reads its fixes would otherwise
+   get, the criteria it leaves unconfirmed, and any held pass it ends. Say that later hosted findings stay outside this
+   review, and that another complete pass stays available. Recommend by [review-model's successor
+   passes][successor-passes].
 
    > [!IMPORTANT]
    > `workflow-interlock`: Stop at the offer. Await the Owner's explicit acceptance of it before recording anything; an
@@ -499,7 +499,7 @@ included. Where no reader can run a routed review, it is the only way on: never 
    and `fixRound` where the offer's text names a round. An offer carried by a look's ask prints no acceptance: once the
    reply is recorded, send
    `{"schemaVersion": 1, "action": "accept", "offerReference": "<it>", "judgment": {"mode": "owner-accepted", …}}` with
-   the `offerReference` in `payload.stopOffer.payload`. If the offer moved, the refusal prints the one to show instead.
+   the `offerReference` in `payload.stopOffer.payload`. Add any `payload.fixRound` the reply returned as `fixRound`.
 4. **Return** to the calling step, which reads the stop from its record.
 
 The stop ends what review owes, not what was approved. Findings already returned still need dispositions, approved fixes

@@ -471,9 +471,10 @@ occupancy. The item's branch link, when it has one, identifies its work branch.
 the unit's files according to the record's placement, the checkout's occupancy, and its view settings. The branch
 carries code and any applicable spec export for review.
 
-**Archive eligibility.** The closing content is composed before publication, and the integration workflow checks it with
-task completion. Archival takes a design unit in `Integrating` and records it as `Shipped`, with timing set by
-[§ Archival](#archival). Branch cleanup follows delivery closeout and archive completion.
+**Archive eligibility.** The closing content is composed before publication, or after the member reviews with a Delivery
+Plan, and the integration workflow checks it with task completion. Archival takes a design unit in `Integrating` and
+records it as `Shipped`, with timing set by [§ Archival](#archival). Branch cleanup follows delivery closeout and
+archive completion.
 
 ---
 

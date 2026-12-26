@@ -70,9 +70,9 @@ change request and no review step: it pushes to the base branch under the push i
 | The CLI    | Which look comes next; what a recorded approval already covers; whether a review carries to a   |
 |            | moved head, and what is read when it does not; the next command and the state it needs          |
 | The agent  | Verifying findings and proposing dispositions; authored text; resolving a base conflict that is |
-|            | not a design question, once a design unit's review has settled, disclosed at the stop that      |
-|            | follows. An Errand's resolution, and one made before that point, goes to the Owner before its   |
-|            | commit                                                                                          |
+|            | not a design question, once a design unit's review has settled and the host's admission         |
+|            | evidence is complete, disclosed at the stop that follows. Any other resolution, an Errand's     |
+|            | included, goes to the Owner before its commit                                                   |
 | The Owner  | The review terms, once; each look's dispositions; leaving the terms by another complete pass or |
 |            | an accepted stop; publication; the merge                                                        |
 

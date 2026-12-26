@@ -117,8 +117,8 @@ critical or major finding, and clean reads of its fixes.
   complete pass or an accepted stop. At the last allowed pass that is the ceiling choice.
 - Under `incremental`, clean local reads of the fixes close the lane. The ask says so and shows the pass's critical and
   major count; recommend another complete pass when that count warrants one.
-- Each read counts its own findings, so a criteria finding never moves the code lane, and a hosted completion the
-  command refused does not meet the bar whatever it found.
+- Each read counts its own findings, so a criteria finding never moves the code lane. A hosted completion the command
+  refused neither meets the bar nor clears a pass still owed, whatever it found.
 - A clean read of a fix means the fix holds. A finding it shows unresolved is a new one, and is disposed again.
 
 The rules below govern adversarial passes, and a code lane under a delivery plan.
