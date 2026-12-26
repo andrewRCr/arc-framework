@@ -1,0 +1,70 @@
+findings:
+  - id: F1
+    title: Removing the reasoning-level check also removed the rule for an observed model mismatch
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.9, D3.10 and D3.13, tasks-workflow-eval-harness.md 2.2.e and 2.3.d
+    evidence: >-
+      The kept specification at lines 691 and 1154 and the kept task list at line 249 covered both model and reasoning-level mismatches. The diff removes both. D3.10 still makes the model a run term and requires preventing a different trial from starting. In claude_code_agent.py, `_build_claude_query` supplies the requested model and `on_assistant_message` separately records the responding model. A probe of `_finalize_result` in orchestrator.py with two differently modeled turns returned only the last model. With no observed model it returned the configured one.
+    rationale: >-
+      A mismatch first visible in the response cannot be prevented before launch. One implementation can count the attempt under the configured model, another can void it and retry. Even an entire version consistently answered by the wrong model escapes a check limited to differences between trials. Define and test the outcome of a late model mismatch independently of the reasoning-level change.
+    fails: >-
+      New failure and behavioral grounding. The reasoning-level repair removed a separate validity control while retaining the model invariant that depended on it.
+
+  - id: F2
+    title: The mixed-level rule has no defined reading when a writer and its reader run at different levels
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.8 lines 363–370 and D3.13 lines 770–786, tasks-workflow-eval-harness.md 3.4.c and 5.6.a
+    evidence: >-
+      D1.8 makes the writer and reader separate harness trials through D3.11 and one trial in the result. D3.13 requires an agent level in each result row and makes a version with differing trial levels counts only. Task 3.4.c preserves the two session costs but specifies no corresponding treatment of their levels. Probing `_build_command` in subprocess_cli.py confirmed that an unset effort supplies no effort argument. A synthetic record probe of `session` in real_sessions.py retained two distinct effort observations for one model.
+    rationale: >-
+      Suppose a writer finishes before a stop and its reader resumes at a different default level. A builder using the reader's level can compare that result with the draft reader. Another builder treating both sessions as observations makes the spec version counts only. The former run-wide invariant covered each session. Specify how both observations survive into the result and determine eligibility, including the writer-only outcome.
+    fails: >-
+      Propagation and completeness. Moving the level check from attempt validity to result interpretation leaves the composite trial without a settled reading.
+
+  - id: F3
+    title: The gate tests still permit a success threshold to override an incomplete or mixed-level gate
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.9, D3.13 and D4.5 lines 866–877, tasks-workflow-eval-harness.md 3.5.b–c and 3.7.a
+    evidence: >-
+      Task 3.5.c requires every gate-table row and 3.7.a exercises a passing gate. Neither requires the intersection of two successes with a missing third trial identified in round-1-report.md. Probing `s5start` in screen.py with a correct report and one of the two required passages returned counts false. With both passages it returned counts true. Enumerating the gate predicates showed that two successes and one missing trial meet both the success threshold and the insufficient-count condition. The new mixed-level test appears only in the publication task.
+    rationale: >-
+      A reader checking the success threshold first can pass representative tests for every table row and admit a comparison after the third trial twice missed required text. It can also admit a gate with three successes at mixed levels before publication reduces that gate to counts only. Exercise both cases at the gate decision, with eligibility established before the success threshold.
+    fails: >-
+      Closure and propagation and completeness. The new text-delivery and level rules have consequences for admitting a comparison that the assigned gate tests do not establish.
+
+  - id: F4
+    title: The resumed comparison's gate reference is still unproved in the published run table
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.3.d, 3.7.a and 5.6.a, spec-workflow-eval-harness.md D3.13 and D6.1
+    evidence: >-
+      The new 3.7.a demonstration ends with the resumed comparison record retaining the gate. Task 5.6.a reads already prepared result tables and has no assertion carrying that reference through publication. D6.6 schedules no new counting handoff comparison. A probe of the trial construction in `run` in batch.py produced stable identities on restart and distinct identities across batches, with no gate field. The historical connection in rules-comparison-2.md was recorded separately.
+    rationale: >-
+      The batch can retain the selected gate while the conversion to published rows loses it. Both the new demonstration and a publisher tested on constructed tables can then pass. Carry the resumed comparison through production table creation and verify the published reference, including a comparison dropped before its first trial.
+    fails: >-
+      Closure and propagation and completeness. The earlier finding expressly included publication. The added executable demonstration stops before that boundary.
+
+  - id: F5
+    title: Separate published costs still do not establish separate prices before a run is approved
+    severity: major
+    locus: tasks-workflow-eval-harness.md Phase 5 design decisions, 5.2.b, 5.3 and 5.6.a, spec-workflow-eval-harness.md Terms and Testing
+    evidence: >-
+      The change adds cost to the prohibition on combining cases in a published figure. Task 5.2.b still provides a combined estimate for two plans. Task 5.3 requires individual case prices in the request, but no assigned test checks those prices. In cost_view.py, `batch` groups by scenario and arm. Probing that expression with two cases under one scenario and arm merged their distinct measured costs from batch-1-cost-raw.txt into one group.
+    rationale: >-
+      A builder can use a pooled estimate for each case when requesting approval and calculate separate observed costs afterward. The revised publication test passes in that implementation. Exercise two cases with unequal measured costs and check the individual estimates used for the request as well as their published costs.
+    fails: >-
+      Closure and behavioral grounding. The earlier pricing finding survives at the point where the spending decision is made.
+
+withstood:
+  - >-
+    The complete kept-version comparison found no substantive change to the notes and no additional substantive edits outside the reported regions. The combined model and level deletion is addressed in F1.
+  - >-
+    The dropped-run exception now expressly covers trials, pending slip checks and scoring on restart. Probing `partition_for_resume` in batch.py placed an executed unscored row in the grading queue regardless of a synthetic dropped flag, confirming why the new harness-level exception matters.
+  - >-
+    D3.9 and D4.2 now explicitly cover gate text delivery. The full and cut variants of `s5start` in screen.py distinguished receipt of both passages from receipt of only one in focused probes.
+  - >-
+    The revised attempt criterion preserves scenario exclusion as an independent cause of missingness. A probe of `s1flaky` in screen.py with passing-only observations produced an excluded trial with no wrong outcome.
+  - >-
+    D1.5 no longer attributes the stronger surviving-work check to the historical scorer. In a disposable repository, `design` in score.py detected an uncommitted source edit and missed both the committed edit and a new root implementation file.
+
+verdict: >-
+  The changes do not yet hold sufficiently to build from the task list. Fold-scope runner independent. No session files loaded.
