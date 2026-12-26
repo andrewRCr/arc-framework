@@ -245,30 +245,35 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");
 }, caseLimitMs);
 
-it("replays a joint release when the criteria read alone has an approved fix", async () => {
-  const f = await checkout(undefined, "open");
-  const { criteria, source } = await codeAndCriteria(f, "code");
-  const request = jointProposal(source, criteria);
+it.each(["open", "none"] as const)("releases the criteria fix and names the complete pass when publication is %s", async publication => {
+  const f = await checkout(undefined, publication, 1);
+  const { criteria, source } = await codeAndCriteria(f, "code", { ...finding, severity: "major" });
+  const request = jointProposal(source, criteria, "major");
   const offered = readResult(await f.review(["respond"], request), 0);
   const { reference, revision } = offered.payload.ask;
   const change = { findingId: finding.findingId, read: "code", disposition: "reject" };
   const revised = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
+  expect.soft(revised.payload.dispositionReportText).toContain(publication === "open"
+    ? "arc review status --additional-pass" : "arc review pre-publication with standard.additionalPassAuthorization");
   const approval = revised.continuation;
-  const replies = [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }];
+  const replies = publication === "open"
+    ? [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] : [];
   const approve = () => f.cli(withResultJson(approval.argv.slice(1)), { ...approval.stdin, reply: {
     ...approval.stdin.reply, groupIds: revised.payload.ask.groups.map((group: { groupId: string }) => group.groupId),
     approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" },
-    policyRequest: approval.stdin.reply.policyRequest ?? undefined, postPublicationFixAnswers: replies,
+    policyRequest: approval.stdin.reply.policyRequest ?? undefined,
+    ...(replies.length === 0 ? {} : { postPublicationFixAnswers: replies }),
   } });
   const release = readResult(await approve(), 0);
   const { fixRound } = release.payload;
   expect(release).toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix", payload: {
-    criteriaRecord: { key: { number: 1 } }, postPublicationFixAnswers: replies,
+    criteriaRecord: { key: { number: 1 } }, ...(replies.length === 0 ? {} : { postPublicationFixAnswers: replies }),
     commitMessage: expect.stringContaining("Criteria pass 1:\n- coverage:F1: criteria / fix"),
   }, continuation: { argv: ["arc", "review", "launch", "-"], stdin: { fixRound } } });
   expect(parseReviewFixRound(fixRound)).toEqual({ repositoryId: expect.any(String), owner: f.owner,
     criteria: { pass: 1, findingIds: ["coverage:F1"] },
-    answers: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] });
+    ...(replies.length === 0 ? {} : { answers: replies.map(({ findingId: fixId, shippedOutcomeChanged, addsDeferral }) =>
+      ({ fixId, shippedOutcomeChanged, addsDeferral })) }) });
   expect(readResult(await approve(), 0)).toEqual(release);
   expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [{ value: {
     dispositionSet: { findings: [{ findingId: finding.findingId, disposition: "reject" }] },
@@ -282,13 +287,52 @@ it("replays a joint release when the criteria read alone has an approved fix", a
   const headSha = await f.git("rev-parse", "HEAD");
   const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
+  const marks = [{ locus: "Success Criteria > 1", state: "[x]", evidence: checkPath, deviation: null }];
   const launched = readResult(await f.cli(withResultJson(release.continuation.argv.slice(1)), {
-    ...release.continuation.stdin, ...launchSizing(sizing),
-    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: checkPath, deviation: null }],
+    ...release.continuation.stdin, ...launchSizing(sizing), marks,
   }), 0);
   expect(launched).toMatchObject({ state: "recorded", payload: { launch: { criteriaRead: { fixesOf: 1 },
-    postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] } } });
+    ...(publication === "open" ? { postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] } : {}),
+  } } });
+  if (publication === "none") await authorizePassAfterFix(f, headSha,
+    { launchId: launched.payload.launch.id, marks, ...launchSizing(sizing) });
 }, caseLimitMs);
+
+async function authorizePassAfterFix(f: Fixture, headSha: string,
+  { launchId, ...launch }: ReturnType<typeof launchSizing> & { launchId: string; marks: object[] }) {
+  const changeSet = join(f.cwd, ".git", "change-set.json");
+  const lanes = join(f.cwd, ".git", "lanes.json");
+  const result = join(f.cwd, ".git", "returned-read.json");
+  const { rubric, report } = adversarialPassFixture("criteria");
+  const standard = { scopeMode: "whole-target" };
+  await Promise.all([
+    writeFile(changeSet, JSON.stringify({ changeSetState: "known", ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" })),
+    writeFile(lanes, JSON.stringify({ standard })),
+    writeFile(result, JSON.stringify({ schemaVersion: 1, launchId, rubric, report, pass: { number: 2, cap: 2 },
+      stopReason: "converged", overCapApproval: null })),
+  ]);
+  const argv = ["review", "pre-publication", slug, "--self-review", "settled", "--change-set", changeSet, "--lanes", lanes, "--json"];
+  const open = readResult(await f.cli([...argv, "--criteria-result", result]), 1);
+  expect(open).toMatchObject({ closure: { blockers: [{ kind: "code-read-owed", headSha }] },
+    remedy: { argv: ["arc", "review", "local", "prepare", "-"] } });
+  const prepared = await prepareRead(f.review, {
+    ...open.remedy.stdin, evaluatorIdentity: localPrepareRequest().evaluatorIdentity, launch: { ...open.remedy.stdin.launch, ...launch },
+  }, "incremental");
+  await attestRead(f.review, prepared, "fixed-head-difference");
+  const progress = await f.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+  if (progress === undefined) throw new Error("Expected launched pass progress");
+  expect(progress.completePasses).toBe(1);
+  await writeFile(lanes, JSON.stringify({ standard: { ...standard, additionalPassAuthorization: {
+    headSha, precedingProducerId: prepared.operationId, completedPasses: progress.completedPasses, nextPass: progress.next,
+  } } }));
+  const authorized = readResult(await f.cli([...argv, "--criteria-result", result]), 0);
+  expect(authorized).toMatchObject({ closure: { blockers: expect.arrayContaining([
+    expect.objectContaining({ kind: "additional-pass-owed", headSha }),
+  ]) } });
+  await writeFile(lanes, JSON.stringify({ standard }));
+  const resumed = readResult(await f.cli(argv), 0);
+  expect(resumed.closure.blockers).toEqual(authorized.closure.blockers);
+}
 
 it("refuses to ask two published fix questions with the same finding ID", async () => {
   const f = await checkout(undefined, "open");
@@ -532,7 +576,7 @@ it("offers the ceiling choice and an exact stop when the criteria fix needs a co
     laneOffer: { critical: 0, major: 0, acceptedStop: true,
       completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } },
     stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.mergeBase } }, criteriaFixFindingIds: ["coverage:F1"] },
-    dispositionReportText: expect.stringContaining("requires a ceiling override. Take it with arc review status --ceiling-override after this answer."),
+    dispositionReportText: expect.stringContaining("arc review status --additional-pass"),
   } });
   const { reference, revision } = ask.payload.ask;
   const approved = readResult(await f.respond({ ...request, reply: { action: "approve", reference, revision, groupIds: ["criteria"],

@@ -83,7 +83,10 @@ it.each(["singleton", "errand"] as const)("shows the code fix reader and runnabl
   expect(response.payload.dispositionReportText).toContain("Complete pass (codex-pr): requires a ceiling override");
 });
 
-it("offers the complete pass a criteria fix alone needs, and names the command that takes it", async () => {
+it.each([
+  { published: false, command: "arc review pre-publication with standard.additionalPassAuthorization" },
+  { published: true, command: "arc review status --additional-pass" },
+])("names $command when only the criteria read has fixes", async ({ published, command }) => {
   const records = fixture(undefined, undefined, { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: "example", headSha: objectId("c") });
   const deps: RespondCommandDependencies = dependencies(records);
   const criteria = { launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", record: criteriaRecord,
@@ -92,7 +95,7 @@ it("offers the complete pass a criteria fix alone needs, and names the command t
   Object.assign(deps, { usesLaunchedAuthority: async () => true, readProposalCriteriaLaunch: async () => criteria.launchId,
     readConfiguredLanePolicy: async () => ({ maxPasses: 1, sources: ["codex-pr"] }),
     readProvisionalPassFacts: async (input: Parameters<RespondCommandDependencies["readProvisionalPassFacts"]>[0]) => ({
-      ...await readFacts(input), completePassSources: ["codex-pr"],
+      ...await readFacts(input), completePassSources: ["codex-pr"], published,
       fixReader: { kind: "hosted", sources: ["codex-pr"], coverage: "complete", scope: "whole-target" },
     }),
   });
@@ -105,8 +108,28 @@ it("offers the complete pass a criteria fix alone needs, and names the command t
   expect(response.payload.provisionalPassAssessment).toMatchObject({
     laneOffer: { critical: 0, major: 0, acceptedStop: true, completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } } });
   expect(response.payload.dispositionReportText).toContain("and complete hosted read (codex-pr) if admitted at the fixed head.");
-  expect(response.payload.dispositionReportText).toContain(
-    "requires a ceiling override. Take it with arc review status --ceiling-override after this answer.");
+  expect(response.payload.dispositionReportText).toContain(command);
+});
+
+it("names the local resolver when the Errand has no pull request", async () => {
+  const records = fixture(errandVehicle, undefined, {
+    kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errandVehicle.claimId, headSha: objectId("c"),
+  });
+  const deps = dependencies(records);
+  deps.usesLaunchedAuthority = async () => true;
+  deps.resolveActiveErrand = async () => activeErrandBinding();
+  deps.readConfiguredLanePolicy = async () => ({ maxPasses: 1, sources: ["delegated-agent"] });
+  const readFacts = deps.readProvisionalPassFacts;
+  deps.readProvisionalPassFacts = async input => ({
+    ...await readFacts(input), completePassSources: ["delegated-agent"], published: false,
+  });
+  const request = launchedProposalRequest(records);
+  const response = await respondToReviewCommand({ ...request,
+    proposal: { ...request.proposal, findings: request.proposal.findings.map(finding => ({ ...finding, disposition: "reject" })) },
+    report: { ...request.report, tags: [] },
+  }, deps);
+  if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
+  expect(response.payload.dispositionReportText).toContain("arc review resolve with additionalPassAuthorization");
 });
 
 it.each(["singleton", "errand"] as const)("reports the cancelled dispatch beside the %s's findings", async vehicleKind => {

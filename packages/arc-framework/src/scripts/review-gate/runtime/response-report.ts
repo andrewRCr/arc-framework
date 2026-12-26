@@ -79,7 +79,7 @@ function reportDecisions(input: ProposedResponseReportInput): string[] {
     ...renderFixReads(input),
     ...(refused === undefined ? [] : [`Hosted completion refused: ${refused.detail} The pass was charged and establishes no coverage.`]),
     ...(complete == null ? [] : [renderCompletePass(complete,
-      input.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix"))]),
+      input.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix"), completePassStage(input))]),
     ...(laneOffer?.closeOnLocalFixReads === true ? ["Close the lane if the local fix reads are clean."] : []),
     ...(input.assessment.recurrenceStops ?? []).map(({ cause, looks }) =>
       `Recurring cause ${cause}: ${looks.map(({ producerId, findingIds }) =>
@@ -136,10 +136,27 @@ export function describeCodeFixRead(reader: NonNullable<ProposedResponseReportIn
  *
  * a reply grants that pass only with an approved code fix
  */
-export function renderCompletePass(complete: { sources: readonly string[]; ceilingOverrideRequired: boolean }, hasCodeFix: boolean): string {
-  const choice = !complete.ceilingOverrideRequired ? "available."
-    : `requires a ceiling override.${hasCodeFix ? "" : " Take it with arc review status --ceiling-override after this answer."}`;
-  return `Complete pass (${complete.sources.join(", ")}): ${choice}`;
+export function renderCompletePass(complete: { sources: readonly string[]; ceilingOverrideRequired: boolean },
+  hasCodeFix: boolean, stage: keyof typeof additionalPassCommand): string {
+  const pass = `Complete pass (${complete.sources.join(", ")})`;
+  if (!complete.ceilingOverrideRequired) return `${pass}: available.`;
+  if (hasCodeFix) return `${pass}: requires a ceiling override.`;
+  return `${pass}: with Owner approval, take it past the ceiling via ${additionalPassCommand[stage]}.`;
+}
+
+const additionalPassCommand = {
+  "design-unit-before-publication": "arc review pre-publication with standard.additionalPassAuthorization in the lane file",
+  "errand-before-opening": "arc review resolve with additionalPassAuthorization in the request",
+  published: "arc review status --additional-pass once the pull request is open",
+  other: "arc review status --ceiling-override",
+} as const;
+
+function completePassStage({ result, standardFacts }: ProposedResponseReportInput): keyof typeof additionalPassCommand {
+  const lineage = result?.admission.lineage;
+  if (lineage?.kind !== "head-bound" || (lineage.vehicleKind !== "singleton" && lineage.vehicleKind !== "errand")
+    || standardFacts?.published === undefined) return "other";
+  if (standardFacts.published) return "published";
+  return lineage.vehicleKind === "singleton" ? "design-unit-before-publication" : "errand-before-opening";
 }
 
 function renderFixReads({ assessment, proposal, criteria }: ProposedResponseReportInput): string[] {
