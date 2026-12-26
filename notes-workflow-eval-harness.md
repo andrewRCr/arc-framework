@@ -524,8 +524,9 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 
 ## Review of the task list, still running
 
-Two reviews have ended, and a third is running: one complete pass is done, and a check of its fixes follows. The first
-ended because one rule in the spec was rewritten, the second because the release command moved out.
+Two reviews have ended, and a third is running: one complete pass and a check of its fixes are done, and a check of that
+check's fixes follows. The first ended because one rule in the spec was rewritten, the second because the release
+command moved out.
 
 **The first complete pass** found 15 faults, 10 major and 5 minor once verified, and 14 were fixed. **The check of those
 fixes** found 12 more, 6 major and 6 minor, and all were fixed. **The second complete pass** found 19, 11 major and 8
@@ -533,7 +534,8 @@ minor, and 16 were fixed. **Its first check** found 11, 3 major and 8 minor, and
 found 6, 4 major and 2 minor. All four major ones were in the rules for which run counts, so those rules moved out with
 the release command, and the other two went with that or were cut. **The third complete pass** found 13, 3 major and 10
 minor, and 12 were fixed. The three major ones were a comparison with no stated link to its gate, no test that keeps two
-cases of a scenario apart, and a first trial that need not be an ARC one.
+cases of a scenario apart, and a first trial that need not be an ARC one. **Its check** found 7, 1 major and 6 minor,
+and all were fixed.
 
 Left as they are, each with its reason:
 
@@ -553,6 +555,9 @@ What they settled, each with its reason:
   is changed. Two calls would need rules for retrying and deciding together.
 - **The gate of a comparison is a run of its own (D4.5).** The person sees that the full text works before agreeing to
   the larger spend. One batch that scores its gate and then goes on would need a step the batch script does not have.
+- **The batch does not watch for a moved reasoning level (D3.13).** Two rules for it each left a case open, and the
+  first batch's records show one level throughout. The published figures keep levels apart. If a level moves in the
+  middle of a run, its trials are spent.
 - **The design mark is read from what is left in the project (D1.5).** Work built and removed again before the end is
   not seen. Reading every trial for it would be a new check for a rare case.
 - **The new runs alone decide the two held rules (D1.5).** The first batch's readings are leads, and one of its keys
@@ -572,8 +577,8 @@ What they settled, each with its reason:
 
 The prompts and reports are in the unit's `adversarial-review/` scratch folder: `a7799dbe….md` and `0fcaeb2e….md` for
 the first pass, `d94f6e12….md` and `009ffa5c….md` for its check, `f5096360….md` and `7f186d2c….md` for the second pass,
-`8dc01052….md` and `ca17ee54….md` for its first check, `67aa14cc….md` and `bf25b44b….md` for its second, and
-`3291fb3c….md` and `4c71ba7d….md` for the third pass.
+`8dc01052….md` and `ca17ee54….md` for its first check, `67aa14cc….md` and `bf25b44b….md` for its second, `3291fb3c….md`
+and `4c71ba7d….md` for the third pass, and `c8aa8a7d….md` and `7c88d2f1….md` for its check.
 
 ## What the spec review settled
 
