@@ -365,6 +365,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           driver and hosted admission. Both merge commands keep an approval through a base-only move and observe again
           after a host refusal or currentness requirement; a base deletion at an unmoved head stops the merge with the
           read as its continuation. The verdict is a command fact; no stored shape changed.
+        - _Amended in:_ 7.R2 (A12)
 
     - `[x]` **3.1.c One order for both terminal paths**
         - The checkpoint and the Errand merge return a blocked plan, then the reconcile, and compare and read closure
@@ -967,6 +968,7 @@ continuation, session start follows the split, and the asks read what they show 
           section is validated as written and reads no evidence; malformed content and a private delivery plan keep
           today's rule, and unreadable evidence leaves the requirement undecided. The fact for a qualifying fix names
           it, with the alignment check and the refresh, before the merge; the archive reads no section.
+        - _Amended in:_ 7.R2 (A12)
 
     - `[x]` **6.3.c The checkpoint and the merge**
         - The checkpoint runs a singleton's planned reconcile and never pushes: a merge continues through the
@@ -1196,6 +1198,18 @@ under 39,000 bytes.
 
 - Built with those tasks' text: no check is called the implementer's pass, and none says the verifying session wrote
   the change; the author check keeps its name. Whether a non-builder's code check shrinks is not this task's.
+
+### `[ ]` **7.R2 A design unit's publication as it meets a real host — D1.7, D1.17, D2.11, D2.12 (A12)**
+
+- _Goal:_ A design unit's publication compares its reviews with the base the remote holds at that moment, a resumed one
+  names that check before the push, a well-formed release note passes the merge check wherever it sits in the file, and
+  the criteria read's printed input says what each value is (A12).
+
+- `arc review pre-publication`, `arc publish` and `arc review change-request open` fetch the base once before they
+  compare; a failed fetch leaves the tip unavailable, never answered from the last fetch.
+- A claimed publication's stored next step is `arc review pre-publication <slug>`, not a bare push.
+- A rule that ends the Release Notes Entry separates sections and is no part of the entry.
+- The criteria result's `rubric`, `pass` and `stopReason` are described as the caller composes them.
 
 ### `[ ]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
 
