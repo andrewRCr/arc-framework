@@ -725,18 +725,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each nightly publishes, per platform, the cases whose passing time used more than the near-limit share of
   their limit, as a machine-readable file uploaded with the run and in its summary, and Linux still sets no result.
 
-    - A job after the shard and timing jobs, run whatever their result, downloads each archive into a directory of its
-      own, since every shard's archive uses the same file names, and reads every report present; the share is the
-      table's named setting.
-    - It writes JSON per platform, and a missing or unreadable report is listed as unread, never a failure, so a Linux
-      report cannot set the run's conclusion.
-    - Build `test-first` (one behavior at a time):
-        - a passing case above the share of its recorded limit is listed with its platform, file, full name, duration
-          and limit
-        - a failed case, or one without a recorded limit, is not
-        - several shards, a failed shard with passing cases, the timing reports and missing Linux output each read
-          correctly
-    - The workflow contract tests pin the job.
+- _Outcome:_ `full-portability.yml`'s `report-near-limits` job runs after the shard and timing jobs unless the run is
+  cancelled, downloads each of its attempt's report archives into a directory of its own, and runs
+  `portability:near-limits` (`src/scripts/portability-near-limits.ts`). The script lists each passing row above the
+  table's `nearLimitShare` of the limit it records, and writes `Windows.json`, `macOS.json` and `Linux.json`, uploaded
+  as `full-portability-near-limits-<attempt>` for 90 days, with a summary. A missing or unreadable report and an unset
+  share are recorded without failing; the share stays unset until the first derivation sets it. The Linux timing job
+  keeps its own verdict, which the timing suites' owner sets.
 
 ### `[ ]` **6.3 Print the derivation script's lists — § 8.4, § 8.7**
 
