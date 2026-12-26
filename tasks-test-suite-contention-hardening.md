@@ -525,31 +525,21 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24, § Amendments A9 to
   A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
 
-    - _Note:_ Before this task starts, the default polling deadlines (`vi.waitFor`, `expect.poll` and `vi.waitUntil`
-      without a timeout) go through the amendment gate (`notes-test-suite-contention-hardening.md` § Task 4.3's audit,
-      second half; inbound `6d42736d`).
-
-    - Build `test-first` (one behavior at a time):
-        - each rule of § 8.3
-        - § 1.1's ladder: classes from the smallest limit in use today at the class ratio, up to the ceiling; an ordered
-          helper pair (§ 1.6) that would share a class is listed
-        - a hook's own declared limit, such as `ci-build-transfer.test.ts`'s, takes § 8.3's no-sample rule: today's
-          value rounded up to a class
-        - a first derivation replays from the table it wrote (§ 8.6)
-
     - `[ ]` **5.4.R Lower nothing in the first derivation (A11)**
-        - Build `test-first` (one behavior at a time):
-            - a fresh ladder from the smallest limit in use today replaces the interim classes, and every declaration,
-              helper, project default and other class call takes the smallest class that meets § 8.3's rules and keeps
-              its effective limit at or above today's on every platform, `nestedRunLimit`'s ×3 included
-            - a factor the fit would set below 1 stays 1
-            - every class call under the tests is found, and one no row reaches is written by the no-sample rule; a
-              class call that only states another declaration's expected class, as in
-              `vitest-project-time-limits.test.ts`, follows that declaration's new class
-            - where keeping a limit at today's would break the ceiling, the script writes nothing and lists it
-            - the hook class is, on each platform the lifted run ran on, at least the largest capped lifted limit of a
-              suite setup it shows finished there; a setup counts as finished when a case under it passed, and no
-              teardown counts (§ 1.5)
+        - A fresh ladder from the smallest class in use replaces the interim one (`first-derivation.ts`): every mapped
+          declaration and every class call a scan of the tests and config finds (`class-calls.ts`) takes the smallest
+          class at or above today's limit on every platform, the Windows ×3 included, that also covers a case's or
+          suite's samples, its floor and its pairs; a factor fitted below 1 is written as 1; and every project's hook
+          default takes one hook class, at least each project's hook limit and the capped lifted limit of every suite
+          setup the lifted run shows finished (`finished-setups.ts`). A need past the ceiling stops the write with every
+          cause; a pair no class keeps in order stays on its interim class and is listed. The edits rename every call,
+          an equal value included, replace each `nestedRunLimit` call whole, and list a lower class in either mode.
+
+- _Outcome:_ `time-limits:derive -- --first --write`, with `--lifted <run-id> --lift-cap <ms>`, writes the first
+  derivation: the mode applies only to a table never derived, the record keeps the lift cap, and a replay reproduces the
+  result from the table it wrote (`time-limit-first-replay.test.ts`). The config's case defaults take named bindings
+  beside its hook defaults, so the tests that state each project's limits follow the derived classes. 5.R2.b's
+  first-derivation pair test landed here. Commits `2a9f77347b`, `a8c75ce150` and `342c25b801`.
 
 ### `[ ]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
 
@@ -595,9 +585,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           the source gives it (`PairSide`, from `resolveReview`). The planner withholds and lists a class or factor
           raise that would put a pair out of order on a platform the pair names, a fixed side included, and the
           derivation stops on a prior table that breaks one. The live `CONTROLLER_DEADLINE` over
-          `PREPARATION_POLL_LIMIT` resolves on Linux with its outer fixed at 10,000 ms.
+          `PREPARATION_POLL_LIMIT` resolves on Linux with its outer fixed at 10,000 ms. Commit `9461e38638`.
 
     - `[ ]` **5.R2.b Find the pairs and set their first classes**
+        - _Note:_ The search ran with 5.R3.a: its five pairs and the names their sides took are in
+          `notes-test-suite-contention-hardening.md` § Amendments A9 to A11, "5.R3's list", and the first-derivation
+          pair test landed with 5.4 (`2a9f77347b`). What remains is entering the pairs in the table's reviewed inputs.
         - A search of the source finds each pair of limits a test needs in a set order, in either direction: the
           readiness case in `race-process-time-limits.test.ts` and the `afterAll` in `removal-sweep.ts` over a helper's
           limit, and the preparation poll in `gate-qualification.test.ts` under its fixed controller deadline, among
@@ -628,7 +621,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - `arc/time-limit-class` rejects a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call whose options give no
           `timeout`, and `resolveReference` resolves a binding to one unscaled literal to `fixed` with its source value,
           which every reviewed input still lists as unresolved. The live index resolves each new binding to one
-          declaration and `CONTROLLER_DEADLINE` to 10,000 ms.
+          declaration and `CONTROLLER_DEADLINE` to 10,000 ms. Commit `dc94990d54`.
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
