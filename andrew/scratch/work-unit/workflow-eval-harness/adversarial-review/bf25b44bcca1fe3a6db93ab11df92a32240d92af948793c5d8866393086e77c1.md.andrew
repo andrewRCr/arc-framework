@@ -1,0 +1,113 @@
+findings:
+  - id: F1
+    title: Two preplanned screen extensions can both run against the same result
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10, D4.4 and D5.3, tasks-workflow-eval-harness.md 2.3.d and 6.1.b
+    evidence: >-
+      D3.10 records runs when their batches start and lets a named restart reach runs whose first trial never started.
+      An extension blocks another run only while it is open. D5.3 requires the extension to join the last result,
+      whose run identity stays the same after the first extension joins. D4.4 offers an extension at one wrong in
+      three and gives a different decision at six. Task 6.1.b tests replacing a dropped extension and leaves the
+      preplanned restart case uncovered.
+    rationale: >-
+      Plan two extensions while the same screen is at one wrong in three. Complete the first, then restart the
+      other batch. Its parent is still the last result, its terms still match, and the open slot is free. If the
+      first extension has one wrong and the second has two, the choice of which three to join changes whether
+      the result calls for a comparison. Joining both leaves nine trials outside the decision table.
+    fails: Closure, propagation and completeness, and new failure.
+
+  - id: F2
+    title: Batch planning order can select a different last result from trial order
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10, D3.13 and D5.3–D5.4, tasks-workflow-eval-harness.md 2.3.d, 6.1.b, 6.2.a and 6.6
+    evidence: >-
+      Task 2.3.d records a run time when its batch starts, including runs the batch never reaches. D5.3 selects
+      the newest complete release run and D5.4 fixes the regression predecessor at first trial start. D3.13
+      names a run start in the published rows without distinguishing it from the batch time or preserving the
+      completion order. Task 6.1.b requires the same answer after the work folder is emptied. Task 6.6 exercises
+      dropping an already-open run and leaves the unreached-run ordering case uncovered.
+    rationale: >-
+      An earlier batch can leave a scenario unreached, a later batch can complete it, and the earlier batch
+      can then resume and complete it. A focused replay showed that the same batch times and trial outcomes
+      support both admission orders. Ranking by the stored batch time can leave the later-planned run as the
+      last result even though it was the predecessor used to score the run that finished most recently.
+    fails: Closure and propagation and completeness.
+
+  - id: F3
+    title: Dropped runs can still supply a reusable baseline under the task list
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10 and D5.3, tasks-workflow-eval-harness.md 2.3.d and 6.1.d
+    evidence: >-
+      D3.10 and task 2.3.d make a dropped run counts only. D5.3 and task 6.1.d make three counted trials of
+      a plain version a baseline regardless of what happens to their run. Neither passage identifies whether
+      baseline reuse is an exception to the new drop rule.
+    rationale: >-
+      A plain version can finish all three repeats before an ARC version gets a permanently missing trial.
+      After the person drops the run, one implementation can reuse and publish those plain rows while another
+      can price and run three new trials. The two readings change both the release price and its baseline.
+    fails: Closure and propagation and completeness.
+
+  - id: F4
+    title: A lock-only upgrade can strand an advertised screen follow-up
+    severity: major
+    locus: spec-workflow-eval-harness.md D4.4, D5.1 and D5.3, tasks-workflow-eval-harness.md 1.1.a, 6.1.a, 6.1.c and 6.3.b
+    evidence: >-
+      D4.4 requires a result at one wrong in three to offer and price three more trials. D5.1 and task 6.1.a
+      leave the screen off the due list when a package changes and the coding tool and runner versions remain
+      fixed. D5.3 and task 6.1.c still require every locked version to match the parent. Task 1.1.a refuses an
+      installation that differs from its lock. D3.13 retains the old lock's commit, but the follow-up path
+      does not say how to select that lock or what to offer when it cannot be restored.
+    rationale: >-
+      After an unrelated package upgrade, the last result can still quote a follow-up that the current
+      installation will refuse, while the release list offers no fresh screen. The contract leaves one
+      builder to restore the original tool set and another to refuse the follow-up with no usable next action.
+      Dropping an open run cannot resolve this case because no extension has started.
+    fails: Closure, propagation and completeness, and new failure.
+
+  - id: F5
+    title: The split slip-check fallback has no test for independent retry and validity
+    severity: major
+    locus: spec-workflow-eval-harness.md D2.3, D3.9–D3.10 and Testing row Endings, tasks-workflow-eval-harness.md 2.1.a–b and 2.7.b
+    evidence: >-
+      D2.3 now permits a separate ending call and gives each unanswered call one retry. Task 2.1.b still
+      specifies the same answer, and task 2.7.b only asks for the kept endings to be reread if the fallback
+      is used. The Endings test covers verdicts on messages, while D3.10 orders the batch's void streak by
+      when attempt validity becomes known. In orchestrator.py, `_simulation_dialog_loop` records the
+      undelivered response as `standalone_user`. A focused read of dialog-endings.txt confirmed the actionable
+      approval case, which exercises message classification by itself.
+    rationale: >-
+      A builder can pass the rehearsal while retrying both calls when only the ending call failed, or while
+      recording a clean slip answer as a valid attempt before the ending answer arrives. The latter can reset
+      the void streak too soon. The fallback needs coverage for retaining the first answer, retrying only the
+      unanswered call, and settling validity at the correct point.
+    fails: Propagation and completeness and new failure.
+
+  - id: F6
+    title: The required decision record omits the new run lifecycle
+    severity: minor
+    locus: spec-workflow-eval-harness.md decision disposition table and D6.4, tasks-workflow-eval-harness.md 6.4.a
+    evidence: >-
+      The spec still classifies D3.10 with tactical choices that need no ADR. D6.4 and task 6.4.a enumerate
+      the contents of ADR-056 without the single-open-run rule or explicit drop. The spec's Alternatives
+      section documents several rejected run-lifecycle designs. Strategy-adr-methodology.md requires an ADR
+      disposition for decisions that affect contracts or weigh alternatives.
+    rationale: >-
+      The new rule determines when a user can start another run and when abandoning one requires an explicit
+      action. A builder can complete the ADR task as written and leave that contract and its rationale available
+      only in planning records.
+    fails: Propagation and completeness.
+
+withstood:
+  - >-
+    Publishing the reused baseline rows with the release preserves the original run identity when the source
+    records are removed or a newer eligible baseline appears.
+  - >-
+    The two-task scorer credits the observed stop, including a commit-only stop. The workflow source supports
+    a combined completion prompt under automatic commit settings, and rules-comparison-1.md supports preserving
+    the commit control for comparisons that remove stop text.
+  - >-
+    The notes remove the historical span tally. The focused probe confirmed that hidden-facts-full-search.py
+    can match across flattened fields, which supports removing that claim. The cost paragraph now accounts for
+    retained runs and places the lookup in the release command.
+
+verdict: The task list cannot be built from as written because run admission, durable result selection, and fallback validation still permit different outcomes. Fold scope, independent runner, no session files loaded.
