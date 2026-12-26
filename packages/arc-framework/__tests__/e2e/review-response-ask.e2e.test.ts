@@ -288,35 +288,47 @@ it("replays a joint release when the criteria read alone has an approved fix", a
     postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] } } });
 }, caseLimitMs);
 
-it("refuses answers one finding ID would carry for both reads before either read records them", async () => {
+it("refuses to ask two published fix questions with the same finding ID", async () => {
   const f = await checkout(undefined, "open");
   const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);
   const request = jointProposal(source, criteria);
-  const offer = printedRespond(readResult(await f.review(["respond"], request), 0));
-  if (offer.state !== "awaiting-approval" || offer.payload.ask === undefined) throw new Error("Expected a single ask");
-  expect(offer.payload.postPublicationFixQuestions).toEqual([
-    { read: "criteria", findingId: finding.findingId }, { read: "code", findingId: finding.findingId },
-  ]);
-  const policyRequest = await responsePolicyRequest(f.cwd, source);
-  const answer = (read: Read) => ({ read, findingId: finding.findingId, shippedOutcomeChanged: read === "code", addsDeferral: false });
-  const approve = (ask: { reference: string; revision: string; groups: { groupId: string }[] }, answers: unknown[]) => ({
-    action: "approve", reference: ask.reference, revision: ask.revision, groupIds: ask.groups.map(group => group.groupId),
-    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" }, policyRequest, postPublicationFixAnswers: answers });
-  const refused = readResult(await f.review(["respond"], { ...request, reply: approve(offer.payload.ask,
-    [answer("criteria"), answer("code")]) }), 1);
-  expect(refused.error.message).toContain(`Finding ${finding.findingId} is fixed by both the code and the criteria read`);
+  const refused = readResult(await f.review(["respond"], request), 1);
+  expect(refused.error.message).toContain("Give the criteria finding its own ID in criteria.dispositions and propose again.");
+  expect(refused.remedy).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: request });
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toEqual([]);
   expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [] });
-  // the remedy reissues the proposal, whose revision keeps the finding with one read
-  const reissued = printedRespond(readResult(await f.cli(withResultJson(refused.remedy.argv.slice(1)), refused.remedy.stdin), 0));
-  if (reissued.state !== "awaiting-approval" || reissued.payload.ask === undefined) throw new Error("Expected the ask again");
-  const change = { findingId: finding.findingId, read: "criteria", disposition: "reject", account: "The code fix covers it." };
-  const revised = printedRespond(readResult(await f.review(["respond"], { ...request, reply: { action: "revise",
-    reference: reissued.payload.ask.reference, revision: reissued.payload.ask.revision, change } }), 0));
-  if (revised.state !== "awaiting-approval" || revised.payload.ask === undefined) throw new Error("Expected the revised ask");
-  const release = printedRespond(readResult(await f.review(["respond"], { ...request, edits: [change],
-    reply: approve(revised.payload.ask, [answer("code")]) }), 0));
-  expect(release).toMatchObject({ state: "ready-to-fix", payload: { fixRound: expect.any(String) } });
+
+  const criteriaId = "coverage:repair";
+  const repaired = { ...request, criteria: {
+    ...criteria, dispositions: criteria.dispositions.map(disposition => ({ ...disposition, findingId: criteriaId })),
+  } };
+  const offer = printedRespond(readResult(await f.review(["respond"], repaired), 0));
+  if (offer.state !== "awaiting-approval" || offer.payload.ask === undefined) throw new Error("Expected a single ask");
+  const questions = [{ read: "criteria", findingId: criteriaId }, { read: "code", findingId: finding.findingId }] as const;
+  expect(offer.payload.postPublicationFixQuestions).toEqual(questions);
+  const policyRequest = await responsePolicyRequest(f.cwd, source);
+  const { reference, revision, groups } = offer.payload.ask;
+  const release = printedRespond(readResult(await f.review(["respond"], { ...repaired, reply: {
+    action: "approve", reference, revision, groupIds: groups.map(group => group.groupId),
+    approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" }, policyRequest,
+    postPublicationFixAnswers: questions.map(question => ({
+      ...question, shippedOutcomeChanged: question.read === "code", addsDeferral: false,
+    })),
+  } }), 0));
+  if (release.state !== "ready-to-fix" || release.payload.fixRound === undefined) throw new Error("Expected both fixes");
+  expect(release.payload).toMatchObject({ fixAuthorization: { authorizedFindingIds: [finding.findingId] } });
+  expect(parseReviewFixRound(release.payload.fixRound)).toMatchObject({
+    code: { dispositionSetId: expect.any(String) }, criteria: { findingIds: [criteriaId] },
+    answers: [{ fixId: criteriaId, shippedOutcomeChanged: false }, { fixId: finding.findingId, shippedOutcomeChanged: true }],
+  });
+}, caseLimitMs);
+
+it("offers both fixes with a shared finding ID before publication", async () => {
+  const f = await checkout();
+  const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);
+  const offer = readResult(await f.review(["respond"], jointProposal(source, criteria)), 0);
+  expect(offer.state).toBe("awaiting-approval");
+  expect(offer.payload).not.toHaveProperty("postPublicationFixQuestions");
 }, caseLimitMs);
 
 it("shows the criteria a mixed stop waives and records the same criteria after resume", async () => {

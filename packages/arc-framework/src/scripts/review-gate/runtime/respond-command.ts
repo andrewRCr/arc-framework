@@ -2141,7 +2141,6 @@ async function approveResponseOffer(input: {
   if (reply.approval.approvedBy !== source.actors.approverIdentity) {
     throw new ReviewAskReplyError(`The reply names approver ${reply.approval.approvedBy}. Reissue it with the active Owner's approval.`);
   }
-  // a finding both reads fix would store one answer for two fixes, so it refuses before either read records
   const answers = fixRoundAnswers(reply.postPublicationFixAnswers);
   const dispositions = approveDispositionState({ proposed: proposal, ...reply.approval });
   const approved = StandardRespondApprovedRequestSchema.parse({ schemaVersion: 1, source: request.source,

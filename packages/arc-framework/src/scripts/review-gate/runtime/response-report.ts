@@ -9,6 +9,7 @@ import { ReviewReportInputError, validateReviewFixTags, validateReviewReportInpu
   type ReviewFixTags, type ReviewReportInput } from "../core/review-report-inputs.js";
 import { escapeReviewFindingDisplayText } from "../core/finding-records.js";
 import { approvalQuestion, gradeCounts, plural } from "../core/findings-report.js";
+import { ReviewAskReplyError } from "../core/review-response-ask.js";
 import { criticalMajorSeries, trendLooks } from "../policy/next-pass-offer-text.js";
 import { projectProvisionalPassAssessment, type ProvisionalStandardPassFacts } from "./provisional-pass-assessment.js";
 import type { ReviewResult } from "../core/review-result.js";
@@ -144,11 +145,17 @@ function renderFixReads({ assessment, proposal, criteria }: ProposedResponseRepo
 function postPublicationFixQuestions(input: ProposedResponseReportInput): ReviewFixQuestion[] {
   const lineage = input.result?.admission.lineage;
   if (input.standardFacts?.published !== true || (lineage?.kind === "head-bound" && lineage.vehicleKind === "errand")) return [];
+  const criteriaFixes = input.criteria?.dispositions.filter(finding => finding.action === "fix") ?? [];
+  const codeFixes = input.proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix");
+  const codeIds = new Set(codeFixes.map(({ findingId }) => findingId));
+  const shared = criteriaFixes.find(({ findingId }) => codeIds.has(findingId));
+  if (shared !== undefined) {
+    throw new ReviewAskReplyError(`The code and criteria fixes share finding ID ${shared.findingId}. `
+      + "Give the criteria finding its own ID in criteria.dispositions and propose again.");
+  }
   return [
-    ...(input.criteria?.dispositions ?? []).filter(finding => finding.action === "fix")
-      .map(({ findingId }) => ({ read: "criteria" as const, findingId })),
-    ...input.proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix")
-      .map(({ findingId }) => ({ read: "code" as const, findingId })),
+    ...criteriaFixes.map(({ findingId }) => ({ read: "criteria" as const, findingId })),
+    ...codeFixes.map(({ findingId }) => ({ read: "code" as const, findingId })),
   ];
 }
 
