@@ -1,0 +1,99 @@
+findings:
+  - id: F1
+    title: The shared-check test does not isolate a regression in one ARC version
+    severity: minor
+    locus: Testing, Due, last, regression
+    evidence: >-
+      D5.1–D5.3 make each case due as a unit and run all its ARC versions.
+      D5.4–D5.5 scope a listed rerun to the versions that triggered it.
+      The test row applies the same due, pricing, running and comparison wording
+      to both cases and ARC versions. In scenarios.py:52–56, two ARC versions
+      share the scripted check names emitted by score.py:38–51.
+    rationale: >-
+      A test where both versions regress can pass even if a regression in just one
+      would price and rerun both. Exercise a shared check that drops in exactly
+      one version and verify that the listing and rerun cover that version alone.
+    fails: Propagation and completeness. The design binds the regression to its version, but the test does not require that distinction to affect selection.
+
+  - id: F2
+    title: A valid writer that produces no spec leaves the paired trial without a completion rule
+    severity: major
+    locus: D1.8, D3.10, D5.3 and Testing, One trial
+    evidence: >-
+      D1.8 now requires both sessions to count and makes a reader owed once the
+      writer counts. It also bars a reader when the writer produces no spec.
+      create-spec.md:119–131 explicitly allows a return to drafting, and
+      notes-extract.md:298–300 identifies that outcome for the scenario's mark.
+      D3.10 preserves a valid writer on restart, while D5.3 requires every
+      planned result trial to count before the release run completes.
+    rationale: >-
+      The same valid writer can yield a counted writing failure, a missing
+      repeat, or a pending reader that can never start. That changes whether
+      the design can report a result about the spec stage. Define how the
+      no-spec branch completes the pair and what a restart owes in that branch.
+    fails: New failure and propagation. The split resolves per-invocation retries but leaves the no-spec branch inconsistent with paired completion.
+
+  - id: F3
+    title: The pinned runner drops the simulated person's structured completion status
+    severity: major
+    locus: D3.9 and Testing, A turn with no answer
+    evidence: >-
+      user_simulator.py:335–358 receives a TurnRecord but returns text, a stop
+      signal and usage. orchestrator.py:2428–2483 maps those fields and catches
+      raised exceptions. It never receives the simulator's returned
+      max_turns_exhausted or result_summary. claude_code_agent.py:750–791
+      records step exhaustion separately from formatted output, and
+      claude_code_agent.py:1244–1258 can set it before a terminal result arrives.
+      A focused probe of the simulator and orchestrator mapping produced
+      identical records for completed and exhausted turns with equal formatted
+      output.
+    rationale: >-
+      A simulated person can leave words and hit its step limit without raising
+      an exception. The prescribed validity check then lacks the mark it needs
+      to void the attempt. Specify where the harness captures simulator status
+      before it is discarded, and test that capture through the simulator path.
+    fails: Closure and behavioral grounding. The prescribed data source cannot support the same validity rule for both roles.
+
+  - id: F4
+    title: A complete project copy can still lose path-bound grading inputs
+    severity: major
+    locus: D3.1–D3.2, D3.5 and Testing, Each scorer
+    evidence: >-
+      orchestrator.py:1591–1605 runs the trial at its supplied workspace path.
+      sandbox.py:1505–1506 notes that moving a workspace leaves absolute
+      virtual-environment paths intact. score.py:38–50 copies the project to
+      a different path before running its commands. A local fixture preserved
+      an absolute project-local symlink and its target file through a full
+      snapshot and fresh copy. The link stopped resolving after the workspace
+      moved.
+    rationale: >-
+      A fresh copy can contain every file while a check still resolves an input
+      against the trial's old location. Specify how replay presents path-bound
+      inputs, or require each executable check to declare and recreate its
+      inputs independently of the trial path. Test a path-dependent check
+      alongside the write-isolation case.
+    fails: Closure and completeness. File retention and a fresh copy alone do not establish repeatable grading.
+
+  - id: F5
+    title: Code-surface classification does not guarantee a heavy CI run
+    severity: minor
+    locus: Checks in this repository
+    evidence: >-
+      A focused probe classified an evals-only fixture as code and produced
+      heavy without a verification marker and light with one.
+      scripts/classify-change.sh:183–206 makes that decision.
+      .github/workflows/ci.yml:133–158 looks up the marker for the same pull
+      request and tested merge tree, and the unit job condition at line 489
+      uses the resulting weight.
+    rationale: >-
+      The revised sentence still implies that changing only evals always runs
+      the heavy code-change checks. Describe the code-surface classification
+      independently of the run weight. The decision to retain the classification
+      still holds.
+    fails: Behavioral grounding. The sentence conflates classification with check execution.
+
+withstood:
+  - D5.4–D5.5 bind regression decisions to the listed check, case and ARC version. The general case rule carries through release selection and result comparison.
+  - A writer that produces a spec and its reader each get independent admission and retry handling. A void reader reuses the same spec, and a stopped batch can resume at that reader.
+
+verdict: No. At fold scope, the fixes leave material gaps in paired-trial completion, simulator validity and replay. Runner independent. No author-side session files loaded.
