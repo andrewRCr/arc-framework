@@ -534,14 +534,15 @@ artifacts are kept (`retention-days: 90` in `/.github/actions/full-portability-s
 for rows the script listed (8.5) and its lowerings from the list are not the script's, and their reviewed diffs name
 them.
 
-The script reads every report its record will name, or stops: a run named to it, or one a record names, with no report
-at its attempt, or a report whose digest differs from the record's, stops it before it writes, so a missing run never
-reads as an empty one (A9). A replay checks out the recorded source revision clean and runs that revision's own script
-on the record alone: the recorded reports, each matched to its digest; the settings, all nine, the ceiling as its share
-of the job, and the reviewed inputs that the result's table records; and the known-failures list as that revision holds
-it. It compares its whole output, the table, the class it writes at each declaration and its lists, with the output
-digest the record holds, and a missing, expired or changed report stops it before it writes. The result differs from
-that output only by the session's edits, which its reviewed diff names (A9).
+The script reads every report its record will name, or stops: a run named to it with no report at its attempt, or a
+report archive a record names that is missing or whose digest differs from the record's, stops it before it writes, so a
+missing run never reads as an empty one, and a run recorded with no archive replays with none (A9). A replay checks out
+the recorded source revision clean and runs that revision's own script on the record alone: the recorded reports, each
+matched to its digest; the settings, all nine, the ceiling as its share of the job, and the reviewed inputs that the
+result's table records; and the known-failures list as that revision holds it. It compares its whole output, the table,
+the class it writes at each declaration and its lists, with the output digest the record holds, and a missing, expired
+or changed report stops it before it writes. The result differs from that output only by the session's edits, which its
+reviewed diff names (A9).
 
 **8.7 When it runs.** When the near-limit list (§ 9) asks for it, at the re-derivation cadence, and at each inbox drain
 (§ 10). A scheduled workflow opening pull requests is set aside: the table changes rarely and is a reviewed record.
@@ -836,6 +837,8 @@ deriving each case's first class and in requiring evidence to move it.
   names, and in the calls that pass no signal, what it changes can still reach a later case, and § 15's count sees only
   a failure in the case that runs next after a cut; a resource the cut case creates after its cleanup has run can be
   left on disk (A3).
+- A report archive lost before the first read of its run reads as fewer samples: the record's digests cover only what
+  was read. Under A11 such a loss leaves a limit unraised and lowers none (A9).
 
 ## Success Criteria
 
