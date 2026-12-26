@@ -763,7 +763,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Outcome:_ `adr-058-derive-test-time-limits-from-hosted-runs.md` records the limit model § 14 assigns to it, with the
   alternatives weighed and the prior art it departs from, and reads `Proposed` until the delivering change accepts it.
   It takes 058 since 046 to 057 are reserved or used by other branches. It states the near-limit list and the script's
-  lists as the model's rules, and leaves out the interim classes and the first derivation's values.
+  lists as the model's rules, and leaves out the interim classes and the first derivation's values. Commit `0c1d38c871`.
 
 ### `[ ]` **6.5 Capture the success-run verification Errand — § Success Criteria**
 
