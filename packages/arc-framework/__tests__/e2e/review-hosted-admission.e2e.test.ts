@@ -1234,6 +1234,10 @@ it("admits a held additional hosted pass three on a completed count of one", asy
   if (finished.state !== "clean" || finished.attempt.outcome !== "clean") throw new Error(JSON.stringify(finished));
   const grant = { target: fixture.action.target, lane: "standard", completedPasses: 1, nextPass: 3,
     precedingProducerId: finished.attempt.reviewOperationId };
+  const refused = await fixture.status("--additional-pass", JSON.stringify({ ...grant, nextPass: 2 }));
+  expect(JSON.parse(refused.stdout), refused.stdout + refused.stderr).toMatchObject({
+    routedObligation: { state: "blocked", detail: expect.stringMatching(/completedPasses 1.*nextPass 3/u) },
+  });
   const status = await fixture.status("--additional-pass", JSON.stringify(grant));
   expect(status.exitCode, status.stdout + status.stderr).toBe(0);
   const { routedObligation } = JSON.parse(status.stdout);

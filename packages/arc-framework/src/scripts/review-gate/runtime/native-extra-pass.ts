@@ -6,7 +6,8 @@ import { ReviewDecisionSchema, type ReviewDecision } from "../../../lib/store/ki
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { liveExtraPasses, withdrawnExtraPassKeys } from "./native-extra-pass-reach.js";
 import type { ReviewLaneJudgment } from "../policy/review-policy-driver.js";
-import { requestedExtraPasses, refuseExtraPass, projectedCeilingPass, type ExtraPassChoice, type RequestedExtraPass } from "./native-extra-pass-input.js";
+import { requestedExtraPasses, refuseExtraPass, refuseAdditionalPassBinding, projectedCeilingPass,
+  type ExtraPassChoice, type RequestedExtraPass } from "./native-extra-pass-input.js";
 import type { ReviewPolicyRequest, ReviewCeilingOverride, ReviewAdditionalPassAuthorization } from "../policy/review-policy-driver.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
@@ -285,7 +286,7 @@ async function recordInvocationHeldPass(change: HoldCheckout, input: NativeExtra
   if (request.legacy && latest === undefined && standingBasis === undefined) return undefined;
   if (input.subject.headSha !== headSha || input.policyTarget.headSha !== headSha || request.completedPasses !== input.completedPasses
     || request.nextPass !== (input.nextLogicalPass ?? input.completedPasses + 1)) {
-    refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
+    refuseAdditionalPassBinding(input);
   }
   if (!sameAdditionalPassBasis(basis, standingBasis)) {
     refuseExtraPass("The additional pass does not follow the latest standing producer or accepted stop for this change.");

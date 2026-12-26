@@ -429,7 +429,8 @@ waits for the answer.
 
 The Owner may choose another complete pass instead. Enter Step 5's command again with the lane file's
 `standard.additionalPassAuthorization` set to `headSha`, `precedingProducerId` from `closure.creditedLook.producerId`,
-`completedPasses` and `nextPass`. After an accepted stop that no read followed there is no `creditedLook`: give
+`completedPasses` and `nextPass`, which is one more or the number a refusal names. After an accepted stop that no read
+followed there is no `creditedLook`: give
 `basis: { "kind": "accepted-stop", "decisionKey": <closure.acceptedStop.decisionKey> }` in place of
 `precedingProducerId`. Give any clean criteria result not yet recorded in the same call, through `--criteria-result -`.
 That is not an approval to publish.

@@ -375,9 +375,9 @@ pass for the same content counts. Save each result as it arrives, for [the landi
 
 **Another complete pass** is recorded with
 `arc review status --target <targetRef> --additional-pass '<authorization>' --json`, where the authorization holds
-`target: { repository, pullRequest, headSha }`, `lane: "standard"`, `completedPasses`, `nextPass` (one more), and
-`basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. After an accepted stop that no read
-followed there is no `creditedLook`: give
+`target: { repository, pullRequest, headSha }`, `lane: "standard"`, `completedPasses`, `nextPass` (one more, or the
+number a refusal names), and `basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. After an
+accepted stop that no read followed there is no `creditedLook`: give
 `basis: { "kind": "accepted-stop", "decisionKey": <closure.acceptedStop.decisionKey> }`. The pass is then owed at every
 head until it concludes or an accepted stop names it. Return to Step 5, which prints it.
 

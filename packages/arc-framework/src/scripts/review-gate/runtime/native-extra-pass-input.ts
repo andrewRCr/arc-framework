@@ -15,6 +15,13 @@ export function refuseExtraPass(reason: string): never {
   throw Object.assign(new Error(`${reason} Supply a matching live decision reference or repair the grant and retry.`), { code: "invalid-input" });
 }
 
+/** name the lane's current head binding and pass position for an additional grant */
+export function refuseAdditionalPassBinding({ completedPasses, nextLogicalPass }:
+  Pick<NativeExtraPassInput, "completedPasses" | "nextLogicalPass">): never {
+  refuseExtraPass(`Bind the additional judgment to the current standard-lane head with completedPasses ${completedPasses} `
+    + `and nextPass ${nextLogicalPass ?? completedPasses + 1}.`);
+}
+
 function binding(full: { target: NativeExtraPassInput["policyTarget"] } | undefined):
   { kind: "call-target" } | { kind: "policy-target"; repository: string; pullRequest: number | null } {
   return full === undefined ? { kind: "call-target" }
@@ -45,7 +52,10 @@ function ceilingRequest(input: NativeExtraPassInput): RequestedExtraPass | undef
     return;
   }
   if ((value.exhaustedPassCount !== input.completedPasses && value.exhaustedPassCount + 1 !== input.completedPasses)
-    || value.nextPass !== projectedCeilingPass(input, value.exhaustedPassCount)) refuseExtraPass("Bind the ceiling judgment to the current completed logical count and its next pass.");
+    || value.nextPass !== projectedCeilingPass(input, value.exhaustedPassCount)) {
+    refuseExtraPass(`Bind a new ceiling judgment to the current completed count with exhaustedPassCount ${input.completedPasses} `
+      + `and nextPass ${projectedCeilingPass(input, input.completedPasses)}.`);
+  }
   return { choice: { kind: "extra-pass", passCount: value.exhaustedPassCount,
     precondition: { kind: "ceiling", targetBinding: binding(full) } }, ...(key === undefined ? {} : { decisionKey: key }) };
 }
@@ -64,11 +74,9 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   if (value.precedingProducerId === undefined) refuseExtraPass("Supply the additional pass producer.");
   // an already consumed judgment names the old pass even when allocation has moved ahead
   if (key === undefined && alreadyConsumedAdditionalPass(input, value, headSha)) return;
-  if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)) {
-    refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
-  }
-  if (headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
-    refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
+  if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)
+    || headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
+    refuseAdditionalPassBinding(input);
   }
   const refusedAfter = key !== undefined && input.refusedAfter?.producerId === value.precedingProducerId
     ? input.refusedAfter : undefined;

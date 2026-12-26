@@ -95,6 +95,20 @@ it("records an additional pass at its exact head and reads it as spent after tha
   expect(await resolveNativeExtraPassJudgment({ ...h.input, completedPasses: 3 })).toEqual({});
 });
 
+it.each(["ceiling", "additional"] as const)("names the next %s pass when a failed request leaves a gap", async kind => {
+  const h = await fixture();
+  const input = { ...h.input, completedPasses: 1, terminalLogicalPass: 2, nextLogicalPass: 3 };
+  const judgment = (nextPass: number) => kind === "ceiling"
+    ? { ceilingOverride: { exhaustedPassCount: 1, nextPass } }
+    : { additionalPassAuthorization: { headSha: input.subject.headSha,
+      precedingProducerId: "producer-1", completedPasses: 1, nextPass } };
+  const count = kind === "ceiling" ? "exhaustedPassCount" : "completedPasses";
+  await expect(resolveNativeExtraPassJudgment({ ...input, judgment: judgment(2) }))
+    .rejects.toThrow(new RegExp(`${count} 1.*nextPass 3`, "u"));
+  expect(await resolveNativeExtraPassJudgment({ ...input, judgment: judgment(3) }))
+    .toMatchObject({ judgment: judgment(3) });
+});
+
 it("resolves the later ceiling decision within the same Candidate's reach", async () => {
   const h = await fixture(), judgment = { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } };
   const first = await resolveNativeExtraPassJudgment({ ...h.input, judgment });
