@@ -37,6 +37,7 @@
         - [A9](#a9)
         - [A10](#a10--a-required-check-counts-each-row-the-host-lists-for-it)
         - [A11](#a11--a-landings-printed-steps-run-on-every-vehicle-and-source-setting-2026-12-24)
+        - [A13](#a13--an-errands-fix-is-asked-no-question-nothing-reads-2026-12-26)
     - [Left for later](#left-for-later)
         - [Held for the re-audit](#held-for-the-re-audit)
         - [Phase 7's entry re-check](#phase-7s-entry-re-check)
@@ -852,6 +853,17 @@ for build review because it fails safe by waiting and the future host-policy rea
 - **An Errand was right already,** since its base check fetches.
 - **Left as it is:** a publication claimed by an earlier build keeps its stored push step. The resume route starts from
   `arc review pre-publication` whatever the stored step says.
+
+#### A13 — an Errand's fix is asked no question nothing reads (2026-12-26)
+
+- **What it supersedes.** D1.11: "One command and one record, for every vehicle. … Its record holds the pair (D1.5), the
+  fixes it was given with, and for fixes made after publication whether they change a shipped outcome or add a deferral
+  (D2.11)".
+- **Why.** The answers' readers are a design unit's: readiness, completion notes and the alignment checks. An Errand has
+  none of them, its launch has no field for the answers, and its fix round already carried none. Every fix after
+  publication on a full Errand still put both questions to the Owner.
+- **What stays.** The stop's record keeps its optional field, and a design unit's and a stack member's asks are
+  unchanged.
 
 ### Left for later
 
