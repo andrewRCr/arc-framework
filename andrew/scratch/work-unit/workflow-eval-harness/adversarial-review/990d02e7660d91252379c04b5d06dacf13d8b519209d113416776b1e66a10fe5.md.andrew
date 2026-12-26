@@ -1,0 +1,135 @@
+findings:
+  - id: F1
+    title: Historical plan cases freeze the documents but leave the project source under review unspecified
+    severity: major
+    locus: D1.2, D1.7 lines 314–327, D3.4 and the Review cases test
+    evidence: >-
+      The specification identifies a stored plan and its upstream document by UID, kind and text digest, expressly dispensing with a commit. The first spec-review record at f42953f9c6 in refs/arc/work/f1cadcd2-7119-44a1-b5ef-50e048906c10 identifies 6cbd97ad8e as its project source. plan1216-unmatched-findings.md also checked findings against source at the reviewed commit. Between that commit and 74a6dc28ca, .github/workflows/full-portability.yml gained a whole-suite check and Linux timing coverage. The timing jobs and their evidence are subjects of F04 and F13 in the plan entry of key.json.
+    rationale: >-
+      Two builders can recover identical reviewed documents and give reviewers materially different evidence about their correctness. Later implementation work can even reveal solutions to the historical faults. The case needs an independently fixed project source and governing evidence set, with a rule for unavailable inputs, or a restriction to faults whose truth is independent of those inputs. The ARC build supplying the reviewer brief can then vary without changing the subject.
+    fails: >-
+      Design-audit mechanism validity and load-bearing assumptions. Spec-review binding completeness and reader independence.
+
+  - id: F2
+    title: The prescribed source for ARC reviewer prompts does not select the applicable rubrics
+    severity: major
+    locus: D3.4 lines 524–526, D1.9 and D5.1
+    evidence: >-
+      .arc/system/methods/adversarial-review.md lines 45–46, 91–118 and 167 take the rubric as an invocation input. Its method dependencies omit design-audit and spec-review. .arc/system/methods/planning-review.md lines 98–117 selects the spec rubric and orientation at the planning fire-point. .arc/system/methods/code-review-standard.md defines the code-review baseline and effective implementation-audit lens.
+    rationale: >-
+      Following the prompt template and its named dependencies alone produces a different review from the one the experiment is supposed to price. This matters directly to the held decision about replacing the reviewer brief. Specify the stage-specific selection and rendering inputs for each review scenario, including which revision supplies them and which changes make the scenario due.
+    fails: >-
+      Spec-review grounding and reference boundaries. Design-audit system coherence and mechanism validity.
+
+  - id: F3
+    title: The loaded-text screens cannot consistently complete a release run under the last-result rules
+    severity: major
+    locus: D4.4–D4.7, D5.1–D5.3 and success criterion 2
+    evidence: >-
+      D4.4 makes the five jobs scenarios due again on a model change. The upstream draft's Loaded text section expressly puts the screen on the release list. rules-screen-1.md assigns four jobs to plain agents and the fifth to ARC with text removed. rules-comparison-2.md distinguishes that screen from the subsequent full-text gate and fresh comparison. D5.3 requires unmodified ARC for the last result, excludes changed-text runs, and reuses plain baselines.
+    rationale: >-
+      The fifth screen can never establish the last result that would clear its due state. A plain-only screen with a reusable baseline can have no trials left to run when a shipped dependency changes. The conditional extra three trials and subsequent comparison also lack a release pricing and selection rule. Define screen completion, reuse, conditional pricing and scheduling separately from regression eligibility, and exercise those transitions in the release tests.
+    fails: >-
+      Spec-review coherence and binding completeness. Design-audit failure modes and goal coverage.
+
+  - id: F4
+    title: The checkout equality requirement conflicts with the promised rerun across a scenario change
+    severity: major
+    locus: Terms line 49, D3.4 lines 528–530, D5.5 lines 870–891 and Alternatives lines 1001–1004
+    evidence: >-
+      The commit under test is defined by the ARC build. D3.4 requires the checkout's scenario files to equal those at the commit under test for a rerun. D5.5 builds two commits, requires identical scenario files on both sides and expressly preserves manual counts-only reruns after changes to those files. The upstream draft's Regression between ARC versions section preserves the same capability.
+    rationale: >-
+      A checkout cannot match both commits when their scenario files differ. One implementation will refuse the very rerun the alternatives retain, while another will exempt the previous build from the equality check. Bind the scenario revision explicitly for both sides, identify which commit the checkout must match, and test a manual rerun spanning a harness or scenario edit.
+    fails: >-
+      Spec-review coherence and binding completeness. Design-audit mechanism validity.
+
+  - id: F5
+    title: A reasoning-level change discovered during a run invalidates plain baselines after their trials were omitted
+    severity: major
+    locus: D1.6, D3.13, D5.1 lines 825–833 and D5.2–D5.4
+    evidence: >-
+      D1.6 invalidates baselines on a reasoning-level change. D5.1 says a changed default becomes known from trial records after the run. D5.3 schedules plain trials only where no baseline can be reused. D3.13 forbids comparison across levels. The due reasons in D5.1 do not independently include a missing plain baseline.
+    rationale: >-
+      A release priced using an existing baseline can finish its ARC trials at a new default level with no comparable plain trials. Dropping the historical regression comparison addresses only part of the problem. Advancing the last result can hide the missing baseline, while automatically adding trials changes the chosen expenditure. Define whether this run remains incomplete, how the missing trials are listed and priced, and when its result becomes eligible.
+    fails: >-
+      Design-audit failure modes and mechanism validity. Spec-review binding completeness.
+
+  - id: F6
+    title: Late judge failures leave attempt validity, replacement trials and restart behavior contradictory
+    severity: major
+    locus: D3.9 lines 625–634, D3.10 lines 641–650, D3.12 and Testing
+    evidence: >-
+      D3.10 decides validity at the record or slip check and resets the consecutive-void count on a valid attempt. D3.12 scores afterwards. D3.9 voids an attempt on two unanswered judge calls and requires a replacement. D3.10 stops scoring on three consecutive unanswered calls and forbids rerunning a valid attempt on restart. score.py also shows that real review cases can proceed to judging without a simulated-person slip check.
+    rationale: >-
+      Suppose two trials have cleared their end checks. The first receives two unanswered judge calls and the second receives one. Scoring stops with one previously valid trial now void and another awaiting its retry. The specification does not settle which decisions count toward the void stop, what is owed on restart, or when replacement trials are admitted. Define provisional and final outcomes, preserve pending scoring work and retry counts, and test this sequence including a trial without a simulated person.
+    fails: >-
+      Spec-review coherence and binding completeness. Design-audit failure modes.
+
+  - id: F7
+    title: The containment contract omits execution of agent-produced programs during scripted scoring
+    severity: major
+    locus: D2.4, D3.5 lines 543–549, D3.12, Cross-cutting Considerations and Testing
+    evidence: >-
+      score.py CHECK and tasks execute the trial project's commands and npm test in a separate box after the trial. D1.5 requires checking the finished commands. D3.5 enumerates trial, slip-check and judge execution inside the boundary. D3.12 puts scoring after the trials, and D2.4 excludes scorers and keys from trial boxes. The boundary test covers execution inside a trial.
+    rationale: >-
+      A builder can satisfy the enumerated launch rules while running the generated project directly on the scoring host. The same containment obligation must cover execution of trial-produced code during checking, with the trusted scorer and its private inputs kept separate. A stand-in test should demonstrate that the boundary still holds during this phase.
+    fails: >-
+      Design-audit goal coverage and failure modes. Spec-review cross-cutting completeness.
+
+  - id: F8
+    title: The simulated person's independent tool configuration is missing from the preventive tool rule
+    severity: major
+    locus: D3.6–D3.7 and the Tool rule test
+    evidence: >-
+      user_simulator.py lines 120–133 and 196–213 construct a separate agent configuration with an empty allowed_tools list and a fixed disallowed list that omits the account and cross-session tools D3.7 removes. agent_config.py permits_tool treats an empty allow list as unrestricted. claude_code_agent.py _build_claude_query passes these settings to the SDK. subprocess_cli.py _build_command distinguishes removing tools from preapproving them and omits the empty approval list.
+    rationale: >-
+      Applying D3.7 only to the coding agent leaves the simulated person's separately started program outside the named removals. Its filesystem isolation does not establish the account-level restriction. Voiding a recorded call afterwards cannot prevent its effects. Specify the effective tool and connector restrictions on both launch paths and verify the offered sets before a trial counts.
+    fails: >-
+      Design-audit load-bearing assumptions and failure modes. Spec-review grounding and propagation.
+
+  - id: F9
+    title: The publication contract requires non-trial measures to be recomputed from a per-trial table
+    severity: major
+    locus: D1.10, D3.1, D3.13, D6.1 and success criteria 11–12
+    evidence: >-
+      D1.10 requires five measures from records with independently selected populations, counting units and exclusions. D6.1 requires those measures and long-session cost analysis in the first publication. cost-view-table.md and where-tokens-go.md derive the long-work analysis from six stretches of project work. D3.13 defines a row for a trial. Success criterion 12 requires every published figure to be computed from the adjacent per-trial table.
+    rationale: >-
+      Historical review rounds, excluded observations and stretches of project work have no corresponding trial rows. A publisher could omit required figures, invent trial rows or silently use additional inputs. Define the accompanying record-measure data, its relationship to the dated price table and the recomputation requirement for both kinds of evidence.
+    fails: >-
+      Spec-review coherence and observable success conditions. Design-audit mechanism validity.
+
+  - id: F10
+    title: The required historical key audit lacks an independently identifiable case list
+    severity: major
+    locus: D1.7 lines 306–308, D6.6 and success criterion 6
+    evidence: >-
+      The specification requires the three original code keys and one original plan key to be audited without identifying the cases. scenarios.py lines 76–79 and key.json identify PRs 1475, 1549 and 1562 and the test-suite-contention-hardening plan. notes-extract.md supplies the same mapping. The specification says the original scripts and prepared repositories were kept outside the repository.
+    rationale: >-
+      The identity of the four required cases determines which historical findings must be traced and which results may subsequently count. A reader cannot derive that population from the specification or verify criterion 6 independently of the separate trial materials. Include stable case identifiers and the source of the original keys, without copying private plan text.
+    fails: >-
+      Spec-review reader independence, binding completeness and reference boundaries.
+
+  - id: F11
+    title: Two repository-check claims overstate the scope of existing checks
+    severity: minor
+    locus: D3.1 lines 475–477 and Checks in this repository lines 1092–1094
+    evidence: >-
+      packages/arc-framework/src/lib/markdown/selection.ts enumerateTrackedMarkdownPaths applies isMarkdownPathExcluded from authority.ts, which excludes several path classes. packages/arc-framework/src/lib/change-facts.ts isCodeSurfacePath places evals in the code surface, but scripts/classify-change.sh cmd_decide permits a light pull-request run for a previously verified tested tree.
+    rationale: >-
+      The proposed fixture extension and unchanged classification remain sensible. Narrow the explanations to eligible Markdown paths and the ordinary unverified-tree behavior of code-surface changes.
+    fails: >-
+      Spec-review source-grounding, behavior-grade accuracy. Neither correction changes the design decision.
+
+withstood:
+  - >-
+    The runner composition is proportionate. experiment.py resolve_all_tasks expands the trial dimensions before batch.py run_batch enforces the single-workspace restriction. The outer repeat and admission controls have a distinct purpose, and routing.py _resolve_direct_judge_transport supports the stated reason for a separate subscription-based judge.
+  - >-
+    The supplied stored history supports recovery of the first reviewed plan and draft. Reconstructing the projected files using packages/arc-framework/src/lib/store/projection/stamp.ts renderStampedFile reproduced the recorded review digests. The raw stored bodies and the record-version identifiers are distinct from those digests.
+  - >-
+    The three pull-request histories support withholding the original code-review shares pending a full key audit. The distinction between complete-pass fixes, repair-only findings and later reversals is material in those histories.
+  - >-
+    batch-1-scores.txt supports the two held leads and the reported frequency of asking about the undecided task. The stated limits on fresh rereads, unequal leave and handoff omissions are consistent with the trial designs and the shipped review and session workflows.
+  - >-
+    The comparison thresholds match independently recomputed two-sided exact probabilities. results-comparison-2.md supports the result for the two passages together. The specification appropriately limits what that result establishes about either passage alone.
+
+verdict: No. The detailed specification still leaves material decisions for task authors and conflicting acceptance conditions for verification. Scope artifact, runner independent. No session files loaded. notes-extract.md was supplied evidence.
