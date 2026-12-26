@@ -588,15 +588,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `PREPARATION_POLL_LIMIT` resolves on Linux with its outer fixed at 10,000 ms. Commit `9461e38638`.
 
     - `[ ]` **5.R2.b Find the pairs and set their first classes**
-        - _Note:_ The search ran with 5.R3.a: its five pairs and the names their sides took are in
-          `notes-test-suite-contention-hardening.md` § Amendments A9 to A11, "5.R3's list", and the first-derivation
-          pair test landed with 5.4 (`2a9f77347b`). What remains is entering the pairs in the table's reviewed inputs.
-        - A search of the source finds each pair of limits a test needs in a set order, in either direction: the
-          readiness case in `race-process-time-limits.test.ts` and the `afterAll` in `removal-sweep.ts` over a helper's
-          limit, and the preparation poll in `gate-qualification.test.ts` under its fixed controller deadline, among
-          them; each goes into the table's reviewed inputs beside the helper pair.
-        - Build `test-first`: the first derivation keeps each pair in order, a classed outer at least one class above a
-          classed inner, and lists a pair no class keeps in order (§ 8.3).
+        - The search ran with 5.R3.a and found five pairs (`notes-test-suite-contention-hardening.md` § Amendments A9 to
+          A11, "5.R3's list"), now the table's reviewed inputs, recorded against `342c25b801`: the readiness case in
+          `race-process-time-limits.test.ts` over `GIT_DAEMON_READY_LIMIT`, `SWEEP_FINISH_LIMIT` over `SWEEP_BUDGET_MS`,
+          `CONTROLLER_DEADLINE` (fixed at 10,000 ms) over `PREPARATION_POLL_LIMIT` on Linux alone, the helper pair
+          `BARRIER_WAIT_TIMEOUT_MS` over `DEFAULT_READY_TIMEOUT_MS`, and `REF_WRITER_LIMIT` over
+          `MALFORMED_REPORT_BOUND`. The live index resolves all five, none unresolved
+          (`time-limit-source-index.test.ts`); the first-derivation pair test landed with 5.4 (`2a9f77347b`).
 
 ### `[x]` **5.R3 Name reviewed inputs' limits and class default polls and watchdogs — § 1.6, § 4, § 8.6 (A10)**
 
