@@ -575,7 +575,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - Each changed file's tests pass in every tier that runs them.
 
-### `[ ]` **5.R2 Keep the limits that must outlast a helper's — § 1.6, § 8.3, § 8.4 (A7)**
+### `[x]` **5.R2 Keep the limits that must outlast a helper's — § 1.6, § 8.3, § 8.4 (A7)**
 
 - _Goal:_ Every ordered pair, each side a classed limit or a limit a test checks, is a reviewed input in the table and
   keeps its order on every platform its test runs, in the first derivation and under every raise and lowering (A7).
@@ -587,7 +587,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           derivation stops on a prior table that breaks one. The live `CONTROLLER_DEADLINE` over
           `PREPARATION_POLL_LIMIT` resolves on Linux with its outer fixed at 10,000 ms. Commit `9461e38638`.
 
-    - `[ ]` **5.R2.b Find the pairs and set their first classes**
+    - `[x]` **5.R2.b Find the pairs and set their first classes**
         - The search ran with 5.R3.a and found five pairs (`notes-test-suite-contention-hardening.md` § Amendments A9 to
           A11, "5.R3's list"), now the table's reviewed inputs, recorded against `342c25b801`: the readiness case in
           `race-process-time-limits.test.ts` over `GIT_DAEMON_READY_LIMIT`, `SWEEP_FINISH_LIMIT` over `SWEEP_BUDGET_MS`,
