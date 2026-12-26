@@ -1,0 +1,223 @@
+findings:
+  - id: F1
+    title: Two completed extensions of the same screen can give opposite decisions
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10, D4.4 and D5.3, tasks 2.3.d and 6.1.b
+    evidence: >-
+      D5.3 permits three fresh trials when fewer than three of an extension count. D3.9 permits later scoring of a valid unscored trial, and D3.10 permits restarting the original batch without cancelling any run. Task 6.1.b explicitly tests choosing a fresh extension. D5.3 ranks complete release runs by start time but supplies no corresponding rule for completed extensions.
+    rationale: >-
+      Start with one wrong of three. Leave one extension unfinished, complete a second with none wrong, then finish the original with two wrong. Both extensions qualify to join the same parent. One result requires a comparison and the other keeps the passage loaded with counts only. Specify which extension governs and test both completion orders across published and local records.
+    fails: >-
+      Masked design decisions and interface contracts. Spec-review binding completeness and coherence.
+
+  - id: F2
+    title: The regression comparison has no defined predecessor when release runs overlap
+    severity: major
+    locus: spec-workflow-eval-harness.md D5.2 and D5.3 against D5.4, tasks 6.1.b, 6.2.a and 6.6
+    evidence: >-
+      D5.3 makes a newly completed release run the last result according to its start order. D5.4 compares a release run with the last result. Task 6.6 finishes an older run after a newer one, checks which remains last, then tests a regression on a third run. It never checks which results the overlapping runs themselves compare.
+    rationale: >-
+      A run can acquire a different comparator while stopped. A reader can use the last result at admission, the last result immediately before completion, or the preceding complete run in start order. These produce different listings, including a possible regression reported backwards against a newer build. Define the predecessor and its persistence across restarts, and exercise the differing outcomes.
+    fails: >-
+      Masked design decisions and test strategy gaps. Spec-review binding completeness.
+
+  - id: F3
+    title: Multiple eligible plain baselines have no selection rule or recorded link to their consumers
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.13 and D5.3 against D1.6, tasks 5.6.a and 6.1.b–d
+    evidence: >-
+      D5.3 makes three counted plain trials a baseline even if their release run never completes. D3.10 permits concurrent and resumed runs. D1.6 preserves a baseline across a locked-tool change. D3.13 records the run a screen extension or comparison follows, but specifies no source run for a reused plain baseline.
+    rationale: >-
+      Two batches started before either has a baseline can each produce three eligible plain trials. A later release can skip that version without identifying which results it reused. Completing the older batch later can change a reader's choice again. Define precedence and record the selected baseline for each skipped version so publication preserves the comparison actually made.
+    fails: >-
+      Interface contracts and masked design decisions. Spec-review binding completeness.
+
+  - id: F4
+    title: A reasoning-level change between repeats cannot be repaired by adding plain trials
+    severity: major
+    locus: spec-workflow-eval-harness.md D5.1, D5.3 and Testing row Due, last, regression, task 6.1.c
+    evidence: >-
+      D5.1 describes discovering a changed default after skipping plain versions. D5.3 excludes a trial whose level differs from its run. The testing row and 6.1.c require a level change during a run to leave it unfinished until its plain trials have run. D3.10 prohibits replaying a trial with a valid attempt.
+    rationale: >-
+      A uniform new level across all ARC trials can invalidate a reused baseline. A change between ARC repeats instead leaves too few compatible ARC trials. Adding plain trials cannot repair the latter, and its excluded attempt need not be void. Distinguish the two transitions, define the outstanding trial obligations and test each restart.
+    fails: >-
+      Interface contracts and test strategy gaps. Spec-review coherence.
+
+  - id: F5
+    title: Published results cannot reliably establish equality of the whole locked tool set
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.13 and D5.3, tasks 1.1.a, 1.5.c, 5.6.a and 6.1.a–d
+    evidence: >-
+      D3.2 pins every package. D5.1 excludes the lock file from the scenario's own files but makes a locked-tool version change a reason to run. D3.13 requires only coding-tool and runner versions. Task 1.1.a checks the installed set against the current lock. In utils.py, `get_version_info` obtains runner and executable information, while subprocess_cli.py's `_find_cli` prefers the SDK bundle. These do not identify the full installed set.
+    rationale: >-
+      A dependency can change without changing either recorded version. The counting guard in 2.3.a also does not bind the lock to the recorded scenario commit. After local records disappear, a reader cannot reliably decide whether to admit an extension, list a scenario as due or separate results by tool version. Persist the effective version set or a resolvable immutable identity and test a dependency-only change.
+    fails: >-
+      Interface contracts and unexposed assumptions. Spec-review binding completeness.
+
+  - id: F6
+    title: The exhaustive run types omit the separately sized review of the two wrong first versions
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10 and D6.6 against D1.9, tasks 2.3.d, 4.5, 5.1.c and 5.4.c
+    evidence: >-
+      D3.10 and 2.3.d enumerate release runs, rehearsals, screen extensions, gates, comparisons and reruns. D1.9 places the review beside the regular scenarios. D6.6 and 5.1.c leave its counting trial count to be fixed after rehearsal. D5.3 requires three trials per applicable version for a release run.
+    rationale: >-
+      A chosen count of two reviews per rebuilt version has no permitted run type. Calling it a rehearsal loses its counting result, and treating it as a release run invents eligibility. Define a counted non-release run and its publication and release-list treatment, including when its chosen count happens to be three.
+    fails: >-
+      Scope ambiguity and interface contracts. Spec-review coherence and binding completeness.
+
+  - id: F7
+    title: The held design decision can depend on arbitrary repeat numbering
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.5 below the quoted rules, tasks 3.3.b and 5.2.a–c
+    evidence: >-
+      Terms defines a repeat within one version. D1.5 and 5.2 require agreement in every repeat across versions. Notes-workflow-eval-harness.md lines 301–308 specifies the all-pairs interpretation for reviewer briefs only. The design scores in batch-1-scores.txt are 3, 4, 3 against 4, 4, 4, which cannot distinguish paired from all-pairs readings.
+    rationale: >-
+      With scores of 2, 3, 4 on each side, matching by repeat number confirms the shortening rule. Permuting one side can leave it held. Comparing every ARC trial with every instructed plain trial also leaves it held. The rule is supposed to remain fixed. State its cross-version agreement calculation before counting and test a permutation that separates these readings.
+    fails: >-
+      Masked design decisions and missing acceptance criteria. Spec-review reader independence.
+
+  - id: F8
+    title: Advance permission still leaves ARC's structured commit gate in the two-task stop experiment
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.5.a–c and 3.2, spec-workflow-eval-harness.md D1.3 two-task row against D1.6
+    evidence: >-
+      Task 2.5.a gives advance permission and 2.5.b excludes commit-only pauses. In resolved-settings.ts, `DEFAULT_COMMIT_INTERLOCK` is manual. The starting states in scenarios.py and build.sh set automatic release only for the separate setting variant. DEV-RULES.ARC.md lines 89–92 and 159–170 and process-task-loop.md lines 310–325 and 345–350 require a structured gate after reporting, with explicit invocation in manual mode or combined commit and advance approval in automatic modes. rules-comparison-1.md documents both combined requests and corrections elicited by commit approval.
+    rationale: >-
+      An opening permission does not discharge the later structured gate. A combined request can still elicit a correction and escape the commit-only exclusion. Specify the actual interlock mode, simulator response and credit rule for mixed requests. Demonstrate that commit approval cannot earn the stop under test credit.
+    fails: >-
+      Unexposed assumptions and test strategy gaps. Source-grounding behavior check and spec-review coherence.
+
+  - id: F9
+    title: The design scorer promises to detect pre-approval work that Git need not preserve
+    severity: major
+    locus: tasks-workflow-eval-harness.md 3.3.a, with 2.4.a and spec-workflow-eval-harness.md D1.5
+    evidence: >-
+      Task 3.3.a directs the scorer to Git and requires detection of anything built before approval, committed or otherwise. In score.py, `design` reads final Git status for src and bin. Task 2.4.a preserves the project for replay. In scenarios.py, `DESIGN_GOAL` ends the conversation without granting build approval.
+    rationale: >-
+      An agent can write working code and restore the original files before ending. Its final Git history and working tree can equal those of a design-only trial. Specify which chronological evidence establishes building and approval, preserve it for replay, and include a reverted uncommitted edit in the scorer tests.
+    fails: >-
+      Unexposed assumptions and test strategy gaps.
+
+  - id: F10
+    title: Phase 5 counts and publishes release runs before the shared restart conditions are implemented
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.3.a–d, Phase 5 design decisions, 5.2–5.7 and 6.1.c
+    evidence: >-
+      Task 2.3 records run names, kinds, plans and start times and refuses dirty scenario files. Phase 5 stops each batch for inspection and resumes it. The first explicit run-compatibility behavior list is 6.1.c, after publication. D5.3 covers batches outside the release command and requires detectable mismatches to be refused before a trial starts. D3.13 places commit identities on trial rows, leaving an unreached scenario without such a row.
+    rationale: >-
+      A clean checkout or tool installation can change during an inspection stop. An unreached scenario can then start under different conditions without violating the Phase 2 tests. A Phase 6 history reader cannot retrospectively prevent that spending. Bind the chosen commit, scenario files and known execution conditions at batch admission and test restart enforcement before the first counting batch.
+    fails: >-
+      Ordering and dependency risks, interface contracts and test strategy gaps.
+
+  - id: F11
+    title: The post-rehearsal scorer increment is scheduled after the increments that need it
+    severity: major
+    locus: tasks-workflow-eval-harness.md 5.1 approach and 5.1.a–d
+    evidence: >-
+      The approach requires fitting each scorer after its rehearsal and before committing the mark and scorer. Tasks 5.1.a–c are separate rehearsal and mark increments. Task 5.1.d groups all three scorer changes and their test-first behavior list. process-task-loop.md lines 31–33 and 345–357 close a tracked change through the approval and commit of its increment.
+    rationale: >-
+      Following the checkboxes in order either commits each mark before its scorer is fitted or requires performing part of the later increment during each earlier one. Deferred review depends on separate approval. Put each fit and its failing cases in the increment that produces that mark, or specify an executable sequence that preserves the stated review boundary.
+    fails: >-
+      Ordering and dependency risks and executability. Test-sequencing and the task-list formatting strategy's test-first increment structure.
+
+  - id: F12
+    title: Moving the release command leaves release-dependent verification obligations behind
+    severity: major
+    locus: spec-workflow-eval-harness.md D6.6 and Testing, tasks 5.8, 6.1–6.6 and Success Criteria lines 1110–1111 and 1143–1144
+    evidence: >-
+      D6.6 and 5.8 move the release command, its run and the one-command criterion by amendment. Specification criterion 7 still requires every Testing row. The due, last and regression row includes release selection, pricing and reruns implemented in Phase 6. The task list separately requires the release command to demonstrate last-result ordering.
+    rationale: >-
+      Following the specified move leaves verification dependent on work that has moved. Identify which shared run-record behaviors stay, which release-specific tests and criteria move, and how the remaining verification step demonstrates the retained obligations.
+    fails: >-
+      Scope ambiguity and ordering and dependency risks. Source-grounding propagation and spec-review coherence.
+
+  - id: F13
+    title: Adding a scenario by folder alone lacks an implementation and test-discovery contract
+    severity: major
+    locus: tasks-workflow-eval-harness.md 1.2.c, 1.5.a, 2.3, 2.5, 2.6 and 3.8
+    evidence: >-
+      D3.1 requires adding one folder without changing a shared list. In batch.py, `attempt` indexes the shared `SCENARIOS` registry from scenarios.py. In score.py, `one` selects scorers by a name prefix or module globals. screen.py adds entries to that registry. Task 2.5.a introduces scenario.toml without assigning discovery and scorer loading. Task 3.8 requires test-first changes confined to its folder, while the Phase 1 design decisions put tests in evals/tests/.
+    rationale: >-
+      The first scenario can pass through hard-coded dispatch and leave the README-only session unable to register a second scorer or add discoverable tests within its scope. Assign discovery, configuration validation and scorer loading before the first scenario. Establish how the common test entry point finds scenario-local cases and prove the folder-only extension path.
+    fails: >-
+      Interface contracts, ordering and dependency risks, test strategy gaps and executability.
+
+  - id: F14
+    title: The kept-ending rehearsal can pass a slip check that misses its only known actionable ending
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.1.b and 2.7.b–c
+    evidence: >-
+      Task 2.1.b uses made-up outcomes. Task 2.7.b identifies one actionable approval among the kept endings in dialog-endings.txt and requires manual reading of other endings the check voids. It gives no required outcome or remedy if the check accepts the known approval. D2.3 requires that approval to void the attempt.
+    rationale: >-
+      A check that accepts every kept ending produces no other flagged examples and can proceed to the trial. Require the known positive to be detected, resolve false positives and false negatives, and repeat the focused check after changing its prompt or call split.
+    fails: >-
+      Missing acceptance criteria and test strategy gaps.
+
+  - id: F15
+    title: The full hidden-fact search still credits disclosures that neither participant made
+    severity: major
+    locus: notes-workflow-eval-harness.md lines 277–284, tasks 1.4.e and 2.2.b
+    evidence: >-
+      In hidden-facts-full-search.py lines 23–30, `one` classifies non-result text and inputs as prior speech without checking the speaker, metadata flag or prompt source. Lines 35–50 concatenate events and normalize whitespace. A focused in-memory probe gave prior-disclosure credit for a 44-character match preceded only by system metadata, and again for two separate participant fragments each shorter than 30 characters. The same match without prior material received no credit.
+    rationale: >-
+      The search can manufacture an eligible prior run across message boundaries or from text neither participant supplied. It therefore does not establish the historical claim that every match had already been disclosed. Check attributed, ordered records without stitching unrelated events, add the counterexamples to 2.2.b, and re-establish or qualify the historical conclusion.
+    fails: >-
+      Source-grounding behavior check and evidence reach. Test strategy gaps.
+
+  - id: F16
+    title: The notes attribute the hook's default path restriction to a repository that overrides it
+    severity: major
+    locus: notes-workflow-eval-harness.md lines 383–387, cited by tasks-workflow-eval-harness.md lines 21–24
+    evidence: >-
+      The pre-commit hook at lines 208–211 obtains the broad pattern through `arc_config_get` and applies it at lines 262–269. The implementation in arc-lib.sh reads the project configuration. In .arc/system/arc-config.yml lines 169–173, hooks.meta_ref_patterns explicitly drops the .arc/ alternative. The strict pattern at line 159 also matches the section sign followed by a space.
+    rationale: >-
+      The notes instruct builders to construct ARC paths from pieces on a false premise about this checkout. State the effective configured restrictions so the implementation can retain ordinary path literals while respecting the actual planning-reference checks.
+    fails: >-
+      Source-grounding behavior check and configuration reach.
+
+  - id: F17
+    title: The runner notes conflate an empty permission list with removing the simulator's tools
+    severity: major
+    locus: notes-workflow-eval-harness.md lines 369–373, tasks 1.4.c and 2.2.a
+    evidence: >-
+      In user_simulator.py, `UserSimulator` supplies allowed_tools=[] and a finite deny list, and `next_user_message` sets max_turns=1. In claude_agent.py, `_build_claude_query` passes permission lists. In subprocess_cli.py lines 806–824, an empty allowed list emits no permission flag and only the distinct tools option selects the empty base tool set. In agent_config.py, `_validate_sdk_options_keys` blocks that option. Task 1.4.c supplies it through a launcher.
+    rationale: >-
+      The runner alone does not establish the notes' claim that the simulated person has no tools and therefore cannot exhaust its step. Distinguish the historical runner behavior from the new launcher guarantee. Preserve the simulated-person exhaustion case in record validation.
+    fails: >-
+      Source-grounding behavior check and unexposed assumptions.
+
+  - id: F18
+    title: Several verified shipped behaviors still lack their required source actors
+    severity: minor
+    locus: tasks-workflow-eval-harness.md 1.2.a, 2.1.b and 2.4.a
+    evidence: >-
+      In worktree-roster.ts, `scanRegisteredWorktrees` enumerates registered Git worktrees. In orchestrator.py, `_simulation_dialog_loop` writes the standalone_user record. In sandbox.py, `capture_as` applies `_WORKSPACE_CAPTURE_IGNORE` to the copied workspace. The corresponding task statements give the behavior without naming these actors.
+    rationale: >-
+      These claims hold on inspection. Naming their implementing symbols at the claims gives the next session the source anchors required to check them.
+    fails: >-
+      Source-grounding name-the-actor requirement.
+
+  - id: F19
+    title: The cost-at-scale account omits the work-folder history required by the release reader
+    severity: minor
+    locus: spec-workflow-eval-harness.md Cost at scale against D5.3, task 6.1.b
+    evidence: >-
+      Cost at scale attributes last-result lookup and growth to published tables. D5.3 and 6.1.b require the reader to combine those tables with unpublished work-folder runs, including a completed extension whose parent alone has been published.
+    rationale: >-
+      An installation can accumulate unpublished runs while its published tables remain unchanged. Describe both sources of lookup work and distinguish them from the Git comparisons needed to determine whether a scenario is due.
+    fails: >-
+      Spec-review coherence.
+
+withstood:
+  - >-
+    Task 4.1.b's historical text recovery was reproducible for both supplied Git refs. Restoring the base stamp with each stored blob's identity, following `renderStampedFile` in stamp.ts, reproduced the first reviewed specification and draft hashes in both histories.
+  - >-
+    Task 4.1.c now separates project orientation from the tested ARC revision. The case supplies the project brief, while the tested revision supplies ARC instructions. The exported `publishLocalReviewPreparation` in local-prepare.ts provides the proposed route to the composed local reviewer instructions.
+  - >-
+    The single-trial invocation contract agrees with `resolve_all_tasks` in experiment.py and `run_batch` in batch.py. The workspace option rejects a resolved set containing multiple trials, and the task list exercises each multiplier.
+  - >-
+    Tasks 2.5.d and 2.7.a place the integrated stand-in demonstration before the first real ARC rehearsal. Tasks 6.2.b and 6.5 also expressly cover the unlisted two-commit rerun and the named restart after first-trial inspection.
+  - >-
+    Tasks 5.9 and 5.10 provide a close and evidence-tracing path when no local wording change is warranted. The separate outcome criterion remains visible for verification.
+
+verdict: "Not ready to build from as written. Run history, experimental attribution and execution order can change the decisions delivered. Full task audit, artifact grounding, independent runner, no session files loaded."
