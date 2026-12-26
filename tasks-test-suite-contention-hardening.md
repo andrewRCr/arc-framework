@@ -489,7 +489,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   config are those the index read. Fixtures the installed Vitest collects pin each registration form's location. The
   script does not call the mapping yet.
 
-### `[ ]` **5.3 Record the derivation in the table and replay it — § 2, § 8.6**
+### `[x]` **5.3 Record the derivation in the table and replay it — § 2, § 8.6**
 
 - _Goal:_ The table records the runs, settings, source revision and reviewed inputs it came from, and given them the
   script reproduces its raises while the runs' reports are kept.
@@ -497,7 +497,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24, § Amendments A9 to
   A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
 
-    - `[ ]` **5.3.R Record what the derivation read, and replay from that record alone (A9)**
+    - `[x]` **5.3.R Record what the derivation read, and replay from that record alone (A9)**
         - The record holds each run read by ID, attempt, head, platforms and kind (`night`, `dispatch` or `lifted`), the
           locating run, GitHub's digest of each report archive and the digest of the script's canonical output
           (`table-file.ts`, `record.ts`); a dispatch or lifted run with no attempt 1 report stops the read, and a night
