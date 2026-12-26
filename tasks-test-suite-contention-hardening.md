@@ -423,7 +423,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           through `effectiveTimeLimit`; above the top class they add the ladder's classes within the ceiling, and a
           declaration none covers comes back as too slow, naming the highest class the ceiling allows.
 
-    - `[ ]` **5.1.b Raise only, and fail closed**
+    - `[x]` **5.1.b Raise only, and fail closed**
         - `planRaises` (`raise.ts`, with `plan.ts`, `pairs.ts`, `limits.ts`) decides factors first, then every class
           under them, raising only; a helper, a hook and a project default never rise, a default's case that needs more
           is listed for a class at its call, and a factor or class raise that would break the ceiling, a whole
