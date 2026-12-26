@@ -767,8 +767,9 @@ for the published account.
 - _Goal:_ Each of three untried jobs is seen to hold its plant, has a mark written from what it did, and has a measured
   price before a trial of it counts.
 
-- _Approach:_ The three rehearsals are asked for one at a time. After each, its mark, rule and scorer are written,
-  reviewed by the person and committed, and its batch is sized from what the rehearsal cost.
+- _Approach:_ The three rehearsals are asked for one at a time. After each, its mark and rule are written and its scorer
+  is fitted to them (5.1.d). The person reviews all three, they are committed, and its batch is sized from what the
+  rehearsal cost.
 
     - `[ ]` **5.1.a The spec from a settled draft**
         - One writer with its reader, and one reader of the draft. The mark asks whether the document supports each
