@@ -438,7 +438,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           off the come-down list, a hook stop its whole file's. The reader also returns run errors at a time limit
           (`runErrorLimits`).
 
-    - `[ ]` **5.1.R Build A5's arithmetic and reading rules (A5)**
+    - `[x]` **5.1.R Build A5's arithmetic and reading rules (A5)**
         - The arithmetic landed with 5.1.a: the nearest-rank percentile over per-case ratios, each class the bottom one
           times the ratio to its power rounded up, the factor stored rounded up to two decimals, and the margin as a
           multiplier with equality counting. The fit refuses a setting given to more than four decimal places and a
