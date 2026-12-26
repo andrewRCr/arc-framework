@@ -591,10 +591,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   keeps its order on every platform its test runs, in the first derivation and under every raise and lowering (A7).
 
     - `[ ]` **5.R2.a Keep every ordered pair in the fit**
-        - Build `test-first` (one behavior at a time):
-            - a raise or a factor that would put a pair's effective values out of order on any platform its test runs,
-              listed instead of written (§ 8.2)
-            - a pair with a limit a test checks (§ 1.9) on one side, compared with that literal value
+        - A pair side is a classed declaration or a fixed limit, a binding to one unscaled literal compared at the value
+          the source gives it (`PairSide`, from `resolveReview`). The planner withholds and lists a class or factor
+          raise that would put a pair out of order on a platform the pair names, a fixed side included, and the
+          derivation stops on a prior table that breaks one. The live `CONTROLLER_DEADLINE` over
+          `PREPARATION_POLL_LIMIT` resolves on Linux with its outer fixed at 10,000 ms.
 
     - `[ ]` **5.R2.b Find the pairs and set their first classes**
         - A search of the source finds each pair of limits a test needs in a set order, in either direction: the
