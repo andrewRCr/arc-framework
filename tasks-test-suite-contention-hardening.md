@@ -606,7 +606,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** inbound `6d42736d`; `notes-test-suite-contention-hardening.md` § Amendments A9 to A11
 
-    - `[ ]` **5.R3.a List what to name and class**
+    - `[x]` **5.R3.a List what to name and class**
         - Listed at `b711394cf3` in `notes-test-suite-contention-hardening.md` § Amendments A9 to A11, "5.R3's list",
           with 5.R2.b's search for ordered pairs run first: five pairs, the six limits their sides need named, the
           config's three hook defaults, `NESTED_CALL_LIMIT`, 25 default polls in 10 files and one in generated code,
