@@ -527,8 +527,8 @@ three items are confirmed. The findings below are grouped by cause, with their d
   (`NESTED_CALL_LIMIT` from 90 s to 67.1 s at a Windows factor of 2 and a class ratio of 3.2), and a factor below 1 can
   shorten macOS. A declaration mixing passing and skipped cases sizes on the passes alone. The hook class is bounded by
   every lifted suite hook that finished, yet the run read only selected hook phases, while its passing cases show setups
-  that finished at 600 s on Windows. And the raise planner keeps the old classes and fills only above them, so a first
-  replacement needs a fresh ladder and a check of the whole result.
+  that finished under a 600 s limit on Windows. And the raise planner keeps the old classes and fills only above them,
+  so a first replacement needs a fresh ladder and a check of the whole result.
 - **Waits no class covers** (G1, G3, G4). 25 default polls in 10 files (22 `vi.waitFor`, 3 `expect.poll`) give up after
   Vitest's 1 s; three watchdogs use bare values (`true-race.ts`, `git-ref-transaction.test.ts`,
   `store-process-time-limits.test.ts`); and `batch-reader.test.ts` reads its limit after switching `process.platform`.
@@ -897,20 +897,22 @@ Phase 4's 186 changed and importing test files at `50df43c7b0`, on the Windows a
 
 - **macOS** passed in all four, apart from one `integrate-base-movement.e2e.test.ts` timeout in batch 1.
 - **Windows, first third** (`51640027123`, 62 files): cancelled at the job limit, so those files have no Windows result.
-- **Windows, batch 1** (`51649747590`, 41 files): ten failures `main`'s nightly `51431944110` shares, two in
-  `hook-manager-push.e2e.test.ts` whose text differs from `main`'s only in a temporary directory's random name, and four
-  `integrate-base-movement.e2e.test.ts` timeouts. Its non-time-limit failures leave it outside the rerun rule.
+- **Windows, batch 1** (`51649747590`, 41 files): ten failures that `51431944110`, the run started by hand on `main`,
+  shares, two in `hook-manager-push.e2e.test.ts` whose text differs from `main`'s only in a temporary directory's random
+  name, and four `integrate-base-movement.e2e.test.ts` timeouts. Its non-time-limit failures leave it outside the rerun
+  rule.
 - **Windows, batch 2** (`51654886452`, 42 files): time limits only, rerun once; the same cases failed again. Six match
   `main`'s nightly, `markdown-file-lint.test.ts`'s setup hook is the listed one, and two passed in that nightly:
   `git-ssh-prompt-precedence.test.ts`'s 2 s Git command limit and one `pre-publication-correction-proof.test.ts` case's
   60 s limit, both unchanged from `main` but for their class names.
 - **Windows, batch 3** (`51660192676`, 41 files): eight time limits, rerun once; the rerun failed 37, 30 of them cases
   that passed on one attempt and failed on the other at the same head.
-- **Reading.** Every Windows failure the branch could own is a time limit at today's value, varying between attempts:
-  the failure this unit derives limits for. The cases that failed twice go to the Owner under the rerun rule.
+- **Reading.** Every Windows failure the branch could own is a time limit at today's value: the failure this unit
+  derives limits for. Batch 3's varied between attempts, while batch 2's failed the same cases twice. The cases that
+  failed twice go to the Owner under the rerun rule.
 - **No further Windows batches** run this phase. Every Windows failure the branch could own is a time limit at today's
-  values, the failure the derived limits address, so Phase 4's Windows evidence comes from `main`'s nightly and from
-  5.6's dispatch at the derived limits.
+  values, the failure the derived limits address, so the first third's 62 files keep no Windows result here, and Phase
+  4's Windows evidence comes from `main`'s scheduled nightlies and from 5.6's dispatch at the derived limits.
 
 ## Limits raised on `main` before the next base merge, 2026-12-26
 
