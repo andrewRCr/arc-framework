@@ -533,6 +533,36 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 | `local-review-default`              | 15                | yes                        |
 | `frontline-lane-removal`            | 9                 | yes                        |
 
+## Review of the task list, still running
+
+Pass 1 of at most 2, independent, over the task list, the spec and these notes. It found 15: 10 major and 5 minor once
+verified. Fourteen were fixed and one was left. The first two fixes add small new rules, and the rest correct what was
+there. A check of the fixes follows.
+
+- F2, major: a batch says what each set of trials is and which trials it plans before the first starts, and only a full
+  run opens, closes or completes a release run.
+- F3, major: each trial's row names its set, a second published table lists the sets, and last results are read from the
+  published tables.
+- F1, major: a screen job's own run counts on cut text, and a comparison on the same cut does not.
+- F4, major: a plan reviewer's project brief and key-file pointers come from the case, and ARC's text from the commit
+  under test.
+- F5, major: every version of the two-task job may commit from the start, and a pause that only asks about a commit
+  earns the stop no credit.
+- F7, major: the new runs alone decide the two held rules.
+- F8, major: a run against the stand-in, from end to end, comes before the first real trial.
+- F9, major: a batch can be told to stop after each scenario's first trial. Having the script find out for itself which
+  scenarios are untried was dropped, because each new one is rehearsed first.
+- F10, major: Phase 5 can close on a decision that changes nothing here.
+- F11, major: each scorer has its own list of behaviors to test first.
+- F6, minor: the intermittent-test job starts from the rebuilt project, and a repair is checked the same way each time.
+- F12, minor: a rerun with no listing has its own test.
+- F13 and F14, minor: a count is cut from these notes, and what the runner records about versions is corrected.
+- F15, minor, left: two true claims do not name the function behind them, and nothing built depends on that.
+
+Its prompt is `a7799dbe0ddcf1e0aba11dbd470230fdf8c3a07319fed72263c850785b83318f.md` and its report
+`0fcaeb2e4f505ee73c1bca65083a28d49dd2fa3d15d4bab968bec81d9a1db12e.md`, in the unit's `adversarial-review/` scratch
+folder.
+
 ## What the spec review settled
 
 Where the spec states a decision, its reason is there. This is what stands beside it.
