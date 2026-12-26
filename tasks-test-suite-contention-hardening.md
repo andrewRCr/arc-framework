@@ -541,7 +541,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   beside its hook defaults, so the tests that state each project's limits follow the derived classes. 5.R2.b's
   first-derivation pair test landed here. Commits `2a9f77347b`, `a8c75ce150` and `342c25b801`.
 
-### `[ ]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
+### `[x]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
 
 - _Goal:_ The files § 15 names keep each case's state in the case under its three mechanisms at every place they apply,
   each mechanism has a controlled-overlap test, and the work lands before the dispatch that locates every case (A3).
@@ -574,7 +574,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `initialized-repository.e2e.test.ts` switches the override while both stores' templates build, then has a
           later case reuse both cached templates. Commit `25802b7e05`.
 
-    - `[ ]` **5.R.d Keep per-case values and cleanup in the case**
+    - `[x]` **5.R.d Keep per-case values and cleanup in the case**
         - `trackTestDirs` in `temp-repo.ts` registers one cleanup on a case's own test context before its first await
           and records each directory the case or its hook creates; it replaces the shared `roots` and `dirs` lists in
           `candidate-lineage-suite.ts`, `delivery-position-suite.ts`, `review-status-errand-fallback.test.ts` and
