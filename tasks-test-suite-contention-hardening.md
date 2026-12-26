@@ -584,8 +584,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `per-case-cleanup.test.ts` a finished case's late value and directory arrive during the next case, which
           neither reads nor removes them. The 34 cleanups in a case's own `finally` are unchanged. Commit `dc5414848e`.
 
-- _Outcome:_ Each changed file's tests passed in the integration and E2E tiers that run them, at each of 5.R's commits.
-  5.R.c landed before 5.R.b, since the in-repo blocks 5.R.b moved off the process's override need a template that names
+- _Outcome:_ At each of 5.R's commits, the files it changed passed their tests in the integration and E2E tiers that
+  run them. 5.R.c landed before 5.R.b, since the in-repo blocks 5.R.b moved off the process's override need a template that names
   its store, and a suite that passes each case's signal needs its shared template built outside any case. Commits
   `25802b7e05`, `b05e574286` and `dc5414848e`.
 
