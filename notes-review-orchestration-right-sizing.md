@@ -494,7 +494,7 @@ out-of-scope finding is deferred to its proper home. A tally of accepted finding
 beside `reject` distinguishes acceptance. An exit for an exempt projection with no routing facts was declined because
 no normal route produces one.
 
-ADR-051, *Land Changes Through One Head-Bound Sequence*, is accepted. ADR-035 is amended. The task record also lists
+ADR-051, _Land Changes Through One Head-Bound Sequence_, is accepted. ADR-035 is amended. The task record also lists
 amendments to ADR-029 and ADR-034. `strategy-integration` carries the rule for a moved head, its four limits, two
 races and stop condition directly.
 
