@@ -70,7 +70,10 @@ export async function checkWorktreeRemoval(options: WorktreeRemovalOptions): Pro
   } catch (error) { return { kind: "refused", reason: "unobservable", detail: message(error) }; }
 }
 async function readWork(exec: GitExec, checkoutPath: string): Promise<CheckoutWork | null> {
-  const [changed, hidden] = await Promise.all([readChangedPaths(exec, checkoutPath), readHiddenEdits(exec, checkoutPath)]);
+  const reads = [readChangedPaths(exec, checkoutPath), readHiddenEdits(exec, checkoutPath)] as const;
+  // when one fails, git status can still hold the index lock that the next Git command here needs
+  await Promise.allSettled(reads);
+  const [changed, hidden] = await Promise.all(reads);
   const paths = [...new Set([...changed, ...hidden.flatMap((edits) => edits.paths)])];
   return paths.length === 0 ? null : { paths, ...(hidden.length === 0 ? {} : { hidden }) };
 }

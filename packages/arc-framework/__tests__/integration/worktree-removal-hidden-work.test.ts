@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { afterEach, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
@@ -297,6 +298,19 @@ it.runIf(process.platform === "linux").each(["--skip-worktree", "--assume-unchan
   await writeFile(file, "mine\n");
   expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "unobservable" } });
   expect(await readFile(file, "utf8")).toBe("mine\n");
+});
+
+it("refuses only once its git status has finished, which can hold the index lock until then", async () => {
+  const h = await fixture();
+  let finished = false;
+  await rm(join(h.path, ".git"));
+  const check = await checkWorktreeRemoval({ checkoutPath: h.path, disposition: "remove", exec: async (command, args, options) => {
+    const result = await h.exec(command, args, options);
+    if (args[0] === "status") { await setTimeout(200); finished = true; }
+    return result;
+  } });
+  expect(check).toMatchObject({ kind: "refused", reason: "unobservable" });
+  expect(finished).toBe(true);
 });
 
 /** a checkout a delivery makes for resolving a conflict, with another one's place inside it */
