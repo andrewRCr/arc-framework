@@ -45,7 +45,6 @@ import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
 import { readProjectIdentityBinding } from "../../src/lib/store/project-identity.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { fixtureStore, stored } from "../helpers/store-session-personal-fixture.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -53,10 +52,12 @@ import { timeLimit } from "../helpers/time-limit.js";
 import { assertEditorDocumentsProvisioned, resetEditorDocumentsProvisioning } from "./editor-document-helpers.js";
 
 const execFileAsync = promisify(execFile);
+const inRepoEnv = { [IN_REPO_STORE_OVERRIDE]: "1" };
+const refEnv = { [IN_REPO_STORE_OVERRIDE]: "" };
 
 /** Run a git command in `cwd` and return its stdout. */
-async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("git", args, { cwd });
+async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await execFileAsync("git", args, { cwd, env: env && { ...process.env, ...env } });
   return stdout;
 }
 
@@ -139,9 +140,9 @@ function expectOpenErrand(errand: Awaited<ReturnType<typeof readErrand>>, claimI
 }
 
 /** Designate `origin` as the state remote, which only the store keeps. */
-async function designateStateRemote(cwd: string): Promise<void> {
-  if (process.env[IN_REPO_STORE_OVERRIDE]) return;
-  const designated = await runArc(["store", "remote", "origin", "push"], cwd);
+async function designateStateRemote(cwd: string, storeEnv: NodeJS.ProcessEnv): Promise<void> {
+  if (storeEnv[IN_REPO_STORE_OVERRIDE]) return;
+  const designated = await runArc(["store", "remote", "origin", "push"], cwd, { env: storeEnv });
   expect(designated.exitCode, designated.stderr).toBe(0);
 }
 
@@ -223,13 +224,13 @@ async function setPartialProtection(cwd: string): Promise<void> {
   await writeFile(path, updated, "utf-8");
 }
 
-async function createBareRemote(cwd: string, suffix: string, roots?: string[]): Promise<string> {
+async function createBareRemote(cwd: string, suffix: string, env = refEnv, roots?: string[]): Promise<string> {
   const remoteDir = `${cwd}-${suffix}.git`;
   roots?.push(remoteDir);
-  await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remoteDir]);
-  await git(cwd, ["remote", "add", "origin", remoteDir]);
-  await git(cwd, ["push", "-u", "origin", "main"]);
-  await designateStateRemote(cwd);
+  await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remoteDir], { env: { ...process.env, ...env } });
+  await git(cwd, ["remote", "add", "origin", remoteDir], env);
+  await git(cwd, ["push", "-u", "origin", "main"], env);
+  await designateStateRemote(cwd, env);
   return remoteDir;
 }
 
@@ -310,7 +311,7 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
   await git(cwd, ["config", `url.file://${remoteDir}.insteadOf`, repositoryUrl]);
   await git(cwd, ["remote", "add", "origin", repositoryUrl]);
   await git(cwd, ["push", "-u", "origin", "main"]);
-  await designateStateRemote(cwd);
+  await designateStateRemote(cwd, refEnv);
   // The store's close also asks for the merge commit. The host reports the change's head as a fast-forward landing would.
   const exactArgs = "pr list --repo owner/repo --state merged --head $head --limit 2 --json baseRefName,headRefName,headRefOid";
   const lifecycleArgs = "pr list --repo owner/repo --state all --head $head --limit 100"
@@ -930,10 +931,8 @@ describe("arc errand open over the in-repo store", () => {
 
   // Reading an Errand through `arc status <slug>` is the in-repo store's; the store resolves the slug to the Errand's
   // record and refuses it as no work unit.
-  useInRepoStoreForEach();
-
   beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed", { store: "in-repo" });
   });
 
   afterEach(async () => {
@@ -943,13 +942,13 @@ describe("arc errand open over the in-repo store", () => {
   it("does not flag a just-opened errand branch as no-record-or-meta residue on status <slug>", async () => {
     const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
-    await git(tmpDir, ["add", "-A"]);
-    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    const remoteDir = await createBareRemote(tmpDir, "status-remote");
+    await git(tmpDir, ["add", "-A"], inRepoEnv);
+    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"], inRepoEnv);
+    const remoteDir = await createBareRemote(tmpDir, "status-remote", inRepoEnv);
     try {
       const opened = await runArcAnchoredSequence([
         ["errand", "open", "residue-probe", "--json"],
-      ], tmpDir);
+      ], tmpDir, { env: inRepoEnv });
       expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
       expect(opened.results[0]).toMatchObject({
         outcome: "applied",
@@ -957,10 +956,10 @@ describe("arc errand open over the in-repo store", () => {
         identity: { kind: "errand", key: "residue-probe", claimId: expect.any(String), state: "open" },
       });
       expect(JSON.parse(
-        await git(tmpDir, ["cat-file", "-p", "refs/arc/user/test-user/errands:residue-probe"]),
+        await git(tmpDir, ["cat-file", "-p", "refs/arc/user/test-user/errands:residue-probe"], inRepoEnv),
       )).toMatchObject({ version: 3, slug: "residue-probe", state: "open" });
 
-      const status = await runArc(["status", "residue-probe", "--json"], tmpDir);
+      const status = await runArc(["status", "residue-probe", "--json"], tmpDir, { env: inRepoEnv });
       expect(status.exitCode).toBe(0);
       const payload = JSON.parse(status.stdout.trim()) as { warnings?: string[] };
       const residueWarnings = (payload.warnings ?? []).filter((line) =>
@@ -977,10 +976,8 @@ describe("tracked ROADMAP regen with errand records", () => {
   let createdTmpDir: string;
 
   // Regenerating a tracked ROADMAP is the in-repo store's; the store keeps no ROADMAP to regenerate.
-  useInRepoStoreForEach();
-
   beforeEach(async () => {
-    createdTmpDir = await initializedRepository("arc-in-git-and-committed");
+    createdTmpDir = await initializedRepository("arc-in-git-and-committed", { store: "in-repo" });
     await setFullProtection(createdTmpDir);
   });
 
@@ -990,13 +987,13 @@ describe("tracked ROADMAP regen with errand records", () => {
 
   it("does not flag a just-opened errand branch as residue in the regen advisory", async () => {
     const tmpDir = createdTmpDir;
-    await git(tmpDir, ["add", "-A"]);
-    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    const remoteDir = await createBareRemote(tmpDir, "roadmap-remote");
+    await git(tmpDir, ["add", "-A"], inRepoEnv);
+    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"], inRepoEnv);
+    const remoteDir = await createBareRemote(tmpDir, "roadmap-remote", inRepoEnv);
     try {
       const opened = await runArcAnchoredSequence([
         ["errand", "open", "residue-probe", "--json"],
-      ], tmpDir);
+      ], tmpDir, { env: inRepoEnv });
       expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
       expect(opened.results[0]).toMatchObject({
         outcome: "applied",
@@ -1004,12 +1001,13 @@ describe("tracked ROADMAP regen with errand records", () => {
         identity: { kind: "errand", key: "residue-probe", claimId: expect.any(String), state: "open" },
       });
       expect(JSON.parse(
-        await git(tmpDir, ["cat-file", "-p", "refs/arc/user/test-user/errands:residue-probe"]),
+        await git(tmpDir, ["cat-file", "-p", "refs/arc/user/test-user/errands:residue-probe"], inRepoEnv),
       )).toMatchObject({ version: 3, slug: "residue-probe", state: "open" });
 
       const stub = await runArc(
         ["stub", "advisory-probe", "--commitment", "provisional", "--priority", "P3"],
         tmpDir,
+        { env: inRepoEnv },
       );
       expect(stub.exitCode).toBe(0);
       expect(stub.stdout + stub.stderr).not.toMatch(/no errand record or active design-unit meta/i);
@@ -1020,11 +1018,12 @@ describe("tracked ROADMAP regen with errand records", () => {
 
   it("still flags a record-less typed branch as residue (fail-safe preserved)", async () => {
     const tmpDir = createdTmpDir;
-    await git(tmpDir, ["switch", "-c", "chore/no-record"]);
+    await git(tmpDir, ["switch", "-c", "chore/no-record"], inRepoEnv);
 
     const stub = await runArc(
       ["stub", "advisory-probe", "--commitment", "provisional", "--priority", "P3"],
       tmpDir,
+      { env: inRepoEnv },
     );
     expect(stub.exitCode).toBe(0);
     expect(stub.stdout + stub.stderr).toMatch(/no errand record or active design-unit meta/i);
@@ -2030,7 +2029,7 @@ describe("arc errand promote", () => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    await createBareRemote(tmpDir, "promotion", roots);
+    await createBareRemote(tmpDir, "promotion", refEnv, roots);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: timeLimit("interim60s") });
@@ -2085,10 +2084,8 @@ describe("arc errand promote over the in-repo store", () => {
   const roots: string[] = [];
 
   // Committing a promotion's receipt before retiring the Errand is the in-repo store's; the store settles in its write.
-  useInRepoStoreForEach();
-
   beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
+    createdTmpDir = await initializedRepository("initialized-and-committed", { store: "in-repo" });
     roots.push(createdTmpDir);
   });
 
@@ -2103,15 +2100,15 @@ describe("arc errand promote over the in-repo store", () => {
       "errand", "promote", slug, "--name", "growth", "--type", "feat", "--floor", "scale", "--json",
     ];
     await setFullProtection(tmpDir);
-    await git(tmpDir, ["add", "-A"]);
-    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    await createBareRemote(tmpDir, "promotion", roots);
+    await git(tmpDir, ["add", "-A"], inRepoEnv);
+    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"], inRepoEnv);
+    await createBareRemote(tmpDir, "promotion", inRepoEnv, roots);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const prepared = await runArcAnchoredSequence([
       ["errand", "open", slug, "--json"],
       { args: promote, cwdFromPreviousJson: "allocation.checkoutPath" },
-    ], tmpDir, { timeout: timeLimit("interim60s") });
+    ], tmpDir, { env: inRepoEnv, timeout: timeLimit("interim60s") });
 
     expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     await assertEditorDocumentsProvisioned(tmpDir);
@@ -2138,10 +2135,10 @@ describe("arc errand promote over the in-repo store", () => {
     if (typeof first.checkoutPath !== "string" || typeof first.metaPath !== "string") {
       throw new Error("Promotion preparation returned no exact checkout/meta path.");
     }
-    await git(first.checkoutPath, ["add", first.metaPath]);
-    await git(first.checkoutPath, ["commit", "--no-verify", "-m", "commit promotion receipt"]);
+    await git(first.checkoutPath, ["add", first.metaPath], inRepoEnv);
+    await git(first.checkoutPath, ["commit", "--no-verify", "-m", "commit promotion receipt"], inRepoEnv);
 
-    const replay = await runArcAnchored(promote, first.checkoutPath, { timeout: timeLimit("interim60s") });
+    const replay = await runArcAnchored(promote, first.checkoutPath, { env: inRepoEnv, timeout: timeLimit("interim60s") });
     expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
     const settled = JSON.parse(replay.stdout);
     expect(settled).toMatchObject({
@@ -2157,7 +2154,7 @@ describe("arc errand promote over the in-repo store", () => {
     });
     await expect(access(join(tmpDir, ".arc", "system", ".internal", "worktree-marker.json")))
       .rejects.toMatchObject({ code: "ENOENT" });
-    await expect(git(tmpDir, ["cat-file", "-p", `refs/arc/user/test-user/errands:${slug}`]))
+    await expect(git(tmpDir, ["cat-file", "-p", `refs/arc/user/test-user/errands:${slug}`], inRepoEnv))
       .rejects.toThrow();
   });
 });

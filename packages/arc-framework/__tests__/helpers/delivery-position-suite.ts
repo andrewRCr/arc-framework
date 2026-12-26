@@ -11,6 +11,7 @@ import {
   setMetaCurrentWorkflow,
   setMetaState,
 } from "../../src/lib/active/meta-reader.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -140,9 +141,12 @@ import { runHandlerAt, type HandlerRunResult } from "../helpers/handler.js";
 import { createTempRepo } from "../helpers/integration.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
-import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { selectStore } from "../../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
+import { createProjectionFanOutDependencies } from "../../src/lib/store/projection/fan-out-binding.js";
+import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
-import { runArc as runBuiltArc, runArcWithStdin as runBuiltArcWithStdin } from "../e2e/helpers.js";
+import { runArc as launchArc, runArcWithStdin as launchArcWithStdin } from "../e2e/helpers.js";
 import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
 import { localReviewResult } from "./in-process-review.js";
 import { continuation, envelope, localPrepareRequest } from "./review-protocol.js";
@@ -155,6 +159,7 @@ import {
 } from "../helpers/prepared-repository.js";
 
 const execFileAsync = promisify(execFile);
+const basePath = process.env.PATH ?? "";
 function deliveryHostedTerminal(input: {
   repositoryId: string;
   target: Parameters<typeof createHostedAdmission>[0]["target"];
@@ -267,6 +272,29 @@ interface HandlerInvocationOptions {
   env?: Record<string, string>;
 }
 
+interface CaseState {
+  signal: AbortSignal;
+  inRepo: boolean;
+  path?: string;
+}
+
+// a cut case can still reach a handler or fixture after a later case has started
+const caseState = new AsyncLocalStorage<CaseState | undefined>();
+
+function caseEnvironment(overrides?: Readonly<Record<string, string>>): Record<string, string> {
+  return { [IN_REPO_STORE_OVERRIDE]: onStore() ? "" : "1", PATH: caseState.getStore()?.path ?? basePath, ...overrides };
+}
+
+function runBuiltArc(args: string[], cwd: string, options: HandlerInvocationOptions): Promise<HandlerRunResult> {
+  return launchArc(args, cwd, { ...options, env: caseEnvironment(options.env) });
+}
+
+function runBuiltArcWithStdin(
+  args: string[], cwd: string, input: string, options: HandlerInvocationOptions,
+): Promise<HandlerRunResult> {
+  return launchArcWithStdin(args, cwd, input, { ...options, env: caseEnvironment(options.env) });
+}
+
 const deliveryCommands: Readonly<Record<string, DeliveryExecutionCommand>> = {
   "delivery position": "position",
   "delivery reconcile": "reconcile",
@@ -320,7 +348,7 @@ async function runArc(
       return;
     }
     throw new Error(`Unsupported handler command: ${command}`);
-  }, { env: options.env });
+  }, { env: caseEnvironment(options.env), signal: caseState.getStore()?.signal });
 }
 
 /** Drive an explicit-stdin CLI request through the matching public handler seam. */
@@ -369,28 +397,37 @@ async function runArcWithStdin(
       return;
     }
     throw new Error(`Unsupported handler command: ${path}`);
-  }, { env: options.env });
+  }, { env: caseEnvironment(options.env), signal: caseState.getStore()?.signal });
 }
 
 /** Whether the running case composes the ref store, as every case does but those that inspect the delivery entry.
  * @returns True on the ref store.
  */
 function onStore(): boolean {
-  return process.env[IN_REPO_STORE_OVERRIDE] !== "1";
+  return caseState.getStore()?.inRepo !== true;
 }
 
 /**
- * Keep the in-repo store for a case that commits its work unit's meta and Candidate records to the branch, which the
- * store refuses as tracked state.
+ * keep the in-repo store for a case that commits its work unit's meta and Candidate records to the branch, which the
+ * ref store refuses as tracked state
  */
 function useInRepoDeliveryEntry(): void {
-  useInRepoStore();
+  caseState.getStore()!.inRepo = true;
+}
+
+function checkpointDependencies(cwd: string) {
+  const exec = createExecaGitExec();
+  const store = selectStore(createDefaultStorePorts({ checkoutRoot: cwd, exec }), caseEnvironment());
+  return createIntegrationCheckpointDependencies({
+    cwd, exec, store: withFanOut(store, createProjectionFanOutDependencies(cwd)),
+  });
 }
 
 /** The initialized repository the running store's cases copy, prepared once per store. */
 function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
   const store = onStore();
-  const prepared = initializedTemplates.get(store) ?? prepareRepositoryTemplate(initializedShape, async () => {
+  // the first case to request a template can be cut while other cases still need the build
+  const prepared = initializedTemplates.get(store) ?? caseState.run(undefined, () => prepareRepositoryTemplate(initializedShape, async () => {
     const repository = await createTempRepo("arc-delivery-position-template-");
     const initialized = await runArc(["init", "--yes", "--name", "delivery-position"], repository, {
       env: { [IN_REPO_STORE_OVERRIDE]: store ? "" : "1" },
@@ -398,7 +435,7 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
     expect(initialized.exitCode, initialized.stderr).toBe(0);
     const localArcBin = join(repository, "node_modules", ".bin");
     await mkdir(localArcBin, { recursive: true });
-    await writeFakeProgram(localArcBin, "arc", { runtime: "shell", basePath: process.env.PATH ?? "", body: [
+    await writeFakeProgram(localArcBin, "arc", { runtime: "shell", basePath, body: [
       `exec ${quoteShellArgument(process.execPath)} ${quoteShellArgument(CLI_PATH)} "$@"`,
       "",
     ].join("\n") });
@@ -412,7 +449,7 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
     await git(repository, ["config", `url.${remote}.insteadOf`, "git@github.com:owner/repo.git"]);
     await git(repository, ["remote", "set-url", "origin", "git@github.com:owner/repo.git"]);
     return repository;
-  });
+  }));
   initializedTemplates.set(store, prepared);
   return prepared;
 }
@@ -771,11 +808,11 @@ export async function positionFixture(
     headRefName: "member-3",
     headRefOid: "%s",
   }]);
-  const basePath = (process.env.PATH ?? "")
+  const fakeProgramBasePath = basePath
     .split(delimiter)
     .filter((entry) => !entry.replaceAll("\\", "/").endsWith("/node_modules/.bin"))
     .join(delimiter);
-  const realGit = quoteShellArgument(resolveRealProgram("git", basePath));
+  const realGit = quoteShellArgument(resolveRealProgram("git", fakeProgramBasePath));
   const ghBody = [
     "if [ -n \"${ARC_FAKE_GH_LOG:-}\" ]; then printf '%s\\n' \"$*\" >> \"$ARC_FAKE_GH_LOG\"; fi",
     `git() { ${realGit} "$@"; }`,
@@ -950,7 +987,7 @@ export async function positionFixture(
     "esac",
     "",
   ].join("\n");
-  await writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath, body: ghBody });
+  await writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath: fakeProgramBasePath, body: ghBody });
   const gitBody = [
     "if [ \"${ARC_FAKE_SMALL_REVIEW_NUMSTAT:-0}\" = \"1\" ]; then",
     "  for argument in \"$@\"; do",
@@ -963,7 +1000,9 @@ export async function positionFixture(
     `exec ${realGit} "$@"`,
     "",
   ].join("\n");
-  const PATH = await writeFakeProgram(fakeBin, "git", { runtime: "shell", basePath, body: gitBody });
+  const PATH = await writeFakeProgram(fakeBin, "git", { runtime: "shell", basePath: fakeProgramBasePath, body: gitBody });
+  const currentCase = caseState.getStore();
+  if (currentCase !== undefined) currentCase.path = PATH;
   return {
     repository,
     plan,
@@ -1030,7 +1069,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     timeout?: number,
   ) => {
     const selected = E2E_CASES.has(name) ? mode === "e2e" : mode === "integration";
-    if (selected) vitestIt(name, handler, timeout);
+    if (selected) vitestIt(name, ({ signal }) => caseState.run({ signal, inRepo: false }, handler), timeout);
   }) as typeof vitestIt;
 
   describe("arc delivery position", () => {
@@ -2936,10 +2975,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       nextAction: "rerun-checkpoint",
     });
 
-    const productionCheckpoint = createIntegrationCheckpointDependencies({
-      cwd: archivedCheckout,
-      exec: createExecaGitExec(),
-    });
+    const productionCheckpoint = checkpointDependencies(archivedCheckout);
     await expect(productionCheckpoint.readShippedDeliveryPublicationCommit(
       fixture.plan.workUnitId,
       currentBase,
@@ -2996,10 +3032,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     await git(archivedCheckout, ["commit", "--no-verify", "-m", "refresh archived delivery publication"]);
     await git(archivedCheckout, ["push", "origin", `HEAD:refs/heads/${branch}`]);
 
-    const cleanCheckpoint = createIntegrationCheckpointDependencies({
-      cwd: archivedCheckout,
-      exec: createExecaGitExec(),
-    });
+    const cleanCheckpoint = checkpointDependencies(archivedCheckout);
     await expect(cleanCheckpoint.readShippedDeliveryPublicationCommit(fixture.plan.workUnitId, currentBase))
       .resolves.toEqual({ status: "none" });
 

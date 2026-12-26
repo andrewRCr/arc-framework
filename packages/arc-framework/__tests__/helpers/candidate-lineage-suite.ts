@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { writeFakeProgram } from "./fake-program.js";
 import { promisify } from "node:util";
 
-import { afterAll, afterEach, describe, expect, it as vitestIt, onTestFinished, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it as vitestIt } from "vitest";
 
 import { handleDeliveryEntryInspect } from "../../src/handlers/delivery-entry.js";
 import { handleInit } from "../../src/handlers/init.js";
@@ -84,7 +84,7 @@ import {
   recordHostedAwaitAttempt,
   recordHostedRequestAdmission,
 } from "../../src/scripts/review-gate/lane-progress-hosted-request.js";
-import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { responsePolicyRequest as readResponsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/core/advisory-records.js";
 import { LocalApprovedDispositionRecordStore } from "../../src/scripts/review-gate/hosts/local/disposition-record-store.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
@@ -98,7 +98,7 @@ import {
   projectPublicationBoundary,
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
-import { readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
+import { readRoutedObligation as readProductionRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import {
   checkpointIntegration,
   type IntegrationCheckpointDependencies,
@@ -132,6 +132,12 @@ import {
   runArc as runBuiltArc,
   runArcWithStdin as runBuiltArcWithStdin,
 } from "../e2e/helpers.js";
+import type { Store } from "../../src/lib/store/contract.js";
+import { selectStore } from "../../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
+import { retryEndedItemHistory } from "../../src/lib/store/history-retry.js";
+import { createProjectionFanOutDependencies } from "../../src/lib/store/projection/fan-out-binding.js";
+import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
@@ -143,12 +149,12 @@ import type {
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
-import { useInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 import { timeLimit, type TimeLimit } from "./time-limit.js";
 
 const execFileAsync = promisify(execFile);
+const basePath = process.env.PATH ?? "";
 
 interface HandlerInvocationOptions {
   timeout?: TimeLimit;
@@ -162,16 +168,22 @@ function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }
 
-/**
- * the running case's signal, which only that case's own calls can read
- *
- * a case cut at its time limit runs on beside the next one, so a variable they shared would hold the other's signal.
- */
-const caseSignal = new AsyncLocalStorage<AbortSignal | undefined>();
+interface CaseState {
+  signal: AbortSignal;
+  inRepo: boolean;
+  path?: string;
+}
+
+// a case cut at its time limit runs on beside the next one, so its calls need their own signal and settings
+const caseState = new AsyncLocalStorage<CaseState | undefined>();
+
+function caseEnvironment(overrides?: Readonly<Record<string, string>>): Record<string, string> {
+  return { [IN_REPO_STORE_OVERRIDE]: onStore() ? "" : "1", PATH: caseState.getStore()?.path ?? basePath, ...overrides };
+}
 
 /** end a case that runs on past its time limit before it starts anything else, so its repository is released */
 function stopIfCut(): void {
-  caseSignal.getStore()?.throwIfAborted();
+  caseState.getStore()?.signal.throwIfAborted();
 }
 
 async function git(cwd: string, args: string[]): Promise<string> {
@@ -186,9 +198,10 @@ function optionValue(args: readonly string[], option: string): string | undefine
 }
 
 /** Drive CLI-produced option values through their public handler seam. */
-async function runArc(args: string[], cwd: string, env?: Readonly<Record<string, string>>): Promise<HandlerRunResult> {
+async function runArc(args: string[], cwd: string, overrides?: Readonly<Record<string, string>>): Promise<HandlerRunResult> {
   stopIfCut();
-  if (suiteMode === "e2e") return runBuiltArc(args, cwd, env === undefined ? undefined : { env });
+  const env = caseEnvironment(overrides);
+  if (suiteMode === "e2e") return runBuiltArc(args, cwd, { env });
   return runHandlerAt(cwd, async () => {
     const command = args.join(" ");
     if (command === "init --yes --name example") {
@@ -216,7 +229,7 @@ async function runArc(args: string[], cwd: string, env?: Readonly<Record<string,
       return;
     }
     throw new Error(`Unsupported handler command: ${command}`);
-  }, { signal: caseSignal.getStore(), ...(env === undefined ? {} : { env }) });
+  }, { signal: caseState.getStore()?.signal, env });
 }
 
 /** Drive an explicit-stdin CLI request through the matching public handler seam. */
@@ -227,7 +240,8 @@ async function runArcWithStdin(
   options: HandlerInvocationOptions = {},
 ): Promise<HandlerRunResult> {
   stopIfCut();
-  if (suiteMode === "e2e") return runBuiltArcWithStdin(args, cwd, input, options);
+  const env = caseEnvironment(options.env);
+  if (suiteMode === "e2e") return runBuiltArcWithStdin(args, cwd, input, { ...options, env });
   return runHandlerAt(cwd, async () => {
     const path = args.filter((arg) => arg !== "-").join(" ");
     const readText = async () => input;
@@ -252,7 +266,7 @@ async function runArcWithStdin(
       return;
     }
     throw new Error(`Unsupported handler command: ${path}`);
-  }, { env: options.env, signal: caseSignal.getStore() });
+  }, { env, signal: caseState.getStore()?.signal });
 }
 
 interface Envelope {
@@ -403,13 +417,13 @@ const initializedTemplates = new Map<boolean, Promise<PreparedRepositoryTemplate
  * @returns True on the ref store.
  */
 function onStore(): boolean {
-  return process.env[IN_REPO_STORE_OVERRIDE] !== "1";
+  return caseState.getStore()?.inRepo !== true;
 }
 
 function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
   const store = onStore();
   // every case shares the template, so the case that happens to build it must not end the build when it is cut
-  const prepared = initializedTemplates.get(store) ?? caseSignal.run(undefined, () => prepareRepositoryTemplate(initializedShape, async () => {
+  const prepared = initializedTemplates.get(store) ?? caseState.run(undefined, () => prepareRepositoryTemplate(initializedShape, async () => {
     const root = await createTempRepo("arc-candidate-lineage-template-");
     // the build outlives a cut case, so it names its store rather than reading the next case's override
     const initialized = await runArc(["init", "--yes", "--name", "example"], root, { [IN_REPO_STORE_OVERRIDE]: store ? "" : "1" });
@@ -437,6 +451,14 @@ afterEach(async () => {
 function envelope(result: HandlerRunResult): Envelope {
   expect(result.exitCode, result.stderr || result.stdout).toBe(0);
   return JSON.parse(result.stdout.trim()) as Envelope;
+}
+
+function responsePolicyRequest(root: string, source: Parameters<typeof readResponsePolicyRequest>[1]) {
+  return inRepository(root, () => readResponsePolicyRequest(root, source));
+}
+
+function readRoutedObligation(...args: Parameters<typeof readProductionRoutedObligation>) {
+  return inRepository(args[0], () => readProductionRoutedObligation(...args));
 }
 
 async function invoke(root: string, command: string[], request: unknown): Promise<Envelope> {
@@ -517,7 +539,9 @@ async function commitState(root: string, message: string, stage: readonly string
 /** Read `example`'s Candidate record and its version where the running store keeps it. */
 export async function readCandidateVersioned(root: string): Promise<{ record: CandidateManagedRecordV1 | null; version: string | null }> {
   if (!onStore()) return readCandidateRecordVersioned(root, "example");
-  return readStoredCandidateVersioned(root, "example", { exec: gitExec, owner: await exampleOwner(root) });
+  return readStoredCandidateVersioned(root, "example", {
+    store: retryEndedItemHistory(storeFor(root)), owner: await exampleOwner(root),
+  });
 }
 
 async function readCandidate(root: string): Promise<CandidateManagedRecordV1 | null> {
@@ -563,22 +587,28 @@ async function exampleOwner(root: string): Promise<OwnerIdentity | undefined> {
     : undefined;
 }
 
-/** The invocation a production handler composes for `example` from `root`: on the store, bound to its work item. */
-async function invocation(root: string): Promise<{ workItem?: OwnerIdentity }> {
-  const workItem = await exampleOwner(root);
-  return workItem === undefined ? {} : { workItem };
+function storeFor(root: string): Store {
+  const store = selectStore(createDefaultStorePorts({ checkoutRoot: root, exec: gitExec }), caseEnvironment());
+  return withFanOut(store, createProjectionFanOutDependencies(root));
+}
+
+/** the invocation a production handler composes for `example` from `root`: the case's store, bound to its work item */
+async function invocation(root: string): Promise<{ store: Store; workItem?: OwnerIdentity }> {
+  return { store: storeFor(root), workItem: await exampleOwner(root) };
 }
 
 /** The repository identity review keys its operations by: on the store, the project's identity. */
 async function reviewRepositoryId(root: string): Promise<string> {
   const workItem = await exampleOwner(root);
   return workItem === undefined ? resolveRepositoryIdentity(new RepositoryGitCommonStatePublisher(gitExec, root))
-    : createReviewCompositionContext({ cwd: root, exec: gitExec, workItem }).projectId();
+    : createReviewCompositionContext({ cwd: root, exec: gitExec, store: storeFor(root), workItem }).projectId();
 }
 
 /** The running store's review operations for `example`. */
 async function reviewOperations(root: string) {
-  return reviewInFlight(root, await exampleOwner(root));
+  const workItem = await exampleOwner(root);
+  return workItem === undefined ? reviewInFlight(root)
+    : createReviewCompositionContext({ cwd: root, exec: gitExec, store: storeFor(root), workItem }).family.ports.inFlight;
 }
 
 /** The running store's approved dispositions for `example`. */
@@ -985,9 +1015,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
       "pr:list) printf '%s\\n' '[]' ;;",
       '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
-    const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
-    vi.stubEnv("PATH", PATH);
-    onTestFinished(() => { vi.unstubAllEnvs(); });
+    caseState.getStore()!.path = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath, body });
   }
 
   async function resumeCandidateFix() {
@@ -1010,7 +1038,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const verified = { schemaVersion: 1, source, dispositions, policyRequest,
       verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] } };
     const verifiedStdin = `${JSON.stringify(withReviewReport(verified))}\n`;
-    const resume = onStore() ? undefined : await captureCandidateFixResume(root, reviewedCandidate);
+    const resume = onStore() ? undefined : await inRepository(root, () => captureCandidateFixResume(root, reviewedCandidate));
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
     const uncommitted = await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin);
@@ -1021,7 +1049,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     });
     await git(root, ["commit", "-m", "apply approved fix"]);
 
-    await expect(runActiveStatus({ cwd: root, exec: gitExec })).resolves.toMatchObject({
+    await expect(runActiveStatus({ cwd: root, exec: gitExec, store: storeFor(root) })).resolves.toMatchObject({
       candidates: [{
         integrationBoundary: {
           locus: "candidate-fix-pending",
@@ -1032,7 +1060,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     });
     expect(envelope(await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin)))
       .toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
-    const resumed = await (resume?.() ?? resumeVerifiedCandidate(root, reviewedCandidate, onStore()));
+    const resumed = await inRepository(root, () => resume?.() ?? resumeVerifiedCandidate(root, reviewedCandidate, onStore()));
     expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
     expect(JSON.parse(resumed.stdout)).toMatchObject({
       target: { kind: "change-set", headSha: await git(root, ["rev-parse", "HEAD^{commit}"]) },
@@ -1241,7 +1269,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await expect(checkpointOver(root)).resolves.not.toMatchObject({
       reason: "candidate-unexplained-delta",
     });
-    await expect(runActiveStatus({ cwd: root, exec: gitExec })).resolves.toMatchObject({
+    await expect(runActiveStatus({ cwd: root, exec: gitExec, store: storeFor(root) })).resolves.toMatchObject({
       candidates: [{
         integrationBoundary: {
           candidateSubjectDigest: candidate.status === "current" ? candidate.subjectDigest : "unavailable",
@@ -2269,7 +2297,7 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
  */
 async function inRepository<T>(root: string, run: () => Promise<T>): Promise<T> {
   stopIfCut();
-  return runInProcessAt(root, run, caseSignal.getStore());
+  return runInProcessAt(root, run, { signal: caseState.getStore()?.signal, env: caseEnvironment() });
 }
 
 async function composeLineageReview(
@@ -2787,10 +2815,7 @@ export function registerCandidateLineageSuite(mode: CandidateLineageSuiteMode, p
   ) => {
     const selected = selectsCandidateLineageCase(mode, name, partition);
     if (!selected) return;
-    vitestIt(name, ({ signal }) => caseSignal.run(signal, async () => {
-      if (IN_REPO_SUBJECTS.has(name)) useInRepoStore();
-      await handler();
-    }), timeout);
+    vitestIt(name, ({ signal }) => caseState.run({ signal, inRepo: IN_REPO_SUBJECTS.has(name) }, handler), timeout);
   }) as typeof vitestIt;
   registerReviewFixCandidateLineage(it);
   registerReviewBearingIntegration(it);

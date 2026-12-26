@@ -13,7 +13,11 @@ import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } fro
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { selectStore } from "../../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
+import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
 import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { HostedRequestEnvelopeSchema, HostedRequestResultSchema } from
@@ -25,10 +29,12 @@ import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { runInProcessAt } from "../helpers/handler.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
+const basePath = process.env.PATH ?? "";
+const baseCwd = process.cwd();
 const roots: string[] = [];
 afterEach(async () => {
   await removeGitBackedDirs(roots.splice(0));
@@ -38,7 +44,7 @@ async function git(cwd: string, args: readonly string[]): Promise<string> {
   return (await execFileAsync("git", [...args], { cwd })).stdout.trim();
 }
 
-async function fallbackErrand(backend: "in-repo" | "ref") {
+async function fallbackErrand(backend: "in-repo" | "ref", env: Readonly<Record<string, string>>) {
   const primary = await createTempRepoCore({ prefix: "arc-errand-fallback-", identity: "andrew" });
   roots.push(primary);
   await writeFile(join(primary, ".git/info/exclude"), ".arc/\n.arc-fixture/\n");
@@ -104,8 +110,9 @@ switch (args[0] + ":" + args[1]) {
 }
 process.stdout.write(JSON.stringify(response));
 `;
-  const hostPath = await writeFakeProgram(bin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body });
-  const publisher = new RepositoryGitCommonStatePublisher(makeGitExec(root), root);
+  const hostPath = await writeFakeProgram(bin, "gh", { runtime: "node", basePath, body });
+  const exec = makeGitExec(root);
+  const publisher = new RepositoryGitCommonStatePublisher(exec, root);
   const fixture = { root, hostPath, commentsPath, identity, publisher, headSha,
     target: { repository: "owner/repo", pullRequest: 42, headSha } };
   if (backend === "in-repo") return { ...fixture, repositoryId: await resolveRepositoryIdentity(publisher),
@@ -120,7 +127,9 @@ process.stdout.write(JSON.stringify(response));
   }]);
   if (seeded === undefined) throw new Error("Missing stored Errand");
   const workItem = seeded.reference.owner;
-  return { ...fixture, repositoryId, workItem, store: reviewInFlight(root, workItem) };
+  const store = selectStore(createDefaultStorePorts({ checkoutRoot: root, exec }), env);
+  const { family } = createReviewCompositionContext({ cwd: root, exec, workItem, store });
+  return { ...fixture, repositoryId, workItem, store: family.ports.inFlight };
 }
 
 async function invokeHostedRequest(input: unknown) {
@@ -135,15 +144,14 @@ async function invokeHostedRequest(input: unknown) {
 }
 
 describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)", backend => {
-  if (backend === "in-repo") useInRepoStoreForEach();
+  const env = { [IN_REPO_STORE_OVERRIDE]: backend === "in-repo" ? "1" : "" };
 
-  it.each(["rate-limited", "transient-unavailable"] as const)(
-    "submits the unchanged next-source action after %s without losing history or spending another pass", async outcome => {
-      const fixture = await fallbackErrand(backend);
-      const priorPath = process.env.PATH; const priorCwd = process.cwd();
-      process.env.PATH = fixture.hostPath;
-      process.chdir(fixture.root);
-      try {
+  it.for(["rate-limited", "transient-unavailable"] as const)(
+    "submits the unchanged next-source action after %s without losing history or spending another pass",
+    { timeout: timeLimit("interim60s") },
+    async (outcome, { signal }) => {
+      const fixture = await runInProcessAt(baseCwd, () => fallbackErrand(backend, env), { signal, env: { ...env, PATH: basePath } });
+      await runInProcessAt(fixture.root, async () => {
         const standardReview = { obligation: "required", reasons: ["sensitive-change-set"],
           rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
           rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest, retrigger: "full-final", count: 1 };
@@ -188,9 +196,7 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
         ] });
         const comments = JSON.parse(await readFile(fixture.commentsPath, "utf8")) as { body: string }[];
         expect(comments.map(comment => comment.body)).toEqual(["@coderabbitai full review", "@codex review"]);
-      } finally {
-        process.chdir(priorCwd);
-        if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
-      }
-    }, timeLimit("interim60s"));
+      }, { signal, env: { ...env, PATH: fixture.hostPath } });
+    },
+  );
 });

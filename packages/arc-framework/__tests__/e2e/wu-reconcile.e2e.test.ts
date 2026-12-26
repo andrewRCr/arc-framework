@@ -5,12 +5,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
+
+const inRepoEnv = { [IN_REPO_STORE_OVERRIDE]: "1" };
 
 function canonicalize(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -41,7 +43,6 @@ function meta(slug: string, branch: string, dependsOn: string): string {
 // branch, personal inbox targets, or a base tree read under full protection; or it needs no identity because
 // it only stages. The store rewrites records in one attributed write, and its cases follow.
 describe("arc wu reconcile", () => {
-  useInRepoStoreForEach();
   // each test copies what its hook made into a variable of its own: a test cut at its time limit runs on beside the
   // next one, and by then the block's variable names the next test's folder
   let createdRepo: string;
@@ -87,7 +88,7 @@ describe("arc wu reconcile", () => {
 
   it("rejects the removed command group", async () => {
     const repo = createdRepo;
-    const removed = await runArc(["wu"], repo);
+    const removed = await runArc(["wu"], repo, { env: inRepoEnv });
     expect(removed.stdout + removed.stderr).toContain("unknown command 'wu'");
     expect(removed.exitCode).toBe(1);
   });
@@ -97,7 +98,7 @@ describe("arc wu reconcile", () => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const before = await readFile(metaPath, "utf8");
 
-    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], repo);
+    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], repo, { env: inRepoEnv });
     expect(planned.exitCode).toBe(0);
     expect(JSON.parse(planned.stdout)).toMatchObject({
       status: "pending",
@@ -106,7 +107,7 @@ describe("arc wu reconcile", () => {
     });
     expect(await readFile(metaPath, "utf8")).toBe(before);
 
-    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
       status: "applied",
@@ -127,6 +128,7 @@ describe("arc wu reconcile", () => {
       repo,
       {
         env: {
+          ...inRepoEnv,
           GIT_CONFIG_GLOBAL: join(repo, "missing-global-gitconfig"),
           GIT_CONFIG_NOSYSTEM: "1",
         },
@@ -149,7 +151,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["commit", "-m", "reference-only dependent"]);
     const before = await readFile(specPath, "utf8");
 
-    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], repo);
+    const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], repo, { env: inRepoEnv });
     expect(planned.exitCode).toBe(0);
     expect(JSON.parse(planned.stdout)).toMatchObject({
       status: "pending",
@@ -169,7 +171,7 @@ describe("arc wu reconcile", () => {
     });
     expect(await readFile(specPath, "utf8")).toBe(before);
 
-    const status = await runArc(["status", "--session-init", "--json"], repo);
+    const status = await runArc(["status", "--session-init", "--json"], repo, { env: inRepoEnv });
     expect(status.exitCode).toBe(0);
     expect(JSON.parse(status.stdout)).toMatchObject({
       currentWuReconcile: {
@@ -192,7 +194,7 @@ describe("arc wu reconcile", () => {
     });
     expect(await readFile(specPath, "utf8")).toBe(before);
 
-    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
       status: "applied",
@@ -215,7 +217,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["add", "--all"]);
     await git(repo, ["commit", "-m", "advisory-only dependent"]);
 
-    const json = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const json = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
     expect(json.exitCode).toBe(0);
     expect(JSON.parse(json.stdout)).toMatchObject({
       status: "pending",
@@ -228,7 +230,7 @@ describe("arc wu reconcile", () => {
       })],
     });
 
-    const human = await runArc(["design-unit", "reconcile", "dependent", "--apply"], repo);
+    const human = await runArc(["design-unit", "reconcile", "dependent", "--apply"], repo, { env: inRepoEnv });
     expect(human.exitCode).toBe(0);
     expect(human.stdout + human.stderr).toMatch(/Pending reconcile[\s\S]*1 advisory finding/u);
     expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe("");
@@ -240,7 +242,7 @@ describe("arc wu reconcile", () => {
     const beforeMeta = await readFile(metaPath, "utf8");
     const beforeStatus = await git(repo, ["status", "--porcelain"]);
 
-    const result = await runArc(["status", "--session-init", "--json"], repo);
+    const result = await runArc(["status", "--session-init", "--json"], repo, { env: inRepoEnv });
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({
@@ -272,7 +274,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["add", ".arc/active/meta-dependent.md"]);
     await git(repo, ["commit", "-m", "enter integration before transition"]);
 
-    const blocked = await runArc(["status", "--session-init", "--json"], repo);
+    const blocked = await runArc(["status", "--session-init", "--json"], repo, { env: inRepoEnv });
     expect(blocked.exitCode).toBe(0);
     expect(JSON.parse(blocked.stdout)).toMatchObject({
       currentWuReconcile: {
@@ -285,7 +287,7 @@ describe("arc wu reconcile", () => {
     await writeFile(transitionPath, transitionContent, "utf8");
     await git(repo, ["add", transitionRelativePath]);
     await git(repo, ["commit", "-m", "merge transition evidence"]);
-    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
 
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
@@ -301,7 +303,7 @@ describe("arc wu reconcile", () => {
     const beforeDependent = await readFile(dependentPath, "utf8");
     const beforeSuccessor = await readFile(successorPath, "utf8");
 
-    const result = await runArc(["design-unit", "reconcile", "successor", "--apply", "--json"], repo);
+    const result = await runArc(["design-unit", "reconcile", "successor", "--apply", "--json"], repo, { env: inRepoEnv });
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({
@@ -322,7 +324,7 @@ describe("arc wu reconcile", () => {
       const siblingMeta = join(sibling, ".arc", "active", "meta-dependent.md");
       const before = await readFile(siblingMeta, "utf8");
 
-      const result = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+      const result = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
 
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({ status: "applied" });
@@ -354,7 +356,7 @@ describe("arc wu reconcile", () => {
     const workingBefore = await readFile(workingMemoryPath, "utf8");
     const sessionBefore = await readFile(sessionNotesPath, "utf8");
 
-    const sessionStatus = await runArc(["status", "--session-init", "--json"], repo);
+    const sessionStatus = await runArc(["status", "--session-init", "--json"], repo, { env: inRepoEnv });
     expect(sessionStatus.exitCode).toBe(0);
     expect(JSON.parse(sessionStatus.stdout)).toMatchObject({
       userReferenceReconcile: {
@@ -377,7 +379,7 @@ describe("arc wu reconcile", () => {
     });
     expect(await readFile(inboxPath, "utf8")).toContain("- _WU_Target:_ `origin (provisional)`");
 
-    const inspected = await runArc(["user", "reconcile-references", "--json"], repo);
+    const inspected = await runArc(["user", "reconcile-references", "--json"], repo, { env: inRepoEnv });
     expect(inspected.exitCode).toBe(0);
     expect(JSON.parse(inspected.stdout)).toMatchObject({
       status: "pending",
@@ -404,6 +406,7 @@ describe("arc wu reconcile", () => {
     const applied = await runArc(
       ["user", "reconcile-references", "--apply", "--json"],
       repo,
+      { env: inRepoEnv },
     );
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({ status: "applied" });
@@ -422,7 +425,7 @@ describe("arc wu reconcile", () => {
       "utf8",
     );
 
-    const result = await runArc(["user", "reconcile-references", "--json"], repo);
+    const result = await runArc(["user", "reconcile-references", "--json"], repo, { env: inRepoEnv });
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stdout)).toEqual({
@@ -449,7 +452,7 @@ describe("arc wu reconcile", () => {
     const before = await readFile(metaPath, "utf8");
     const beforeHead = await git(repo, ["rev-parse", "HEAD"]);
 
-    const status = await runArc(["status", "--session-init", "--json"], repo);
+    const status = await runArc(["status", "--session-init", "--json"], repo, { env: inRepoEnv });
 
     expect(status.exitCode).toBe(0);
     expect(JSON.parse(status.stdout)).toMatchObject({
@@ -465,7 +468,7 @@ describe("arc wu reconcile", () => {
     });
     await expect(readdir(lociRoot)).rejects.toMatchObject({ code: "ENOENT" });
 
-    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const applied = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
 
     expect(applied.exitCode).toBe(0);
     expect(JSON.parse(applied.stdout)).toMatchObject({
@@ -474,7 +477,7 @@ describe("arc wu reconcile", () => {
     });
     await expect(readdir(lociRoot)).rejects.toMatchObject({ code: "ENOENT" });
 
-    const replay = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const replay = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
 
     expect(replay.exitCode).toBe(0);
     expect(JSON.parse(replay.stdout)).toMatchObject({ status: "clean", stagedPaths: [] });
@@ -500,7 +503,7 @@ describe("arc wu reconcile", () => {
     await git(repo, ["add", ".arc/completed/2026/dependent/meta-dependent.md"]);
     await git(repo, ["commit", "-m", "archive candidate"]);
 
-    const result = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo);
+    const result = await runArc(["design-unit", "reconcile", "dependent", "--apply", "--json"], repo, { env: inRepoEnv });
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({

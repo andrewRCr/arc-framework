@@ -11,7 +11,7 @@ import { writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-s
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { writeSubmissionBoundary } from "../../src/lib/work-unit/submission-boundary-store.js";
@@ -41,6 +41,8 @@ import {
 } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 
+const inRepoEnv = { [IN_REPO_STORE_OVERRIDE]: "1" };
+const basePath = process.env.PATH ?? "";
 const DIGEST = `sha256:${"1".repeat(64)}`;
 const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("interim60s");
 
@@ -260,13 +262,12 @@ describe("arc delivery over the in-repo store", () => {
   // These cases commit the work unit's meta, task list or rename record to the branch, which authoring, entry
   // inspection, closeout and native landing readiness then read; the lifecycle-path case commits the unit's other
   // records too. The store refuses that branch as tracked state.
-  useInRepoStoreForEach();
 
   let createdRepository: string;
 
   beforeEach(async () => {
     createdRepository = await createTempRepo();
-    const init = await runArc(["init", "--yes", "--name", "delivery-test"], createdRepository);
+    const init = await runArc(["init", "--yes", "--name", "delivery-test"], createdRepository, { env: inRepoEnv });
     expect(init.exitCode).toBe(0);
     await git(createdRepository, ["add", "-A"]);
     await git(createdRepository, ["commit", "-m", "init"]);
@@ -356,8 +357,8 @@ describe("arc delivery over the in-repo store", () => {
       "esac",
       "",
     ].join("\n");
-    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
-    const env = { PATH };
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath });
+    const env = { ...inRepoEnv, PATH };
 
     const closed = await runArc([
       "delivery", "closeout", "delivery-closeout.json",
@@ -412,7 +413,7 @@ describe("arc delivery over the in-repo store", () => {
 
     const incomplete = await runArcWithStdin([
       "delivery", "eligibility", "prepare", "-",
-    ], repository, `${JSON.stringify(request)}\n`);
+    ], repository, `${JSON.stringify(request)}\n`, { env: inRepoEnv });
     expect(incomplete.exitCode, incomplete.stderr).toBe(1);
     expect(JSON.parse(incomplete.stdout), incomplete.stdout).toMatchObject({
       command: "delivery eligibility prepare",
@@ -422,7 +423,7 @@ describe("arc delivery over the in-repo store", () => {
 
     const canonical = await runArcWithStdin([
       "delivery", "eligibility", "prepare", "-",
-    ], repository, `${JSON.stringify({ ...request, lifecyclePaths: canonicalPaths })}\n`);
+    ], repository, `${JSON.stringify({ ...request, lifecyclePaths: canonicalPaths })}\n`, { env: inRepoEnv });
     expect(canonical.exitCode, canonical.stderr).toBe(0);
     expect(JSON.parse(canonical.stdout)).toMatchObject({
       command: "delivery eligibility prepare",
@@ -667,8 +668,8 @@ describe("arc delivery over the in-repo store", () => {
       "esac",
       "",
     ].join("\n");
-    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
-    const env = { PATH };
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath });
+    const env = { ...inRepoEnv, PATH };
     const request = {
       planId: plan.planId,
       repository: "owner/repo",
@@ -1099,7 +1100,7 @@ describe("arc delivery over the in-repo store", () => {
   it("validates design input before writing task-derived authoring state", async () => {
     const repository = createdRepository;
     await installTaskFixture(repository);
-    const missing = await runArc(["delivery", "plan", "from-tasks", "--json"], repository);
+    const missing = await runArc(["delivery", "plan", "from-tasks", "--json"], repository, { env: inRepoEnv });
     expect(missing.exitCode).toBe(1);
     expect(JSON.parse(missing.stdout)).toMatchObject({
       command: "delivery plan from-tasks",
@@ -1114,7 +1115,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(invalid.exitCode).toBe(1);
     expect(JSON.parse(invalid.stdout)).toMatchObject({
       command: "delivery plan from-tasks",
@@ -1128,7 +1129,7 @@ describe("arc delivery over the in-repo store", () => {
     await writeDesignInventory(repository);
     const repaired = await runArc([
       "delivery", "plan", "from-tasks", "--design-inventory", "design-inventory.json", "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(repaired.exitCode, repaired.stderr + repaired.stdout).toBe(0);
     expect(JSON.parse(repaired.stdout)).toMatchObject({ command: "delivery plan from-tasks", status: "ok" });
   });
@@ -1146,7 +1147,7 @@ describe("arc delivery over the in-repo store", () => {
 
     const inspected = await runArc([
       "delivery", "entry", "inspect", "delivery-entry.json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(inspected.exitCode, inspected.stderr).toBe(0);
     expect(JSON.parse(inspected.stdout)).toMatchObject({
       command: "delivery entry inspect",
@@ -1176,7 +1177,7 @@ describe("arc delivery over the in-repo store", () => {
         "--task-list", candidate,
         "--design-inventory", "design-inventory.json",
         "--json",
-      ], repository);
+      ], repository, { env: inRepoEnv });
       expect(refused.exitCode).toBe(1);
       expect(JSON.parse(refused.stdout)).toMatchObject({
         command: "delivery plan from-tasks",
@@ -1196,7 +1197,7 @@ describe("arc delivery over the in-repo store", () => {
       "--task-list", ".arc/active/tasks-demo.md",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(incoherent.exitCode).toBe(1);
     expect(JSON.parse(incoherent.stdout)).toMatchObject({
       status: "refused",
@@ -1211,7 +1212,7 @@ describe("arc delivery over the in-repo store", () => {
       "--task-list", ".arc/active/tasks-demo.md",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(authored.exitCode, authored.stderr).toBe(0);
     expect(JSON.parse(authored.stdout)).toMatchObject({
       status: "ok",
@@ -1231,7 +1232,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
 
     expect(incoherent.exitCode).toBe(1);
     expect(JSON.parse(incoherent.stdout)).toMatchObject({
@@ -1248,7 +1249,7 @@ describe("arc delivery over the in-repo store", () => {
     await installTaskFixture(repository);
     const missingDesign = await runArc([
       "delivery", "plan", "from-branch", "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(missingDesign.exitCode).toBe(1);
     expect(JSON.parse(missingDesign.stdout)).toMatchObject({
       status: "refused",
@@ -1275,7 +1276,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-branch",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(author.exitCode, author.stdout + author.stderr).toBe(0);
     expect(JSON.parse(author.stdout)).toMatchObject({
       command: "delivery plan from-branch",
@@ -1314,7 +1315,7 @@ describe("arc delivery over the in-repo store", () => {
       }],
       seams: [],
     });
-    const compose = await runArc(["delivery", "compose", "--json"], repository);
+    const compose = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(compose.exitCode, compose.stdout + compose.stderr).toBe(0);
     const composition = JSON.parse(compose.stdout) as {
       value: { advisories: unknown[] };
@@ -1342,7 +1343,7 @@ describe("arc delivery over the in-repo store", () => {
       candidateProjectionDigest: DIGEST,
       candidateOutcome: { outcome: "accepted", stateBinding: null },
     })}\n`);
-    const recovered = await runArc(["delivery", "compose", "--json"], repository);
+    const recovered = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(recovered.exitCode, recovered.stdout + recovered.stderr).toBe(0);
     const recovery = JSON.parse(recovered.stdout) as {
       value: { advisories: unknown[] };
@@ -1365,7 +1366,7 @@ describe("arc delivery over the in-repo store", () => {
       "--base", base,
       "--head", head,
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(explicit.exitCode, explicit.stdout + explicit.stderr).toBe(0);
     expect(JSON.parse(explicit.stdout)).toMatchObject({
       status: "ok",
@@ -1396,7 +1397,7 @@ describe("arc delivery over the in-repo store", () => {
       }],
       seams: [],
     });
-    const revise = await runArc(["delivery", "compose", "--json"], repository);
+    const revise = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(revise.exitCode, revise.stdout + revise.stderr).toBe(0);
     const revisedPlan = JSON.parse(await readFile(join(plans, planName), "utf8")) as {
       planId: string;
@@ -1445,7 +1446,7 @@ describe("arc delivery over the in-repo store", () => {
         "--base", "main",
         "--head", "HEAD",
         "--json",
-      ], repository);
+      ], repository, { env: inRepoEnv });
       expect(author.exitCode, author.stdout + author.stderr).toBe(0);
       const common = await gitCommonDir(repository);
       const authoring = join(common, "arc", "delivery", "authoring");
@@ -1464,7 +1465,7 @@ describe("arc delivery over the in-repo store", () => {
         filledMap.indexOf("<!-- arc:delivery-authoring-slots:end -->"),
       );
       expect(authorSlots).not.toMatch(/"status"\s*:/u);
-      const compose = await runArc(["delivery", "compose", "--json"], repository);
+      const compose = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
       expect(compose.exitCode).toBe(1);
       expect(JSON.parse(compose.stdout)).toMatchObject({
         status: "refused",
@@ -1488,7 +1489,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(author.exitCode, author.stdout + author.stderr).toBe(0);
     expect(JSON.parse(author.stdout)).toMatchObject({
       command: "delivery plan from-tasks",
@@ -1513,7 +1514,7 @@ describe("arc delivery over the in-repo store", () => {
       seams: [],
     });
 
-    const compose = await runArc(["delivery", "compose", "--json"], repository);
+    const compose = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(compose.exitCode, compose.stdout + compose.stderr).toBe(0);
     expect(JSON.parse(compose.stdout)).toMatchObject({
       command: "delivery compose",
@@ -1546,7 +1547,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(successor.exitCode, successor.stdout + successor.stderr).toBe(0);
     const successorMap = (await readdir(authoring)).find((name) => name.endsWith(".md"));
     expect(successorMap).toBeDefined();
@@ -1570,7 +1571,7 @@ describe("arc delivery over the in-repo store", () => {
       }],
       seams: [],
     });
-    const revise = await runArc(["delivery", "compose", "--json"], repository);
+    const revise = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(revise.exitCode, revise.stdout + revise.stderr).toBe(0);
     const revisedPlan = JSON.parse(await readFile(join(plans, planName), "utf8")) as {
       planId: string;
@@ -1590,7 +1591,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(author.exitCode, author.stdout + author.stderr).toBe(0);
 
     const common = await gitCommonDir(repository);
@@ -1616,7 +1617,7 @@ describe("arc delivery over the in-repo store", () => {
       .replace("Implement the delivery contract.", "Implement the revised delivery contract.");
     await writeFile(taskListPath, changedTasks);
 
-    const compose = await runArc(["delivery", "compose", "--json"], repository);
+    const compose = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(compose.exitCode).toBe(1);
     expect(JSON.parse(compose.stdout)).toMatchObject({
       command: "delivery compose",
@@ -1648,7 +1649,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect(author.exitCode, author.stdout + author.stderr).toBe(0);
 
     const common = await gitCommonDir(repository);
@@ -1677,7 +1678,7 @@ describe("arc delivery over the in-repo store", () => {
     const authoringFiles = (await readdir(authoring)).sort();
     await writeFile(taskListPath, onePhaseTasks);
 
-    const compose = await runArc(["delivery", "compose", "--json"], repository);
+    const compose = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(compose.exitCode).toBe(1);
     expect(JSON.parse(compose.stdout)).toMatchObject({
       command: "delivery compose",
@@ -1698,7 +1699,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "plan", "from-tasks",
       "--design-inventory", "design-inventory.json",
       "--json",
-    ], repository);
+    ], repository, { env: inRepoEnv });
     expect((await author()).exitCode).toBe(0);
     const common = await gitCommonDir(repository);
     const authoring = join(common, "arc", "delivery", "authoring");
@@ -1723,14 +1724,14 @@ describe("arc delivery over the in-repo store", () => {
         segments: [{ chunkKey: "partial", sourceIds: ["1.1"] }],
       },
     });
-    const uncovered = await runArc(["delivery", "compose", "--json"], repository);
+    const uncovered = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(uncovered.exitCode).toBe(1);
     expect(JSON.parse(uncovered.stdout)).toMatchObject({
       status: "refused",
       reason: "contribution-step-uncovered",
     });
 
-    expect((await runArc(["delivery", "plan", "abandon", "--json"], repository)).exitCode).toBe(0);
+    expect((await runArc(["delivery", "plan", "abandon", "--json"], repository, { env: inRepoEnv })).exitCode).toBe(0);
     expect((await author()).exitCode).toBe(0);
     const secondMap = (await readdir(authoring)).find((name) => name.endsWith(".md"));
     expect(secondMap).toBeDefined();
@@ -1742,7 +1743,7 @@ describe("arc delivery over the in-repo store", () => {
         segments: [{ chunkKey: "partial", sourceIds: ["2.1"] }],
       },
     });
-    const verification = await runArc(["delivery", "compose", "--json"], repository);
+    const verification = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(verification.exitCode).toBe(1);
     expect(JSON.parse(verification.stdout)).toMatchObject({
       status: "refused",
@@ -1795,7 +1796,7 @@ describe("arc delivery over the in-repo store", () => {
     })}\n`);
     await writeFile(join(authoring, "authoring-map.md"), "# malformed map\n");
 
-    const compose = await runArc(["delivery", "compose", "--json"], repository);
+    const compose = await runArc(["delivery", "compose", "--json"], repository, { env: inRepoEnv });
     expect(compose.exitCode).toBe(1);
     expect(JSON.parse(compose.stdout)).toMatchObject({
       schemaVersion: 1,
@@ -1804,10 +1805,10 @@ describe("arc delivery over the in-repo store", () => {
       reason: "map-malformed",
     });
 
-    const first = await runArc(["delivery", "plan", "abandon", "--json"], repository);
+    const first = await runArc(["delivery", "plan", "abandon", "--json"], repository, { env: inRepoEnv });
     expect(first.exitCode).toBe(0);
     expect(JSON.parse(first.stdout)).toMatchObject({ status: "ok", value: { removed: true } });
-    const second = await runArc(["delivery", "plan", "abandon", "--json"], repository);
+    const second = await runArc(["delivery", "plan", "abandon", "--json"], repository, { env: inRepoEnv });
     expect(second.exitCode).toBe(0);
     expect(JSON.parse(second.stdout)).toMatchObject({ status: "ok", value: { removed: false } });
   });
