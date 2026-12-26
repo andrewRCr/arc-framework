@@ -575,13 +575,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           later case reuse both cached templates. Commit `25802b7e05`.
 
     - `[ ]` **5.R.d Keep per-case values and cleanup in the case**
-        - Each place listed under the third mechanism keeps what it builds in its own variables or on the test context,
-          registers its cleanup on its own test context before its first await, and shares no cleanup list across the
-          file's cases.
-        - Its test has a value and a resource arrive after the cut case's teardown, and checks that the next case
-          neither reads nor removes them.
-        - _Note:_ A resource a case keeps in its own variable and removes in its own `finally` stays as it is: no later
-          case reads or removes it.
+        - `trackTestDirs` in `temp-repo.ts` registers one cleanup on a case's own test context before its first await
+          and records each directory the case or its hook creates; it replaces the shared `roots` and `dirs` lists in
+          `candidate-lineage-suite.ts`, `delivery-position-suite.ts`, `review-status-errand-fallback.test.ts` and
+          `errand.e2e.test.ts`. The values hooks build in `init.test.ts`, `start-dispatch.test.ts`,
+          `wu-reconcile.e2e.test.ts`, `errand.e2e.test.ts` and `delivery-plan.e2e.test.ts` reach their case on its typed
+          test context, and `integration-landing-link-native.test.ts` registers its cleanups on its case's context. In
+          `per-case-cleanup.test.ts` a finished case's late value and directory arrive during the next case, which
+          neither reads nor removes them. The 34 cleanups in a case's own `finally` are unchanged.
 
     - Each changed file's tests pass in every tier that runs them.
 
