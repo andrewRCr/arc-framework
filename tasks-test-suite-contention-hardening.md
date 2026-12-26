@@ -594,7 +594,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `CONTROLLER_DEADLINE` (fixed at 10,000 ms) over `PREPARATION_POLL_LIMIT` on Linux alone, the helper pair
           `BARRIER_WAIT_TIMEOUT_MS` over `DEFAULT_READY_TIMEOUT_MS`, and `REF_WRITER_LIMIT` over
           `MALFORMED_REPORT_BOUND`. The live index resolves all five, none unresolved
-          (`time-limit-source-index.test.ts`); the first-derivation pair test landed with 5.4 (`2a9f77347b`).
+          (`time-limit-source-index.test.ts`); the first-derivation pair test landed with 5.4 (`2a9f77347b`). Commit `a6dbdd37c4`.
 
 ### `[x]` **5.R3 Name reviewed inputs' limits and class default polls and watchdogs — § 1.6, § 4, § 8.6 (A10)**
 
