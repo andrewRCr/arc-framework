@@ -441,6 +441,11 @@ it("reports a pre-store husk's moved HEAD beside its manual reason", async () =>
   expect(result.worktrees).toEqual([expect.objectContaining({ kind: "husk", decision: { action: "blocked", reason: "pre-store-husk" },
     movedHead: { stamped, current: head } })]);
   expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+
+  const nested = await runStaleWorktreeSweep({ ...input, exec: async (command, args, opts) => args[0] === "worktree"
+    ? { stdout: worktreePorcelainZ(`worktree /checkout\nHEAD ${head}\ndetached\n\nworktree /checkout/inside\nHEAD ${head}\ndetached`) } : input.exec(command, args, opts) });
+  expect(nested.worktrees).toEqual([expect.objectContaining({ kind: "husk", stamp: { kind: "manual-only", reason: "pre-store-husk" },
+    decision: { action: "blocked", reason: "nested-checkout" } })]);
 });
 
 it.each([false, true])("reports a pre-store work-unit husk blocked for manual cleanup (live namesake=%s)", async live => {

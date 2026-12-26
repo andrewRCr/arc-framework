@@ -22,7 +22,7 @@ const marker = { kind: "present", marker: {
 beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "arc-cleanup-")); checkout = join(root, "done"); await mkdir(checkout); });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
-async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; husk?: boolean; missing?: boolean; nested?: boolean; projectionRefuses?: boolean } = {}) {
+async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; husk?: boolean; missing?: boolean; nested?: boolean; projectionRefuses?: boolean; stale?: boolean } = {}) {
   if (options.missing) await rm(checkout, { recursive: true });
   const nested = join(checkout, "inside");
   if (options.nested) await mkdir(nested);
@@ -41,7 +41,7 @@ async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; h
   return runStaleWorktreeSweep({
     exec, roster: { entries: options.husk ? [] : [{ worktreePath: checkout, branch: "feat/done" }], warnings: [] },
     worktreeIdentity: { kind: "primary" }, baseBranch: "main", derivedRoster: [], readBlob: async () => null,
-    revalidateEvidence: async () => true,
+    revalidateEvidence: async () => !options.stale,
     baseEvidence: { remoteSyncEnabled: true,
       snapshot: { kind: "available", scope: "all-heads", tips: { main: base } },
       objectAvailability: { kind: "complete", commits: { [base]: true } }, history: { kind: "complete" } },
@@ -69,6 +69,11 @@ describe("cleanup removal observations", () => {
     const result = await sweep({ husk, nested: true });
     expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)?.decision).toEqual({ action: "blocked", reason: "nested-checkout" });
     expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+  });
+  it("says a husk holds another checkout even where its evidence no longer holds", async () => {
+    expect((await sweep({ husk: true, stale: true })).worktrees[0]?.decision).toEqual({ action: "blocked", reason: "evidence-mismatch" });
+    expect((await sweep({ husk: true, stale: true, nested: true })).worktrees.find(({ worktreePath }) => worktreePath === checkout)?.decision)
+      .toEqual({ action: "blocked", reason: "nested-checkout" });
   });
   it("maps a disappeared branched folder to external", async () => {
     expect((await sweep({ missing: true })).worktrees[0]?.decision).toEqual({ action: "external" });

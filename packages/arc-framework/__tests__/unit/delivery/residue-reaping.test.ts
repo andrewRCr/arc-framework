@@ -310,6 +310,7 @@ describe("delivery gate checkout", () => {
             : { stdout: "" };
         }
         if (args[0] === "status") return { stdout: gate.status };
+        if (args[0] === "ls-files") return { stdout: "" };
         if (args[0] === "worktree" && args[1] === "remove") {
           present = false;
           return { stdout: "" };
@@ -332,7 +333,7 @@ describe("delivery gate checkout", () => {
           ? { stdout: `worktree ${path}\0HEAD ${head}\0detached\0\0` }
           : { stdout: "" };
       }
-      if (args[0] === "status") return { stdout: "" };
+      if (args[0] === "status" || args[0] === "ls-files") return { stdout: "" };
       if (args[0] === "worktree" && args[1] === "remove") {
         present = false;
         return { stdout: "" };

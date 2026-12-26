@@ -42,7 +42,7 @@ async function leave(status: "dirty" | "unobservable" | "clean") {
     { match: ["cat-file", "blob", blob], responses: [{ ...ok, stdout: bytes }] },
     { match: { prefix: ["update-ref", "-d"] }, responses: [ok] },
     { match: ["worktree", "list", "--porcelain", "-z"], responses: [{ ...ok, stdout: worktreePorcelainZ(`worktree ${checkout}\nHEAD ${head}\nbranch refs/heads/${record.branch}\n`) }] },
-    { match: ["ls-files", "-v", "-z"], responses: [ok] },
+    { match: ["ls-files", "-v", "-s", "-z"], responses: [ok] },
     { match: ["status", "--porcelain", "--untracked-files=normal"], responses: [status === "unobservable" ? { failure: { exitCode: 1, stderr: "status failed" } }
       : { ...ok, stdout: status === "dirty" ? " M changed\n" : "" }] },
     { match: ["rev-parse", "--abbrev-ref", "HEAD"], responses: [{ ...ok, stdout: record.branch }] },

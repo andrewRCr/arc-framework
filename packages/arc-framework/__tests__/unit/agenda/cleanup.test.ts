@@ -69,7 +69,7 @@ describe("agenda current husk cleanup", () => {
     expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("pre-store-husk") })]);
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc save[\s\S]*git worktree unlock[\s\S]*git worktree remove/iu);
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc save[\s\S]*git worktree list[\s\S]*ls-files -v[\s\S]*git worktree unlock[\s\S]*git -c status.showUntrackedFiles=normal worktree remove/iu);
     expect(render.text).toContain("primary checkout");
     expect(offers(steps)).toEqual([]);
   });
@@ -80,7 +80,7 @@ describe("agenda current husk cleanup", () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: inRepo } }));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*copy out by hand[\s\S]*git worktree remove/iu);
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*copy out by hand[\s\S]*worktree remove/iu);
     expect(render.text).not.toContain("arc save");
   });
 });
@@ -193,6 +193,15 @@ describe("agenda stale worktree cleanup", () => {
       worktreePath: "/repo/outer", decision: { action: "blocked", reason: "nested-checkout" } }] })));
     expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("another checkout inside it; surfaced, not removed") });
   });
+  it.each([{ subject: { kind: "errand" as const, slug: "done" } }, { subject: { kind: "work-unit" as const, name: "done" }, manual: true },
+    { subject: { kind: "errand" as const, slug: "done" }, moved: true }])("gives no removal steps for a husk that holds another checkout ($subject.kind, moved: $moved)", async ({ subject, manual, moved }) => {
+    const report = { ...huskReport(subject), decision: { action: "blocked" as const, reason: "nested-checkout" as const },
+      ...(manual ? { stamp: { kind: "manual-only" as const, reason: "evidence-mismatch" as const } } : {}),
+      ...(moved ? { movedHead: { stamped: "a".repeat(40), current: "b".repeat(40) } } : {}) };
+    const [step] = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
+    expect(step).toMatchObject({ text: expect.stringContaining("Another checkout is inside it") });
+    expect(step).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove) '/u) });
+  });
   it("keeps a blocked report's published teardown as text", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/blocked",
       worktreePath: "/repo/blocked", decision: { action: "blocked", reason: "locked" }, teardown: { text: "arc teardown blocked", argv: ["arc", "teardown", "blocked"] } }] })));
@@ -233,12 +242,12 @@ describe("agenda stale worktree cleanup", () => {
     expect(held.text).toContain(current);
     expect(held.text).toContain(`git -C ${quotedPath} log --oneline HEAD --not --branches`);
     expect(held.text).toContain(`git -C ${quotedPath} switch --detach --no-overwrite-ignore '${stamped}'`);
-    expect(held.text).not.toMatch(/git worktree (?:unlock|remove)/u);
+    expect(held.text).not.toMatch(/worktree (?:unlock|remove)/u);
     expect(rest).toEqual([]);
 
     const [returned] = await compile(false);
     if (returned?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(returned.text).toContain(`git worktree remove ${quotedPath}`);
+    expect(returned.text).toContain(`git -c status.showUntrackedFiles=normal worktree remove ${quotedPath}`);
     expect(returned.text).not.toContain("HEAD moved");
   });
 
@@ -267,7 +276,7 @@ describe("agenda stale worktree cleanup", () => {
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
-    expect(render.text).toContain(`git worktree remove ${quotedPath}`);
+    expect(render.text).toContain(`git -c status.showUntrackedFiles=normal worktree remove ${quotedPath}`);
     expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*every commit no local branch holds[\s\S]*log --oneline HEAD --not --branches`[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
@@ -382,7 +391,7 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] }, false, [], { storeBacked: true })));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/`arc save` in the husk; it saves only the records projected there[\s\S]*status --ignored[\s\S]*git worktree remove/u);
+    expect(render.text).toMatch(/`arc save` in the husk; it saves only the records projected there[\s\S]*status --ignored[\s\S]*worktree remove/u);
     expect(render.text).not.toContain("arc user save");
   });
 

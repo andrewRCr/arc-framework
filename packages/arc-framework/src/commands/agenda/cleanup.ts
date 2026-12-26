@@ -1,4 +1,5 @@
 /** Cleanup orientation with report-specific authorization and checkout boundaries. */
+import { REMOVE_CHECKOUT, removeCheckoutCommand } from "../../lib/git/checkout-work.js";
 import { quoteShellArgument } from "../../lib/release/commit-message-retry.js";
 import type { SessionAction } from "../../lib/session-init/actions.js";
 import type { OrphanBranchReport } from "../../lib/session-init/orphan-branch-sweep.js";
@@ -155,9 +156,19 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
   const moved = manual ? report.movedHead : undefined;
   return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
     + (remedies === "" ? "" : `; ${remedies}`)
+    + (manual && holdsCheckout(report) ? `; ${INNER_CHECKOUT_GUIDANCE}` : "")
     + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
-      : manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+      : manual && !holdsCheckout(report) ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
 }
+
+function holdsCheckout(report: WorktreeReport): boolean {
+  return report.decision.action === "blocked" && report.decision.reason === "nested-checkout";
+}
+
+/** stands in for the removal steps, which would delete the inner checkout too */
+const INNER_CHECKOUT_GUIDANCE = "Another checkout is inside it, and removing this one would delete that one too."
+  + " Find it with `git worktree list`, save any work there, including edits `git status` leaves out, and remove it with"
+  + ` \`${REMOVE_CHECKOUT}\`; the next session start gives the steps for this one.`;
 
 /** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit;
  * git replaces an ignored file on a switch without asking, so the printed one tells it to refuse */
@@ -176,10 +187,12 @@ function manualHuskCleanup(worktreePath: string, saves: boolean): string {
       + " there, copy out by hand the files you want."
     : "Before manual cleanup, copy out by hand the files you want; this storage backend has no save for them.";
   return `Inspect this husk before making a manual decision to remove it. ${preserve}`
+    + ` Find any checkout inside it with \`git worktree list\`, and clean that one up the same way first. \`git -C ${path} ls-files -v\``
+    + " starts a line with `S` or a lowercase letter for each file whose edits Git doesn't report, so check those files by hand."
     + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit no`
     + ` local branch holds with \`git -C ${path} log --oneline HEAD --not --branches\`, and keep any you want, a`
     + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
-    + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
+    + `\`git worktree unlock ${path}\` if locked, followed by \`${removeCheckoutCommand(worktreePath)}\`.`;
 }
 
 // Only a store that keeps state off the branch can save a husk's projected records.

@@ -4,6 +4,7 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import type { GitExec } from "../git/exec.js";
 import type { CanonicalDigest } from "../kernel/index.js";
+import { findCheckoutsInside, readHiddenEdits } from "../git/checkout-work.js";
 import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
 import {
   reserveDeliveryOperation,
@@ -141,9 +142,13 @@ export async function observeDeliveryGateCheckout(input: {
       ["status", "--porcelain=v1", "--untracked-files=all"],
       { cwd: expectedPath },
     );
-    return stdout === ""
-      ? { status: "observed", head: registered.head }
-      : { status: "refused", reason: "dirty" };
+    // git status leaves out another checkout in an ignored folder, and edits to files marked to hide them
+    const holdsWork = stdout !== ""
+      || (await findCheckoutsInside(roster.worktrees, registered.path, input.pathExists)).length !== 0
+      || (await readHiddenEdits(input.exec, expectedPath)).length !== 0;
+    return holdsWork
+      ? { status: "refused", reason: "dirty" }
+      : { status: "observed", head: registered.head };
   } catch {
     return { status: "refused", reason: "unavailable" };
   }
@@ -178,7 +183,7 @@ export async function removeDeliveryGateCheckout(input: {
   if (before.status === "absent") return { status: "adopted" };
   if (before.head !== input.expectedHead) return { status: "refused", reason: "head-mismatch" };
   try {
-    await input.exec("git", ["worktree", "remove", "--", resolve(input.path)]);
+    await input.exec("git", ["worktree", "remove", "--", resolve(input.path)], { untrackedFiles: "shown" });
   } catch {
     const afterFailure = await observeDeliveryGateCheckout(input);
     return afterFailure.status === "absent"

@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
 import type { Remedy } from "../store/refusal.js";
-import { findCheckoutsInside, readChangedPaths, readHiddenEdits, type HiddenEdits } from "./checkout-work.js";
+import { findCheckoutsInside, readChangedPaths, readHiddenEdits, removeCheckoutCommand, type HiddenEdits } from "./checkout-work.js";
 import type { GitExec } from "./exec.js";
 import { readWorktreeMarker, type WorktreeMarkerReadResult } from "./worktree-marker.js";
 import { parseGitWorktreePorcelainZ, type GitWorktreePorcelainRecord } from "./worktree-porcelain.js";
@@ -29,11 +29,14 @@ export const passingProjectionRemovalSlots: ProjectionRemovalSlots = {
   persist: () => Promise.resolve({ kind: "persisted" }),
   release: () => Promise.resolve({ kind: "released" }),
 };
+/** changed and untracked files a checkout holds, with the edits among them that git status leaves out */
+interface CheckoutWork { paths: readonly string[]; hidden?: readonly HiddenEdits[] }
 /** Removal eligibility, preserving uncertainty and operator lock ownership. */
 export type RemovalCheck =
   | { kind: "removable" } | { kind: "missing" }
-  | { kind: "refused"; reason: "dirty"; paths: readonly string[]; hidden?: readonly HiddenEdits[] }
-  | { kind: "refused"; reason: "nested-checkout"; paths: readonly string[] }
+  | { kind: "refused"; reason: "dirty" } & CheckoutWork
+  /** paths lists the checkouts inside, innermost first; work names those that hold any of their own */
+  | { kind: "refused"; reason: "nested-checkout"; paths: readonly string[]; work?: readonly { path: string; work: CheckoutWork }[] }
   | { kind: "refused"; reason: "unobservable"; detail: string }
   | { kind: "refused"; reason: "locked"; path: string; lockReason: string | null; folderPresent: boolean }
   | { kind: "refused"; reason: "persist-would-refuse"; remedy: Remedy };
@@ -70,10 +73,23 @@ async function refuseWorkInside(
 ): Promise<Extract<RemovalCheck, { kind: "refused" }> | null> {
   const { exec, checkoutPath } = options;
   const nested = await findCheckoutsInside(registrations, registration?.path ?? checkoutPath, options.folderExists ?? folderExists);
-  if (nested.length !== 0) return { kind: "refused", reason: "nested-checkout", paths: nested };
+  if (nested.length !== 0) return refuseNestedCheckouts(exec, nested);
+  const work = await readWork(exec, checkoutPath);
+  return work === null ? null : { kind: "refused", reason: "dirty", ...work };
+}
+async function readWork(exec: GitExec, checkoutPath: string): Promise<CheckoutWork | null> {
   const [changed, hidden] = await Promise.all([readChangedPaths(exec, checkoutPath), readHiddenEdits(exec, checkoutPath)]);
   const paths = [...new Set([...changed, ...hidden.flatMap((edits) => edits.paths)])];
-  return paths.length === 0 ? null : { kind: "refused", reason: "dirty", paths, ...(hidden.length === 0 ? {} : { hidden }) };
+  return paths.length === 0 ? null : { paths, ...(hidden.length === 0 ? {} : { hidden }) };
+}
+/** look into each checkout inside too, so the refusal never suggests a command that would delete work */
+async function refuseNestedCheckouts(exec: GitExec, paths: readonly string[]): Promise<Extract<RemovalCheck, { reason: "nested-checkout" }>> {
+  const read = await Promise.all(paths.map(async (path) => {
+    try { return { path, work: await readWork(exec, path) }; }
+    catch (error) { throw new Error(`could not read the checkout inside it at ${path}: ${message(error)}`, { cause: error }); }
+  }));
+  const work = read.flatMap((checkout) => checkout.work === null ? [] : [{ path: checkout.path, work: checkout.work }]);
+  return { kind: "refused", reason: "nested-checkout", paths, ...(work.length === 0 ? {} : { work }) };
 }
 /** Complete physical removal outcome. */
 export type WorktreeRemovalResult =
@@ -135,7 +151,7 @@ async function describeLateChange(options: RemoveWorktreeCheckoutOptions, checke
   const changed = describeCheckoutChange(options.checkoutPath, checked, current);
   if (changed !== null) return changed;
   const nested = await findCheckoutsInside(registrations, current?.path ?? options.checkoutPath, options.folderExists ?? folderExists);
-  return nested.length === 0 ? null : describeNestedCheckouts(nested);
+  return nested.length === 0 ? null : describeRemovalRefusal(await refuseNestedCheckouts(options.exec, nested));
 }
 /** why a checkout must stay after its check, with the steps that finish its removal, or null where it is unchanged */
 function describeCheckoutChange(path: string, checked: GitWorktreePorcelainRecord | undefined, current: GitWorktreePorcelainRecord | undefined): string | null {
@@ -214,9 +230,8 @@ export function describeSpawnLock(checkoutPath: string, lock: SpawnLock): string
 /** Human repairs for refused removal observations. */
 export function describeRemovalRefusal(check: Extract<RemovalCheck, { kind: "refused" }>): string {
   switch (check.reason) {
-    case "dirty": return [`refusing to remove a dirty worktree; commit or discard changes: ${check.paths.join(", ")}`,
-      ...(check.hidden ?? []).map((edits) => `git status leaves out ${edits.paths.join(", ")}, marked ${edits.mark}; to see the edits, run ${edits.showCommand}`)].join(". ");
-    case "nested-checkout": return describeNestedCheckouts(check.paths);
+    case "dirty": return `refusing to remove a dirty worktree; commit or discard changes: ${describeWork(check)}`;
+    case "nested-checkout": return describeNestedCheckouts(check);
     case "unobservable": return `cannot observe worktree removal safety: ${check.detail}; retry the observation`;
     case "locked": return `worktree is locked${check.lockReason === null ? "" : ` (${check.lockReason})`}: ${check.path}; its owner may run git worktree unlock ${quoteShellArgument(check.path)}`;
     case "persist-would-refuse": return check.remedy.text;
@@ -225,12 +240,22 @@ export function describeRemovalRefusal(check: Extract<RemovalCheck, { kind: "ref
 
 async function folderExists(path: string): Promise<boolean> {
   try { return (await stat(path)).isDirectory(); }
-  catch (error) { if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") return false; throw error; }
+  catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR")) return false;
+    throw error;
+  }
+}
+function describeWork(work: CheckoutWork): string {
+  return [work.paths.join(", "), ...(work.hidden ?? []).map((edits) =>
+    `git status leaves out ${edits.paths.join(", ")}, marked ${edits.mark}; to see the edits, run ${edits.showCommand}`)].join(". ");
 }
 /** what holds a removal back when other checkouts lie inside the one being removed, and how to clear it */
-function describeNestedCheckouts(paths: readonly string[]): string {
-  return `refusing to remove a checkout that holds another checkout: ${paths.join(", ")}; save any work there, run `
-    + `${paths.map((path) => `git worktree remove ${quoteShellArgument(path)}`).join(" and ")}, then retry`;
+function describeNestedCheckouts(check: Extract<RemovalCheck, { reason: "nested-checkout" }>): string {
+  const refused = `refusing to remove a checkout that holds another checkout: ${check.paths.join(", ")}`;
+  // no removal command yet, not even for a checkout without work, since one that holds work can lie inside it
+  return check.work === undefined ? `${refused}; save any ignored files there, and any commit no branch holds, run ${check.paths.map(removeCheckoutCommand).join(" and ")}, then retry`
+    : `${refused}; ${check.work.map(({ path, work }) => `commit or discard the changes in ${path}: ${describeWork(work)}`).join(". ")}. `
+      + "Then retry for the commands that remove what is inside";
 }
 async function readRegistrations(exec: GitExec): Promise<GitWorktreePorcelainRecord[]> {
   return parseGitWorktreePorcelainZ((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout);

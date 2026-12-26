@@ -480,7 +480,7 @@ async function inspectHuskRemoval(context: {
   const observed = observedHuskDecision({ marker, removalCheck, head: entry.head, decoded });
   let decision = observed, unfinishedRelease = false;
   const removalBlocked = removalCheck.kind === "refused"
-    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked");
+    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked" || removalCheck.reason === "nested-checkout");
   if (decoded.kind === "current" && !removalBlocked) {
     const evidence = await inspectCurrentHuskEvidence({ entry, marker, stamp, decoded, options, exactBaseOid, warnings });
     if (evidence === "unavailable") {
@@ -533,9 +533,11 @@ async function provesUnfinishedRelease(
 function observedHuskDecision(input: { marker: WorktreeMarkerReadResult; head: string; decoded: DecodedWorktreeHuskStamp;
   removalCheck: Awaited<ReturnType<typeof checkWorktreeRemoval>> }): Extract<StaleWorktreeReport, { kind: "husk" }>["decision"] {
   const { marker, removalCheck, head, decoded } = input;
+  // first, because every way to remove a husk by hand would delete the checkout inside it too
+  if (removalCheck.kind === "refused" && removalCheck.reason === "nested-checkout") return { action: "blocked", reason: removalCheck.reason };
   if (decoded.kind === "manual-only" && decoded.reason === "pre-store-husk") return { action: "blocked", reason: decoded.reason };
   if (removalCheck.kind === "refused"
-    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked" || removalCheck.reason === "nested-checkout")) {
+    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked")) {
     return { action: "blocked", reason: removalCheck.reason };
   }
   return decideHuskCleanup({ marker, clean: removalCheck.kind === "removable", head });
