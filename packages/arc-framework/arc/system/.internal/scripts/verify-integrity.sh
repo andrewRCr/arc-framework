@@ -40,6 +40,8 @@ info() {
     echo "INFO  $1"
 }
 
+# starting a program is slow on Windows, so the checks below read files in the shell, or many files in one awk
+
 # ARC root directory (relative to repo root)
 ARC_DIR="${ARC_DIR:-.arc}"
 
@@ -56,7 +58,9 @@ if [ -f "$config_script" ]; then
     config_output=$(ARC_CONFIG_FILE="$ARC_DIR/system/arc-config.yml" bash "$config_script" 2>&1) || config_exit=$?
 
     # Relay output (skip the Summary line — we produce our own)
-    echo "$config_output" | grep -v '^Summary:' | grep -v '^$'
+    while IFS= read -r line; do
+        case "$line" in '' | Summary:*) ;; *) printf '%s\n' "$line" ;; esac
+    done <<< "$config_output"
 
     if [ "$config_exit" -eq 2 ]; then
         error "Config validation found errors"
@@ -188,10 +192,11 @@ if [ -f "$strategy_index" ] && [ -d "$strategy_dir" ]; then
     # Check files exist that aren't indexed
     for file in "$strategy_dir"/strategy-*.md; do
         [ -f "$file" ] || continue
-        basename=$(basename "$file")
-        if ! echo "$indexed_files" | grep -q "$basename"; then
-            warn "Strategy file exists but not indexed: arc/$basename"
-        fi
+        name="${file##*/}"
+        case "$indexed_files" in
+            *"$name"*) ;;
+            *) warn "Strategy file exists but not indexed: arc/$name" ;;
+        esac
     done
 
     pass "Strategy index consistency checked"
@@ -212,54 +217,46 @@ echo ""
 
 echo "--- Reference Integrity ---"
 
+ref_found_errors=false
+
 check_refs_in_file() {
     local file="$1"
-    local file_dir
-    file_dir=$(dirname "$file")
+    local line target ref_name
 
     [ -f "$file" ] || return 0
+    if [ ! -r "$file" ]; then
+        error "Cannot read $file"
+        ref_found_errors=true
+        return 0
+    fi
 
-    # Extract reference-style link definitions: [name]: path
-    # Skip URLs (http://, https://) and anchors (#)
-    local refs
-    refs=$(grep -E '^\[.+\]: [^#h]' "$file" 2>/dev/null || true)
+    # reference-style link definitions are `[name]: path`; URLs (h) and anchors (#) are skipped
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in '['?*']: '[!#h]*) ;; *) continue ;; esac
 
-    [ -z "$refs" ] && return 0
+        # the path runs from the last `]: ` to any anchor
+        target="${line##*\]: }"
+        target="${target%%#*}"
+        target="${target%"${target##*[![:space:]]}"}"
+        [ -n "$target" ] || continue
 
-    echo "$refs" | while IFS= read -r line; do
-        # Extract the path (after ]: and before any anchor #)
-        target=$(echo "$line" | sed -E 's/^\[.+\]: //' | sed 's/#.*//' | sed 's/[[:space:]]*$//')
-
-        # Skip empty targets
-        [ -z "$target" ] && continue
-
-        # Resolve relative to the file's directory
-        resolved="$file_dir/$target"
-
-        if [ ! -f "$resolved" ]; then
-            ref_name=$(echo "$line" | sed -E 's/^\[(.+)\]:.*/\1/')
-            # Print directly — can't increment parent counters from subshell
-            echo "ERROR Broken link [$ref_name] in $(basename "$file"): $target"
+        # a path is relative to the file's own directory
+        if [ ! -f "${file%/*}/$target" ]; then
+            ref_name="${line%\]:*}"
+            error "Broken link [${ref_name#?}] in ${file##*/}: $target"
+            ref_found_errors=true
         fi
-    done
+    done < "$file"
 }
 
 # Check key documents for broken reference-style links.
-# Capture output to count errors (while loop runs in subshell).
-ref_found_errors=false
 for ref_file in \
     "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.ARC.md" \
     "$ARC_DIR/reference/agent-briefs/AGENT-BRIEF.PROJECT.md" \
     "$ARC_DIR/system/rules/DEV-RULES.ARC.md" \
     "$ARC_DIR/system/rules/DEV-RULES.PROJECT.md" \
     "$ARC_DIR/reference/strategies/STRATEGY-INDEX.md"; do
-    output=$(check_refs_in_file "$ref_file")
-    if [ -n "$output" ]; then
-        echo "$output"
-        ref_count=$(echo "$output" | grep -c '^ERROR' || true)
-        errors=$((errors + ref_count))
-        ref_found_errors=true
-    fi
+    check_refs_in_file "$ref_file"
 done
 
 if [ "$ref_found_errors" = false ]; then
@@ -282,36 +279,40 @@ methods_dir="$ARC_DIR/system/methods"
 # CHECK[frontmatter-schema]; this is a post-hoc diagnostic, not a replacement.
 check_method_frontmatter() {
     local file="$1"
-    local file_label
-    file_label=$(basename "$file")
+    local file_label="${file##*/}"
+    local line="" closed=false missing=""
+    local has_name=false has_description=false has_override=false
 
-    local first_line
-    first_line=$(head -n 1 "$file")
-    if [ "$first_line" != "---" ]; then
-        error "$file_label: missing frontmatter (file must start with ---)"
+    if [ ! -r "$file" ]; then
+        error "$file_label: cannot be read"
         return
     fi
 
-    local frontmatter
-    if ! frontmatter=$(awk '
-        NR == 1 { next }
-        /^---$/ { closed=1; exit }
-        { print }
-        END { exit closed ? 0 : 1 }
-    ' "$file"); then
+    {
+        IFS= read -r line || true
+        if [ "$line" != "---" ]; then
+            error "$file_label: missing frontmatter (file must start with ---)"
+            return
+        fi
+
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+                ---) closed=true; break ;;
+                name:*) has_name=true ;;
+                description:*) has_description=true ;;
+                override-active:*) has_override=true ;;
+            esac
+        done
+    } < "$file"
+
+    if [ "$closed" = false ]; then
         error "$file_label: frontmatter block not closed"
         return
     fi
 
-    local required_keys
-    required_keys="name description override-active"
-
-    local missing=""
-    for key in $required_keys; do
-        if ! printf '%s\n' "$frontmatter" | grep -qE "^${key}:"; then
-            missing="${missing} ${key}"
-        fi
-    done
+    [ "$has_name" = true ] || missing="$missing name"
+    [ "$has_description" = true ] || missing="$missing description"
+    [ "$has_override" = true ] || missing="$missing override-active"
 
     if [ -n "$missing" ]; then
         error "$file_label: missing frontmatter key(s):${missing}"
@@ -323,24 +324,22 @@ check_method_frontmatter() {
 
 check_methods_dir() {
     local dir="$1"
-    local dir_label
-    dir_label=$(basename "$dir")
 
     if [ ! -d "$dir" ]; then
-        error "${dir_label^} directory missing: $dir"
+        error "Methods directory missing: $dir"
         return
     fi
 
     local found=false
     for file in "$dir"/*.md; do
         [ -f "$file" ] || continue
-        [ "$(basename "$file")" = "README.md" ] && continue
+        [ "${file##*/}" = "README.md" ] && continue
         found=true
         check_method_frontmatter "$file"
     done
 
     if [ "$found" = false ]; then
-        warn "${dir_label^} directory contains no method files: $dir"
+        warn "Methods directory contains no method files: $dir"
     fi
 }
 
@@ -354,38 +353,52 @@ echo ""
 
 echo "--- Meta Files ---"
 
-check_meta_field_block_shape() {
-    local file="$1"
-    local label="${file#"$ARC_DIR"/}"
-    local h1_line
-
-    h1_line=$(grep -nE '^# ' "$file" 2>/dev/null | head -n 1 | cut -d: -f1 || true)
-    if [ -z "$h1_line" ]; then
-        error "$label: missing metadata H1 heading (\`# Metadata: <name>\`)"
-        return
-    fi
-
-    if awk -v h1="$h1_line" 'NR > h1 && $0 ~ /^[[:space:]]*---[[:space:]]*$/ { found=1; exit } END { exit found ? 0 : 1 }' "$file"; then
-        pass "$label: meta field block anchor present"
-    else
-        error "$label: missing closing \`---\` metadata delimiter after managed fields"
-    fi
+# check_meta_field_blocks <directory>...
+#
+# print one result for each meta file under the directories: its first level-1 heading must have a `---` line after it.
+# a last line, `finished`, comes only when every program in the scan succeeded.
+check_meta_field_blocks() {
+    set -o pipefail
+    find "$@" -type f -name 'meta-*.md' | sort | awk '
+        {
+            heading = 0; closed = 0
+            while ((getline line < $0) > 0) {
+                if (!heading) { if (line ~ /^# /) heading = 1 }
+                else if (line ~ /^[[:space:]]*---[[:space:]]*$/) { closed = 1; break }
+            }
+            close($0)
+            print (closed ? "present" : heading ? "unclosed" : "untitled") " " $0
+        }' && echo finished
 }
 
-found_meta=false
+meta_roots=()
 for meta_root in \
     "$ARC_DIR/active" \
     "$ARC_DIR/backlog/planned" \
     "$ARC_DIR/backlog/provisional" \
     "$ARC_DIR/completed"; do
-    [ -d "$meta_root" ] || continue
-    while IFS= read -r meta_file; do
-        found_meta=true
-        check_meta_field_block_shape "$meta_file"
-    done < <(find "$meta_root" -type f -name 'meta-*.md' | sort)
+    if [ -d "$meta_root" ]; then meta_roots+=("$meta_root"); fi
 done
 
-if [ "$found_meta" = false ]; then
+found_meta=false
+scan_finished=true
+if [ "${#meta_roots[@]}" -gt 0 ]; then
+    scan_finished=false
+    while read -r shape meta_file; do
+        if [ "$shape" = finished ]; then scan_finished=true; continue; fi
+        found_meta=true
+        label="${meta_file#"$ARC_DIR"/}"
+        case "$shape" in
+            present) pass "$label: meta field block anchor present" ;;
+            untitled) error "$label: missing metadata H1 heading (\`# Metadata: <name>\`)" ;;
+            unclosed) error "$label: missing closing \`---\` metadata delimiter after managed fields" ;;
+        esac
+    done < <(check_meta_field_blocks "${meta_roots[@]}")
+fi
+
+if [ "$scan_finished" = false ]; then
+    error "Meta files not fully checked: the scan stopped early"
+elif [ "$found_meta" = false ]; then
     info "No lifecycle meta files found"
 fi
 
