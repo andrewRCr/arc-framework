@@ -554,9 +554,11 @@ Amendment evidence from the installed walk and supporting tests:
 - **A12** — the resumed singleton, the reverted base and the release note at the end of its file.
 - **A13** — `respond-command-report.test.ts` holds the Errand's ask to no question and a design unit's to both
   (criterion 31).
-- **A14** — `review-continuation-inventory.test.ts` lists each result that names no command, with its reason, and
-  `code-review`, `run-errand` and `integrate-design-unit` state their steps (criterion 32).
-- **A15** — `landing-grid-errand.e2e.test.ts` launches an Errand's pull-request review with its request.
+- **A14** — `review-continuation-inventory.test.ts` lists each result that names no command, with its reason, and fails
+  when a review or landing command is missing from it. `code-review`, `run-errand` and `integrate-design-unit` state
+  their steps (criterion 32).
+- **A15** — `landing-grid-errand.e2e.test.ts` launches an Errand's pull-request review with its request, and
+  `hosted-request-launch.e2e.test.ts` sends each printed request as it stands.
 
 ## Performance and portability
 
@@ -790,8 +792,6 @@ for.
 
 Reviews and stops:
 
-- The retry printed after a refused pull-request pass does not name the additional pass it was meant to fulfill. The
-  pass stays owed, and the refusal names the launch to give.
 - A full Errand cannot request a second pull-request review at one commit after a completion there was refused, when the
   base took one of its commits during the review and a fix was read locally at that commit. A new commit, a local read
   or a stop goes on.
