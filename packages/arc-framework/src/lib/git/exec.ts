@@ -53,6 +53,8 @@ export interface GitExecOptions {
   untrackedFiles?: "shown";
   /** Invocation-owned stdin, independent of the ambient-stdin interaction policy. */
   input?: string;
+  /** pass an already quoted Windows command line verbatim to the child process */
+  windowsVerbatimArguments?: true;
   /** Check the final native Windows push argv before launching its process. */
   checkNativeWindowsArgv?: boolean;
   /** Preserve captured stdout exactly instead of trimming trailing whitespace. */
