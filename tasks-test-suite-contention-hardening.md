@@ -564,7 +564,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           outside the queue itself, no listed file calls `useInRepoStore`, `vi.stubEnv` or `process.chdir` any more, and
           the helper's own rows stay with the files § 15 does not name. `handler.test.ts` holds a cut case's running
           turn and another's waiting turn while the next case's setup, its turn and a worker its turn starts see only
-          its own value; a worker stands in for a child process, which the unit tier refuses.
+          its own value; a worker stands in for a child process, which the unit tier refuses. Commit `b05e574286`.
 
     - `[ ]` **5.R.c Build each shared template for its keyed store**
         - `initializedRepository` in `initialized-repository.ts` takes an optional `store`, and its build gives
