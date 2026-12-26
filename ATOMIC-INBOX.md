@@ -4206,6 +4206,8 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `e4ed941c`
+- _Kind:_ Improve
+- _Area:_ Checks and hooks
 
 - _Observation:_ `verify-integrity.sh` starts over 1,000 programs in one run on this repository, mostly `grep`, `head`,
   `awk` and `cut`. That takes under a second on Linux, but starting programs is slow on Windows. In
