@@ -1,4 +1,5 @@
 /** a full Errand lands end to end under each review source setting, every step run from its results */
+import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -7,6 +8,10 @@ import { namedCommand, type Printed } from "../helpers/landing-driver.js";
 import { commitsErrandFix, errandPath, errandRoutingFacts, fullErrand, type ErrandFixture, type ErrandSession, type LaneProgress }
   from "../helpers/landing-errand.js";
 import { follow, suppliedValues, type ReadScript } from "../helpers/landing-reads.js";
+import { makeGitExec } from "../helpers/integration.js";
+import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 
 // the cells took 4 to 19 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves room beyond that
@@ -132,6 +137,14 @@ it("gives an Errand whose only source cannot run an accepted stop at zero passes
   const owed = await d.act("push", undefined, unavailable);
   expect(owed, JSON.stringify(owed)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
     closure: { blockers: [{ kind: "code-read-owed", laterRead: { kind: "accepted-stop" } }] } });
+  const launchId = randomUUID();
+  const { store, projectId } = createReviewCompositionContext({ cwd: f.cwd, exec: makeGitExec(f.cwd), workItem: f.owner });
+  // an earlier dispatch wrote its launch and stopped before creating a pending attempt
+  await createReviewLaunch(store, f.owner, { schemaVersion: 1, id: launchId, repositoryId: await projectId(),
+    recordedAt: new Date().toISOString(), binding: { kind: "errand", headSha },
+    codeRead: { kind: "local", logicalPass: 1, requestId: canonicalDigest({ launchId }), retryGeneration: 0,
+      baseTipSha: await f.git("rev-parse", "origin/main"), orderedRead: null },
+  }, []);
   // the refused act names the stop's offer; the Owner accepts it there, with no pass spent
   const offer = await d.next(owed) ?? {};
   expect(offer, JSON.stringify(offer)).toMatchObject({ state: "offered", nextAction: "obtain-owner-acceptance",
@@ -140,7 +153,9 @@ it("gives an Errand whose only source cannot run an accepted stop at zero passes
   const settled = await follow(d, await d.again(owed) ?? {}, { values });
   expect(settled, JSON.stringify(d.arms)).toMatchObject({ state: "owner-accepted", nextAction: "none" });
   const ask = await d.act("merge");
-  expect(ask, JSON.stringify(ask)).toMatchObject({ closure: { acceptedStop: expect.objectContaining({ kind: expect.any(String) }) } });
+  expect(ask, JSON.stringify(ask)).toMatchObject({ closure: {
+    acceptedStop: { kind: "holds" }, blockers: [], retired: [{ launchId, headSha }],
+  } });
   expect(await mergeAt(f, d, ask, values)).toBe(headSha);
 
   expect(d.gate).toEqual([{ kind: "change-gate" }]);

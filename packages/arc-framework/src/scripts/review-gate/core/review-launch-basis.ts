@@ -20,4 +20,3 @@ export const ReviewLaunchSizingBindingSchema = z.strictObject({
   basis: ReviewLaunchBasisSchema,
   reviewDifference: ReviewDifferenceInputSchema.optional(),
 });
-export type ReviewLaunchSizingBinding = z.infer<typeof ReviewLaunchSizingBindingSchema>;

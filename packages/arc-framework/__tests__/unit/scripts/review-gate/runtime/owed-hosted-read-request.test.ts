@@ -1,8 +1,14 @@
 /** a read a launch owes on the pull request: the head it is owed at, whether it reads a fix, and the request that runs it */
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { launchOwedReadAt, type ReviewClosure } from "../../../../../src/scripts/review-gate/review-closure-schema.js";
 import { laterCodeReadBasis, owesLaterReadOnPullRequest } from "../../../../../src/scripts/review-gate/runtime/review-closure.js";
 import { composeOwedHostedReadRequest } from "../../../../../src/scripts/review-gate/runtime/owed-hosted-read-request.js";
+import { readReviewLaunchRouting } from "../../../../../src/scripts/review-gate/runtime/review-launch-routing.js";
+import { ReviewLaunchBasisSchema } from "../../../../../src/scripts/review-gate/core/review-launch-basis.js";
+import { ReviewLaunchRequestSchema } from "../../../../../src/scripts/review-gate/core/review-launch-command-schema.js";
 
 const headSha = "c".repeat(40);
 const target = { repository: "owner/repo", pullRequest: 42, headSha };
@@ -41,6 +47,22 @@ describe("a launch's read owed on the pull request", () => {
 });
 
 describe("the request for a read owed on the pull request", () => {
+  it("validates the owed source order even after configuration turns new code review off", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "arc-owed-launch-route-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    const config = join(cwd, ".arc", "system");
+    await mkdir(config, { recursive: true });
+    await writeFile(join(config, "arc-config.yml"), "review.standard_sources: []\n");
+    const request = ReviewLaunchRequestSchema.parse(launch);
+    const basis = ReviewLaunchBasisSchema.parse({ kind: "errand", branch: "chore/example",
+      owner: { type: "work-item", name: "example", uid: owed.launchId } });
+    const sizing = { state: "below-threshold" } as const;
+    expect(await readReviewLaunchRouting(cwd, basis, request, sizing, owed.sources))
+      .toEqual({ skippedReads: [], owedCodeRead: { sources: owed.sources } });
+    expect(await readReviewLaunchRouting(cwd, basis, request, sizing))
+      .toEqual({ skippedReads: [{ read: "code", reason: "review-off" }] });
+  });
+
   it("requests the first listed source at the owing launch's head, recording the read as its follow-up", () => {
     expect(composeOwedHostedReadRequest(owed, { target }))
       .toEqual({ schemaVersion: 1, target, provider: "codex-pr", coverage: "complete", launch });

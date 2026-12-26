@@ -354,6 +354,7 @@ async function promotionReview(f: Awaited<ReturnType<typeof openedFixture>>, log
 }
 
 async function addPromotionStop(f: Awaited<ReturnType<typeof openedFixture>>, review: Awaited<ReturnType<typeof promotionReview>>) {
+  await f.exec("git", ["remote", "add", "origin", f.cwd]);
   const result = await repairCli(f, ["review", "stop", "-", "--json"], { stdin: JSON.stringify({
     schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [] },
   }) });

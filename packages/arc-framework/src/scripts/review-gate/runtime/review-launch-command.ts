@@ -11,7 +11,9 @@ import { observeReviewLaunchTarget, sizeReviewLaunch } from "./review-launch-siz
 import { bindReviewLaunchCriteria, identifyCriteria, invalidCriteria, requireMetCriteriaMarks } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
-import { launchPermitsWholeTarget, readReviewLaunchRouting } from "./review-launch-routing.js";
+import { launchPermitsWholeTarget, readOwedReviewSources, readReviewLaunchRouting } from "./review-launch-routing.js";
+import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
+import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import { compareLaunchMarks, hasAcceptedFixMarks, observeMarksWitness, readMarkingToResume, readPriorLaunchMarks } from "./review-launch-marks.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import type { ReviewFixRoundApproval, ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
@@ -88,6 +90,15 @@ function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchReque
   }
 }
 
+/** the order a hosted read still owed on the pull request keeps, whatever the project's list says by now */
+async function readRetainedSources(source: LaunchSource, input: LaunchInput, target: ReviewTarget,
+  admission: CodeReadAdmission | undefined): Promise<readonly string[] | undefined> {
+  const { owner } = source.basis;
+  if (admission?.codeRead.kind !== "hosted" || await hasDeliveryReviewPlan({ ...input, owner, baseRef: target.baseRef })) return undefined;
+  return readOwedReviewSources({ store: input.store, owner, repositoryId: target.repositoryId,
+    outcomes: createReviewOutcomePort(input.store, owner) });
+}
+
 function admissionObservation(admission: CodeReadAdmission | undefined) {
   if (admission === undefined) return undefined;
   const { target, codeRead } = admission;
@@ -121,7 +132,7 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   };
   const amendment = await findLaunchAmendment(source, request, input, target, admission);
   const routing: LaunchRouting = amendment === undefined
-    ? await readReviewLaunchRouting(input.cwd, source.basis, request, sizing)
+    ? await readReviewLaunchRouting(input.cwd, source.basis, request, sizing, await readRetainedSources(source, input, target, admission))
     : { skippedReads: request.criteriaReaderUnavailable === true ? [{ read: "criteria", reason: "no-reader" }] : [] };
   requireCodeReadRoute(routing, request, sizing, admission);
   const chunked = routing.chunkedCodeRead === undefined ? {} : { chunkedCodeRead: routing.chunkedCodeRead };

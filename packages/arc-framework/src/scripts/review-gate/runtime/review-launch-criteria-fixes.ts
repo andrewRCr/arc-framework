@@ -1,5 +1,5 @@
 /** bind a bounded criteria read and a performed fix to their approved criteria pass */
-import { isDeepStrictEqual } from "node:util";
+import { criteriaStandSince } from "./review-launch-amendment.js";
 import type { Store } from "../../../lib/store/contract.js";
 import { recordReferences, type OwnerIdentity } from "../../../lib/store/identity.js";
 import { readReviewRecord } from "../../../lib/store/kinds/review/access-shared.js";
@@ -84,8 +84,8 @@ export async function readAcceptedCriteriaFixMarks(store: Store, basis: ReviewLa
   if (fixes === undefined || !witness.findingIds.every(id => fixes.some(fix => fix.findingIds.includes(id)))) return undefined;
   const approved = await readApprovedCriteriaFixes(store, owner, witness.pass);
   const original = approved?.launch;
-  if (original === undefined || !("criteria" in original) || !isDeepStrictEqual(original.artifacts, basis.artifacts)) {
-    throw new ReviewOwnerSelectionError("invalid-input", "The criteria fix's earlier marks bind a different design or task list.",
+  if (original === undefined || !("criteria" in original) || !await criteriaStandSince(store, owner, basis.artifacts)(original)) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The criteria fix's earlier marks bind a different design or different criteria.",
       { text: "Resolve the changed criteria through the review launch, then witness the approved fix against current marks." });
   }
   return original.criteria;

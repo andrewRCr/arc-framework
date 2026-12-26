@@ -18,17 +18,17 @@ import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.
 import type { resolveReviewChunkingCommand } from "../policy/review-chunking-command.js";
 import type { z } from "zod";
 
-type LaunchSizing = Awaited<ReturnType<typeof resolveReviewChunkingCommand>>;
+type LaunchSizing = Pick<Awaited<ReturnType<typeof resolveReviewChunkingCommand>>, "state">;
 
 type LaunchRouting = { skippedReads: ReviewLaunchReadSkip[];
   chunkedCodeRead?: ChunkedCodeReadChoices;
   owedCodeRead?: { sources: z.infer<typeof StandardReviewSourceIdSchema>[] } };
 
-/** record availability separately for the independently routed criteria and code reads */
+/** record availability for each read, using the recorded order when admitting a hosted read still owed on the pull request */
 export async function readReviewLaunchRouting(cwd: string, basis: ReviewLaunchBasis,
-  request: ReviewLaunchRequest, sizing: LaunchSizing): Promise<LaunchRouting> {
+  request: ReviewLaunchRequest, sizing: LaunchSizing, owedHostedSources?: readonly string[]): Promise<LaunchRouting> {
   const settings = (await readConfigSettings(cwd)).settings;
-  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const sources = owedHostedSources ?? resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
   const skips: ReviewLaunchReadSkip[] = [];
   if (basis.kind === "singleton" && request.criteriaReaderUnavailable === true) skips.push({ read: "criteria", reason: "no-reader" });
   if (sources.length === 0) skips.push({ read: "code", reason: "review-off" });

@@ -45,6 +45,8 @@ import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 import { printedRespond } from "../helpers/printed-respond.js";
+import { handleReviewStop } from "../../src/handlers/review-stop.js";
+import { ReviewStopCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-continuation.js";
 
 async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   const h = await createReviewRepositoryHarness();
@@ -86,7 +88,7 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
     createdFor: { kind: "work-unit", name: "example" } });
   const invoke = async (handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest
     | typeof handleReviewLocalResume | typeof handleReviewReduce | typeof handleReviewChunkingResolve | typeof handleReviewRespond
-    | typeof handleReviewLocalCancel | typeof handleReviewResolve,
+    | typeof handleReviewLocalCancel | typeof handleReviewResolve | typeof handleReviewStop,
   request: unknown, invocation = h.native, expectedExitCodes: readonly number[] | null = []) => {
     let output = "";
     const exitCodes: number[] = [];
@@ -534,6 +536,26 @@ it("holds closure on an interrupted launch and resumes it before any pending att
     ]) } });
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId })).toMatchObject({ state: "ready" });
   expect((await listReviewLaunches(h.reference.store, owner)).map(record => record.value.id)).toEqual([launchId]);
+}, 60_000);
+
+it("retires the intent of an interrupted local launch after an accepted stop at its head", async () => {
+  const fixture = await launchableLocalReview();
+  const { h, invoke, target } = fixture;
+  const { id: launchId } = await interruptAfterLaunch({
+    ...fixture, launch: { ...fixture.launch, criteriaReaderUnavailable: true },
+  });
+  const resolve = { ...responsePolicyRequestFixture({ headSha: target.headSha }), attempts: [], completedPasses: 0 };
+  expect(await invoke(handleReviewResolve, resolve, h.native, null)).toMatchObject({
+    state: "closure-open", closure: { blockers: [{ kind: "code-read-pending", launchId }] },
+  });
+  const offer = ReviewStopCommandEnvelopeSchema.parse(await invoke(handleReviewStop, { schemaVersion: 1, action: "offer" }));
+  if (offer.state !== "offered") throw new Error("Expected a stop offer");
+  expect(await invoke(handleReviewStop, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The unavailable code read.", reason: "Proceed with the reviewed change." },
+  })).toMatchObject({ state: "owner-accepted" });
+  expect(await invoke(handleReviewResolve, resolve, h.native, null)).toMatchObject({ state: "owner-accepted", closure: {
+    blockers: [], retired: [{ launchId, headSha: target.headSha }], acceptedStop: { kind: "holds" },
+  } });
 }, 60_000);
 
 it("requires the exact launch ID when fresh preparation would duplicate unadmitted intent", async () => {

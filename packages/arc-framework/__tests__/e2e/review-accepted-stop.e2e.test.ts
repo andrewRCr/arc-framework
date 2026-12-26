@@ -41,6 +41,29 @@ async function accept(fixture: Fixture, terms?: unknown) {
   return { ...JSON.parse(answer.stdout).payload, offerDisclosure: JSON.parse(offer.stdout).disclosure, request };
 }
 
+it("fetches the remote base for a stop offer and accepts that exact pair after the remote moves", async () => {
+  const f = await hostedCheckout();
+  const { headSha } = f;
+  const cached = await f.git("rev-parse", "refs/remotes/origin/main");
+  const publishBase = (sha: string) => f.git("push", "--force", f.origin, `${sha}:refs/heads/main`);
+  await publishBase(headSha);
+  // Git 2.56 moves the tracking ref on a push by path; older versions leave it
+  await f.git("update-ref", "refs/remotes/origin/main", cached);
+  const offer = { schemaVersion: 1, action: "offer" };
+  const offered = readResult(await f.stop(offer), 0);
+  expect(offered).toMatchObject({ state: "offered", payload: { offer: { baseTipSha: headSha, pair: { headSha, diffBaseSha: headSha } } } });
+  await publishBase(cached);
+  await f.git("fetch", "origin", "main");
+  await f.git("remote", "set-url", "origin", join(f.cwd, "unavailable.git"));
+  const judgment = { mode: "owner-accepted", covers: "First pass", reason: "Proceed with current evidence." };
+  expect(readResult(await f.stop({ schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment }), 0))
+    .toMatchObject({ state: "owner-accepted", payload: { startingPoint: { headSha, diffBaseSha: headSha } } });
+  expect(readResult(await f.stop(offer), 1)).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringMatching(/fetch.*retry/iu) },
+    remedy: { argv: ["arc", "review", "stop", "-"] },
+  });
+}, caseTimeout);
+
 function fixProposal(findings: { findingId: string; severity: "major" | "minor" | "critical" }[]) {
   return { severityGatingPolicy: { minorGating: "record-only" },
     findings: findings.map(finding => ({

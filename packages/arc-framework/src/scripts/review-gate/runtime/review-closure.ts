@@ -33,7 +33,7 @@ import { readAcceptedStopComparison, readAttestedLocalFailure } from "./accepted
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import {
-  readStoppedHostedLaunches, readStopsWithFixWithdrawals, stopNamesCodeFixSet, withdrawnCriteriaFixes, type AcceptedStopChoice,
+  readStoppedReviewLaunches, readStopsWithFixWithdrawals, stopNamesCodeFixSet, withdrawnCriteriaFixes, type AcceptedStopChoice,
 } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
@@ -362,9 +362,9 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const headSha = input.observedHeadSha ?? await readHead();
   const expectedHead = input.expectedHeadSha ?? input.stopComparison?.currentHeadSha;
   if (expectedHead !== undefined && expectedHead !== headSha) throw closureHeadMoved();
-  const stoppedHostedLaunches = await readStoppedHostedLaunches(input, launches);
+  const stoppedLaunches = await readStoppedReviewLaunches(input, launches);
   const pending = await readPendingCodeLooks({ ...input, ...context, ports: context.family.ports, readHead },
-    input.repositoryId, looks, headSha, stoppedHostedLaunches);
+    input.repositoryId, looks, headSha, stoppedLaunches);
   const withdrawals = launches.length === 0 ? [] : await readStopsWithFixWithdrawals(input);
   const [criteria, code] = await Promise.all([
     readCriteriaBlockers(input, launches, withdrawals), readCodeBlockers(input, launches, headSha, withdrawals),
@@ -389,10 +389,9 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
 function readCreditedCodeBar(code: CodeClosure, comparison: Omit<ReviewClosure, "retired">): ReviewClosure["codeBar"] {
   const throughProducerId = comparison.creditedLook?.producerId;
   if (throughProducerId === undefined) return undefined;
-  const looks = new Map(code.concluded.map(look => [look.outcome.attemptId, look]));
-  const through = looks.get(throughProducerId);
-  if (through === undefined || code.concluded.some(({ outcome }) => outcome.logicalPass > through.outcome.logicalPass
-    && outcome.hosted?.sealedResult?.completion?.kind === "refused-completion")) return undefined;
+  const looks = new Map(code.concluded
+    .filter(({ outcome }) => outcome.hosted?.sealedResult?.completion?.kind !== "refused-completion")
+    .map(look => [look.outcome.attemptId, look]));
   let critical = 0;
   let major = 0;
   let localFixReads = false;

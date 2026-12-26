@@ -64,11 +64,10 @@ export type AcceptedReviewRisk = z.infer<typeof AcceptedReviewRiskSchema>;
 
 /** render the accepted review outcome and the future review options */
 export function describeAcceptedReviewRisk(risk: AcceptedReviewRisk): string {
-  const passes = risk.acceptedPassCount === 1 ? "pass" : "passes";
   const criteria = risk.unconfirmedCriteria?.map(({ locus }) => locus) ?? [];
   const withdrawn = risk.withdrawals.flatMap(({ findingIds }) => findingIds);
   return [
-    `Owner accepted review risk after ${risk.acceptedPassCount} completed ${passes}. ${risk.reason}`,
+    `Owner accepted review risk. ${risk.reason}`,
     ...(risk.criteriaMarks !== undefined && criteria.length === 0 ? ["Criteria marks are retained as accepted unconfirmed."] : []),
     ...(criteria.length === 0 ? [] : [`Criteria accepted unconfirmed — ${criteria.join(", ")}.`]),
     ...(withdrawn.length === 0 ? [] : [`Withdrawn fixes — ${withdrawn.join(", ")}.`]),

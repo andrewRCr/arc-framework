@@ -13,7 +13,7 @@ export interface ConvergenceFinding {
 }
 
 /**
- * Whether a grade is severe enough that fixing it can require another pass.
+ * Whether a source-verified grade is material to convergence.
  *
  * @param severity - A verified grade, or `null` for an unsupported observation.
  * @returns `true` for `major` and `critical`.
@@ -23,7 +23,7 @@ export function isMaterialSeverity(severity: ReviewSeverity | null): boolean {
 }
 
 /**
- * Whether a disposition set fixes a material finding — the one outcome that requires another pass.
+ * Whether a disposition set includes a fix for a material finding.
  *
  * @param findings - The proposed or approved disposition set's findings.
  * @returns `true` when any finding is a `fix` of a verified major or critical grade.
@@ -37,7 +37,7 @@ const TerminalReviewSignalSchema = z.strictObject({
   reviewOperationId: ReviewIdentifierSchema,
   confirmedFindingCount: z.number().int().nonnegative(),
   maxConfirmedSeverity: ReviewSeveritySchema.nullable(),
-  /** Whether the approved dispositions fix a material finding, which alone requires another pass. */
+  /** Whether the approved dispositions include a fix for a verified major or critical finding. */
   materialFix: z.boolean(),
   coverageAdequate: z.boolean(),
 }).superRefine((signal, context) => {
