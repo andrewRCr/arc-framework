@@ -73,6 +73,24 @@ it("suggests removing the innermost nested checkout first, so no suggested comma
   expect(await h.remove()).toEqual({ kind: "removed" });
 });
 
+// macOS and Windows refuse to create such a name
+it.runIf(process.platform === "linux").each([true, false])("keeps a checkout holding another whose folder name isn't UTF-8, with that folder there: %s", async (present) => {
+  const h = await fixture(), nested = Buffer.concat([Buffer.from(join(h.path, "ignored", "ag")), Buffer.from([0xe9])]);
+  const worktree = (verb: string) => h.git("sh", ["-c", `git worktree ${verb} "$(printf 'ignored/ag\\351')"`]);
+  await worktree("add -b agent");
+  const draft = Buffer.concat([nested, Buffer.from("/draft.txt")]);
+  if (present) await writeFile(draft, "unsaved\n");
+  else await rm(nested, { recursive: true });
+
+  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "unobservable" } });
+  expect(existsSync(h.path)).toBe(true);
+  expect(existsSync(draft)).toBe(present);
+  expect(await h.refusal()).toMatch(/ignored.ag\uFFFD, a name that isn't valid UTF-8.*git worktree remove, or run git worktree prune if its folder is gone/u);
+  if (present) { await rm(draft); await worktree("remove"); }
+  else await h.exec("git", ["worktree", "prune"]);
+  expect(await h.remove()).toEqual({ kind: "removed" });
+});
+
 it("removes a checkout beside another whose name it begins", async () => {
   const h = await fixture();
   await h.exec("git", ["worktree", "add", "-b", "longer", `${h.path}-longer`]);

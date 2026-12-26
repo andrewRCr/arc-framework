@@ -57,6 +57,11 @@ export async function findCheckoutsInside(
     const below = relative(checkoutPath, path);
     if (below === "" || below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) continue;
     if (await folderExists(path)) inside.push(path);
+    // bytes that aren't UTF-8 decode to this character, so the folder can be there under its real name
+    else if (path.includes("\uFFFD")) {
+      throw new Error(`Git lists a checkout inside ${checkoutPath} as ${path}, a name that isn't valid UTF-8, so ARC can't tell whether its folder is still there; `
+        + "save any work there and remove it with git worktree remove, or run git worktree prune if its folder is gone");
+    }
   }
   // a folder's path is always longer than the path of one that holds it
   return inside.sort((left, right) => right.length - left.length);
