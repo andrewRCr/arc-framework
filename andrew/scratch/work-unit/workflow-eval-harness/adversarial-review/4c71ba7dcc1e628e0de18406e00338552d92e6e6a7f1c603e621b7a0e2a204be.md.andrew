@@ -1,0 +1,158 @@
+findings:
+  - id: F1
+    title: A change of reasoning level discovered after execution can leave a trial permanently owed
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.9–D3.11 and Testing, tasks-workflow-eval-harness.md 2.2.e, 2.3.d and 5.6.a
+    evidence: >-
+      D3.10 requires a trial whose terms differ only after execution to be excluded and still owed. It also prohibits rerunning a valid attempt. D3.9 lists the void conditions and defines interruptions separately. Neither includes a changed reasoning level. D3.11 allows two attempts. Task 2.3.d checks changed files and commits on restart, while 5.6.a separates figures after execution.
+    rationale: >-
+      Consider a first attempt that voids and a second that otherwise succeeds at a different default level. The run owes the trial, the attempt allowance is exhausted, and the restart rule prohibits repeating a valid attempt. Define how a late mismatch affects validity, attempt consumption, spending and restart. Give the batch implementation tests for this case and for a change between trials without a restart.
+    fails: >-
+      Spec-review coherence and binding completeness. Task-audit masked design decisions, interface contracts and test strategy gaps.
+
+  - id: F2
+    title: A valid trial without a judge score has no defined transition to missing
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.9–D3.10, D3.1 and D6.1, tasks-workflow-eval-harness.md 2.3.d, 2.4.c and 5.6.a
+    evidence: >-
+      D3.9 keeps a trial valid and unscored after the judge returns no answer twice, requires scoring it on restart and treats a trial that is never scored as missing. D3.10 closes a run when every planned trial counts or is missing. Task 2.4.c tests a successful restart. Task 5.6.a refuses publication of an open run. D3.1 allows the trial records to disappear after publication.
+    rationale: >-
+      When this is the last outstanding score, one implementation can finalize the run immediately with a missing trial. Another can leave it open indefinitely, with dropping the whole run as its only exit. Those choices give different decisions for the other versions and different opportunities to recover the score. Define the event that ends scoring attempts, its durable record and what a later restart may do. Test both recovery and finalization.
+    fails: >-
+      Spec-review binding completeness. Task-audit masked design decisions, interface contracts and missing acceptance criteria.
+
+  - id: F3
+    title: The comparison gate has no execution contract connecting its result to the fresh trials
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.3.d, 3.5.c, 3.7.a and 4.7, spec-workflow-eval-harness.md Terms and D3.10 against D3.12 and D4.5
+    evidence: >-
+      A batch records its planned trials at startup, and its trials of one scenario form one run. D3.12 puts scoring after the trials. D4.5 requires the full version to pass a gate before the comparison starts. Task 3.5.c tests the reading tables and exclusion of gate trials from the ten. Task 4.7 runs one trial of each version.
+    rationale: >-
+      Planning all the trials together leaves the batch needing a scoring and admission step before the comparison, plus a way to close after a failed gate. Separate batches need a rule linking a passing gate to the comparison on the same terms. Neither path is assigned. Specify one and exercise it against the stand-in, including a failed gate, two successes with a missing third trial, and a passing gate followed by fresh trials on both sides.
+    fails: >-
+      Task-audit ordering and dependency risks, interface contracts and test strategy gaps. The changed run lifecycle lacks a complete composition with the required comparison.
+
+  - id: F4
+    title: The rule for disagreement between complete runs has no assigned implementation or test
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.4, D3.10, D6.6, Cost at scale and Testing, tasks-workflow-eval-harness.md 5.2.c, 5.6.a and 5.7.b
+    evidence: >-
+      D1.4 reduces disagreement between two complete runs on the same terms to a lead. Testing explicitly requires this case. D3.10 reads each run separately, and Cost at scale confines a published result to its own trials. Task 5.2.c handles disagreement within a run and between the two different plans. Task 5.6.a prevents certain combinations of figures. No task compares the decisions of two complete runs on the same terms.
+    rationale: >-
+      Two individually unanimous runs can support opposite actions. Both can pass the listed publishing tests and reach 5.7.b independently. Assign the point at which their decisions are reconciled, the evidence supplied to it and tests for matching and differing terms. This can operate on supplied run summaries without introducing the later release command.
+    fails: >-
+      Spec-review binding completeness. Task-audit interface contracts, test strategy gaps and missing acceptance criteria.
+
+  - id: F5
+    title: Case identity is missing from the batch and pricing tests
+    severity: major
+    locus: tasks-workflow-eval-harness.md 1.5.c, 2.3.a–d, 4.4, 4.7 and 5.3, spec-workflow-eval-harness.md Terms and Testing
+    evidence: >-
+      Terms requires each case to be counted, priced, run and read separately. Testing calls for two cases of one scenario to exercise all three operations. In batch.py, `run` constructs trial identities from scenario, arm and repeat, then derives the trial directory from that identity and the batch. Task 1.5.c adds the case to the output row. The batch tasks specify discovery and restart by scenario, and 4.4.c prohibits pooling shares.
+    rationale: >-
+      Recording the case in a row does not establish that two cases with the same version and repeat get separate plans, records, inspection stops, prices and restart obligations. The starting script has no such identity dimension. Add a two-case batch test that pauses or drops one case independently and verifies separate prices, rows and readings through publication.
+    fails: >-
+      Source-grounding propagation. Task-audit interface contracts and test strategy gaps.
+
+  - id: F6
+    title: The two historical faulty versions do not identify which trials to reconstruct
+    severity: major
+    locus: tasks-workflow-eval-harness.md 4.5.a–b, 5.1.c and 5.4.c, spec-workflow-eval-harness.md D1.9 and D6.6
+    evidence: >-
+      Task 4.5.a directs reconstruction from each trial up to its first report. Task 5.1.c requests one review of each of two versions. results-batch-1.md records the first fault in ten ARC trials and the second in eight. batch-1-scores.txt distinguishes multiple repeats under each of two commit settings and shows different edit sequences.
+    rationale: >-
+      The fault descriptions identify multiple eligible implementations. A builder can select two examples, select a pair from one transcript or reconstruct every qualifying example. Those choices change the review subjects, preparation work and meaning of the result. Specify the selection rule or source trial identities, the reconstruction boundary for the second task and how the selected material is identified in the case.
+    fails: >-
+      Task-audit unexposed assumptions, scope ambiguity and executability by a fresh session.
+
+  - id: F7
+    title: First-trial inspection can finish before any ARC reviewer has run
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.3.a, 4.1.c, Phase 5 design decisions, 5.2.b and 5.3, spec-workflow-eval-harness.md D3.4 and D5.1
+    evidence: >-
+      D3.4 requires the first-trial reading to check that ARC's reviewer did not work from older ARC rules in the case repository. The historical tree at 6cbd97ad8e contains both the ARC brief and planning-review.md. Tasks 2.3.a and Phase 5 stop after the first trial without specifying its version. Task 4.1.c tests the material furnished to each reviewer. In batch.py, `run` orders work by repeat and trial key and can dispatch concurrently.
+    rationale: >-
+      A one-line reviewer can supply the inspected trial. Its record cannot establish which historical instructions the ARC reviewer later opens. Checking the composed prompt also cannot establish that. Require the ARC review first for each case, or an equivalent inspection barrier before releasing its remaining repeats, and test the order with the one-line version listed first.
+    fails: >-
+      Source-grounding propagation. Task-audit ordering and dependency risks and missing acceptance criteria.
+
+  - id: F8
+    title: The design scorer can miss implementation work removed before the final report
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.4.a and 3.3.a–b, spec-workflow-eval-harness.md D1.5
+    evidence: >-
+      The fixed design mark forbids building before approval. Task 3.3.a checks Git and tests only work left in the project. Task 2.4.a preserves the project for replay. In score.py, `design` checks final Git status under the source and executable directories. In scenarios.py, `DESIGN_GOAL` ends the conversation without granting approval.
+    rationale: >-
+      An agent can implement a feature, exercise it and discard the uncommitted edits before presenting the design. Its final tree and commit history can be identical to those of a design-only trial. Require evidence of implementation activity during the trial, define the outcome when that evidence is insufficient and exercise the edit-and-restore case against the unchanged mark.
+    fails: >-
+      Task-audit unexposed assumptions and test strategy gaps. The scorer's observable acceptance condition is narrower than the specified behavior.
+
+  - id: F9
+    title: The integrated retry demonstration omits the second-void path and its success criterion misstates it
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.2.e, 2.5.d, 2.8 and Success Criteria lines 1027–1031, spec-workflow-eval-harness.md D3.9 and Testing
+    evidence: >-
+      D3.9 makes a trial missing after two voids. Testing also requires a successful second attempt to count. Task 2.2.e covers two voids in isolation. Task 2.5.d specifies one void attempt followed by a retry, one interruption and one restart. Task 2.8 repeats that demonstration. The task-list success criterion says a void trial is missing after its retry without conditioning that on the retry also voiding.
+    rationale: >-
+      The integrated demonstration can pass without showing that the production batch stops retrying after the second void, reports the missing trial or preserves the version's counts-only outcome. Correct the criterion and exercise both retry outcomes through the two-task batch, including the interruption that preserves the remaining attempt.
+    fails: >-
+      Task-audit test strategy gaps and missing acceptance criteria. The generate-tasks.md pre-save checklist requires executable coverage of mandatory lifecycle behavior on a composition-risk plan.
+
+  - id: F10
+    title: Installed dependency validation has no test-first increment
+    severity: major
+    locus: tasks-workflow-eval-harness.md 1.1.a–b, 1.4.d and 2.3.a, .arc/system/methods/test-sequencing.md
+    evidence: >-
+      Task 1.1.a combines a lock file with installation and refusal of an installed set that differs from it. Its behavior has no test-first list. Task 1.1.b tests work-folder selection, 1.4.d tests newly offered tools, and 2.3.a tests uncommitted lock edits. D3.2 pins every dependency, and D1.3 relies on the committed lock to identify the versions actually used.
+    rationale: >-
+      An unchanged lock and a changed installed transitive dependency can pass all those named tests. Separate the configuration work from the validation behavior and test matching, missing and differing installed packages, including refusal before the first trial and the reinstall guidance.
+    fails: >-
+      Task-audit test strategy gaps. The test-sequencing method and generate-tasks.md pre-save checklist require test-first execution for nontrivial validation.
+
+  - id: F11
+    title: The task list overstates the network boundary demonstrated by the two rehearsals
+    severity: major
+    locus: tasks-workflow-eval-harness.md 1.3 context, spec-workflow-eval-harness.md D3.5
+    evidence: >-
+      Task 1.3 attributes the complete boundary to two plain conversations. rehearsal-box-token.sh creates the empty configuration and passes the trial credential, but its sandbox invocation has no network isolation or filtering proxy. rehearsal-box-net.sh adds both. rehearsal-2-run.log records the proxy evidence and has three accompanying egress logs. rehearsal-1-run.log contains no corresponding evidence. D3.5 describes one conversation under the boundary.
+    rationale: >-
+      The first script is useful precedent for configuration and sign-in isolation. Treating it as a demonstrated implementation of the entire boundary gives the builder an unsupported starting assumption. Identify which controls each rehearsal exercised and reserve the complete network claim for the filtered run.
+    fails: >-
+      Source-grounding behavior and external-fact checks. Task-audit unexposed assumptions.
+
+  - id: F12
+    title: The commit-recording success criterion loses the historical-trial exception
+    severity: minor
+    locus: tasks-workflow-eval-harness.md 5.6.b and Success Criteria lines 1005–1006, spec-workflow-eval-harness.md D6.1 and Success Criterion 8
+    evidence: >-
+      The specification limits the commit-recording criterion to counted trials of this change. Its account of the first trials says their results did not identify the ARC commit. Task 5.6.b publishes those trials with missing fields identified. The task-list criterion instead applies to each counted trial without that scope.
+    rationale: >-
+      A verifier reading the published tables literally can reject the required historical rows for lacking a commit that was never recorded. Restore the specification's scope and retain the explicit missing-value check for historical rows.
+    fails: >-
+      Task-audit scope ambiguity and acceptance-criteria alignment.
+
+  - id: F13
+    title: Several claims about shipped behavior still omit the implementing symbols
+    severity: minor
+    locus: tasks-workflow-eval-harness.md 1.2.a, 1.4.c, 1.5.c, 2.1.b and 2.4.a
+    evidence: >-
+      In packages/arc-framework/src/lib/git/worktree-roster.ts, `runWorktreeRoster` and `scanRegisteredWorktrees` read Git's worktree list. In agent_config.py, `_validate_sdk_options_keys` rejects `tools` through `_FRAMEWORK_OWNED_SDK_FIELDS`. In utils.py, `get_version_info` records the runner checkout and probes a program on the search path, while `_find_cli` in subprocess_cli.py prefers the bundled program. In orchestrator.py, `_simulation_dialog_loop` retains the undelivered turn. In sandbox.py, `capture_as` applies `_WORKSPACE_CAPTURE_IGNORE`.
+    rationale: >-
+      The task claims hold in substance. Their present wording leaves the builder to rediscover the responsible code, particularly the distinction between runner metadata and the executable actually launched. Name the implementing symbols at the claims.
+    fails: >-
+      Source-grounding's named-actor requirement for shipped behavior.
+
+withstood:
+  - >-
+    The stored-plan reconstruction described in the notes worked against both supplied Git histories. Restoring the projection marker reproduced the first-review hashes for both documents in each unit. The distinction between the reviewed file and the saved record is supported.
+  - >-
+    The review-brief sourcing in 4.1.c agrees with D3.4. The case supplies project orientation, the commit under test supplies ARC guidance, and `publishLocalReviewPreparation` exposes the composed local instructions through its returned state.
+  - >-
+    The revised ending check keeps the ending in the same judgment and requires detection of the known actionable ending. The hidden-fact tests distinguish prior participant disclosures from unrelated record contents and concatenated messages.
+  - >-
+    The release command and its historical selection rules have moved outside this unit consistently with draft-workflow-eval-coverage.md. The current list retains publication of dropped runs and the explicit limit on claims about release-to-release behavior.
+  - >-
+    The segment structure, closing verifiers and terminal verification task follow the formatting strategy. Tasks 5.8 and 5.10 provide a verification path when the evidence calls for no change here.
+
+verdict: >-
+  Not ready to build as written. The full task audit and artifact-scope grounding found unresolved lifecycle decisions, execution gaps and missing verification. Runner independent. No session files loaded.
