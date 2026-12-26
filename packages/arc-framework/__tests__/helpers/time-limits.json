@@ -54,7 +54,103 @@
     }
   ],
   "floors": [],
-  "reviewedInputs": [],
+  "reviewedInputs": [
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "call",
+        "file": "__tests__/integration/helpers/race-process-time-limits.test.ts",
+        "cases": [
+          "rejects when the Git daemon cannot become ready before its limit"
+        ]
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/helpers/store/read-only-git-remote.ts",
+        "name": "GIT_DAEMON_READY_LIMIT"
+      },
+      "platforms": [
+        "linux",
+        "win32",
+        "darwin"
+      ],
+      "revision": "342c25b801272e8eb8d582132f83ded7a0a07af8"
+    },
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "binding",
+        "file": "__tests__/helpers/removal-sweep.ts",
+        "name": "SWEEP_FINISH_LIMIT"
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/helpers/temp-repo.ts",
+        "name": "SWEEP_BUDGET_MS"
+      },
+      "platforms": [
+        "linux",
+        "win32",
+        "darwin"
+      ],
+      "revision": "342c25b801272e8eb8d582132f83ded7a0a07af8"
+    },
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "binding",
+        "file": "__tests__/integration/gate-qualification.test.ts",
+        "name": "CONTROLLER_DEADLINE"
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/integration/gate-qualification.test.ts",
+        "name": "PREPARATION_POLL_LIMIT"
+      },
+      "platforms": [
+        "linux"
+      ],
+      "revision": "342c25b801272e8eb8d582132f83ded7a0a07af8"
+    },
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "binding",
+        "file": "__tests__/e2e/true-race.ts",
+        "name": "BARRIER_WAIT_TIMEOUT_MS"
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/e2e/true-race.ts",
+        "name": "DEFAULT_READY_TIMEOUT_MS"
+      },
+      "platforms": [
+        "linux",
+        "win32",
+        "darwin"
+      ],
+      "revision": "342c25b801272e8eb8d582132f83ded7a0a07af8"
+    },
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "binding",
+        "file": "__tests__/integration/helpers/store-process-time-limits.test.ts",
+        "name": "REF_WRITER_LIMIT"
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/integration/helpers/store-process-time-limits.test.ts",
+        "name": "MALFORMED_REPORT_BOUND"
+      },
+      "platforms": [
+        "linux",
+        "win32",
+        "darwin"
+      ],
+      "revision": "342c25b801272e8eb8d582132f83ded7a0a07af8"
+    }
+  ],
   "derivation": {
     "sourceRevision": null,
     "locatingRunId": null,

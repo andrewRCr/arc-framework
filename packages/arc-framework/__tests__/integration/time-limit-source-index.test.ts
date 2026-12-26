@@ -9,9 +9,11 @@ import { declarationSites, spotId } from "../../src/lib/time-limit-derivation/de
 import { FIT_PLATFORMS, limitsOf } from "../../src/lib/time-limit-derivation/limits.js";
 import { resolveReference } from "../../src/lib/time-limit-derivation/references.js";
 import { resolveReview } from "../../src/lib/time-limit-derivation/reviewed-limits.js";
+import type { MappedDeclaration } from "../../src/lib/time-limit-derivation/row-mapping.js";
 import { isModulePath } from "../../src/lib/time-limit-derivation/source-modules.js";
 import { indexTestSources, TEST_DIRECTORY, type Registration, type SourceIndexInput,
   type TestSourceIndex } from "../../src/lib/time-limit-derivation/source-index.js";
+import { readTableFile } from "../../src/lib/time-limit-derivation/table-file.js";
 import { packageSourcePort } from "../../src/lib/time-limit-derivation/test-sources.js";
 import { projectMembership } from "../../src/lib/time-limit-derivation/vitest-projects.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
@@ -188,3 +190,47 @@ it("finds the race window and generated deadline among all class calls the decla
   expect(actual.length).toBe(expected.length);
   expect(actual.filter((id, at) => id !== expected[at])).toEqual([]);
 }, timeLimit("interim60s"));
+
+// a mapping holds the readiness case as rows would map it, since a case's own limit is named by its file and name
+function readinessCase(): MappedDeclaration {
+  const file = "__tests__/integration/helpers/race-process-time-limits.test.ts";
+  const fullName = "rejects when the Git daemon cannot become ready before its limit";
+  const registration = index.registrations.find(found => found.file === file && found.title === fullName);
+  if (registration === undefined) throw new Error("Expected the readiness case's registration");
+  const sites = declarationSites(index);
+  const reached = sites.reach(registration);
+  const site = reached.found === "site" ? sites.sites.get(reached.site) : undefined;
+  if (site === undefined) throw new Error("Expected the readiness case to reach one declaration");
+  const cases = [{ file, fullName }];
+  return { id: site.id, kind: "case", className: site.call.className, cases, call: site.call, projects: [],
+    calls: [{ registration: registration.id, cases }], held: false };
+}
+
+it("resolves every ordered pair the table records, each side to the source's declaration or fixed value", () => {
+  const { floors, reviewedInputs } = readTableFile(readFileSync(new URL("../helpers/time-limits.json", import.meta.url),
+    "utf8"));
+  const readiness = readinessCase();
+  const reviewed = resolveReview({ floors, reviewedInputs }, index, { declarations: [readiness] });
+  const binding = (file: string, name: string): string => {
+    const source = index.bindings.find(({ binding: found }) => found.file === file && found.name === name)?.source;
+    if (source?.kind !== "class") throw new Error(`Expected ${file}#${name} to name a class`);
+    return spotId(source.call);
+  };
+  const gate = "__tests__/integration/gate-qualification.test.ts";
+  const race = "__tests__/e2e/true-race.ts";
+  const writer = "__tests__/integration/helpers/store-process-time-limits.test.ts";
+  const every = ["linux", "win32", "darwin"];
+
+  expect(reviewed.unresolved).toEqual([]);
+  expect(reviewed.pairs).toEqual([
+    { outer: readiness.id, inner: binding("__tests__/helpers/store/read-only-git-remote.ts", "GIT_DAEMON_READY_LIMIT"),
+      platforms: every },
+    { outer: binding("__tests__/helpers/removal-sweep.ts", "SWEEP_FINISH_LIMIT"),
+      inner: binding("__tests__/helpers/temp-repo.ts", "SWEEP_BUDGET_MS"), platforms: every },
+    { outer: { fixed: `${gate}#CONTROLLER_DEADLINE`, ms: 10_000 }, inner: binding(gate, "PREPARATION_POLL_LIMIT"),
+      platforms: ["linux"] },
+    { outer: binding(race, "BARRIER_WAIT_TIMEOUT_MS"), inner: binding(race, "DEFAULT_READY_TIMEOUT_MS"),
+      platforms: every },
+    { outer: binding(writer, "REF_WRITER_LIMIT"), inner: binding(writer, "MALFORMED_REPORT_BOUND"), platforms: every },
+  ]);
+});
