@@ -70,9 +70,6 @@ refuses a clone holding one and passes once it is removed.
   with the observed remote tip, so the comparison from the latest pair decides the lagging-branch, hand-resolved and
   accepted-stop histories as required.
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[x]` **1.3.a A concluded local read's pair**
         - `deriveLocalReadStartingPoint` (`src/lib/git/local-read-starting-point.ts`) credits the admitted head and
           its merge base with the tip observed at admission, only for a concluded code read given the input the
@@ -91,9 +88,6 @@ refuses a clone holding one and passes once it is removed.
 - _Goal:_ Given a hosted request's observations and its completion's, the CLI decides not admitted, a refused
   completion, or a starting point by the four conditions, and credits the fourth-limit histories as required
   outcomes.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[x]` **1.4.a The four conditions over two observations**
         - `admitHostedReview` and `completeHostedReview` (`src/lib/git/hosted-review-starting-point.ts`) check
@@ -762,9 +756,6 @@ with the CLI carrying every step between asks.
   scope per fix, a performed fix keeps its approved target's diff base, and a fix that grows stops with the Owner's
   four choices.
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[x]` **5.3.a The fix's read**
         - A performed fix's local read is admitted at once under the review terms: it is given the comparison's two
           trees, and its brief names only the approved repairs it covers, minor ones with their own IDs, and asks for
@@ -922,9 +913,6 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ A7: the archive follows the confirmed merge, so a late criteria read and a fix after publication find the unit
   active and Integrating.
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[x]` **6.2.a The change request and the design**
         - `arc review change-request open` opens, reopens or reuses the pull request for an exact branch and head from
           a title file and a body file, wherever a result calls for one. It finds the request by head branch, reads
@@ -1002,9 +990,6 @@ continuation, session start follows the split, and the asks read what they show 
   overlapping reconcile, the elapsed time of a local new-head check on a tree the host's CI also ran, and the
   overlapping base merges between two fix rounds — so a landing report copies them instead of reconstructing them.
 
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - Every count takes one frame: producer, event, units and an identity from what it was taken over, with a value
       or the reason it is unavailable. `arc check new-head` states its time, base, tree and outcome; the checkpoint and
       the Errand merge state the tree each witnessed host run exercised, so a report joins them by tree. A merge run
@@ -1016,9 +1001,6 @@ continuation, session start follows the split, and the asks read what they show 
 
 - _Goal:_ Scripted landings show the sequence end to end on each vehicle and source configuration, and the
   review suites this unit rewrote or added hold time limits derived from their measured durations.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[x]` **6.6.a The six landing cases**
         - `singleton-landing-cases.e2e.test.ts` runs each case through a landing driver (`helpers/landing-driver.ts`)
