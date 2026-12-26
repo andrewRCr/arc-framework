@@ -508,3 +508,20 @@ finding on it. If the next look finds either cause again, the recommendation is 
 
 Two corrections were made while grounding these fixes: D5.3 says that closing a complete run leaves its result in place,
 and D5.5 names ARC's side of the brief in place of the reviewer's prompt.
+
+**Fix check, round 4 since pass 1.** The reviewer was independent. Its report is `e817e0fb….md` and its prompt
+`83cecfdc….md`, in the same folder. Every finding was checked at source and graded minor. The same two causes had now
+come up in five looks in a row, each time in text written during the review. So the review ended here, reopened on two
+sections, D3.4 and D5.3, which are worked out in full as tables with these three findings in them.
+
+| Finding | Grade | Cause                | What the spec now says                                                                                                                                                                                                                                    |
+| ------- | ----- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | minor | review trial inputs  | D3.4: for code, ARC's brief is the one the CLI composes for a local review, whichever review source a project has chosen. Graded below the reviewer's major: the hosted route carries the same rubric text, and a trial has no pull request to use it on. |
+| F2      | minor | trials read together | D5.3: a run opens with its first trial, so a build that fails or is refused closes nothing. Graded below the reviewer's major: no result comes out wrong.                                                                                                 |
+| F3      | minor | trials read together | D5.3, § Failure and recovery, § Testing: a batch started again skips only a scenario whose run has closed.                                                                                                                                                |
+
+**The rework.** D3.4 has a table of everything each reviewer is given and where it comes from. D5.3 has a table of the
+four states of a release run. Both were checked against every finding of the ended review and every point settled before
+it. Working the states through showed one case that no review had found: a paused batch can hold a scenario it never
+reached, and running that scenario later would have replaced a newer result. One rule now covers it and the findings:
+the first trial of a run closes every other run of its scenario.
