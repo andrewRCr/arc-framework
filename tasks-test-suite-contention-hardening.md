@@ -554,15 +554,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
               class call that only states another declaration's expected class, as in
               `vitest-project-time-limits.test.ts`, follows that declaration's new class
             - where keeping a limit at today's would break the ceiling, the script writes nothing and lists it
-            - the hook class on each platform the lifted run ran at least the largest capped lifted limit of a suite
-              setup it shows finished there, a setup counting as finished when a case under it passed and no teardown
-              counting (§ 1.5)
-            - a check of the whole result: every limit at or above today's on every platform, each covering its samples
-              with the margin apart from a declaration too slow for the ceiling (A6), the hook class at its bound,
-              within the ceiling and with every pair in order
-            - `planSourceEdits` accepts a rename whose effective limit is at least the old one's on every platform, an
-              equal one included, and refuses any lower; its first-derivation flag goes
-        - 5.R2.a lands before this subtask, so the fit already keeps every pair.
+            - the hook class is, on each platform the lifted run ran on, at least the largest capped lifted limit of a
+              suite setup it shows finished there; a setup counts as finished when a case under it passed, and no
+              teardown counts (§ 1.5)
 
 ### `[ ]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
 
