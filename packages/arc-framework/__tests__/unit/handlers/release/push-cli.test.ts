@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   boundExec: vi.fn(),
   createGitExec: vi.fn(),
   pushWorktreeBranch: vi.fn(),
+  readPushTarget: vi.fn(),
   resolveAllSettings: vi.fn(),
   resolveCurrentBranchName: vi.fn(),
   resolveUserIdentity: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("../../../../src/lib/git/index.js", () => ({
 }));
 vi.mock("../../../../src/lib/git/push-worktree.js", () => ({
   pushWorktreeBranch: mocks.pushWorktreeBranch,
+  readPushTarget: mocks.readPushTarget,
 }));
 vi.mock("../../../../src/handlers/shared.js", () => ({
   ARC_PROJECT_ROOT_ERROR: "not an ARC project",
@@ -96,6 +98,7 @@ beforeEach(() => {
     await input.exec("git", ["rev-parse", "--git-path", "rebase-merge"]);
     return { allowed: true, conditions: [] };
   });
+  mocks.readPushTarget.mockResolvedValue({ branch: "feat/test", destination: "main" });
   mocks.pushWorktreeBranch.mockResolvedValue({
     status: "success",
     stdout: "",
@@ -123,6 +126,10 @@ describe("handleReleasePush", () => {
       cwd: "/repo",
     });
     expect(mocks.resolveCurrentBranchName).not.toHaveBeenCalled();
+    expect(mocks.readPushTarget).toHaveBeenCalledWith(mocks.boundExec);
+    expect(mocks.runReleasePush).toHaveBeenCalledWith(expect.objectContaining({
+      currentBranch: "feat/test", pushTarget: { branch: "feat/test", destination: "main" },
+    }));
     expect(mocks.runWorktreeSyncStatus).not.toHaveBeenCalled();
     expect(mocks.pushWorktreeBranch).toHaveBeenCalledWith({
       exec: mocks.boundExec,
@@ -151,6 +158,17 @@ describe("handleReleasePush", () => {
     expect(mocks.runPushabilityStatus).toHaveBeenCalledWith(expect.objectContaining({
       worktreeBranch: "snapshot-branch",
     }));
+  });
+
+  it("asks for no push destination on a detached HEAD", async () => {
+    mocks.runMaterializingWorktreeInspection.mockResolvedValue({
+      state: "detached-head", ahead: 0, behind: 0, branch: null, remoteEvidence: "exact",
+    });
+
+    await expect(handleReleasePush({ args: [] }, context)).resolves.toBeUndefined();
+
+    expect(mocks.readPushTarget).not.toHaveBeenCalled();
+    expect(mocks.runReleasePush).toHaveBeenCalledWith(expect.objectContaining({ currentBranch: "", pushTarget: undefined }));
   });
 
   it("stops before pushability or push when worktree materialization fails", async () => {

@@ -137,6 +137,11 @@ export interface ReleasePushDeps {
   settings: ResolvedSettingsResult;
   currentBranch: string;
   /**
+   * the checked-out branch's own name and the remote branch its push would update, for the branch-protection gate.
+   * without it, the gate judges {@link currentBranch}.
+   */
+  pushTarget?: { branch: string; destination: string };
+  /**
    * Pushability matrix probe. Refusal cascade calls this only after the
    * 12 / 10 / 13 gates pass — the refusal path remains I/O-narrow on the
    * common failure modes.
@@ -251,7 +256,8 @@ export async function runReleasePush(
   const branchDecision = checkBranchProtection({
     operation: "push",
     settings: deps.settings,
-    currentBranch: deps.currentBranch,
+    currentBranch: deps.pushTarget?.branch ?? deps.currentBranch,
+    pushDestination: deps.pushTarget?.destination,
   });
   if (branchDecision !== null) {
     return refuse(branchDecision, { wu: wuAudit, deps, writeStderr, appendAudit });

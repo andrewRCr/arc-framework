@@ -28,7 +28,7 @@ import {
   type WorktreeMaterializingInspectionResult,
 } from "../../lib/git/worktree-sync.js";
 import type { ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
-import { pushWorktreeBranch } from "../../lib/git/push-worktree.js";
+import { pushWorktreeBranch, readPushTarget } from "../../lib/git/push-worktree.js";
 import { normalizeGitRejection } from "../../lib/git/process-error.js";
 import { ARC_PROJECT_ROOT_ERROR, resolveUserIdentity } from "../shared.js";
 import {
@@ -104,6 +104,7 @@ export async function handleReleasePush(
     argv: opts.args,
     settings,
     currentBranch,
+    pushTarget: worktreeSync.branch === null ? undefined : await readPushTarget(exec),
     runPushability: () =>
       runPushabilityStatus({
         exec,
