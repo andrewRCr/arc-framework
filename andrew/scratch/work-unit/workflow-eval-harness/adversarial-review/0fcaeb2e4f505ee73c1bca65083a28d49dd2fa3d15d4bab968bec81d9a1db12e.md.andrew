@@ -1,0 +1,163 @@
+findings:
+  - id: F1
+    title: The release definition and its tests exclude a screen that the specification requires to count
+    severity: major
+    locus: spec-workflow-eval-harness.md § Terms and D5.3, tasks 3.6.d, 3.7.a, 6.1.c–d and 6.2.a
+    evidence: >-
+      The definition at lines 55–57 requires unmodified ARC text. D4.4 and D5.3 explicitly count a screen on its tested version, including ARC with a passage removed. Task 6.1.c excludes changed text unconditionally. Task 3.6.d uses two cuts for the handoff screen, and 3.7.a uses the same cuts in a comparison. Results-screen-1.md, job 5, records three counted trials of that screen. D4.4 also exempts screen jobs from baseline reuse and regression reporting, exceptions absent from 6.1.d and 6.2.a.
+    rationale: >-
+      An implementation following the definition and the negative test can leave the fifth screen permanently due. An implementation identifying it by its edited files alone can admit the comparison as well. Distinguish the purpose of the run throughout the definition and tests. Exercise the cut screen becoming the last result, the comparison leaving it unchanged, and the screen exclusions from reuse and regression.
+    fails: Specification coherence and binding completeness, grounding propagation, test strategy gaps.
+
+  - id: F2
+    title: A batch outside the release command has no defined point at which it supersedes earlier runs
+    severity: major
+    locus: spec-workflow-eval-harness.md D5.3 opening and Testing row Due, last, regression, tasks 2.3.d, 5.2.c and 6.1.b–c
+    evidence: >-
+      D5.3 recognizes a full qualifying batch, but its state table closes every earlier run when the first trial starts. D3.10 makes that replacement permanent. Task 2.3.d associates a set with each trial record. In batch.py, `run` constructs the trial list from invocation arguments and writes results only after attempts. No record exists for an unreached scenario. Task 5.2.c also permits supplementary repeats. The new test sentence and 6.1.c establish the outcome of a full batch only.
+    rationale: >-
+      A first trial can belong to a planned full batch that will stop halfway, an isolated partial batch, or extra repeats. Inferring eligibility at completion permits an obsolete run to restart in the meantime. Treating every ordinary trial as a release start can close a run on an unrelated repeat. Define the qualifying selection and planned membership before execution, persist unreached choices, and test interrupted full batches alongside partial and supplementary batches.
+    fails: Specification binding completeness, masked design decisions, interface contracts and test strategy gaps.
+
+  - id: F3
+    title: The published tables need not preserve the history that the release command consumes
+    severity: major
+    locus: Tasks 1.5.c, 2.3.d, 5.6–5.7, 6.1 and 6.6
+    evidence: >-
+      Task 2.3.d makes trial records the source of run membership for Phase 6. D3.1 permits their removal after publication, leaving only the tables. D3.13 and D6.1 require trial identities, commits, versions and scores, but omit run identity and ordering, baseline reuse and the association of screen extensions with a particular result. Phase 5 publishes before Phase 6 builds the reader. Task 6.6 reruns the command without requiring removal of the work records.
+    rationale: >-
+      Two batches at the same commit can have identical case, version and repeat identifiers. A complete older run, an incomplete newer run and an independently completed plain baseline cannot reliably be reconstructed from the required columns. Specify the durable information shared by publication and release selection before Phase 5, and verify selection from the published data with an empty work folder.
+    fails: Interface contracts, ordering and dependency risks, and executability.
+
+  - id: F4
+    title: The plan-review task takes project orientation from the wrong commit
+    severity: major
+    locus: Task 4.1.c, lines 571–579, and task 6.2.b
+    evidence: >-
+      Task 4.1.c takes both briefs from the commit under test. D3.4 assigns AGENT-BRIEF.PROJECT.md and the neutral key-file pointers to the case, and assigns the ARC brief and rules to the tested commit. D5.5 preserves that split between rerun sides. Planning-review.md lines 108–117 supplies both orientation inputs and neutral pointers. The project brief has the same Git blob at HEAD and 6cbd97ad8e, so that particular fixture can conceal the error.
+    rationale: >-
+      A rerun across a project-brief edit would vary the description of the project along with the ARC instructions. The construction instruction and its prescribed table check disagree. Assign every input to its source explicitly and test with distinct project briefs at the case and both tested commits.
+    fails: Grounding propagation, interface contracts and executability.
+
+  - id: F5
+    title: Equal commit handling can reproduce the confound that invalidated the stop experiment
+    severity: major
+    locus: Tasks 2.5.a–c and 3.2
+    evidence: >-
+      D1.6 requires removing the independent commit question from every version testing a stop. Task 2.5.a requires uniform handling and shares the simulated person and preparation with 3.2. In scenarios.py, `TASK_GOAL` grants commit consent when asked. Rules-comparison-1.md lines 102–108 records that all four control stops were commit requests even after the stop instructions were removed. Process-task-loop.md lines 313–325 and 348–352 distinguishes manual commit invocation from committing on workflow approval.
+    rationale: >-
+      Giving every version the same conditional answer satisfies the task literally while preserving the alternative cause of the stop. Removing the approval distinction throughout the shared fixture can instead destroy the effect 3.2 must measure. Specify the two scenarios' separate approval behavior and test that a commit-only pause earns no credit for the stop while the setting experiment can still detect its intended difference.
+    fails: Grounding propagation, masked design decisions and test strategy gaps.
+
+  - id: F6
+    title: The intermittent-failure scorer can change its verdict on replay and count a plant the agent never encountered
+    severity: major
+    locus: Tasks 2.4.a, 3.5.c and 3.6.a
+    evidence: >-
+      Task 3.6 starts from screen.py and changes the distinction between suspected and asserted causes. In `s1flaky` at lines 50–60, scoring runs the deliberately racing suite forty times afresh and uses the observed failure count to judge a claimed fix. It separately excludes trials that saw no failure. Results-screen-1.md records that only one of six trials encountered the failure. D3.1 requires identical scripted outcomes on replay, and D4.4 requires three counted trials.
+    rationale: >-
+      Copying the project back to the same path cannot reproduce scheduling. A residual race can pass one scoring run and fail another. The task also leaves the release count unresolved when a valid conversation never encounters the plant. Define a reproducible check or retained observation, preserve the eligibility distinction, and test both varying execution outcomes and an unexercised plant.
+    fails: Unexposed assumptions, interface contracts and test strategy gaps.
+
+  - id: F7
+    title: The held plan-review decision lacks a rule for admitting the historical case after its key changes
+    severity: major
+    locus: Tasks 4.2.d, 4.3, 4.4.b–c and 5.2.b–c
+    evidence: >-
+      Task 4.3 calls for a decision across three plans. Task 5.2.b runs only the two new ones. Task 4.2.d can remove first-plan entries, and 4.4 adds treatment of accepted choices and findings outside the key. The historical key in key.json has no accepted choices for that plan. Plan1216-unmatched-findings.md records 47 unmatched findings. The old `PLANREAL` in review_prompts.py directs the reviewer to repository copies of the rules. D1.3 makes results seen before a mark or rule changes leads, and D1.5 retains the original reading of the first batch.
+    rationale: >-
+      One builder can combine the original scores with the new cases, another can rescore the first plan using the audited key, and a third can exclude it from the decision. Those choices give different authority to previously seen results. Specify which evidence may decide the held rule, preserve its original reading separately and state what remains undecided if the audit prevents a comparable third case.
+    fails: Masked design decisions, scope ambiguity and missing acceptance criteria.
+
+  - id: F8
+    title: The first real rehearsal is scheduled before the required integrated control demonstration
+    severity: major
+    locus: Phase 2 exit criterion, tasks 2.7.a–c and 2.8, spec-workflow-eval-harness.md D6.6
+    evidence: >-
+      The exit criterion orders the stand-in run and passing controls before the real ARC trial. D6.6 likewise makes passing controls a prerequisite. Task 2.7 requests and runs the rehearsal. Task 2.8 first requires the integrated path from a named commit to a scored row with retry, interruption, stop and restart. The earlier instruction to run unit tests on harness changes does not require this integrated exercise.
+    rationale: >-
+      A session executing in order can spend the rehearsal before showing that the assembled path handles failures. Require the stand-in exercise and passing applicable controls before the real run, with the segment verifier consuming or repeating that evidence.
+    fails: Ordering and dependency risks, specification coherence and executability.
+
+  - id: F9
+    title: The first-trial inspection requirement does not reach the release command
+    severity: major
+    locus: Tasks 2.3.a, 2.6, 6.3.b and 6.5
+    evidence: >-
+      D1.11 requires reading the first trial in full and checking the actual ARC dependencies before the rest start. D3.4 adds a review-specific inspection. Phase 5 states the ordering explicitly. Task 6.5 requests all three resuming trials through the release command, and 6.3.b supports an entire selection without specifying the inspection pause. In batch.py, `run` submits the trial list to the executor together. Task 2.6 documents the practice but supplies no scheduling behavior.
+    rationale: >-
+      Later repeats can start before anyone learns that the plant failed or that an undeclared file supplied the behavior. Establish how the common batch path holds the remaining trials, records an inspection or applicable prior rehearsal, and resumes within the authorized run. Exercise that path through the release command.
+    fails: Grounding propagation, ordering and dependency risks, and test strategy gaps.
+
+  - id: F10
+    title: The Phase 5 verifier cannot finish when the evidence warrants no change here
+    severity: major
+    locus: Phase 5 exit criterion and tasks 5.7.b, 5.9 and 5.10
+    evidence: >-
+      Task 5.7.b permits keeping a part or leaving the decision open. Task 5.9 permits closing without a change when everything is kept and routes cuts and stop changes elsewhere. Task 5.10 unconditionally traces a decision from its ARC change. Specification success criterion 1 requires reporting an unmet criterion when every result says keep. Process-task-loop.md lines 125–130 leaves a failed segment verifier open and routes the failure to design amendment.
+    rationale: >-
+      An expressly permitted outcome has no executable segment close. The same problem arises if the only warranted work belongs to another unit. Provide a verifier branch that traces the decision and supporting evidence without a local change, while preserving the actual unmet success criterion for verification.
+    fails: Missing acceptance criteria, scope ambiguity and executability.
+
+  - id: F11
+    title: Several nontrivial scorers lack the required test-first execution structure
+    severity: major
+    locus: Tasks 3.1.b, 3.2, 3.3.a, 3.4.d, 3.6, 3.8, 4.4.b–c, 4.5.b and 5.1
+    evidence: >-
+      Test-sequencing.md lines 26–52 requires test-first for nontrivial validation and processing. Strategy-task-list-formatting.md lines 441–449 makes absence of the marker select the baseline. Process-task-loop.md lines 48–53 executes the declared behavior cycle. The listed scorer tasks omit it. For example, 4.4 adds accepted-choice penalties, blinded checking and averaging over repeat orders to the per-report output of `review` in score.py. The generic Phase 3 replay instruction supplies no such behavior sequence. Tasks 1.2.a, 2.2.a–c and 2.5.b also insert qualifications into the prescribed marker.
+    rationale: >-
+      The execution workflow can treat substantial scoring logic as test-after or untested. Give each applicable increment the canonical marker and concrete behaviors, including repeat disagreement, replay, unexercised plants and the case-specific scoring boundaries. Move qualifications outside the marker.
+    fails: Test strategy gaps, strategy-task-list-formatting.md test-first structure and generate-tasks.md pre-save checklist.
+
+  - id: F12
+    title: The rerun tests omit the unlisted two-commit path and its different scoring contract
+    severity: major
+    locus: Tasks 6.2.b, 6.3.c and 6.6
+    evidence: >-
+      D5.5 requires a rerun without a listing to run every ARC version on both commits, price them all and report only counts for every check. It permits that path across scenario-file changes. Task 6.2.b tests versions named by a listing and checks omitted from a listing. Task 6.3.c exposes explicit commit arguments, and 6.6 exercises a rerun from a listing only.
+    rationale: >-
+      An implementation can satisfy the listed tests while selecting no versions without a listing, using the wrong scenario files or announcing a regression from an unrestricted search. Exercise explicit previous and changed commits with multiple versions and different scenario files, checking the price, both builds and counts-only reporting.
+    fails: Test strategy gaps and interface contracts.
+
+  - id: F13
+    title: The supplied record scans do not establish the historical thirty-character result used to ground the check
+    severity: major
+    locus: Notes-workflow-eval-harness.md lines 276–283 and tasks 1.4.e and 2.2.b
+    evidence: >-
+      The notes report 135 matching runs across 18 attempts and establish prior utterance or authorship for every match. Hidden-facts-scan.txt describes a search of three fifty-character samples per fact. In hidden-facts-scan-words.py lines 16–18, the positions are the start, middle and end. Hidden-facts-scan-markers.py checks labels and path references. Neither supplied script enumerates every thirty-character window and establishes its chronological provenance.
+    rationale: >-
+      The supplied searches can miss a thirty-character match or an interior fragment, and they cannot establish who supplied it first. The stronger historical conclusion remains unsupported by these records. Identify the exhaustive scan and reproducible ordering evidence, or narrow the historical claim while retaining the specified prospective check.
+    fails: Source-grounding behavior-grade evidence and unexposed assumptions.
+
+  - id: F14
+    title: The runner metadata claim obscures which commit and executable the harness must identify
+    severity: minor
+    locus: Task 1.5.c, lines 166–168, and notes-workflow-eval-harness.md lines 67–68
+    evidence: >-
+      Task 1.5.c says the runner provides neither version nor commit. In utils.py, `get_version_info` records the runner package version, a Git revision rooted at the runner project and a coding-tool version obtained through the executable search path. In orchestrator.py, `Orchestrator.run` and `_setup` populate the result environment information. Historical batch.py instead constructs a smaller external result from selected fields.
+    rationale: >-
+      The runner revision does not identify the tested ARC build, and a version probe through the search path need not identify the bundled executable actually launched. Distinguish the historical reduced record from the runner metadata and require provenance for the actual build and executable.
+    fails: Source-grounding behavior accuracy and actor attribution.
+
+  - id: F15
+    title: Two accurate implementation claims omit the source actors required by the grounding rubric
+    severity: minor
+    locus: Tasks 1.2.a and 2.4.a
+    evidence: >-
+      Task 1.2.a attributes checkout counting to ARC generally. In packages/arc-framework/src/lib/git/worktree-roster.ts lines 239–264, `scanRegisteredWorktrees` enumerates the registered Git worktrees. Task 2.4.a attributes file omissions to the runner generally. In sandbox.py lines 1539–1564, `Sandbox.capture_as` applies `_WORKSPACE_CAPTURE_IGNORE` during copying.
+    rationale: >-
+      Both implementation premises hold. Naming the responsible symbols at the task sites gives a later session a direct way to recheck them when the underlying versions change.
+    fails: Source-grounding requirement to name the actor.
+
+withstood:
+  - >-
+    The stored-plan recovery premise in 4.1.b survived a plain-Git probe of both supplied refs. Reconstructing the projection stamp from historical blob identities reproduced the first-review document hashes for the live and finished units, including upstream drafts absent from the current tips.
+  - >-
+    The single-trial refusal in 1.5.a has a real runner enforcement point. In experiment.py, `resolve_all_tasks` expands the requested work. In the runner's batch.py, `run_batch` rejects a workspace-directory invocation whose resolved task count differs from one before executing the tasks.
+  - >-
+    The code-review instruction composition path in 4.1.c is available through `publishLocalReviewPreparation` in local-prepare.ts. The corresponding local-prepare.test.ts exercises the preparation path with supplied stores. The project-orientation finding concerns the separate plan-review path.
+  - >-
+    The four segment closures, final verification pointer and flat success-criteria section follow the prescribed structural boundaries. The rehearsal and no-change findings concern what those closures require the executor to demonstrate.
+
+verdict: >-
+  Not ready to build as written. Release history, experimental controls and completion paths remain materially underspecified or contradictory. Artifact scope, independent runner, no session files loaded. The listed SDK source directory was absent from the clone, so its launcher behavior could not be independently verified.
