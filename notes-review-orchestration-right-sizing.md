@@ -302,9 +302,9 @@ rule and ends once its response is performed, whatever grade the response deferr
 the new rule there too, and two fan-out tests had been switched to minor findings, which hid it. Verification restored
 the rule and both tests' major findings.
 
-- A fix proof refuses an automatic check result with nothing selected. A post-commit `increment` reproduces that.
-  `new-head` reads all matching files, regardless of the range, so the remaining case requires a project whose
-  declarations have no files to check. It was left as built because that case is contrived.
+- A fix proof takes a `new-head` result from the approved head, or an `increment` whose fixer wrote the committed tree.
+  Every row has to pass or be reused, or be left out for a stated reason, such as inputs that did not change. The first
+  build accepted a failed feedback row and an empty commit gate, and refused a range that touched no declared input.
 - Promotion reads the current vehicle from the primary record, or the newest retained role if the primary is gone.
   Exact replay, late-result recovery and cleanup use the original binding. A late Errand result changes nothing for
   the promoted unit. A role change never goes back to Errand, so it needs no new marker to restore old looks.
