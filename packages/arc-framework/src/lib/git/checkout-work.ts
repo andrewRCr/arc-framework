@@ -1,5 +1,5 @@
 /** read the work a checkout holds, including what the person's Git settings and index marks keep out of git status */
-import { copyFile, lstat, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, lstat, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
@@ -15,12 +15,9 @@ export type HidingMark = "skip-worktree" | "assume-unchanged";
 /** edited files one mark hides, with the command that makes Git show them */
 export interface HiddenEdits { readonly mark: HidingMark; readonly paths: readonly string[]; readonly showCommand: string }
 
-/** removes a checkout by hand, and refuses while it holds untracked files even where the person's settings hide them */
-export const REMOVE_CHECKOUT = "git -c status.showUntrackedFiles=normal worktree remove";
-
-/** the command that removes one checkout by hand */
+/** the command that removes one checkout by hand, and refuses while it holds untracked files even where the person's settings hide them */
 export function removeCheckoutCommand(checkoutPath: string): string {
-  return `${REMOVE_CHECKOUT} ${quoteShellArgument(checkoutPath)}`;
+  return `git -c status.showUntrackedFiles=normal worktree remove ${quoteShellArgument(checkoutPath)}`;
 }
 
 /** read the changed and untracked paths that Git reports */
@@ -42,34 +39,58 @@ export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Prom
   await Promise.all(stdout.split("\0").map(async (line) => {
     const entry = line.slice(2), path = entry.slice(entry.indexOf("\t") + 1), marks = hidingMarks(line.charAt(0));
     if (marks.length === 0) return;
-    // bytes that aren't UTF-8 decode to this character, so the name can be another file's, or no file's
-    if (path.includes("\uFFFD")) throw new Error(describeUnreadableName(checkoutPath, path, marks));
+    // the name can be another file's, or no file's
+    if (isUnreadableName(path)) throw new Error(describeUnreadableName(checkoutPath, path, marks));
     if (await isPresent(join(checkoutPath, path))) marked.set(path, { marks, entry });
   }));
   if (marked.size === 0) return [];
-  const edited = await readEditedWithoutMarks(exec, checkoutPath, new Map([...marked].map(([path, { entry }]) => [path, entry])));
+  const edited = new Set(await readEditedWithoutMarks(exec, checkoutPath, new Map([...marked].map(([path, { entry }]) => [path, entry]))));
   return (["skip-worktree", "assume-unchanged"] as const).flatMap((mark) => {
-    const paths = edited.filter((path) => marked.get(path)?.marks.includes(mark));
-    if (paths.length === 0) return [];
-    const operands = paths.map(quoteShellArgument).join(" ");
-    return [{ mark, paths, showCommand: `git -C ${quoteShellArgument(checkoutPath)} update-index --no-${mark} -- ${operands}` }];
+    const files = [...marked].flatMap(([path, { marks, entry }]) => edited.has(path) && marks.includes(mark) ? [{ path, entry }] : []);
+    if (files.length === 0) return [];
+    return [{ mark, paths: files.map(({ path }) => path), showCommand: showEditsCommand(checkoutPath, files) }];
   });
 }
 
-/** list the registered checkouts whose folders lie inside another, innermost first, so removing each in turn deletes no other */
+/**
+ * the command that makes Git show edits a mark hides. clearing the mark alone would leave the file's stored time and
+ * size, which can still match an edited file, so it puts each entry back in without them.
+ */
+function showEditsCommand(checkoutPath: string, files: readonly { readonly path: string; readonly entry: string }[]): string {
+  const entries = files.map(({ path, entry }) => {
+    const [mode = "", oid = ""] = entry.split(" ");
+    return `--cacheinfo ${quoteShellArgument(`${mode},${oid},${path}`)}`;
+  });
+  // where core.ignoreStat is set, Git marks each entry it puts in as assume-unchanged
+  return `git -C ${quoteShellArgument(checkoutPath)} update-index ${entries.join(" ")} --no-assume-unchanged -- ${files.map(({ path }) => quoteShellArgument(path)).join(" ")}`;
+}
+
+/** whether ARC can't tell which file or folder a name means, since bytes that aren't UTF-8 all decode to this character */
+export function isUnreadableName(path: string): boolean {
+  return path.includes("\uFFFD");
+}
+
+/** whether a folder is there; a file in its place, or in place of a folder above it, means it is gone */
+export async function folderExists(path: string): Promise<boolean> {
+  try { return (await stat(path)).isDirectory(); }
+  catch (error) {
+    if (isGone(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * list the registered checkouts whose folders lie inside another, innermost first, so removing each in turn deletes no
+ * other. one ARC can't look at, or whose name it can't read, counts as there.
+ */
 export async function findCheckoutsInside(
-  registrations: readonly { readonly path: string }[], checkoutPath: string, folderExists: (path: string) => Promise<boolean>,
+  registrations: readonly { readonly path: string }[], checkoutPath: string, exists: (path: string) => Promise<boolean> = folderExists,
 ): Promise<string[]> {
   const inside: string[] = [];
   for (const { path } of registrations) {
     const below = relative(checkoutPath, path);
     if (below === "" || below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) continue;
-    if (await folderExists(path)) inside.push(path);
-    // bytes that aren't UTF-8 decode to this character, so the folder can be there under its real name
-    else if (path.includes("\uFFFD")) {
-      throw new Error(`Git lists a checkout inside ${checkoutPath} as ${path}, a name that isn't valid UTF-8, so ARC can't tell whether its folder is still there; `
-        + `save any work there and remove it with ${REMOVE_CHECKOUT}, or run git worktree prune if its folder is gone`);
-    }
+    if (isUnreadableName(path) || await exists(path).catch(() => true)) inside.push(path);
   }
   // a folder's path is always longer than the path of one that holds it
   return inside.sort((left, right) => right.length - left.length);
@@ -85,7 +106,7 @@ function hidingMarks(tag: string): HidingMark[] {
 function describeUnreadableName(checkoutPath: string, path: string, marks: readonly HidingMark[]): string {
   const sparse = marks.includes("skip-worktree") ? ", or git sparse-checkout disable in a sparse checkout" : "";
   return `ARC can't read the exact name of ${path} in ${checkoutPath}, likely because it isn't valid UTF-8, and the file is marked ${marks.join(" and ")}, so ARC can't tell whether it holds an edit; `
-    + `look at the file, then clear its mark there with git update-index ${marks.map((mark) => `--no-${mark}`).join(" and ")}${sparse}`;
+    + `save any edit in the file elsewhere, then clear its mark there with git update-index ${marks.map((mark) => `--no-${mark}`).join(" and ")}${sparse}`;
 }
 
 /** list the paths whose contents differ from their index entries, given as ls-files -s prints them */
@@ -109,9 +130,13 @@ async function readEditedWithoutMarks(exec: GitExec, checkoutPath: string, entri
 async function isPresent(path: string): Promise<boolean> {
   try { await lstat(path); return true; }
   catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR")) return false;
+    if (isGone(error)) return false;
     throw error;
   }
+}
+
+function isGone(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR");
 }
 
 function statusPaths(stdout: string): string[] {

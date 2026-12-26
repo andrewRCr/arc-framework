@@ -1,5 +1,5 @@
 /** Cleanup orientation with report-specific authorization and checkout boundaries. */
-import { REMOVE_CHECKOUT, removeCheckoutCommand } from "../../lib/git/checkout-work.js";
+import { removeCheckoutCommand } from "../../lib/git/checkout-work.js";
 import { quoteShellArgument } from "../../lib/release/commit-message-retry.js";
 import type { SessionAction } from "../../lib/session-init/actions.js";
 import type { OrphanBranchReport } from "../../lib/session-init/orphan-branch-sweep.js";
@@ -156,7 +156,8 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
   const moved = manual ? report.movedHead : undefined;
   return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
     + (remedies === "" ? "" : `; ${remedies}`)
-    + (manual && holdsCheckout(report) ? `; ${INNER_CHECKOUT_GUIDANCE}` : "")
+    // stands in for the removal steps, which would delete the inner checkout too
+    + (manual && report.innerCheckouts !== undefined ? `; ${report.innerCheckouts}. Each session start checks again` : "")
     + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
       : manual && !holdsCheckout(report) ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
 }
@@ -164,11 +165,6 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
 function holdsCheckout(report: WorktreeReport): boolean {
   return report.decision.action === "blocked" && report.decision.reason === "nested-checkout";
 }
-
-/** stands in for the removal steps, which would delete the inner checkout too */
-const INNER_CHECKOUT_GUIDANCE = "Another checkout is inside it, and removing this one would delete that one too."
-  + " Find it with `git worktree list`, save any work there, including edits `git status` leaves out, and remove it with"
-  + ` \`${REMOVE_CHECKOUT}\`; the next session start gives the steps for this one.`;
 
 /** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit;
  * git replaces an ignored file on a switch without asking, so the printed one tells it to refuse */

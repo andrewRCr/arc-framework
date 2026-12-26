@@ -194,12 +194,13 @@ describe("agenda stale worktree cleanup", () => {
     expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("another checkout inside it; surfaced, not removed") });
   });
   it.each([{ subject: { kind: "errand" as const, slug: "done" } }, { subject: { kind: "work-unit" as const, name: "done" }, manual: true },
-    { subject: { kind: "errand" as const, slug: "done" }, moved: true }])("gives no removal steps for a husk that holds another checkout ($subject.kind, moved: $moved)", async ({ subject, manual, moved }) => {
+    { subject: { kind: "errand" as const, slug: "done" }, moved: true }])("gives what the removal check says in place of the steps for a husk that holds another checkout ($subject.kind, moved: $moved)", async ({ subject, manual, moved }) => {
     const report = { ...huskReport(subject), decision: { action: "blocked" as const, reason: "nested-checkout" as const },
+      innerCheckouts: "commit or discard the changes in /repo/done/inner: draft.txt",
       ...(manual ? { stamp: { kind: "manual-only" as const, reason: "evidence-mismatch" as const } } : {}),
       ...(moved ? { movedHead: { stamped: "a".repeat(40), current: "b".repeat(40) } } : {}) };
     const [step] = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
-    expect(step).toMatchObject({ text: expect.stringContaining("Another checkout is inside it") });
+    expect(step).toMatchObject({ text: expect.stringContaining(`; ${report.innerCheckouts}. Each session start checks again`) });
     expect(step).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove) '/u) });
   });
   it("keeps a blocked report's published teardown as text", async () => {

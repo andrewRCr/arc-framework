@@ -38,7 +38,7 @@ import {
   type WorktreeMarkerReadResult,
   type WorktreeSubject,
 } from "../git/worktree-marker.js";
-import { checkWorktreeRemoval, type ProjectionRemovalSlots } from "../git/worktree-removal.js";
+import { checkWorktreeRemoval, describeRemovalRefusal, type ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import { readMissingWorktreeFolders } from "./missing-worktree-folders.js";
 import { workUnitTeardownAction, type SessionAction } from "./actions.js";
 import type { WorktreeIdentity } from "../git/worktree-identity.js";
@@ -140,6 +140,8 @@ export type StaleWorktreeReport = (
       decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" | "nested-checkout" };
       movedHead?: { stamped: string; current: string };
       unfinishedRelease?: true;
+      /** what the removal check says about the checkouts inside, present while there are any */
+      innerCheckouts?: string;
     }) & { actions?: SessionAction[]; teardown?: TeardownCommand };
 
 export type StaleWorktreeSweepResult = z.infer<typeof StaleWorktreeSweepResultSchema>;
@@ -509,7 +511,13 @@ async function inspectHuskRemoval(context: {
     decision,
     ...(entry.head === stamp.sha ? {} : { movedHead: { stamped: stamp.sha, current: entry.head } }),
     ...(unfinishedRelease ? { unfinishedRelease } : {}),
+    ...innerCheckoutsOf(removalCheck),
   };
+}
+
+/** what the removal check says about the checkouts inside, in the words a refused removal uses */
+function innerCheckoutsOf(check: Awaited<ReturnType<typeof checkWorktreeRemoval>>): { innerCheckouts?: string } {
+  return check.kind === "refused" && check.reason === "nested-checkout" ? { innerCheckouts: describeRemovalRefusal(check) } : {};
 }
 
 /** whether a clean husk at its stamped commit had its teardown stop before releasing its projection, with the base this

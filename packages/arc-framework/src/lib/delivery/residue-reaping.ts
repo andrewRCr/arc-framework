@@ -105,13 +105,8 @@ export function deriveDeliveryResolutionWorkspacePath(input: {
   };
 }
 
-/**
- * Observe only the registered checkout at one exact derived gate path.
- *
- * @param input - Git boundary, exact path, and filesystem existence probe.
- * @returns Exact clean detached checkout facts, exact absence, or a refusal that preserves the path.
- */
-export async function observeDeliveryGateCheckout(input: {
+/** read the registration at one gate path, refusing one that isn't detached or that holds another checkout */
+async function readGateRegistration(input: {
   readonly exec: GitExec;
   readonly path: string;
   readonly pathExists: (path: string) => Promise<boolean>;
@@ -136,19 +131,31 @@ export async function observeDeliveryGateCheckout(input: {
   if (!registered.detached || registered.branch !== null) {
     return { status: "refused", reason: "attached" };
   }
+  // git status leaves out another checkout in an ignored folder
+  return (await findCheckoutsInside(roster.worktrees, registered.path)).length !== 0
+    ? { status: "refused", reason: "dirty" }
+    : { status: "observed", head: registered.head };
+}
+
+/**
+ * Observe only the registered checkout at one exact derived gate path.
+ *
+ * @param input - Git boundary, exact path, and filesystem existence probe.
+ * @returns Exact clean detached checkout facts, exact absence, or a refusal that preserves the path.
+ */
+export async function observeDeliveryGateCheckout(input: {
+  readonly exec: GitExec;
+  readonly path: string;
+  readonly pathExists: (path: string) => Promise<boolean>;
+}): Promise<DeliveryGateCheckoutObservation> {
+  const registered = await readGateRegistration(input);
+  if (registered.status !== "observed") return registered;
+  const path = resolve(input.path);
   try {
-    const { stdout } = await input.exec(
-      "git",
-      ["status", "--porcelain=v1", "--untracked-files=all"],
-      { cwd: expectedPath },
-    );
-    // git status leaves out another checkout in an ignored folder, and edits to files marked to hide them
-    const holdsWork = stdout !== ""
-      || (await findCheckoutsInside(roster.worktrees, registered.path, input.pathExists)).length !== 0
-      || (await readHiddenEdits(input.exec, expectedPath)).length !== 0;
-    return holdsWork
-      ? { status: "refused", reason: "dirty" }
-      : { status: "observed", head: registered.head };
+    const { stdout } = await input.exec("git", ["status", "--porcelain=v1", "--untracked-files=all"], { cwd: path });
+    // git status leaves out edits to files marked to hide them
+    const holdsWork = stdout !== "" || (await readHiddenEdits(input.exec, path)).length !== 0;
+    return holdsWork ? { status: "refused", reason: "dirty" } : registered;
   } catch {
     return { status: "refused", reason: "unavailable" };
   }
@@ -178,10 +185,13 @@ export async function removeDeliveryGateCheckout(input: {
         | "remove-failed";
     }
 > {
-  const before = await observeDeliveryGateCheckout(input);
-  if (before.status === "refused") return before;
-  if (before.status === "absent") return { status: "adopted" };
-  if (before.head !== input.expectedHead) return { status: "refused", reason: "head-mismatch" };
+  // the listing comes again last, since a commit, a branch or another checkout can arrive while the contents are read
+  for (const look of [observeDeliveryGateCheckout, readGateRegistration]) {
+    const seen = await look(input);
+    if (seen.status === "refused") return seen;
+    if (seen.status === "absent") return { status: "adopted" };
+    if (seen.head !== input.expectedHead) return { status: "refused", reason: "head-mismatch" };
+  }
   try {
     await input.exec("git", ["worktree", "remove", "--", resolve(input.path)], { untrackedFiles: "shown" });
   } catch {

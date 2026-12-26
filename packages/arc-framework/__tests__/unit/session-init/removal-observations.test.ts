@@ -75,6 +75,17 @@ describe("cleanup removal observations", () => {
     expect((await sweep({ husk: true, stale: true, nested: true })).worktrees.find(({ worktreePath }) => worktreePath === checkout)?.decision)
       .toEqual({ action: "blocked", reason: "nested-checkout" });
   });
+  it.each([false, true])("says another checkout is inside even where someone locked the outer one (husk=%s)", async (husk) => {
+    expect((await sweep({ husk, nested: true, locked: true })).worktrees.find(({ worktreePath }) => worktreePath === checkout)?.decision)
+      .toEqual({ action: "blocked", reason: "nested-checkout" });
+  });
+  it.each([{ status: "dirty" as const, says: "commit or discard the changes in" }, { status: "failed" as const, says: "ARC can't tell what" }])(
+    "reports what the removal check says about the checkout inside a husk (status=$status)", async ({ status, says }) => {
+    const result = await sweep({ husk: true, nested: true, status });
+    expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)).toMatchObject({ decision: { action: "blocked", reason: "nested-checkout" },
+      innerCheckouts: expect.stringContaining(`${says} ${join(checkout, "inside")}`) });
+    expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+  });
   it("maps a disappeared branched folder to external", async () => {
     expect((await sweep({ missing: true })).worktrees[0]?.decision).toEqual({ action: "external" });
   });
