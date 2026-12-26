@@ -256,7 +256,8 @@ describe("local-only object access", () => {
     execaMock.mockResolvedValue({ stdout: "", stderr: "" });
     await createExecaGitExec()("git", ["worktree", "remove", "/checkout"], { objectAccess: "local-only", untrackedFiles: "shown" });
     await createExecaGitExec()("git", ["worktree", "remove", "/checkout"]);
-    expect(execaMock.mock.calls.map(([, args]) => args)).toEqual([
+    // on Windows, a configuration read comes before each removal
+    expect(execaMock.mock.calls.map(([, args]) => args).filter((args) => args.includes("remove"))).toEqual([
       ["--no-lazy-fetch", "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "/checkout"], ["worktree", "remove", "/checkout"]]);
   });
 

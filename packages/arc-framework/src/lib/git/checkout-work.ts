@@ -12,7 +12,7 @@ export const STATUS_WITH_UNTRACKED = ["status", "--porcelain", "--untracked-file
 /** an index mark that keeps a tracked file's edits out of git status */
 export type HidingMark = "skip-worktree" | "assume-unchanged";
 
-/** edited files one mark hides, with the command that makes Git show them */
+/** edited files one mark hides, with the command that shows the first one's edit */
 export interface HiddenEdits { readonly mark: HidingMark; readonly paths: readonly string[]; readonly showCommand: string }
 
 /** the command that removes one checkout by hand, and refuses while it holds untracked files even where the person's settings hide them */
@@ -31,9 +31,12 @@ export async function readChangedPaths(exec: GitExec, checkoutPath: string): Pro
  *
  * a marked file the checkout leaves out, as a sparse checkout does, or holds unedited is no work to lose. Git compares
  * the contents of the rest itself, through a copy of the index without the marks, so line endings, links and filters
- * count as they do in git status. the checkout's own index is never written.
+ * count as they do in git status. the checkout's own index is never written. throws where the checkout has lost its
+ * .git file, since Git then answers for a checkout around it.
  */
 export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Promise<HiddenEdits[]> {
+  // with the folder gone too, Git can't start there and fails by itself
+  if (!await isPresent(join(checkoutPath, ".git")) && await isPresent(checkoutPath)) throw new Error(describeLostCheckout(checkoutPath));
   const { stdout } = await exec("git", ["ls-files", "-v", "-s", "-z"], { cwd: checkoutPath, preserveOutput: true });
   const marked = new Map<string, { readonly marks: readonly HidingMark[]; readonly entry: string }>();
   await Promise.all(stdout.split("\0").map(async (line) => {
@@ -46,19 +49,25 @@ export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Prom
   if (marked.size === 0) return [];
   const edited = new Set(await readEditedWithoutMarks(exec, checkoutPath, new Map([...marked].map(([path, { entry }]) => [path, entry]))));
   return (["skip-worktree", "assume-unchanged"] as const).flatMap((mark) => {
-    const paths = [...marked].flatMap(([path, { marks }]) => edited.has(path) && marks.includes(mark) ? [path] : []);
-    return paths.length === 0 ? [] : [{ mark, paths, showCommand: showEditsCommand(checkoutPath, mark, paths) }];
+    // sorted, since the lookups above finish in any order
+    const paths = [...marked].flatMap(([path, { marks }]) => edited.has(path) && marks.includes(mark) ? [path] : []).sort(), [first] = paths;
+    return first === undefined ? [] : [{ mark, paths, showCommand: showEditCommand(checkoutPath, first) }];
   });
 }
 
 /**
- * the command that makes Git show edits a mark hides. clearing the mark alone leaves the file time and size Git stored,
- * which can still match an edited file, so it also gives each file a new time. it changes nothing in the files or in
- * what is staged, so running it again later loses nothing.
+ * the command that shows an edit a mark hides. naming the staged contents makes Git compare them with the file whatever
+ * its mark, time or size. it changes nothing: with the mark cleared, Git can still miss an edit that kept the file's
+ * time and size, and the next removal would delete it.
  */
-function showEditsCommand(checkoutPath: string, mark: HidingMark, paths: readonly string[]): string {
-  return `git -C ${quoteShellArgument(checkoutPath)} update-index --no-${mark} -- ${paths.map(quoteShellArgument).join(" ")}`
-    + ` && touch -ch ${paths.map((path) => quoteShellArgument(join(checkoutPath, path))).join(" ")}`;
+function showEditCommand(checkoutPath: string, path: string): string {
+  return `git -C ${quoteShellArgument(checkoutPath)} diff ${quoteShellArgument(`:${path}`)} -- ${quoteShellArgument(path)}`;
+}
+
+/** why a checkout without its .git file is kept, and how to put that file back; given the path, Git repairs it but reports an error first */
+function describeLostCheckout(checkoutPath: string): string {
+  return `${checkoutPath} has no .git file, so Git can answer for a checkout around it and ARC can't tell what this one holds; `
+    + "put the file back by running git worktree repair in the primary checkout";
 }
 
 /** whether ARC can't tell which file or folder a name means, since bytes that aren't UTF-8 all decode to this character */

@@ -158,10 +158,10 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
   const moved = manual ? report.movedHead : undefined, refusal = manual ? report.refusal : undefined;
   return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
     + (remedies === "" ? "" : `; ${remedies}`)
-    // stands in for the removal steps, which could delete what the check just refused over
+    // stands in for the removal steps and the switch before them, which could each lose what the check just refused over
     + (refusal === undefined ? "" : `; the removal steps wait until a session start finds nothing to lose: ${refusal}`)
-    + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
-      : manual && refusal === undefined ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+    + (!manual || refusal !== undefined ? ""
+      : `; ${moved === undefined ? manualHuskCleanup(report.worktreePath, saves) : movedHuskGuidance(report.worktreePath, moved)}`);
 }
 
 /** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit;

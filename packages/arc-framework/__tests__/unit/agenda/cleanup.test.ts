@@ -191,7 +191,9 @@ describe("agenda stale worktree cleanup", () => {
       ...(moved ? { movedHead: { stamped: "a".repeat(40), current: "b".repeat(40) } } : {}) };
     const [step] = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
     expect(step).toMatchObject({ text: expect.stringContaining(`; the removal steps wait until a session start finds nothing to lose: ${refusal}`) });
-    expect(step).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove)/u) });
+    // a switch back to the stamped commit can overwrite an edit just as a removal can delete one
+    expect(step).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove)|git -C|switch/u) });
+    expect(step).toMatchObject({ text: moved ? expect.stringContaining("HEAD moved; ") : expect.not.stringContaining("HEAD moved; ") });
   });
   it("keeps a blocked report's published teardown as text", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/blocked",

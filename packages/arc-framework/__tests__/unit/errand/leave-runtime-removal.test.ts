@@ -1,5 +1,5 @@
 /** Removal authorization precedes persisted Errand preservation. */
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const record: OrdinaryErrandRecord = {
 };
 const bytes = serializeTransientIdentityRecord(record);
 let checkout: string;
-beforeEach(async () => { checkout = await mkdtemp(join(tmpdir(), "arc-leave-")); });
+beforeEach(async () => { checkout = await mkdtemp(join(tmpdir(), "arc-leave-")); await writeFile(join(checkout, ".git"), "gitdir: elsewhere\n"); });
 afterEach(async () => { await rm(checkout, { recursive: true, force: true }); });
 
 async function leave(status: "dirty" | "unobservable" | "clean") {

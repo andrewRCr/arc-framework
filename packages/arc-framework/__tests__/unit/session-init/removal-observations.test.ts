@@ -1,6 +1,6 @@
 /** Removal observations retained by advisory cleanup readers. */
 import { makeHuskStamp } from "../../helpers/worktree-husk-fixture.js";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,16 +19,19 @@ const base = "b".repeat(40);
 const marker = { kind: "present", marker: {
   spawnedByArc: true, wuName: "done", spawningIdentity: "andrew", createdAt: "2026-10-01T00:00:00Z",
 } } satisfies WorktreeMarkerReadResult;
-beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "arc-cleanup-")); checkout = join(root, "done"); await mkdir(checkout); });
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "arc-cleanup-")); checkout = join(root, "done"); await mkdir(checkout);
+  await writeFile(join(checkout, ".git"), "gitdir: elsewhere\n");
+});
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
-async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; husk?: boolean; missing?: boolean; nested?: boolean; projectionRefuses?: boolean; stale?: boolean } = {}) {
+async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; husk?: boolean; missing?: boolean; nested?: boolean; projectionRefuses?: boolean; stale?: boolean; twin?: boolean } = {}) {
   if (options.missing) await rm(checkout, { recursive: true });
   const nested = join(checkout, "inside");
   if (options.nested) await mkdir(nested);
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(
-      `worktree ${root}\nHEAD ${head}\nbranch refs/heads/main\n\nworktree ${checkout}\nHEAD ${head}\n${options.husk ? "detached" : "branch refs/heads/feat/done"}\n${options.locked ? "locked owner\n" : ""}${options.nested ? `\nworktree ${nested}\nHEAD ${head}\ndetached\n` : ""}`), stderr: "" };
+      `worktree ${root}\nHEAD ${head}\nbranch refs/heads/main\n\nworktree ${checkout}\nHEAD ${options.twin ? base : head}\n${options.husk ? "detached" : "branch refs/heads/feat/done"}\n${options.locked ? "locked owner\n" : ""}${options.twin ? `\nworktree ${checkout}\nHEAD ${head}\nbranch refs/heads/resumed\n` : ""}${options.nested ? `\nworktree ${nested}\nHEAD ${head}\ndetached\n` : ""}`), stderr: "" };
     if (args[0] === "ls-tree") return { stdout: ".arc/completed/2026-q4/1_done/meta-done.md\n", stderr: "" };
     if (args[0] === "cherry" || args[0] === "rev-list") return { stdout: "", stderr: "" };
     if (args[0] === "ls-files") return { stdout: "", stderr: "" };
@@ -86,6 +89,11 @@ describe("cleanup removal observations", () => {
     const result = await sweep({ husk: true, ...state });
     expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)).toMatchObject({ decision: { action: "blocked" }, refusal: expect.stringContaining(says) });
     expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+  });
+  it("refuses a moved husk that Git lists at the same path as another checkout", async () => {
+    const result = await sweep({ husk: true, twin: true });
+    expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)).toMatchObject({ decision: { action: "blocked", reason: "unobservable" },
+      movedHead: { stamped: head, current: base }, refusal: expect.stringContaining("Git lists more than one checkout") });
   });
   it("gives no refusal with a husk it could remove", async () => {
     expect((await sweep({ husk: true })).worktrees[0]).not.toHaveProperty("refusal");
