@@ -153,7 +153,8 @@ function choices({ table, settings, nameClass }: ClassFitInput): Choices {
   };
 }
 
-function sampledPlatforms(declaration: LimitDeclaration, index: ReadonlyMap<string, SlowestPasses>): Sampled[] {
+/** the slowest pass on each platform across the cases at a declaration */
+export function sampledPlatforms(declaration: LimitDeclaration, index: ReadonlyMap<string, SlowestPasses>): Sampled[] {
   const slowest: SlowestPasses = {};
   for (const key of declaration.cases) {
     const entry = index.get(caseKey(key));
