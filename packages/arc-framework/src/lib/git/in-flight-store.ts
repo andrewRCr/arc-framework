@@ -41,7 +41,7 @@ export async function deriveStoreInFlight(options: DeriveStoreInFlightOptions): 
   const context = new InFlightProjection(options, refs);
   const project = await resolveProjectIdentity(options.projectId ?? createProjectIdentityReader(options.store));
   if (project.status === "ready") context.repository = project.id;
-  else context.warn(`${project.reason} ${project.remedy.text}`);
+  else context.warnUnread(`${project.reason} ${project.remedy.text}`);
   await addWorkUnits(context);
   context.addAcquisition(await acquireStoreErrands(options.store), true);
   if (options.identity !== null) context.addAcquisition(await acquireStoreClaims(options.store, options.identity), false);
@@ -58,12 +58,17 @@ class InFlightProjection {
   readonly linked = new Set<string>();
   repository?: string;
   degraded: boolean;
+  /** whether active work could be missing from `linked`, which leaves an unmatched branch undecided */
+  workUnread = false;
   constructor(readonly options: DeriveStoreInFlightOptions, readonly refs: Awaited<ReturnType<typeof readLocalInFlightRefSnapshot>>) {
     this.degraded = !refs.ok;
     if (!refs.ok) this.warn("Local branch refs could not be enumerated. Inspect git for-each-ref refs/heads refs/remotes, repair the reported Git error, then retry arc active in-flight --json.", "ref-enumeration-failed");
   }
   warn(message: string, code: InFlightWarning["code"] = "meta-read-failed"): void {
     this.warnings.push({ code, rendered: message }); this.degraded = true;
+  }
+  warnUnread(message: string, code?: InFlightWarning["code"]): void {
+    this.warn(message, code); this.workUnread = true;
   }
   branchFor(record: Pick<StoreRecord, "links">, currentBranch?: string | null): string | undefined {
     if (this.repository === undefined) return undefined;
@@ -92,10 +97,10 @@ class InFlightProjection {
     if (path != null) this.snapshot.worktrees[branch] = path;
   }
   addAcquisition(acquisition: StoreIdentityAcquisition, errandsOnly: boolean): void {
-    if (acquisition.kind === "error") { this.warn(acquisition.message, "errand-record-read-failed"); return; }
+    if (acquisition.kind === "error") { this.warnUnread(acquisition.message, "errand-record-read-failed"); return; }
     if (acquisition.kind !== "complete") return;
-    if (acquisition.missed) this.warn("Transient record inventory is incomplete. Repair its diagnostics, then retry.", "errand-record-read-failed");
-    for (const diagnostic of acquisition.diagnostics) this.warn(`${diagnostic.condition} ${diagnostic.remedy.text}`, "errand-record-read-failed");
+    if (acquisition.missed) this.warnUnread("Transient record inventory is incomplete. Repair its diagnostics, then retry.", "errand-record-read-failed");
+    for (const diagnostic of acquisition.diagnostics) this.warnUnread(`${diagnostic.condition} ${diagnostic.remedy.text}`, "errand-record-read-failed");
     for (const saved of acquisition.records) this.addTransient(saved, acquisition, errandsOnly);
   }
   private addTransient(saved: import("../store/read.js").StoreRecord, acquisition: Extract<StoreIdentityAcquisition, { kind: "complete" }>, errandsOnly: boolean): void {
@@ -139,22 +144,29 @@ class InFlightProjection {
       if (this.linked.has(branch)) continue;
       const errandSlug = suffixedErrandBranchSlug(branch);
       if (errandSlug === null && !/^(?:feat|fix|chore|plan|refactor|docs|test|perf|build|ci)\//u.test(branch)) continue;
-      this.residue.push({ branch, slug: errandSlug ?? branch.slice(branch.indexOf("/") + 1), reason: "no-active-work" });
+      const slug = errandSlug ?? branch.slice(branch.indexOf("/") + 1);
+      if (this.workUnread) {
+        this.residue.push({ branch, slug, reason: "classification-unavailable", marks: ["degraded"] });
+        this.warnings.push({ code: "branch-residue", branch, rendered: `ARC cannot tell yet whether active work uses branch ${branch}, `
+          + "because some work could not be read. Repair the reported problem, then retry before deleting the branch." });
+        continue;
+      }
+      this.residue.push({ branch, slug, reason: "no-active-work" });
       // finding the ended work would read every ended record, so the warning only says that it may have ended
-      this.warnings.push({ code: "branch-residue", branch, rendered: `Branch ${branch} has no active work item or claim. `
+      this.warnings.push({ code: "branch-residue", branch, rendered: `Branch ${branch} has no active work item or claim of yours. `
         + "Its work may have ended with commits kept on purpose, so check before deleting it." });
     }
   }
 }
 async function addWorkUnits(context: InFlightProjection): Promise<void> {
   const lifecycle = await listLifecycleIndex(context.options.store, { locations: ["active"] });
-  if (lifecycle.status === "refused") { context.warn(`${lifecycle.refusal.condition} ${lifecycle.refusal.remedy.text}`); return; }
+  if (lifecycle.status === "refused") { context.warnUnread(`${lifecycle.refusal.condition} ${lifecycle.refusal.remedy.text}`); return; }
   const result = lifecycle.result;
-  if (result.status === "unreadable") { context.warn(`${result.condition} ${result.remedy.text}`); return; }
+  if (result.status === "unreadable") { context.warnUnread(`${result.condition} ${result.remedy.text}`); return; }
   if (result.status !== "complete") return;
   if (result.missed)
-    context.warn("Active design-unit inventory is incomplete. Repair the reported metadata, then retry.");
-  for (const diagnostic of result.diagnostics) context.warn(`${diagnostic.condition} ${diagnostic.remedy.text}`, "meta-malformed");
+    context.warnUnread("Active design-unit inventory is incomplete. Repair the reported metadata, then retry.");
+  for (const diagnostic of result.diagnostics) context.warnUnread(`${diagnostic.condition} ${diagnostic.remedy.text}`, "meta-malformed");
   for (const item of result.index.entries()) await addWorkUnit(context, item);
 }
 async function addWorkUnit(context: InFlightProjection, item: import("../store/lifecycle-index.js").LifecycleEntry): Promise<void> {

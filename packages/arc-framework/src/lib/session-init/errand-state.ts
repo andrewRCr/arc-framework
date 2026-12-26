@@ -100,7 +100,7 @@ export interface RunErrandStateOptions {
 
 function residueAdvice({ branch, slug, reason }: InFlightResidue): string {
   return reason === "no-active-work"
-    ? `Check branch \`${branch}\` before deleting it: no active work item or claim names it, and its work may have ended with commits kept on purpose.`
+    ? `Check branch \`${branch}\` before deleting it: no active work item or claim of yours names it, and its work may have ended with commits kept on purpose.`
     : `Inspect Errand residue \`${slug}\` on \`${branch}\` (${reason}); resolve the missing record, branch, or classification before cleanup.`;
 }
 

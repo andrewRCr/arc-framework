@@ -4,6 +4,7 @@ import { deriveStoreInFlight } from "../../../src/lib/git/in-flight-store.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
+import { ProjectIdentityError } from "../../../src/lib/store/project-identity.js";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
 it("derives branchless and paused work from active placement, retaining local tips and old refs only as residue", async () => {
@@ -88,5 +89,45 @@ it("says a branch's work may have ended, whether an Errand or a design unit that
   expect(result.residue).toEqual([{ branch: "feat/shipped", slug: "shipped", reason: "no-active-work" },
     { branch: "fix/fix-it-0a1b2c3d", slug: "fix-it", reason: "no-active-work" }]);
   expect(result.warnings).toEqual(branches.map(branch => ({ code: "branch-residue", branch, rendered: `Branch ${branch} has no active `
-    + "work item or claim. Its work may have ended with commits kept on purpose, so check before deleting it." })));
+    + "work item or claim of yours. Its work may have ended with commits kept on purpose, so check before deleting it." })));
+});
+it.each(["project identity", "design unit", "Errand", "claim"] as const)("cannot call a branch leftover when the %s is unreadable", async (unread) => {
+  const h = createLifecycleHarness();
+  const branch = "fix/fix-it-0a1b2c3d";
+  const links = { branches: [{ repository: "project", ref: branch, linkedAs: "created" as const, excluded: [] }] };
+  const owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
+  if (unread === "project identity" || unread === "design unit") await h.seedMeta("fix-it", {}, { kind: "active" }, links);
+  if (unread === "design unit") for (const saved of h.store.state.records.values()) saved.content = "not a design unit";
+  if (unread === "Errand") await h.seed(recordReferences["work-item/record"](owner), "not an Errand", { kind: "active" }, links);
+  if (unread === "claim") {
+    await h.seed(recordReferences["claims/groom"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }), "groom-fix-it"), "not a claim");
+  }
+  const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: `refs/heads/${branch}\t${"a".repeat(40)}\n` }] }]);
+  const result = await deriveStoreInFlight({ store: h.store, exec: fake.exec, identity: "test-user", teamMode: false, projectId: async () => {
+    if (unread !== "project identity") return "project";
+    throw new ProjectIdentityError({ status: "unavailable", reason: "Project identity record is missing.", remedy: { text: "Run arc join." } });
+  } });
+  expect(result.residue).toEqual([{ branch, slug: "fix-it", reason: "classification-unavailable", marks: ["degraded"] }]);
+  expect(result.warnings.length).toBeGreaterThan(1);
+  expect(result.warnings.at(-1)).toEqual({ code: "branch-residue", branch, rendered: `ARC cannot tell yet whether active work uses branch ${branch}, `
+    + "because some work could not be read. Repair the reported problem, then retry before deleting the branch." });
+});
+it("speaks only for the current person's claims, and still names a leftover branch when only a checkout's location is unknown", async () => {
+  const h = createLifecycleHarness();
+  const claim = TransientIdentityRecordV3Schema.parse({ version: 3, slug: "groom-widget", claimId: "c".repeat(32), createdAt: "2026-10-14T00:00:00Z", updatedAt: "2026-10-14T00:00:00Z",
+    kind: "groom", protection: "full", anchorStub: "widget", members: ["widget"], openedBaseHead: "d".repeat(40), branch: "chore/groom-widget", state: "open", changeRequest: null });
+  await h.seed(recordReferences["claims/groom"](OwnerIdentitySchema.parse({ type: "person", name: "alice" }), "groom-widget"), serializeTransientIdentityRecord(claim));
+  const readAs = (identity: string) => {
+    const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [
+      { stdout: ["chore/groom-widget", "fix/old"].map(branch => `refs/heads/${branch}\t${"a".repeat(40)}\n`).join("") },
+    ] }]);
+    return deriveStoreInFlight({ store: h.store, exec: fake.exec, identity, teamMode: false, projectId: async () => "project" });
+  };
+  const old = { branch: "fix/old", slug: "old", reason: "no-active-work" };
+  const alice = await readAs("alice"), bob = await readAs("bob");
+  expect(alice).toMatchObject({ entries: [{ slug: "groom-widget", branch: "chore/groom-widget" }], marks: ["degraded"] });
+  expect(alice.residue).toEqual([old]);
+  expect(bob.entries).toEqual([]);
+  expect(bob.residue).toEqual([{ branch: "chore/groom-widget", slug: "groom-widget", reason: "no-active-work" }, old]);
+  expect(bob.warnings[0]?.rendered).toContain("no active work item or claim of yours.");
 });

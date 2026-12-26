@@ -29,7 +29,7 @@ describe("Errand session actions", () => {
     });
   it("asks for a check, not a missing record, where no active work names the branch", async () => {
     const result = await runErrandState({ ...options, residue: [{ branch: "chore/leftover", slug: "leftover", reason: "no-active-work" }] });
-    expect(result.residue[0]?.actions).toEqual([{ text: "Check branch `chore/leftover` before deleting it: no active work item or claim names it, "
+    expect(result.residue[0]?.actions).toEqual([{ text: "Check branch `chore/leftover` before deleting it: no active work item or claim of yours names it, "
       + "and its work may have ended with commits kept on purpose." }]);
   });
   it("keeps a non-Errand branch quiet", async () => {
