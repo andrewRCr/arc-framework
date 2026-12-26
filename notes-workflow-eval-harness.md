@@ -438,6 +438,25 @@ Faults found by the fourth loop's pass, to settle when each file is written:
   whether it shows a change of a size and form a person can take in, with a run of bare approvals a lead and never a
   verdict.
 
+## What the runner does, for the build
+
+Read in Coder Eval 0.12.20's source, some of it by running its functions on made-up records. The spec says what must hold
+(D3.1, D3.9) and leaves how to the build.
+
+- **Text it delivers.** `extract_utterance` returns the words before an error as an ordinary reply when the error result
+  has no text. For an empty success, or a turn with only a tool call, it returns the raw transcript, so a label
+  (`[RESULT - SUCCESS]`, `[No output]`) or a tool's name stands where words should. The simulated person's raw text is
+  kept beside the delivered text, and its error label is still there.
+- **Marks it keeps.** The agent's turn record has the crash mark and `max_turns_exhausted`, also when the dialog ended
+  for another reason, such as the end of a script. A turn out of time is marked as crashed. For the simulated person
+  only the text, the stop request and the use are kept. It has no tool and one step for each reply, so it cannot run out
+  of steps.
+- **Its count of failures** of the simulated person rises only when that call raises an error.
+- **Its copy of a project** leaves files out by name (`_WORKSPACE_CAPTURE_IGNORE`), among them `.claude`, `node_modules`
+  and `.venv`. Its `evaluate` grades a run's folder in place unless told otherwise.
+- **A project can hold its own full path,** as an installed Python environment does. The practice project has no
+  installed package and no link.
+
 ## Spec review, while it runs
 
 This history is cut when the review ends.
@@ -554,3 +573,18 @@ only what must be true and the test that proves it, and the build settles the re
 | F3      | major | answers read from the runner's text | D3.9: a turn counts by the runner's marks and the words in the session's own record, never by the text the runner delivers.                                                                                                                |
 | F4      | major | scoring inputs                      | D3.1: the whole project is kept from the folder the trial ran in, and each check that runs it gets a fresh copy.                                                                                                                           |
 | F5      | minor |                                     | § Checks in this repository: the claim about an earlier pass is cut.                                                                                                                                                                       |
+
+**Fix check, round 2 since the new pass 1.** The reviewer was independent. Its report is `c94b5970….md` and its prompt
+`fb3ae292….md`, in the same folder. Every finding was checked at source, and all five were approved as fixes. The three
+causes came up a third time, so F3 and F4 are cut back to what must be true and its test. No third fix check follows: the
+second and last complete pass reads these repairs with the rest, and whatever changes after it gets a fix check of its
+own. From here, a harness detail that changes no decision, result or cost of the trials is left to the build, with a
+test.
+
+| Finding | Grade | Cause                               | What the spec now says                                                                                                                                                                                 |
+| ------- | ----- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1      | minor | what counts as one trial            | § Testing: a check that drops under one of two ARC versions is listed, priced and rerun for that one alone.                                                                                            |
+| F2      | major | what counts as one trial            | D1.8: a trial counts once its reader does, or once its writer does and has left no spec.                                                                                                               |
+| F3      | minor | answers read from the runner's text | D3.9 keeps the rule and its test, and a sentence before D3.1 says that what binds in D3.8 to D3.12 is what must hold. Graded below the reviewer's major: the simulated person cannot reach that limit. |
+| F4      | minor | scoring inputs                      | D3.1 keeps the promise that every scripted check can be run again. Graded below the reviewer's major: the practice project depends on no path.                                                         |
+| F5      | minor |                                     | § Checks in this repository: such a change is not classed as documentation.                                                                                                                            |
