@@ -442,7 +442,7 @@
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
-      "pristine_hash": "bef19b3cd0e7a8711b43ce93f6d26db2f358e6e318f0799466e739a4270c79b0"
+      "pristine_hash": "63f8cc11e6691b704fd9d69a23097f8c4d8095bb520ae69a4ff10427efe57d8f"
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",

@@ -140,8 +140,10 @@ function renderFixReads({ assessment, proposal, criteria }: ProposedResponseRepo
   ];
 }
 
+/** the questions a fix after publication owes; an Errand owes none, since only completion notes read the answers */
 function postPublicationFixQuestions(input: ProposedResponseReportInput): ReviewFixQuestion[] {
-  if (input.standardFacts?.published !== true) return [];
+  const lineage = input.result?.admission.lineage;
+  if (input.standardFacts?.published !== true || (lineage?.kind === "head-bound" && lineage.vehicleKind === "errand")) return [];
   return [
     ...(input.criteria?.dispositions ?? []).filter(finding => finding.action === "fix")
       .map(({ findingId }) => ({ read: "criteria" as const, findingId })),

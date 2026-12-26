@@ -239,8 +239,8 @@ fixes.
 - **The reply is by reference.** `reply` carries the ask's `reference` and `revision`. `approve` names every group, and
   no fix starts until each is answered. `revise` changes one disposition and returns the ask's next revision with the
   rest kept: show that one, and take the approval on it.
-- **A fix made after publication** adds two questions to the ask: does it change a shipped outcome, and does it add a
-  deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
+- **A design unit's fix made after publication** adds two questions to the ask: does it change a shipped outcome, and
+  does it add a deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
 - **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
   stop][recurrence], and add `reply.approval.restartCause` only where the Owner decides on that cause; approving a
   repair does not.

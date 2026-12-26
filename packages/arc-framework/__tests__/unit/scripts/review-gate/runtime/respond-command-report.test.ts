@@ -129,7 +129,10 @@ it.each(["singleton", "errand"] as const)("shows the stop's independent base and
   expect(response.payload.dispositionReportText).toContain("Later hosted findings stay on the pull request");
 });
 
-it.each(["singleton", "errand"] as const)("asks whether each proposed %s fix changes a shipped outcome or adds a deferral", async vehicleKind => {
+it.each([
+  ["asks whether each proposed singleton fix changes a shipped outcome or adds a deferral", "singleton"],
+  ["asks neither question about an errand's fix, since nothing reads an errand's answers", "errand"],
+] as const)("%s", async (_behavior, vehicleKind) => {
   const records = fixture(vehicleKind === "errand" ? errandVehicle : undefined, undefined, {
     kind: "head-bound", vehicleKind, vehicleIdentity: vehicleKind === "errand" ? errandVehicle.claimId : "example",
     headSha: objectId("c"),
@@ -144,6 +147,11 @@ it.each(["singleton", "errand"] as const)("asks whether each proposed %s fix cha
   deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), published: true });
   const after = await respondToReviewCommand(request, deps);
   if (after.state !== "awaiting-approval") throw new Error("expected one proposed report");
+  if (vehicleKind === "errand") {
+    expect(after.payload).not.toHaveProperty("postPublicationFixQuestions");
+    expect(after.payload.dispositionReportText).not.toMatch(/shipped outcome|deferral/u);
+    return;
+  }
   expect(after.payload).toMatchObject({ postPublicationFixQuestions: [{ read: "code", findingId: records.finding.findingId }] });
   expect(after.payload.dispositionReportText).toContain(
     "Code finding-1: Does this fix change a shipped outcome or add a deferral? Give both answers.");

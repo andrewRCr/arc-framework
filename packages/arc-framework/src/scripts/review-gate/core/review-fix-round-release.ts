@@ -52,8 +52,7 @@ function composedRound(input: { request: object; payload: RoundPayload; reposito
   if (dispositions === undefined || source === undefined) return undefined;
   const pass = payload.criteriaRecord?.key.number;
   const findingIds = payload.criteriaFixFindingIds;
-  // an Errand's launch has no member for the answers, so they stay on the release's own payload
-  const answers = input.vehicle === "singleton" ? fixRoundAnswers(payload.postPublicationFixAnswers) : undefined;
+  const answers = fixRoundAnswers(payload.postPublicationFixAnswers);
   return { repositoryId: input.repositoryId, owner: input.owner,
     code: { source, dispositionSetId: dispositions.dispositionSet.dispositionSetId },
     ...(pass === undefined || findingIds === undefined ? {} : { criteria: { pass, findingIds: [...findingIds] } }),
