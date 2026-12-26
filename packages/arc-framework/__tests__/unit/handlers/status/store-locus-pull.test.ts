@@ -22,7 +22,7 @@ it.each([
     .toEqual([{ code: "pull-incomplete", rendered }]);
 });
 
-it.each(["pulled", "incomplete"] as const)("renders every notice from a %s outcome, including retained ended conflicts", async status => {
+it.each(["pulled", "incomplete"] as const)("renders %s pull notices and retains ended conflict details", async status => {
   const { PullResultSchema } = await import("../../../../src/lib/store/sync.js");
   const { RecordReferenceSchema } = await import("../../../../src/lib/store/identity.js");
   const item = { type: "work-item", name: "alpha", uid: "11111111-1111-4111-8111-111111111111" };
@@ -48,9 +48,9 @@ it.each(["pulled", "incomplete"] as const)("renders every notice from a %s outco
     expect(warnings[0]?.rendered).toContain("Repair backup.");
   }
   const rendered = warnings.filter(warning => warning.code === "pull-notice");
-  expect(rendered).toHaveLength(notices.length);
+  expect(rendered).toHaveLength(status === "incomplete" ? 1 : notices.length);
   for (const notice of notices) {
-    const warning = rendered.find(value => value.rendered.includes(notice.condition));
+    const warning = warnings.find(value => value.rendered.includes(notice.condition));
     expect(warning?.rendered).toContain(notice.remedy.text);
   }
   const ended = rendered.find(value => value.rendered.includes("ended-with-conflicts observed."))?.rendered ?? "";
@@ -64,6 +64,21 @@ it("renders an unfinished move beside a synchronized pull as a notice with its r
     remedy: { text: "Finish the move.", argv: ["arc", "store", "migrate"] } }] };
   expect(await pullStoreStatus({ sync: createStoreSyncPort({ pull: async () => pull }) }))
     .toEqual([{ code: "pull-notice", rendered: "A remote move remains unfinished. Finish the move. arc store migrate" }]);
+});
+
+it("keeps a separate advisory when the incomplete summary lacks its repair command", async () => {
+  const pull: PullResult = {
+    status: "incomplete", condition: "Upstream is offline.", remedy: { text: "Reconnect the read source." },
+    advisories: [
+      { condition: "A directory was retained.", remedy: { text: "Inspect the retained directory." } },
+      { condition: "A remote move remains unfinished.", remedy: { text: "Finish the move.", argv: ["arc", "store", "migrate"] } },
+    ],
+  };
+  expect(await pullStoreStatus({ sync: createStoreSyncPort({ pull: async () => pull }) })).toEqual([
+    { code: "pull-incomplete", rendered: "Upstream is offline. Reconnect the read source. A directory was retained. "
+      + "Inspect the retained directory. A remote move remains unfinished. Finish the move." },
+    { code: "pull-notice", rendered: "A remote move remains unfinished. Finish the move. arc store migrate" },
+  ]);
 });
 
 it("shows the designation question and separate command once beside a failed read source in status", async () => {
