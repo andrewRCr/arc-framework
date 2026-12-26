@@ -992,7 +992,7 @@ describe("session-init E2E — sessionType across type variants", () => {
             {
               branch: "chore/merged-residue",
               slug: "merged-residue",
-              reason: "no-record-or-meta",
+              reason: "no-active-work",
             },
           ],
         },
