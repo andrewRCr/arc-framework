@@ -242,7 +242,7 @@
     },
     "system/.internal/scripts/arc-lib.sh": {
       "classification": "Framework",
-      "pristine_hash": "cf8902e49b89da3aa5405e610b48155d7d5b342d3c8ac1bad5cd98128c848a68"
+      "pristine_hash": "aba6d70056ae7dee497f301575079c023f6b94a05ba2ef496a785cc07145a01f"
     },
     "system/.internal/scripts/validate-config.sh": {
       "classification": "Framework",
