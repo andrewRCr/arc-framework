@@ -1081,7 +1081,7 @@ its draft.
 
 **One run comes ahead of the other scenarios:** the ARC trial that proves the boundary. It is an ARC version of the
 two-task job, run once the harness's controls pass their tests, because no ARC trial has run under the boundary (D3.5)
-and every later scenario needs one to work there. It is a rehearsal, so it joins no result (D1.3).
+and the scenarios written after it depend on that working. It is a rehearsal, so it joins no result (D1.3).
 
 **Runs.** Each needs the person's yes when its files are ready, and none has it from this spec. Sizes are in millions of
 tokens, from the first trials' measured means; the three marked with an asterisk, 24 million together, are guesses with
