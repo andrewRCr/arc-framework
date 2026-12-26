@@ -1,12 +1,15 @@
 /** Caller-owned report judgments render without entering approved disposition identity. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { fixture, dependencies, policyRequest, localRequest, activeErrandBinding, errandVehicle, objectId, digest,
-  hostedResponseFixture, hostedResult } from "../../../../fixtures/respond-command.js";
+  hostedResponseFixture, hostedResult, localResult } from "../../../../fixtures/respond-command.js";
+import { approvedRecord } from "../../../../fixtures/review-response-proof.js";
 import { respondToReviewCommand, type RespondCommandDependencies } from "../../../../../src/scripts/review-gate/runtime/respond-command.js";
 import { reviewRespondRemedy } from "../../../../../src/scripts/review-gate/runtime/respond-remedy.js";
 import { approveDispositionState } from "../../../../../src/scripts/review-gate/core/dispositions.js";
 import { ApprovedDispositionRecordSchema, currentApprovedDispositionNode, type ApprovedDispositionRecord } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import { RecordVersionSchema } from "../../../../../src/lib/store/identity.js";
+import type { LaneProgressState } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
+import { deriveNextPassFacts } from "../../../../../src/scripts/review-gate/policy/next-pass-facts.js";
 
 function proposalRequest(records: ReturnType<typeof fixture>) {
   return {
@@ -372,6 +375,56 @@ it("refuses a reply when the ceiling choice changes and approves the reissued as
   expect(refreshed.payload.provisionalPassAssessment.laneOffer?.completePass).toMatchObject({ ceilingOverrideRequired: false });
   expect(await respondToReviewCommand({ ...request, reply: { ...reply, revision: refreshed.payload.ask.revision } }, deps))
     .toMatchObject({ state: "ready-to-fix" });
+});
+
+it.each(["interrupted", "completed"] as const)("accepts the same restart answer after the pass save is %s", async initialSave => {
+  const records = fixture(undefined, undefined, undefined, "whole-target", 3);
+  const earlier = [fixture(), fixture(undefined, undefined, undefined, "whole-target", 2)];
+  const cause = "lookup";
+  const dispositions = earlier.map(look => approvedRecord(localResult(look),
+    [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "defer", cause }]));
+  const progress: LaneProgressState = { schemaVersion: 1, semanticsVersion: "review-operation/v1", kind: "lane-progress",
+    lane: "standard", operationId: "standard-lane", updatedAt: records.operation.updatedAt,
+    repositoryId: records.operation.repositoryId, lineage: records.operation.lineage, completedPasses: 3,
+    attempts: [...earlier, records].map(({ operation, target }) => ({
+      attemptId: operation.operationId, logicalPass: operation.logicalPass, retryGeneration: 0, changeRequestId: null,
+      headSha: target.headSha, terminalProducer: true, sourceId: "delegated-agent", outcome: "findings",
+      local: { operationId: operation.operationId, requestId: operation.requestId, vehicle: operation.vehicle, target,
+        requestedCoverage: "complete", effectiveCoverage: "complete", scopeMode: operation.scopeMode },
+    })) };
+  const deps = dependencies(records);
+  deps.readConfiguredLanePolicy = async () => ({ sources: ["delegated-agent"], maxPasses: 3 });
+  const readFacts = deps.readProvisionalPassFacts;
+  deps.readProvisionalPassFacts = async input => {
+    const saved = await deps.dispositionStore.readDispositionRecord(records.operation.operationId);
+    const facts = await deriveNextPassFacts({ progress: [progress], dispositions: saved === null ? dispositions : [...dispositions, saved],
+      proposed: input.proposal, target: records.target, ceiling: input.configuredMaxPasses,
+      nextPassContext: { completePasses: 3, convergence: "unconverged", responseDue: false, incremental: null },
+      exec: async () => { throw new Error("Git statistics unavailable"); } });
+    return { ...await readFacts(input), facts };
+  };
+  const savePass = vi.fn(async () => undefined);
+  if (initialSave === "interrupted") savePass.mockRejectedValueOnce(new Error("pass save failed"));
+  deps.readAnsweredPassHold = async () => savePass;
+  const base = proposalRequest(records);
+  const request = { ...base, proposal: { ...base.proposal, findings: base.proposal.findings.map(finding => ({ ...finding, cause })) },
+    report: { ...base.report, groups: [{ groupId: "code", read: "code", title: "Repair", findingIds: [records.finding.findingId] }] } };
+  const first = await respondToReviewCommand(request, deps);
+  if (first.state !== "awaiting-approval" || first.payload.ask === undefined) throw new Error("expected a bound ask");
+  expect(first.payload.provisionalPassAssessment.recurrenceStops).toMatchObject([{ cause }]);
+  const { reference, revision, groups } = first.payload.ask;
+  const policy = policyRequest(records);
+  const passes = { exhaustedPassCount: 3, nextPass: 4 };
+  const answer = { ...request, reply: { action: "approve", reference, revision, groupIds: groups.map(group => group.groupId),
+    approval: { approvedBy: records.authority.authorIdentity, approvedAt: "2026-07-23T20:00:00Z", restartCause: cause },
+    policyRequest: { ...policy, completedPasses: 3, ceilingOverride: { lane: policy.lane, target: policy.target, ...passes } },
+    conditionalNextPassAuthorization: { authorizedBy: records.authority.authorIdentity, ...passes } } };
+  if (initialSave === "interrupted") {
+    await expect(respondToReviewCommand(answer, deps)).rejects.toThrow("pass save failed");
+  } else {
+    await expect(respondToReviewCommand(answer, deps)).resolves.toMatchObject({ state: "ready-to-fix" });
+  }
+  await expect(respondToReviewCommand(answer, deps)).resolves.toMatchObject({ state: "ready-to-fix" });
 });
 
 it("requires a complete group reply and recovers both approval writes before releasing fixes", async () => {

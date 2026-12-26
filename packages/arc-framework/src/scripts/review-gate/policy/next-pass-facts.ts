@@ -66,9 +66,10 @@ function reviewCauseFacts(looks: readonly NextPassFacts["fixChecksSinceLastCompl
     const record = byProducer.get(producerId);
     const approved = record === undefined ? undefined : currentApprovedDispositionNode(record).approvedDisposition.dispositionSet;
     const set = proposed?.dispositionSet.producerId === producerId ? proposed.dispositionSet : approved;
-    // earlier approvals of this look remain the source of its owner's decisions across supersession
-    const restarts = record?.approvedDispositionLineage.flatMap(({ approvedDisposition: { approval } }) =>
-      approval.restartCause === undefined ? [] : [approval.restartCause]) ?? [];
+    // the answer's own restart belongs to later looks, while predecessor approvals still apply
+    const restarts = record?.approvedDispositionLineage.flatMap(({ approvedDisposition: { approval, dispositionSet } }) =>
+      approval.restartCause === undefined || dispositionSet.dispositionSetId === proposed?.dispositionSet.dispositionSetId
+        ? [] : [approval.restartCause]) ?? [];
     return { producerId, findings: set?.findings ?? [], restarts, completePass: coverage === "complete" };
   }));
 }

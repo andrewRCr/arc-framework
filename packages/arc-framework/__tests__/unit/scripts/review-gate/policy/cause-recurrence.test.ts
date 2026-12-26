@@ -119,7 +119,10 @@ it("starts the restarted cause's streak and material series with the next look",
     ...node, approvedDisposition: approveDispositionState({ proposed: ask(2), approvedBy: "andrew",
       approvedAt: "2026-09-09T20:00:00Z", restartCause: "lookup" }),
   }] });
-  expect(await facts(ask(2))).toMatchObject({ recurrenceStops: [], materialOccurrences: [] });
+  expect(await facts(ask(2))).toMatchObject({
+    recurrenceStops: [{ cause: "lookup", looks: occurrences.slice(0, 3) }],
+    materialOccurrences: [{ cause: "lookup", looks: occurrences.slice(0, 3) }],
+  });
   expect((await facts(ask(3))).recurrenceStops).toEqual([]);
   expect((await facts(ask(4))).recurrenceStops).toEqual([]);
   const sixth = await facts();
