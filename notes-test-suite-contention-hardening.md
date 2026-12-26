@@ -1971,3 +1971,41 @@ findings, each verified at source.
   `NESTED_CALL_LIMIT` needs 214,750 ms on Windows at a class ratio of 3.2 and a factor of 2, which A11 forces.
 
 ---
+
+## Store-suite profile
+
+**The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
+`51927156129`, at `main`'s heads from `cdb4fe860e` to `47ee7e5956`, first attempts only: each case counts the median of
+its passing durations over those nights, and a family sums its cases. A family is the `store-ref-*` files sharing the
+first word after `store-ref-`. The 9 cases with no pass in those nights take their passing duration in the lifted run
+`51613506052`: 7 in `follow` (4.6 minutes), 1 in `remote` (1.1) and 1 in `leave` (0.6). The 148 families hold 7,844
+cases and 1,004.8 Windows minutes. The timing job's suites write their own report and are not counted. 132 cases skipped
+on Windows every night have no time: the conformance reads and records files, their separate-store copies,
+`store-ref-designation-states.test.ts` and `store-ref-push-hooks.test.ts`. 6 cases that failed every night and are not
+in the lifted run are left out: 1 in `store-ref-adoption-existing.test.ts` and 5 in
+`store-ref-withdraw-entry-encoding.test.ts`.
+
+| Rank | Family        | Files | Cases | Windows minutes | Share | Cumulative |
+| ---: | ------------- | ----: | ----: | --------------: | ----: | ---------: |
+|    1 | `follow`      |    20 |   250 |           113.0 | 11.2% |      11.2% |
+|    2 | `withdraw`    |    14 |   314 |           112.6 | 11.2% |      22.5% |
+|    3 | `projection`  |    32 |   284 |            67.9 |  6.8% |      29.2% |
+|    4 | `separate`    |    12 |  1253 |            55.7 |  5.5% |      34.8% |
+|    5 | `remote`      |    10 |   178 |            52.2 |  5.2% |      40.0% |
+|    6 | `cohort`      |    17 |   325 |            50.7 |  5.0% |      45.0% |
+|    7 | `conformance` |     3 |  1193 |            46.4 |  4.6% |      49.6% |
+|    8 | `rename`      |     9 |   173 |            37.6 |  3.7% |      53.4% |
+|    9 | `review`      |    12 |   103 |            30.3 |  3.0% |      56.4% |
+|   10 | `push`        |    21 |   184 |            30.0 |  3.0% |      59.4% |
+|   11 | `sync`        |    16 |   111 |            22.0 |  2.2% |      61.6% |
+|   12 | `archive`     |    21 |   199 |            21.8 |  2.2% |      63.7% |
+
+Within the top families, a few files hold most of the time. In `follow`, `follow-restart` takes 15.8 minutes,
+`follow-transport-failures` 12.7 and `follow-copy-layout` 11.0. In `withdraw`, `withdraw-entry-inverse` takes 28.1 and
+`withdraw-later-siblings` 22.6. `projection`'s 67.9 includes 33.3 from the two burst suites, whose time is the workload
+they measure, and 15.5 from `projection-checkouts-fixture`'s 3 cases. `separate` and `conformance` run one suite body
+against the separate and default stores, 102.1 minutes together, in many short cases (about 2.5 s each). Each family's
+case time and the sum of its files' durations agree to within 2 minutes, so its suite hooks add little beyond its cases.
+
+**The cut**, proposed for 7.1's approval: the top seven families, `follow` to `conformance`, which hold 49.6% of the
+time. The two conformance families run one suite body, so 7.2 profiles that body once, against both stores.
