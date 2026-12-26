@@ -732,6 +732,7 @@ with the CLI carrying every step between asks.
           after publication for each fix; the local result's existing disclosure line, and a separation failure to
           accept or rerun (`pendingLocalAttestation`); and after a same-head amendment `earlierCodePasses` and
           `reviewCopyInDiff`, naming what the code pass was given and never a design handout.
+        - _Amended in:_ 7.R3 (A13)
 
     - `[x]` **5.2.b Identities and grouping**
         - The ask has `reference`, `revision` and `groups`, each finding by its stable ID and read, and cites an earlier
@@ -1212,6 +1213,11 @@ under 39,000 bytes.
   described as the caller's. The tests missed the stale base because their helper moved it from the unit's own checkout;
   it now restores the last-fetched ref. See `notes-review-orchestration-right-sizing.md` § Amendments, A12.
 
+### `[ ]` **7.R3 An Errand's fix is asked no question nothing reads — D1.11, D2.11 (A13)**
+
+- _Goal:_ After publication, an Errand's findings ask puts no question about a shipped outcome or a deferral, while a
+  design unit's ask puts both for each fix, and the shipped text says so (A13).
+
 ### `[x]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion is shown on the unit's build through the two workflows, not only by scripted CLI runs.
@@ -1328,6 +1334,9 @@ under 39,000 bytes.
 
 - `[ ]` The verification text the two workflows and the review methods ship names each check by what the session did,
   with `source-grounding`'s runner labels, and says "author" only of the side accountable for the work (A8).
+
+- `[ ]` After publication, an Errand's ask for a fix puts no question about a shipped outcome or a deferral, and a design
+  unit's puts both (A13).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
