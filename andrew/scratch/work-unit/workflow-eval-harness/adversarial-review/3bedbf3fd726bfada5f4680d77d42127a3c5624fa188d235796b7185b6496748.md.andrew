@@ -1,0 +1,154 @@
+findings:
+  - id: F1
+    title: Release runs and regression reruns lack a counting rule for multiple cases and ARC settings
+    severity: major
+    locus: D1.3, D1.7, D3.13, D5.2–D5.5 and D6.6
+    evidence: >-
+      The specification at lines 207, 328–330 and 1056–1057 requires separate readings and repeats for each review case.
+      Lines 33–37 and 899–901 also allow multiple ARC versions within a scenario. In scenarios.py lines 52–54 the two-task
+      scenario actually has two ARC settings. D5.5 assigns ten trials to each build and reads every listed check, while
+      D5.2 selects a scenario and D3.13 has no explicit case identifier.
+    rationale: >-
+      A listing can contain faults from two different pull requests, or failures under two different settings.
+      Ten trials of one build cannot give each of those checks ten observations unless the command expands the run by
+      case and setting. Splitting the ten leaves both checks short of the decision threshold. Running ten for each
+      changes the price and the requested work. Define the unit of selection, identity, pricing, completion and comparison
+      consistently across the release and rerun paths, including manual reruns.
+    fails: >-
+      Spec-review binding completeness and RFC coherence. Design-audit mechanism validity. The specified trial counts
+      do not determine the observations needed for the regression rule.
+
+  - id: F2
+    title: The spec-writing scenario has no execution contract connecting generated documents to their fresh readers
+    severity: major
+    locus: D1.8 lines 340–347, D3.1, D3.8–D3.10, D3.13, D5.3 and D6.6 line 1059
+    evidence: >-
+      D1.8 requires an ARC session to generate a specification and fresh sessions to answer questions from the draft
+      and specification separately. D6.6 asks for three repeats with readers. D3.8 admits one trial per invocation,
+      D3.10 preserves valid attempts across restarts, and D5.3 completes a run by counting trials of each version.
+      D3.13 records no relationship between the document-producing trial and the reading trial. The file review in
+      D1.3 settles how answers are scored and how a return to drafting scores.
+    rationale: >-
+      Three fresh reads of one generated specification measure a different source of variation from one fresh read
+      of each of three independently generated specifications. A failed reader also leaves a choice between reusing
+      its producer's document and generating another. The choices affect cost, independence, baseline reuse and
+      whether a changed build's output was actually assessed. Specify the producer and reader repeats, their linkage,
+      which inputs can be reused, and recovery when either stage fails. Exercise that sequence in the controls.
+    fails: >-
+      Spec-review binding completeness and reader independence. Design-audit mechanism validity and failure modes.
+      The central experiment admits materially different implementations before its scoring rule is applied.
+
+  - id: F3
+    title: The validity checks can accept missing simulator replies and incomplete agent turns
+    severity: major
+    locus: D2.2–D2.3, D3.9 lines 658–663 and Testing lines 1164–1165
+    evidence: >-
+      In the pinned runner, formatting.py lines 68–72 and 96 emit nonempty formatting text for an empty successful
+      result or an empty message stream. A focused probe of `format_messages` followed by `extract_utterance` in
+      utterance.py lines 41–79 returned nonempty text in both cases. user_simulator.py lines 335–355 passes that
+      text on without raising. Separately, claude_code_agent.py lines 750–792 records `max_turns_exhausted`
+      independently of a crash. orchestrator.py lines 2658–2660 and 2709–2731 retains that flag but can end the
+      dialog on script exhaustion first. termination.py lines 69–76 and the one-message review scripts in batch.py
+      lines 62–66 make this a concrete path.
+    rationale: >-
+      A nonempty reply, zero simulator failures and an allowed dialog stop can coexist with no simulator utterance
+      or a truncated review. A literal implementation can score either against the version and count it toward a
+      regression. Define validity against substantive payloads and the recorded turn outcome, including the treatment
+      of turn exhaustion and returned errors. Keep the intentional empty closing reply distinct. Test the actual
+      formatted and conflicting-status records.
+    fails: >-
+      Design-audit failure modes and mechanism validity. Spec-review grounding and binding completeness. Correcting
+      the runner assumptions changes the validity decision and its tests.
+
+  - id: F4
+    title: Project deletion leaves the promised regrading behavior undefined
+    severity: major
+    locus: D3.1 lines 484–486, D3.2 line 503, D3.5 and D3.12
+    evidence: >-
+      D3.1 deletes a trial's project once scored. D3.2 promises regrading from retained records. In the pinned runner,
+      orchestrator.py lines 3126–3137 copies the workspace into the artifacts directory even with `--workspace-dir`.
+      evaluate_command.py lines 152–184 requires a workspace, and regrade.py lines 437–455 refuses when the recorded
+      workspace and artifacts are gone. The supplied score.py lines 30–50 and 64–75 also reads generated documents,
+      executes the completed project and inspects Git state.
+    rationale: >-
+      Keeping the captured project as a record and deleting every project copy have different retention consequences.
+      Deleting every copy removes inputs needed by workspace-dependent criteria. A table of previous outcomes cannot
+      rerun those checks. Specify which captured artifacts or observations survive scoring, which checks can be
+      recomputed from them, and when workspace-dependent regrading ends. Verify regrading after the prescribed cleanup.
+    fails: >-
+      Spec-review coherence and binding completeness. Design-audit system coherence. The runner's actual workspace
+      dependency requires a retention or regrading decision.
+
+  - id: F5
+    title: The first publication depends on a release command scheduled after publication
+    severity: major
+    locus: D6.1 lines 985–990, D6.6 lines 1041–1045 and 1061, success criteria 2 and 4
+    evidence: >-
+      D6.1 includes the runs of D6.6 in the first published results. D6.6 includes a scored resuming scenario run
+      through the release command. Its order places the command after those results and allows moving it out at the
+      intervening size check. The upstream draft at lines 53–58 independently establishes that order.
+    rationale: >-
+      The first publication cannot contain the required through-command result at its scheduled point. A task list
+      must either move command work ahead of the size decision or omit a required result. Separate the initial
+      publication from the later command demonstration and its publication obligation, or settle a different order.
+      State how the criteria apply if the command moves.
+    fails: >-
+      Spec-review coherence. The delivery order, publication contents and observable completion conditions cannot
+      all hold as written.
+
+  - id: F6
+    title: The CI description overstates what a heavy pull request runs
+    severity: minor
+    locus: Checks in this repository lines 1177–1179
+    evidence: >-
+      `isCodeSurfacePath` in packages/arc-framework/src/lib/change-facts.ts lines 437–443 supports the classification
+      of the new directory. The store job in .github/workflows/ci.yml lines 638–648 and 698–704 still selects
+      suites by reach on pull requests. .arc/system/rules/DEV-RULES.PROJECT.md lines 151–157 documents that distinction.
+    rationale: >-
+      Describe the heavy pull-request checks with their existing suite selection. The correction leaves the decision
+      to retain the classification intact.
+    fails: >-
+      Spec-review grounding. This is a correction to current CI behavior with no change to the design decision.
+
+  - id: F7
+    title: The standalone detailed RFC omits its final amendment section
+    severity: minor
+    locus: End of spec-workflow-eval-harness.md lines 1215–1224
+    evidence: >-
+      .arc/system/workflows/arc/create-spec.md lines 244–247 retains every section of a standalone detailed spec.
+      .arc/reference/templates/arc/design-unit/spec/template-spec-detailed-rfc.md lines 71–79 includes the amendment
+      log. .arc/system/workflows/arc/supplemental/amend-design.md lines 199–202 places it last and provides the
+      first-amendment exception for older templates. This specification ends after its open questions.
+    rationale: >-
+      Include the amendment section with its current empty status. No amendment entry needs to be invented.
+    fails: >-
+      Spec-review detailed-form coherence. A required section is absent.
+
+withstood:
+  - >-
+    The historical key audit has an identifiable population and a defensible exclusion rule. The merge histories
+    of pull requests 1475, 1549 and 1562 substantiate the overlapping, reversed and repair-dependent entries
+    described in notes-extract.md and key.json.
+  - >-
+    The stored history at refs/arc/work/f1cadcd2-7119-44a1-b5ef-50e048906c10 supplied both first-review documents.
+    Restoring the projection marker using `renderStampedFile` in packages/arc-framework/src/lib/store/projection/stamp.ts
+    reproduced both recorded review hashes. The project commit was identifiable separately.
+  - >-
+    D3.4 distinguishes the historical subject from the tested build's reviewer instructions. The current
+    `localReviewerInstructions` composition in packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts
+    and its guidance and evaluator renderers support that distinction. The refusal for an unsupported build covers
+    both sides before a rerun starts.
+  - >-
+    The release state table handles supersession at the first started trial, failed preflight, and restarting a
+    batch whose other scenarios remain eligible. Separating screen follow-ups from the release list removes the
+    earlier dependency on carrying a follow-up across changed inputs.
+  - >-
+    The reported handoff loss agrees with results-comparison-2.md. The decision concerns the pair of sections,
+    and the specification preserves the limits on attributing the effect to either section or generalizing from
+    the moved-text experiment. The numerical decision boundaries in D4.5 also reproduce.
+  - >-
+    The separate repeat controller is proportionate to the runner's execution model. The resolved-task guard in
+    batch.py within the pinned runner supports one invocation per isolated trial, while the broader admission,
+    stopping and validity rules require coordination across invocations.
+
+verdict: No. The complete detailed RFC and upstream chain at artifact scope still leave material execution, regrading and publication decisions unresolved for task generation and final validation. Runner independent. No author-side session files loaded.
