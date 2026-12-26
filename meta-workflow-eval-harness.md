@@ -16,9 +16,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 1 — pre-condition gate, once the Owner says to start the build
 
-- **State at Handoff:** `e02ad1dc9569e078a2fdacdb1c1a1c46e21e791e`
+- **State at Handoff:** `4fe4c5ce63120b4b73b1f633f4eba58cd78fd433`
 - **Commit at Handoff:** `74a6dc28ca56d37767edc65d5f633bb6552bbf4e`
 
 - **PR URL:** [none]
@@ -40,14 +40,14 @@
 
 ### Additional Context
 
-- Writing the task list is not blocked, but no trial may start without a new approval from the Owner. Every approval
-  given so far is used up (D6.6).
+- Approving the task list approved no activation, commit or trial. Each needs its own yes from the Owner, and every
+  trial approval given so far is used up (D6.6).
 - A token made for trials (D3.5) exists on this machine, in a private file outside the repository, and stays until the
   unit's trials end. Never print it, and never put it in a shell profile or a settings file: it outranks the saved
   sign-in, so set there it would switch every session on the machine. Check a file for it by counting matches only.
 - The first trials' scripts, prepared repositories, answer keys and coverage map are not in the repository. They are in
   the runs folder kept for this unit outside it, and the build starts from them.
-- `zz-lint-probe.md`, beside the spec, is a stray old copy of the retired draft. It is no input to the task list. The
-  Owner approved deleting it, and no command does that yet (capture `500576ea`).
+- `zz-lint-probe.md`, beside the spec, is a stray old copy of the retired draft. It is no input to the build. The Owner
+  approved deleting it, and no command does that yet (capture `500576ea`).
 
 ---
