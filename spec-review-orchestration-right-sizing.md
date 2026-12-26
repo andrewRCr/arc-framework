@@ -2245,28 +2245,28 @@ through its amendment route.
 ## Amendments
 
 - **A1** — 2026-12-17 — design: a cancel's mark decides a receiptless failure beside it, whichever build wrote it.
-  _Supersedes:_ D1.16, the one-window bullet. _Trigger:_ 2.1.b door. _Work:_ 5.R. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D1.16, the one-window bullet. _Trigger:_ 2.1.b door. _Work:_ 5.R. _Revalidated:_ 7.6.
 - **A2** — 2026-12-18 — design: the landing asks show no disclosure line; a look's ask shows only what its report does.
-  _Supersedes:_ D2.9, The disclosure line; criterion 19. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D2.9, The disclosure line; criterion 19. _Trigger:_ door. _Work:_ none. _Revalidated:_ 7.6.
 - **A3** — 2026-12-18 — design: CUT, ARC no longer lists what a review begun on an older build left open.
-  _Supersedes:_ D1.16, a unit mid-review; Rollout. _Trigger:_ 4.2.b door. _Work:_ none. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D1.16, a unit mid-review; Rollout. _Trigger:_ 4.2.b door. _Work:_ none. _Revalidated:_ 7.6.
 - **A4** — 2026-12-18 — design: an older build names the CLI update for a new boundary, not a new decision or evidence.
-  _Supersedes:_ D1.16, the older checkout's remedy. _Trigger:_ 4.2.c door. _Work:_ none. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D1.16, the older checkout's remedy. _Trigger:_ 4.2.c door. _Work:_ none. _Revalidated:_ 7.6.
 - **A5** — 2026-12-18 — design: a terminal act removes in-flight state only, not formats unused since the store cutover.
-  _Supersedes:_ D1.18, the kinds it removes. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D1.18, the kinds it removes. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ 7.6.
 - **A6** — 2026-12-22 — task: a fix's read that does not draw a cause leaves its streak standing. _Supersedes:_ none.
-  _Trigger:_ 5.5 must-stop. _Work:_ 5.R2. _Revalidated:_ pending → 7.6.
+  _Trigger:_ 5.5 must-stop. _Work:_ 5.R2. _Revalidated:_ 7.6.
 - **A7** — 2026-12-22 — design: the archive follows the confirmed merge under `with-integration`, as `main` now has it.
-  _Supersedes:_ D2.11, The archive's place; D2.12. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D2.11, The archive's place; D2.12. _Trigger:_ door. _Work:_ none. _Revalidated:_ 7.6.
 - **A8** — 2026-12-22 — spec-depth: the shipped verification text names each check by what the session did.
-  _Supersedes:_ none. _Trigger:_ door. _Work:_ 7.R. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ none. _Trigger:_ door. _Work:_ 7.R. _Revalidated:_ 7.6.
 - **A9** — 2026-12-22 — task: an empty rollup with no required status check reaches the ask with its note, not a refusal.
-  _Supersedes:_ none. _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ none. _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ 7.6.
 - **A10** — 2026-12-22 — design: a required check counts each row the host lists for it, less any a newer run replaced.
-  _Supersedes:_ D1.2, The host's checks. _Trigger:_ door. _Work:_ 2.R2. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ D1.2, The host's checks. _Trigger:_ door. _Work:_ 2.R2. _Revalidated:_ 7.6.
 - **A11** — 2026-12-24 — task: a landing's printed steps run on every vehicle and source setting, after a fix included.
-  _Supersedes:_ none. _Trigger:_ 6.6.b must-stop. _Work:_ 6.6.R. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ none. _Trigger:_ 6.6.b must-stop. _Work:_ 6.6.R. _Revalidated:_ 7.6.
 - **A12** — 2026-12-26 — task: publication compares with the base the remote holds now, and its printed steps say so.
-  _Supersedes:_ none. _Trigger:_ 7.6 segment. _Work:_ 7.R2. _Revalidated:_ pending → 7.6.
+  _Supersedes:_ none. _Trigger:_ 7.6 segment. _Work:_ 7.R2. _Revalidated:_ 7.6.
 
 ---
