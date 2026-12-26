@@ -588,3 +588,19 @@ test.
 | F3      | minor | answers read from the runner's text | D3.9 keeps the rule and its test, and a sentence before D3.1 says that what binds in D3.8 to D3.12 is what must hold. Graded below the reviewer's major: the simulated person cannot reach that limit. |
 | F4      | minor | scoring inputs                      | D3.1 keeps the promise that every scripted check can be run again. Graded below the reviewer's major: the practice project depends on no path.                                                         |
 | F5      | minor |                                     | § Checks in this repository: such a change is not classed as documentation.                                                                                                                            |
+
+**The new review, pass 2 of 2.** Same rubric, over the whole spec. The reviewer was independent. Its report is
+`5c8eaf06….md` and its prompt `58f09f23….md`, in the same folder. It found nothing more on the causes that had kept
+coming back. Every finding was checked at source, and all six were approved as fixes, none of them new design. A last fix
+check follows. The review ends there if its reviewer grades nothing critical or major. Another complete pass was set
+aside: these findings are single outcomes and definitions left out, writing the task list reads the spec closely again,
+and a gap found there can still be settled, at a higher cost.
+
+| Finding | Grade | What the spec now says                                                                                                     |
+| ------- | ----- | -------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | D3.9, D4.2: in a comparison or a screen, an attempt that did not get its version's text is void, so it is tried once more. |
+| F2      | major | D5.4: a check that fails two or all three repeats is listed, and one failure is not.                                       |
+| F3      | major | D5.3: a screen's three more trials join its result only when all three count.                                              |
+| F4      | major | Terms, D3.13, D6.1: a stop and a reply are defined and recorded apart. The first trials' "replies" counted stops.          |
+| F5      | minor | § Alternatives & Rationale: a trial can cost two million tokens or more.                                                   |
+| F6      | minor | D3.1, D3.7, D3.8: three claims name the function behind them.                                                              |
