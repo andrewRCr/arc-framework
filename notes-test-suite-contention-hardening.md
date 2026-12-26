@@ -525,9 +525,10 @@ three items are confirmed. The findings below are grouped by cause, with their d
 - **Lowering in the first derivation** (M1, M2, S1, S2, U1). A case with a timeout among the runs read can take a class
   below today's value, since the fit sees only passes. Folding in the Windows ×3 can shorten a helper on Windows
   (`NESTED_CALL_LIMIT` from 90 s to 67.1 s at a Windows factor of 2 and a class ratio of 3.2), and a factor below 1 can
-  shorten macOS. A declaration mixing passing and skipped cases sizes on the passes alone. The lifted run shows no
-  successful hook phase that bounds the hook class. And the raise planner keeps the old classes and fills only above
-  them, so a first replacement needs a fresh ladder and a check of the whole result.
+  shorten macOS. A declaration mixing passing and skipped cases sizes on the passes alone. The hook class is bounded by
+  every lifted suite hook that finished, yet the run read only selected hook phases, while its passing cases show setups
+  that finished at 600 s on Windows. And the raise planner keeps the old classes and fills only above them, so a first
+  replacement needs a fresh ladder and a check of the whole result.
 - **Waits no class covers** (G1, G3, G4). 25 default polls in 10 files (22 `vi.waitFor`, 3 `expect.poll`) give up after
   Vitest's 1 s; three watchdogs use bare values (`true-race.ts`, `git-ref-transaction.test.ts`,
   `store-process-time-limits.test.ts`); and `batch-reader.test.ts` reads its limit after switching `process.platform`.
@@ -547,8 +548,9 @@ three items are confirmed. The findings below are grouped by cause, with their d
 Recorded outcome the audit read from § Lifted-limit run: 73 Windows passing samples, two ordinary failures, 26 hidden
 cases and no unresolved case that needs a floor.
 
-- **Dispositions, 2026-12-26.** M1, M2, S1, S2, U2, I1 and C2 go to A11; U1 to 5.4.R; G1, G3, G4 and I2 to A10; C1 to
-  A9; O1 to the order 5.R2.a before 5.4.R; G2 and U3 were fixed in 5.1 (`6eabedbeac`); D1 and D2 are carried.
+- **Dispositions, 2026-12-26.** M1, M2, S1, U2, I1 and C2 go to A11; U1 and S2 to 5.4.R; T1 to 5.3.R's round trip; G1,
+  G3, G4 and I2 to A10; C1 to A9; O1 to the order 5.R2.a before 5.4.R; G2 and U3 were fixed in 5.1 (`6eabedbeac`); D1
+  and D2 are carried.
 
 ## Lifted-limit run
 
@@ -906,8 +908,9 @@ Phase 4's 186 changed and importing test files at `50df43c7b0`, on the Windows a
   that passed on one attempt and failed on the other at the same head.
 - **Reading.** Every Windows failure the branch could own is a time limit at today's value, varying between attempts:
   the failure this unit derives limits for. The cases that failed twice go to the Owner under the rerun rule.
-- **No further Windows batches** run this phase. The twice-failed cases vary between attempts at today's limits, so
-  Phase 4's Windows evidence comes from `main`'s nightly and from 5.6's dispatch at the derived limits.
+- **No further Windows batches** run this phase. Every Windows failure the branch could own is a time limit at today's
+  values, the failure the derived limits address, so Phase 4's Windows evidence comes from `main`'s nightly and from
+  5.6's dispatch at the derived limits.
 
 ## Limits raised on `main` before the next base merge, 2026-12-26
 
@@ -1692,43 +1695,54 @@ Found by the audits of 5.3 and 5.4. Each at depth `medium`, a contained set of d
 - **A9, what a replay reads** (spec-depth; work in 5.3.R). § 8.6 had a replay reproduce the raises from the prior table,
   the reviewed inputs, the revision and the runs, but said neither which reports, which source nor which script. 5.3's
   audit showed the record could not tell (G1, U1, C1): with every recorded field equal, dropping one Windows shard took
-  the Windows factor from 3 to 1. The table now records each report archive read by name and digest and each run's role,
-  with the session's edits by reference. A replay checks out the recorded source revision clean and runs that revision's
-  own script on the record alone, with all nine settings and the reviewed inputs the result records, and compares its
-  whole output: the table, every declaration's class and the lists. A missing, expired or changed report stops it before
-  it writes. The first read takes the same stop, so a named run with no reports never reads as an empty one (5.4's C1).
-  Set aside: a replay at the current head with the recorded inputs, which a later change to the script or to Vitest's
-  defaults would move (5.3's M1 to M3).
+  the Windows factor from 3 to 1. The table now records each report archive read by name and digest, each run's kind and
+  the run that located the rows, and a digest of the script's own output: the table, the class it wrote at each
+  declaration and its lists. A replay checks out the recorded source revision clean, runs that revision's own script on
+  the record alone, with all nine settings and the reviewed inputs the result records, and compares its whole output
+  with that digest. The result differs from that output only by the session's edits, which the reviewed diff names, so
+  the record names none. A missing, expired or changed report stops it before it writes. The first read takes the same
+  stop, so a named run with no reports never reads as an empty one (5.4's C1). Set aside: a replay at the current head
+  with the recorded inputs, which a later change to the script or to Vitest's defaults would move (5.3's M1 to M3); and
+  naming the session's edits in the record, which an edit at an inline call, an inserted class or a factor has no
+  reference for.
 - **A10, names before the derivation** (design; work in 5.R3). It supersedes, in § 8.6 ¶1, A8's "a limit with neither, a
   hook's, a helper's or one inside a test body, takes a named binding in the change that records it." A replay reads the
   source the record names, the revision before that change, where such a name does not exist yet (5.3's O1). Such a
   limit, and a project's hook default (I3), now takes its name in a commit of its own that changes no limit's value,
   before a derivation reads the source: 5.R3 is the first, before 5.5.a's dispatch, and 6.6 and later evidenced moves
   take the same path. The same commit closes two gaps from 5.4's audit. The 25 default polls in 10 files (22
-  `vi.waitFor`, 3 `expect.poll`) give up at Vitest's unscaled 1 s and sit in no rule (G1; inbound `6d42736d`'s fourth
-  item, which 5.4's `_Note:_` sent to the gate): each takes an explicit class at today's 1 s, and the lint rule rejects
-  a poll given no timeout, so a new one cannot wait on the unscaled default. Three watchdogs on bare values, in
-  `true-race.ts`, `git-ref-transaction.test.ts` and `store-process-time-limits.test.ts`, and `batch-reader.test.ts`'s
-  limit, read after it switches `process.platform`, are conversion misses that § 1.6, § 4 and criterion 2 already rule
-  out (G3, G4), so 3.2, 3.3 and 3.7 point forward to 5.R3. Set aside: stating default polls as a further loss in § 4,
-  which would leave them at an unscaled 1 s on Windows.
+  `vi.waitFor`, 3 `expect.poll`), and one in child code that `focused-test-runtime.test.ts` generates, give up at
+  Vitest's unscaled 1 s and sit in no rule (G1; inbound `6d42736d`'s fourth item, which 5.4's `_Note:_` sent to the
+  gate): each takes an explicit class at today's 1 s, the generated one through a class its test passes in, and the lint
+  rule rejects a poll given no timeout, so a new one cannot wait on the unscaled default. Three watchdogs on bare
+  values, in `true-race.ts`, `git-ref-transaction.test.ts` and `store-process-time-limits.test.ts`, and
+  `batch-reader.test.ts`'s limit, read after it switches `process.platform`, are conversion misses that § 1.6, § 4 and
+  criterion 2 already rule out (G3, G4), so 3.2, 3.3 and 3.7 point forward to 5.R3. A binding that reaches another's
+  class call takes a class call of its own at the same value: `NESTED_CALL_LIMIT` reaches `CALL_LIMIT`'s through
+  `nestedRunLimit`, so a reference to either resolves to the one call, though the two need different first classes. Set
+  aside: stating default polls as a further loss in § 4, which would leave them at an unscaled 1 s on Windows.
 - **A11, a first derivation that lowers nothing** (design; work in 5.4.R). It supersedes § 1.8 ¶2's "The first
   derivation is such a change: it sets each declaration's class from its samples, below today's value where they allow
   (§ 8.3)", § 8.3 ¶1's "It may set a class below today's value, as a reviewed lowering (1.8)", and § 8.5 ¶1's "The
   script rewrites the class at each declaration, upward only outside the first derivation, to the highest any of its
-  rows needs." 5.4's audit found a first lowering going wrong five ways (M1, M2, S1, S2, U1): a case with timeouts among
-  the runs read sized on its passes alone; a helper shortened on Windows once the ×3 folds into the factor
+  rows needs." 5.4's audit found a first lowering going wrong four ways (M1, M2, S1): a case with timeouts among the
+  runs read sized on its passes alone; a helper shortened on Windows once the ×3 folds into the factor
   (`NESTED_CALL_LIMIT` from 90 s to 67.1 s at a factor of 2 and a class ratio of 3.2); macOS shortened by a factor below
-  1; a declaration mixing passing and skipped cases sized on its passes; and a hook class no successful hook phase
-  bounds. Now each declaration, helper, project default and other class call takes the smallest class that meets § 8.3's
-  rules and whose effective limit on every platform is at least today's, the ×3 included; a factor below 1 stays 1;
-  where keeping today's would break the ceiling, the script writes nothing and lists it (U2); and every class call under
-  the tests is found, one no row reaches written by the no-sample rule, so no interim name is left (I1, C2). Lowering
-  comes only from the come-down list (8.4), as Goal 3 already asks. The cost: no hang is caught sooner than today until
-  the list lowers its limit, Windows limits rise by the derived factor, and a nested helper rises on Linux to keep
-  Windows at its ×3. The floors (1.8) stay; no first-derivation write can go below one, and the lifted run left none to
-  record. Set aside: settling each lowering finding on its own, which would need a further audit round; and a factor
-  below 1 met by raising every class instead, which raises Linux too.
+  1; and a declaration mixing passing and skipped cases sized on its passes. Now each declaration, helper, project
+  default and other class call takes the smallest class that meets § 8.3's rules and whose effective limit on every
+  platform is at least today's, the ×3 included; a factor below 1 stays 1; where keeping today's would break the
+  ceiling, the script writes nothing and lists it (U2); and every class call under the tests is found, one no row
+  reaches written by the no-sample rule, so no interim name is left (I1, C2), while a call that only states another
+  declaration's expected class follows that declaration. The raise planner keeps the old classes and fills only above
+  them, so 5.4.R builds a fresh ladder and checks the whole result (U1), and `planSourceEdits` accepts a rename at an
+  equal value. The hook class keeps § 1.5's bound (S2): the lifted run's passing cases show suite setups that finished
+  under their lifted limits, a 600 s one on Windows among them, so the hook class is at least that there; a setup counts
+  as finished when a case under it passed, and no teardown counts. Lowering comes only from the come-down list (8.4), as
+  Goal 3 already asks. The cost: no hang is caught sooner than today until the list lowers its limit, Windows limits
+  rise by the derived factor, and a nested helper rises on Linux to keep Windows at its ×3. The floors (1.8) stay; no
+  first-derivation write can go below one, and the lifted run left none to record. Set aside: settling each lowering
+  finding on its own, which would need a further audit round; and a factor below 1 met by raising every class instead,
+  which raises Linux too.
 - **The A6 line.** A8's pass 1 put one finding to the Owner: the Phase 5 exit criterion and 5.6's goal allowed only
   listed suspected hangs at the repeat dispatch, though A6 lets a too-slow case end at its limit under a known-failures
   entry. The exit criterion keeps its sentence and gains an Amended line, and 5.6 points to 5.1.R2.
@@ -1736,11 +1750,25 @@ Found by the audits of 5.3 and 5.4. Each at depth `medium`, a contained set of d
   need names, and before 5.3.R's round trip and 5.5.a. 5.4.R builds A11, with 5.R2.a before it so the fit already keeps
   every pair (5.4's O1), and 5.R2.b's first-derivation test lands with it. 5.5.b stands, the session's edits now named
   in the record, and 6.6 takes A10's commit before its derivation. Backward: 5.2's `planSourceEdits` loses its
-  first-derivation lowering in 5.4.R, so 5.2 points to it, and 3.2, 3.3 and 3.7 point to 5.R3. Checked and unaffected: §
-  1.4's project defaults, which no factor at or above 1 lowers; § 1.5's hook class; § 8.4's lists; and criteria 1 to 15.
-  Inbound `6d42736d`'s second and third items close on A11 and its fourth on A10; its fifth waits at 6.3. Criteria 16 to
-  18, mirrored in the task list, check the three, and 5.6 revalidates them.
+  first-derivation lowering in 5.4.R, so 5.2 points to it, and 3.2, 3.3 and 3.7 point to 5.R3. Checked and unaffected:
+  § 1.4's project defaults, which no factor at or above 1 lowers; § 1.5's hook class; § 8.4's lists; and criteria 1 to
+  15. Inbound `6d42736d`'s second and third items close on A11 and its fourth on A10; its fifth waits at 6.3. Criteria
+  16 to 18, mirrored in the task list, check the three, and 5.6 revalidates them.
 - **Settled with them:** 5.1's rounding (5.3's G3, 5.4's G2 and U3) in `6eabedbeac`, and no further Windows batches for
   Phase 4 (§ Phase 4's platform run).
+- **Independent pass 1** (amendment rubric, a fresh headless Codex reviewer, against `6eabedbeac` with the records
+  copied in, also checking A8's pass-1 fixes): twelve major and four minor findings. Fixed: a replay with no target to
+  compare its lists or the session's edits against, settled by recording a digest of the script's own output; a night
+  that is also the locating run; the rounding rule, stated at last in § 1.1, the fifth look on rounding, as a rule
+  rather than another patch; the hook class's bound from setups the lifted run shows finished (5.4's S2, misread in
+  these notes); a default poll in code a test generates; two names that reach one class call; class calls that only
+  state an expected default; a rename at an equal value refused as a lowering; no round trip with a floor (5.4's T1,
+  left out of the placement); and a misstatement in § Phase 4's platform run. Not changed: a lifted job's report lost
+  before discovery (unusual; under A11 it can only leave a limit at today's, and the run recorded no unresolved case);
+  an ignored file appearing mid-run (contrived, and never committed); and three wordings that change no task (the older
+  summaries of listed rows that A8's specific rules govern, a count of unlocated rows, and criterion 12's fitted factor
+  beside A11's applied one). Most findings fell where no earlier look had been, so the loop stops here rather than
+  running a second pass, and the task audits before 5.3 and 5.4 start check these fixes against the code. Stop reason:
+  `owner-accepted`.
 
 ---
