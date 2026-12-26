@@ -1,4 +1,5 @@
 /** every review and landing result arm names its continuation, a terminal end, or a refusal's remedy */
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { armNextActions, commandResultArms, TERMINAL_NEXT_ACTIONS } from "../../../../../src/scripts/review-gate/core/review-continuation.js";
@@ -21,6 +22,9 @@ import { ReviewContinuationSchema, type ReviewContinuation }
 import { LocalCancelCommandEnvelopeSchema, withCancelledHoldContinuation } from "../../../../../src/scripts/review-gate/core/review-local-continuations.js";
 import { stopAcceptance } from "../../../../../src/scripts/review-gate/core/review-stop-continuation.js";
 import { responseApproval, separationReply } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
+import { ReviewStatusCommandResultSchema } from "../../../../../src/scripts/review-gate/status.js";
+import { MergeMethodResolveResultSchema } from "../../../../../src/scripts/review-gate/merge-method.js";
+import { scanCommanderSource } from "../../../../../src/lib/command-input/source-scanner.js";
 
 function registeredEnvelopes(): Map<string, z.ZodType> {
   const envelopes = new Map<string, z.ZodType>();
@@ -32,7 +36,9 @@ function registeredEnvelopes(): Map<string, z.ZodType> {
 /** what each command prints, beyond the registered review envelopes */
 const PRINTED_RESULTS: Record<string, z.ZodType> = {
   "arc review launch": ReviewLaunchPrintedEnvelopeSchema,
-  "arc review pre-publication (a design unit's own branch)": SingletonPrePublicationResultSchema,
+  "arc review pre-publication": SingletonPrePublicationResultSchema,
+  "arc review status": ReviewStatusCommandResultSchema,
+  "arc review merge-method resolve": MergeMethodResolveResultSchema,
   "arc review change-request resolve": ChangeRequestResolvePrintedResultSchema,
   "arc review change-request open": ChangeRequestOpenResultSchema,
   "arc review checks await": ChecksAwaitPrintedResultSchema,
@@ -46,7 +52,13 @@ const PRINTED_RESULTS: Record<string, z.ZodType> = {
 const OFF_PATH: Record<string, string> = {
   "review-report-envelope": "renders a findings report for display; the response command carries the response",
   "review-pre-publication-envelope": "the Candidate path's publication boundary, which no head-bound vehicle takes",
-  "review-chunking-resolve-envelope": "a sizing read a caller takes before its own review step; the launch sizes its own target",
+  "review-chunking-resolve-envelope": "gives the caller sizing and the binding for a launch",
+};
+
+/** registered commands outside this review and landing path */
+const OFF_PATH_COMMANDS: Record<string, string> = {
+  "arc review changeset resolve": "gives the caller sizing and the binding for a launch",
+  "arc review terminus accept": "only a delivery member's route accepts that terminus",
 };
 
 /** arms whose next request no single command line carries, or that only another vehicle's own route reaches */
@@ -67,6 +79,24 @@ const KEPT: Record<string, string> = {
     "only the caller holds the policy request the source fell through from",
   "review-hosted-await-envelope rate-limited|transient-unavailable / try-next-source":
     "only the caller holds the policy request the source fell through from",
+  "arc review status settled / continue-reconcile": "returns to the calling reconcile step when it carries no continuation",
+  "arc review status member-discharged / continue-reconcile": "stack-only; the caller resumes its selected member's landing step",
+  "arc review status review-required / run-review": "the calling workflow supplies the review's route and input",
+  "arc review status review-required / review-hosted-request": "the action is the hosted request's input",
+  "arc review status review-required / decide-review-continuation": "the Errand waits for the Owner to select a pass or an accepted stop",
+  "arc review status review-required / review-hosted-await": "the action is the hosted await's input",
+  "arc review status review-required / review-local-prepare": "the stack member's action supplies the admission for local prepare",
+  "arc review status review-required / review-singleton-local-prepare": "the singleton's action supplies the request for local prepare",
+  "arc review status review-required / review-local-resume": "the action supplies the unfinished operation for local resume",
+  "arc review status review-required / resolve-review-applicability": "the caller obtains the Owner's selection before submitting the offer",
+  "arc review status review-required / respond-to-findings": "the caller uses the response plan to compose a findings question",
+  "arc review status approval-required / obtain-ceiling-override": "the Owner must approve the consequence before it returns through status",
+  "arc review status applicability-rerun / rerun-checkpoint": "the caller holds the checkpoint to rerun after applicability changes",
+  "arc review status applicability-unsupported / upgrade": "the caller stops until the applicability protocol is supported",
+  "arc review status checks-pending / rerun-checkpoint": "the caller waits for the required checks before resuming its checkpoint",
+  "arc review status base-moved / rerun-checkpoint": "the checkpoint action supplies the unit, or a terminal explanation ends the target-only attempt",
+  "arc review status coverage-required / select-coverage": "the stack member's caller first obtains the Owner's coverage choice",
+  "arc review merge-method resolve validated / use-method": "the caller adds the validated method and fingerprint to the merge request",
   "arc review change-request resolve merged-stale-head / reconcile-head": "the newer head is the vehicle's own reconcile",
   "arc integrate checkpoint candidate-publication-required / resume-pre-publication": "the Candidate path",
   "arc integrate checkpoint candidate-publication-required / refresh-shipped-delivery": "the Candidate path",
@@ -77,6 +107,7 @@ const KEPT: Record<string, string> = {
 /** arms that carry their continuation below the top level */
 const NAMED_IN_PAYLOAD: Record<string, string> = {
   "arc integrate merge awaiting-checks / retry": "payload.retry",
+  "arc review status review-required / continue-pre-publication": "action.command",
 };
 
 const ask = { reference: `sha256:${"a".repeat(64)}`, revision: `sha256:${"b".repeat(64)}` };
@@ -98,7 +129,7 @@ const KEEPS_RETURN = [
   "review-resolve-envelope closure-open / finish-review",
   "review-respond-envelope singleton-advanced / continue-review", "review-respond-envelope singleton-current / continue-review",
   "review-respond-envelope errand-advanced / continue-review", "review-respond-envelope errand-current / continue-review",
-  "arc review pre-publication (a design unit's own branch) closure-open / finish-review",
+  "arc review pre-publication closure-open / finish-review",
 ];
 
 /** a member that names what runs next: required, and able to carry an argv */
@@ -140,6 +171,18 @@ function inventory(): { key: string; class: ArmClass }[] {
 }
 
 describe("the review continuation inventory", () => {
+  it("accounts for each registered review and landing command", async () => {
+    const sourceText = await readFile(new URL("../../../../../src/cli.ts", import.meta.url), "utf8");
+    const { commands } = scanCommanderSource({ file: "cli.ts", sourceText });
+    const registered = commands.filter(command => command.action !== null
+      && /^(?:review |integrate |errand merge(?: |$)|base merge(?: |$))/u.test(command.path))
+      .map(command => `arc ${command.path}`);
+    const envelopes = registeredEnvelopes();
+    expect(registered.filter(command => !(command in PRINTED_RESULTS) && !(command in OFF_PATH_COMMANDS)
+      && !envelopes.has(`${command.slice(4).replaceAll(" ", "-")}-envelope`))).toEqual([]);
+    expect(Object.keys({ ...PRINTED_RESULTS, ...OFF_PATH_COMMANDS }).filter(command => !registered.includes(command))).toEqual([]);
+  });
+
   it("covers every registered review envelope", () => {
     const rows = inventory();
     const uncovered = [...registeredEnvelopes().keys()]
@@ -149,7 +192,7 @@ describe("the review continuation inventory", () => {
 
   it("finds no arm with an ordinary next action that names no command", () => {
     const unnamed = inventory().filter(row => row.class === "uncontinued" && !(row.key in KEPT) && !(row.key in NAMED_IN_PAYLOAD));
-    expect(unnamed.map(row => row.key)).toEqual([]);
+    expect([...new Set(unnamed.map(row => row.key))]).toEqual([]);
   });
 
   it("keeps only arms that still name no command", () => {

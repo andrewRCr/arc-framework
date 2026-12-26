@@ -52,35 +52,36 @@ Follow the CLI's selected action for [standard code review][code-review-standard
 **Signature:** On a singleton or a full Errand, take the result of any review or landing command; leave the step it
 names done and the calling step re-entered.
 
-A singleton is a design unit without a delivery plan. On it and on an Errand under full branch protection, each result
-names the next command with its input. Run what it prints; never rebuild a request from memory. Add `--json` wherever
-you read a result's fields, retries and printed commands included. A refusal prints its result too, so read standard
-output even on a nonzero exit. `arc review changeset resolve`, `arc review merge-method resolve` and `arc review report`
-always print JSON and refuse the flag.
+A singleton is a design unit without a delivery plan, and a full Errand has full branch protection. Run the command a
+result prints, with its input; never rebuild a request from memory. Add `--json` wherever you read a result's fields,
+retries and printed commands included. A refusal prints its result too, so read standard output on a nonzero exit.
+`arc review changeset resolve`, `arc review merge-method resolve` and `arc review report` always print JSON and refuse
+the flag.
 
 - `continuation` is the step, and `remedy` a refusal's or a blocked result's step. Run its `argv` with its whole
   `stdin`.
-- `supply` lists what only you can add. Set each member at its `path` and change nothing else in the input.
-- `awaits` names the Owner's decision the step records. Obtain it before running the step.
+- `supply` lists what only you can add. Set each member at its `path` and change nothing else.
+- `awaits` names the Owner's decision the step records. Obtain it first.
 - `reference` names the ask or fix round the step answers, and its `lifetime` says what ends it.
-- `retry` is the return once the step is done. Where its text offers another choice instead, the Owner picks between the
-  two.
+- `retry` is the return once the step is done. Where its text offers another choice instead, the Owner picks.
 - `findingsRemedy` replaces `remedy` when the criteria read that returned has findings.
 - **A step that names its own command** has a condition to meet first. Do what its text says, then run it.
 - **No `awaits` is no approval.** Publication and the merge keep their asks whatever a result prints.
-- **A hosted request or await** goes whole, whether printed or the `action` that `arc review status` returns, by [hosted
-  await and settlement][hosted-await]. Its provider, target, coverage, grants, vehicle and launch bind the read, so
-  never cut it to a bare request or to the ID of the launch that owes it. Where a result names a held pass and no
-  request, take it from `arc review status` or `arc review resolve`, and supply a complete launch where asked. Await a
-  request already sent by its handle.
+- **A hosted request or await,** printed or in a status `action`, goes whole by [hosted await and
+  settlement][hosted-await]. Where a result names a held pass and no request, take one from `arc review status` or
+  `arc review resolve`. Await a request already sent by its handle.
 - **A singleton's local read named by status** starts `arc review local prepare -` from `action.request`. Add the
   evaluator, the routing facts and the launch.
+- **Other status results:** `run-review` is the calling workflow's review step at this head. At
+  `decide-review-continuation`, ask the Owner its `decision.interactionText`, then send `decision.hostedAction` or take
+  the [stop line][stop-line]. At `checks-pending`, wait for the required checks. At `base-moved`, run the checkpoint it
+  names, or reconcile the base.
 - **A moved head, or marks the refusal calls missing,** needs sizing at the current head: run
   `arc review changeset resolve -` with `forLaunch: true`, mark the criteria the refusal names, and give the launch the
   returned `payload.sizedAt`.
-- **Keep the calling step.** A verdict or a recorded receipt ends that one read and settles nothing else: take its
-  findings through the [findings round][findings-round], then return, and let the calling command say what is still
-  owed. When a judgment changed on the way, such as a reader lost or a pass chosen, return with the new one.
+- **Keep the calling step.** A verdict or a recorded receipt ends that one read only: take its findings through the
+  [findings round][findings-round], then return and let the calling command say what is owed. When a judgment changed on
+  the way, such as a reader lost or a pass chosen, return with the new one.
 
 A failing required check or a blocking host review is the host's, and no result here clears it. A delivery member's
 caller sends its own typed actions to the sections below.
