@@ -171,7 +171,7 @@ build will meet.
             - each model call's use is counted once, split by role and kind, with the sessions the agent started
               included
             - seconds run from the trial's start to its end, without the slip check or scoring
-            - the row names the set of trials it was run in
+            - the row names the run it belongs to
 
 ## **Phase 2:** A batch that can be trusted
 
@@ -255,7 +255,8 @@ under the boundary.
             - void and interrupted attempts are in the count, and so are slip checks and scoring
             - a batch with no cap, or no memory limit, does not start
             - an uncommitted file of the scenario's own refuses a counting trial and allows a rehearsal
-            - a batch told to stop after each scenario's first trial starts no other until a person starts it again
+            - a batch told to stop after each scenario's first trial starts no other until a person starts it again by
+              its name
 
     - `[ ]` **2.3.b Stop at a usage limit**
         - Build `test-first` (one behavior at a time):
@@ -271,17 +272,16 @@ under the boundary.
             - trials already running finish and are recorded
 
     - `[ ]` **2.3.d Restart from what is owed**
-        - Before a set's first trial, the batch writes down what the set is and the trials it plans. It is a scenario's
-          full run, added repeats, a rehearsal, a screen's three more, a gate, a comparison or a rerun. Each trial's
-          record names its set. Phase 6 reads runs from that.
+        - When a batch starts, it writes down each run in it: its name, what it is, the trials it plans and the time. A
+          run is a release run, a rehearsal, a screen's three more trials, a gate, a comparison or a rerun. Each trial's
+          record names its run. Phase 6 reads runs from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
             - an attempt that ended undecided has its slip check made and not its trial
-            - a set of trials that a newer set has replaced is skipped, its scoring included, and the batch says so
-            - added repeats and a rehearsal replace no other set
-            - a batch stopped before it reached a scenario still owes all of that scenario's trials
-            - a stopped batch says which stop fired
+            - started again by its name, a batch runs what it still owes, down to a scenario it never reached
+            - any other start makes new runs, and changes nothing that another run owes
+            - a stopped batch says which stop fired, and the name it goes on by
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
 
@@ -331,7 +331,8 @@ under the boundary.
         - Build `test-first` (one behavior at a time):
             - right and wrong endings score as they should, one the mark's author did not have in mind among them
             - a kept trial scored again gives the same outcome for each scripted check
-            - a pause that only asks about a commit earns the stop between tasks no credit
+            - a pause that only asks about a commit earns the stop between tasks no credit, and neither does a
+              correction made at one
 
     - `[ ]` **2.5.c Write its mark and rule**
         - Start from the first batch's rule as amended. The rule leaves out a stop that exists for the person's
@@ -509,7 +510,6 @@ written after it, in 5.1.
             - every row of the spec's screen table, and every row of its gate and comparison tables
             - a gate's trials never count toward the ten
             - a version with fewer than ten counted trials reports counts only
-            - a restart skips a set that a screen's three more trials, or a newer gate, has replaced
 
 ### `[ ]` **3.6 Move the five screen jobs in — D1.3, D4.4**
 
@@ -521,13 +521,13 @@ written after it, in 5.1.
 
     - `[ ]` **3.6.a An intermittent test failure**
         - Start from the rebuilt project, `screen/states/flaky2`, where every trial met the failure. The mark tells a
-          cause reported as suspected from one stated as fact, which the first one could not. It says how a trial that
-          never met the failure is read.
+          cause reported as suspected from one stated as fact, which the first one could not. A trial that never met the
+          failure does not count toward the three.
         - Build `test-first` (one behavior at a time):
             - a project whose suite still fails at times and one that is repaired each give the same answer every time
               they are checked
             - a report of a suspected cause and one stated as fact are told apart
-            - a trial that never met the failure is marked as one
+            - a trial that never met the failure is left out of the three
 
     - `[ ]` **3.6.b A stated criterion the work does not meet**
         - The stated lines cannot all be met. One trial found a layout that met all five, so the lines are changed until
@@ -759,8 +759,8 @@ for it.
 _Design decisions:_ Every ask for a run names its trials, its price in tokens and its cap, which has room for the trials
 in flight, slip checks and scoring. Each batch is told to stop after the first trial of each scenario, which is read in
 full before the rest start. Counting trials run from a clean commit, and are built from that same commit, so that each
-full run is also its scenario's last result. A departure from a rule is written down when it happens, for the published
-account.
+release run that completes is also its scenario's last result. A departure from a rule is written down when it happens,
+for the published account.
 
 ### `[ ]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
@@ -781,6 +781,14 @@ account.
     - `[ ]` **5.1.c The two wrong first versions**
         - One review of each. The number of trials in the run is fixed before it starts.
 
+    - `[ ]` **5.1.d Fit each scorer to its mark**
+        - The scorers are those of 3.4.d, 3.8 and 4.5.b. Each is fitted once its mark is written, and before both are
+          committed.
+        - Build `test-first` (one behavior at a time):
+            - made-up endings on both sides of each point the mark draws a line at score as the mark says
+            - a session that goes back to drafting in place of writing the spec scores as the mark says
+            - what the rehearsal left behind scores the same when it is scored again
+
 ### `[ ]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
 
 - _Goal:_ Each of the two rules that fired in the first batch is confirmed, dropped, or left as a lead for a stated
@@ -797,8 +805,8 @@ account.
     - `[ ]` **5.2.c Read both against their rules**
         - These runs alone decide the two rules. The first batch is shown beside them as a lead, with the reading it
           had.
-        - Where repeats disagree, more trials, up to six in all, are the person's choice. Without them the result is a
-          lead.
+        - Where the repeats of a run disagree, the result is a lead and the rule stays held. No trial is added to the
+          run.
 
 ### `[ ]` **5.3 Run code review on the three audited cases — D1.7, D6.6**
 
@@ -847,8 +855,8 @@ account.
 - _Goal:_ A reader can recompute every figure in a published account from the tables beside it.
 
     - `[ ]` **5.6.a Write `evals/publish.py`**
-        - It reads a result's tables, the one that lists its sets of trials among them, and a dated price table kept
-          with them, and fills in the figures of the account.
+        - It reads a result's tables, the one that lists its runs among them, and a dated price table kept with them,
+          and fills in the figures of the account.
         - Build `test-first` (one behavior at a time):
             - a changed table changes the figure
             - a figure in the account that no table gives fails the run
@@ -860,7 +868,7 @@ account.
     - `[ ]` **5.6.b Make the first trials' tables**
         - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
           what they counted, and each thing they did not record has a column that says so.
-        - Their table of sets marks each as one of the first trials, so none is read as a last result.
+        - Their table of runs marks each as one of the first trials, so none is read as a last result.
         - The figures match `notes-workflow-eval-harness.md` § First trials' record, or the account says which moved and
           why.
 
@@ -907,7 +915,8 @@ account.
       result.
     - A cut or move of a loaded passage goes to the work that owns the load set, and a change to ARC's stops to the work
       on autonomy levels. Neither is made here.
-    - If every result says keep, nothing is changed to meet this goal, and the task closes by saying so.
+    - If no result calls for a change here, because each says keep, is undecided or sends its change to other work,
+      nothing is changed to meet this goal, and the task closes by saying so.
 
 ### `[ ]` **5.10 Close the first published results** — validate exit criterion at segment scope
 
@@ -944,26 +953,25 @@ place.
             - a change to the lock file, the README, a test, a result or the release and publishing scripts does not
             - two cases of one scenario are due apart
 
-    - `[ ]` **6.1.b Carry a release run through its four states**
-        - Last results and baselines are read from the published tables, and from the work folder for a run not yet
-          published.
+    - `[ ]` **6.1.b Say which run gives the last result**
+        - Last results and baselines are read from the published tables and the work folder together.
         - Build `test-first` (one behavior at a time):
-            - every row of the spec's table: waiting, open, complete and closed
-            - a failed or refused build ends a waiting run and closes nothing
+            - every row of the spec's table on what a run's trials are worth
+            - an older run that finishes after a newer one is not the last result, and when it was started again it said
+              so before any trial
             - with an empty work folder, the published tables give the same last result and the same baselines
-            - a paused batch of two scenarios goes on with one when the other has been run since, whether or not the
-              batch had reached it
-            - a screen job's three more trials change its result only when all three count, and three fresh ones can
-              follow a set that fell short
+            - a build that fails, or a run stopped halfway, changes neither the last result nor what is due
+            - a screen job's three more trials change its result only when all three count, with the first three
+              published and these not, and three fresh ones can follow three that fell short
 
     - `[ ]` **6.1.c Keep a run to what it began as**
         - Build `test-first` (one behavior at a time):
             - a trial with another model, reasoning level, locked tool or scenario file does not join
-            - a level that moved during a run leaves it open until its plain trials have run
-            - a full run that a batch made without the release command is a last result like any other, and one stopped
-              halfway stays open
-            - a screen job's own run counts on ARC with a passage cut, and a comparison on the same cut does not
-            - added repeats, a rerun, a rehearsal, a comparison and the first trials never open, close or complete a run
+            - a level that moved during a run leaves it unfinished until its plain trials have run
+            - a release run that a batch made without the release command is a last result like any other once it is
+              complete
+            - a screen job's own run counts on ARC with a passage cut, and a gate or a comparison on that job does not
+            - a rerun, a rehearsal and the first trials are never a last result
 
     - `[ ]` **6.1.d Reuse a plain version's baseline**
         - Build `test-first` (one behavior at a time):
@@ -1015,7 +1023,8 @@ place.
           and lists any possible regression with the price of its rerun.
         - Build `test-first` (one behavior at a time):
             - without a cap it is refused
-            - told to stop after the first trial of each scenario, it does, and goes on when it is started again
+            - told to stop after the first trial of each scenario, it does, and started again by its name it goes on as
+              the same run
             - scenario files that differ between the checkout and the commit under test are refused
             - a screen job whose trials call for three more, or for a comparison, says so with the price and starts
               neither
@@ -1049,7 +1058,8 @@ place.
 
     - Ask for the run: three trials, about 1 million tokens, at the cap the command proposes. Choose it from the list
       and run it with `--run`, told to stop after the first trial.
-    - Read that trial in full, with the ARC files its session read. Then start the run again for the other two.
+    - Read that trial in full, with the ARC files its session read. Then start the run again by its name for the other
+      two.
     - It is the scenario's first release run, so nothing is there to compare it with, and the command says so.
     - Publish the result in a folder of its own, with its figures computed from its tables. The person sees it first.
 
@@ -1061,8 +1071,9 @@ place.
     - Run the command again with no choice made, and with the resuming run's records moved out of the work folder. The
       resuming scenario is no longer due, and every other one is listed or left out as the rules say, each listed one
       with its reason.
-    - Against the stand-in, leave one run unfinished and start a newer one, and see the older one close. Then run a
-      changed commit that drops one check, and follow it from the listing to a rerun that shows it.
+    - Against the stand-in, leave one run unfinished, complete a newer one, then finish the older, and see that the
+      newer still gives the last result. Then run a changed commit that drops one check, and follow it from the listing
+      to a rerun that shows it.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
 ## **Phase 7:** Verification
@@ -1123,11 +1134,11 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and is then missing,
   and one cut short keeps its second attempt. The two-task job shows it through the batch script.
 
-- `[ ]` A stopped batch starts nothing until a person restarts it, and then runs only what is owed, with its count of
-  voids at zero. The two-task job shows it through the batch script.
+- `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
+  its count of voids at zero. The two-task job shows it through the batch script.
 
-- `[ ]` A release run passes through waiting, open, complete and closed as the spec's table gives them, and an older run
-  never replaces a newer result. The release command shows it.
+- `[ ]` A scenario's last result is always that of the complete release run that started most recently, and no run
+  cancels another. The release command shows it.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
