@@ -1,0 +1,68 @@
+```yaml
+findings:
+  - id: F1
+    title: Code-review trials can lose the exact diff target
+    severity: major
+    locus: D1.7 code cases, D3.4 review inputs, and the Review cases test
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts,
+      localReviewerInstructions renders the rubric and the materialization path.
+      createLocalReviewSourcePayload supplies diffBaseSha and headSha separately,
+      and runtime/local-prepare.ts delivers both pieces to the evaluator.
+      scenarios.py gives the first batch's plain code reviewers a diff against
+      main. D3.4 now requires an isolated case repository with no other branch
+      and leaves delivery of the case's two commit IDs unspecified.
+    rationale: >-
+      Capturing the rendered instructions alone leaves the ARC reviewer to infer
+      the range and can point it at a build-time path. Reusing the plain request
+      can leave that reviewer with an unresolved base. Both reviewers need the
+      same explicit base and head, bound to the repository they can inspect,
+      before a difference in findings can be attributed to the brief.
+    fails: Closure, behavioral grounding, and propagation of the review input contract.
+
+  - id: F2
+    title: A new commit can leave an incompatible screen follow-up on the release list
+    severity: major
+    locus: D4.4, D5.1–D5.3, and the Due, last, regression test
+    evidence: >-
+      D4.4 schedules three more trials after one wrong result, and D5.3
+      requires trials of one ARC version to share a commit. D5.1 can leave
+      the scenario current when the commit changes without changing a named
+      dependency. The Git diff from 60e7db7ce1 to d568094ab9 changes only
+      portability-known-failures.json. results-screen-1.md records an ARC
+      screen whose inputs are the session-init and task-workflow passages.
+    rationale: >-
+      If that ARC screen had one wrong result at the earlier commit, the
+      release list could still price its extra three at the later commit.
+      D5.2 runs the selected commit, so those trials would be ineligible for
+      the six-trial result before they start. The listing and dispatch need
+      to check the pending run's commit before offering those trials.
+    fails: Closure and completeness of the pending-step eligibility rule.
+
+  - id: F3
+    title: A named previous build can predate the required code-review renderer
+    severity: major
+    locus: D3.4 commit selection and D5.5 manual reruns
+    evidence: >-
+      D3.4 allows any commit and requires code-review instructions composed
+      by that commit's local CLI. D5.5 takes a manually named previous commit
+      and shares the changed commit's scenario files across both sides.
+      At 99d6f31f51, packages/arc-framework/package.json defines a CLI build,
+      but the review-gate source has neither localReviewerInstructions nor
+      the local prepare payload that supplies its output.
+    rationale: >-
+      A manual rerun can therefore meet the scenario-file rule and still
+      have no prompt source for the previous side. Refusing that revision
+      and adapting its earlier review procedure are different compatibility
+      decisions. The specification leaves the supported review-build
+      boundary and its refusal behavior undefined.
+    fails: Behavioral grounding and new failure in the per-build prompt rule.
+
+withstood:
+  - D3.4 and the Review cases test now cover visible Git history as well as the checked-out files. The stored first-pass record at f42953f9c6 binds the historical plan to 6cbd97ad8e, and a Git probe confirmed that the later tree changes the timing workflow used by the case.
+  - The rerun shares scenario files while sourcing each side's prompt from its own build. The source-grounding method and local evaluator instructions differ between 6cbd97ad8e and 74a6dc28ca, so that separation matters.
+  - D5.3 requires observed reasoning levels to match before newly run plain trials can complete an unfinished release run. D1.6 retains the separate rule for baseline reuse.
+  - The scoring test now checks credential absence inside the sandbox. D6.1 requires per-call inputs for short-session attribution and labels allocated costs.
+
+verdict: No. Material gaps remain in code-review inputs and screen follow-up eligibility. Scope fold, runner independent. No session files loaded.
+```
