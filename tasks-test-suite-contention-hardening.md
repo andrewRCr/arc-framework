@@ -717,7 +717,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   timing and burst projects load nothing else. A case in `unit`, `unit-mocks`, `integration` and `e2e` reads back its
   inherited and explicit limits, and `store-ref-timing-isolation.test.ts` checks the two measurement projects' resolved
   setup files, so their measured cases stay as they are. The copied-config fixtures, `store-suites.json` and the
-  store-environment test follow; the store-override and removal-sweep fixtures keep their own setup files.
+  store-environment test follow; the store-override and removal-sweep fixtures keep their own setup files. Commit
+  `d58c45fb5b`.
 
 ### `[ ]` **6.2 List the near-limit cases in the nightly — § 9**
 
