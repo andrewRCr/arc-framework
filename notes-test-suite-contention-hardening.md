@@ -484,8 +484,8 @@ fixtures and scanned 3,604 test files; counts of source positions are not counts
 
 Full depth at `628c5db24c`, by a fresh headless Codex reviewer with the records copied in: 15 findings to fix before
 starting and 3 to carry, one critical. 5.3 was set aside until the replay contract was settled (A9); the findings below
-are grouped by cause, with their dispositions after them. Its probes ran the derivation's code on synthetic reports and scoped
-source fixtures; no hosted run was read.
+are grouped by cause, with their dispositions after them. Its probes ran the derivation's code on synthetic reports and
+scoped source fixtures; no hosted run was read.
 
 - **The record cannot identify what a replay must read** (G1, U1, C1). `readDerivation` keeps each run's ID, kind,
   attempt, head and platforms but not the archives it read; with every recorded field equal, dropping one Windows shard
