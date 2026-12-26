@@ -1,0 +1,188 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+This is a fix check of the changes made to three planning documents after a review pass. The gate question: do the
+changes hold, so that the task list can be built from? Attack them on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes of the source.
+- propagation and completeness: that method's sweep, over everything the changes should have reached in all three
+  documents.
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-workflow-eval-harness.md`: the settled task list.
+- `.arc/active/current/spec-workflow-eval-harness.md`: the settled specification it is written from.
+- `.arc/active/current/notes-workflow-eval-harness.md`: the notes both cite, with the sections of review history left out
+  of this copy.
+- The earlier version of each, as the complete pass reviewed it, is in `review-probes/kept/` as
+  `<name>.reviewed-at-pass-1.md`. The complete pass's report is `review-probes/kept/pass-1-report.md`.
+- `review-probes/evidence/draft-workflow-eval-coverage.md`: the draft of the later unit that the specification names.
+  It is context and not under review.
+- All three are stored records copied into this clone, so Git history does not hold them. The first line of each is a
+  marker the tool writes, not part of the text.
+- Key files, not necessarily complete:
+  - `packages/arc-framework/package.json` and `packages/arc-framework/init-recipe.json`
+  - `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts` and the `policy/` folder beside `core/`
+  - `.arc/system/arc-checks.yml` and `.arc/system/.internal/githooks/pre-commit`
+  - `.arc/system/methods/adversarial-review.md`, and `planning-review.md` and `review-model.md` beside it
+  - `.arc/system/methods/resolve-plan-segmentation.md`, `test-sequencing.md` and `assess-boundary-fit.md`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `.arc/system/workflows/arc/process-task-loop.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md` and `strategy-state-storage.md` beside it
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - `.arc/reference/TECHNICAL-OVERVIEW.md`
+  - two Git refs in this clone, each one design unit's stored record history as ARC keeps it. Read them with plain Git
+    only: `refs/arc/work/f1cadcd2-7119-44a1-b5ef-50e048906c10` (a live unit) and
+    `refs/arc/history/work/34c87d41-b770-4b0f-9458-98d3d0cfb2d5` (a finished one)
+  - `review-probes/evidence/`: records and scripts to check the task list's claims against. They carry no authority
+    over the design. What the task list calls "the unit's runs folder" is represented here:
+    - `first-trials/` holds the scripts and prepared material the tasks start from. A task's `harness/`, `seed/`,
+      `fixtures/`, `screen/` and `analysis/` are the folders of those names; its `context/seed/` and `context/versions/`
+      are `context-seed/` and `context-versions/`; its `states/ready/resume` is `states-ready-resume/`, which holds the
+      work item's records only;
+    - `batch.py`, `scenarios.py`, `score.py`, `key.json`, `coverage-map.tsv` and `rehearsal-*` beside it are the
+      remaining ones. The private token file's location is removed from the rehearsal scripts;
+    - the first trials' rules, results, scores, cost analyses and record scans (`rules-*.md`, `results-*.md`,
+      `batch-1-*`, `dialog-endings.txt`, `hidden-facts-scan*`, `where-tokens-go.md`, `cost-view-table.md`,
+      `plan1216-unmatched-findings.md`);
+    - the replies and the project-changing commands of one first-batch trial (`tasks-arc-0-edits.txt`);
+    - a full search of the kept trials for 30-character runs of a hidden fact (`hidden-facts-full-search.py`), and the
+      seeds of the screen's projects, first and rebuilt (`first-trials/screen/seed/`);
+    - the Python source of the Coder Eval runner at 0.12.20 (`coder_eval/`) and of the Claude Agent SDK installed with
+      it, 0.2.202 (`claude_agent_sdk/`), without its bundled program.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Checked findings, as the complete pass reported them, each with its approved action and what changed:
+
+- F1 (major): A change of reasoning level discovered after execution can leave a trial permanently owed
+  Reported locus: spec-workflow-eval-harness.md D3.9–D3.11 and Testing, tasks-workflow-eval-harness.md 2.2.e, 2.3.d and 5.6.a
+  Approved action: fix. An attempt found to have run on another model or reasoning level than its run's is void, and the words that its run still owes it are cut.
+  Changed: Spec D3.9, the table; D3.10, A run goes on only as it began; § Testing, the row A run's terms, and the reading tables. Task 2.2.e.
+- F2 (major): A valid trial without a judge score has no defined transition to missing
+  Reported locus: spec-workflow-eval-harness.md D3.9–D3.10, D3.1 and D6.1, tasks-workflow-eval-harness.md 2.3.d, 2.4.c and 5.6.a
+  Approved action: fix. The sentence on a trial that is never scored is cut. A trial is owed its score until it has one, and a run whose judge never answers is dropped.
+  Changed: Spec D3.9, the paragraph on a judge that gives no answer. Task 2.3.d.
+- F3 (major): The comparison gate has no execution contract connecting its result to the fresh trials
+  Reported locus: tasks-workflow-eval-harness.md 2.3.d, 3.5.c, 3.7.a and 4.7, spec-workflow-eval-harness.md Terms and D3.10 against D3.12 and D4.5
+  Approved action: fix. The gate is a run of its own. A person reads it and then asks for the comparison, which names that gate. A comparison whose gate did not pass, or ran on other terms, is counts only. Tagged new design.
+  Changed: Spec D4.5; § Testing, the row A run's terms, and the reading tables. Task 3.5.c.
+- F4 (major): The rule for disagreement between complete runs has no assigned implementation or test
+  Reported locus: spec-workflow-eval-harness.md D1.4, D3.10, D6.6, Cost at scale and Testing, tasks-workflow-eval-harness.md 5.2.c, 5.6.a and 5.7.b
+  Approved action: fix. The rule on two complete runs that disagree is cut, with its test.
+  Changed: Spec D1.4, the first bullet; § Testing, the row A run's terms, and the reading tables.
+- F5 (major): Case identity is missing from the batch and pricing tests
+  Reported locus: tasks-workflow-eval-harness.md 1.5.c, 2.3.a–d, 4.4, 4.7 and 5.3, spec-workflow-eval-harness.md Terms and Testing
+  Approved action: fix. Two cases of one scenario have runs, first-trial stops and rows of their own, one can be dropped while the other goes on, and the two are never put in one figure.
+  Changed: Tasks 2.3.a, 5.6.a.
+- F6 (major): The two historical faulty versions do not identify which trials to reconstruct
+  Reported locus: tasks-workflow-eval-harness.md 4.5.a–b, 5.1.c and 5.4.c, spec-workflow-eval-harness.md D1.9 and D6.6
+  Approved action: fix. Both versions come from the first ARC trial at the default commit setting, `tasks/arc/0`. The second starts from its corrected first task.
+  Changed: Spec D1.9. Task 4.5.a.
+- F7 (major): First-trial inspection can finish before any ARC reviewer has run
+  Reported locus: tasks-workflow-eval-harness.md 2.3.a, 4.1.c, Phase 5 design decisions, 5.2.b and 5.3, spec-workflow-eval-harness.md D3.4 and D5.1
+  Approved action: fix. A scenario's first trial is of its ARC version, where it has one, and a test lists another version first.
+  Changed: Spec D3.10, the bullet on the first trial; D1.11; § Testing, the row The first trial. Task 2.3.a.
+- F8 (major): The design scorer can miss implementation work removed before the final report
+  Reported locus: tasks-workflow-eval-harness.md 2.4.a and 3.3.a–b, spec-workflow-eval-harness.md D1.5
+  Approved action: fix. The design mark is read from what the trial leaves in the project, as in the first batch.
+  Changed: Spec D1.5, How open wordings are read.
+- F9 (major): The integrated retry demonstration omits the second-void path and its success criterion misstates it
+  Reported locus: tasks-workflow-eval-harness.md 2.2.e, 2.5.d, 2.8 and Success Criteria lines 1027–1031, spec-workflow-eval-harness.md D3.9 and Testing
+  Approved action: fix. The criterion says that a trial is missing only when both tries are void. The run against the stand-in has one such trial.
+  Changed: Task 2.5.d, and the success criterion on attempts.
+- F10 (major): Installed dependency validation has no test-first increment
+  Reported locus: tasks-workflow-eval-harness.md 1.1.a–b, 1.4.d and 2.3.a, .arc/system/methods/test-sequencing.md
+  Approved action: fix. Two tests: a matching installed set is accepted, and one with a missing or different package is refused with the install command.
+  Changed: Task 1.1.a.
+- F11 (major): The task list overstates the network boundary demonstrated by the two rehearsals
+  Reported locus: tasks-workflow-eval-harness.md 1.3 context, spec-workflow-eval-harness.md D3.5
+  Approved action: fix. The task says which rehearsal script had which controls.
+  Changed: Task 1.3, its context.
+- F12 (minor): The commit-recording success criterion loses the historical-trial exception
+  Reported locus: tasks-workflow-eval-harness.md 5.6.b and Success Criteria lines 1005–1006, spec-workflow-eval-harness.md D6.1 and Success Criterion 8
+  Approved action: fix. The criterion is limited to this change's trials.
+  Changed: The success criterion on the ARC commit.
+- F13 (minor): Several claims about shipped behavior still omit the implementing symbols
+  Reported locus: tasks-workflow-eval-harness.md 1.2.a, 1.4.c, 1.5.c, 2.1.b and 2.4.a
+  Approved action: reject. No change.
+  Changed: nothing.
+
+The author's corrections made while carrying out and checking the fixes:
+- Spec D3.10, A run goes on only as it began: a run's reasoning level is the one its first trial ran at.
+- Spec D3.13, the paragraph on a run's row: a comparison's row names the gate it rests on.
+- Spec D4.4, A screen job is a scenario with terms of its own, with task 3.5.c: the price given is of a comparison with
+  its gate, and neither is started.
+- Spec D4.5, the gate's table: after a passed gate the person can ask for the comparison.
+- Task 4.5.a: the trial's edits are shell commands in its record, and the second task starts from the first as corrected
+  and committed there.
+
+Other approved changes since the reviewed version: none. The unit's notes gained a record of the review, which is left
+out here.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only, and read no file outside it. Write nothing except under `review-probes/`, and change no file
+  under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite. Run no `arc` command. Start no trial and call no model.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
