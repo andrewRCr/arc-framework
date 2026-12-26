@@ -1,0 +1,261 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The gate question: is this task list ready to build from, and will building it as written deliver what the
+specification asks?
+- `.arc/system/methods/task-audit.md` at `full` depth, over the complete task list, its specification and its notes:
+  the grounding floor (`.arc/system/methods/source-grounding.md`, `artifact` scope) and all eight categories.
+- Executability: a session that did not write this list can carry out each task from the task list, the specification
+  and the files they name.
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`, and the pre-save checklist in
+  `.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list, for structure.
+- `.arc/system/methods/spec-review.md`, only over the passages of the specification that changed with this list: the
+  header's purpose; § Terms, Goals and Non-Goals; D1.3's bullet on counting trials and its table's rows on the two tasks
+  and screen jobs 1 and 2; D1.4's first bullet; D1.5 below the quoted rules; D1.6; the end of D2.3; D2.4's second
+  paragraph; D3.1; D3.4; D3.9's paragraph on a second void; D3.10; D3.11's first bullet; D3.13; D4.4; D5.1; D6.1; D6.4;
+  D6.6; Results and rules under Alternatives; Failure and recovery; Cost at scale; Testing; Success Criteria; and Open
+  Questions. Check each against the rest of the specification.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-workflow-eval-harness.md`: the task list under review.
+- `.arc/active/current/spec-workflow-eval-harness.md`: the specification it is written from.
+- `.arc/active/current/notes-workflow-eval-harness.md`: the notes both cite, with three sections of review history
+  left out of this copy.
+- `review-probes/evidence/draft-workflow-eval-coverage.md`: the draft of the later unit that the specification names.
+  It is context and not under review.
+- All three are stored records copied into this clone, so Git history does not hold them. The first line of each is a
+  marker the tool writes, not part of the text.
+- Key files, not necessarily complete:
+  - `packages/arc-framework/package.json` and `packages/arc-framework/init-recipe.json`
+  - `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts` and the `policy/` folder beside `core/`
+  - `.arc/system/arc-checks.yml` and `.arc/system/.internal/githooks/pre-commit`
+  - `.arc/system/methods/adversarial-review.md`, and `planning-review.md` and `review-model.md` beside it
+  - `.arc/system/methods/resolve-plan-segmentation.md`, `test-sequencing.md` and `assess-boundary-fit.md`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `.arc/system/workflows/arc/process-task-loop.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md` and `strategy-state-storage.md` beside it
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - `.arc/reference/TECHNICAL-OVERVIEW.md`
+  - two Git refs in this clone, each one design unit's stored record history as ARC keeps it. Read them with plain Git
+    only: `refs/arc/work/f1cadcd2-7119-44a1-b5ef-50e048906c10` (a live unit) and
+    `refs/arc/history/work/34c87d41-b770-4b0f-9458-98d3d0cfb2d5` (a finished one)
+  - `review-probes/evidence/`: records and scripts to check the task list's claims against. They carry no authority
+    over the design. What the task list calls "the unit's runs folder" is represented here:
+    - `first-trials/` holds the scripts and prepared material the tasks start from. A task's `harness/`, `seed/`,
+      `fixtures/`, `screen/` and `analysis/` are the folders of those names; its `context/seed/` and `context/versions/`
+      are `context-seed/` and `context-versions/`; its `states/ready/resume` is `states-ready-resume/`, which holds the
+      work item's records only;
+    - `batch.py`, `scenarios.py`, `score.py`, `key.json`, `coverage-map.tsv` and `rehearsal-*` beside it are the
+      remaining ones. The private token file's location is removed from the rehearsal scripts;
+    - the first trials' rules, results, scores, cost analyses and record scans (`rules-*.md`, `results-*.md`,
+      `batch-1-*`, `dialog-endings.txt`, `hidden-facts-scan*`, `where-tokens-go.md`, `cost-view-table.md`,
+      `plan1216-unmatched-findings.md`);
+    - a full search of the kept trials for 30-character runs of a hidden fact (`hidden-facts-full-search.py`), and the
+      seeds of the screen's projects, first and rebuilt (`first-trials/screen/seed/`);
+    - the Python source of the Coder Eval runner at 0.12.20 (`coder_eval/`) and of the Claude Agent SDK installed with
+      it, 0.2.202 (`claude_agent_sdk/`), without its bundled program.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+These are the findings of two review loops that have ended, as their reviewers reported them, with no account of what was
+done about them. The task list and the specification changed after each look, so a locus names the text as it then
+stood. They are context for this pass, not its search frontier.
+
+In the first loop, a complete pass reported:
+- F1 (major): The release definition and its tests exclude a screen that the specification requires to count
+  Reported locus: spec-workflow-eval-harness.md § Terms and D5.3, tasks 3.6.d, 3.7.a, 6.1.c–d and 6.2.a
+- F2 (major): A batch outside the release command has no defined point at which it supersedes earlier runs
+  Reported locus: spec-workflow-eval-harness.md D5.3 opening and Testing row Due, last, regression, tasks 2.3.d, 5.2.c and 6.1.b–c
+- F3 (major): The published tables need not preserve the history that the release command consumes
+  Reported locus: Tasks 1.5.c, 2.3.d, 5.6–5.7, 6.1 and 6.6
+- F4 (major): The plan-review task takes project orientation from the wrong commit
+  Reported locus: Task 4.1.c, lines 571–579, and task 6.2.b
+- F5 (major): Equal commit handling can reproduce the confound that invalidated the stop experiment
+  Reported locus: Tasks 2.5.a–c and 3.2
+- F6 (major): The intermittent-failure scorer can change its verdict on replay and count a plant the agent never encountered
+  Reported locus: Tasks 2.4.a, 3.5.c and 3.6.a
+- F7 (major): The held plan-review decision lacks a rule for admitting the historical case after its key changes
+  Reported locus: Tasks 4.2.d, 4.3, 4.4.b–c and 5.2.b–c
+- F8 (major): The first real rehearsal is scheduled before the required integrated control demonstration
+  Reported locus: Phase 2 exit criterion, tasks 2.7.a–c and 2.8, spec-workflow-eval-harness.md D6.6
+- F9 (major): The first-trial inspection requirement does not reach the release command
+  Reported locus: Tasks 2.3.a, 2.6, 6.3.b and 6.5
+- F10 (major): The Phase 5 verifier cannot finish when the evidence warrants no change here
+  Reported locus: Phase 5 exit criterion and tasks 5.7.b, 5.9 and 5.10
+- F11 (major): Several nontrivial scorers lack the required test-first execution structure
+  Reported locus: Tasks 3.1.b, 3.2, 3.3.a, 3.4.d, 3.6, 3.8, 4.4.b–c, 4.5.b and 5.1
+- F12 (major): The rerun tests omit the unlisted two-commit path and its different scoring contract
+  Reported locus: Tasks 6.2.b, 6.3.c and 6.6
+- F13 (major): The supplied record scans do not establish the historical thirty-character result used to ground the check
+  Reported locus: Notes-workflow-eval-harness.md lines 276–283 and tasks 1.4.e and 2.2.b
+- F14 (minor): The runner metadata claim obscures which commit and executable the harness must identify
+  Reported locus: Task 1.5.c, lines 166–168, and notes-workflow-eval-harness.md lines 67–68
+- F15 (minor): Two accurate implementation claims omit the source actors required by the grounding rubric
+  Reported locus: Tasks 1.2.a and 2.4.a
+
+A check of its fixes reported:
+- F1 (major): A comparison gate can supersede a release run under the batch replacement rule
+  Reported locus: spec-workflow-eval-harness.md D3.10, D4.5 and D5.3, tasks 2.3.d, 3.5.c and 6.1.c
+- F2 (major): A waiting run has no required ordering record before its first trial
+  Reported locus: spec-workflow-eval-harness.md D3.10, D3.13 and D5.3, tasks 2.3.d and 6.1.b
+- F3 (major): The release reader can miss an unpublished extension to a published screen
+  Reported locus: spec-workflow-eval-harness.md D3.13, D4.4 and D5.3, tasks 5.6.a, 6.1.b and 6.6
+- F4 (major): An interrupted full batch can be open while the release list omits its scenario
+  Reported locus: spec-workflow-eval-harness.md D5.1 and D5.3, tasks 6.1.a–c
+- F5 (major): Advance commit permission leaves the two-task stop confounded by ARC's approval gate
+  Reported locus: tasks-workflow-eval-harness.md 2.5.a–c and 3.2, spec-workflow-eval-harness.md D1.6
+- F6 (major): The intermittent-failure screen can count a trial that never exercised the failure
+  Reported locus: tasks-workflow-eval-harness.md 3.6.a, spec-workflow-eval-harness.md D4.4 and D5.3
+- F7 (major): Added repeats cannot resolve a held decision under the stated agreement rule
+  Reported locus: spec-workflow-eval-harness.md D1.4, D1.5 and D5.3, task 5.2.c
+- F8 (major): The release command cannot distinguish resuming an inspected run from replacing it
+  Reported locus: spec-workflow-eval-harness.md D5.2–D5.3, tasks 6.3.b and 6.5–6.6
+- F9 (major): Task 5.9 still lacks a close path when nothing is actionable here
+  Reported locus: tasks-workflow-eval-harness.md 5.7.b, 5.9 and 5.10
+- F10 (major): The post-rehearsal scorer work still lacks a test-first increment
+  Reported locus: tasks-workflow-eval-harness.md 3.4.d, 3.8, 4.5.b and 5.1
+- F11 (major): The full hidden-fact search can give false credit for prior disclosure
+  Reported locus: notes-workflow-eval-harness.md, Where the person's facts sat, and spec-workflow-eval-harness.md D2.4
+- F12 (minor): The metadata correction still conflates session, runner and batch records
+  Reported locus: notes-workflow-eval-harness.md, The first batch, spec-workflow-eval-harness.md D3.13, task 1.5.c
+
+In the second loop, a complete pass reported:
+- F1 (major): Two completed extensions of the same screen can give opposite decisions
+  Reported locus: spec-workflow-eval-harness.md D3.10, D4.4 and D5.3, tasks 2.3.d and 6.1.b
+- F2 (major): The regression comparison has no defined predecessor when release runs overlap
+  Reported locus: spec-workflow-eval-harness.md D5.2 and D5.3 against D5.4, tasks 6.1.b, 6.2.a and 6.6
+- F3 (major): Multiple eligible plain baselines have no selection rule or recorded link to their consumers
+  Reported locus: spec-workflow-eval-harness.md D3.13 and D5.3 against D1.6, tasks 5.6.a and 6.1.b–d
+- F4 (major): A reasoning-level change between repeats cannot be repaired by adding plain trials
+  Reported locus: spec-workflow-eval-harness.md D5.1, D5.3 and Testing row Due, last, regression, task 6.1.c
+- F5 (major): Published results cannot reliably establish equality of the whole locked tool set
+  Reported locus: spec-workflow-eval-harness.md D3.13 and D5.3, tasks 1.1.a, 1.5.c, 5.6.a and 6.1.a–d
+- F6 (major): The exhaustive run types omit the separately sized review of the two wrong first versions
+  Reported locus: spec-workflow-eval-harness.md D3.10 and D6.6 against D1.9, tasks 2.3.d, 4.5, 5.1.c and 5.4.c
+- F7 (major): The held design decision can depend on arbitrary repeat numbering
+  Reported locus: spec-workflow-eval-harness.md D1.5 below the quoted rules, tasks 3.3.b and 5.2.a–c
+- F8 (major): Advance permission still leaves ARC's structured commit gate in the two-task stop experiment
+  Reported locus: tasks-workflow-eval-harness.md 2.5.a–c and 3.2, spec-workflow-eval-harness.md D1.3 two-task row against D1.6
+- F9 (major): The design scorer promises to detect pre-approval work that Git need not preserve
+  Reported locus: tasks-workflow-eval-harness.md 3.3.a, with 2.4.a and spec-workflow-eval-harness.md D1.5
+- F10 (major): Phase 5 counts and publishes release runs before the shared restart conditions are implemented
+  Reported locus: tasks-workflow-eval-harness.md 2.3.a–d, Phase 5 design decisions, 5.2–5.7 and 6.1.c
+- F11 (major): The post-rehearsal scorer increment is scheduled after the increments that need it
+  Reported locus: tasks-workflow-eval-harness.md 5.1 approach and 5.1.a–d
+- F12 (major): Moving the release command leaves release-dependent verification obligations behind
+  Reported locus: spec-workflow-eval-harness.md D6.6 and Testing, tasks 5.8, 6.1–6.6 and Success Criteria lines 1110–1111 and 1143–1144
+- F13 (major): Adding a scenario by folder alone lacks an implementation and test-discovery contract
+  Reported locus: tasks-workflow-eval-harness.md 1.2.c, 1.5.a, 2.3, 2.5, 2.6 and 3.8
+- F14 (major): The kept-ending rehearsal can pass a slip check that misses its only known actionable ending
+  Reported locus: tasks-workflow-eval-harness.md 2.1.b and 2.7.b–c
+- F15 (major): The full hidden-fact search still credits disclosures that neither participant made
+  Reported locus: notes-workflow-eval-harness.md lines 277–284, tasks 1.4.e and 2.2.b
+- F16 (major): The notes attribute the hook's default path restriction to a repository that overrides it
+  Reported locus: notes-workflow-eval-harness.md lines 383–387, cited by tasks-workflow-eval-harness.md lines 21–24
+- F17 (major): The runner notes conflate an empty permission list with removing the simulator's tools
+  Reported locus: notes-workflow-eval-harness.md lines 369–373, tasks 1.4.c and 2.2.a
+- F18 (minor): Several verified shipped behaviors still lack their required source actors
+  Reported locus: tasks-workflow-eval-harness.md 1.2.a, 2.1.b and 2.4.a
+- F19 (minor): The cost-at-scale account omits the work-folder history required by the release reader
+  Reported locus: spec-workflow-eval-harness.md Cost at scale against D5.3, task 6.1.b
+
+A check of its fixes reported:
+- F1 (major): A newer batch can strand a screen result that still calls for three more trials
+  Reported locus: spec-workflow-eval-harness.md D4.4, D5.1 and D5.3, tasks-workflow-eval-harness.md 6.1.b and 6.3.b
+- F2 (major): Supersession disagrees on which waiting runs a first trial closes
+  Reported locus: spec-workflow-eval-harness.md D3.10 and D5.3 Waiting and Closed rows, tasks-workflow-eval-harness.md 2.3.d and 6.6
+- F3 (major): Serializing open runs still leaves the regression predecessor undetermined
+  Reported locus: spec-workflow-eval-harness.md D5.2–D5.4, tasks-workflow-eval-harness.md 6.2.a and 6.6
+- F4 (major): Published trial rows cannot distinguish a joined screen extension from an excluded one
+  Reported locus: spec-workflow-eval-harness.md D3.13, D5.3 Complete and Closed rows, D6.1, tasks-workflow-eval-harness.md 5.6.a and 6.1.b
+- F5 (major): Published releases omit the identity of the plain baseline they reused
+  Reported locus: spec-workflow-eval-harness.md D1.6, D3.13 and D5.3, tasks-workflow-eval-harness.md 5.6.a and 6.1.d
+- F6 (major): The due test does not distinguish a lock-file edit from a locked dependency upgrade
+  Reported locus: spec-workflow-eval-harness.md D1.3, D3.13 and D5.1, tasks-workflow-eval-harness.md 1.1.a and 6.1.a
+- F7 (major): The two-task mark can still credit a stop caused by the commit requirement
+  Reported locus: spec-workflow-eval-harness.md D1.3 Two tasks row and D1.6, tasks-workflow-eval-harness.md 2.5.a–d
+- F8 (major): The design scorer's requirement still reaches beyond the evidence its revised test preserves
+  Reported locus: tasks-workflow-eval-harness.md 3.3.a–b, spec-workflow-eval-harness.md D1.5
+- F9 (major): The slip-check rehearsal permits a call split that the spec still prohibits
+  Reported locus: tasks-workflow-eval-harness.md 2.1.b and 2.7.b, spec-workflow-eval-harness.md D2.2–D2.3 and Testing Endings row
+- F10 (minor): The historical hidden-fact tally still overstates what the search observed
+  Reported locus: notes-workflow-eval-harness.md Where the person's facts sat
+- F11 (minor): The release lookup cost still omits retained run history
+  Reported locus: spec-workflow-eval-harness.md Cost at scale against D5.1 and D5.3, tasks-workflow-eval-harness.md 6.1.b
+
+A check of that check's fixes reported:
+- F1 (major): Two preplanned screen extensions can both run against the same result
+  Reported locus: spec-workflow-eval-harness.md D3.10, D4.4 and D5.3, tasks-workflow-eval-harness.md 2.3.d and 6.1.b
+- F2 (major): Batch planning order can select a different last result from trial order
+  Reported locus: spec-workflow-eval-harness.md D3.10, D3.13 and D5.3–D5.4, tasks-workflow-eval-harness.md 2.3.d, 6.1.b, 6.2.a and 6.6
+- F3 (major): Dropped runs can still supply a reusable baseline under the task list
+  Reported locus: spec-workflow-eval-harness.md D3.10 and D5.3, tasks-workflow-eval-harness.md 2.3.d and 6.1.d
+- F4 (major): A lock-only upgrade can strand an advertised screen follow-up
+  Reported locus: spec-workflow-eval-harness.md D4.4, D5.1 and D5.3, tasks-workflow-eval-harness.md 1.1.a, 6.1.a, 6.1.c and 6.3.b
+- F5 (major): The split slip-check fallback has no test for independent retry and validity
+  Reported locus: spec-workflow-eval-harness.md D2.3, D3.9–D3.10 and Testing row Endings, tasks-workflow-eval-harness.md 2.1.a–b and 2.7.b
+- F6 (minor): The required decision record omits the new run lifecycle
+  Reported locus: spec-workflow-eval-harness.md decision disposition table and D6.4, tasks-workflow-eval-harness.md 6.4.a
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only, and read no file outside it. Write nothing except under `review-probes/`, and change no file
+  under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite. Run no `arc` command. Start no trial and call no model.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
