@@ -8,10 +8,10 @@
 - **Depends On:** [none]
 
 - **Origin:** [internal]
-- **Design:** `draft-workflow-eval-harness.md`
+- **Design:** `spec-workflow-eval-harness.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** Planned stub created from the release-gates behavioral-evaluation capture.
 - **Next Task:** [none]
 - **Blockers:** [none]
