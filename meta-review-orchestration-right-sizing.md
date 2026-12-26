@@ -103,13 +103,18 @@ when the head or the base moves, and review and landing commands print the comma
 with no Candidate record. The launch records what each read was given. One comparison decides whether a read still
 covers a head or base that moved. An accepted stop and an additional pass the Owner chose both survive later commits.
 Each look ends in one ask that carries its fixes and their reads, and the lane ends on its bar. `verify-design-unit`
-runs through publication and `integrate-design-unit` from the pull request to the merge, and every result names its next
-command. ADR-051 records the sequence, with amendments to ADR-029, ADR-034 and ADR-035.
+runs through publication and `integrate-design-unit` from the pull request to the merge, and results name their next
+command wherever one command carries the step. ADR-051 records the sequence, with amendments to ADR-029, ADR-034 and ADR-035.
 
-**Deviations.** Thirteen amendments, A1 to A13, are in the spec's log. One criterion is superseded: the landing asks
+**Deviations.** Fifteen amendments, A1 to A15, are in the spec's log. Two criteria are superseded. The landing asks
 show no disclosure line, because attestation already refuses a run given the author's reasoning, and the findings ask
-keeps what its report shows (A2). One is met with a deviation: a stack member's behavior is unchanged, but some of its
-tests changed with the shared commands they call, for the `--json` flag, renamed count fields and text that moved
-between workflows.
+keeps what its report shows (A2). Five kinds of result leave their next step to the workflow text, since the session
+supplies a judgment there or the result already hands over the whole request (A14).
+
+Five criteria are met with a deviation. A stack member's behavior is unchanged, but some of its tests changed with the
+shared commands they call: the `--json` flag, renamed count fields, an added field naming the next command, and text
+that moved between workflows. The other four fall short only after a crash or an unusual sequence, and the notes list
+each under Accepted limits: a stop overtaken by a late review, a failed retry behind a second cancelled pass, files
+left by an interrupted request or an abandoned unit, and a recurring cause counted one look late.
 
 ---
