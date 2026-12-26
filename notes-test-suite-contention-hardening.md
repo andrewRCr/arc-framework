@@ -1562,10 +1562,16 @@ The post-settle reread then corrected three overstatements in place: the Testing
 ### The places, at `11e4a6760d`
 
 Read from the twelve files § 15 names at the merged head, by a syntax scan for every change or read of a process
-setting, program launch, call to a queue, template build, value a file's cases share, and cleanup registration, then at
-each one's source. The mechanism comes first, then the lines, what the case or helper changes, builds or shares, and
-whether the rule holds there. A launch that depends on no setting a case changes, such as a `git` run with hooks
-disabled, is not listed.
+setting, program launch, call to a queue, template build, value a file's cases or registering functions share, and
+cleanup registration, then at each one's source. The mechanism comes first, then the lines, what the case or helper
+changes, builds or shares, and whether the rule holds there. A read or launch that depends on no setting a case in its
+file changes in-process, such as a `git` run with hooks disabled or a fake program built on a `PATH` nothing in the file
+sets, is not listed.
+
+In 34 places cases keep a resource in a variable of their own and remove it in their own `finally`, without registering
+it on the test context: 30 in `errand.e2e.test.ts`, two in `candidate-lineage-suite.ts` (L1701–1751, L1765–1850), and
+one each in `init.test.ts` (L820–858) and `wu-reconcile.e2e.test.ts` (L334). No later case reads or removes such a
+resource.
 
 `helpers/handler.ts`:
 
@@ -1596,7 +1602,7 @@ disabled, is not listed.
   `runInProcessAt` (L2270–2273), and `suiteMode` (L159) is set once when the file registers its cases.
 - 2, L409–423, holds: the template build names its store in `arc init`'s environment and runs outside any case's signal.
 - 1, L2791: the registration wrapper calls `useInRepoStore` for the 14 in-repo subjects (L2763–2778) outside a turn, and
-  `onStore` (L405–407) reads it to choose the template. Breaks.
+  `onStore` (L405–407) reads it to choose the template, again in `fixture` after an await (L472). Breaks.
 - 1, L976–991: `mockPrivateOrigin` reads `PATH` and stubs it with a fake `gh` through `vi.stubEnv` after its awaits,
   outside a turn, for the handler turns that launch it. Breaks.
 - 1, L190 and L229: in E2E mode `runBuiltArc` and `runBuiltArcWithStdin` spawn the CLI outside a turn, and it inherits
@@ -1610,9 +1616,9 @@ disabled, is not listed.
 
 - 1, L293–298 and L327–333: `runArc` and `runArcWithStdin` call `runHandlerAt` with no signal, so a cut case's waiting
   turn still runs. Breaks.
-- 1, L386–388: `useInRepoDeliveryEntry` sets the override outside a turn, from `memberReviewFixture` (L977) and seven
-  cases (L1040, L1291, L1377, L1981, L2391, L3240, L5101), whose handler turns, template choice (`onStore`, L378–380)
-  and built-CLI launches (L2887–3032, L3191–3230) depend on it. Breaks.
+- 1, L386–388: `useInRepoDeliveryEntry` sets the override outside a turn, from `memberReviewFixture` (L977) and eight
+  cases (two registered by the loop at L1040, and L1291, L1377, L1981, L2391, L3240, L5101), whose handler turns,
+  template choice (`onStore`, L378–380) and built-CLI launches (L2887–3032, L3191–3230) depend on it. Breaks.
 - 1, L399 and L772: the template build and `positionFixture` read `PATH` outside a turn to build fake programs, while
   another case's running turn may hold its own. Breaks.
 - 2, L391–413: `initializedTemplate` keys on the process's override (L392), and its `arc init` (L395) runs in a handler
