@@ -555,7 +555,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           its template for its store; the hooks that write a block's variable after an await are listed under the third
           mechanism.
 
-    - `[ ]` **5.R.b Keep shared process settings in one turn**
+    - `[x]` **5.R.b Keep shared process settings in one turn**
         - `runInProcessAt` takes `{ signal, env }` and sets and restores its turn's environment as handler calls do.
           `candidate-lineage-suite.ts` and `delivery-position-suite.ts` keep each case's signal, store and fake-program
           `PATH` in a per-case state that their handler turns, built-CLI launches and in-process store compositions
