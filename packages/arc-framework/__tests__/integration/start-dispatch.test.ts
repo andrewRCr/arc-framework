@@ -38,7 +38,7 @@ import {
 } from "../../src/lib/work-unit/git-graduation-transaction.js";
 import type { UserIOContext } from "../../src/commands/user/types.js";
 import { createTempRepo, makeGitExec } from "../helpers/integration.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { trackTestDirs } from "../helpers/temp-repo.js";
 import { runHandlerAt, runInProcessAt } from "../helpers/handler.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
@@ -125,21 +125,31 @@ interface Harness {
   io: UserIOContext;
   /** Absolute `worktree.location_template` — lands spawns beside the repo (in the temp parent). */
   locationTemplate: string;
-  spawned: string[];
-  cleanupPaths: string[];
+  trackWorktree: (path: string) => void;
+  trackDir: (path: string) => string;
+}
+
+interface HarnessContext {
+  h: Harness;
 }
 
 /** A real git repo on `main` with `.arc/` scaffolding and an initial commit. */
-async function setup({ onTestFinished }: TestContext): Promise<Harness> {
-  const repo = await createTempRepo("arc-start-dispatch-");
-  const spawned: string[] = [];
-  const cleanupPaths: string[] = [];
-  onTestFinished(async () => {
-    for (const worktree of spawned) {
+async function setup(context: TestContext): Promise<Harness> {
+  const trackDir = trackTestDirs(context);
+  const worktrees: { repo?: string; paths: string[] } = { paths: [] };
+  // Vitest runs these callbacks in reverse order so Git can remove its worktrees before the files go
+  context.onTestFinished(async () => {
+    const { repo, paths } = worktrees;
+    if (repo === undefined) return;
+    for (const worktree of [...paths]) {
       await execFileAsync("git", ["worktree", "remove", "--force", worktree], { cwd: repo }).catch(() => {});
     }
-    await removeGitBackedDirs([...spawned, ...cleanupPaths, repo]);
   });
+  const repo = trackDir(await createTempRepo("arc-start-dispatch-"));
+  worktrees.repo = repo;
+  const trackWorktree = (path: string) => {
+    worktrees.paths.push(trackDir(path));
+  };
   const locationTemplate = join(dirname(repo), "{repo}.{name}");
   await mkdir(join(repo, ".arc", "active"), { recursive: true });
   await mkdir(join(repo, ".arc", "backlog", "planned"), { recursive: true });
@@ -151,7 +161,7 @@ async function setup({ onTestFinished }: TestContext): Promise<Harness> {
   await writeFile(join(repo, ".gitignore"), ".codex/\n.unregistered-harness/\n.arc/user/\n");
   await execFileAsync("git", ["add", "-A"], { cwd: repo });
   await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-m", "scaffold"], { cwd: repo });
-  return { repo, io: { ...createUserIOContext(), exec: makeGitExec(repo) }, locationTemplate, spawned, cleanupPaths };
+  return { repo, io: { ...createUserIOContext(), exec: makeGitExec(repo) }, locationTemplate, trackWorktree, trackDir };
 }
 
 /** Commit a stub meta into a lifecycle tier so `git mv` can relocate it. */
@@ -204,20 +214,18 @@ function denySpawnLocks() {
 // sibling's meta on its branch run on the in-repo implementation; the store's creation, graduation, cold start, and
 // occupancy are `start-store`'s, `start-store-marker`'s, `start-store-alias`'s, and `start-cold-store`'s.
 describe("arc start dispatch — against real worktrees", () => {
-  let h: Harness;
-
-  beforeEach(async (context) => {
-    h = await setup(context);
+  beforeEach<HarnessContext>(async (context) => {
+    context.h = await setup(context);
   });
 
-  it("create-new: spawns a real worktree on a new plan/ branch with a scaffolded meta + marker, locked with the projection's reason", async ({ signal }) => {
+  it<HarnessContext>("create-new: spawns a real worktree on a new plan/ branch with a scaffolded meta + marker, locked with the projection's reason", async ({ h, signal }) => {
     const wt = resolveWorktreeLocation({
       template: h.locationTemplate,
       repo: basename(h.repo),
       name: "alpha",
       branch: "plan/alpha",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const outcome = await runInProcessAt(h.repo, () =>
       runCreateNew(
@@ -239,14 +247,14 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await readWorktreeLock(h.io.exec, wt)).toBe(PROJECTION_LOCK_REASON);
   });
 
-  it("create-new: a scaffold failing after the spawn rolls the checkout and its branch back", async ({ signal }) => {
+  it<HarnessContext>("create-new: a scaffold failing after the spawn rolls the checkout and its branch back", async ({ h, signal }) => {
     const wt = resolveWorktreeLocation({
       template: h.locationTemplate,
       repo: basename(h.repo),
       name: "rolled-back",
       branch: "plan/rolled-back",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const io = { ...h.io, writeFile: () => Promise.reject(new Error("No space left on device")) };
     const outcome = await runInProcessAt(h.repo, () =>
@@ -264,11 +272,11 @@ describe("arc start dispatch — against real worktrees", () => {
     expect((await execFileAsync("git", ["branch", "--list", "plan/rolled-back"], { cwd: h.repo })).stdout).toBe("");
   });
 
-  it("create-new: a sole lock failure retains its scaffold and refuses success", async ({ signal }) => {
+  it<HarnessContext>("create-new: a sole lock failure retains its scaffold and refuses success", async ({ h, signal }) => {
     const input = StartCommandInputSchema.parse({ name: "lock-failed", new: true });
     const wt = resolveWorktreeLocation({ template: h.locationTemplate, repo: basename(h.repo),
       name: input.name!, branch: "plan/lock-failed" });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
     const io: UserIOContext = { ...h.io, exec: async (command, args, options) => {
       if (args[0] === "worktree" && args[1] === "lock") {
         throw makeGitProcessError({ command, args, exitCode: 128, stderr: "lock denied" });
@@ -291,10 +299,10 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await readWorktreeLock(h.io.exec, wt)).toBe(PROJECTION_LOCK_REASON);
   });
 
-  it("create-new handler: a lock-only failure retains its checkout and stops before success ceremony", async ({ signal }) => {
+  it<HarnessContext>("create-new handler: a lock-only failure retains its checkout and stops before success ceremony", async ({ h, signal }) => {
     const name = "handler-lock-failed";
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });
@@ -303,7 +311,7 @@ describe("arc start dispatch — against real worktrees", () => {
     await h.io.exec("git", ["config", "arc.identity", IDENTITY]);
     const base = (await h.io.exec("git", ["rev-parse", "main"])).stdout;
     const wt = resolveWorktreeLocation({ template: h.locationTemplate, repo: basename(h.repo), name, branch: `plan/${name}` });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
     const factory = denySpawnLocks();
     let result;
     try {
@@ -323,9 +331,9 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await lockSpawnedCheckout(h.io.exec, wt)).toEqual({ kind: "locked" });
   });
 
-  it("create-new handler: shell invocation commits and pushes the spawned plan branch", async ({ signal }) => {
+  it<HarnessContext>("create-new handler: shell invocation commits and pushes the spawned plan branch", async ({ h, signal }) => {
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });
@@ -343,7 +351,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: "shell-alpha",
       branch: "plan/shell-alpha",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const result = await runHandlerAt(
       h.repo,
@@ -373,9 +381,9 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(remoteHead).toContain(head.trim());
   });
 
-  it("create-new handler: keeps a lock its provisioning hook set first and warns naming the checkout and reason", async ({ signal }) => {
+  it<HarnessContext>("create-new handler: keeps a lock its provisioning hook set first and warns naming the checkout and reason", async ({ h, signal }) => {
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: defaultEnv });
@@ -395,7 +403,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: "hooked",
       branch: "plan/hooked",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const result = await runHandlerAt(
       h.repo,
@@ -410,9 +418,9 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(warning).toContain("provisioning-tool");
   });
 
-  it("create-new handler: refuses a seed without --here and leaves the repository unchanged", async ({ signal }) => {
+  it<HarnessContext>("create-new handler: refuses a seed without --here and leaves the repository unchanged", async ({ h, signal }) => {
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: defaultEnv });
@@ -434,10 +442,10 @@ describe("arc start dispatch — against real worktrees", () => {
       .toBe("");
   });
 
-  it("create-new handler: refuses an absent slug without --new", async ({ signal }) => {
+  it<HarnessContext>("create-new handler: refuses an absent slug without --new", async ({ h, signal }) => {
     const slug = "implicit-create";
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: defaultEnv });
@@ -457,12 +465,12 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(branch.trim()).toBe("");
   });
 
-  it("graduate handler: shell invocation commits and pushes the spawned plan branch", async ({ signal }) => {
+  it<HarnessContext>("graduate handler: shell invocation commits and pushes the spawned plan branch", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/shell-widget", "shell-widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });
@@ -480,7 +488,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: "shell-widget",
       branch: "plan/shell-widget",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const result = await runHandlerAt(h.repo, () => handleStart("shell-widget", { yes: true },
       makeInteractionContext({ noInput: true, yes: "compatibility" })), { signal, env: inRepoEnv });
@@ -508,10 +516,10 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(remoteHead).toContain(head.trim());
   });
 
-  it("graduate handler: resolves a stub from refreshed base when the invoking checkout predates it", async ({ signal }) => {
+  it<HarnessContext>("graduate handler: resolves a stub from refreshed base when the invoking checkout predates it", async ({ h, signal }) => {
     const slug = "base-only-widget";
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });
@@ -541,7 +549,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: slug,
       branch: `plan/${slug}`,
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
     expect(await pathExists(join(h.repo, ".arc", "backlog", "planned", slug, `meta-${slug}.md`))).toBe(false);
 
     const result = await runHandlerAt(h.repo, () => handleStart(slug, { yes: true },
@@ -555,14 +563,14 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(output.match(/Branch `feat\/stale-launcher`[^\n]+cleanup may be required\./gu)).toHaveLength(1);
   });
 
-  it("create-new: registers the ownership marker ignore rule before leaving the spawned worktree", async ({ signal }) => {
+  it<HarnessContext>("create-new: registers the ownership marker ignore rule before leaving the spawned worktree", async ({ h, signal }) => {
     const wt = resolveWorktreeLocation({
       template: h.locationTemplate,
       repo: basename(h.repo),
       name: "clean-marker",
       branch: "plan/clean-marker",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const outcome = await runInProcessAt(h.repo, () =>
       runCreateNew(
@@ -586,12 +594,13 @@ describe("arc start dispatch — against real worktrees", () => {
     ["partial", "derived"], ["full", "derived"],
   ] as const)(
     "cold-start refuses ambiguous occupancy before writes and succeeds after repair (%s, %s)",
-    async ([protection, naming], { signal }) => {
+    async ([protection, naming], context) => {
+      const { h, signal } = context as TestContext & HarnessContext;
       const name = naming === "explicit" ? "widget" : undefined;
       const wuName = name ?? "main";
       const opts = { ...(name === undefined ? {} : { new: true }), here: true, yes: true };
       const remote = `${h.repo}-origin.git`;
-      h.cleanupPaths.push(remote);
+      h.trackDir(remote);
       await runInProcessAt(h.repo, () =>
         execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
         { signal, env: inRepoEnv });
@@ -634,9 +643,9 @@ describe("arc start dispatch — against real worktrees", () => {
     },
   );
 
-  it("cold-start in a checkout another tool placed leaves that checkout unlocked", async ({ signal }) => {
+  it<HarnessContext>("cold-start in a checkout another tool placed leaves that checkout unlocked", async ({ h, signal }) => {
     const placed = `${h.repo}-placed`;
-    h.spawned.push(placed);
+    h.trackWorktree(placed);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["worktree", "add", "-b", "feat/placed", placed, "main"], { cwd: h.repo }),
       { signal, env: defaultEnv });
@@ -656,10 +665,10 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await readWorktreeLock(io.exec, placed)).toBeUndefined();
   });
 
-  it("cold-start accepts an aliased checkout path without minting a locus record", async ({ signal }) => {
+  it<HarnessContext>("cold-start accepts an aliased checkout path without minting a locus record", async ({ h, signal }) => {
     const alias = `${h.repo}-alias`;
     await symlink(h.repo, alias, process.platform === "win32" ? "junction" : "dir");
-    h.cleanupPaths.push(alias);
+    h.trackDir(alias);
     const { store } = createLifecycleHarness();
 
     const outcome = await runInProcessAt(h.repo, () =>
@@ -682,7 +691,7 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await pathExists(lociRoot)).toBe(false);
   });
 
-  it("create-new: copies registered gitignored harness dirs from the primary worktree only", async ({ signal }) => {
+  it<HarnessContext>("create-new: copies registered gitignored harness dirs from the primary worktree only", async ({ h, signal }) => {
     await mkdir(join(h.repo, ".codex", "skills"), { recursive: true });
     await writeFile(join(h.repo, ".codex", "skills", "arc.txt"), "copied from primary\n");
     await mkdir(join(h.repo, ".unregistered-harness"), { recursive: true });
@@ -698,7 +707,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: "harnessed",
       branch: "plan/harnessed",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const outcome = await runInProcessAt(h.repo, () =>
       runCreateNew(
@@ -715,7 +724,7 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await pathExists(join(wt, ".unregistered-harness", "secret.txt"))).toBe(false);
   });
 
-  it("graduate: an existing backlog stub graduates onto its branch (never mis-scaffolds), its checkout locked", async ({ signal }) => {
+  it<HarnessContext>("graduate: an existing backlog stub graduates onto its branch (never mis-scaffolds), its checkout locked", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/widget", "widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
@@ -725,7 +734,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: "widget",
       branch: "plan/widget",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     // The name collision routes to graduate, not create-new.
     const dispatch = resolveStartDispatch(await indexOf(h.repo), "widget");
@@ -769,13 +778,14 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await readWorktreeLock(h.io.exec, wt)).toBe(PROJECTION_LOCK_REASON);
   });
 
-  it.for([false, true])("graduate: protects a retained placement after workspace failure, with lock failure %s", async (lockFails, { signal }) => {
+  it.for([false, true])("graduate: protects a retained placement after workspace failure, with lock failure %s", async (lockFails, context) => {
+    const { h, signal } = context as TestContext & HarnessContext;
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/widget", "widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
     const input = StartCommandInputSchema.parse({ name: "widget" });
     const wt = resolveWorktreeLocation({ template: h.locationTemplate, repo: basename(h.repo), name: input.name!, branch: "plan/widget" });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
     const notes = join(wt, ".arc/user", IDENTITY, "widget/SESSION-NOTES.md");
     let denied = true;
     const io: UserIOContext = {
@@ -820,12 +830,12 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await readFile(notes, "utf8")).toBe("Retained graduation notes.\n");
   });
 
-  it("graduate handler: reports a retained checkout and its foreign lock after a workspace failure", async ({ signal }) => {
+  it<HarnessContext>("graduate handler: reports a retained checkout and its foreign lock after a workspace failure", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/widget", "widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });
@@ -845,7 +855,7 @@ describe("arc start dispatch — against real worktrees", () => {
       { signal, env: inRepoEnv });
     await runInProcessAt(h.repo, () => h.io.exec("git", ["push", "-u", "origin", "main"]), { signal, env: inRepoEnv });
     const wt = resolveWorktreeLocation({ template: h.locationTemplate, repo: basename(h.repo), name: "widget", branch: "plan/widget" });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const result = await runHandlerAt(h.repo, () => handleStart("widget", { yes: true },
       makeInteractionContext({ noInput: true, yes: "compatibility" })), { signal, env: inRepoEnv })
@@ -858,12 +868,12 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await pathExists(join(wt, ".arc/active/meta-widget.md"))).toBe(true);
   });
 
-  it("graduate handler: a sole lock failure retains applied graduation and stops successful completion", async ({ signal }) => {
+  it<HarnessContext>("graduate handler: a sole lock failure retains applied graduation and stops successful completion", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/widget", "widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
     const remote = `${h.repo}-origin.git`;
-    h.cleanupPaths.push(remote);
+    h.trackDir(remote);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });
@@ -872,7 +882,7 @@ describe("arc start dispatch — against real worktrees", () => {
     await h.io.exec("git", ["config", "arc.identity", IDENTITY]);
     const wt = resolveWorktreeLocation({ template: h.locationTemplate, repo: basename(h.repo),
       name: "widget", branch: "plan/widget" });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
     const factory = denySpawnLocks();
     let result;
     try {
@@ -892,7 +902,7 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await readWorktreeLock(h.io.exec, wt)).toBe(PROJECTION_LOCK_REASON);
   });
 
-  it("graduate --here: cuts the branch in the current checkout, no worktree spawned", async ({ signal }) => {
+  it<HarnessContext>("graduate --here: cuts the branch in the current checkout, no worktree spawned", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/widget", "widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
@@ -929,7 +939,7 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await pathExists(spawnWt)).toBe(false);
   });
 
-  it("worktree-occupancy (in-place): graduating --here into a checkout already holding an active WU is rejected", async ({ signal }) => {
+  it<HarnessContext>("worktree-occupancy (in-place): graduating --here into a checkout already holding an active WU is rejected", async ({ h, signal }) => {
     // An active WU already occupies the *current* checkout on a different branch.
     // An in-place graduate would check the new branch out alongside it — the real
     // foot-gun (two metas in one checkout's `active/`), so it MUST reject.
@@ -963,7 +973,7 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await pathExists(join(h.repo, ".arc", "backlog", "planned", "widget", "meta-widget.md"))).toBe(true);
   });
 
-  it("worktree-occupancy (spawn): graduating into a fresh worktree ignores an invoking-checkout occupant", async ({ signal }) => {
+  it<HarnessContext>("worktree-occupancy (spawn): graduating into a fresh worktree ignores an invoking-checkout occupant", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "backlog/planned/widget", "widget", "Planning", "[none]"),
       { signal, env: inRepoEnv });
@@ -979,7 +989,7 @@ describe("arc start dispatch — against real worktrees", () => {
       name: "widget",
       branch: "plan/widget",
     });
-    h.spawned.push(wt);
+    h.trackWorktree(wt);
 
     const result = await runInProcessAt(h.repo, () =>
       runGraduate(
@@ -1008,7 +1018,7 @@ describe("arc start dispatch — against real worktrees", () => {
     expect(await pathExists(join(h.repo, ".arc", "backlog", "planned", "widget", "meta-widget.md"))).toBe(true);
   });
 
-  it("refuse: an already-Active WU is refused as occupied (no mutation)", async ({ signal }) => {
+  it<HarnessContext>("refuse: an already-Active WU is refused as occupied (no mutation)", async ({ h, signal }) => {
     await runInProcessAt(h.repo, () =>
       commitMeta(h.repo, "active", "solo", "Active", "feat/solo"),
       { signal, env: defaultEnv });
@@ -1023,11 +1033,12 @@ describe("arc start dispatch — against real worktrees", () => {
     ["Planning", "is already started"], ["Active", "is occupied"], ["Integrating", "is in review"],
   ] as const)(
     "refuses a live sibling in %s from a foreign checkout without minting another branch",
-    async ([state, reason], { signal }) => {
+    async ([state, reason], context) => {
+      const { h, signal } = context as TestContext & HarnessContext;
       const slug = `foreign-${state.toLowerCase()}`;
       const branch = `feat/${slug}`;
       const remote = `${h.repo}-origin.git`;
-      h.cleanupPaths.push(remote);
+      h.trackDir(remote);
       await runInProcessAt(h.repo, () =>
         execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
         { signal, env: inRepoEnv });
@@ -1062,7 +1073,7 @@ describe("arc start dispatch — against real worktrees", () => {
     },
   );
 
-  it("fetches and refuses a live sibling that has never had a local remote-tracking ref", async ({ signal }) => {
+  it<HarnessContext>("fetches and refuses a live sibling that has never had a local remote-tracking ref", async ({ h, signal }) => {
     const slug = "never-fetched-sibling";
     const branch = `feat/${slug}`;
     const remote = `${h.repo}-origin.git`;
@@ -1073,8 +1084,9 @@ describe("arc start dispatch — against real worktrees", () => {
       name: slug,
       branch: `plan/${slug}`,
     });
-    h.cleanupPaths.push(remote, sibling);
-    h.spawned.push(duplicateWorktree);
+    h.trackDir(remote);
+    h.trackDir(sibling);
+    h.trackWorktree(duplicateWorktree);
     await runInProcessAt(h.repo, () =>
       execFileAsync("git", ["init", "--bare", "--initial-branch=main", remote]),
       { signal, env: inRepoEnv });

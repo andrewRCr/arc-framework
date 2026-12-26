@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { promisify } from "node:util";
 
-import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, type TestContext } from "vitest";
 
 import { CLI_PATH } from "../helpers/cli-spawn.js";
 import {
@@ -35,7 +35,7 @@ import { inProcessReview, localReviewResult, type PreparedLocalReview } from "..
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs, trackTestDirs } from "../helpers/temp-repo.js";
 import { readErrandRoutedObligation } from "../../src/scripts/review-gate/status-errand.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
 import { renderQueueSet } from "../../src/lib/inbox/queue-storage.js";
@@ -224,9 +224,9 @@ async function setPartialProtection(cwd: string): Promise<void> {
   await writeFile(path, updated, "utf-8");
 }
 
-async function createBareRemote(cwd: string, suffix: string, env = refEnv, roots?: string[]): Promise<string> {
+async function createBareRemote(cwd: string, suffix: string, env = refEnv, trackDir?: ReturnType<typeof trackTestDirs>): Promise<string> {
   const remoteDir = `${cwd}-${suffix}.git`;
-  roots?.push(remoteDir);
+  trackDir?.(remoteDir);
   await execFileAsync("git", ["init", "--bare", "--initial-branch=main", remoteDir], { env: { ...process.env, ...env } });
   await git(cwd, ["remote", "add", "origin", remoteDir], env);
   await git(cwd, ["push", "-u", "origin", "main"], env);
@@ -246,21 +246,18 @@ async function invokeReview(cwd: string, command: string[], request: unknown): P
   return JSON.parse(result.stdout.trim()) as ReviewEnvelope;
 }
 
-// in each block below, every test copies the repository its hook made into a variable of its own: a test cut at its
-// time limit runs on beside the next one, and the block's variable would by then name the next test's repository
+interface ErrandContext {
+  tmpDir: string;
+}
+
 describe("arc errand merge", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized");
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("refuses an invalid lane through the built destructive command boundary", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses an invalid lane through the built destructive command boundary", async ({ tmpDir }) => {
     const result = await runArcWithStdin(
       ["errand", "merge", "example", "-", "--json"],
       tmpDir,
@@ -349,18 +346,13 @@ function recordMergedBranch(branchFile: string): { command: readonly string[] } 
 }
 
 describe("arc errand check", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized");
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("reports no overlap as JSON when no other work unit is in flight", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("reports no overlap as JSON when no other work unit is in flight", async ({ tmpDir }) => {
     const result = await runArc(
       ["errand", "check", "--target", "docs/x.md", "--json"],
       tmpDir,
@@ -433,7 +425,6 @@ async function stageApprovedFix(repository: string): Promise<void> {
 describe("arc review respond for an Errand", () => {
   const initializedShape = { kind: "plain", key: "errand-review-response-initialized-v1" } as const;
   let initializedTemplate: PreparedRepositoryTemplate | undefined;
-  const dirs: string[] = [];
 
   beforeAll(async () => {
     initializedTemplate = await prepareRepositoryTemplate(initializedShape, async () => {
@@ -453,16 +444,11 @@ describe("arc review respond for an Errand", () => {
     if (initializedTemplate !== undefined) await cleanupTempDir(initializedTemplate.root);
   });
 
-  afterEach(async () => {
-    await removeGitBackedDirs(dirs.splice(0));
-  });
-
   /** Open a full-protection Errand whose committed change carries one reviewed major finding. */
-  async function errandWithReviewedFinding() {
+  async function errandWithReviewedFinding(trackDir: ReturnType<typeof trackTestDirs>) {
     if (initializedTemplate === undefined) throw new Error("initialized Errand template is unavailable");
-    const repository = await copyPreparedRepository(initializedTemplate, initializedShape);
-    dirs.push(repository);
-    dirs.push(await createBareRemote(repository, "review-response"));
+    const repository = trackDir(await copyPreparedRepository(initializedTemplate, initializedShape));
+    await createBareRemote(repository, "review-response", refEnv, trackDir);
 
     const opened = await runArcAnchored([
       "errand", "open", "repair-review-state", "--json",
@@ -493,8 +479,9 @@ describe("arc review respond for an Errand", () => {
     return { repository, prepared, source, invocation };
   }
 
-  it("persists and idempotently replays a verified fix without Candidate lineage", async () => {
-    const { repository, source } = await errandWithReviewedFinding();
+  it("persists and idempotently replays a verified fix without Candidate lineage", async (context) => {
+    const trackDir = trackTestDirs(context);
+    const { repository, source } = await errandWithReviewedFinding(trackDir);
     const proposed = await invokeReview(repository, ["review", "respond", "-"], withReviewReport({
       schemaVersion: 1,
       source,
@@ -532,8 +519,9 @@ describe("arc review respond for an Errand", () => {
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
   }, timeLimit("interim60s"));
 
-  it("settles the Errand through an incremental correction pass after its verified fix", async () => {
-    const { repository, prepared, source, invocation } = await errandWithReviewedFinding();
+  it("settles the Errand through an incremental correction pass after its verified fix", async (context) => {
+    const trackDir = trackTestDirs(context);
+    const { repository, prepared, source, invocation } = await errandWithReviewedFinding(trackDir);
     const dispositions = approveDispositions(await inProcessReview.respond(repository, {
       schemaVersion: 1,
       source,
@@ -660,26 +648,20 @@ describe("arc errand JSON topology failures", () => {
 });
 
 describe("arc errand leave", () => {
-  let createdRepository: string;
-
-  beforeEach(async () => {
-    createdRepository = await initializedRepository("initialized-and-committed");
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdRepository);
-  });
-
-  it("exposes exact foreign-generation confirmation on the owning verb", async () => {
-    const repository = createdRepository;
+  it<ErrandContext>("exposes exact foreign-generation confirmation on the owning verb", async ({ tmpDir: repository }) => {
     const result = await runArc(["errand", "leave", "--help"], repository);
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("--confirm-foreign-generation <generation>");
   });
 
-  it("refuses partial mode through the shared JSON result", async () => {
-    const repository = createdRepository;
+  it<ErrandContext>("refuses partial mode through the shared JSON result", async ({ tmpDir: repository }) => {
     const result = await runArc([
       "errand", "leave", "anything", "--state", "paused", "--json",
     ], repository);
@@ -692,8 +674,7 @@ describe("arc errand leave", () => {
     });
   });
 
-  it("refuses a blank base before attempting to leave", async () => {
-    const repository = createdRepository;
+  it<ErrandContext>("refuses a blank base before attempting to leave", async ({ tmpDir: repository }) => {
     await setFullProtection(repository);
     const configPath = join(repository, ".arc", "system", "arc-config.yml");
     const config = await readFile(configPath, "utf-8");
@@ -716,18 +697,13 @@ describe("arc errand leave", () => {
 });
 
 describe("arc errand open", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("exposes JSON output and branch-type selection", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("exposes JSON output and branch-type selection", async ({ tmpDir }) => {
     const result = await runArc(["errand", "open", "--help"], tmpDir);
 
     expect(result.exitCode).toBe(0);
@@ -735,8 +711,7 @@ describe("arc errand open", () => {
     expect(result.stdout).toContain("--type <type>");
   });
 
-  it("redirects a nested Errand open through the active Errand's leave boundary", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("redirects a nested Errand open through the active Errand's leave boundary", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -761,8 +736,7 @@ describe("arc errand open", () => {
     }
   });
 
-  it("leaves the free primary to another session when --isolate provisions a transient", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("leaves the free primary to another session when --isolate provisions a transient", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -796,8 +770,7 @@ describe("arc errand open", () => {
     }
   });
 
-  it("reports an open Errand's edit to another checkout's check, never to its own", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("reports an open Errand's edit to another checkout's check, never to its own", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -833,8 +806,7 @@ describe("arc errand open", () => {
     }
   });
 
-  it("refuses --isolate under partial protection with a retry that opens the free primary", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses --isolate under partial protection with a retry that opens the free primary", async ({ tmpDir }) => {
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "track initialized project"]);
     const remoteDir = await createBareRemote(tmpDir, "partial-isolate-remote");
@@ -862,15 +834,15 @@ describe("arc errand open", () => {
     }
   });
 
-  it.each([
+  it.for([
     { operation: "errand-open", args: ["errand", "open", "bad slug", "--json"] },
     {
       operation: "errand-link",
       args: ["errand", "link", "bad slug", "--from-inbox", "Any capture", "--json"],
     },
     { operation: "errand-close", args: ["errand", "close", "bad slug", "--json"] },
-  ])("returns one JSON $operation result when command input is invalid", async ({ operation, args }) => {
-    const tmpDir = createdTmpDir;
+  ])("returns one JSON $operation result when command input is invalid", async ({ operation, args }, context) => {
+    const { tmpDir } = context as TestContext & ErrandContext;
     const result = await runArc(args, tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -882,8 +854,7 @@ describe("arc errand open", () => {
     expect(result.stderr).toBe("");
   });
 
-  it("cuts a warm continuation Errand from the freshly synchronized remote base", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("cuts a warm continuation Errand from the freshly synchronized remote base", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await setBasePullAlways(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -915,8 +886,7 @@ describe("arc errand open", () => {
     }
   });
 
-  it("rejects unsupported branch types before mutation", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("rejects unsupported branch types before mutation", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "open", "new-thing", "--type", "feat"], tmpDir);
@@ -927,20 +897,15 @@ describe("arc errand open", () => {
 });
 
 describe("arc errand open over the in-repo store", () => {
-  let createdTmpDir: string;
-
   // Reading an Errand through `arc status <slug>` is the in-repo store's; the store resolves the slug to the Errand's
   // record and refuses it as no work unit.
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed", { store: "in-repo" });
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed", { store: "in-repo" }));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("does not flag a just-opened errand branch as no-record-or-meta residue on status <slug>", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("does not flag a just-opened errand branch as no-record-or-meta residue on status <slug>", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"], inRepoEnv);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"], inRepoEnv);
@@ -973,20 +938,15 @@ describe("arc errand open over the in-repo store", () => {
 });
 
 describe("tracked ROADMAP regen with errand records", () => {
-  let createdTmpDir: string;
-
   // Regenerating a tracked ROADMAP is the in-repo store's; the store keeps no ROADMAP to regenerate.
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("arc-in-git-and-committed", { store: "in-repo" });
-    await setFullProtection(createdTmpDir);
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("arc-in-git-and-committed", { store: "in-repo" }));
+    context.tmpDir = tmpDir;
+    await setFullProtection(tmpDir);
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("does not flag a just-opened errand branch as residue in the regen advisory", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("does not flag a just-opened errand branch as residue in the regen advisory", async ({ tmpDir }) => {
     await git(tmpDir, ["add", "-A"], inRepoEnv);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"], inRepoEnv);
     const remoteDir = await createBareRemote(tmpDir, "roadmap-remote", inRepoEnv);
@@ -1016,8 +976,7 @@ describe("tracked ROADMAP regen with errand records", () => {
     }
   });
 
-  it("still flags a record-less typed branch as residue (fail-safe preserved)", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("still flags a record-less typed branch as residue (fail-safe preserved)", async ({ tmpDir }) => {
     await git(tmpDir, ["switch", "-c", "chore/no-record"], inRepoEnv);
 
     const stub = await runArc(
@@ -1031,18 +990,13 @@ describe("tracked ROADMAP regen with errand records", () => {
 });
 
 describe("arc errand close", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("completes a clean full-protection Errand that has no tracked change", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("completes a clean full-protection Errand that has no tracked change", async ({ tmpDir }) => {
     const slug = "operational-only";
     const offeredTitle = "Run the next queued Errand";
     await setFullProtection(tmpDir);
@@ -1073,8 +1027,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("retains the merged-change-request requirement when a full-protection Errand has a commit", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("retains the merged-change-request requirement when a full-protection Errand has a commit", async ({ tmpDir }) => {
     const slug = "tracked-change";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1101,8 +1054,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("closes a pushed partial Errand and releases its primary occupancy", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("closes a pushed partial Errand and releases its primary occupancy", async ({ tmpDir }) => {
     const remoteDir = `${tmpDir}-remote.git`;
     const offeredTitle = "Run the next partial-mode Errand";
     await execFileAsync("git", ["init", "--bare", remoteDir]);
@@ -1139,12 +1091,12 @@ describe("arc errand close", () => {
     }
   });
 
-  it.each([
+  it.for([
     ["merged", "2", "baseRefName,headRefName,headRefOid"],
     ["all", "100", "number,state,baseRefName,headRefName,headRefOid,reviewDecision"],
     ["all", "100", "number,state,baseRefName,headRefName,headRefOid,reviewDecision,mergeCommit"],
-  ])("reports only the seeded generation for PR queries with state %s (%s, %s)", async (state, limit, fields) => {
-    const tmpDir = createdTmpDir;
+  ] as const)("reports only the seeded generation for PR queries with state %s (%s, %s)", async ([state, limit, fields], context) => {
+    const { tmpDir } = context as TestContext & ErrandContext;
     const branch = "chore/repair-12345678";
     await seedOpenV3Errand(tmpDir, "repair", branch);
     const head = (await git(tmpDir, ["rev-parse", branch])).trim();
@@ -1164,8 +1116,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("finalizes an ordinary v3 Errand from exact merged host truth", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("finalizes an ordinary v3 Errand from exact merged host truth", async ({ tmpDir }) => {
     const slug = "merged-v3";
     const branch = `chore/${slug}`;
     await setFullProtection(tmpDir);
@@ -1196,8 +1147,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("prunes a stale remote-tracking ref when the merged Errand head is already gone", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("prunes a stale remote-tracking ref when the merged Errand head is already gone", async ({ tmpDir }) => {
     const slug = "merged-v3-host-deleted-head";
     const branch = `chore/${slug}`;
     const trackingRef = `refs/remotes/origin/${branch}`;
@@ -1230,8 +1180,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("refuses an occupied Errand after its checkout leaves the exact branch", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses an occupied Errand after its checkout leaves the exact branch", async ({ tmpDir }) => {
     const slug = "merged-v3-from-base";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1256,8 +1205,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("settles its occupied primary checkout before terminal finalization", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("settles its occupied primary checkout before terminal finalization", async ({ tmpDir }) => {
     const slug = "merged-v3-occupied-primary";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1283,8 +1231,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("retains terminal state when its occupied checkout is dirty", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("retains terminal state when its occupied checkout is dirty", async ({ tmpDir }) => {
     const slug = "merged-v3-dirty-primary";
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
@@ -1319,8 +1266,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("removes its occupied spawned checkout before terminal finalization", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("removes its occupied spawned checkout before terminal finalization", async ({ tmpDir }) => {
     const slug = "merged-v3-occupied-spawn";
     let spawnedPath: string | null = null;
     await setFullProtection(tmpDir);
@@ -1366,10 +1312,9 @@ describe("arc errand close", () => {
     }
   });
 
-  it.runIf(process.platform !== "win32")(
+  it.runIf(process.platform !== "win32")<ErrandContext>(
     "completes the close when the checkout leaves base during ref teardown",
-    async () => {
-      const tmpDir = createdTmpDir;
+    async ({ tmpDir }) => {
       const slug = "merged-v3-displaced-during-teardown";
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-teardown-displacement-"));
       const triggerPath = join(gitDir, "switch-after-ref-fetch");
@@ -1446,13 +1391,13 @@ describe("arc errand close", () => {
     },
   );
 
-  it.runIf(process.platform !== "win32").each([
+  it.runIf(process.platform !== "win32").for([
     { change: "a tracked change", slug: "merged-v3-switch-at-local-delete", tracked: true },
     { change: "no change", slug: "unchanged-switch-at-local-delete", tracked: false },
   ])(
     "finishes when a linked checkout switches onto the branch at its local delete, naming a restore that keeps its edits ($change)",
-    async ({ slug, tracked }) => {
-      const tmpDir = createdTmpDir;
+    async ({ slug, tracked }, context) => {
+      const { tmpDir } = context as TestContext & ErrandContext;
       const linkedBranch = "feat/local-delete-race";
       const linkedDir = `${tmpDir}-local-delete-race`;
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-local-delete-switch-"));
@@ -1554,10 +1499,9 @@ describe("arc errand close", () => {
     },
   );
 
-  it.runIf(process.platform !== "win32")(
+  it.runIf(process.platform !== "win32")<ErrandContext>(
     "retains a merged Errand checked out by a registered linked worktree",
-    async () => {
-      const tmpDir = createdTmpDir;
+    async ({ tmpDir }) => {
       const slug = "merged-v3-linked-worktree-occupancy";
       const captureTitle = "Retain linked worktree occupancy";
       const linkedDir = `${tmpDir}-errand-occupancy`;
@@ -1601,8 +1545,7 @@ describe("arc errand close", () => {
     },
   );
 
-  it("refuses base-context finalization when the checkout marker is malformed", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses base-context finalization when the checkout marker is malformed", async ({ tmpDir }) => {
     const slug = "merged-v3-malformed-marker";
     const markerPath = join(tmpDir, ".arc", "system", ".internal", "worktree-marker.json");
     await setFullProtection(tmpDir);
@@ -1631,8 +1574,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("refuses merged v3 finalization from outside its occupied checkout", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses merged v3 finalization from outside its occupied checkout", async ({ tmpDir }) => {
     const slug = "occupied-v3";
     const observerDir = `${tmpDir}-observer`;
     await setFullProtection(tmpDir);
@@ -1669,8 +1611,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("is a clean no-op when no record exists for the slug", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("is a clean no-op when no record exists for the slug", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "close", "never-opened"], tmpDir);
@@ -1678,8 +1619,7 @@ describe("arc errand close", () => {
     expect(result.exitCode).toBe(0);
   });
 
-  it("rejects the removed --force option before mutating a v3 tail", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("rejects the removed --force option before mutating a v3 tail", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await seedAwaitingV3Errand(tmpDir, "exact-tail");
 
@@ -1691,8 +1631,7 @@ describe("arc errand close", () => {
     expect((await readErrand(tmpDir, "exact-tail")).record).toMatchObject({ state: "awaiting-merge" });
   });
 
-  it("refuses an awaiting v3 tail before host access when origin is absent", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses an awaiting v3 tail before host access when origin is absent", async ({ tmpDir }) => {
     const ghDir = await mkdtemp(join(tmpdir(), "arc-gh-unexpected-"));
     const marker = join(ghDir, "called");
     const PATH = await writeFakeProgram(ghDir, "gh", {
@@ -1720,8 +1659,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("archives the originating capture with the Errand when opened with --from-inbox (the producer→drain leg)", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("archives the originating capture with the Errand when opened with --from-inbox (the producer→drain leg)", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -1757,8 +1695,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("returns pure JSON errors for missing and malformed inbox link evidence", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("returns pure JSON errors for missing and malformed inbox link evidence", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
     await seedCapture(tmpDir, "Other capture", "0a1b2c3d");
 
@@ -1786,19 +1723,14 @@ describe("arc errand close", () => {
 });
 
 describe("arc errand abandon", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
-    await setFullProtection(createdTmpDir);
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
+    await setFullProtection(tmpDir);
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("retires a preserved identity-only claim and reaps its zero-delta branch", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("retires a preserved identity-only claim and reaps its zero-delta branch", async ({ tmpDir }) => {
     await seedOpenV3Errand(tmpDir, "discard");
 
     const result = await runArc([
@@ -1817,8 +1749,7 @@ describe("arc errand abandon", () => {
     expect((await readErrand(tmpDir, "discard")).placement).toBe("completed");
   });
 
-  it("preserves a branch with a committed result outside base", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("preserves a branch with a committed result outside base", async ({ tmpDir }) => {
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
     const remoteDir = await createBareRemote(tmpDir, "abandon-unique-remote");
@@ -1844,8 +1775,7 @@ describe("arc errand abandon", () => {
     }
   });
 
-  it("retains the originating capture and leaves no branch residue for the next session", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("retains the originating capture and leaves no branch residue for the next session", async ({ tmpDir }) => {
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
     const remoteDir = await createBareRemote(tmpDir, "abandon-capture-remote");
@@ -1875,8 +1805,7 @@ describe("arc errand abandon", () => {
     }
   });
 
-  it("returns one JSON error when the configured base is empty", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("returns one JSON error when the configured base is empty", async ({ tmpDir }) => {
     const configPath = join(tmpDir, ".arc", "system", "arc-config.yml");
     const config = await readFile(configPath, "utf-8");
     const updated = config.replace("branch.base: main", "branch.base: '   '");
@@ -1894,8 +1823,7 @@ describe("arc errand abandon", () => {
     expect(result.stderr).toBe("");
   });
 
-  it("returns one JSON error when abandon input is invalid", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("returns one JSON error when abandon input is invalid", async ({ tmpDir }) => {
     const result = await runArc(["errand", "abandon", "bad slug", "--json"], tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -1907,8 +1835,7 @@ describe("arc errand abandon", () => {
     expect(result.stderr).toBe("");
   });
 
-  it("abandons a clean partial Errand and releases its primary occupancy", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("abandons a clean partial Errand and releases its primary occupancy", async ({ tmpDir }) => {
     const remoteDir = `${tmpDir}-remote.git`;
     await execFileAsync("git", ["init", "--bare", remoteDir]);
     try {
@@ -1943,18 +1870,13 @@ describe("arc errand abandon", () => {
 });
 
 describe("arc errand retire", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
-  });
-
-  it("is no longer a registered independent identity transition", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("is no longer a registered independent identity transition", async ({ tmpDir }) => {
     const result = await runArc(["errand", "retire", "anything"], tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -1963,28 +1885,20 @@ describe("arc errand retire", () => {
 });
 
 describe("arc errand promote", () => {
-  let createdTmpDir: string;
-  const roots: string[] = [];
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
-    roots.push(createdTmpDir);
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await removeGitBackedDirs(roots.splice(0));
-  });
-
-  it("exposes exact foreign-generation confirmation on promotion", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("exposes exact foreign-generation confirmation on promotion", async ({ tmpDir }) => {
     const result = await runArc(["errand", "promote", "--help"], tmpDir);
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("--confirm-foreign-generation <generation>");
   });
 
-  it("refuses under partial protection", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("refuses under partial protection", async ({ tmpDir }) => {
     const result = await runArc(["errand", "promote", "anything", "--floor", "scale", "--json"], tmpDir);
 
     expect(result.exitCode).toBe(1);
@@ -1996,8 +1910,7 @@ describe("arc errand promote", () => {
     });
   });
 
-  it("requires --floor — the crossed floor is the agent's judgment", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("requires --floor — the crossed floor is the agent's judgment", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "promote", "growing", "--name", "growth"], tmpDir);
@@ -2005,8 +1918,7 @@ describe("arc errand promote", () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it("returns one typed JSON error when --floor is missing", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("returns one typed JSON error when --floor is missing", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);
 
     const result = await runArc(["errand", "promote", "growing", "--name", "growth", "--json"], tmpDir);
@@ -2022,14 +1934,15 @@ describe("arc errand promote", () => {
     });
   });
 
-  it("settles its promotion in one write, keeping the checkout for the new work unit", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("settles its promotion in one write, keeping the checkout for the new work unit", async (context) => {
+    const { tmpDir } = context;
+    const trackDir = trackTestDirs(context);
     const slug = "growing";
     const markerPath = join(tmpDir, ".arc", "system", ".internal", "worktree-marker.json");
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    await createBareRemote(tmpDir, "promotion", refEnv, roots);
+    await createBareRemote(tmpDir, "promotion", refEnv, trackDir);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: timeLimit("interim60s") });
@@ -2080,21 +1993,16 @@ describe("arc errand promote", () => {
 });
 
 describe("arc errand promote over the in-repo store", () => {
-  let createdTmpDir: string;
-  const roots: string[] = [];
-
   // Committing a promotion's receipt before retiring the Errand is the in-repo store's; the store settles in its write.
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed", { store: "in-repo" });
-    roots.push(createdTmpDir);
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed", { store: "in-repo" }));
+    context.tmpDir = tmpDir;
   });
 
-  afterEach(async () => {
-    await removeGitBackedDirs(roots.splice(0));
-  });
-
-  it("commits its exact receipt before retiring identity and primary occupancy", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("commits its exact receipt before retiring identity and primary occupancy", async (context) => {
+    const { tmpDir } = context;
+    const trackDir = trackTestDirs(context);
     const slug = "growing";
     const promote = [
       "errand", "promote", slug, "--name", "growth", "--type", "feat", "--floor", "scale", "--json",
@@ -2102,7 +2010,7 @@ describe("arc errand promote over the in-repo store", () => {
     await setFullProtection(tmpDir);
     await git(tmpDir, ["add", "-A"], inRepoEnv);
     await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"], inRepoEnv);
-    await createBareRemote(tmpDir, "promotion", inRepoEnv, roots);
+    await createBareRemote(tmpDir, "promotion", inRepoEnv, trackDir);
     await resetEditorDocumentsProvisioning(tmpDir);
 
     const prepared = await runArcAnchoredSequence([
@@ -2160,14 +2068,10 @@ describe("arc errand promote over the in-repo store", () => {
 });
 
 describe("the Errand close boundary after the base advances", () => {
-  let createdTmpDir: string;
-
-  beforeEach(async () => {
-    createdTmpDir = await initializedRepository("initialized-and-committed");
-  });
-
-  afterEach(async () => {
-    await cleanupTempDir(createdTmpDir);
+  beforeEach<ErrandContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const tmpDir = trackDir(await initializedRepository("initialized-and-committed"));
+    context.tmpDir = tmpDir;
   });
 
   /**
@@ -2200,8 +2104,7 @@ describe("the Errand close boundary after the base advances", () => {
     ];
   }
 
-  it("closes the Errand after an advance sharing no path with it", async () => {
-    const tmpDir = createdTmpDir;
+  it<ErrandContext>("closes the Errand after an advance sharing no path with it", async ({ tmpDir }) => {
     const slug = "close-base-advanced";
     const host = await errandAwaitingClose(tmpDir, slug);
     const before = await git(tmpDir, ["rev-parse", "refs/remotes/origin/main"]);

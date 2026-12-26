@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { writeFakeProgram } from "./fake-program.js";
 import { promisify } from "node:util";
 
-import { afterAll, afterEach, describe, expect, it as vitestIt } from "vitest";
+import { afterAll, describe, expect, it as vitestIt } from "vitest";
 
 import { handleDeliveryEntryInspect } from "../../src/handlers/delivery-entry.js";
 import { handleInit } from "../../src/handlers/init.js";
@@ -122,7 +122,7 @@ import {
   cleanupTempDir,
   createTempRepo,
 } from "../helpers/integration.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs, trackTestDirs } from "../helpers/temp-repo.js";
 import {
   copyPreparedRepository,
   prepareRepositoryTemplate,
@@ -172,6 +172,7 @@ interface CaseState {
   signal: AbortSignal;
   inRepo: boolean;
   path?: string;
+  trackDir: ReturnType<typeof trackTestDirs>;
 }
 
 // a case cut at its time limit runs on beside the next one, so its calls need their own signal and settings
@@ -408,7 +409,6 @@ async function recordHostedPass(root: string, input: {
   return { operationId, attemptId, source: { kind: "hosted", attemptRef } };
 }
 
-const roots: string[] = [];
 const initializedShape = { kind: "plain", key: "candidate-lineage-initialized-v1" } as const;
 // Each store initializes its own template, on first use: `arc init` mints the registry ref only under the ref default.
 const initializedTemplates = new Map<boolean, Promise<PreparedRepositoryTemplate>>();
@@ -444,10 +444,6 @@ afterAll(async () => {
   if (failed.length > 0) throw new AggregateError(failed, "A store template failed to initialize.");
 });
 
-afterEach(async () => {
-  await removeGitBackedDirs(roots.splice(0));
-});
-
 function envelope(result: HandlerRunResult): Envelope {
   expect(result.exitCode, result.stderr || result.stdout).toBe(0);
   return JSON.parse(result.stdout.trim()) as Envelope;
@@ -480,8 +476,8 @@ async function invoke(root: string, command: string[], request: unknown): Promis
 async function fixture(options: {
   activeArtifactsOnBase?: boolean;
 } = {}): Promise<string> {
-  const root = await copyPreparedRepository(await initializedTemplate(), initializedShape);
-  roots.push(root);
+  const { trackDir } = caseState.getStore()!;
+  const root = trackDir(await copyPreparedRepository(await initializedTemplate(), initializedShape));
   const writeActiveArtifacts = async () => {
     await mkdir(join(root, ".arc", "active"), { recursive: true });
     await writeFile(join(root, ".arc", "active", "meta-example.md"), META, "utf8");
@@ -1203,8 +1199,8 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
   });
 
   it("projects a mechanically carried Candidate as the effective pre-publication target", async () => {
-    const root = await createTempRepo("arc-candidate-effective-target-");
-    roots.push(root);
+    const { trackDir } = caseState.getStore()!;
+    const root = trackDir(await createTempRepo("arc-candidate-effective-target-"));
     const initialized = await runArc(["init", "--yes", "--name", "example"], root);
     expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
     await writeFile(
@@ -2815,7 +2811,9 @@ export function registerCandidateLineageSuite(mode: CandidateLineageSuiteMode, p
   ) => {
     const selected = selectsCandidateLineageCase(mode, name, partition);
     if (!selected) return;
-    vitestIt(name, ({ signal }) => caseState.run({ signal, inRepo: IN_REPO_SUBJECTS.has(name) }, handler), timeout);
+    vitestIt(name, (context) => caseState.run({
+      signal: context.signal, inRepo: IN_REPO_SUBJECTS.has(name), trackDir: trackTestDirs(context),
+    }, handler), timeout);
   }) as typeof vitestIt;
   registerReviewFixCandidateLineage(it);
   registerReviewBearingIntegration(it);

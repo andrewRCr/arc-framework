@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { TestContext } from "vitest";
 import { sanitizeGitRepositoryEnvironment } from "../../src/lib/git/repository-environment.mjs";
 import { timeLimit, type TimeLimit } from "./time-limit.js";
 
@@ -204,6 +205,16 @@ export async function removeGitBackedDirs(
   const results = await Promise.allSettled(paths.map((path) => remove(path)));
   const failures = results.flatMap((result) => result.status === "rejected" ? [result.reason as unknown] : []);
   throwFailures(failures);
+}
+
+/** register directory cleanup for a test and return the function that records its paths */
+export function trackTestDirs(context: TestContext): (path: string) => string {
+  const testDirs: string[] = [];
+  context.onTestFinished(() => removeGitBackedDirs(testDirs));
+  return (path) => {
+    testDirs.push(path);
+    return path;
+  };
 }
 
 /** throw one failure as it is, or several as an `AggregateError` */

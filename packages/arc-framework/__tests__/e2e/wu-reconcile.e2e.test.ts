@@ -2,13 +2,14 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, type TestContext } from "vitest";
 
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc } from "./helpers.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { trackTestDirs } from "../helpers/temp-repo.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 
@@ -38,23 +39,25 @@ function meta(slug: string, branch: string, dependsOn: string): string {
   ].join("\n");
 }
 
+interface ReconcileContext {
+  repo: string;
+  transitionPath: string;
+  transitionRelativePath: string;
+  transitionContent: string;
+}
+
 // Every case here reconciles state the in-repo store keeps in tracked files: metas, specs, and notes staged in the
 // checkout, transition records that reach a branch by merge, a sibling worktree's own copy, an archived meta on its
 // branch, personal inbox targets, or a base tree read under full protection; or it needs no identity because
 // it only stages. The store rewrites records in one attributed write, and its cases follow.
 describe("arc wu reconcile", () => {
-  // each test copies what its hook made into a variable of its own: a test cut at its time limit runs on beside the
-  // next one, and by then the block's variable names the next test's folder
-  let createdRepo: string;
-  let createdTransitionPath: string;
-  let createdTransitionRelativePath: string;
-  let createdTransitionContent: string;
-
-  beforeEach(async () => {
-    createdRepo = await createTempRepo("arc-wu-reconcile-");
-    const active = join(createdRepo, ".arc", "active");
-    const planned = join(createdRepo, ".arc", "backlog", "planned");
-    const transitions = join(createdRepo, ".arc", "system", ".internal", "transitions");
+  beforeEach<ReconcileContext>(async (context) => {
+    const trackDir = trackTestDirs(context);
+    const repo = trackDir(await createTempRepo("arc-wu-reconcile-"));
+    context.repo = repo;
+    const active = join(repo, ".arc", "active");
+    const planned = join(repo, ".arc", "backlog", "planned");
+    const transitions = join(repo, ".arc", "system", ".internal", "transitions");
     await mkdir(active, { recursive: true });
     await mkdir(planned, { recursive: true });
     await mkdir(transitions, { recursive: true });
@@ -68,33 +71,28 @@ describe("arc wu reconcile", () => {
       meta("successor", "[none]", "[none]").replace("| Active |", "| Planning |"),
       "utf8",
     );
-    createdTransitionRelativePath = join(".arc", "system", ".internal", "transitions", "origin.json");
-    createdTransitionPath = join(createdRepo, createdTransitionRelativePath);
-    createdTransitionContent = canonicalize({
+    const transitionRelativePath = join(".arc", "system", ".internal", "transitions", "origin.json");
+    const transitionPath = join(repo, transitionRelativePath);
+    const transitionContent = canonicalize({
       schemaVersion: 2,
       origin: { name: "origin" },
       kind: "rename",
       successors: [{ name: "successor" }],
       incoming: [],
     });
-    await writeFile(createdTransitionPath, createdTransitionContent, "utf8");
-    await git(createdRepo, ["add", "--all"]);
-    await git(createdRepo, ["commit", "-m", "fixture"]);
+    Object.assign(context, { transitionPath, transitionRelativePath, transitionContent });
+    await writeFile(transitionPath, transitionContent, "utf8");
+    await git(repo, ["add", "--all"]);
+    await git(repo, ["commit", "-m", "fixture"]);
   });
 
-  afterEach(async () => {
-    await cleanupTempDir(createdRepo);
-  });
-
-  it("rejects the removed command group", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("rejects the removed command group", async ({ repo }) => {
     const removed = await runArc(["wu"], repo, { env: inRepoEnv });
     expect(removed.stdout + removed.stderr).toContain("unknown command 'wu'");
     expect(removed.exitCode).toBe(1);
   });
 
-  it("plans without writing, then applies and stages only the owned meta", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("plans without writing, then applies and stages only the owned meta", async ({ repo }) => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const before = await readFile(metaPath, "utf8");
 
@@ -117,8 +115,7 @@ describe("arc wu reconcile", () => {
     expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe(".arc/active/meta-dependent.md");
   });
 
-  it("applies without an identity because reconciliation is checkout-owned", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("applies without an identity because reconciliation is checkout-owned", async ({ repo }) => {
     await git(repo, ["config", "--unset", "arc.identity"]);
     await git(repo, ["config", "--unset", "user.name"]);
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
@@ -141,8 +138,7 @@ describe("arc wu reconcile", () => {
     expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe(".arc/active/meta-dependent.md");
   });
 
-  it("surfaces and applies reference-only reconcile through the shared command", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("surfaces and applies reference-only reconcile through the shared command", async ({ repo }) => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const specPath = join(repo, ".arc", "active", "spec-dependent.md");
     await writeFile(metaPath, meta("dependent", "main", "[none]"), "utf8");
@@ -208,8 +204,7 @@ describe("arc wu reconcile", () => {
     );
   });
 
-  it("keeps advisory-only apply pending and visible in human output", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("keeps advisory-only apply pending and visible in human output", async ({ repo }) => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const notesPath = join(repo, ".arc", "active", "notes-dependent.md");
     await writeFile(metaPath, meta("dependent", "main", "[none]"), "utf8");
@@ -236,8 +231,7 @@ describe("arc wu reconcile", () => {
     expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe("");
   });
 
-  it("surfaces a pending session reconcile without writing tracked state", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("surfaces a pending session reconcile without writing tracked state", async ({ repo }) => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const beforeMeta = await readFile(metaPath, "utf8");
     const beforeStatus = await git(repo, ["status", "--porcelain"]);
@@ -259,11 +253,7 @@ describe("arc wu reconcile", () => {
     expect(await git(repo, ["status", "--porcelain"])).toBe(beforeStatus);
   });
 
-  it("rechecks transition evidence that appears after the dependent entered integration", async () => {
-    const repo = createdRepo;
-    const transitionContent = createdTransitionContent;
-    const transitionPath = createdTransitionPath;
-    const transitionRelativePath = createdTransitionRelativePath;
+  it<ReconcileContext>("rechecks transition evidence that appears after the dependent entered integration", async ({ repo, transitionContent, transitionPath, transitionRelativePath }) => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     await writeFile(
       metaPath,
@@ -296,8 +286,7 @@ describe("arc wu reconcile", () => {
     });
   });
 
-  it("refuses to write a work unit owned by another branch", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("refuses to write a work unit owned by another branch", async ({ repo }) => {
     const dependentPath = join(repo, ".arc", "active", "meta-dependent.md");
     const successorPath = join(repo, ".arc", "backlog", "planned", "meta-successor.md");
     const beforeDependent = await readFile(dependentPath, "utf8");
@@ -316,8 +305,7 @@ describe("arc wu reconcile", () => {
     expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe("");
   });
 
-  it("leaves another worktree byte-identical until its own reconcile ceremony", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("leaves another worktree byte-identical until its own reconcile ceremony", async ({ repo }) => {
     const sibling = await mkdtemp(join(tmpdir(), "arc-wu-reconcile-sibling-"));
     await git(repo, ["worktree", "add", "-b", "feat/sibling", sibling]);
     try {
@@ -337,8 +325,7 @@ describe("arc wu reconcile", () => {
     }
   });
 
-  it("reconciles managed user targets", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("reconciles managed user targets", async ({ repo }) => {
     const userRoot = join(repo, ".arc", "user", "test-user");
     const sessionRoot = join(userRoot, "dependent");
     const inboxPath = join(userRoot, "INBOX.USER.md");
@@ -415,8 +402,7 @@ describe("arc wu reconcile", () => {
     expect(await readFile(sessionNotesPath, "utf8")).toBe(sessionBefore);
   });
 
-  it("exits without a plan when full-protection base materialization fails", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("exits without a plan when full-protection base materialization fails", async ({ repo }) => {
     const configRoot = join(repo, ".arc", "system");
     await mkdir(configRoot, { recursive: true });
     await writeFile(
@@ -442,8 +428,7 @@ describe("arc wu reconcile", () => {
     });
   });
 
-  it("keeps a clean checkout-owned reconcile silent without minting a locus record", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("keeps a clean checkout-owned reconcile silent without minting a locus record", async ({ repo }) => {
     const metaPath = join(repo, ".arc", "active", "meta-dependent.md");
     const lociRoot = join(repo, ".arc", "user", "test-user", ".internal", "loci");
     await writeFile(metaPath, meta("dependent", "main", "[none]"), "utf8");
@@ -487,8 +472,7 @@ describe("arc wu reconcile", () => {
     expect(await git(repo, ["rev-parse", "HEAD"])).toBe(beforeHead);
   });
 
-  it("reconciles an archived integration candidate from its conventional WU branch", async () => {
-    const repo = createdRepo;
+  it<ReconcileContext>("reconciles an archived integration candidate from its conventional WU branch", async ({ repo }) => {
     await git(repo, ["switch", "-c", "feat/dependent"]);
     const completed = join(repo, ".arc", "completed", "2026", "dependent");
     await mkdir(completed, { recursive: true });
@@ -517,13 +501,11 @@ describe("arc wu reconcile", () => {
 });
 
 describe("arc wu reconcile on the store", () => {
-  let repo: string | undefined;
-  afterEach(async () => { if (repo !== undefined) await cleanupTempDir(repo); repo = undefined; });
-
   /** `dependent`, Active in the store and bound to the primary on its branch, depends on `origin`, a backlog stub since
    * renamed `successor` through the store. */
-  async function storeFixture(options: { dependsOn?: string[]; records?: { kind: "work-item/spec" | "work-item/notes"; content: string }[] } = {}) {
-    repo = await createTempRepo("arc-wu-reconcile-store-");
+  async function storeFixture(context: TestContext, options: { dependsOn?: string[]; records?: { kind: "work-item/spec" | "work-item/notes"; content: string }[] } = {}) {
+    const trackDir = trackTestDirs(context);
+    const repo = trackDir(await createTempRepo("arc-wu-reconcile-store-"));
     const initialized = await runArc(["init", "--yes", "--name", "reconcile-test"], repo);
     expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
     await git(repo, ["config", "core.hooksPath", "/dev/null"]);
@@ -538,12 +520,13 @@ describe("arc wu reconcile on the store", () => {
     await writeFile(join(repo, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
     const renamed = await runArc(["rename", "origin", "successor"], repo);
     expect(renamed.exitCode, renamed.stdout + renamed.stderr).toBe(0);
-    const read = (reference = meta.reference) => readStoreRecord(repo as string, SlugSchema.parse("test-user"), reference);
+    const read = (reference = meta.reference) => readStoreRecord(repo, SlugSchema.parse("test-user"), reference);
     return { repo, meta, records, read };
   }
 
-  it("rejects the retired session-attachment option", async () => {
-    repo = await createTempRepo("arc-wu-reconcile-store-");
+  it("rejects the retired session-attachment option", async (context) => {
+    const trackDir = trackTestDirs(context);
+    const repo = trackDir(await createTempRepo("arc-wu-reconcile-store-"));
 
     const result = await runArc(["design-unit", "reconcile", "dependent", "--attach-session", "--json"], repo);
 
@@ -551,8 +534,8 @@ describe("arc wu reconcile on the store", () => {
     expect(result.stderr).toMatch(/unknown option '--attach-session'/u);
   });
 
-  it("plans without writing, then applies the renamed dependency in one store write, staging nothing", async () => {
-    const f = await storeFixture();
+  it("plans without writing, then applies the renamed dependency in one store write, staging nothing", async (context) => {
+    const f = await storeFixture(context);
     const before = await f.read();
 
     const planned = await runArc(["design-unit", "reconcile", "dependent", "--json"], f.repo);
@@ -572,8 +555,8 @@ describe("arc wu reconcile on the store", () => {
     expect(await git(f.repo, ["status", "--porcelain"])).toBe("");
   }, timeLimit("interim30s"));
 
-  it("surfaces a pending session reconcile without writing", async () => {
-    const f = await storeFixture();
+  it("surfaces a pending session reconcile without writing", async (context) => {
+    const f = await storeFixture(context);
     const before = await f.read();
 
     const result = await runArc(["status", "--session-init", "--json"], f.repo);
@@ -586,8 +569,8 @@ describe("arc wu reconcile on the store", () => {
     expect(await git(f.repo, ["status", "--porcelain"])).toBe("");
   }, timeLimit("interim30s"));
 
-  it("refuses to write a work unit the checkout does not hold", async () => {
-    const f = await storeFixture();
+  it("refuses to write a work unit the checkout does not hold", async (context) => {
+    const f = await storeFixture(context);
     const successor = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "successor" } });
     const before = await f.read();
     const successorBefore = await f.read(successor);
@@ -605,8 +588,8 @@ describe("arc wu reconcile on the store", () => {
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
   }, timeLimit("interim30s"));
 
-  it("keeps a clean reconcile silent without minting a locus record", async () => {
-    const f = await storeFixture({ dependsOn: [] });
+  it("keeps a clean reconcile silent without minting a locus record", async (context) => {
+    const f = await storeFixture(context, { dependsOn: [] });
     const lociRoot = join(f.repo, ".arc", "user", "test-user", ".internal", "loci");
     const before = await f.read();
     const beforeHead = await git(f.repo, ["rev-parse", "HEAD"]);
@@ -630,8 +613,8 @@ describe("arc wu reconcile on the store", () => {
     expect(await git(f.repo, ["rev-parse", "HEAD"])).toBe(beforeHead);
   }, timeLimit("interim30s"));
 
-  it("rewrites a reference in the work unit's spec record through the shared command", async () => {
-    const f = await storeFixture({ dependsOn: [],
+  it("rewrites a reference in the work unit's spec record through the shared command", async (context) => {
+    const f = await storeFixture(context, { dependsOn: [],
       records: [{ kind: "work-item/spec", content: "See `spec-origin.md`; origin remains narrative context.\n" }] });
     const spec = f.records[0]?.reference;
     if (spec === undefined) throw new Error("The fixture holds no spec record.");
@@ -662,8 +645,8 @@ describe("arc wu reconcile on the store", () => {
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
   }, timeLimit("interim30s"));
 
-  it("keeps advisory-only apply pending and visible in human output", async () => {
-    const f = await storeFixture({ dependsOn: [],
+  it("keeps advisory-only apply pending and visible in human output", async (context) => {
+    const f = await storeFixture(context, { dependsOn: [],
       records: [{ kind: "work-item/notes", content: "The origin remains narrative context.\n" }] });
     const notes = f.records[0]?.reference;
     if (notes === undefined) throw new Error("The fixture holds no notes record.");

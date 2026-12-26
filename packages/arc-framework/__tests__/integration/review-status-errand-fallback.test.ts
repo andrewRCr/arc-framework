@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { handleReviewHostedRequest, handleReviewResolve } from "../../src/handlers/review.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from
@@ -28,25 +28,21 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/p
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
-import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { createTempRepoCore, trackTestDirs } from "../helpers/temp-repo.js";
 import { runInProcessAt } from "../helpers/handler.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const basePath = process.env.PATH ?? "";
 const baseCwd = process.cwd();
-const roots: string[] = [];
-afterEach(async () => {
-  await removeGitBackedDirs(roots.splice(0));
-});
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {
   return (await execFileAsync("git", [...args], { cwd })).stdout.trim();
 }
 
-async function fallbackErrand(backend: "in-repo" | "ref", env: Readonly<Record<string, string>>) {
-  const primary = await createTempRepoCore({ prefix: "arc-errand-fallback-", identity: "andrew" });
-  roots.push(primary);
+async function fallbackErrand(backend: "in-repo" | "ref", env: Readonly<Record<string, string>>,
+  trackDir: ReturnType<typeof trackTestDirs>) {
+  const primary = trackDir(await createTempRepoCore({ prefix: "arc-errand-fallback-", identity: "andrew" }));
   await writeFile(join(primary, ".git/info/exclude"), ".arc/\n.arc-fixture/\n");
   const branch = "fix/fallback";
   const identity = TransientIdentityRecordV3Schema.parse({
@@ -65,7 +61,7 @@ async function fallbackErrand(backend: "in-repo" | "ref", env: Readonly<Record<s
   }
   const root = `${primary}-errand`;
   await git(primary, ["worktree", "add", "-b", branch, root, "HEAD"]);
-  roots.push(root);
+  trackDir(root);
   await writeWorktreeMarker(root, { spawnedByArc: true,
     createdFor: { kind: "errand", slug: identity.slug, claimId: identity.claimId },
     spawningIdentity: "andrew", createdAt: identity.createdAt, provisioning: "ready" });
@@ -149,8 +145,11 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
   it.for(["rate-limited", "transient-unavailable"] as const)(
     "submits the unchanged next-source action after %s without losing history or spending another pass",
     { timeout: timeLimit("interim60s") },
-    async (outcome, { signal }) => {
-      const fixture = await runInProcessAt(baseCwd, () => fallbackErrand(backend, env), { signal, env: { ...env, PATH: basePath } });
+    async (outcome, context) => {
+      const { signal } = context;
+      const trackDir = trackTestDirs(context);
+      const fixture = await runInProcessAt(baseCwd, () => fallbackErrand(backend, env, trackDir),
+        { signal, env: { ...env, PATH: basePath } });
       await runInProcessAt(fixture.root, async () => {
         const standardReview = { obligation: "required", reasons: ["sensitive-change-set"],
           rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,

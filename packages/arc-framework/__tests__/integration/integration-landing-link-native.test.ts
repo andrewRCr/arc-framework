@@ -1,7 +1,7 @@
 /** Already-landed native integration repairs durable traceability through the ordinary handler. */
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, type TestContext } from "vitest";
 import { handleIntegrationMerge } from "../../src/handlers/integration.js";
 import { IntegrationMergeResultSchema } from "../../src/scripts/integration/merge.js";
 import { integrationCheckpointLocation, persistIntegrationCheckpointComposition,
@@ -17,7 +17,7 @@ import { RecordReferenceSchema, sameOwner } from "../../src/lib/store/identity.j
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 import { lackingEndedHistory } from "../helpers/store/ended-history.js";
-import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { makeTempRoot, trackTestDirs } from "../helpers/temp-repo.js";
 import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
@@ -47,13 +47,17 @@ interface LandingOptions {
   env?: Readonly<Record<string, string>>;
 }
 
-function landed(signal: AbortSignal, {
+function landed(context: TestContext, {
   archived = false, binding = true, checkpointWorktree = "primary",
   settlementPlan = composeCanonicalSettlementPlan([]), env = refEnv,
 }: LandingOptions = {}) {
+  const { signal } = context;
+  const trackDir = trackTestDirs(context);
+  let cleanup: (() => Promise<void>) | undefined;
+  context.onTestFinished(() => cleanup?.());
   return runInProcessAt(baseCwd, async () => {
     const h = await createReviewRepositoryHarness();
-    onTestFinished(h.cleanup);
+    cleanup = h.cleanup;
     const { cwd, exec } = h.native;
     const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
     const projectId = "123e4567-e89b-42d3-a456-426614174099", branch = "topic/opaque";
@@ -94,8 +98,7 @@ function landed(signal: AbortSignal, {
       identity: SlugSchema.parse("test-user"), workUnit: "example", store: checkpointStore, exec }), composition)
       : await placeUnbound(cwd, uid, composition);
     if (checkpointWorktree === "linked") await git("worktree", "remove", "--force", checkpointCwd);
-    const bin = await makeTempRoot("arc-landing-host-bin-");
-    onTestFinished(() => removeGitBackedDir(bin));
+    const bin = trackDir(await makeTempRoot("arc-landing-host-bin-"));
     const host = (identity: string | null, confirmedHead = head) => {
       const candidate = { number: 42, url: "https://github.com/owner/repo/pull/42", state: "MERGED",
         baseRefName: "main", headRefName: branch, headRefOid: head };
@@ -123,9 +126,9 @@ function landed(signal: AbortSignal, {
   }, { signal, env });
 }
 
-it("records the landing link for a host-merged checkpoint with saved frontline actions", async ({ signal }) => {
+it("records the landing link for a host-merged checkpoint with saved frontline actions", async (context) => {
   const plan = CanonicalSettlementPlanSchema.parse(frontlineSettlementCheckpoint.expected.settlementPlan);
-  const { h, mergeCommit, meta, links, projectId, host, run } = await landed(signal, { settlementPlan: plan });
+  const { h, mergeCommit, meta, links, projectId, host, run } = await landed(context, { settlementPlan: plan });
   const path = await host(mergeCommit);
   expect(await run(path)).toMatchObject({ state: "merged",
     payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
@@ -133,16 +136,16 @@ it("records the landing link for a host-merged checkpoint with saved frontline a
     landingCommit: { repository: projectId, sha: mergeCommit } });
 }, timeLimit("interim30s"));
 
-it("reports a completed landing without a link writer on exact checkpoint replay", async ({ signal }) => {
+it("reports a completed landing without a link writer on exact checkpoint replay", async (context) => {
   const env = { [IN_REPO_STORE_OVERRIDE]: "1" };
-  const { head, mergeCommit, host, run } = await landed(signal, { archived: true, binding: "workspace", env });
+  const { head, mergeCommit, host, run } = await landed(context, { archived: true, binding: "workspace", env });
   const path = await host(mergeCommit);
   expect(await run(path)).toMatchObject({ state: "merged", nextAction: "complete",
     payload: { approvedHead: head, target: { pullRequest: 42, headSha: head }, landingLink: { state: "not-applicable" } } });
 }, timeLimit("interim30s"));
 
-it("retains a landed merge through missing host identity and a failed link write, then saves the host commit on retry", async ({ signal }) => {
-  const { h, git, projectId, head, mergeCommit, links, meta, checkpoint, host, run } = await landed(signal);
+it("retains a landed merge through missing host identity and a failed link write, then saves the host commit on retry", async (context) => {
+  const { h, git, projectId, head, mergeCommit, links, meta, checkpoint, host, run } = await landed(context);
   let path = await host(null);
   expect(await run(path)).toMatchObject({ state: "merged", payload: { landingLink: { state: "not-written",
     remedy: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpoint] } } } });
@@ -164,15 +167,15 @@ it("retains a landed merge through missing host identity and a failed link write
   expect(await git("rev-parse", "origin/main")).toBe(mergeCommit);
 }, timeLimit("interim30s"));
 
-it("repairs a landed merge from primary after removing the linked worktree where it was checkpointed", async ({ signal }) => {
-  const { host, mergeCommit, run } = await landed(signal, { checkpointWorktree: "linked" });
+it("repairs a landed merge from primary after removing the linked worktree where it was checkpointed", async (context) => {
+  const { host, mergeCommit, run } = await landed(context, { checkpointWorktree: "linked" });
   const path = await host(mergeCommit);
   expect(await run(path)).toMatchObject({ workUnit: "example", state: "merged", nextAction: "complete",
     payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
 }, timeLimit("interim30s"));
 
-it("reports why exact confirmation named no merge commit for a landed merge's link, and saves it once confirmed", async ({ signal }) => {
-  const { h, mergeCommit, meta, host, run } = await landed(signal);
+it("reports why exact confirmation named no merge commit for a landed merge's link, and saves it once confirmed", async (context) => {
+  const { h, mergeCommit, meta, host, run } = await landed(context);
   let path = await host(mergeCommit, "f".repeat(40));
   expect(await run(path)).toMatchObject({ state: "merged", payload: { providerMergeId: null, landingLink: { state: "not-written",
     detail: "The change-request head moved before exact merge confirmation." } } });
@@ -181,8 +184,8 @@ it("reports why exact confirmation named no merge commit for a landed merge's li
   expect(await run(path)).toMatchObject({ state: "merged", payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
 }, timeLimit("interim30s"));
 
-it("links an archived work unit's landing after pulling the history this clone lacks", async ({ signal }) => {
-  const { h, projectId, mergeCommit, links, meta, host, run } = await landed(signal, { archived: true });
+it("links an archived work unit's landing after pulling the history this clone lacks", async (context) => {
+  const { h, projectId, mergeCommit, links, meta, host, run } = await landed(context, { archived: true });
   const path = await host(mergeCommit);
   expect(await run(path, lackingEndedHistory(h.reference.store, meta.reference.owner))).toMatchObject({ state: "merged",
     payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
@@ -190,8 +193,8 @@ it("links an archived work unit's landing after pulling the history this clone l
     landingCommit: { repository: projectId, sha: mergeCommit } });
 }, timeLimit("interim30s"));
 
-it("writes the retained completed generation after its slug is reused, including missing-history retry", async ({ signal }) => {
-  const { h, projectId, mergeCommit, links, meta, host, run } = await landed(signal, { archived: true });
+it("writes the retained completed generation after its slug is reused, including missing-history retry", async (context) => {
+  const { h, projectId, mergeCommit, links, meta, host, run } = await landed(context, { archived: true });
   const newer = await h.reference.seedMeta("example", { state: "Integrating", branch: null, currentWorkflow: "integrate-work-unit" },
     { kind: "active" }, links);
   expect(sameOwner(newer.reference.owner, meta.reference.owner)).toBe(false);
@@ -204,8 +207,8 @@ it("writes the retained completed generation after its slug is reused, including
   expect(lifecycleSuccess(await h.reference.store.read({ reference: newer.reference }))).toEqual(newer);
 }, timeLimit("interim30s"));
 
-it("refuses an unrelated work unit's checkpoint even when its PR has landed", async ({ signal }) => {
-  const { h, projectId, mergeCommit, meta, host, run } = await landed(signal, { archived: true });
+it("refuses an unrelated work unit's checkpoint even when its PR has landed", async (context) => {
+  const { h, projectId, mergeCommit, meta, host, run } = await landed(context, { archived: true });
   const beta = await h.reference.seedMeta("beta", { state: "Integrating", branch: null, currentWorkflow: "integrate-work-unit" },
     { kind: "active" }, { changeRequest: { repository: projectId, number: 43 } });
   const path = await host(mergeCommit);
@@ -221,8 +224,8 @@ it("refuses an unrelated work unit's checkpoint even when its PR has landed", as
   });
 }, timeLimit("interim30s"));
 
-it("refuses a landed checkpoint whose recorded work-unit name was changed", async ({ signal }) => {
-  const { h, checkpoint, mergeCommit, meta, host, run, uid } = await landed(signal, { archived: true });
+it("refuses a landed checkpoint whose recorded work-unit name was changed", async (context) => {
+  const { h, checkpoint, mergeCommit, meta, host, run, uid } = await landed(context, { archived: true });
   const beta = await h.reference.seedMeta("beta", { branch: null }, { kind: "active" });
   const file = join(h.native.cwd, ".arc", "user", "test-user", ".internal", "integration-checkpoints", uid,
     `${checkpoint.slice(checkpoint.lastIndexOf(":") + 1)}.json`);
@@ -244,8 +247,8 @@ it("refuses a landed checkpoint whose recorded work-unit name was changed", asyn
 it.for(["missing", "project"] as const)(
   "preserves the landed host result without a link for %s checkpoint ownership",
   { timeout: timeLimit("interim30s") },
-  async (fault, { signal }) => {
-    const { h, meta, host, mergeCommit, run } = await landed(signal, { binding: fault !== "missing" });
+  async (fault, context) => {
+    const { h, meta, host, mergeCommit, run } = await landed(context, { binding: fault !== "missing" });
     const path = await host(mergeCommit);
     const projectId = fault === "project" ? async () => "123e4567-e89b-42d3-a456-426614174088" : h.reference.projectId;
     expect(await run(path, h.reference.store, projectId)).toMatchObject({
@@ -255,18 +258,19 @@ it.for(["missing", "project"] as const)(
   },
 );
 
-it("cleans up unbound checkpoint staging with the clone", async ({ signal }) => {
-  const root = await runInProcessAt(baseCwd, () => makeTempRoot("arc-checkpoint-cleanup-"), { signal });
-  onTestFinished(() => removeGitBackedDir(root));
+it("cleans up unbound checkpoint staging with the clone", async (context) => {
+  const { signal } = context;
+  const trackDir = trackTestDirs(context);
+  const root = trackDir(await runInProcessAt(baseCwd, () => makeTempRoot("arc-checkpoint-cleanup-"), { signal }));
   const env = { ...refEnv, [process.platform === "win32" ? "TEMP" : "TMPDIR"]: root };
 
-  const { h } = await landed(signal, { binding: false, env });
+  const { h } = await landed(context, { binding: false, env });
   await runInProcessAt(baseCwd, h.cleanup, { signal, env });
   expect(await readdir(root)).not.toContain("unbound-checkpoint");
 }, timeLimit("interim30s"));
 
-it("retains the original UID after its work unit is renamed", async ({ signal }) => {
-  const { h, projectId, mergeCommit, meta, host, run } = await landed(signal, { archived: true });
+it("retains the original UID after its work unit is renamed", async (context) => {
+  const { h, projectId, mergeCommit, meta, host, run } = await landed(context, { archived: true });
   const reference = RecordReferenceSchema.parse({ ...meta.reference, owner: { ...meta.reference.owner, name: "renamed" } });
   lifecycleSuccess(await h.reference.store.write({ ...recordPut(meta, { content: meta.content.replaceAll("example", "renamed") }),
     reference, provenance: { verb: "rename", lifecycleAction: "rename" } }));
@@ -278,8 +282,8 @@ it("retains the original UID after its work unit is renamed", async ({ signal })
     .toEqual({ repository: projectId, sha: mergeCommit });
 }, timeLimit("interim30s"));
 
-it("replays a renamed completed work unit when a live work unit holds the same name", async ({ signal }) => {
-  const { h, projectId, mergeCommit, meta, host, run } = await landed(signal, { archived: true });
+it("replays a renamed completed work unit when a live work unit holds the same name", async (context) => {
+  const { h, projectId, mergeCommit, meta, host, run } = await landed(context, { archived: true });
   const reference = RecordReferenceSchema.parse({ ...meta.reference, owner: { ...meta.reference.owner, name: "beta" } });
   lifecycleSuccess(await h.reference.store.write({ ...recordPut(meta, { content: meta.content.replaceAll("example", "beta") }),
     reference, provenance: { verb: "rename", lifecycleAction: "rename" } }));

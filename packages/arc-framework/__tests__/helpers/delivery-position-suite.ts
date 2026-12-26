@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
-import { afterAll, afterEach, describe, expect, it as vitestIt } from "vitest";
+import { afterAll, describe, expect, it as vitestIt, TestRunner } from "vitest";
 
 import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidate.js";
 import { handleDeliveryEntryInspect } from "../../src/handlers/delivery-entry.js";
@@ -139,7 +139,7 @@ import { HostedFindingSchema } from "../../src/scripts/review-gate/hosted/await.
 import { CLI_PATH } from "../helpers/cli-spawn.js";
 import { runHandlerAt, type HandlerRunResult } from "../helpers/handler.js";
 import { createTempRepo } from "../helpers/integration.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs, trackTestDirs } from "../helpers/temp-repo.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
@@ -252,7 +252,6 @@ function approvedDispositionRecord<T extends {
   });
 }
 
-const roots: string[] = [];
 const initializedShape = { kind: "remote-bearing", key: "delivery-position-initialized-v1" } as const;
 const initializedTemplates = new Map<boolean, Promise<PreparedRepositoryTemplate>>();
 
@@ -276,6 +275,7 @@ interface CaseState {
   signal: AbortSignal;
   inRepo: boolean;
   path?: string;
+  trackDir: ReturnType<typeof trackTestDirs>;
 }
 
 // a cut case can still reach a handler or fixture after a later case has started
@@ -466,10 +466,6 @@ function quoteShellArgument(value: string): string {
   return `'${value.split(sep).join("/").replaceAll("'", `'"'"'`)}'`;
 }
 
-afterEach(async () => {
-  await removeGitBackedDirs(roots.splice(0));
-});
-
 function memberSnapshot(state: DeliveryStateV1, index: number) {
   const member = state.members[index];
   if (member === undefined) throw new Error("position fixture member is missing");
@@ -502,8 +498,9 @@ export async function positionFixture(
   activeOperation?: ActiveOperationScenario,
   options: { reviewChunkingThresholdLines?: number; memberTwoLineCount?: number } = {},
 ) {
-  const repository = await copyPreparedRepository(await initializedTemplate(), initializedShape);
-  roots.push(repository);
+  // the standalone caller enters directly from its test body, before its first await
+  const trackDir = caseState.getStore()?.trackDir ?? trackTestDirs(TestRunner.getCurrentTest()!.context);
+  const repository = trackDir(await copyPreparedRepository(await initializedTemplate(), initializedShape));
   if (options.reviewChunkingThresholdLines !== undefined) {
     const configPath = join(repository, ".arc", "system", "arc-config.yml");
     const initialConfig = await readFile(configPath, "utf8");
@@ -758,8 +755,7 @@ export async function positionFixture(
     expect(await states.publish(plan.planId, reserved.state, 1)).toMatchObject({ status: "ok" });
   }
 
-  const fakeBin = await mkdtemp(join(tmpdir(), "arc-delivery-position-fake-bin-"));
-  roots.push(fakeBin);
+  const fakeBin = trackDir(await mkdtemp(join(tmpdir(), "arc-delivery-position-fake-bin-")));
   const request = (
     number: number,
     headRef: string,
@@ -1069,7 +1065,9 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
     timeout?: number,
   ) => {
     const selected = E2E_CASES.has(name) ? mode === "e2e" : mode === "integration";
-    if (selected) vitestIt(name, ({ signal }) => caseState.run({ signal, inRepo: false }, handler), timeout);
+    if (selected) vitestIt(name, (context) => caseState.run({
+      signal: context.signal, inRepo: false, trackDir: trackTestDirs(context),
+    }, handler), timeout);
   }) as typeof vitestIt;
 
   describe("arc delivery position", () => {
@@ -2743,9 +2741,9 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       "\n.arc/system/.internal/worktree-marker.json\n",
       { flag: "a" },
     );
-    const worktreeParent = await mkdtemp(join(tmpdir(), "arc-delivery-position-archived-"));
+    const { trackDir } = caseState.getStore()!;
+    const worktreeParent = trackDir(await mkdtemp(join(tmpdir(), "arc-delivery-position-archived-")));
     const archivedCheckout = join(worktreeParent, "worktree");
-    roots.push(worktreeParent);
     await git(fixture.repository, ["switch", "--detach"]);
     await git(fixture.repository, ["worktree", "add", archivedCheckout, branch]);
     await writeWorktreeOwnershipMarker(archivedCheckout, {
@@ -3921,8 +3919,8 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       ".arc/active/tasks-delivery-plan-record.md",
     ]);
 
-    const reviewStatusHostRoot = await mkdtemp(join(tmpdir(), "arc-review-status-host-"));
-    roots.push(reviewStatusHostRoot);
+    const { trackDir } = caseState.getStore()!;
+    const reviewStatusHostRoot = trackDir(await mkdtemp(join(tmpdir(), "arc-review-status-host-")));
     const reviewStatusHostLog = join(reviewStatusHostRoot, "review-status-host.log");
     await writeFile(reviewStatusHostLog, "");
     const statusBeforeResume = await git(fixture.repository, ["status", "--short"]);
