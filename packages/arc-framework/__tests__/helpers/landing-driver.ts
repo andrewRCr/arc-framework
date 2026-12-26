@@ -151,18 +151,24 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
     return readResult(await cli(withResultJson(args), stdin), exit ?? undefined) as Printed;
   }
 
+  /** commit what the session staged, a release under the commit interlock */
+  async function commit(message: string): Promise<string> {
+    await input.git(["commit", "-m", message]);
+    release("commit", `git commit -m ${JSON.stringify(message)}`);
+    return input.git(["rev-parse", "HEAD"]);
+  }
+
   return {
-    cwd: input.cwd, cli, next, again, take: step, enter, finishRead, steps, asks, releases, arms: walk.arms,
+    cwd: input.cwd, cli, next, again, take: step, enter, finishRead, commit, steps, asks, releases, arms: walk.arms,
     /** the stops the releases made, by kind */
     stops: () => releases.filter(entry => entry.stop).map(entry => entry.kind),
     /** the steps no result named */
     entries: () => steps.filter(entry => entry.how === "entry").map(entry => entry.command),
 
-    /** commit what the session staged, a release under the commit interlock */
-    async commit(message: string): Promise<string> {
-      await input.git(["commit", "-m", message]);
-      release("commit", `git commit -m ${JSON.stringify(message)}`);
-      return input.git(["rev-parse", "HEAD"]);
+    /** stage a tracked file's removal and commit it under the commit interlock */
+    async removeAndCommit(path: string, message: string): Promise<string> {
+      await input.git(["rm", "--", path]);
+      return commit(message);
     },
 
     /** push a branch no result names the push for, a release under the push interlock */

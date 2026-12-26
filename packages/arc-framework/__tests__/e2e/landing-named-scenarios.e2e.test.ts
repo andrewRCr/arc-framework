@@ -8,8 +8,8 @@ import { expect, it, onTestFinished } from "vitest";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { cleanCriteriaValues, landingDriver } from "../helpers/landing-driver.js";
-import { approval, exportPath, landFrom, marks, mergeAtCheckpoint, publicationAsk, publish, reads, readsAt, singleton, type Fixture }
-  from "../helpers/landing-singleton.js";
+import { approval, exportPath, landFrom, marks, mergeAtCheckpoint, openThrough, publicationAsk, publish, reads, readsAt,
+  singleton, slug, type Fixture } from "../helpers/landing-singleton.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { cleanupTempDir, git, runArc } from "./helpers.js";
@@ -64,19 +64,30 @@ it("lands a partial Errand by pushing and closing, with no review step and no re
   expect((await filesUnder(common)).filter(path => path.includes("review"))).toEqual([]);
 }, testTimeout);
 
-it("counts publication's design copy commit as a release stop apart from the two review asks", async () => {
+it("counts both review copy commits and pushes as release stops apart from the two review asks", async () => {
   const f = await singleton({ trackDesignDocs: "specs", interlocks: { commit: "manual", push: "manual" } });
   const d = f.session();
   const { pending, headSha } = await readsAt(f, d);
   const ask = await publicationAsk(f, d, pending);
-  const merged = await landFrom(f, d, ask);
+  const settled = await openThrough(d, await publish(d, ask)) ?? {};
+  expect(settled, JSON.stringify(settled)).toMatchObject({ state: "settled", nextAction: "continue-reconcile" });
+  const publishedHead = await f.head();
+  expect(await f.git("rev-parse", `${publishedHead}^`)).toBe(headSha);
+  expect(await f.git("diff", "--name-status", headSha, publishedHead)).toBe(`A\t${exportPath}`);
 
-  // publication commits the design copy on the read head, and that head is the one that merges
-  expect(await f.git("rev-parse", `${merged}^`)).toBe(headSha);
-  expect(await f.git("diff", "--name-only", headSha, merged)).toBe(exportPath);
+  const removed = await d.removeAndCommit(exportPath, `chore(arc): remove the review copy of spec-${slug}\n\n`
+    + `Context: meta-${slug}.md (integration)`);
+  const publication = await d.enter(f.prePublication);
+  expect(publication, JSON.stringify(publication)).toMatchObject({ state: "act-ready", nextAction: "push", headSha: removed });
+  const merged = await mergeAtCheckpoint(f, d, await openThrough(d, publication) ?? {});
+
+  expect(merged).toBe(removed);
+  expect(await f.git("--git-dir", f.origin, "ls-tree", "--name-only", "refs/heads/main", "--", exportPath)).toBe("");
+  expect(await f.git("rev-parse", `${merged}^`)).toBe(publishedHead);
+  expect(await f.git("diff", "--name-status", publishedHead, merged)).toBe(`D\t${exportPath}`);
   expect(await f.git("status", "--porcelain")).toBe("");
   expect(d.asks).toEqual([{ kind: "publication", headSha }, { kind: "merge", headSha: merged }]);
-  expect(d.stops()).toEqual(["commit", "push"]);
+  expect(d.stops()).toEqual(["commit", "push", "commit", "push"]);
   expect(d.steps.find(entry => entry.how === "release")?.command).toMatch(new RegExp(`^git commit .* -- ${exportPath}$`, "u"));
 }, testTimeout);
 
