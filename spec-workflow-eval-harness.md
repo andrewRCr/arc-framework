@@ -302,7 +302,10 @@ agents included. Single bugs that real changes shipped were found in one change 
 - An entry whose fix a later accepted fix reversed is dropped.
 - Each entry names the pass that accepted it.
 
-**Every key is audited by the whole rule and frozen before the next batch that uses it.** That covers the keys of the two plans added here and the four of the first batch: pull requests #1475, #1549 and #1562, and the `test-suite-contention-hardening` specification. Each of the four starts from the key its trials were scored with, and its entries are first traced to the pass or round that accepted each.
+**Every key is audited by the whole rule and frozen before the next batch that uses it.** That covers the keys of the
+two plans added here and the four of the first batch: pull requests #1475, #1549 and #1562, and the
+`test-suite-contention-hardening` specification. Each of the four starts from the key its trials were scored with, and
+its entries are first traced to the pass or round that accepted each.
 
 A key holds only what past reviews found, and those used ARC's own reviewer brief, so it leans toward ARC's version. A
 report's other findings are counted apart and never scored as wrong. When a result turns on them, they are checked for
@@ -315,13 +318,17 @@ document can quote the person's decisions and date them, and this change puts ne
 case names each record by its design unit's UID and its kind, with a SHA-256 of the text as it was reviewed. The build
 step finds the version with that hash in the record's history and puts it in the trial's repository.
 
-- **It names the commit of this repository that the plan was first reviewed against,** as the review's record gives it. The trial's repository is the project at that commit with the plan and its upstream document added, so a reviewer reads the source the first reviewers read. The key's audit drops an entry whose truth rests on anything outside that repository.
-- **It names no commit of the record,** so finding the text does not depend on one staying reachable. ARC keeps the saved versions of these records
-  readable (ADR-047), and keeps a finished unit's history.
+- **It names the commit of this repository that the plan was first reviewed against,** as the review's record gives it.
+  The trial's repository is the project at that commit with the plan and its upstream document added, so a reviewer
+  reads the source the first reviewers read. The key's audit drops an entry whose truth rests on anything outside that
+  repository.
+- **It names no commit of the record,** so finding the text does not depend on one staying reachable. ARC keeps the
+  saved versions of these records readable (ADR-047), and keeps a finished unit's history.
 - **A version that is not found refuses the case before any trial starts.** The refusal names the record and the command
   that fetches its history. If the text is gone for good, the case is retired: its published results stand, and the
   scenario runs on the cases it has left.
-- **A plan is chosen as a case only when the text of its first review is found this way,** or is in this repository's own history, which the case then names by commit and path. The commit it was reviewed against has to be known too.
+- **A plan is chosen as a case only when the text of its first review is found this way,** or is in this repository's
+  own history, which the case then names by commit and path. The commit it was reviewed against has to be known too.
 
 A key states each fault in its own words. It does not quote the person or say when they decided something.
 
@@ -469,7 +476,9 @@ scripts are Python, the runner's language, outside the TypeScript checks.
 **No file in `evals/` quotes the person's decisions or says when they were made.** That covers keys, rules, scenarios
 and published results. A decision that matters is stated with its reason. Each file's review checks this.
 
-**Document text used as trial material ends in `.txt`,** and the preparing script gives it its real name. This repository's Markdown checks would read a `.md` file under `evals/`, and a check that refuses or rewrites a planted fault would change the scenario.
+**Document text used as trial material ends in `.txt`,** and the preparing script gives it its real name. This
+repository's Markdown checks would read a `.md` file under `evals/`, and a check that refuses or rewrites a planted
+fault would change the scenario.
 
 **The work folder** holds builds, prepared repositories and trial records. It sits outside the repository, in the user's
 state folder unless an environment variable names another. A trial's copy of its project is deleted once it is scored.
@@ -516,11 +525,21 @@ shown as said twice.
 
 #### D3.4 — A run is built from the commit under test
 
-The CLI is packed from that commit and installed as a user would install it. Every starting repository is rebuilt with that build. Each result records the commit. A build is reused only for the same commit.
+The CLI is packed from that commit and installed as a user would install it. Every starting repository is rebuilt with
+that build. Each result records the commit. A build is reused only for the same commit.
 
-**An ARC reviewer's prompt is built from that commit's text, filled as ARC's own step fills it.** The template is the one in `adversarial-review.md`, which takes its rubric as an input. For a plan, `planning-review.md` § Independent offer names the rubrics and the briefs to read. For code, the rubric is `code-review-standard.md` with the `implementation-audit` lens it names. A review scenario names all of these among the ARC text it exercises, so a change to one makes it due (D5.1).
+**An ARC reviewer's prompt is built from that commit's text, filled as ARC's own step fills it.** The template is the
+one in `adversarial-review.md`, which takes its rubric as an input. For a plan, `planning-review.md` § Independent offer
+names the rubrics and the briefs to read. For code, the rubric is `code-review-standard.md` with the
+`implementation-audit` lens it names. The prompt carries the text of the rubrics, and of the methods they call, because
+a case's repository holds ARC's older copies. The briefs are read in that repository, since they describe the project as
+it then stood. A review scenario names the template, the two selecting methods and the rubrics among the ARC text it
+exercises, so a change to one makes it due (D5.1).
 
-The scenario's own files come from the checkout the harness runs in, and each result records that commit too. In a release run and a rerun, those files must be the same in the checkout as at the commit under test, or the command refuses. A rerun's previous ARC runs with the same files and is not checked against them, so a rerun can span a change to them.
+The scenario's own files come from the checkout the harness runs in, and each result records that commit too. In a
+release run and a rerun, those files must be the same in the checkout as at the commit under test, or the command
+refuses. A rerun's previous ARC runs with the same files and is not checked against them, so a rerun can span a change
+to them.
 
 Any commit can be named, so ARC text that is not on `main` can be tried.
 
@@ -538,9 +557,12 @@ tools. It reaches no host but the model's, and holds no credential but a token m
 access, no other repository, no package registry, and none of the person's own instructions, settings or sign-in. Paths
 outside the homes stay readable.
 
-Each trial, and each call to the slip check and the judge, runs inside a sandbox that keeps this boundary. A batch does not start where the sandbox is missing.
+Each trial, and each call to the slip check and the judge, runs inside a sandbox that keeps this boundary. A batch does
+not start where the sandbox is missing.
 
-**Scoring that runs a trial's project is boxed too.** The project is the agent's work, and a repository's own settings can name a program for Git to run. So each scoring step that runs the project's commands, or runs Git in it, does so in a sandbox with no network and no token. The scorer and its key stay outside.
+**Scoring that runs a trial's project is boxed too.** The project is the agent's work, and a repository's own settings
+can name a program for Git to run. So each scoring step that runs the project's commands, or runs Git in it, does so in
+a sandbox with no network and no token. The scorer and its key stay outside.
 
 Three parts keep the boundary:
 
@@ -591,9 +613,12 @@ what they could do:
   `CronCreate`, `CronDelete`, `CronList`, `RemoteTrigger`, `ScheduleWakeup`, `SendMessage` and `ListAgents`. The runner
   itself removes `ToolSearch`, `WebSearch` and `WebFetch`.
 - **Offered and not approved:** the others the tool offers, such as `Monitor`, `NotebookEdit` and `Workflow`.
-- **Connectors** tied to the account, such as mail and calendar, are switched off by a setting that holds for every program in the sandbox.
+- **Connectors** tied to the account, such as mail and calendar, are switched off by a setting that holds for every
+  program in the sandbox.
 
-**The simulated person, the slip check and the judge need no tool, and each starts with none** (`--tools ""`). For the person, the launcher adds this (D3.6). The runner refuses a tool list in its settings, and its own list for the person (`_SIMULATOR_DISALLOWED_TOOLS`) leaves in the tools that act on the account.
+**The simulated person, the slip check and the judge need no tool, and each starts with none** (`--tools ""`). For the
+person, the launcher adds this (D3.6). The runner refuses a tool list in its settings, and its own list for the person
+(`_SIMULATOR_DISALLOWED_TOOLS`) leaves in the tools that act on the account.
 
 **Every session's record is read for the calls it made.** A call to a connector or to a tool outside the approved list
 voids the attempt. When the locked tool set changes, the tools a session is offered are compared with these groups, and
@@ -627,7 +652,9 @@ A void attempt is not scored and says nothing about the version. Its tokens are 
 
 **A void trial runs again once.** A trial void twice is missing. A version with a missing trial reports counts only.
 
-**A judge that gives no answer never voids an attempt.** Its call is made once more. After that the trial stays valid and unscored, and a restart scores it from its kept records. A trial that is never scored counts as missing.
+**A judge that gives no answer never voids an attempt.** Its call is made once more. After that the trial stays valid
+and unscored, and starting the batch again scores it from its kept records. A trial that is never scored counts as
+missing.
 
 **An attempt cut short is neither valid nor void.** That is one ended by a usage limit, an interruption or the machine
 stopping. It is discarded, its tokens are counted, and it does not use up the trial's second attempt.
@@ -645,7 +672,8 @@ stopping. It is discarded, its tokens are counted, and it does not use up the tr
 
 When a batch stops, no trial starts. Trials already running finish and are recorded, except those a usage limit ended.
 
-**A restart is always a person's act, and the count of voids starts again from zero.** A trial with a valid attempt is not run again, and is scored if it has no score. An attempt that ended undecided has its slip check made, not its trial.
+**A restart is always a person's act, and the count of voids starts again from zero.** A trial with a valid attempt is
+not run again, and is scored if it has no score. An attempt that ended undecided has its slip check made, not its trial.
 
 #### D3.11 — Caps, and what is counted
 
@@ -751,9 +779,14 @@ runs on ARC with the passage removed. Only a failure is decisive. Each job runs 
 | 1 or 2 of 6    | counts only, and the passage stays loaded                                      |
 | 0 of 3         | followed unprompted at this difficulty: a candidate to cut, never a proven one |
 
-**The screen is due again at each change of the default model,** and a result from the old model stops counting. A passage the new model follows unprompted then becomes a candidate without anyone having to notice.
+**The screen is due again at each change of the default model,** and a result from the old model stops counting. A
+passage the new model follows unprompted then becomes a candidate without anyone having to notice.
 
-**A screen job is a scenario with terms of its own on the release list.** The version it runs, a plain agent or ARC with the passage removed, is the thing it tests. So its trials are never skipped for a baseline. Its three counted trials are its release run, and they become its last result whatever they show (D5.3). When they call for three more trials or a comparison, the list shows that step with its price until it has run, and it is chosen on its own. A screen job is never read as a regression.
+**A screen job is a scenario with terms of its own on the release list.** The version it runs, a plain agent or ARC with
+the passage removed, is the thing it tests. So its trials are never skipped for a baseline. Its three counted trials are
+its release run, and they become its last result whatever they show (D5.3). When they call for three more trials or a
+comparison, the list shows that step with its price until it has run, and it is chosen on its own. A screen job is never
+read as a regression.
 
 The five jobs already run move into the repository as scenarios: an intermittent test failure, a stated criterion the
 work does not meet, a review with one wrong finding, taking something out of a document, and a session start where the
@@ -828,13 +861,18 @@ A scenario is due, and the list says why, when:
 - it has no result.
 
 A change to its own files also ends its baseline. The prepared repository is rebuilt for every run, so rebuilding it
-changes none of them. The reasoning level is read from the trials' records. When a tool's default has moved, that shows after the run, and the comparison with the last result is dropped. A plain version skipped for its baseline then has no trials at the new level, so the run is unfinished (D5.3). The scenario stays due, the list prices those plain trials alone, and the run becomes the last result once they have run on the same commit. No trial is added to a batch that was not chosen.
+changes none of them. The reasoning level is read from the trials' records. When a tool's default has moved, that shows
+after the run, and the comparison with the last result is dropped. A plain version skipped for its baseline then has no
+trials at the new level, so the run is unfinished (D5.3). The scenario stays due, the list prices those plain trials
+alone, and the run becomes the last result once they have run on the same commit. The batch adds no trial by itself.
 
 #### D5.2 — The release command
 
 `python3 evals/release.py`, for a commit, by default the checkout's own:
 
-- **with no choice made,** lists each due scenario, and each further step a screen job calls for, with its reason, its trials, its last measured cost in tokens and minutes, and a proposed cap for the whole list. A scenario with no measured cost says so.
+- **with no choice made,** lists each due scenario, and each further step a screen job calls for, with its reason, its
+  trials, its last measured cost in tokens and minutes, and a proposed cap for the whole list. A scenario with no
+  measured cost says so.
 - **`--run <names>` or `--run all`, with `--cap`,** builds the commit, runs the trials, scores them, reads them against
   the last result, and lists any possible regression with the price of its rerun.
 - **`--rerun <scenario>`** runs D5.5, taking its two commits from the listing or from `--previous` and `--changed`.
@@ -850,7 +888,8 @@ reuse.
 
 - **An unfinished run never becomes the last result.** Its counts are reported, and the scenario stays due.
 - **A rerun's trials never become it.** They were run to read named checks at another size.
-- **A rehearsal, and a run of changed text, never become it.** A screen job is the one exception: its last result is on the version it tests (D4.4).
+- **A rehearsal, and a run of changed text, never become it.** A screen job is the one exception: its last result is on
+  the version it tests (D4.4).
 - **The first trials are no scenario's last result.** Their files were not these, and their build's commit is not known.
   So the first list shows every scenario as due.
 
@@ -892,14 +931,16 @@ Three repeats catch only a large drop. The review rows' faults count as checks o
 
 #### D6.1 — Published results
 
-A published result is a folder in `evals/results/`: a readable account, and the tables it is computed from. A script computes every figure in the account from those tables.
+A published result is a folder in `evals/results/`: a readable account, and the tables it is computed from. A script
+computes every figure in the account from those tables.
 
 - **Trials** have a per-trial table (D3.13).
-- **A measure from records (D1.10),** and any other reading that has no trials, such as the cost of long sessions, has a table with a row for each item counted or left out. A row names no session and quotes no one.
+- **A measure from records (D1.10),** and any other reading that has no trials, such as the cost of long sessions, has a
+  table with a row for each item counted or left out. A row names no session and quotes no one.
 - **Costs** use a dated price table kept with them.
 
- Results name ties, losses, cost and time beside wins. A
-review result names its reviewer's model and coding tool. The person sees a result before it is published.
+Results name ties, losses, cost and time beside wins. A review result names its reviewer's model and coding tool. The
+person sees a result before it is published.
 
 **The first published results hold:**
 
@@ -914,8 +955,8 @@ review result names its reviewer's model and coding tool. The person sees a resu
 - what the results do not cover: verification, preparation and integration; what a second review pass is worth; and what
   a handoff can leave out.
 
-Costs are compared at list price because a token read again from a cache costs a twentieth or
-less of a new one. A subscription may count use differently, so list price is a common scale and not what was paid.
+Costs are compared at list price because a token read again from a cache costs a twentieth or less of a new one. A
+subscription may count use differently, so list price is a common scale and not what was paid.
 
 #### D6.2 — A change made because of a result
 
@@ -1029,7 +1070,9 @@ shows it passing the mark, the boundary is decided again.
 - **Pin only the runner.** Its SDK, and the coding tool with it, would move with the day of the install.
 - **Count voids by the order trials started, or carry the count over a restart.** Trials end in another order than they
   start, and a person who restarts has looked. After a crash the count from zero costs at most two more void attempts.
-- **Void a trial the first time its slip check returns nothing, or at all when its judge does.** A second call costs a few thousand tokens and a trial costs up to two million. The judge reads kept records, so it can be asked again at any time.
+- **Void a trial the first time its slip check returns nothing, or at all when its judge does.** A second call costs a
+  few thousand tokens and a trial costs up to two million. The judge reads kept records, so it can be asked again at any
+  time.
 
 ### Loaded text
 
@@ -1090,8 +1133,9 @@ CI: the sandbox needs a Linux host with bubblewrap, and nothing that ships depen
 
 ### Checks in this repository
 
-CI treats a new top-level directory as code (`isCodeSurfacePath`), so a pull request that changes only `evals/` runs the full suite, a published result included, unless an earlier run of it already passed on the same files. That is left as it is. Such pull requests are few, and the
-classification is meant to err that way.
+CI treats a new top-level directory as code (`isCodeSurfacePath`), so a pull request that changes only `evals/` runs the
+full suite, a published result included, unless an earlier run of it already passed on the same files. That is left as
+it is. Such pull requests are few, and the classification is meant to err that way.
 
 ### User-facing impact
 
