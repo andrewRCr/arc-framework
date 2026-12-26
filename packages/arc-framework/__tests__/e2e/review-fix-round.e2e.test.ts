@@ -308,6 +308,7 @@ it("writes a published fix's answers into its next launch once, and ends the rou
   const recorded = readResult(await f.review(["launch"], launch), 0);
   expect(recorded, JSON.stringify(recorded)).toMatchObject({ state: "recorded", payload: { launch: {
     postPublicationFixes: storedAnswers, binding: { singleton: { headSha: fixedHead } },
+    fixRoundApproval: { codeDispositionSetId: parseReviewFixRound(fixRound).code?.dispositionSetId },
   } } });
   // the launch run again after its write counts the same rounds under the same identity
   expect(recorded.payload.baseMergesBetweenFixRounds, JSON.stringify(recorded.payload)).toMatchObject({

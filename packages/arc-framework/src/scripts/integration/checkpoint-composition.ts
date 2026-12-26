@@ -617,7 +617,9 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       : readQualifyingLandingFixes({ store: reviewRecordStore, owner: input.workItem, repositoryId: await input.projectId() }),
     readLandingReads: async (closure) => {
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return null;
-      return readLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId: await input.projectId(), closure });
+      const [repositoryId, { boundary }] = await Promise.all([input.projectId(), singletonSnapshot(input.workItem.name)]);
+      const headSha = boundary?.schemaVersion === 3 ? boundary.headSha : undefined;
+      return readLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId, headSha, closure });
     },
     openBaseMerge: async () => createBaseMergePort({ cwd: input.cwd, exec: input.exec,
       baseBranch: (await settings()).settings["branch.base"] }),

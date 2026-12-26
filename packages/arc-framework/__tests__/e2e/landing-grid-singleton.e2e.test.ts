@@ -30,19 +30,32 @@ it("reads a singleton's approved fix with its local source, asking one dispositi
   expect(read).toMatchObject({ state: "advisory-complete", nextAction: "none" });
   const fixHead = await f.head();
   expect(d.arms).toContain("review respond singleton-advanced / continue-review");
-  // the fix's read is the local source's read of the fix alone, and every criterion is marked again at the fix head
+  // the fix's read is the local source's read of the fix alone
   const [, fixRead] = await launchesOf(f);
   expect(fixRead).toMatchObject({ binding: { singleton: { headSha: fixHead } }, criteriaMarking: "re-mark-after-read", codeRead: { kind: "local",
     orderedRead: { input: expect.objectContaining({ commits: [first, fixHead] }), startingPoint: { headSha: first } } } });
 
-  const ask = await d.again(pending) ?? {};
-  const settled = await openThrough(d, await publishApproved(d, ask)) ?? {};
-  expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
+  const resumed = f.session();
+  const ready = await resumed.enter(f.prePublication);
+  expect(ready).toMatchObject({ state: "act-ready", landingReads: { criteriaMarksOwed: true } });
+  const walkedAgain = marks.map(mark => ({ ...mark, evidence: `${changedPath}: verified at the fix head` }));
+  const witness = await resumed.enter(["review", "launch", "-"], await resumed.launch(walkedAgain, { purpose: "marks-only" }));
+  expect(witness).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
+  const ask = await resumed.enter(f.prePublication);
+  expect(ask).toMatchObject({ state: "act-ready", landingReads: { marks: walkedAgain } });
+  expect(ask.landingReads).not.toHaveProperty("criteriaMarksOwed");
+  const settled = await openThrough(resumed, await publishApproved(resumed, ask)) ?? {};
+  const checkpoint = await resumed.next(settled) ?? {};
+  expect(checkpoint).toMatchObject({ state: "ready", payload: { landingReads: { marks: walkedAgain } } });
+  expect((checkpoint.payload as { landingReads: unknown }).landingReads).not.toHaveProperty("criteriaMarksOwed");
+  expect(await resumed.next(checkpoint)).toMatchObject({ state: "merged" });
+  const [merge] = await f.host.merges();
+  expect(await f.git("--git-dir", f.origin, "rev-parse", `${merge}^2`)).toBe(fixHead);
   expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1]);
-  expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);
-  // each launch is sized at its head
+  expect([...d.asks, ...resumed.asks].map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);
   expect(d.entries()).toEqual(["review pre-publication", ...sizings(2)]);
-  expect(d.stops()).toEqual(["commit", "push"]);
+  expect(resumed.entries()).toEqual(["review pre-publication", ...sizings(1), "review launch", "review pre-publication"]);
+  expect([...d.stops(), ...resumed.stops()]).toEqual(["commit", "push"]);
   expect(preparedReads(d)).toBe(2);
 }, testTimeout);
 
@@ -119,7 +132,12 @@ it.each([
   expect(verdict).toMatchObject({ handle: { requestedCoverage: "complete", target: { headSha: fixHead } } });
   // publication moved to the fix head under the terms approved before it, with no second publication ask
   expect(await publicationOf(f)).toEqual({ ...approved, headSha: fixHead });
-  expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(fixHead);
+  const settled = await d.next(reopened) ?? {};
+  const checkpoint = await d.next(settled) ?? {};
+  expect(checkpoint).toMatchObject({ state: "ready", payload: {
+    approvedHead: fixHead, landingReads: { criteriaMarksOwed: true },
+  } });
+  expect(await d.next(checkpoint)).toMatchObject({ state: "merged" });
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
   expect(d.stops()).toEqual(["push", "commit", "push"]);
   // each pull-request pass is the status's own action, which its next action says to submit unchanged
@@ -240,6 +258,7 @@ it("reads a criteria fix with the criteria reader where code review is off, aski
     expect(returned, JSON.stringify(returned)).toMatchObject({ state: "act-ready", nextAction: "publish" });
     // the ask still shows the marks from before the fix, whose launch asks for them again after its read
     expect(returned).toMatchObject({ landingReads: { launchId: boundedId, marks } });
+    expect(returned.landingReads).not.toHaveProperty("criteriaMarksOwed");
     expect(bounded).toMatchObject({ payload: { criteriaMarks: "re-mark-after-read" } });
 
     // publication records the bounded read, so the session's walk at the fix head is witnessed before the push

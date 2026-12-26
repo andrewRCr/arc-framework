@@ -219,7 +219,7 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   const prior = await decisions.read(reviewDecisionKey(decision));
   if (prior !== null) return recordedStop(input, prior);
   const live = { ...input, store: input.reads?.live ?? input.store };
-  if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes);
+  if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes, request.fixRound);
   const unconfirmedCriteria = await requireApprovedFixes(live, offer);
   const current = await observeOffer(live, offer);
   if (offerIdentity(offer) !== offerIdentity(current)) {

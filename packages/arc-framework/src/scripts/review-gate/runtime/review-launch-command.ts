@@ -8,13 +8,13 @@ import { resolveReviewLaunchInvocation, type ReviewInvocationInput } from "./inv
 import type { readReviewLaunchSource } from "./review-launch-source.js";
 import { requireRoutedLaunchCaptures } from "./review-launch-captures.js";
 import { observeReviewLaunchTarget, sizeReviewLaunch } from "./review-launch-sizing.js";
-import { bindReviewLaunchCriteria, confirmReviewLaunchMarks, identifyCriteria, invalidCriteria } from "./review-launch-criteria.js";
+import { bindReviewLaunchCriteria, identifyCriteria, invalidCriteria, requireMetCriteriaMarks } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
 import { launchPermitsWholeTarget, readReviewLaunchRouting } from "./review-launch-routing.js";
 import { compareLaunchMarks, hasAcceptedFixMarks, observeMarksWitness, readMarkingToResume, readPriorLaunchMarks } from "./review-launch-marks.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
-import type { ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewFixRoundApproval, ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
 import type { StoredReviewFact } from "../core/ports.js";
@@ -30,7 +30,7 @@ type LaunchRouting = Awaited<ReturnType<typeof readReviewLaunchRouting>>;
 type PreparedAmendment = Awaited<ReturnType<typeof prepareCriteriaAmendment>>;
 type LaunchResult = z.infer<typeof ReviewLaunchEnvelopeSchema>;
 type LaunchPlan = { request: ReviewLaunchRequest; input: LaunchInput; routing: LaunchRouting; target: ReviewTarget;
-  admission?: CodeReadAdmission; amendment?: PreparedAmendment; baseTipSha: string };
+  admission?: CodeReadAdmission; amendment?: PreparedAmendment; baseTipSha: string; approval?: ReviewFixRoundApproval };
 type PriorCriteria = { criteria: ReviewLaunchCriterion[]; marking?: z.infer<typeof ReviewLaunchCriteriaMarkingSchema> };
 
 function amendmentPayload(amendment: PreparedAmendment, request: ReviewLaunchRequest): { criteriaAmendment?: CriteriaAmendment } {
@@ -107,12 +107,12 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const input = resolveReviewLaunchInvocation(options);
   const { source, target, baseTipSha, confirmHead } = await observeReviewLaunchTarget(input, submitted, admissionObservation(admission));
   await requireRoutedLaunchCaptures(input, source.basis);
-  const carried = await carryFixRound(submitted, input, source.basis, target);
+  const carried = await carryFixRound(submitted, input, source.basis, target, admission?.codeRead.requestId);
   const { recorded } = carried;
   if (recorded !== undefined) return async () => { await confirmHead(); return recordedEnvelope(recorded); };
-  const request = source.taskList === undefined ? carried.request
-    : { ...carried.request, marks: confirmReviewLaunchMarks(source.taskList.content, carried.request) };
-  if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission);
+  const { request } = carried;
+  if (source.taskList !== undefined) requireMetCriteriaMarks(request.marks);
+  if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission, carried.approval);
   const sizing = await sizeReviewLaunch(input, source, target, baseTipSha, request.scope);
   const resume = await resumeFollowUp(source, request, input, target, admission);
   if (resume !== undefined) return async () => {
@@ -129,7 +129,8 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
     return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: chunked,
       diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
-  const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment, baseTipSha });
+  const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment, baseTipSha,
+    approval: carried.approval });
   const diagnostics = launch.skippedReads?.length === 2 ? [
     { code: "no-review-reads", message: "No review reads ran. The launch records the criteria marks and both skip reasons." },
   ] : [];
@@ -153,7 +154,8 @@ async function resumeFollowUp(source: LaunchSource, request: ReviewLaunchRequest
 }
 
 function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchRequest, input: LaunchInput,
-  target: ReviewTarget, confirmHead: () => Promise<void>, admission?: CodeReadAdmission): () => Promise<LaunchResult> {
+  target: ReviewTarget, confirmHead: () => Promise<void>, admission?: CodeReadAdmission,
+  approval?: ReviewFixRoundApproval): () => Promise<LaunchResult> {
   const { basis, observed } = source;
   if (basis.kind !== "singleton" || basis.owner.type !== "work-item" || basis.owner.uid === undefined) {
     throw invalidCriteria("A marks-only launch requires a linked design unit.");
@@ -172,13 +174,16 @@ function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchReque
     const { latest, replay } = await observeMarksWitness(input, basis, target, request);
     await confirmHead();
     if (replay !== undefined) {
-      if (!isDeepStrictEqual(replay.value.criteria, criteria) || !isDeepStrictEqual(replay.value.postPublicationFixes, postPublicationFixes)) {
+      if (!isDeepStrictEqual(replay.value.criteria, criteria)
+        || !isDeepStrictEqual(replay.value.postPublicationFixes, postPublicationFixes)
+        || (replay.value.fixRoundApproval !== undefined && !isDeepStrictEqual(replay.value.fixRoundApproval, approval))) {
         throw invalidCriteria("The re-marking at this head is already witnessed.");
       }
       return recordedEnvelope(replay);
     }
     const launch = { id: randomUUID(), schemaVersion: 1 as const, recordedAt: launchRecordedAt(latest?.recordedAt),
       repositoryId: target.repositoryId, artifacts: basis.artifacts, criteria, criteriaMarking: "re-marked" as const,
+      ...(approval === undefined ? {} : { fixRoundApproval: approval }),
       ...(postPublicationFixes === undefined ? {} : { postPublicationFixes }),
       binding: { kind: "singleton" as const, singleton: { workUnit, uid, headSha: target.headSha } } };
     return recordedEnvelope(await createReviewLaunch(input.store, basis.owner, launch, observed));
@@ -261,6 +266,7 @@ async function composeSingletonCriteria(source: LaunchSource, plan: LaunchPlan) 
       criteriaRead: { baseTipSha: plan.baseTipSha, diffBaseSha: target.diffBaseSha, ...fixRead },
     } : {}),
     ...(criteriaFixWitness === undefined ? {} : { criteriaFixWitness }),
+    ...(plan.approval === undefined ? {} : { fixRoundApproval: plan.approval }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),
   };
 }

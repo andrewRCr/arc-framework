@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { OwnerIdentitySchema } from "../../../lib/store/identity.js";
-import { CriteriaFixSelectionSchema, ReviewLaunchPostPublicationFixesSchema }
+import { CriteriaFixSelectionSchema, ReviewLaunchPostPublicationFixesSchema, type ReviewFixRoundApproval }
   from "../../../lib/store/kinds/review/launch/schema.js";
 import type { SpineRemedy } from "../../integration/spine-refusal.js";
 import { ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from "./gate-contract-v2-schema.js";
@@ -40,6 +40,15 @@ export const ReviewFixRoundSchema = z.strictObject({
   localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
 }).refine(round => round.code !== undefined || round.criteria !== undefined, "a fix round names a code or a criteria fix");
 export type ReviewFixRound = z.infer<typeof ReviewFixRoundSchema>;
+
+/** identify the approval independently of the answers it carries */
+export function fixRoundApproval(round: ReviewFixRound): ReviewFixRoundApproval {
+  const { code, criteria } = round;
+  return {
+    ...(code === undefined ? {} : { codeDispositionSetId: code.dispositionSetId }),
+    ...(criteria === undefined ? {} : { criteria: { pass: criteria.pass, findingIds: [...criteria.findingIds].sort() } }),
+  };
+}
 
 /** a fix round's reference that cannot be used, with what was seen and the command that recovers */
 export class ReviewFixRoundError extends Error {

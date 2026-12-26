@@ -26,7 +26,7 @@ import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import type { ReviewLaunchDesign } from "../core/review-launch-design.js";
 import { readBoundLaunchDesign } from "./review-launch-design.js";
-import { parseReviewFixRound } from "../core/review-fix-round.js";
+import { fixRoundApproval, parseReviewFixRound } from "../core/review-fix-round.js";
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
 type LaunchContext = ReviewInvocationInput & { store: Store; workItem: OwnerIdentity; projectId: () => Promise<string> };
@@ -65,6 +65,14 @@ async function publishCodeOnlyLaunch(input: LaunchContext, target: ReviewTarget,
     ? { ...header, binding: { kind: "errand", headSha } }
     : { ...header, binding: { kind: "singleton", singleton: { headSha, workUnit: basis.owner.name, uid: basis.owner.uid } },
       artifacts: basis.artifacts, criteria: prior?.criteria ?? [], ...(moved ? { criteriaMarking: "re-mark-after-read" } : {}) }, observed);
+}
+
+/** whether a launch holds the answers a fix round carries, for the approval the round names */
+function replaysFixRound(launch: ReviewLaunch, fixRound: string): boolean {
+  if (!("postPublicationFixes" in launch)) return false;
+  const round = parseReviewFixRound(fixRound);
+  return isDeepStrictEqual(launch.postPublicationFixes, round.answers)
+    && (launch.fixRoundApproval === undefined || isDeepStrictEqual(launch.fixRoundApproval, fixRoundApproval(round)));
 }
 
 /** open the launch writer and readers over the same invocation as the local operation */
@@ -107,8 +115,7 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
         orderedRead: orderedRead ?? null, ...(heldPass === undefined ? {} : { heldPass }) };
       if (matching !== undefined) {
         // a fix round's launch is derived from the round alone, so the same round at the same request is its replay
-        const replay = request === undefined || (request.fixRound !== undefined && "postPublicationFixes" in matching
-          && isDeepStrictEqual(matching.postPublicationFixes, parseReviewFixRound(request.fixRound).answers));
+        const replay = request === undefined || (request.fixRound !== undefined && replaysFixRound(matching, request.fixRound));
         if (replay && isDeepStrictEqual(matching.codeRead, codeRead)) return;
         throw new LocalPrepareCommandError(`launch ${matching.id} already names this request; prepare using its exact launch ID`);
       }

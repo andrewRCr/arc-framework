@@ -297,7 +297,7 @@ async function readyResult(boundary: SingletonPublicationBoundary, closure: Revi
   const [verificationTask, landingReads] = await Promise.all([
     projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner)),
     readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure,
-      returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
+      headSha: boundary.headSha, returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
   ]);
   const returned = landingReads?.criteria?.state === "returned" ? input.returnedCriteria : undefined;
   const continuation = boundary.locus === "publication-claimed" ? changeRequestOpenContinuation(

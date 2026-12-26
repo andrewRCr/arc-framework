@@ -16,7 +16,7 @@ const taskList = "# Task List: Example\n\n## Success Criteria\n\n- [x] The repor
 const mark = { locus: "Success Criteria > 1", state: "[x]", evidence: "source:report", deviation: null };
 const digest = (text: string) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
 const markedCriterion = { ...mark, digest: digest("The report is stable.") };
-const launchRequest = { schemaVersion: 1, purpose: "criteria-walk", marks: [markedCriterion], criteriaReaderUnavailable: true };
+const launchRequest = { schemaVersion: 1, purpose: "criteria-walk", marks: [mark], criteriaReaderUnavailable: true };
 const admissionTimeout = 180_000;
 
 async function checkout() {
@@ -45,29 +45,31 @@ async function routePending(root: string, list: string, target?: string) {
 }
 
 it("refuses a held personal capture naming the unit and launches after it is routed", async () => {
-  const { root, launch } = await checkout();
+  const { root, launch, size } = await checkout();
+  const request = { ...launchRequest, ...launchSizing(await size()) };
   await invoke(root, ["route", "--to", "personal", "--section", "Work Unit"], 0, {
     stdin: `### **Review the report excerpt**\n\n- WU_Target: ${slug}\n- Hold: true\n\nThe excerpt is still pending.\n`,
   });
   const before = await refSnapshot(root);
-  const refused = await launch(launchRequest, 1);
+  const refused = await launch(request, 1);
   expect(refused.stdout).toMatch(/Review the report excerpt.*arc route/isu);
   expect(await refSnapshot(root)).toEqual(before);
   await routePending(root, "personal", slug);
-  expect(JSON.parse((await launch(launchRequest)).stdout)).toMatchObject({ state: "recorded" });
+  expect(JSON.parse((await launch({ ...request, ...launchSizing(await size()) })).stdout)).toMatchObject({ state: "recorded" });
 }, admissionTimeout);
 
 it("refuses pending inbound work and launches after it is routed", async () => {
-  const { root, launch } = await checkout();
+  const { root, launch, size } = await checkout();
+  const request = { ...launchRequest, ...launchSizing(await size()) };
   await invoke(root, ["route", "--to", slug], 0, {
     stdin: "### **Review the duplicate report**\n\nThe duplicate is still pending.\n",
   });
   const before = await refSnapshot(root);
-  const refused = await launch(launchRequest, 1);
+  const refused = await launch(request, 1);
   expect(refused.stdout).toMatch(/inbound.*Review the duplicate report.*arc route/isu);
   expect(await refSnapshot(root)).toEqual(before);
   await routePending(root, slug);
-  expect(JSON.parse((await launch(launchRequest)).stdout)).toMatchObject({ state: "recorded" });
+  expect(JSON.parse((await launch({ ...request, ...launchSizing(await size()) })).stdout)).toMatchObject({ state: "recorded" });
 }, admissionTimeout);
 
 it("refuses an unmet criterion and launches after the author fixes and re-marks it", async () => {
@@ -92,24 +94,25 @@ it("refuses an unmet criterion and launches after the author fixes and re-marks 
 
 
 it("refuses a criterion that changed at the marked locus and launches after re-marking", async () => {
-  const { root, seeded, launch } = await checkout();
+  const { root, seeded, launch, size } = await checkout();
+  const beforeWalk = launchSizing(await size());
   const saved = seeded.taskList;
   if (saved === undefined) throw new Error("Expected the task list");
   const changedText = "The report remains stable after restart.";
   await seedStore(root, identity, [{ reference: saved.reference, expected: saved.version,
     content: taskList.replace("The report is stable.", changedText) }]);
   const before = await refSnapshot(root);
-  const refused = await launch({ ...launchRequest, marks: [markedCriterion] }, 1);
-  expect(refused.stdout).toMatch(/Success Criteria > 1 changed since it was marked.*Re-mark/isu);
+  const refused = await launch({ ...launchRequest, ...beforeWalk }, 1);
+  expect(refused.stdout).toMatch(/Success Criteria may have changed since their marks.*re-mark/isu);
   expect(await refSnapshot(root)).toEqual(before);
-  const renewedMark = { ...mark, evidence: "test:restart", digest: digest(changedText) };
-  expect(JSON.parse((await launch({ ...launchRequest, marks: [renewedMark] })).stdout))
-    .toMatchObject({ state: "recorded", payload: { launch: { criteria: [renewedMark] } } });
+  const renewedMark = { ...mark, evidence: "test:restart" };
+  expect(JSON.parse((await launch({ ...launchRequest, ...launchSizing(await size()), marks: [renewedMark] })).stdout))
+    .toMatchObject({ state: "recorded", payload: { launch: { criteria: [{ ...renewedMark, digest: digest(changedText) }] } } });
 }, admissionTimeout);
 
 
-it("sizes the checkout on its first launch and binds the submitted mark to the committed head", async () => {
-  const { root, launch } = await checkout();
+it("launches the first look at the head sized before the mark", async () => {
+  const { root, launch, size } = await checkout();
   const config = ".arc/system/arc-config.yml";
   const settings = await readFile(join(root, config), "utf8");
   await writeFile(join(root, config), settings
@@ -119,7 +122,7 @@ it("sizes the checkout on its first launch and binds the submitted mark to the c
   await git(root, ["add", config, "report.txt"]);
   await git(root, ["commit", "-m", "Configure the review and retain the report"]);
   const headSha = await git(root, ["rev-parse", "HEAD"]);
-  const result = await launch(launchRequest);
+  const result = await launch({ ...launchRequest, ...launchSizing(await size()) });
   expect(JSON.parse(result.stdout)).toMatchObject({
     state: "recorded", payload: {
       chunkedCodeRead: { hostedSources: ["codex-pr"] },
@@ -128,11 +131,24 @@ it("sizes the checkout on its first launch and binds the submitted mark to the c
   });
 }, admissionTimeout);
 
-it("requires an unsized mark to carry the criterion digest and launches with that digest", async () => {
-  const { root, launch } = await checkout();
-  const before = await refSnapshot(root);
-  const result = await launch({ ...launchRequest, marks: [mark] }, 1);
-  expect(result.stdout).toMatch(/without a criterion digest or a sizedAt binding.*Re-mark/isu);
-  expect(await refSnapshot(root)).toEqual(before);
-  expect(JSON.parse((await launch(launchRequest)).stdout)).toMatchObject({ state: "recorded" });
+it("refuses old marks after a code-only commit, even with the unchanged criterion digest", async () => {
+  const { root, launch, size } = await checkout();
+  const beforeWalk = launchSizing(await size());
+  await writeFile(join(root, "report.ts"), "export const retained = true;\n");
+  await git(root, ["add", "report.ts"]);
+  await git(root, ["commit", "-m", "Change the report implementation"]);
+  const beforeLaunch = await refSnapshot(root);
+  const bypass = await launch({ ...launchRequest, marks: [markedCriterion] }, 1);
+  expect(bypass.stdout).toMatch(/digest/u);
+  const unsized = await launch(launchRequest, 1);
+  expect(unsized.stdout).toMatch(/sizedAt.*re-mark|re-mark.*sizedAt/isu);
+  const stale = await launch({ ...launchRequest, ...beforeWalk, marks: [mark] }, 1);
+  expect(stale.stdout).toMatch(/moved since sizing.*Re-mark/isu);
+  expect(await refSnapshot(root)).toEqual(beforeLaunch);
+  const current = launchSizing(await size());
+  const renewed = { ...mark, evidence: "report.ts" };
+  expect(JSON.parse((await launch({ schemaVersion: 1, ...current, purpose: "marks-only",
+    previousSizing: beforeWalk.sizedAt, marks: [renewed] })).stdout)).toMatchObject({
+    state: "recorded", payload: { launch: { criteria: [renewed], binding: { singleton: { headSha: current.sizedAt.headSha } } } },
+  });
 }, admissionTimeout);
