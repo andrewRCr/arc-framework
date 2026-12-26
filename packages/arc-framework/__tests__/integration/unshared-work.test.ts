@@ -13,10 +13,11 @@ import { readUnsharedWork } from "../../src/lib/work-unit/verbs/unshared-work.js
 import { runHandover, runPause } from "../../src/lib/work-unit/verbs/pause-handover.js";
 import { writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
 import type { LocusPorts } from "../../src/lib/work-unit/locus-ports.js";
+import type { GitExec } from "../../src/lib/git/exec.js";
 const roots: string[] = [];
 const HANDOVER_TIMEOUT_MS = 30_000;
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
-async function fixture(origin = true, planning = false) {
+async function repository(origin: boolean) {
   const root = await createTempRepoCore({ prefix: "arc-unshared-", identity: "test-user" }); roots.push(root);
   const exec = makeGitExec(root);
   await exec("git", ["branch", "-M", "main"]);
@@ -25,15 +26,30 @@ async function fixture(origin = true, planning = false) {
     const remote = join(root, ".git", "remote.git"); await mkdir(remote); await exec("git", ["init", "--bare", remote]);
     await exec("git", ["remote", "add", "origin", remote]); await exec("git", ["push", "origin", "main"]);
   }
+  return { root, exec };
+}
+async function heldUnit(root: string, exec: GitExec, unit: { planning: boolean; linked: boolean; holder: string | null }) {
+  const harness = createLifecycleHarness();
+  const record = await harness.seedMeta("example", unit.planning ? { state: "Planning", currentWorkflow: "draft-design" } : {}, undefined,
+    unit.linked ? { branches: [{ repository: "repo", ref: "feat/example", linkedAs: "created", excluded: [] }] } : undefined);
+  const locusPorts: LocusPorts = { checkMarkerExclusivity: async () => ({ kind: "clear" }), findHoldingCheckout: boundHolderLookup(record, () => unit.holder),
+    writeAnchoredMarker: async () => ({ kind: "unadmitted" }) };
+  return { record, ...harness, context: { cwd: root, identity: "test-user", exec, baseBranch: "main", repository: "repo", locusPorts, store: harness.store } };
+}
+async function fixture(origin = true, planning = false) {
+  const { root, exec } = await repository(origin);
   await exec("git", ["switch", "-c", "feat/example"]);
   await writeFile(join(root, "work.txt"), "work\n"); await exec("git", ["add", "work.txt"]); await exec("git", ["commit", "-m", "work"]);
   const sha = (await exec("git", ["rev-parse", "HEAD"])).stdout.trim();
-  const harness = createLifecycleHarness();
-  const record = await harness.seedMeta("example", planning ? { state: "Planning", currentWorkflow: "draft-design" } : {}, undefined,
-    { branches: [{ repository: "repo", ref: "feat/example", linkedAs: "created", excluded: [] }] });
-  const locusPorts: LocusPorts = { checkMarkerExclusivity: async () => ({ kind: "clear" }), findHoldingCheckout: boundHolderLookup(record, () => root),
-    writeAnchoredMarker: async () => ({ kind: "unadmitted" }) };
-  return { root, exec, sha, record, ...harness, context: { cwd: root, identity: "test-user", exec, baseBranch: "main", repository: "repo", locusPorts, store: harness.store } };
+  return { root, exec, sha, ...await heldUnit(root, exec, { planning, linked: true, holder: root }) };
+}
+/** a Planning unit with no linked branch, held by its own detached checkout while commands run from another */
+async function detachedFixture(origin = true) {
+  const { root, exec } = await repository(origin), holder = `${root}-holder`; roots.push(holder);
+  await exec("git", ["worktree", "add", "--detach", holder, "main"]);
+  const held = makeGitExec(holder);
+  const commit = async () => { await held("git", ["commit", "--allow-empty", "-m", "planning"]); return (await held("git", ["rev-parse", "HEAD"])).stdout.trim(); };
+  return { root, exec, holder, held, commit, ...await heldUnit(root, exec, { planning: true, linked: false, holder }) };
 }
 it.each([false, true])("checks recorded work independently of the holder branch before handover, origin=%s", async (origin) => {
   const f = await fixture(origin, true); await f.exec("git", origin ? ["switch", "--detach", "main"] : ["switch", "main"]);
@@ -129,3 +145,46 @@ it("reports and refuses unpublished promoted work while the holder stays on its 
   expect(await runHandover(ctx, params)).toMatchObject({ status: "handed-over", owner: "another-user", report: { branch: "feat/example" } });
   expect((await f.exec("git", ["symbolic-ref", "--short", "HEAD"])).stdout.trim()).toBe("chore/example");
 }, HANDOVER_TIMEOUT_MS);
+
+it("holds a branchless handover until the holder's detached commits are on origin", async () => {
+  const f = await detachedFixture(), sha = await f.commit(), params = { name: "example", to: "another-user" };
+  const unchanged = async () => expect(lifecycleSuccess(await f.store.read({ reference: f.record.reference }))).toEqual(f.record);
+  expect(await readUnsharedWork(f.context, f.record)).toMatchObject({ kind: "observed", checkoutPath: f.holder, branch: null, origin: "refreshed", unsharedCommits: [sha] });
+  const detached = await runHandover(f.context, params);
+  expect(detached).toMatchObject({ status: "rejected", reason: `Unshared commits ${sha}; run git switch -c <name> in ${f.holder}, then git push -u origin <name> before handover.`,
+    remedy: { text: expect.stringContaining("tell the new owner its name") } });
+  expect(detached).not.toHaveProperty("remedy.argv"); await unchanged();
+  await f.held("git", ["switch", "-c", "feat/held"]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "rejected", remedy: { argv: ["git", "push", "-u", "origin", "feat/held"] } }); await unchanged();
+  await f.held("git", ["push", "-u", "origin", "feat/held"]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "handed-over", owner: "another-user", report: { branch: "feat/held", unsharedCommits: [] } });
+}, HANDOVER_TIMEOUT_MS);
+it("lists a branchless unit's detached commits when it pauses", async () => {
+  const f = await detachedFixture(), sha = await f.commit();
+  expect(await runPause(f.context, { name: "example", identity: "test-user", reason: "Wait." })).toMatchObject({ status: "paused", report: { checkoutPath: f.holder, unsharedCommits: [sha] } });
+});
+it("hands over a branchless unit whose detached checkout is at published base", async () => {
+  const f = await detachedFixture();
+  expect(await runHandover(f.context, { name: "example", to: "another-user" })).toMatchObject({ status: "handed-over",
+    report: { branch: null, unsharedCommits: [], heldOnlyCommits: [], warnings: [] } });
+});
+it.each([true, false])("counts commits only the local base holds as unshared, detached=%s", async (detached) => {
+  const f = await detachedFixture();
+  await f.exec("git", ["commit", "--allow-empty", "-m", "local base"]);
+  const sha = (await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim();
+  if (detached) await f.held("git", ["switch", "--detach", "main"]);
+  const context = detached ? f.context : { ...f.context, locusPorts: { ...f.context.locusPorts, findHoldingCheckout: boundHolderLookup(f.record, () => f.root) } };
+  expect(await runHandover(context, { name: "example", to: "another-user" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(sha),
+    remedy: detached ? {} : { argv: ["git", "push", "-u", "origin", "main"] } });
+});
+it("reports a branchless unit's detached commits as held only here when no origin exists", async () => {
+  const f = await detachedFixture(false), sha = await f.commit();
+  expect(await runHandover(f.context, { name: "example", to: "another-user" })).toMatchObject({ status: "handed-over",
+    report: { origin: "none", unsharedCommits: [], heldOnlyCommits: [sha], warnings: [] } });
+});
+it.each([true, false])("says commits cannot be listed when no published base is known offline, linked=%s", async (linked) => {
+  const f = linked ? await fixture(false) : await detachedFixture(false);
+  await f.exec("git", ["remote", "add", "origin", join(f.root, "missing.git")]);
+  expect(await readUnsharedWork(f.context, f.record)).toMatchObject({ kind: "observed", origin: "unreachable", unsharedCommits: [],
+    warnings: expect.arrayContaining([expect.stringContaining("unshared commits cannot be listed")]) });
+});

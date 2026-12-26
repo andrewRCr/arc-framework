@@ -5,7 +5,7 @@ import { SlugSchema } from "../lib/kernel/index.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import { runPause, runResumePaused, runHandover, type PauseHandoverContext, type CollaborationRejection } from "../lib/work-unit/verbs/pause-handover.js";
-import type { UnsharedWorkResult } from "../lib/work-unit/verbs/unshared-work.js";
+import { publishCommands, type UnsharedWorkResult } from "../lib/work-unit/verbs/unshared-work.js";
 import { resolveVerbBase, buildExecutor, parseLifecycleCommand, refuse, type VerbBase } from "./lifecycle-shared.js";
 
 /** Pause updates distinguish omitted fields from explicit clearing flags. */
@@ -49,7 +49,7 @@ function reportSharing(report: UnsharedWorkResult): void {
   for (const warning of report.warnings) p.log.warn(warning);
   if (report.changedPaths.length > 0) p.log.warn(`Uncommitted changes: ${report.changedPaths.join(", ")}`);
   if (report.heldOnlyCommits.length > 0) p.log.info(`Held only in this clone: ${report.heldOnlyCommits.join(", ")}`);
-  if (report.unsharedCommits.length > 0) p.log.warn(`Unshared commits: ${report.unsharedCommits.join(", ")}. Run git push -u origin ${report.branch ?? "<branch>"}.`);
+  if (report.unsharedCommits.length > 0) p.log.warn(`Unshared commits: ${report.unsharedCommits.join(", ")}. Run ${publishCommands(report)}.`);
 }
 /** Pause the named or current work unit and report sharing observations.
  * @param slug - Optional explicit work-unit slug.

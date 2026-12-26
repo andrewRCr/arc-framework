@@ -58,10 +58,16 @@ it.each([
   });
   if (detachedCommit) {
     expect(sync.output).toMatch(/(?:check out|create|switch to) a branch|git (?:branch|switch|checkout)/iu);
+    const handover = ["handover", "design", "--to", "next-owner"];
+    const publish = String.raw`${head}[\s\S]*git switch -c <name> in [\s\S]*git push -u origin <name>`;
+    expectLifecycleResult(await h.run(handover, checkout), 1, new RegExp(`${publish}[\\s\\S]*tell the new owner its name`, "u"));
+    expectLifecycleResult(await h.run(["pause", "design", "--reason", "Changing hands"], checkout), 0, new RegExp(`Unshared commits: ${publish}`, "u"));
     await git(checkout, ["switch", "-c", "keep-design"]);
+    expectLifecycleResult(await h.run(handover, checkout), 1, /git push -u origin keep-design/u);
     const retry = await h.run(["sync", "--json"], checkout);
     expect(retry.exitCode, retry.stderr.trim()).toBe(0);
     expect(await git(h.origin, ["rev-parse", "refs/heads/keep-design"])).toBe(head);
+    expectLifecycleResult(await h.run(handover, checkout), 0, /Handed design/u);
   }
 }, LIFECYCLE_TIMEOUT_MS);
 

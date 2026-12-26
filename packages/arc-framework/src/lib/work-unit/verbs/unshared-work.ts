@@ -13,7 +13,10 @@ import type { Store } from "../../store/contract.js";
 
 /** Checkout and Git boundaries used by pause and handover. */
 export interface UnsharedWorkContext { cwd: string; exec: GitExec; baseBranch: string; store?: Store; locusPorts?: LocusPorts; repository?: string }
-/** Observed sharing evidence; a missing remote deliberately has no unshared count. */
+/**
+ * observed sharing evidence; a missing remote deliberately has no unshared count. `branch` is the unit's linked branch
+ * or, when it has none, the branch its checkout is on. it is null for a detached checkout and for no checkout.
+ */
 export interface UnsharedWorkReport {
   kind: "observed"; checkoutPath: string | null; changedPaths: string[]; branch: string | null;
   unsharedCommits: string[]; heldOnlyCommits: string[]; origin: "none" | "refreshed" | "unreachable";
@@ -21,8 +24,18 @@ export interface UnsharedWorkReport {
 }
 /** A refusal to infer sharing from unavailable observations. */
 export type UnsharedWorkResult = UnsharedWorkReport | { kind: "unobservable"; detail: string };
+/** where a unit's commits end, and the branch that publishes them when there is one */
+interface HeldWork { tip: string; branch: string | null }
+type SharingEvidence = Pick<UnsharedWorkReport, "origin" | "unsharedCommits" | "heldOnlyCommits" | "warnings">;
 
-/** Inspect uncommitted changes and branch commits the next owner cannot reach.
+/** name the commands that publish a report's unshared commits; detached commits need a branch first */
+export function publishCommands(report: UnsharedWorkReport): string {
+  return report.branch === null
+    ? `git switch -c <name> in ${report.checkoutPath ?? "the holding checkout"}, then git push -u origin <name>`
+    : `git push -u origin ${report.branch}`;
+}
+
+/** inspect uncommitted changes and commits the next owner cannot reach
  * @param ctx - Bound checkout, configured base, Git and locus ports.
  * @param record - Selected work-unit primary with its branch links.
  * @returns Sharing evidence, including offline and absent-remote distinctions.
@@ -32,12 +45,12 @@ export async function readUnsharedWork(ctx: UnsharedWorkContext, record: StoreRe
     const checkoutPath = await findWorkUnitHoldingCheckout(ctx, record);
     const changes = checkoutPath === null ? { kind: "known" as const, paths: [] } : await readCheckoutChanges(ctx.exec, checkoutPath);
     if (changes.kind === "unobservable") return { kind: "unobservable", detail: changes.detail };
-    const branch = linkedBranch(ctx, record);
+    const linked = linkedBranch(ctx, record);
+    const work = linked === null ? await checkoutWork(ctx, checkoutPath) : { tip: `refs/heads/${linked}`, branch: linked };
     const remote = await ctx.exec("git", ["remote"], { cwd: ctx.cwd });
     const origin = remote.stdout.split(/\s+/u).includes("origin");
-    const sharing = branch === null ? await branchlessSharing(ctx, origin)
-      : await branchSharing(ctx, branch, origin);
-    return { kind: "observed", checkoutPath, changedPaths: changes.paths, branch, ...sharing };
+    const sharing = origin ? await publishedSharing(ctx, work) : await localSharing(ctx, work, linked !== null);
+    return { kind: "observed", checkoutPath, changedPaths: changes.paths, branch: work?.branch ?? null, ...sharing };
   } catch (error) { return { kind: "unobservable", detail: error instanceof Error ? error.message : String(error) }; }
 }
 
@@ -93,33 +106,40 @@ function linkedBranch(ctx: UnsharedWorkContext, record: StoreRecord): string | n
   return selected.kind === "none" ? null : workBranchName(selected.link.ref);
 }
 
-async function branchlessSharing(ctx: UnsharedWorkContext, origin: boolean): Promise<Pick<UnsharedWorkReport,
-  "origin" | "unsharedCommits" | "heldOnlyCommits" | "warnings">> {
-  if (!origin) return { origin: "none", unsharedCommits: [], heldOnlyCommits: [], warnings: [] };
-  const refresh = await boundedGitInvocation(ctx.exec, ["fetch", "origin", `+refs/heads/${ctx.baseBranch}:refs/remotes/origin/${ctx.baseBranch}`],
-    DEFAULT_NETWORK_TIMEOUT_MS, { cwd: ctx.cwd });
-  return { origin: refresh.outcome === "ok" ? "refreshed" : "unreachable", unsharedCommits: [], heldOnlyCommits: [],
-    warnings: refresh.outcome === "ok" ? [] : ["origin was not refreshed; this report uses the refs the clone holds."] };
+/** read a unit with no linked branch at its checkout's HEAD, where activation would take a branch over or find none */
+async function checkoutWork(ctx: UnsharedWorkContext, checkoutPath: string | null): Promise<HeldWork | null> {
+  if (checkoutPath === null) return null;
+  try {
+    const ref = (await ctx.exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: checkoutPath })).stdout.trim();
+    return { tip: ref, branch: workBranchName(ref) };
+  } catch (error) { if (!(error instanceof GitProcessError && error.exitCode === 1)) throw error; }
+  const head = await ctx.exec("git", ["--no-replace-objects", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { cwd: checkoutPath, objectAccess: "local-only" });
+  return { tip: head.stdout.trim(), branch: null };
 }
 
-async function branchSharing(ctx: UnsharedWorkContext, branch: string, origin: boolean): Promise<
-  Pick<UnsharedWorkReport, "origin" | "unsharedCommits" | "heldOnlyCommits" | "warnings">
-> {
-  const branchRef = `refs/heads/${branch}`, remoteBranch = `refs/remotes/origin/${branch}`, remoteBase = `refs/remotes/origin/${ctx.baseBranch}`;
-  if (!origin) {
-    const bases = await existingRefs(ctx, [`refs/heads/${ctx.baseBranch}`, remoteBase]);
-    const heldOnlyCommits = bases.length === 0 ? [] : await walk(ctx, branchRef, bases);
-    return { origin: "none", unsharedCommits: [], heldOnlyCommits,
-      warnings: ["No origin is configured; branch commits beyond base are held only in this clone.", ...(bases.length === 0 ? ["No base ref resolves, so held-only commits cannot be listed."] : [])] };
-  }
-  const refreshed = await refreshSharingRefs(ctx, branch);
-  const refs = await existingRefs(ctx, [...(refreshed.branchAbsent ? [] : [remoteBranch]), remoteBase]);
-  return { origin: refreshed.reachable ? "refreshed" : "unreachable", unsharedCommits: await walk(ctx, branchRef, refs), heldOnlyCommits: [],
-    warnings: refreshed.reachable ? [] : ["origin was not refreshed; this report uses the refs the clone holds."] };
+async function localSharing(ctx: UnsharedWorkContext, work: HeldWork | null, linked: boolean): Promise<SharingEvidence> {
+  const evidence = { origin: "none" as const, unsharedCommits: [], heldOnlyCommits: [], warnings: [] };
+  if (work === null) return evidence;
+  const bases = await existingRefs(ctx, [`refs/heads/${ctx.baseBranch}`, `refs/remotes/origin/${ctx.baseBranch}`]);
+  return { ...evidence, heldOnlyCommits: bases.length === 0 ? [] : await walk(ctx, work.tip, bases),
+    warnings: [...(linked ? ["No origin is configured; branch commits beyond base are held only in this clone."] : []),
+      ...(bases.length === 0 ? ["No base ref resolves, so held-only commits cannot be listed."] : [])] };
 }
 
-async function refreshSharingRefs(ctx: UnsharedWorkContext, branch: string): Promise<{ reachable: boolean; branchAbsent: boolean }> {
+async function publishedSharing(ctx: UnsharedWorkContext, work: HeldWork | null): Promise<SharingEvidence> {
+  const branch = work?.branch ?? null, refreshed = await refreshSharingRefs(ctx, branch);
+  const published = await existingRefs(ctx, [...(branch === null || refreshed.branchAbsent ? [] : [`refs/remotes/origin/${branch}`]),
+    `refs/remotes/origin/${ctx.baseBranch}`]);
+  // with nothing published to compare against, the walk would list the whole history
+  const listed = work !== null && published.length > 0;
+  return { origin: refreshed.reachable ? "refreshed" : "unreachable", unsharedCommits: listed ? await walk(ctx, work.tip, published) : [], heldOnlyCommits: [],
+    warnings: [...(refreshed.reachable ? [] : ["origin was not refreshed; this report uses the refs the clone holds."]),
+      ...(work === null || listed ? [] : ["No published base resolves, so unshared commits cannot be listed."])] };
+}
+
+async function refreshSharingRefs(ctx: UnsharedWorkContext, branch: string | null): Promise<{ reachable: boolean; branchAbsent: boolean }> {
   const base = await boundedGitInvocation(ctx.exec, ["fetch", "origin", `+refs/heads/${ctx.baseBranch}:refs/remotes/origin/${ctx.baseBranch}`], DEFAULT_NETWORK_TIMEOUT_MS, { cwd: ctx.cwd });
+  if (branch === null || branch === ctx.baseBranch) return { reachable: base.outcome === "ok", branchAbsent: false };
   const work = await boundedGitInvocation(ctx.exec, ["fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], DEFAULT_NETWORK_TIMEOUT_MS, { cwd: ctx.cwd });
   if (work.outcome === "ok") return { reachable: base.outcome === "ok", branchAbsent: false };
   const presence = await boundedGitInvocation(ctx.exec, ["ls-remote", "--exit-code", "origin", `refs/heads/${branch}`], DEFAULT_NETWORK_TIMEOUT_MS, { cwd: ctx.cwd });
@@ -134,8 +154,8 @@ async function existingRefs(ctx: UnsharedWorkContext, refs: string[]): Promise<s
   }
   return found;
 }
-async function walk(ctx: UnsharedWorkContext, branch: string, excluded: string[]): Promise<string[]> {
-  if ((await existingRefs(ctx, [branch])).length === 0) return [];
-  const result = await ctx.exec("git", ["--no-replace-objects", "rev-list", branch, "--not", ...excluded], { cwd: ctx.cwd, objectAccess: "local-only" });
+async function walk(ctx: UnsharedWorkContext, tip: string, excluded: string[]): Promise<string[]> {
+  if ((await existingRefs(ctx, [tip])).length === 0) return [];
+  const result = await ctx.exec("git", ["--no-replace-objects", "rev-list", tip, "--not", ...excluded], { cwd: ctx.cwd, objectAccess: "local-only" });
   return result.stdout.trim().split(/\s+/u).filter(Boolean);
 }

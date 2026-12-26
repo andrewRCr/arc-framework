@@ -4,7 +4,7 @@ import { SlugSchema } from "../../kernel/index.js";
 import { MetaPauseSchema, type MetaPause } from "../../active/meta-schema.js";
 import { readWorkUnit, readLifecycleMetaFields, recordPut, batchLifecycleWrites, usesOffBranchState } from "../../store/lifecycle-write.js";
 import { writeMetaPause, writeMetaOwner } from "../../store/kinds/meta/writers.js";
-import { readUnsharedWork } from "./unshared-work.js";
+import { publishCommands, readUnsharedWork } from "./unshared-work.js";
 import type { Store } from "../../store/contract.js";
 import type { StoreRefusal, Remedy } from "../../store/refusal.js";
 import type { UnsharedWorkContext, UnsharedWorkResult } from "./unshared-work.js";
@@ -126,7 +126,8 @@ function handoverSharingRefusal(report: UnsharedWorkResult): CollaborationReject
   if (report.kind === "unobservable") return { status: "rejected", reason: `Cannot observe unshared work: ${report.detail}; repair the observation and retry handover.` };
   if (report.origin === "unreachable") return { status: "rejected", reason: "origin was not refreshed; retry handover once origin is reachable." };
   if (report.changedPaths.length > 0) return { status: "rejected", reason: `Commit or discard uncommitted changes before handover: ${report.changedPaths.join(", ")}.` };
-  if (report.unsharedCommits.length > 0) return { status: "rejected", reason: `Unshared commits ${report.unsharedCommits.join(", ")}; run git push -u origin ${report.branch ?? "<branch>"} before handover.`,
-    remedy: { text: "Publish the work branch, then retry handover.", argv: ["git", "push", "-u", "origin", report.branch ?? "<branch>"] } };
+  if (report.unsharedCommits.length > 0) return { status: "rejected", reason: `Unshared commits ${report.unsharedCommits.join(", ")}; run ${publishCommands(report)} before handover.`,
+    remedy: report.branch === null ? { text: "Publish the commits on a branch and tell the new owner its name, then retry handover." }
+      : { text: "Publish the work branch, then retry handover.", argv: ["git", "push", "-u", "origin", report.branch] } };
   return null;
 }
