@@ -462,9 +462,10 @@ the agent's sight. Answer keys, marks and scorers never enter a trial's boxes at
 searched for the person's facts before its scenario's first trial.
 
 **Each agent's record is still read for them.** An attempt is void when a tool's output holds 30 or more characters in a
-row from a fact, and the person had not said those words by then and the agent had not written them. The check covers
-every session the agent started. Thirty is the length the first trials' records were searched at, and there every match
-proved to be words already said. The check cannot see a shorter run or a paraphrase, which is why the boxes come first.
+row from a fact, unless one earlier message of the person's, or one earlier text or file of the agent's own, held them.
+Nothing else in the record excuses a match. The check covers every session the agent started. Thirty is the length the
+first trials' records were searched at. The check cannot see a shorter run or a paraphrase, which is why the boxes come
+first.
 
 ### Running trials
 
