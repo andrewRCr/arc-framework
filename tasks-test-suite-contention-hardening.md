@@ -457,14 +457,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   `planRaises`, beside `readStops`; it reads no file and writes nothing, so the mapping supplies its declarations and
   pairs and the table write turns its plan into a reviewed diff.
 
-### `[ ]` **5.2 Map each row to its declaration — § 8.5**
+### `[x]` **5.2 Map each row to its declaration — § 8.5**
 
 - _Goal:_ Each row reaches the one declaration its registering source establishes at the head the script reads, or is
   listed for the session, and each declaration's class is rewritten to the highest any of its rows needs.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.2's audit, 2026-12-24, and § Amendment A8
 
-    - `[ ]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
+    - `[x]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
         - Rows map through one locating run, the one the session names or else the newest night read, whose head the
           output carries for the table to record; a name that run lacks, holds at more than one location or leaves
           unlocated outside a one-call wrapper file is listed, and every declaration its rows could reach takes no
