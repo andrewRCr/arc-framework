@@ -194,6 +194,19 @@ it("counts the holder's commit when its branch is renamed during the check", asy
   };
   expect(await runHandover({ ...f.context, exec }, { name: "example", to: "another-user" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(sha) });
 });
+it("checks the checkout of a unit whose linked branch was renamed with Git", async () => {
+  const f = await fixture(), params = { name: "example", to: "another-user" };
+  await f.exec("git", ["branch", "-m", "feat/renamed"]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "rejected", reason: expect.stringContaining(f.sha),
+    remedy: { argv: ["git", "push", "-u", "origin", "feat/renamed"] } });
+  await f.exec("git", ["push", "-u", "origin", "feat/renamed"]);
+  expect(await runHandover(f.context, params)).toMatchObject({ status: "handed-over", report: { branch: "feat/renamed", unsharedCommits: [] } });
+});
+it("hands over a unit whose linked branch was never in this clone", async () => {
+  const f = await fixture();
+  await f.exec("git", ["push", "origin", "feat/example"]); await f.exec("git", ["switch", "--detach", "main"]); await f.exec("git", ["branch", "-D", "feat/example"]);
+  expect(await runHandover(f.context, { name: "example", to: "another-user" })).toMatchObject({ status: "handed-over", report: { unsharedCommits: [] } });
+});
 it.each([true, false])("refuses until a fetched base resolves and the commits are on origin, linked=%s", async (linked) => {
   const f = linked ? await fixture(false) : await detachedFixture(false), params = { name: "example", to: "another-user" };
   const holder = "held" in f ? f.held : f.exec, branch = "feat/example";
@@ -204,7 +217,10 @@ it.each([true, false])("refuses until a fetched base resolves and the commits ar
   await upstream.exec("git", ["clone", "--bare", "--depth", "1", pathToFileURL(upstream.root).href, shallow]);
   await f.exec("git", ["remote", "add", "origin", shallow]);
   expect(await runHandover(f.context, params)).toMatchObject({ status: "rejected", reason: expect.stringContaining("origin/main still does not resolve") });
-  expect(await runPause(f.context, { name: "example", identity: "test-user", reason: "Wait." })).toMatchObject({ status: "paused", report: { kind: "unobservable" } });
+  await writeFile(join("holder" in f ? f.holder : f.root, "pending.txt"), "uncommitted\n");
+  expect(await runPause(f.context, { name: "example", identity: "test-user", reason: "Wait." })).toMatchObject({ status: "paused",
+    report: { kind: "observed", changedPaths: ["pending.txt"], origin: "unresolved", unsharedCommits: [], warnings: [expect.stringContaining("origin/main still does not resolve")] } });
+  await rm(join("holder" in f ? f.holder : f.root, "pending.txt"));
   await upstream.exec("git", ["--git-dir", shallow, "fetch", "--unshallow", pathToFileURL(upstream.root).href]);
   if (!linked) await holder("git", ["switch", "-c", branch]);
   expect(await runHandover(f.context, params)).toMatchObject({ status: "rejected", remedy: { argv: ["git", "push", "-u", "origin", branch] } });

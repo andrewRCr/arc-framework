@@ -14,13 +14,13 @@ import type { Store } from "../../store/contract.js";
 /** checkout and Git boundaries used by pause and handover; `baseProtected` says the project takes no direct push to base */
 export interface UnsharedWorkContext { cwd: string; exec: GitExec; baseBranch: string; baseProtected?: boolean; store?: Store; locusPorts?: LocusPorts; repository?: string }
 /**
- * observed sharing evidence; a missing remote deliberately has no unshared count. `branch` is the unit's linked branch
- * or, when it has none, the branch its checkout is on. it is null for a detached checkout, a protected base and no
- * checkout.
+ * observed sharing evidence; a missing remote deliberately has no unshared count, and `unresolved` means origin was
+ * fetched with no base to compare against. `branch` is the unit's linked branch or, when this clone has none, the branch
+ * its checkout is on. it is null for a detached checkout, a protected base and no checkout.
  */
 export interface UnsharedWorkReport {
   kind: "observed"; checkoutPath: string | null; changedPaths: string[]; branch: string | null;
-  unsharedCommits: string[]; heldOnlyCommits: string[]; origin: "none" | "refreshed" | "unreachable";
+  unsharedCommits: string[]; heldOnlyCommits: string[]; origin: "none" | "refreshed" | "unreachable" | "unresolved";
   warnings: string[];
 }
 /** A refusal to infer sharing from unavailable observations. */
@@ -47,7 +47,9 @@ export async function readUnsharedWork(ctx: UnsharedWorkContext, record: StoreRe
     const changes = checkoutPath === null ? { kind: "known" as const, paths: [] } : await readCheckoutChanges(ctx.exec, checkoutPath);
     if (changes.kind === "unobservable") return { kind: "unobservable", detail: changes.detail };
     const linked = linkedBranch(ctx, record);
-    const work = linked === null ? await checkoutWork(ctx, checkoutPath) : { tip: `refs/heads/${linked}`, branch: linked };
+    // a linked branch missing here may have been renamed with Git, so the checkout says where its commits are
+    const held = linked !== null && (await existingRefs(ctx, [`refs/heads/${linked}`])).length > 0;
+    const work = held ? { tip: `refs/heads/${linked}`, branch: linked } : await checkoutWork(ctx, checkoutPath);
     const remote = await ctx.exec("git", ["remote"], { cwd: ctx.cwd });
     const origin = remote.stdout.split(/\s+/u).includes("origin");
     const sharing = origin ? await publishedSharing(ctx, work) : await localSharing(ctx, work, linked !== null);
@@ -134,14 +136,16 @@ async function publishedSharing(ctx: UnsharedWorkContext, work: HeldWork | null)
   const branch = work?.branch ?? null, refreshed = await refreshSharingRefs(ctx, branch);
   const published = await existingRefs(ctx, [...(branch === null || refreshed.branchAbsent ? [] : [`refs/remotes/origin/${branch}`]),
     `refs/remotes/origin/${ctx.baseBranch}`]);
-  // with nothing published to compare against, an empty list would read as nothing unshared and a walk would list the whole history
-  const listed = work !== null && published.length > 0;
-  if (work !== null && !listed && refreshed.reachable) {
-    throw new Error(`origin was fetched, but origin/${ctx.baseBranch} still does not resolve, as when origin is a shallow clone`);
-  }
-  return { origin: refreshed.reachable ? "refreshed" : "unreachable", unsharedCommits: listed ? await walk(ctx, work.tip, published) : [], heldOnlyCommits: [],
-    warnings: [...(refreshed.reachable ? [] : ["origin was not refreshed; this report uses the refs the clone holds."]),
-      ...(work === null || listed ? [] : ["No published base resolves, so unshared commits cannot be listed."])] };
+  if (work !== null && published.length === 0) return unlistedSharing(ctx, refreshed.reachable);
+  return { origin: refreshed.reachable ? "refreshed" : "unreachable", unsharedCommits: work === null ? [] : await walk(ctx, work.tip, published), heldOnlyCommits: [],
+    warnings: refreshed.reachable ? [] : ["origin was not refreshed; this report uses the refs the clone holds."] };
+}
+/** with nothing published to compare against, an empty list must not read as nothing unshared, nor the whole history as unshared */
+function unlistedSharing(ctx: UnsharedWorkContext, fetched: boolean): SharingEvidence {
+  const evidence = { unsharedCommits: [], heldOnlyCommits: [] };
+  return fetched
+    ? { ...evidence, origin: "unresolved", warnings: [`origin was fetched, but origin/${ctx.baseBranch} still does not resolve, as when origin is a shallow clone, so unshared commits cannot be listed.`] }
+    : { ...evidence, origin: "unreachable", warnings: ["origin was not refreshed, and no published base resolves, so unshared commits cannot be listed."] };
 }
 
 async function refreshSharingRefs(ctx: UnsharedWorkContext, branch: string | null): Promise<{ reachable: boolean; branchAbsent: boolean }> {

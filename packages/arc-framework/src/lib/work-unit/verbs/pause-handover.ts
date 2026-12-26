@@ -125,6 +125,7 @@ async function sharingReport(ctx: PauseHandoverContext, record: Parameters<typeo
 function handoverSharingRefusal(report: UnsharedWorkResult): CollaborationRejection | null {
   if (report.kind === "unobservable") return { status: "rejected", reason: `Cannot observe unshared work: ${report.detail}; repair the observation and retry handover.` };
   if (report.origin === "unreachable") return { status: "rejected", reason: "origin was not refreshed; retry handover once origin is reachable." };
+  if (report.origin === "unresolved") return { status: "rejected", reason: `${report.warnings.join(" ")} Repair origin or its base branch, then retry handover.` };
   if (report.changedPaths.length > 0) return { status: "rejected", reason: `Commit or discard uncommitted changes before handover: ${report.changedPaths.join(", ")}.` };
   if (report.unsharedCommits.length > 0) return { status: "rejected", reason: `Unshared commits ${report.unsharedCommits.join(", ")}; run ${publishCommands(report)} before handover.`,
     remedy: report.branch === null ? { text: "Publish the commits on a branch and tell the new owner its name, then retry handover." }
