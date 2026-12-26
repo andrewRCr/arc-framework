@@ -525,8 +525,8 @@ shown as said twice.
 
 #### D3.4 — A run is built from the commit under test
 
-The CLI is packed from that commit and installed as a user would install it. Every starting repository is rebuilt with
-that build. Each result records the commit. A build is reused only for the same commit.
+The CLI is packed from that commit and installed as a user would install it. Every starting repository but a review
+case's is rebuilt with that build. Each result records the commit. A build is reused only for the same commit.
 
 The scenario's own files come from the checkout the harness runs in, and each result records that commit too. In a
 release run they must be the same in the checkout as at the commit under test. In a rerun they must be the same as at
@@ -896,16 +896,16 @@ unmodified ARC text. A release run is three trials of each ARC version, and of e
 reuse.
 
 - **An unfinished run never becomes the last result.** Its counts are reported, and the scenario stays due.
-- **Trials make one result only when they match.** They share the model, the reasoning level, the locked tools' versions
-  and the scenario's own files, and trials of one ARC version share its commit. A baseline follows its own rule (D1.6).
-  An unfinished run, or a screen job's next step, is dropped with its counts reported once anything that makes a
-  scenario due has changed since (D5.1), or once its new trials prove not to match. The scenario is then due for a fresh
-  run.
 - **A rerun's trials never become it.** They were run to read named checks at another size.
 - **A rehearsal, and a run of changed text, never become it.** A screen job is the one exception: its last result is on
   the version it tests (D4.4).
 - **The first trials are no scenario's last result.** Their files were not these, and their build's commit is not known.
   So the first list shows every scenario as due.
+
+**Trials make one result only when they match.** They share the model, the reasoning level, the locked tools' versions
+and the scenario's own files, and trials of one ARC version share its commit. A baseline follows its own rule (D1.6). An
+unfinished run, or a screen job's next step, is dropped with its counts reported once anything that makes a scenario due
+has changed since (D5.1), or once its new trials prove not to match. The scenario is then due for a fresh run.
 
 #### D5.4 — A possible regression
 
@@ -919,8 +919,8 @@ The listing decides nothing. It names the two results it compared and offers a r
 
 A rerun takes two commits, one named as the previous ARC and one as the changed. A listing supplies them whenever the
 rerun is chosen. With no listing, the person names them. It compares two builds of ARC and nothing else: both sides are
-prepared, run and scored from the scenario's own files as they stand at the changed ARC's commit. Each side's build,
-starting repository and reviewer's prompt come from its own commit.
+prepared, run and scored from the scenario's own files as they stand at the changed ARC's commit. Each side's build
+comes from its own commit, and so does the starting repository or the reviewer's prompt made from it (D3.4).
 
 Ten fresh trials run on each build, and each check the listing named is read on its own:
 
