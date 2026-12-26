@@ -1502,22 +1502,6 @@
 
 - _Captured during:_ `adopter-install-authority`'s verification review (2026-12-07, pass 1, finding 4).
 
-### `[ ]` **Give store-backed start a remedy that can act on an Active unit in planned placement**
-
-- _Created:_ `2026-12-22`
-- _Id:_ `0c9857b1`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
-
-- _Observation:_ store-backed `arc start` tells an Active unit in planned placement to use `arc materialize`
-  (`commands/start.ts:148`, `handlers/start-store.ts:54`), which refuses that placement even for its owner, so the
-  remedy is a dead end. Reproduced at `2987aa91d3`; the merge base behaves the same.
-- _Approach:_ name a command that can act on that placement, or let materialize take it for the owner, with a test of
-  the refusal and the continuation.
-- _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding L1/l1-parked-start-remedy,
-  deferred 2026-12-07).
-
 ### `[ ]` **Align the in-flight scope check's workflow, method and output with what the store oracle establishes**
 
 - _Created:_ `2026-12-22`
