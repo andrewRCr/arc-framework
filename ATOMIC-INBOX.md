@@ -4183,3 +4183,28 @@
 - _Files:_ `packages/arc-framework/__tests__/integration/store-ref-push-listing.test.ts`
 
 - _Captured during:_ reading `main`'s nightly of 2026-12-26.
+
+### `[ ]` **Find out why review commands take 16 to 22 seconds each on Windows**
+
+- _Created:_ `2026-12-26`
+- _Id:_ `97a02abf`
+
+- _Kind:_ Find out
+- _Area:_ Review
+
+- _Observation:_ On native Windows, `arc review local prepare` took 21.9 s, `local attest` 16.0 s and `respond` 21.8 and
+  22.1 s; on Linux the same calls took 0.8 to 1.3 s. A whole clean local review took 92 and 98 s at `f8579a057f` and 72
+  and 73 s at `e9ebba7a20`, against 5 to 7 s on Linux, so it predates `review-orchestration-right-sizing`. A person
+  reviewing on Windows waits through several of these per look, and hosted Windows runs stop review tests at their
+  command limits.
+
+- _Unmeasured cause:_ on Linux, each of the three starts 114 to 189 Git processes. `reduce`, which starts 14, took 3.0 s
+  on Windows against 0.4 s. That starting Git is what costs the time on Windows is suspected, not shown.
+
+- _Approach:_ first measure on Windows how much of one command's time goes to starting Git and how much to its own work.
+  If Git starts dominate, find the reads that repeat within one command and share them, as the store's reads already do.
+  Route any design change separately.
+
+- _Related, not the same:_ `7a115f64`, `respond`'s CPU time on very large Candidates, seen on Linux.
+
+- _Captured during:_ `review-orchestration-right-sizing`, its Windows runs before the landing walk.
