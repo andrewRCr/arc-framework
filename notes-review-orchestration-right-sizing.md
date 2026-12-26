@@ -710,7 +710,7 @@ The amendments this verifier closes, by their evidence:
 - **A7** — criterion 18, `supplemental`: the merge named the archive, which followed with no further approval.
 - **A8** — the tests that read the shipped text (criterion 30).
 - **A9** — the repository requires no check, and status, the checkpoint and the ask each carried that note.
-- **A10** — `published-head-checks.test.ts` and `checks-await.test.ts`; the repository has no required check to show it on.
+- **A10** — `published-head-checks.test.ts` and `checks-await.test.ts`; the repository has no required check of its own.
 - **A11** — the two landing grids, rerun at this head (criteria 5, 10 and 11).
 - **A12** — the resumed singleton, the reverted base and the release note above.
 
