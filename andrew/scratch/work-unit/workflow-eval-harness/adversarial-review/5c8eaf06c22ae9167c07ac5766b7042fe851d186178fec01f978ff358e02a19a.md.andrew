@@ -1,0 +1,158 @@
+findings:
+  - id: F1
+    title: A comparison trial that received the wrong text has no retry or validity rule
+    severity: major
+    locus: D3.9–D3.10, D4.2 lines 781–782, D4.5 and Testing
+    evidence: >-
+      D4.2 excludes a full-text trial whose record does not show the passage reaching
+      the model. D3.9 does not include that failure among the reasons to void an
+      attempt. D3.10 forbids repeating a valid attempt. D4.5 gives different
+      outcomes for a complete and a short gate. rules-comparison-2.md explicitly
+      allowed one replacement for this failure in the earlier comparison.
+    rationale: >-
+      Suppose two full-text trials pass and the third finishes normally without
+      receiving the passage. One implementation replaces the third attempt and can
+      proceed to the comparison. Another reports a short gate and stops. The
+      implementations can also disagree about whether the failure contributes to
+      the batch's run of voids. Specify the disposition and test both a successful
+      replacement and exhausted attempts, preserving D5.5's separate counting rule.
+    fails: >-
+      Design-audit failure modes and spec-review binding completeness. A known
+      exclusion lacks the behavior needed to determine which trials run and what
+      the gate decides.
+
+  - id: F2
+    title: The regression listing rule leaves a failure in all three repeats ambiguous
+    severity: major
+    locus: D5.4 lines 953–958, D5.5 lines 968–982 and Testing, Due, last, regression
+    evidence: >-
+      D5.4 specifies two failures in three repeats without saying whether three
+      failures qualify. D4.4 explicitly includes both counts in its analogous
+      threshold. D5.5 permits a regression conclusion only for listed checks.
+      The shared-check test requires a drop under one version without specifying
+      its size or testing the listing threshold.
+    rationale: >-
+      An equality test and a minimum threshold both fit the wording. Under the
+      equality test, a check passing every previous repeat and failing every new
+      repeat loses its opportunity for confirmation. The failed result can then
+      become the next comparison's baseline. State the outcome for one, two and
+      three failures and test each.
+    fails: >-
+      Spec-review coherence and binding completeness. The detailed RFC's
+      regression decision must distinguish correct implementations at the
+      threshold and beyond it.
+
+  - id: F3
+    title: A screen's extra three trials can end short without a defined effect on its last result
+    severity: major
+    locus: D4.4 lines 819–823, D3.9 line 687 and D5.3 lines 922–938
+    evidence: >-
+      D4.4 makes the first three counted trials the last result regardless of
+      outcome and makes the next three a separate choice. D5.3 allows those
+      trials to join a complete run and specifies the reading once all three
+      count. It also requires a run with a missing trial to stay open and
+      unfinished. D3.9 makes a twice-void trial missing.
+    rationale: >-
+      After one failure in the first three, suppose two extra trials count and
+      the third exhausts its attempts. Joining the extras as they finish leaves
+      a run with a missing trial. Joining them only as a complete group preserves
+      the original result but leaves the partial group's fate unspecified.
+      Define which result remains current, whether the scenario is due, and
+      what a restart or another choice of the extra trials can run. Exercise
+      that transition in the release tests.
+    fails: >-
+      Design-audit failure modes and spec-review coherence. The release state
+      rules do not settle an incomplete follow-up to a completed screen.
+
+  - id: F4
+    title: The published measure of stops has no consistent counting unit
+    severity: major
+    locus: D1.1 lines 156–161, D2.3, D3.13, D6.1 and success criterion 12
+    evidence: >-
+      D1.1 measures replies requested of the person and requires the mean and
+      spread of stops. D3.13 records replies without defining the speaker or
+      which endings count. notes-extract.md counts agent replies including the
+      final one. Its resuming trials have one reply each, while scenarios.py
+      and batch.py give them a fixed opener with no subsequent user reply.
+      batch-1-scores.txt records four turns for design/arc/0, whose final
+      simulated message is a placeholder in dialog-endings.txt. The
+      _simulation_dialog_loop in orchestrator.py records that ending without
+      delivering it.
+    rationale: >-
+      Counting agent stops, delivered follow-up replies or recorded dialog turns
+      gives different measures of the same trial. The first publication requires
+      the spread across repeats, and after publication the tables can be the
+      only surviving input. Define the metric, including openers and terminal
+      turns, and retain separate counts where the intended measures differ.
+      Verify the calculation on a single-message trial and a stopped dialog.
+    fails: >-
+      Spec-review reader independence and binding completeness. The historical
+      notes cannot supply the definition of a required result, and numerical
+      recomputation alone cannot establish that the intended quantity was measured.
+
+  - id: F5
+    title: The retry rationale understates the observed upper end of individual trial cost
+    severity: minor
+    locus: Alternatives & Rationale, Running, lines 1135–1137
+    evidence: >-
+      notes-extract.md distinguishes the manual two-task mean from its range.
+      Both that range and the one-line review range for pull request 1475 exceed
+      the upper bound stated in the RFC. batch-1-scores.txt confirms this in
+      tasks/arc/4 and real-pr1475/plain/2.
+    rationale: >-
+      Describe the figure as an example of a measured mean or correct the
+      observed upper bound. The evidence still supports retrying the grading
+      call separately.
+    fails: >-
+      Source-grounding factual accuracy. Correcting the recorded result leaves
+      the design decision intact.
+
+  - id: F6
+    title: Several claims about existing selection and runner behavior omit the implementing symbols
+    severity: minor
+    locus: D3.1 lines 493–495, D3.7 lines 642–644 and D3.8 lines 659–665
+    evidence: >-
+      packages/arc-framework/src/lib/markdown/selection.ts implements Markdown
+      enumeration in `enumerateTrackedMarkdownPaths`, using
+      `isMarkdownPathExcluded` in authority.ts. The runner's
+      `_build_claude_query` in claude_code_agent.py removes ToolSearch and
+      uses `refused_web_tools` in agent_config.py for the web tools under the
+      stated allowlist. `resolve_all_tasks` in experiment.py expands the trial
+      combinations before the separately named `run_batch` guard.
+    rationale: >-
+      The behavior holds for the specified configuration. Naming these actors
+      makes the claims independently checkable and distinguishes trial expansion
+      from the guard that checks its result.
+    fails: >-
+      Source-grounding, Name the actor. Supported shipped-behavior claims
+      require attribution in backticked symbol form.
+
+withstood:
+  - >-
+    The historical plan case is recoverable from the supplied Git ref.
+    Reconstructing the projection markers with `renderStampedFile` reproduces
+    both first-pass document hashes, and the recorded project commit resolves.
+    D1.7 and D3.4 distinguish that source from the ARC build supplying the rubric.
+  - >-
+    The merge histories of pull requests 1475, 1549 and 1562 support withholding
+    the original code-review conclusions pending the key audit. The distinction
+    between an original fault and a fault introduced by its repair matters in
+    these records.
+  - >-
+    D1.8 now settles the writer and reader counting boundary, including a
+    missing spec, a void reading and a pause between sessions. D3.9's required
+    turn outcome also survives the pinned runner's loss of completion information
+    from delivered text.
+  - >-
+    The two-sided Fisher calculations reproduce the six stated comparison
+    boundary values. results-comparison-2.md supports the conclusion for the
+    two passages together. The RFC preserves the limits on attributing the
+    effect to either passage individually.
+  - >-
+    The containment and separate scoring controls have identifiable failure
+    consequences in the supplied trials and runner source. The scope remains
+    proportionate to those consequences, and the RFC distinguishes the plain
+    rehearsal from the ARC trial still required for acceptance.
+
+verdict: >-
+  Independent runner, complete detailed RFC and upstream evidence chain, no session files loaded. The specification still leaves material counting and recovery decisions unresolved for task generation and finished-work validation.
