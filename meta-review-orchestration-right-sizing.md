@@ -74,14 +74,15 @@ when the head or the base moves, and each review or landing command prints the c
 - When a head or base moves, ARC compares what would land with what was reviewed. An unchanged result keeps the review,
   and only an unread difference is read. Nobody is asked whether the review still applies.
 - Code review ends by itself once a complete pass has no critical or major finding and its fixes read clean.
-- `verify-design-unit` now runs through publication, and `integrate-design-unit` from the open pull request to the merge.
+- `verify-design-unit` now runs through publication, and `integrate-design-unit` from the open pull request to the
+  merge.
 - `arc integrate checkpoint` runs the base merge it plans, and a confirmed merge runs its closeout.
 - A clean Errand with its own pull request asks twice, at its change and at its merge.
 - `arc review local cancel` frees the commit for another review source or an accepted stop.
 - A pull request with no required status check reaches the merge question with a note instead of waiting.
 - Teardown and an Errand's close remove the finished work's in-progress review files.
-- `storage.track_design_docs` now defaults to `none`. The design stays in ARC's store, which gives it to local reviewers.
-  Set it to `specs` to commit a review copy to the branch.
+- `storage.track_design_docs` now defaults to `none`. The design stays in ARC's store, which gives it to local
+  reviewers. Set it to `specs` to commit a review copy to the branch.
 
 ### Fixed
 
@@ -98,17 +99,17 @@ when the head or the base moves, and each review or landing command prints the c
 
 ## Completion Notes
 
-**Delivered.** A design unit landed as one pull request and an Errand now run one review sequence bound to a commit, with
-no Candidate record. The launch records what each read was given. One comparison decides whether a read still covers a
-head or base that moved. An accepted stop and an additional pass the Owner chose both survive later commits. Each look
-ends in one ask that carries its fixes and their reads, and the lane ends on its bar. `verify-design-unit` runs through
-publication and `integrate-design-unit` from the pull request to the merge, and every result names its next command.
-ADR-051 records the sequence, with amendments to ADR-029, ADR-034 and ADR-035.
+**Delivered.** A design unit landed as one pull request and an Errand now run one review sequence bound to a commit,
+with no Candidate record. The launch records what each read was given. One comparison decides whether a read still
+covers a head or base that moved. An accepted stop and an additional pass the Owner chose both survive later commits.
+Each look ends in one ask that carries its fixes and their reads, and the lane ends on its bar. `verify-design-unit`
+runs through publication and `integrate-design-unit` from the pull request to the merge, and every result names its next
+command. ADR-051 records the sequence, with amendments to ADR-029, ADR-034 and ADR-035.
 
-**Deviations.** Thirteen amendments, A1 to A13, are in the spec's log. One criterion is superseded: the landing asks show
-no disclosure line, because attestation already refuses a run given the author's reasoning, and the findings ask keeps
-what its report shows (A2). One is met with a deviation: a stack member's behavior is unchanged, but some of its tests
-changed with the shared commands they call, for the `--json` flag, renamed count fields and text that moved between
-workflows.
+**Deviations.** Thirteen amendments, A1 to A13, are in the spec's log. One criterion is superseded: the landing asks
+show no disclosure line, because attestation already refuses a run given the author's reasoning, and the findings ask
+keeps what its report shows (A2). One is met with a deviation: a stack member's behavior is unchanged, but some of its
+tests changed with the shared commands they call, for the `--json` flag, renamed count fields and text that moved
+between workflows.
 
 ---
