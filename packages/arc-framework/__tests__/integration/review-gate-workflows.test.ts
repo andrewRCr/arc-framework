@@ -1,6 +1,7 @@
 import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
+import { createContext, runInContext } from "node:vm";
 
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
@@ -31,6 +32,25 @@ function jobValue(workflow: string, name: string): Record<string, unknown> {
   const job = parsed.jobs?.[name];
   if (typeof job !== "object" || job === null) throw new Error(`missing workflow job: ${name}`);
   return job as Record<string, unknown>;
+}
+
+/** the CI jobs a manual dispatch with these inputs runs when each of them passes, decided from the jobs' own conditions */
+async function dispatchedJobs(inputs: Record<string, string | boolean>): Promise<string[]> {
+  const jobs = (load(await read("ci.yml")) as { jobs: Record<string, { needs?: string | string[]; if?: string }> }).jobs;
+  const needs: Record<string, { result: string; outputs: Record<string, string> }> = {};
+  const github = { event_name: "workflow_dispatch", ref: "refs/heads/work", repository: "owner/repository", event: {} };
+  const context = createContext({ github, inputs, needs, always: () => true, cancelled: () => false });
+  const settle = (name: string): void => {
+    if (needs[name]) return;
+    const wanted = [jobs[name]?.needs ?? []].flat();
+    wanted.forEach(settle);
+    const condition = (jobs[name]?.if ?? "true").replace(/^\$\{\{|\}\}$/gu, "").replace(/\bneeds\.([\w-]+)/gu, 'needs["$1"]');
+    // GitHub skips a job whose needs did not all succeed, unless its condition asks about their status
+    const admitted = /\b(?:always|cancelled)\(\)/u.test(condition) || wanted.every((need) => needs[need]?.result === "success");
+    needs[name] = { result: admitted && runInContext(condition, context) ? "success" : "skipped", outputs: { weight: "heavy" } };
+  };
+  Object.keys(jobs).forEach(settle);
+  return Object.keys(needs).filter((name) => needs[name]?.result === "success").sort();
 }
 
 function sectionBetween(content: string, start: string, end?: string): string {
@@ -254,6 +274,15 @@ describe("trusted review-gate workflows", () => {
     expect(targetedJob).not.toContain("github.event_name == 'pull_request'");
   });
 
+  it("runs only the jobs a narrowed dispatch asks for, and none that records its commit as tested", async () => {
+    const full = ["build", "classify", "e2e", "integration", "lint-typecheck", "merge-test-durations", "portability", "setup", "store", "unit"];
+    expect(await dispatchedJobs({})).toEqual(full);
+    expect(await dispatchedJobs({ run_portability_pair: true })).toEqual(expect.arrayContaining([...full, "portability-cross-platform"]));
+    expect(await dispatchedJobs({ portability_files: "packages/arc-framework/__tests__/unit/config.test.ts" }))
+      .toEqual(["classify", "portability-cross-platform", "setup"]);
+    expect(await dispatchedJobs({ portability_timing_only: true })).toEqual(["classify", "portability-timing", "setup"]);
+  });
+
   it("measures the timing suites first on a VM of their own on each platform, after logging its load", async () => {
     const workflow = await read("ci.yml");
     const diagnostic = jobValue(workflow, "portability-timing");
@@ -381,7 +410,8 @@ describe("trusted review-gate workflows", () => {
     expect(focused).toEqual([{ id: "arc-contracts", if: "${{ needs.classify.outputs.weight == 'light' }}",
       run: "node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-contracts" }]);
 
-    const unitCondition = "${{ !inputs.portability_timing_only && !cancelled() && needs.classify.result == 'success' && " +
+    const unitCondition = "${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
+      "needs.classify.result == 'success' && " +
       "needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || " +
       "github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}";
     expect(jobValue(workflow, "unit").if).toBe(unitCondition);
@@ -405,7 +435,8 @@ describe("trusted review-gate workflows", () => {
       "needs.classify.outputs.weight != 'light')",
       `(needs.classify.outputs.weight != 'light' || ${integrationTarget}))`,
     ).replace(" || github.event_name == 'workflow_dispatch'", " || github.event_name == 'push' || github.event_name == 'workflow_dispatch'"));
-    expect(jobValue(workflow, "build").if).toBe("${{ !inputs.portability_timing_only && !cancelled() && needs.classify.result == 'success' && " +
+    expect(jobValue(workflow, "build").if).toBe("${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
+      "needs.classify.result == 'success' && " +
       "needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || " +
       `${integrationTarget} || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || ` +
       "github.event_name == 'schedule') && needs.setup.result == 'success' }}");

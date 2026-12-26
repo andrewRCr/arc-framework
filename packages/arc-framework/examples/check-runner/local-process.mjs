@@ -219,6 +219,16 @@ export async function executeChild(executable, directory, invocation, cwd, envir
 }
 
 /**
+ * A missing record proves nothing by itself: the adapter may still be starting, or may keep its records under another
+ * state root. Only an explicit --settle, which finds nothing to stop here, calls such a plan settled.
+ * @param {string} planId
+ * @param {boolean} settle
+ */
+export function unrecordedAttempt(planId, settle) {
+  return { planId, status: settle ? "settled" : "unknown", workers: [] };
+}
+
+/**
  * Inspect or settle records belonging to a caller-known attempt.
  * @param {string} directory
  * @param {boolean} [settle]
@@ -233,11 +243,12 @@ export async function inspectAttempt(directory, settle = false) {
     owner = /** @type {OwnerRecord & {planId: string}} */ (decoded);
   }
   catch (error) {
-    // Recovery is announced before the owner record exists, and no work starts without one.
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return { planId: basename(directory), status: "settled", workers: [] };
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return unrecordedAttempt(basename(directory), settle);
     throw error;
   }
-  if (settle && await ownerAlive(owner)) process.kill(owner.pid, "SIGTERM");
+  // checked before its work is listed, since an adapter that still runs can start more
+  const live = await ownerAlive(owner);
+  if (settle && live) process.kill(owner.pid, "SIGTERM");
   const files = (await readdir(directory)).filter(name => name !== "owner.json" && name.endsWith(".json"));
   const workers = [];
   for (const file of files) {
@@ -256,5 +267,6 @@ export async function inspectAttempt(directory, settle = false) {
     }
     workers.push({ pid: record.pid, members });
   }
-  return { planId: owner.planId, status: await ownerAlive(owner) || workers.some(worker => worker.members.length) ? "active" : "settled", workers };
+  const running = live && (!settle || await ownerAlive(owner));
+  return { planId: owner.planId, status: running || workers.some(worker => worker.members.length) ? "active" : "settled", workers };
 }

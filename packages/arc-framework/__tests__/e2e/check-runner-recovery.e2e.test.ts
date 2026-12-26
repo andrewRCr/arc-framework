@@ -42,6 +42,7 @@ it("reports pre-context recovery after disconnect and permits an explicit fresh 
   expect(check.remedy).toContain("Inspect and settle this test attempt by its plan UUID.");
   expect(check.remedy).not.toContain("context ");
   expect(check.remedy).toContain("retry with a fresh attempt");
+  expect(check.remedy).toContain(`Once the plan has settled, remove ${JSON.stringify(dirname(preparation.source.manifest))};`);
   await expect(access(preparation.source.root)).resolves.toBeUndefined();
   await expect(access(preparation.source.manifest)).resolves.toBeUndefined();
   await expect(access(receipt)).rejects.toMatchObject({ code: "ENOENT" });

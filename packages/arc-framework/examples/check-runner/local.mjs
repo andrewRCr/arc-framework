@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { childDirectory, childEnvironment, readChildNotice, verifyInputs } from "./local-inputs.mjs";
-import { executeChild, IncompleteExecutionError, inspectAttempt, ownerRecord, runWorker } from "./local-process.mjs";
+import { executeChild, IncompleteExecutionError, inspectAttempt, ownerRecord, runWorker, unrecordedAttempt } from "./local-process.mjs";
 import { qualifyNodeRuntime } from "./local-runtime.mjs";
 
 /**
@@ -43,11 +43,12 @@ async function ownedStateRoot(stateRoot, create) {
 async function main() {
   const stateOption = args.indexOf("--state-root");
   const stateRoot = stateOption < 0 ? join(homedir(), ".cache", "arc-local-check-runner") : args[stateOption + 1] ?? "";
-  if (args[0] === "--inspect" || args[0] === "--settle") {
-    const planId = args[1];
+  const asked = args.findIndex(argument => argument === "--inspect" || argument === "--settle");
+  if (asked >= 0) {
+    const planId = args[asked + 1];
     if (planId === undefined || !/^[0-9a-f-]{36}$/u.test(planId)) throw new Error("Supply the caller's plan UUID");
-    const result = await ownedStateRoot(stateRoot, false) ? await inspectAttempt(join(stateRoot, planId), args[0] === "--settle")
-      : { planId, status: "settled", workers: [] };
+    const settle = args[asked] === "--settle";
+    const result = await ownedStateRoot(stateRoot, false) ? await inspectAttempt(join(stateRoot, planId), settle) : unrecordedAttempt(planId, settle);
     process.stdout.write(`${JSON.stringify(result)}\n`);
     process.exitCode = result.status === "settled" ? 0 : 1;
     return;
@@ -119,7 +120,7 @@ async function main() {
       state.directory = directory;
       await notify("check/recovery", { planId: plan.planId, instructions:
         `Inspect with ${JSON.stringify(process.execPath)} ${JSON.stringify(executable)} --inspect ${plan.planId} --state-root ${JSON.stringify(stateRoot)}; `
-        + `settle with the same command using --settle. Inspect must report settled before removing retained captures.` });
+        + `settle with the same command using --settle. Either must report settled before removing retained captures.` });
       await ownedStateRoot(stateRoot, true);
       await mkdir(directory, { mode: 0o700 });
       acquired = true;
@@ -134,7 +135,8 @@ async function main() {
       await reply(request, { status: "ready", planId: plan.planId, contextId: state.contextId, sourceDigest: plan.source.digest,
         capabilities: { runGroup: false }, runtime: state.runtime });
     } catch (error) {
-      if (acquired && state.directory !== undefined) await rm(state.directory, { recursive: true, force: true });
+      // once the conversation has ended, only this record can tell a later question that the attempt settled
+      if (acquired && !state.ended && state.directory !== undefined) await rm(state.directory, { recursive: true, force: true });
       state.directory = undefined;
       await reply(request, { status: "unavailable", planId: plan.planId, reason: error instanceof Error ? error.message : String(error),
         remedy: "Repair the local adapter or captured inputs and retry with a fresh attempt.", settled: true });

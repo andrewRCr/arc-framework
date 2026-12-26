@@ -43,3 +43,8 @@ What will this deliberately not do? Name the adjacent work being left out, so th
 instead of rediscovering it.
 
 Dependencies on other work, if any.
+
+## For the spec
+
+Details worth keeping that would change no decision above, one line each. Reviews of the draft don't check them, and the
+spec settles or drops each one. Leave this section out when it is empty.

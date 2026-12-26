@@ -5,13 +5,39 @@ import type { DecomposeHome } from "./check-homes.js";
 import { canonicalDigest } from "../kernel/canonical/canonical-json.js";
 import { companionArtifactName } from "../store/companion-name.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
+import { describeSection } from "./section-arrival.js";
 
 type Destination = CutMap["authoring"]["destinations"][number];
 type Locator = CutMap["machine"]["sourceUnits"][number]["sourceLocator"];
+type Target = Extract<CutMap["authoring"]["sourceAllocations"][number]["disposition"], { kind: "target" }>;
 
 /** check destination identity, locator ownership, and source ownership without reading target content */
 export function checkDecomposeAllocations(map: CutMap, homes: readonly DecomposeHome[] = []): DecomposeRefusal | undefined {
-  return checkDestinationIdentities(map, homes) ?? checkDecomposeOriginDestinations(map, homes) ?? checkAllocationOwnership(map, homes);
+  return checkDestinationIdentities(map, homes) ?? checkDecomposeOriginDestinations(map, homes) ?? checkAllocationOwnership(map, homes)
+    ?? checkDecomposeTargetHeadings(map);
+}
+
+/** name the file a section is sent to: two destinations can name one unit's file, and two documents can share a file name */
+export function decomposeTargetFile(authoring: CutMap["authoring"], { destinationId, targetLocator }: Target): string {
+  const destination = authoring.destinations.find(candidate => candidate.destinationId === destinationId);
+  return destination?.kind === "existing-home" && destination.target.kind === "document" ? destination.target.path : targetLocator.artifact;
+}
+
+/** give each section a target heading of its own, since a shared one is found even when only one section's text is there */
+export function checkDecomposeTargetHeadings({ machine, authoring }: CutMap): DecomposeRefusal | undefined {
+  const taken = new Map<string, string>();
+  for (const [index, { sourceId, disposition }] of authoring.sourceAllocations.entries()) {
+    if (disposition.kind !== "target") continue;
+    const source = machine.sourceUnits.find(unit => unit.sourceId === sourceId)?.sourceLocator;
+    const section = source === undefined ? sourceId : describeSection(source);
+    const target = canonicalDigest({ file: decomposeTargetFile(authoring, disposition), locator: disposition.targetLocator });
+    const other = taken.get(target);
+    if (other !== undefined) return { ...decomposeMapRuleRefusal("shared-target-heading", `authoring.sourceAllocations.${index}.disposition.targetLocator`,
+      "Give one of them a target heading of its own, such as a subheading, or drop it with a reason, then retry."),
+      message: `${other} and ${section} are both sent to ${describeSection(disposition.targetLocator)}.` };
+    taken.set(target, section);
+  }
+  return undefined;
 }
 
 /** exclude the origin generation from every transfer home, including terminal conservation */
