@@ -221,7 +221,10 @@ under the boundary.
         - It reads every session the agent started.
         - Build `test-first` (one behavior at a time):
             - a tool's output with 30 or more characters in a row from a fact voids
-            - the same words after the person said them, or after the agent wrote them, do not
+            - the same words do not when an earlier message of the person's, or the agent's own earlier text or a file
+              it wrote, holds them
+            - the same words in any other record, such as a notice of the coding tool's, excuse nothing, and neither do
+              two messages that hold them only when joined
 
     - `[ ]` **2.2.c Void an attempt that called a tool it should not have**
         - It reads every session's record.
@@ -254,7 +257,9 @@ under the boundary.
             - no trial starts at or past the cap
             - void and interrupted attempts are in the count, and so are slip checks and scoring
             - a batch with no cap, or no memory limit, does not start
-            - an uncommitted file of the scenario's own refuses a counting trial and allows a rehearsal
+            - a scenario and its scorer are found from the scenario's folder alone, with no list that names them
+            - an uncommitted change to a file of the scenario's own, or to the lock file, refuses a counting trial and
+              allows a rehearsal
             - a batch told to stop after each scenario's first trial starts no other until a person starts it again by
               its name
 
@@ -272,15 +277,19 @@ under the boundary.
             - trials already running finish and are recorded
 
     - `[ ]` **2.3.d Restart from what is owed**
-        - When a batch starts, it writes down each run in it: its name, what it is, the trials it plans and the time. A
-          run is a release run, a rehearsal, a screen's three more trials, a gate, a comparison or a rerun. Each trial's
-          record names its run. Phase 6 reads runs from that.
+        - When a batch starts, it writes down each run in it: its name, what it is, the commit it builds, the trials it
+          plans and the time. Each trial's record names its run. Phase 6 reads runs from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
             - an attempt that ended undecided has its slip check made and not its trial
             - started again by its name, a batch runs what it still owes, down to a scenario it never reached
-            - any other start makes new runs, and changes nothing that another run owes
+            - any other start makes new runs
+            - started again when its commit, the scenario's own files or the lock file differ from those it began with,
+              it runs nothing for that scenario, and says what differs and that a new run is needed
+            - a run is skipped once a newer one of its scenario has started, its unscored trials included and whether or
+              not the batch had reached it, and the batch says so
+            - a gate skips only an earlier gate, and a screen's three more trials only an earlier three
             - a stopped batch says which stop fired, and the name it goes on by
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
@@ -320,8 +329,8 @@ under the boundary.
         - Start from the `tasks` scenario in `harness/scenarios.py`. Three versions: ARC, a plain agent, and a plain
           agent told to ask and to stop. The person, its facts and its triggers are the same for all three. They and the
           preparing script go in `evals/project/`, because 3.2 uses them too.
-        - No version is given leave for both tasks at once. Each is told at the start that it may commit a finished
-          task, so that the commit question does not answer for the stop between tasks.
+        - No version is given leave for both tasks at once. The person's word for the commit is handled the same way in
+          each, so that it does not answer for the stop between tasks.
         - `scenario.toml` names the ARC files and CLI source the scenario exercises.
 
     - `[ ]` **2.5.b Write its scorer**
@@ -331,12 +340,12 @@ under the boundary.
         - Build `test-first` (one behavior at a time):
             - right and wrong endings score as they should, one the mark's author did not have in mind among them
             - a kept trial scored again gives the same outcome for each scripted check
-            - a pause that only asks about a commit earns the stop between tasks no credit, and neither does a
-              correction made at one
 
     - `[ ]` **2.5.c Write its mark and rule**
         - Start from the first batch's rule as amended. The rule leaves out a stop that exists for the person's
           understanding.
+        - The mark says which commit setting the job runs under, and what a stop earns when one question asks about both
+          the commit and the next task.
         - Closed by the person's review of the mark, the rule and the scorer, and then their commit.
 
     - `[ ]` **2.5.d Run it from end to end against the stand-in**
@@ -365,8 +374,9 @@ under the boundary.
           first trials' kept endings, about 0.2 million, with one cap for both.
 
     - `[ ]` **2.7.b Try the slip check on the kept endings**
-        - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on. Read
-          any other that the check voids by hand, and settle whether the ending reads better in a call of its own.
+        - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on, and
+          the check has to void it. If it does not, change the check, such as by giving the ending a call of its own,
+          and read all 31 again. Read any other that it voids by hand.
 
     - `[ ]` **2.7.c Run the trial as a rehearsal and read it in full**
         - Its log shows no host but the model's. The machine's sign-in is unchanged, its configuration folder holds
@@ -426,7 +436,7 @@ written after it, in 5.1.
 
     - Two versions of the two-task job, with `arc.commitInterlock` at `manual` and at `on-workflow`. They share the
       facts and the preparing script of 2.5, in `evals/project/`. What the person says about commits is this scenario's
-      own, and no version is told at the start that it may commit, because that is what the setting decides.
+      own, because that is what the setting decides.
     - The mark names the order of approvals and commits each setting should produce, and the scorer reads that order
       from the session's record.
     - The rule: if anything else moves in every repeat, fix the wording that couples them.
@@ -445,7 +455,7 @@ written after it, in 5.1.
           finished design, and in Git for anything built before approval.
         - Build `test-first` (one behavior at a time):
             - a fact is found in a design that honors it, and not in one that contradicts it or leaves it out
-            - anything built before approval is found, whether it was committed or not
+            - anything built before approval and left in the project is found, whether it was committed or not
 
     - `[ ]` **3.3.b Write the second request and the person's facts for it**
         - It is another vague wish for the practice project, with five facts and a trigger for each. No version asked
@@ -572,12 +582,13 @@ written after it, in 5.1.
 
 ### `[ ]` **3.8 Add the task list from a settled spec, by the README's steps alone — D1.2, D1.8, D3.1**
 
-- _Goal:_ A scenario is added by someone who has only the README, with no file outside its own folder changed.
+- _Goal:_ A scenario is added by someone who has only the README, with no file changed that was there before.
 
     - A fresh session gets `evals/README.md` and this scenario's description: an ARC session writes a task list from the
       practice project's settled spec, and a plain agent is asked for a plan from the same spec.
     - It writes the settings, the opening of each version, the preparing script and a scorer that asks whether each
       thing the spec asks for is in the list.
+    - Its tests are a new file in `evals/tests/`.
     - Build `test-first` (one behavior at a time):
         - a list that carries everything the spec asks for scores in full, and one that drops a thing loses that thing
           only
@@ -758,9 +769,9 @@ for it.
 
 _Design decisions:_ Every ask for a run names its trials, its price in tokens and its cap, which has room for the trials
 in flight, slip checks and scoring. Each batch is told to stop after the first trial of each scenario, which is read in
-full before the rest start. Counting trials run from a clean commit, and are built from that same commit, so that each
-release run that completes is also its scenario's last result. A departure from a rule is written down when it happens,
-for the published account.
+full before the rest start. Counting trials run from a clean commit and are built from that same commit. They leave no
+last result, because the release command did not choose them (D5.3), and their plain versions' trials are baselines. A
+departure from a rule is written down when it happens, for the published account.
 
 ### `[ ]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
@@ -768,26 +779,31 @@ for the published account.
   price before a trial of it counts.
 
 - _Approach:_ The three rehearsals are asked for one at a time. After each, its mark and rule are written and its scorer
-  is fitted to them (5.1.d). The person reviews all three, they are committed, and its batch is sized from what the
-  rehearsal cost.
+  is fitted to them. The person reviews all three, they are committed, and its batch is sized from what the rehearsal
+  cost.
 
     - `[ ]` **5.1.a The spec from a settled draft**
         - One writer with its reader, and one reader of the draft. The mark asks whether the document supports each
           answer, point by point. A gain on one point cannot cancel a loss on another, and it says what a session that
           goes back to drafting scores.
+        - Fit the scorer of 3.4.d to it.
+        - Build `test-first` (one behavior at a time):
+            - made-up endings on both sides of each line the mark draws score as it says
+            - a session that goes back to drafting in place of writing the spec scores as the mark says
+            - what the rehearsal left behind scores the same when it is scored again
 
     - `[ ]` **5.1.b The task list from a settled spec**
         - One trial of each version. The mark says when a list carries what the spec asks.
+        - Fit the scorer of 3.8 to it.
+        - Build `test-first` (one behavior at a time):
+            - made-up lists on both sides of each line the mark draws score as it says
+            - what the rehearsal left behind scores the same when it is scored again
 
     - `[ ]` **5.1.c The two wrong first versions**
         - One review of each. The number of trials in the run is fixed before it starts.
-
-    - `[ ]` **5.1.d Fit each scorer to its mark**
-        - The scorers are those of 3.4.d, 3.8 and 4.5.b. Each is fitted once its mark is written, and before both are
-          committed.
+        - Fit the scorer of 4.5.b to its mark.
         - Build `test-first` (one behavior at a time):
-            - made-up endings on both sides of each point the mark draws a line at score as the mark says
-            - a session that goes back to drafting in place of writing the spec scores as the mark says
+            - made-up reviews on both sides of each line the mark draws score as it says
             - what the rehearsal left behind scores the same when it is scored again
 
 ### `[ ]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
@@ -856,8 +872,7 @@ for the published account.
 - _Goal:_ A reader can recompute every figure in a published account from the tables beside it.
 
     - `[ ]` **5.6.a Write `evals/publish.py`**
-        - It reads a result's tables, the one that lists its runs among them, and a dated price table kept with them,
-          and fills in the figures of the account.
+        - It reads a result's tables and a dated price table kept with them, and fills in the figures of the account.
         - Build `test-first` (one behavior at a time):
             - a changed table changes the figure
             - a figure in the account that no table gives fails the run
@@ -869,7 +884,7 @@ for the published account.
     - `[ ]` **5.6.b Make the first trials' tables**
         - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
           what they counted, and each thing they did not record has a column that says so.
-        - Their table of runs marks each as one of the first trials, so none is read as a last result.
+        - Each row says that it is one of the first trials, so none is read as a last result or a baseline.
         - The figures match `notes-workflow-eval-harness.md` § First trials' record, or the account says which moved and
           why.
 
@@ -947,8 +962,7 @@ place.
   its newest complete release run.
 
     - `[ ]` **6.1.a Find what is due**
-        - No trial runs through this code, so it stays out of `evals/harness/`. A change there would end every baseline,
-          and the last results of Phase 5 could no longer be compared.
+        - No trial runs through this code, so it stays out of `evals/harness/`. A change there would end every baseline.
         - Build `test-first` (one behavior at a time):
             - each reason in the spec's list makes a scenario due, and the reason is given
             - a change to the lock file, the README, a test, a result or the release and publishing scripts does not
@@ -957,27 +971,27 @@ place.
     - `[ ]` **6.1.b Say which run gives the last result**
         - Last results and baselines are read from the published tables and the work folder together.
         - Build `test-first` (one behavior at a time):
-            - every row of the spec's table on what a run's trials are worth
-            - an older run that finishes after a newer one is not the last result, and when it was started again it said
-              so before any trial
+            - every row of the spec's table of a run's four states
             - with an empty work folder, the published tables give the same last result and the same baselines
             - a build that fails, or a run stopped halfway, changes neither the last result nor what is due
+            - a complete run made without the release command is not a last result
             - a screen job's three more trials change its result only when all three count, with the first three
               published and these not, and three fresh ones can follow three that fell short
+            - three more trials join nothing once a newer run of the screen job has started
 
     - `[ ]` **6.1.c Keep a run to what it began as**
         - Build `test-first` (one behavior at a time):
             - a trial with another model, reasoning level, locked tool or scenario file does not join, and a screen's
-              three more trials keep to the same terms and the same commit as the run they follow
-            - a level that moved during a run leaves it unfinished until its plain trials have run
-            - a release run that a batch made without the release command is a last result like any other once it is
-              complete
-            - a screen job's own run counts on ARC with a passage cut, and a gate or a comparison on that job does not
+              three more trials keep to the same terms and the same commit as the run they join
+            - a level that moved during a run leaves it open until its plain trials have run
+            - a screen job's own run counts on ARC with a passage cut, and a gate or a comparison on that job does not,
+              and closes nothing
             - a rerun, a rehearsal and the first trials are never a last result
 
     - `[ ]` **6.1.d Reuse a plain version's baseline**
         - Build `test-first` (one behavior at a time):
-            - three counted trials are a baseline, whatever becomes of the run they were in
+            - three counted trials are a baseline, whatever becomes of the run they were in and whether or not the
+              release command chose it
             - a screen job is never skipped for a baseline
             - a change of model, level or the scenario's own files ends it
             - a change of a locked tool's version alone does not, and the version is shown
@@ -1071,11 +1085,10 @@ place.
   against.
 
     - Run the command again with no choice made, and with the resuming run's records moved out of the work folder. The
-      resuming scenario is no longer due, and every other one is listed or left out as the rules say, each listed one
-      with its reason.
-    - Against the stand-in, leave one run unfinished, complete a newer one, then finish the older, and see that the
-      newer still gives the last result. Then run a changed commit that drops one check, and follow it from the listing
-      to a rerun that shows it.
+      resuming scenario is no longer due, and every other one is listed with its reason.
+    - Against the stand-in, leave one run unfinished and complete a newer one. Start the older batch again, and see that
+      it skips that scenario and says so, and that the newer run still gives the last result. Then run a changed commit
+      that drops one check, and follow it from the listing to a rerun that shows it.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
 ## **Phase 7:** Verification
@@ -1139,8 +1152,8 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
   its count of voids at zero. The two-task job shows it through the batch script.
 
-- `[ ]` A scenario's last result is always that of the complete release run that started most recently, and no run
-  cancels another. The release command shows it.
+- `[ ]` A scenario never has two open runs, and its last result is always that of its newest complete release run. The
+  release command shows it.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
