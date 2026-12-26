@@ -4,6 +4,7 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
 import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, LocalResumeEnvelopeSchema, ReduceEnvelopeSchema }
   from "./review-command-envelope.js";
 import { LocalCancelEnvelopeSchema } from "./local-cancel-envelope.js";
+import { CRITERIA_RECORD_DETAIL } from "./criteria-record-remedy.js";
 
 type Operation = { operationId: string; operationRef?: string };
 /** a validated local prepare request, carried whole as the next prepare's input */
@@ -55,7 +56,7 @@ export function prepareContinuation(invariant: string, request?: PrepareRequest)
 
 /** the criteria read's part of a joint response, which its launch identifies and the caller returns */
 const CRITERIA_SUPPLY = [
-  { path: ["criteria", "record"], detail: "The criteria evaluator's result, as it returned it: rubric, pass, stopReason and report." },
+  { path: ["criteria", "record"], detail: CRITERIA_RECORD_DETAIL },
   { path: ["criteria", "dispositions"], detail: "The disposition of each finding the criteria read reports, empty where it found none." },
 ];
 

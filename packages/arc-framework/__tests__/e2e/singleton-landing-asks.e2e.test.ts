@@ -192,7 +192,7 @@ it("writes a clean criteria read returned after publication when it returns, and
       stdin: { schemaVersion: 1, workUnit: slug, activity: "criteria", launchId: boundedLaunch } } });
   // the remedy names the record, and the caller adds the read's result and the Owner's approval of its look
   const { remedy } = unfinished as { remedy: { stdin: object; supply: { path: string[] }[] } };
-  expect(remedy.supply.map(entry => entry.path.join("."))).toEqual(["rubric", "pass", "stopReason", "dispositions", "report",
+  expect(remedy.supply.map(entry => entry.path.join("."))).toEqual(["rubric", "pass", "stopReason", "report", "dispositions",
     "approvedBy", "approvedAt"]);
   const { rubric, pass, stopReason, dispositions } = cleanCriteria;
   const recordBounded = () => f.review(["adversarial", "record"], { ...remedy.stdin, rubric, pass, stopReason, dispositions,

@@ -11,6 +11,7 @@ import { listLiveReviewLaunches } from "../lib/store/kinds/review/launch/access.
 import { listAdversarialPasses } from "../scripts/review-gate/runtime/adversarial-record-command.js";
 import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { reviewContinuation, type ReviewContinuation } from "../scripts/review-gate/core/review-continuation.js";
+import { CRITERIA_READ_SUPPLY, CRITERIA_RECORD_DETAIL } from "../scripts/review-gate/core/criteria-record-remedy.js";
 import { LOCAL_READER_JUDGMENT } from "../scripts/review-gate/core/review-local-continuations.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
@@ -61,10 +62,7 @@ export async function admitReturnedCriteria(input: { store: Store; owner: OwnerI
 export function criteriaReturnRemedy(reentry: readonly string[], blocker: { launchId: string; remedy: string }): ReviewContinuation {
   return reviewContinuation({ invariant: blocker.remedy, correction: "Return the criteria evaluator's result to the publication ask",
     argv: [...reentry, "--criteria-result", "-"], stdin: { schemaVersion: 1, launchId: blocker.launchId },
-    supply: [{ path: ["rubric"], detail: "The rubric the criteria evaluator read under, as it returned it." },
-      { path: ["pass"], detail: "The criteria pass's number and cap, as the evaluator returned them." },
-      { path: ["stopReason"], detail: "Why the criteria read stopped, as the evaluator returned it." },
-      { path: ["report"], detail: "The criteria evaluator's report." }] });
+    supply: CRITERIA_READ_SUPPLY });
 }
 
 /**
@@ -81,7 +79,7 @@ export function criteriaFindingsRemedy(blocker: { launchId: string }, readsLocal
     correction: "Propose the response to them", argv: ["arc", "review", "respond", "-"],
     stdin: { schemaVersion: 1, source: { kind: "criteria", launchId: blocker.launchId } },
     supply: [
-      { path: ["source", "record"], detail: "The criteria evaluator's result, as it returned it: rubric, pass, stopReason and report." },
+      { path: ["source", "record"], detail: CRITERIA_RECORD_DETAIL },
       { path: ["source", "dispositions"], detail: "The author's proposed disposition for each finding the read reports." },
       { path: ["groups"], detail: "The groups the Owner answers by, each naming its findings; leave it out to offer one group." },
       ...(readsLocally ? [LOCAL_READER_JUDGMENT] : []),
