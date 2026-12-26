@@ -1,0 +1,80 @@
+```yaml
+findings:
+  - id: F1
+    title: Pinning the plan checkout leaves later source and review records visible through Git
+    severity: major
+    locus: D1.7 historical plan preparation, D2.4, and the Review cases test
+    evidence: >-
+      The stored first-pass record at f42953f9c6 identifies 6cbd97ad8e as its project source. A Git probe confirmed that current HEAD contains the later Linux timing coverage absent at 6cbd97ad8e in .github/workflows/full-portability.yml. Timing coverage matters to the historical case in key.json. The named work ref also contains the accepted review findings. ADR-047 confirms that linked worktrees share the clone's refs and common Git directory. The new test checks the checked-out commit only.
+    rationale: >-
+      An isolated historical repository and a linked worktree can both pass the new test. The latter can expose later fixes and the accepted findings, compromising the comparison of what the two reviewer briefs find independently. The case boundary needs to cover the Git history visible to the reviewer as well as the checked-out files.
+    fails: Closure and propagation of the historical evidence boundary.
+
+  - id: F2
+    title: The specified code-review prompt bypasses the renderer that supplies ARC's effective rubric
+    severity: major
+    locus: D3.4 reviewer prompt and D5.1 shipped dependencies
+    evidence: >-
+      code-review-standard.md assigns rubric authority to the typed contract and describes carrier projection. In packages/arc-framework/src/scripts/review-gate, local-prepare-composition.ts calls projectLocalReviewGuidance, which uses renderStandardReviewReviewerInstructions in policy/standard-review-guidance.ts. That renderer takes its baseline from policy/standard-review.ts and can add a project rubric. core/local-prepare.ts uses the rendered guidance in the evaluator instructions. D3.4 prescribes the Markdown template and methods without binding the code-review prompt to that projection.
+    rationale: >-
+      A builder following the named Markdown sources can deliver different instructions from ARC's local code review. A change to the typed guidance can also alter what ARC actually sends while leaving every explicitly named prompt dependency untouched. Both failures affect the decision about what ARC's reviewer brief earns.
+    fails: Closure, behavioral grounding, and dependency propagation.
+
+  - id: F3
+    title: A listed screen follow-up can outlive the result that justified it
+    severity: major
+    locus: D4.4 extra trials, D5.1–D5.3, and the Due, last, regression test
+    evidence: >-
+      D4.4 keeps a separately selected step listed until it runs and combines the extra three trials with the first three. D5.2 lists those steps alongside due scenarios for the selected commit. D1.3 makes earlier results leads after a mark change, and D3.13 bars comparisons across models or levels. rules-screen-1.md and results-screen-1.md document an actual screen whose scoring rule changed after its first result.
+    rationale: >-
+      After one wrong trial in three, a mark change can make the screen due while its old extra-trial step remains listed. Running the step under the current mark cannot complete the old six-trial result. Running it against the old revision answers a different release question. The list needs a rule for when a pending step remains eligible and when a fresh screen replaces it.
+    fails: Propagation and completeness of the new screen scheduling rules.
+
+  - id: F4
+    title: The rerun can give both review builds the changed build's prompt
+    severity: major
+    locus: Terms, D3.4 reviewer prompt, D5.5, and the rerun test
+    evidence: >-
+      The revised Terms define the commit under test as the changed ARC in a rerun. D3.4 takes the review prompt from that commit and says the reviewer receives the prompt without invoking ARC. D5.5 varies the ARC build while sharing the scenario files. Git shows that source-grounding.md, a method called by spec-review.md and now embedded by D3.4, differs between 6cbd97ad8e and current HEAD.
+    rationale: >-
+      A builder can hold the scenario files fixed and still send the changed prompt to both sides. For a review trial, that removes the behavioral difference the rerun is meant to test. Checkout equality needs the changed commit, while the instructions delivered to each reviewer need that side's ARC revision.
+    fails: New failure and incomplete propagation of the rerun commit definition.
+
+  - id: F5
+    title: The same-commit rule can complete a release with mismatched reasoning levels
+    severity: major
+    locus: D5.1 completion of omitted plain trials, D3.13, and the Due, last, regression test
+    evidence: >-
+      D5.1 discovers the default level from trial records and promotes the unfinished run after the omitted plain trials run on the same commit. D3.13 prohibits comparison across reasoning levels. results-batch-1.md records that the first trials inherited their effective level. In subprocess_cli.py, the SDK supplies an explicit effort flag only where the caller sets one.
+    rationale: >-
+      The default can move again between the ARC trials and the separately approved plain trials. Same-commit execution then satisfies the new promotion rule while leaving no comparable plain result. Completion needs to depend on matching observed levels, with a defined due state when the follow-up cannot complete the original comparison.
+    fails: Propagation and completeness of the unfinished-run recovery rule.
+
+  - id: F6
+    title: The scoring boundary test omits the no-token requirement
+    severity: minor
+    locus: D3.5 offline scoring and the Boundary test
+    evidence: >-
+      D3.5 requires scoring commands and Git to run without network access or the trial token. The Boundary test checks connectivity and host writes. score.py uses the shared launcher for project commands, and rehearsal-box-net.sh shows that the launcher supplies the credential independently of the network filter.
+    rationale: >-
+      Reusing the trial launcher with its network path removed could pass the stated scoring test while supplying the credential. The test needs to observe credential absence from inside the scoring sandbox.
+    fails: Propagation to the required boundary test.
+
+  - id: F7
+    title: The publication repair leaves short-session cost attribution without reproducible inputs
+    severity: major
+    locus: D3.13, D6.1, and success criterion 12
+    evidence: >-
+      D6.1 requires short- and long-session cost attribution. The repair adds item-level evidence for measurements without trials, while D3.13's trial row specifies usage by role and kind and aggregate call counts. where-tokens-go.md and batch-1-cost-raw.txt derive the short-session figures from first-turn usage, context carried into later calls, and allocations among parts of calls. Those inputs cannot be recovered from the specified trial totals and dated prices.
+    rationale: >-
+      A publisher can comply with the stated table contents and still need private inputs or precomputed figures to reproduce the short-session analysis. Criterion 12 needs the underlying attribution inputs to travel with that analysis, whether in the trial rows or a companion table.
+    fails: Closure and propagation of the publication contract.
+
+withstood:
+  - The stored history supports the historical plan and draft selection. Reconstructing the projected text reproduced the review report's document digests. The stored artifact identifiers are separate from those text digests.
+  - The original audit population matches the four historical cases in scenarios.py and key.json. All three named pull requests have merge records in the clone.
+  - Unanswered judge calls now preserve attempt validity and leave scoring to resume from kept records. The restart no longer owes a replacement trial because judging failed.
+  - The simulated person's independent launcher has an explicit empty base tool list. A focused SDK probe confirmed that the empty list renders as an explicit disabling flag, separately from the approval list.
+
+verdict: No. Material gaps remain in review inputs, release follow-ups, and reproducible publication. Scope fold, runner independent. No session files loaded.
+```
