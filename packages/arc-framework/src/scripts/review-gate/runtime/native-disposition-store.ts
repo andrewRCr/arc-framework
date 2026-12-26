@@ -9,7 +9,7 @@ import type { ApprovedDispositionRecord } from "../core/advisory-records.js";
 import { publishNativeReviewSuccessor, type NativeReviewSuccessorInput } from "./native-review-successor.js";
 
 /** One invocation's checked store, producer facts, and execution reader. */
-type NativeDispositionStoreInput = Omit<NativeReviewSuccessorInput, "record"> & {
+type NativeDispositionStoreInput = Omit<NativeReviewSuccessorInput, "record" | "heldPassSaved"> & {
   confirmResponseHeadContinuation?: ConfirmResponseHeadContinuation;
   readVehicle?: () => Promise<LiveReviewVehicle | undefined>;
 };
@@ -23,7 +23,7 @@ export class NativeApprovedDispositionRecordStore implements ApprovedDisposition
   listDispositionRecords(): Promise<readonly ApprovedDispositionRecord[]> {
     return this.input.evidence.listDispositionRecords();
   }
-  async appendDispositionRecord(record: ApprovedDispositionRecord): Promise<{ dispositionRecordRef: string }> {
+  async appendDispositionRecord(record: ApprovedDispositionRecord, heldPassSaved?: true): Promise<{ dispositionRecordRef: string }> {
     const { readVehicle } = this.input;
     if (record.errand !== null && readVehicle !== undefined && !isLiveReviewVehicle(await readVehicle(), "errand")) {
       throw new Error("This Errand's review has ended. Size the promoted design unit and launch its own review before approving any fixes.");
@@ -36,8 +36,8 @@ export class NativeApprovedDispositionRecordStore implements ApprovedDisposition
         originatingHeadSha: fixResponse.oldTarget.headSha, producedHeadSha: fixResponse.newTarget.headSha,
         performedAt: this.input.now() } })
       : node.predecessorDispositionSetId === null
-      ? await publishNativeReviewApproval({ ...this.input, record })
-      : await publishNativeReviewSuccessor({ ...this.input, record });
+      ? await publishNativeReviewApproval({ ...this.input, record, heldPassSaved })
+      : await publishNativeReviewSuccessor({ ...this.input, record, heldPassSaved });
     return { dispositionRecordRef: JSON.stringify(written.reference) };
   }
 }

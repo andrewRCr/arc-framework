@@ -55,6 +55,7 @@ import {
   ErrandReviewFixResponseSchema,
   currentApprovedDispositionNode,
   createPendingResponseDispositionNode,
+  pendingHeldPassRemedy,
   isExactDeliveryMemberBindingAdvance,
   type ApprovedDispositionRecord,
   type ErrandReviewBinding,
@@ -2480,11 +2481,15 @@ async function appendAndResolveApprovedPolicy(
   dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "resolvePolicy">,
   hold?: () => Promise<void>,
 ) {
+  const current = currentApprovedDispositionNode(record);
+  if (current.heldPassPending === true && hold === undefined) {
+    throw new RespondCommandError("invalid-input", pendingHeldPassRemedy);
+  }
   let appended = await dependencies.dispositionStore.appendDispositionRecord(record);
   const policy = await dependencies.resolvePolicy(policyRequestToResolve, target);
   // keep fixes blocked until the pass taken with them is durable
   await hold?.();
-  if (currentApprovedDispositionNode(record).policyProjectionPending === true) {
+  if (current.policyProjectionPending === true) {
     const resolved = ApprovedDispositionRecordSchema.parse({
       ...record,
       approvedDispositionLineage: record.approvedDispositionLineage.map((node) => {
@@ -2494,10 +2499,11 @@ async function appendAndResolveApprovedPolicy(
           ...recordedPolicyRequest, frontlineActive: node.responsePolicyRequest.frontlineActive,
         } };
         delete settled.policyProjectionPending;
+        delete settled.heldPassPending;
         return settled;
       }),
     });
-    appended = await dependencies.dispositionStore.appendDispositionRecord(resolved);
+    appended = await dependencies.dispositionStore.appendDispositionRecord(resolved, hold === undefined ? undefined : true);
   }
   return { appended, policy };
 }
@@ -2527,6 +2533,7 @@ async function settleNewApprovedResponse(
   const lineage = deliveryMember !== null ? null
     : unchangedCandidateLineage ?? await readSourceCandidateLineage(source, dependencies);
   const deliveryCorrection = deliveryMember !== null && lineage === null;
+  const holdPass = plan.state === "ready-to-fix" && !deliveryCorrection ? hold : undefined;
   const singleton = isSingletonSource(source) ? requireSingletonResponse(source, dependencies) : undefined;
   const errand = singleton === undefined && lineage === null && deliveryMember === null
     ? source.errand ?? await dependencies.resolveActiveErrand()
@@ -2557,7 +2564,7 @@ async function settleNewApprovedResponse(
             },
       });
   const initialNode = createPendingResponseDispositionNode({ approvedDisposition: dispositions, responsePolicyRequest,
-    fixAuthorization: plan.fixAuthorization, advisoryFixTags: request.tags });
+    fixAuthorization: plan.fixAuthorization, advisoryFixTags: request.tags, heldPassPending: holdPass === undefined ? undefined : true });
   let record: ApprovedDispositionRecord;
   let supersessionReplay = false;
   if (supersession === undefined) {
@@ -2723,7 +2730,7 @@ async function settleNewApprovedResponse(
   }
   const { appended, policy } = await appendAndResolveApprovedPolicy(
     record, request.policyRequest, responsePolicyRequest, source.target, dependencies,
-    plan.state === "ready-to-fix" && !deliveryCorrection ? hold : undefined,
+    holdPass,
   );
   if (conditionalSupersessionInput !== undefined) {
     await dependencies.invalidateConditionalNextPass(conditionalSupersessionInput);

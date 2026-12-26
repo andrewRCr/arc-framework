@@ -87,11 +87,15 @@ export const ApprovedDispositionLineageNodeSchema = z.strictObject({
   // Approval is durable before policy projection. An interrupted projection may be
   // retried with a corrected, source-bound request until this marker is cleared.
   policyProjectionPending: z.literal(true).optional(),
+  heldPassPending: z.literal(true).optional(),
   fixAuthorization: FixAuthorizationSchema.nullable(),
   errandFixResponse: ErrandReviewFixResponseSchema.nullable(),
   deliveryMemberFixResponse: DeliveryMemberReviewFixResponseSchema.nullable(),
   predecessorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),
   successorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),
+}).refine(node => node.heldPassPending === undefined || node.policyProjectionPending === true, {
+  message: "a pending held pass requires a pending policy projection",
+  path: ["heldPassPending"],
 }).superRefine((node, context) => {
   if (node.policyProjectionPending === true
     && (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null
@@ -126,18 +130,20 @@ export type ApprovedDispositionLineageNode = z.infer<typeof ProjectedDisposition
 
 /** Construct the first approved response node before policy projection or fix performance. */
 export function createPendingResponseDispositionNode(input: Pick<ApprovedDispositionLineageNode,
-  "approvedDisposition" | "responsePolicyRequest" | "fixAuthorization"> & {
+  "approvedDisposition" | "responsePolicyRequest" | "fixAuthorization" | "heldPassPending"> & {
     advisoryFixTags: ReviewFixTags | undefined;
   }): ApprovedDispositionLineageNode {
   return ApprovedDispositionLineageNodeSchema.parse({
     approvedDisposition: input.approvedDisposition, responsePolicyRequest: input.responsePolicyRequest,
     ...(input.advisoryFixTags === undefined ? {} : { advisoryFixTags: input.advisoryFixTags }),
     policyProjectionPending: true, fixAuthorization: input.fixAuthorization,
+    ...(input.heldPassPending === undefined ? {} : { heldPassPending: input.heldPassPending }),
     errandFixResponse: null, deliveryMemberFixResponse: null,
     predecessorDispositionSetId: null, successorDispositionSetId: null,
   });
 }
 
+export const pendingHeldPassRemedy = "This approval still needs to save its additional complete pass. Send the same answer again with the pass it took.";
 
 const ApprovedDispositionRecordObjectSchema = z.strictObject({
   ...AdvisoryRecordHeaderShape,

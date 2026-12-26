@@ -1,7 +1,8 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { dependencies, fixture, localRequest } from "../../../../fixtures/respond-command.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
 import { respondToReviewCommand } from "../../../../../src/scripts/review-gate/runtime/respond-command.js";
+import { currentApprovedDispositionNode } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import { resolveReviewRouting } from "../../../../../src/scripts/review-gate/policy/routing.js";
 import { bindReviewMethodActivity, resolveReviewMethodActivity } from
   "../../../../../src/scripts/review-gate/policy/activity.js";
@@ -96,4 +97,45 @@ it("keeps the predecessor policy when approving a successor", async () => {
   expect(predecessor?.responsePolicyRequest.frontlineActive).toBe(true);
   const after = await readRecord();
   expect(after?.approvedDispositionLineage[0]).toEqual({ ...predecessor, successorDispositionSetId: after?.currentDispositionSetId });
+});
+
+it.each(["ordinary", "successor"] as const)("requires the taken pass when retrying a pending %s approval", async kind => {
+  const records = fixture();
+  const deps = dependencies(records);
+  const respond = (request: unknown) => respondToReviewCommand(withReviewReport(request), deps);
+  const readRecord = () => deps.dispositionStore.readDispositionRecord(records.operation.operationId);
+  const predecessor = localRequest(records, "defer");
+  if (kind === "successor") await respond(predecessor);
+  const request = { ...localRequest(records), ...(kind === "ordinary" ? {} : { supersedes: {
+    predecessorDispositionSetId: predecessor.dispositions.dispositionSet.dispositionSetId,
+    expectedFixPaths: ["src/index.ts"],
+  } }) };
+  const passes = { exhaustedPassCount: 1, nextPass: 2 };
+  const savedPasses: number[] = [];
+  const savePass = vi.fn(async () => { savedPasses.push(passes.nextPass); }).mockRejectedValueOnce(new Error("pass save failed"));
+  deps.readAnsweredPassHold = async () => savePass;
+  const answer = { ...request,
+    policyRequest: { ...request.policyRequest, ceilingOverride: {
+      target: request.policyRequest.target, lane: request.policyRequest.lane, ...passes,
+    } },
+    conditionalNextPassAuthorization: { authorizedBy: records.authority.authorIdentity, ...passes },
+  };
+  await expect(respond(answer)).rejects.toThrow("pass save failed");
+  const pending = await readRecord();
+  if (pending === null) throw new Error("expected the pending approval");
+  const node = currentApprovedDispositionNode(pending);
+  expect(node.policyProjectionPending).toBe(true);
+  const rebuilt = { ...request, dispositions: node.approvedDisposition, policyRequest: node.responsePolicyRequest };
+  for (const incomplete of [request, rebuilt]) {
+    await expect(respond(incomplete)).rejects.toThrow("Send the same answer again with the pass it took.");
+    expect(await readRecord()).toEqual(pending);
+    expect(savePass).toHaveBeenCalledOnce();
+  }
+  expect(node.heldPassPending).toBe(true);
+  await expect(respond(answer)).resolves.toMatchObject({ state: "ready-to-fix" });
+  const settled = await readRecord();
+  if (settled === null) throw new Error("expected the settled approval");
+  expect(currentApprovedDispositionNode(settled).policyProjectionPending).toBeUndefined();
+  expect(currentApprovedDispositionNode(settled).heldPassPending).toBeUndefined();
+  expect(savedPasses).toEqual([2]);
 });

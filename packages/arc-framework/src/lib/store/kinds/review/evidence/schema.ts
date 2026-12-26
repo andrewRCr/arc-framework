@@ -35,6 +35,7 @@ const ReviewEvidenceObjectSchema = z.strictObject({
   successorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),
   responsePolicyRequest: ReviewPolicyCommandRequestSchema,
   policyProjectionPending: z.literal(true).optional(),
+  heldPassPending: z.literal(true).optional(),
   performance: ReviewEvidencePerformanceSchema.optional(),
   settlement: z.strictObject({ findingActions: z.array(HostedDispositionFindingActionSchema),
     evidence: z.array(HostedSettlementEvidenceSchema) }).optional(),

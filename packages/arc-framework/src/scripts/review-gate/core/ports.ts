@@ -157,7 +157,7 @@ export interface LocalReviewSourceStore {
 /** Append-only approved-disposition storage keyed by the exact operation. */
 export interface ApprovedDispositionRecordStore {
   readDispositionRecord(operationId: string): Promise<ApprovedDispositionRecord | null>;
-  appendDispositionRecord(record: ApprovedDispositionRecord): Promise<{ dispositionRecordRef: string }>;
+  appendDispositionRecord(record: ApprovedDispositionRecord, heldPassSaved?: true): Promise<{ dispositionRecordRef: string }>;
 }
 
 /** Keyed approved-response access without mutation authority. */
