@@ -531,7 +531,8 @@ scenario ran again after the fixes. The vehicle matrix and 93 shipped-text test 
   Errand took 12 commands, 60 s and 29 kB. The Errand under a stop took 11 commands, 58 s and 19 kB. The singleton's
   one refusal is the ordinary one that asks for the criteria read's result.
 - **Sizes.** The installed files measured 30,593 bytes for `verify-design-unit.md`, 36,863 for
-  `integrate-design-unit.md` and 37,983 for `run-errand.md`.
+  `integrate-design-unit.md` and 37,983 for `run-errand.md`. The author check's text fixes brought them to 31,011,
+  37,320 and 38,310.
 
 Amendment evidence from the installed walk and supporting tests:
 
@@ -646,6 +647,8 @@ baselines and running failed files alone separated regressions from runner load.
   the machine. Its file passed all 13 cases alone in 383 seconds and passed on both offloaded shards.
 - The Windows-baseline exclusion also omitted 12 macOS files. The four carryovers were `spawn-rollback-ownership`,
   `store-lifecycle-storage`, `lifecycle-collaboration` and `store-read-consumers`.
+- Git 2.56 moves a remote-tracking ref on a push that names the remote by its path; 2.55 and earlier leave it. Two tests
+  that needed a stale ref passed on one runner and failed on another until they set the ref themselves.
 - A one-shard heavy dispatch caused materially more contention than the nightly's seven-shard layout. The remaining
   load failures were left to the nightly after merge. A transient unchanged integration failure passed on retry.
 
@@ -752,7 +755,7 @@ questions.
 
 ## Accepted limits
 
-The five limits accepted on December 26, 2026 will stay as shipped.
+The limits accepted on December 26, 2026 will stay as shipped. Five came from the build:
 
 - A required check keeps waiting if GitHub lists only an older run for a shared commit. Waiting is safe, and the
   future host-policy read replaces the provisional rule.
@@ -761,6 +764,43 @@ The five limits accepted on December 26, 2026 will stay as shipped.
 - A base conflict between publication and the push needs a second publication answer. No command records it, so the
   workflow holds the push.
 - Asking for a local review with no reviewer left does not offer the accepted stop.
+
+The rest came from the author check over the whole change. Each needs an unusual or contrived event, and in none of them
+does unreviewed work land.
+
+Reviews and stops:
+
+- The retry printed after a refused pull-request pass does not name the additional pass it was meant to fulfill. The
+  pass stays owed, and the refusal names the launch to give.
+- A full Errand cannot request a second pull-request review at one commit after a completion there was refused, when the
+  base took one of its commits during the review and a fix was read locally at that commit. A new commit, a local read
+  or a stop goes on.
+- A failed manual CI run at a head does not count against a required check that the pull request's own run passed,
+  since GitHub's run API does not say which inputs a dispatch had.
+- A fresh clone cannot compare against a base tip that was rewound after a local review.
+- A crash between saving an approval and saving its additional pass loses the pass until the same answer is sent again.
+- One stop accepts the same criteria fix in both its kept and withdrawn lists.
+- A local review admitted while another checkout fetches can use the earlier base. Publication compares again.
+- A retry printed before the head moved carries that head's grant for another pass, and is refused.
+- A mark survives an edit that changes only spaces inside a criterion's code text.
+- A corrupt reservation file for another unit blocks reviews in that clone until teardown clears it.
+- A failure recorded by an older build shows its internal pass number.
+
+Publication and landing:
+
+- `arc publish <name>` run from another branch at the same commit, with design tracking on, commits the design copy
+  there.
+- A retried reopen closes a newer pull request that someone opened by hand.
+- An earlier merged request on the same branch name blocks an Errand's promotion, and recovery reports it as closed.
+  ARC gives each Errand's branch its own suffix.
+- An old publication reply sent again after a reopen closes the verification task. Publication still refuses.
+- A kept draft is marked ready without comparing the base again. The merge compares it.
+- A failed conversion to draft reads as done on a retry. The first result names the repair.
+- A request that closes between two host reads is reported by the earlier one.
+- A printed wait retry drops timings given by hand and uses the project's.
+- The release wrapper pushes the branch, so a commit made after the ask would go with it. The opening checks the exact
+  commit again and refuses another.
+- Two landing counts can differ on a check that failed at the merge, and two runs of one check on one tree count once.
 
 ## Landing and follow-up work
 
