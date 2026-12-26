@@ -1223,8 +1223,8 @@ under 39,000 bytes.
   sent the difference to its read before the push. The first walk failed on four gaps, fixed in Task 7.R2, and every
   scenario was run again. Task 6.6's scenarios and vehicle matrix pass at this head, as do the 93 test files that read
   the rewritten texts. `arc check segment` passed on the unpublished range from `9aa2d15bb5` to tree `10bba3bb44`:
-  six checks ran and passed, seven were reused, and eleven had no changed input. Build, configuration, asks, measures, sizes and each amendment's evidence:
-  `notes-review-orchestration-right-sizing.md` § The landings on an installed build.
+  six checks ran and passed, seven were reused, and eleven had no changed input. Build, configuration, asks, measures,
+  sizes and each amendment's evidence: `notes-review-orchestration-right-sizing.md` § The landings on an installed build.
 
 ## **Phase 8:** Verification
 
