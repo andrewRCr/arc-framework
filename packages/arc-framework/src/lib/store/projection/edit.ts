@@ -6,7 +6,7 @@ import type { RefusedMark } from "./index-schema.js";
 import { projectionStartRefusal, type ProjectionStartRefusal } from "./start-refusal.js";
 import { canonicalCheckout } from "./checkout-identity.js";
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
-import { withProjectionLock, type ProjectionLockResult } from "./lock.js";
+import { describeProjectionLockHolder, withProjectionLock, type ProjectionLockResult } from "./lock.js";
 import { readProjectionIndex, commitProjectionIndex } from "./index-file.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { inspectProjectionEditPath } from "./edit-path.js";
@@ -51,7 +51,7 @@ export async function projectionEditResult(store: Store, requested: string, oper
 /** Refusal of the opening's lock stops that opening while the command's projection continues. */
 function editLockRefusal(result: Exclude<ProjectionLockResult<never>, { status: "done" }>): RefusedMark {
   switch (result.status) {
-    case "held": return { reason: `Projection lock held by ${JSON.stringify(result.holder)}.`,
+    case "held": return { reason: describeProjectionLockHolder(result.holder),
       remedy: { text: "Retry arc edit once the command holding the projection lock finishes." } };
     case "lost": return { reason: `Projection lease lost: ${result.report}`, remedy: { text: "Retry arc edit." } };
     case "mismatch": return { reason: result.report,

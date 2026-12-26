@@ -1,11 +1,13 @@
 /** Duration-balanced jobs share one handed input and restrict persisted results to writer runs. */
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { execa } from "execa";
 import { load } from "js-yaml";
 import { expect, it } from "vitest";
 import { z } from "zod";
+import { captureBuildInventory } from "../../src/lib/build-inventory.js";
+import { makeBuildFixture } from "../helpers/build-fixture.js";
 import { PORTABILITY_RECORD_ENV, PORTABILITY_RECORD_FILE } from "../../src/lib/portability-record.js";
 
 const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(), shell: z.string().optional(),
@@ -276,9 +278,16 @@ it("plans a named-file run's shards in setup from each platform's recorded durat
     if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
     run: "node --import tsx packages/arc-framework/__tests__/helpers/portability-file-shards.ts " +
       "packages/arc-framework/.test-cost-runs/duration-input",
-    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
+    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}", GH_TOKEN: "${{ github.token }}" },
   });
   const job = value.jobs["portability-cross-platform"];
+  const select = job?.steps.find((entry) => entry.name === "Select duration input");
+  expect(select?.env).toEqual({ NAMED_FILES: "${{ inputs.portability_files != '' && 'true' || '' }}" });
+  for (const [named, input] of [["true", "Windows/named-files.json"], ["", "integration.json"]] as const) {
+    const { stdout } = await execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", select?.run ?? "exit 1"],
+      { cwd: tmpdir(), env: { NAMED_FILES: named, RUNNER_OS: "Windows", GITHUB_OUTPUT: "/dev/null" } });
+    expect(stdout.trim()).toBe(`Duration input: ${input}`);
+  }
   expect(job?.["timeout-minutes"]).toBe(60);
   expect(job?.strategy?.matrix.exclude)
     .toBe("${{ fromJSON(inputs.portability_files && needs.setup.outputs.portability_files_exclude || '[]') }}");
@@ -286,7 +295,8 @@ it("plans a named-file run's shards in setup from each platform's recorded durat
   expect(upload).toMatchObject({
     if: "${{ always() && steps.named.outcome != 'skipped' }}",
     with: { name: "portability-files-report-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}",
-      path: "packages/arc-framework/portability-files-report.json", "if-no-files-found": "error" },
+      path: "packages/arc-framework/.test-cost-runs/portability-files-report.json", "include-hidden-files": true,
+      "if-no-files-found": "error" },
   });
 });
 
@@ -307,18 +317,37 @@ it("runs a named-file shard in one direct runner call with its per-case report a
   const files = Array.from({ length: 330 }, (_, index) => `packages/${String(index).padStart(3, "0")}/${"x".repeat(48)}.test.ts`);
   const stub = 'node() { [ "$1 $2 $3" = "--import tsx packages/arc-framework/src/scripts/run-focused-tests.ts" ] || return 2; ' +
     'shift 3; printf "%s\\n" "$*"; [ "$FAIL" -eq 0 ]; }';
-  const run = (list: readonly string[], failure: number) => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
-    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(" "), SHARD: "2/3", FAIL: String(failure) }, reject: false });
-  for (const failure of [0, 1]) {
-    const result = await run(files, failure);
+  const run = (list: readonly string[], failure: number, separator = " ") => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
+    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(separator), SHARD: "2/3", FAIL: String(failure) }, reject: false });
+  for (const [failure, separator] of [[0, " "], [1, " "], [0, "\n"], [0, "\r\n"]] as const) {
+    const result = await run(files, failure, separator);
     expect(result.exitCode, result.stderr).toBe(failure);
     expect(result.stdout.split(/\r?\n/u)).toEqual([`${files.join(" ")} --shard=2/3 --reporter=default ` +
-      "--reporter=github-actions --reporter=json --outputFile=portability-files-report.json"]);
+      "--reporter=github-actions --reporter=./src/lib/running-json-reporter.ts --outputFile=.test-cost-runs/portability-files-report.json"]);
   }
   const long = Array.from({ length: 500 }, (_, index) => files[index % files.length] ?? "");
   const refused = await run(long, 0);
   expect(refused.exitCode).toBe(1);
   expect(refused.stdout).toBe("::error::The portability file list exceeds 32,000 characters; dispatch fewer files");
+});
+
+it("writes a named-file shard's report where it leaves the handed build qualified, since the tests check that after its first write", async () => {
+  const steps = (await workflow()).jobs["portability-cross-platform"]?.steps;
+  const output = /--outputFile=(\S+)/u.exec(steps?.find((entry) => entry.name === "Run named files only")?.run ?? "")?.[1] ?? "";
+  const uploaded = steps?.find((entry) => entry.name === "Upload named-file test report")?.with?.path;
+  expect(uploaded).toBe(`packages/arc-framework/${output}`);
+  const { root, packageRoot } = makeBuildFixture();
+  try {
+    const before = captureBuildInventory(packageRoot);
+    await writeFile(join(packageRoot, "report.json"), "{}");
+    expect(captureBuildInventory(packageRoot).identity).not.toBe(before.identity);
+    await rm(join(packageRoot, "report.json"));
+    await mkdir(dirname(join(packageRoot, output)), { recursive: true });
+    for (const name of [output, `${output}.partial`]) await writeFile(join(packageRoot, name), "{}");
+    expect(captureBuildInventory(packageRoot)).toEqual(before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("balances whole-suite shards on Linux's recorded durations for every tier", async () => {

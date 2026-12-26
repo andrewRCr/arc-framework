@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       portability_files:
-        description: 'Diagnostic only: run just these space-separated repository-relative test files on the Windows/macOS pair'
+        description: 'Diagnostic only: run just these space-separated repository-relative test files on the Windows/macOS pair, skipping other test jobs'
         type: string
         default: ''
       store_per_change:
@@ -302,14 +302,16 @@ jobs:
         restore-keys: arc-test-durations-macOS-
     - name: Prepare duration input
       run: node --import tsx packages/arc-framework/__tests__/helpers/prepare-duration-input.ts packages/arc-framework/.test-cost-runs/duration-input
-    # A named-file run takes as many of the targeted job's shards as its files' recorded time needs on each platform,
-    # and never more than it has files, so no shard is left empty.
+    # A named-file run takes as many of the targeted job's shards as its files need by the time they took in main's
+    # newest nightly on each platform, and never more than it has files, so no shard is left empty. Those times go into
+    # the handed input too, so the shards divide the files by them.
     - name: Plan named-file shards
       id: named-shards
       if: ${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}
       run: node --import tsx packages/arc-framework/__tests__/helpers/portability-file-shards.ts packages/arc-framework/.test-cost-runs/duration-input
       env:
         PORTABILITY_FILES: ${{ inputs.portability_files }}
+        GH_TOKEN: ${{ github.token }}
     - name: Upload duration input
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
@@ -318,13 +320,15 @@ jobs:
         include-hidden-files: true
         if-no-files-found: error
 
+  # a named-file or timing-only run skips this job, and with it every Linux test job that waits on it; each platform's
+  # own job builds for itself
   build:
     name: Build
     permissions:
       contents: read
       actions: write
     needs: [classify, setup]
-    if: ${{ !inputs.portability_timing_only && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || needs.classify.outputs.integration_target == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
+    if: ${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || needs.classify.outputs.integration_target == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -366,7 +370,7 @@ jobs:
     needs: [classify, setup, build]
     # Documentation and default checks run on light and heavy push/PR runs.
     # The shared build is optional when the classifier selected light weight.
-    if: ${{ !inputs.portability_timing_only && !cancelled() && github.event_name != 'schedule' && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && needs.setup.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && github.event_name != 'schedule' && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && needs.setup.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -486,7 +490,7 @@ jobs:
       contents: read
       actions: write # upload-artifact under workflow-level contents-only defaults
     needs: [classify, setup]
-    if: ${{ !inputs.portability_timing_only && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
+    if: ${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && needs.classify.result == 'success' && needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1044,7 +1048,7 @@ jobs:
         name: test-duration-input
         path: packages/arc-framework/.test-cost-runs/duration-input/
     # Balance by this platform's recorded durations from the handed input once a full run has saved them, and by the
-    # Linux integration durations until then.
+    # Linux integration durations until then. A named-file run has its own file of its files' nightly times.
     - name: Select duration input
       id: durations
       shell: bash
@@ -1053,8 +1057,13 @@ jobs:
         if [ -s "packages/arc-framework/.test-cost-runs/duration-input/$RUNNER_OS/portability.json" ]; then
           name="$RUNNER_OS/portability.json"
         fi
+        if [ "$NAMED_FILES" = true ]; then
+          name="$RUNNER_OS/named-files.json"
+        fi
         echo "Duration input: $name"
         echo "name=$name" >> "$GITHUB_OUTPUT"
+      env:
+        NAMED_FILES: ${{ inputs.portability_files != '' && 'true' || '' }}
     - id: test
       if: ${{ !inputs.portability_files }}
       run: node --import tsx scripts/run-ci-checks.mjs run portability-cross-platform test --shard ${{ matrix.shard }}
@@ -1069,7 +1078,8 @@ jobs:
       if: ${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}
       shell: bash
       run: |
-        read -ra files <<< "$PORTABILITY_FILES"
+        # The list may be split over lines, which a plain read would stop at, and those may end as Windows ends them.
+        read -d '' -ra files <<< "${PORTABILITY_FILES//$'\r'/}" || true
         if (( ${#files[@]} == 0 )); then
           echo "::error::No portability files supplied"
           exit 1
@@ -1082,7 +1092,8 @@ jobs:
         fi
         export PATH="$PWD/node_modules/.bin:$PATH"
         node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}" --shard="$SHARD" \
-          --reporter=default --reporter=github-actions --reporter=json --outputFile=portability-files-report.json
+          --reporter=default --reporter=github-actions --reporter=./src/lib/running-json-reporter.ts \
+          --outputFile=.test-cost-runs/portability-files-report.json
       env:
         PORTABILITY_FILES: ${{ inputs.portability_files }}
         SHARD: ${{ matrix.shard }}/${{ runner.os == 'Windows' && needs.setup.outputs.portability_files_windows || needs.setup.outputs.portability_files_macos }}
@@ -1090,13 +1101,15 @@ jobs:
         ARC_E2E_SKIP_BUILD: '1'
         ARC_STORE_BURSTS: '1'
     # Each case's outcome, which a red named-file run is read from beside main's nightly reports; the name keeps it out
-    # of their pattern.
+    # of their pattern. The report is rewritten as each file finishes, so a shard stopped by its time limit leaves one.
+    # It is first written before the tests check the build, which a new file outside the ignored folders would make stale.
     - name: Upload named-file test report
       if: ${{ always() && steps.named.outcome != 'skipped' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: portability-files-report-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}
-        path: packages/arc-framework/portability-files-report.json
+        path: packages/arc-framework/.test-cost-runs/portability-files-report.json
+        include-hidden-files: true
         if-no-files-found: error
         retention-days: 90
     - name: Upload portability measurements

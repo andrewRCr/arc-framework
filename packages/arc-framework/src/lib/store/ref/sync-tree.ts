@@ -12,6 +12,8 @@ import { corruptRef } from "./namespace-health.js";
 import type { StoreResult } from "../refusal.js";
 import { syncRefMergeBase } from "./sync-graph.js";
 import { reconcileSyncRecords } from "./sync-records.js";
+import { retiredWithoutRecord } from "./sync-ended-conflicts.js";
+import { observeFiledConflicts } from "./write-conflicts.js";
 import { mergeSyncMetadata } from "./sync-metadata.js";
 import { writeRefBlob } from "./tree-write.js";
 import { isArchiveRef } from "./archive-read.js";
@@ -85,14 +87,15 @@ async function mergeGroupTree(context: RefBackendContext, ref: string, local: st
   const { metadata, conflicts, controls } = mergeSyncMetadata(base ? previous.metadata : undefined, preferred.metadata, other.metadata,
     { local: preferred.controlSource, incoming: other.controlSource });
   const entries = mergeEntries(previous, preferred, other);
-  const records = await reconcileSyncRecords(context, ref, previous, current, remote, objects, { entries, metadata }, conflicts, tipSets, currentSide, controls);
+  const { records, filed } = await reconcileSyncRecords(context, ref, previous, current, remote, objects, { entries, metadata }, conflicts, tipSets, currentSide, controls);
   finishSyncMetadata(ref, metadata, current.metadata, scope);
   entries.set(home.metadataPath, { path: home.metadataPath, mode: "100644", oid: await writeRefBlob(context, canonicalize(metadata)) });
   const collision = findRefNamespaceCollision(ref, entries.keys());
   if (collision) throw new RefSyncLabelError(ref, { code: "namespace-corrupt", class: "terminal", namespace: ref,
     condition: `The final merged namespace on ${ref} collides at ${collision.path} and ${collision.other}.`,
     remedy: { text: "Rename or remove the colliding source entries in a new commit, then retry the pull." } });
-  const notices = await observeSyncChecks(context, captured, ref, { entries, metadata, original: current.entries }, records);
+  const notices = [...await observeSyncChecks(context, captured, ref, { entries, metadata, original: current.entries }, records),
+    ...retiredWithoutRecord(ref, metadata) ? [] : await observeFiledConflicts(context, filed)];
   return { status: "ok", result: { kind: "record", entries, metadata, notices, controlSources: controls,
     reference: RecordReferenceSchema.parse({ ...prototype, owner: refOwner(live, family, metadata) }) } };
 }

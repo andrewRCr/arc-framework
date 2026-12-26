@@ -8,6 +8,7 @@ import { scriptGitExec, scriptRawGitExec } from "../../../helpers/git-exec-fake.
 import { recordReferences, type Links, type Store } from "../../../../src/lib/store/index.js";
 import { runTaskClose, runTaskDefer, runTaskUncapture, type TaskVerbContext } from "../../../../src/lib/work-unit/verbs/task-close.js";
 import { taskMarkStep } from "../../../../src/lib/store/pre-flip-steps.js";
+import { writeMetaNextAction } from "../../../../src/lib/store/kinds/meta/writers.js";
 
 const first = "a".repeat(40), second = "b".repeat(40), base = "c".repeat(40);
 const branch = () => ({ repository: "repo", ref: "feat/demo", linkedAs: "created" as const, excluded: [] });
@@ -38,6 +39,8 @@ async function harness(content = tasks(), links: Links = { branches: [{ reposito
   ]);
   const ctx: TaskVerbContext = { store, cwd: "/repo", slug: "demo", baseBranch: "main", projectId: async () => "repo", exec: git.exec, execRaw: raw.exec };
   return { ctx, store, git, taskRef, meta, seedMeta,
+    setNextAction: async (nextAction: string) => lifecycleSuccess(await store.write({ action: "put", reference: meta.reference, expected: meta.version,
+      content: writeMetaNextAction(meta.content, nextAction), placement: { kind: "active" }, provenance: { verb: "handoff-write", lifecycleAction: "handoff" } })),
     readTasks: async () => lifecycleSuccess(await store.read({ reference: taskRef })),
     readMeta: async () => lifecycleSuccess(await store.read({ reference: meta.reference })),
   };
@@ -64,6 +67,37 @@ it("bare close closes only the cursor leaf", async () => {
   const result = await runTaskClose(h.ctx);
   expect(result).toMatchObject({ status: "closed", ids: ["1.1.a"] });
   expect((await h.readTasks()).content).toBe(tasks(" ", "x", " "));
+});
+it("advances the handoff pointer in the same batch as a state-only close", async () => {
+  const h = await harness();
+  await h.setNextAction("Start Task 1.1.a — First");
+  const before = lifecycleSuccess(await h.store.version());
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], stateOnly: true })).toMatchObject({ status: "closed", captured: [] });
+  expect((await h.readMeta()).fields).toMatchObject({ nextAction: "Start Task 1.1.b — Second" });
+  expect((await h.readTasks()).content).toBe(tasks(" ", "x", " "));
+  const changes = lifecycleSuccess(await h.store.changes({ from: before, to: lifecycleSuccess(await h.store.version()) }));
+  expect(changes.map(({ reference }) => reference.kind).sort()).toEqual(["work-item/meta", "work-item/task-list"]);
+  const [metaChange, taskChange] = changes;
+  expect(metaChange?.provenance).toMatchObject({ verb: "task-close", batchId: expect.any(String) });
+  if (metaChange === undefined || !("batchId" in metaChange.provenance)) throw new Error("Missing meta batch provenance");
+  expect(taskChange?.provenance).toMatchObject({ verb: "task-close", batchId: metaChange.provenance.batchId });
+});
+it.each([
+  { pointer: "Start Task 1.1.b — Second", close: "1.2" },
+  { pointer: "Before closing, confirm the earlier decision.", close: "1.1.a" },
+  { pointer: "Start Task 1.1.a — First, after confirming the decision.", close: "1.1.a" },
+])("preserves the authored action when closing $close with '$pointer'", async ({ pointer, close }) => {
+  const h = await harness();
+  await h.setNextAction(pointer);
+  const before = await h.readMeta();
+  expect(await runTaskClose(h.ctx, { ids: [close], stateOnly: true })).toMatchObject({ status: "closed" });
+  expect((await h.readMeta()).content).toBe(before.content);
+});
+it("advances a pointer to a parent closed by its last child", async () => {
+  const h = await harness(tasks(" ", "x", " "));
+  await h.setNextAction("Start Task 1.1 — Work");
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.b"], stateOnly: true })).toMatchObject({ status: "closed" });
+  expect((await h.readMeta()).fields).toMatchObject({ nextAction: "Start Task 1.2 — Later" });
 });
 it.each([
   { ids: [], skippedMarker: "~" },
@@ -197,21 +231,26 @@ it.each(["close", "defer", "uncapture"])("%s checks the pause before Git or task
   expect(result).toMatchObject({ status: "refused", code: "paused", remedy: { argv: ["arc", "resume", "demo"] } });
   expect(await h.readTasks()).toEqual(before);
 });
-it("concurrent metadata changes refuse a deferral atomically", async () => {
-  const h = await harness(); const before = await h.readTasks(); const original = h.store.batch.bind(h.store);
+it.each(["close", "defer"] as const)("concurrent metadata changes refuse a %s atomically", async (operation) => {
+  const h = await harness();
+  await h.setNextAction("Start Task 1.1.a — First");
+  const before = await h.readTasks(), meta = await h.readMeta(), original = h.store.batch.bind(h.store);
   let changed = false;
   h.ctx.store = { ...facade(h.store), batch: async (input) => {
     if (!changed) {
       changed = true;
-      const { writeMetaPause } = await import("../../../../src/lib/store/kinds/meta/writers.js");
-      lifecycleSuccess(await h.store.write({ action: "put", reference: h.meta.reference, expected: h.meta.version,
-        content: writeMetaPause(h.meta.content, { pausedBy: SlugSchema.parse("test-user"), since: "2026-10-14T00:00:00Z", reason: "Waiting", waitsOn: null, open: false, resumeNotes: null }),
-        placement: { kind: "active" }, provenance: { verb: "pause", lifecycleAction: "pause" } }));
+      lifecycleSuccess(await h.store.write({ action: "put", reference: meta.reference, expected: meta.version,
+        content: writeMetaNextAction(meta.content, "A newer instruction"), placement: { kind: "active" },
+        provenance: { verb: "handoff-write", lifecycleAction: "handoff" } }));
     }
     return original(input);
   } };
-  expect(await runTaskDefer(h.ctx, "1.1.a")).toMatchObject({ status: "refused", code: "version-conflict", refusal: { code: "version-conflict" } });
+  const apply = () => operation === "close" ? runTaskClose(h.ctx, { ids: ["1.1.a"], stateOnly: true }) : runTaskDefer(h.ctx, "1.1.a");
+  expect(await apply()).toMatchObject({ status: "refused", code: "version-conflict", refusal: { code: "version-conflict" } });
   expect(await h.readTasks()).toEqual(before);
+  expect((await h.readMeta()).fields).toMatchObject({ nextAction: "A newer instruction" });
+  expect(await apply()).toMatchObject({ status: operation === "close" ? "closed" : "deferred" });
+  expect((await h.readMeta()).fields).toMatchObject({ nextAction: "A newer instruction" });
 });
 it("a malformed sibling lifecycle record refuses before task writes", async () => {
   const h = await harness(); const before = await h.readTasks();

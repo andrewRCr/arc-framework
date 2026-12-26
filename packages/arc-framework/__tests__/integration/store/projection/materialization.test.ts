@@ -1047,18 +1047,29 @@ function restorationReports(checkout: string): unknown[] {
 it("reports a sync restoration held by another command's lease with its holder, and restores once the lease is free", async () => {
   const target = await fixture();
   expect(await materialize(target)).toMatchObject({ status: "done" });
-  const command = { checkout: target.checkout, store: target.h.store, ports: () => ({ ...createProjectionEnginePorts(target.checkout), maxWaitMs: 200 }) };
+  let denied = false;
+  const lock = { readFile: (path: string) => denied ? Promise.reject(Object.assign(new Error("denied"), { code: "EACCES" })) : readFile(path, "utf8") };
+  const command = { checkout: target.checkout, store: target.h.store, ports: () => ({ ...createProjectionEnginePorts(target.checkout), maxWaitMs: 200, lock }) };
   expect(await startProjection(command)).toMatchObject({ kind: "ready" });
   const other = await acquireAdvisoryLock(join(target.location.stateDir, PROJECTION_LOCK_FILE), {
     pid: process.pid, processInstance: "another-command", processScope: "another-scope", now: () => Date.now(),
     leaseDurationMs: ADVISORY_LEASE_DURATION_MS, maxWaitMs: 200 });
-  try { await restoreSyncProjection(target.h.store, target.checkout, {}); }
-  finally { await releaseAdvisoryLockConfirmed(other); }
-  expect(restorationReports(target.checkout)).toEqual([{ path: target.checkout, copy: null, mark: {
-    reason: expect.stringContaining("another-command"), remedy: { text: "Retry arc sync once that command finishes." } } }]);
+  try {
+    await restoreSyncProjection(target.h.store, target.checkout, {});
+    denied = true;
+    await restoreSyncProjection(target.h.store, target.checkout, {});
+  } finally {
+    denied = false;
+    await releaseAdvisoryLockConfirmed(other);
+  }
+  const remedy = { text: "Retry arc sync once that command finishes." };
+  expect(restorationReports(target.checkout)).toEqual([
+    { path: target.checkout, copy: null, mark: { reason: expect.stringContaining("another-command"), remedy } },
+    { path: target.checkout, copy: null, mark: { reason: "Projection restoration waited on a lease. Another command holds the projection lock.", remedy } },
+  ]);
   await rm(join(target.checkout, HELD.notes));
   await restoreSyncProjection(target.h.store, target.checkout, {});
-  expect(restorationReports(target.checkout)).toHaveLength(1);
+  expect(restorationReports(target.checkout)).toHaveLength(2);
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.notes), "utf8")).content).toBe(target.h.record.content);
   await endProjection(command);
 });

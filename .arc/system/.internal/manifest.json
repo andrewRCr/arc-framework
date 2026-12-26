@@ -94,7 +94,7 @@
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
-      "pristine_hash": "e3949c225e23790568ab806a9a9743cae45826c9ff07d14e1bc5a18db36e9a01"
+      "pristine_hash": "b723b4e43fdfe355c3123c12a7d70f8080b386515fcbcc0fa603feed319c466c"
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
@@ -242,7 +242,7 @@
     },
     "system/.internal/scripts/arc-lib.sh": {
       "classification": "Framework",
-      "pristine_hash": "cf8902e49b89da3aa5405e610b48155d7d5b342d3c8ac1bad5cd98128c848a68"
+      "pristine_hash": "aba6d70056ae7dee497f301575079c023f6b94a05ba2ef496a785cc07145a01f"
     },
     "system/.internal/scripts/validate-config.sh": {
       "classification": "Framework",
@@ -510,7 +510,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "5b8b5ce8f3cbaf1eecb7abce956fbafc3aeb039ca505dd5075f7b898905a5120"
+      "pristine_hash": "54657e2fb331103fd5f9802c25641f117854b4daef770513aa212bde0942a206"
     },
     "system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md": {
       "classification": "Framework",
