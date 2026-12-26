@@ -650,8 +650,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.5.b Run the first derivation**
         - _Note:_ `--write` refuses a checkout whose table differs from its head, so the settings and reviewed inputs
-          this derivation uses are committed before it runs, and its review covers that commit with the derivation's
-          (`notes-test-suite-contention-hardening.md` § Grounding audit of 5.3 and 5.4, 2026-12-26).
+          this derivation uses are committed before it runs, and its review covers that commit with the derivation's.
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
           lifted run (4.5), the last three by run ID. The window read goes into the notes. The lifted run's first read
           names all 13 Windows archives 4.5 read, or the derivation stops, since its samples exist nowhere else.
