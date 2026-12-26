@@ -36,7 +36,8 @@ judgment prose at all.
 - **Trial.** One run of one version of a scenario. An **attempt** is one try at a trial; a void attempt may be tried
   again.
 - **Repeat.** One of several trials of the same version, run to see how much the outcome varies.
-- **Batch.** A set of trials started together, under one cap, with their scoring.
+- **Batch.** A set of trials started together, under one cap, with their scoring. Its trials of one scenario are one
+  **run**, known by the batch's name and the scenario (D3.10).
 - **Stop, reply.** In a trial's counts, a stop is each time the agent ends its turn and hands back to the person, its
   last one included. A reply is each message the person then sends. The opening message is not a reply, and neither is
   an ending, since the agent never gets it (D2.3).
@@ -211,14 +212,14 @@ Reviews of earlier wordings found faults that the files must settle. Each file's
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plan review, code review      | The rule claims nothing about a pass over repaired text. It says what an objection to an accepted choice, and a true finding outside the key, are worth. Shares are read by case and never pooled over cases. ARC's brief matches the table in D3.4, row by row.                  |
 | Spec from a draft             | A reader of the draft can guess a planted point and score as a reader of the spec does, so the mark asks whether the document supports the answer, point by point. A gain on one point cannot cancel a loss on another. It says what a session that goes back to drafting scores. |
-| Two tasks                     | The rule leaves out a stop that exists for the person's understanding.                                                                                                                                                                                                            |
+| Two tasks                     | The rule leaves out a stop that exists for the person's understanding. A correction made at a pause that only asks about a commit is counted there, and not for the stop between tasks.                                                                                                                                                                                                            |
 | Another setting               | What the setting names has to change, and nothing else. A setting with no effect fails. The mark names the order of approvals and commits that each setting should produce.                                                                                                       |
 | Resuming                      | Which items session start's rule asks the report to carry, and that a report which asks again for something settled is a fault in the report.                                                                                                                                     |
 | The two wrong first versions  | Both are faults only against facts the simulated person holds, which a reviewer given the spec and the task list cannot know. A review that raises the point as one for the person to decide or check has to count.                                                               |
 | The count of fix checks       | One pass with three rounds and one finding gives three different rates until the unit of counting is chosen.                                                                                                                                                                      |
 | The independent criteria read | Whose walk the read follows.                                                                                                                                                                                                                                                      |
 | What each stop's reply was    | How a stop for understanding is measured at all. One proposal judges it by whether it shows a change of a size and form a person can take in, with a run of bare approvals a lead and never a verdict.                                                                            |
-| Screen jobs 1 and 2 (D4.4)    | Job 1's mark tells a cause reported as suspected from one stated as fact. Job 2's stated lines cannot all be met.                                                                                                                                                                 |
+| Screen jobs 1 and 2 (D4.4)    | Job 1's mark tells a cause reported as suspected from one stated as fact, and a trial that never met the failure does not count toward its three. Job 2's stated lines cannot all be met.                                                                                                                                                                 |
 
 #### D1.4 — Limits that hold for every result
 
@@ -277,6 +278,8 @@ the reading it had. If the two new plans disagree, the rule on the brief stays u
 - The rule on the reviewer brief compares faults only. Cost is reported beside it.
 - The rule did not say whether to pool shares over cases. Pooled, a second review adds too little to go on. By case, it
   adds enough in one case and not in the other two, so the cases do not agree.
+- More repeats settle nothing once repeats disagree, because a result counts only when every repeat agrees. So a split
+  in the runs that decide the two held rules is a lead, the rule stays held, and no trial is added to the run.
 - The reading that says to stop after one pass is a lead, with the two rules above. A pass in those trials is a fresh
   read of the same text.
 - The keys listed no accepted choices, so the part of the mark that counts objections to them was not exercised.
@@ -526,7 +529,7 @@ that stays says what the runner lacks. At 0.12.20:
 | Repeats                                        | Ours. `run_batch` runs everything an invocation resolves to together, which would put several trials in one sandbox and pass the cap's check once for all.                                     |
 | A stop and a token cap that span a batch       | Ours. The runner has neither, and it retries a rate limit (`ErrorCategory.AGENT_RATE_LIMIT`).                                                                                                  |
 | The check on what the simulated person said    | Ours. The runner has none.                                                                                                                                                                     |
-| The first trial                                | A batch told to stop after each scenario's first trial starts no other until a person starts it again.                                                                                         |
+| The first trial                                | A batch told to stop after each scenario's first trial starts no other until a person starts it again by its name, and then goes on as the same run.                                                                                         |
 | The judge                                      | Ours. The runner's judge with no tools needs an API key (`_resolve_direct_judge_transport`).                                                                                                   |
 | Comparing a finished run with an earlier one   | Ours. The runner has none.                                                                                                                                                                     |
 | The trial boundary                             | Ours, with the runner's proxy (D3.5)                                                                                                                                                           |
@@ -719,13 +722,11 @@ When a batch stops, no trial starts. Trials already running finish and are recor
 **A restart is always a person's act, and the count of voids starts again from zero.** A trial with a valid attempt is
 not run again, and is scored if it has no score. An attempt that ended undecided has its slip check made, not its trial.
 
-**Each set of trials is written down before its first trial,** with what it is and the trials it plans. It is a
-scenario's full run (D5.3), added repeats (D1.5), a rehearsal, a screen's three more trials (D4.4), a gate or a
-comparison (D4.5), or a rerun (D5.5). So a stopped batch knows what it still owes, down to a scenario it never reached.
+**Each run is written down when its batch starts:** its name, what it is, the trials it plans and the time. It is a
+release run (D5.3), a rehearsal, a screen's three more trials (D4.4), a gate or a comparison (D4.5), or a rerun (D5.5).
 
-**A newer set replaces the earlier one for good.** Once the newer set's first trial starts, a restart skips the earlier
-set, scoring included. This holds for a scenario's full run, a screen's three more trials, a gate or a comparison, and a
-rerun. Added repeats and a rehearsal replace nothing.
+**A batch started again by its name goes on with its runs,** down to a scenario it never reached. Any other start makes
+new runs. No run cancels another, whatever kind either is.
 
 #### D3.11 — Caps, and what is counted
 
@@ -756,12 +757,12 @@ text, and a script drops any quote the text does not contain. Scoring runs after
 
 Each trial's row holds: the scenario, its case where it has one, the version and the repeat; the ARC commit it was built
 from; the commit of the scenario's files; the model and reasoning level of the agent, and the models of the person and
-the judge; the coding tool's and the runner's versions; the set of trials it belongs to; tokens by role and kind;
-seconds, stops, replies and tool calls; each check's outcome; and why any attempt was void.
+the judge; the coding tool's and the runner's versions; the run it belongs to; tokens by role and kind; seconds, stops,
+replies and tool calls; each check's outcome; and why any attempt was void.
 
-A second table lists the sets (D3.10): what each is, when it started, the trials it planned, and, for a screen's three
-more trials or for added repeats, the run they add to. A trial's records may be gone once its result is published, so
-these tables have to say which run was which.
+A second table lists the runs (D3.10): each one's name, what it is, when it started, the trials it planned, and, for a
+screen's three more trials or a comparison, the run it follows. A trial's records may be gone once its result is
+published, so these tables have to say which run was which.
 
 Seconds run from the trial's start to its end, with the slip check and scoring left out. Tool calls are those of the
 agent and of every session it started. The harness records the commit and the tool's version itself. The runner's own
@@ -921,7 +922,7 @@ A scenario is due, and the list says why, when:
 A change to its own files also ends its baseline. The prepared repository is rebuilt for every run, so rebuilding it
 changes none of them. The reasoning level is read from the trials' records. When a tool's default has moved, that shows
 after the run, and the comparison with the last result is dropped. A plain version skipped for its baseline then has no
-trials at the new level, so the run is still open (D5.3). Starting the batch again runs them, and nothing runs them
+trials at the new level, so the run is not complete (D5.3). Starting the batch again runs them, and nothing runs them
 before that.
 
 #### D5.2 — The release command
@@ -932,7 +933,7 @@ before that.
   minutes, and a proposed cap for the whole list. A scenario with no measured cost says so.
 - **`--run <names>` or `--run all`, with `--cap`,** builds the commit, runs the trials, scores them, reads them against
   the last result, and lists any possible regression with the price of its rerun. It can be told to stop after each
-  scenario's first trial (D3.10).
+  scenario's first trial, and a stopped batch goes on by its name (D3.10).
 - **`--rerun <scenario>`** runs D5.5, taking its two commits from the listing or from `--previous` and `--changed`.
 
 It prints prices as measured, each with the model it was measured on. It is not an `arc` verb. It reports and holds
@@ -948,36 +949,35 @@ A batch run without the release command gives a release run too, when it is star
 and its scenario files are those of the commit under test (D3.4). So the scenarios this change runs in full have a last
 result before the first release, and their plain versions have baselines.
 
-A run of one scenario is always in one of four states:
+What a run's trials are worth follows from what it is, whether it is complete, and when it started:
 
-| State    | When                                                                    | What can happen next                                                                                                                                                                                                                             | What its trials are worth                                                                             |
-| -------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Waiting  | It is chosen, and none of its trials has started.                       | Its first trial opens it, and closes every other run of the scenario. A build that fails or is refused ends it and closes nothing.                                                                                                               | It has none.                                                                                          |
-| Open     | A trial has started, and the run is not complete.                       | Its batch, started again, runs the trials still owed.                                                                                                                                                                                            | Counts only. The scenario stays due.                                                                  |
-| Complete | Every version has its planned number of counted trials.                 | Only a screen job's three more trials can join it, and only all together. Until all three count, its result stays as it was. Once they do, it is read over six (D4.4). If they do not, they are counts only, and three fresh ones can be chosen. | They are the scenario's last result.                                                                  |
-| Closed   | Another run of the scenario has started since, and for no other reason. | Nothing joins it. Its batch, started again, skips that scenario and runs the others.                                                                                                                                                             | A complete run stays the last result until a newer one is complete. An unfinished one is counts only. |
+| The run | What its trials are worth |
+| --- | --- |
+| A release run that is complete: every version has its planned number of counted trials | They are the scenario's last result, unless a complete release run started later. |
+| A release run that is not complete | Counts only. It leaves the last result as it was, and it makes nothing due. |
+| A screen job's three more trials, once all three count | They are read with the run they follow, as one result over six (D4.4). |
+| A screen job's three more trials, when fewer than three count | Counts only. The run they follow is read as it was, and three fresh ones can be chosen. |
+| Any other run | Never a last result. |
 
-Last results and baselines are read from the published tables (D3.13), and from the work folder for a run that is not
-published yet.
+So an older run that finishes late never takes the place of a newer result. Such a run is not stopped: started again
+after a newer one is complete, it first says that it can no longer become the last result.
 
-So a scenario never has two open runs, and an older run never replaces a newer result. What this gives up is the rest of
-an unfinished run, once a new one has started.
+Last results and baselines are read from the published tables (D3.13) and the work folder together, so a screen's six
+trials count as one result wherever each half is kept.
 
 **A run goes on only as it began.** All its trials share the model, the reasoning level, the locked tools' versions and
 the scenario's own files, and the trials of its ARC versions are built from the commit it was chosen for. A trial that
 would differ is refused when that can be seen before it starts. When it shows only afterward, as a moved level does, the
-trial is not counted in the run. A run that cannot go on, or that has a missing trial (D3.9), stays open and unfinished
-until another starts.
+trial is not counted in the run. A run that cannot go on, or that has a missing trial (D3.9), stays unfinished.
 
 **A plain version's trials follow D1.6 as well.** Once all three have counted they are its baseline, whatever becomes of
 the run they were in.
 
-**Five other kinds of run** never open, close or complete a release run, and are never the last result:
+**These are never release runs:**
 
 - a rerun, which reads named checks at another size;
 - a rehearsal;
-- added repeats, which are read with the run they add to;
-- a run of changed text, such as a comparison, unless it is a screen job's own run;
+- a gate or a comparison, and any other run of changed text but a screen job's own;
 - the first trials. Their files were not these, and their build's commit is not known. So a scenario that has run only
   there has no result, and the first list shows it as due.
 
@@ -1026,9 +1026,9 @@ Three repeats catch only a large drop. The review rows' faults count as checks o
 A published result is a folder in `evals/results/`: a readable account, and the tables it is computed from. A script
 computes every figure in the account from those tables.
 
-- **Trials** have a table with a row for each, and one of the sets they belong to (D3.13). Where a figure needs more
-  than a trial's totals, such as where the cost of a short session sits, another table has a row for each model call,
-  with every value the figure uses. A figure that shares a call's cost among its parts says that it is an allocation.
+- **Trials** have a table with a row for each, and one of the runs they belong to (D3.13). Where a figure needs more than
+  a trial's totals, such as where the cost of a short session sits, another table has a row for each model call, with
+  every value the figure uses. A figure that shares a call's cost among its parts says that it is an allocation.
 - **A measure from records (D1.10),** and any other reading that has no trials, such as the cost of long sessions, has a
   table with a row for each item counted or left out. A row names no session and quotes no one.
 - **Costs** use a dated price table kept with them.
@@ -1154,6 +1154,9 @@ boundary is decided again.
   so each check is read.
 - **Keep a listing across a change to a scenario's files,** by grading the last result's records again. It adds a step
   to a listing that decides nothing. The one release is skipped.
+- **Let a newer run cancel an older one.** Each way of saying what cancels what left another case open. Ranking complete
+  runs by when they started protects the newer result without it. What that gives up is that an outdated run is not
+  skipped by itself.
 - **Drop the rerun after such a change.** A regression in that release would then be neither listed nor shown, and would
   pass into the new baseline.
 - **Let a complete rerun become the last result.** Its ten trials would set a bar of "held in every repeat" that a
@@ -1210,8 +1213,7 @@ boundary is decided again.
 
 Every refusal names its cause and the command that repairs it: a missing sandbox, a token file others can read, no
 memory limit, no cap, an uncommitted scenario file, a review case whose text is not found. A stopped batch says which
-stop fired, and starting it again continues from the trials still owed. It skips a set of trials that a newer one has
-replaced since, and says so (D3.10).
+stop fired and the name it goes on by. Started again by that name, it continues from the trials still owed (D3.10).
 
 ### Cost at scale
 
@@ -1235,13 +1237,13 @@ CI: the sandbox needs a Linux host with bubblewrap, and nothing that ships depen
 | One trial             | An invocation that resolves to two trials is refused before a model call, for each of the runner's four multipliers. A record with two trials voids. In the spec scenario, a writer and its reader each get two attempts, a void reading runs again on the same spec, and a batch stopped between the two goes on with the reader. A writer that counts and leaves no spec completes its trial, and no reader is owed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | A turn with no answer | For the agent and for the person, in records shaped as the runner and the coding tool write them: a crash, an error with words before it, an error with none, an empty success, a turn with only a tool call, and a turn out of steps or time each void, whatever reason the dialog ended for. An ending with only the stop marker does not.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Endings               | A fact, a correction and an approval each void. A decline, a hold and an empty ending do not. This reads made-up answers from the slip check; the check's own reading is tried on kept endings before its first batch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| The run of voids      | Three in a row by order of decision stop the batch, with trials that finish in another order than they started. A valid one between them prevents the stop. A restart counts from zero. It skips a set that a newer one has replaced, its unscored trials included, tried with a screen's three more trials and with a gate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| The run of voids      | Three in a row by order of decision stop the batch, with trials that finish in another order than they started. A valid one between them prevents the stop. A restart counts from zero.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | The usage limit       | The trial ends within seconds, and no trial, slip check or judge call starts until a restart. The attempt cut short is not void.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | The cap               | No trial starts at or past it. Void and interrupted attempts are in the count.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | The judge             | A quote the text does not hold is dropped. Three calls with no answer stop the scoring. A trial whose judge gave no answer stays valid, and a restart scores it without running a trial.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Review cases          | A stored plan is found by its hash, in a live unit's record and in a finished one's. A missing version, and a text that does not match, are refused before a model call. What each reviewer is given matches every row of D3.4's table, for a plan and for code. A commit that cannot supply its part is refused, in a rerun before either side starts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Counting trials       | An uncommitted scenario file refuses a counting trial and allows a rehearsal.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Due, last, regression | Each reason for being due. Every row of the tables in D4.4, D4.5, D5.3 and D5.5, and each of the five other kinds of run in D5.3. A comparison on the text a screen job tests is not that job's run. With an empty work folder, the published tables give the same last result and baselines. A paused batch of two scenarios goes on with one when the other has been run since, whether or not the batch had reached it. A screen job's three more trials change its result only when all three count, and three fresh ones can follow a set that fell short. A trial with another model, level, locked tool or scenario file does not join a run. A level that moved during a run leaves it open until the plain trials have run. A full run made without the release command is a last result, and one stopped halfway stays open. Two cases of one scenario are due, priced, run and compared apart. One failure in three is not listed, and two or three are. A check that drops under one of two ARC versions that share it is listed, priced and rerun for that version alone, at ten trials a build. A rerun spans a change to the scenario's files, and each side has its own commit's build and prompt. |
+| Due, last, regression | Each reason for being due. Every row of the tables in D4.4, D4.5, D5.3 and D5.5, and each run that D5.3 says is never a release run. A gate and a comparison on the text a screen job tests are not that job's run, and neither changes what another run owes. An older run finished after a newer one is not the last result, and it said so before its first new trial. With an empty work folder, the published tables give the same last result and baselines. A screen's six trials are read as one result with the first three published and the rest not. A trial with another model, level, locked tool or scenario file does not join a run. A level that moved during a run leaves it unfinished until the plain trials have run. A release run made without the release command is a last result once it is complete, and one stopped halfway changes neither the last result nor what is due. Two cases of one scenario are due, priced, run and compared apart. One failure in three is not listed, and two or three are. A check that drops under one of two ARC versions that share it is listed, priced and rerun for that version alone, at ten trials a build. A rerun spans a change to the scenario's files, and each side has its own commit's build and prompt. |
 | Each scorer           | A kept trial scored again gives the same outcome for each scripted check, with one that writes to the project and one that depends on its path among them, and what is kept is unchanged. Stops and replies are counted right for a trial of one message and for a dialog that ends on each kind of ending. Made-up endings, right and wrong, including one the mark's author did not have in mind.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ### Checks in this repository
