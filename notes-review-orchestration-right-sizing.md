@@ -620,7 +620,7 @@ amend admission for a repository that cannot publish a pull request.
 A fix-round reference carries a design unit's answers until the next launch or accepted stop records them. There is
 no durable ask record. A restart with the reference can proceed; a restart without it gets the same reference by
 replaying the approving reply. An Errand's round carries neither answer. See the
-[held decision on Errand questions](#task-61c-an-errands-answers-after-publication-held-for-the-owner-2026-12-23).
+[decision on Errand questions](#task-61c-an-errands-answers-after-publication).
 
 - Fix-head entry keeps the count and clears attempts; scope, ceiling authority and an extra-pass grant move with
   the target because they authorize the fix's read. A criteria-only round given to respond gets the launch
@@ -915,7 +915,7 @@ the design copy, the owed hosted read and the return shapes are rechecked after 
   `adversarial-review` and `prepare-design-unit` each take one editor. Task 7.4.a lands with the workflows, before Task
   7.6 first runs them, and Task 7.R's wording is applied as Tasks 7.1 to 7.3 are written.
 
-#### Task 6.1.c: an Errand's answers after publication (held for the Owner, 2026-12-23)
+#### Task 6.1.c: an Errand's answers after publication
 
 - **What the build found.** The respond ask puts the two questions after publication (does the fix change a shipped
   outcome, does it add a deferral) to any vehicle with a pull request (`postPublicationFixQuestions` in
@@ -924,8 +924,8 @@ the design copy, the owed hosted read and the return shapes are rechecked after 
   and its answers are written nowhere, as before this task. D1.11's stop record holds them "for every vehicle".
 - **Trigger and class.** Every fix after publication on a full Errand: normal use. The harm is an ask carrying two
   questions whose answers nothing reads, not a wrong result.
-- **Proposed:** ask the two questions only of a design unit, so an Errand's ask drops them; set aside writing them into
-  an Errand's stop, which no reader consumes, and into its launch, which needs a stored field D1.16 does not list.
+- **Settled (A13):** only a design unit's fix is asked the two questions. Set aside: writing the answers into an Errand's
+  stop, which no reader consumes, and into its launch, which needs a stored field D1.16 does not list.
 
 #### Task 6.6's walks, and the gaps they found (2026-12-24)
 
@@ -1022,4 +1022,4 @@ the design copy, the owed hosted read and the return shapes are rechecked after 
   another clone needs synced state, reversing the current machine-local storage decision, so it remains a separate
   change. A crashed historic hosted request with no handle remains subject to the compatibility limit above.
 
-[contents-40]: #task-61c-an-errands-answers-after-publication-held-for-the-owner-2026-12-23
+[contents-40]: #task-61c-an-errands-answers-after-publication
