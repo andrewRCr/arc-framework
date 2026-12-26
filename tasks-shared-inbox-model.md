@@ -260,6 +260,15 @@ refusal fails without the observation wherever the store alone would merge the o
   `store-runtime.ts` and the partial close. Read those files as they are on `main` before starting this task or the next
   three.
 
+- _Note:_ When `main` is merged for this task, correct the notice that a pull gives when it sets a queue change aside
+  (#1642). Git shows no conflict there. `describeSettlement` in `lib/store/conflict-diagnostics.ts` says to set the
+  order with `arc errand queue set`, but since 3.1 a set refuses until its `settles` names every open conflict.
+    - Say to take each conflict's `id` from `arc errand queue --json` and name it in `settles`. The notice shows a
+      longer token, `<family>/<owner type>/<owner>/<id>`, which a set refuses as no longer open. Make plain which is
+      which. `arc sync --json` gives the same text under `state.notices`.
+    - `store-ref-filed-conflict-notices.test.ts` passes either way, because it looks only for `arc errand queue set`.
+      Make it check for `settles`, and add a case where following the notice settles the conflict.
+
     - `[ ]` **3.2.a Plan the entry's part again when a start goes again**
         - The open handler plans the entry's writes before `applyTransform` runs. Let that transaction plan them again,
           so that a retry repeats no branch or checkout step. Every attempt keeps the Errand's ID that the first plan
