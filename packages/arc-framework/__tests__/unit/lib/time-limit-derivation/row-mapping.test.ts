@@ -1,3 +1,4 @@
+import { REPORT_ARCHIVE_DIGEST } from "../../../helpers/time-limit-runs.js";
 /** each row of a reading mapped through one locating run to the one declaration its source establishes, or listed */
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -127,7 +128,7 @@ const located = (file: string, fullName: string): Row => ({ fullName, location: 
 const head = (id: string): string => id.padStart(40, "0");
 
 interface Run {
-  readonly kind: "night" | "named";
+  readonly kind: "night" | "dispatch";
   readonly archives: Readonly<Record<string, string>>;
 }
 
@@ -138,10 +139,10 @@ function readRuns(runs: Readonly<Record<string, Run>>, reverse = false): Derivat
   const port: DerivationPort = {
     nightlies: () => listed("night").map(run),
     run,
-    artifacts: id => Object.keys(runs[id]?.archives ?? {}).map(name => ({ name, expired: false })),
+    artifacts: id => Object.keys(runs[id]?.archives ?? {}).map(name => ({ name, expired: false, digest: REPORT_ARCHIVE_DIGEST })),
     download: (id, artifacts) => new Map(artifacts.map(({ name }) => [name, { report: runs[id]?.archives[name] ?? "" }])),
   };
-  const reading = readDerivation({ nights: listed("night").length, namedRunIds: listed("named") }, [], port);
+  const reading = readDerivation({ nights: listed("night").length, namedRuns: listed("dispatch").map(id => ({ id, kind: "dispatch" })) }, [], port);
   return reverse ? { ...reading, runs: [...reading.runs].reverse(), rows: [...reading.rows].reverse() } : reading;
 }
 
@@ -204,7 +205,7 @@ function index(reverse = false): TestSourceIndex {
 }
 
 function map(changes: SourceChanges = noChanges(), runs: Readonly<Record<string, Run>> = { "200": older,
-  "300": { kind: "named", archives: locatingArchives() } }): RowMapping {
+  "300": { kind: "dispatch", archives: locatingArchives() } }): RowMapping {
   return mapRows({ reading: readRuns(runs), index: index(), changes, locatingRunId: "300" });
 }
 
@@ -230,8 +231,9 @@ describe("the locating run", () => {
   it("maps each row through the named locating run's rows of its file and full name, never through its own location", () => {
     const mapping = map();
 
-    expect(mapping.locatingRun).toEqual({ id: "300", kind: "named", attempt: 1, headSha: head("300"),
-      platforms: ["Linux", "Windows"] });
+    expect(mapping.locatingRun).toEqual({ id: "300", kind: "dispatch", attempt: 1, headSha: head("300"),
+      platforms: ["Linux", "Windows"],
+      archives: Object.keys(locatingArchives()).map(name => ({ name, digest: REPORT_ARCHIVE_DIGEST })) });
     // the older night's sample sits at the other call on line 9, but the locating run puts the case on line 8
     expect(declared(mapping.declarations, cases).filter(line => line.includes("same-line call")
       || line.includes("second on its line"))).toEqual([
@@ -248,7 +250,7 @@ describe("the locating run", () => {
     expect(mapRows({ reading, index: index(), changes: noChanges() }).locatingRun.id).toBe("300");
     expect(() => mapRows({ reading, index: index(), changes: noChanges(), locatingRunId: "301" })).toThrow(
       /Locating run 301 is not among the runs read. Read it as well, or name a run read, and retry/u);
-    expect(() => mapRows({ reading: readRuns({ "300": { kind: "named", archives: locatingArchives() } }), index: index(),
+    expect(() => mapRows({ reading: readRuns({ "300": { kind: "dispatch", archives: locatingArchives() } }), index: index(),
       changes: noChanges() })).toThrow(/No night was read to locate the rows/u);
   });
 
@@ -418,7 +420,7 @@ describe("the fit's input", () => {
   const settings: TimeLimitFitSettings = { linuxFloorMs: 500, percentile: 1, margin: 1.2, classRatio: 2, ceilingMs: 1_000_000 };
 
   it("gives planRaises and readStops declarations they take unchanged, a held declaration's raise going through", () => {
-    const reading = readRuns({ "200": older, "300": { kind: "named", archives: locatingArchives() } });
+    const reading = readRuns({ "200": older, "300": { kind: "dispatch", archives: locatingArchives() } });
     const mapping = mapRows({ reading, index: index(), changes: noChanges(), locatingRunId: "300" });
     const plan = planRaises({ cases: reading.cases, table, settings, declarations: mapping.declarations, pairs: [],
       nameClass: linuxMs => `derived${linuxMs}ms` });
@@ -431,7 +433,7 @@ describe("the fit's input", () => {
   });
 
   it("gives every row of the reading one declaration or one listing, the same whatever order the input comes in", () => {
-    const runs = { "200": older, "300": { kind: "named", archives: locatingArchives() } } as const;
+    const runs = { "200": older, "300": { kind: "dispatch", archives: locatingArchives() } } as const;
     const reading = readRuns(runs);
     const mapping = mapRows({ reading, index: index(), changes: noChanges(), locatingRunId: "300" });
     const outcomes = reading.rows.map(row => mapping.declarations.filter(({ cases: keys }) => keys.some(key =>
@@ -445,7 +447,7 @@ describe("the fit's input", () => {
   });
 
   it("refuses a mapping that gives a row no outcome or two, or marks a declaration held that no listing holds", () => {
-    const reading = readRuns({ "200": older, "300": { kind: "named", archives: locatingArchives() } });
+    const reading = readRuns({ "200": older, "300": { kind: "dispatch", archives: locatingArchives() } });
     const mapping = mapRows({ reading, index: index(), changes: noChanges(), locatingRunId: "300" });
     const slow = mapping.listings.find(({ fullName }) => fullName === "slow");
     const fast = mapping.declarations.find(({ cases: keys }) => keys.some(({ fullName }) => fullName === "fast"));

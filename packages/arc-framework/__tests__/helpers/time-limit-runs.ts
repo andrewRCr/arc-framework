@@ -2,6 +2,9 @@
 import type { DerivationPort } from "../../src/lib/time-limit-derivation/github.js";
 import { readDerivation, type DerivationReading } from "../../src/lib/time-limit-derivation/reading.js";
 
+/** a GitHub archive digest for report fixtures that do not distinguish archives by digest */
+export const REPORT_ARCHIVE_DIGEST = `sha256:${"d".repeat(64)}`;
+
 /** the Linux report archive of a run's first attempt */
 export const LINUX_REPORT = "full-portability-report-Linux-1-1";
 
@@ -28,8 +31,8 @@ export function readNamedRun(archives: Readonly<Record<string, string>>, id = "3
   const port: DerivationPort = {
     nightlies: () => [],
     run,
-    artifacts: () => Object.keys(archives).map(name => ({ name, expired: false })),
+    artifacts: () => Object.keys(archives).map(name => ({ name, expired: false, digest: REPORT_ARCHIVE_DIGEST })),
     download: (_, artifacts) => new Map(artifacts.map(({ name }) => [name, { report: archives[name] ?? "" }])),
   };
-  return readDerivation({ nights: 0, namedRunIds: [id] }, [], port);
+  return readDerivation({ nights: 0, namedRuns: [{ id, kind: "dispatch" }] }, [], port);
 }

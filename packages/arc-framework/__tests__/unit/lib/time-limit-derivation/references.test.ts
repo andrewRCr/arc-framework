@@ -1,3 +1,4 @@
+import { REPORT_ARCHIVE_DIGEST } from "../../../helpers/time-limit-runs.js";
 /** a declaration named by a reference that survives a line shift, and resolved to exactly one declaration or a stop */
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -53,9 +54,9 @@ function mapped(source: string, rows: Readonly<Record<string, string>>): Mapped 
   const run = { id: "300", path: ".github/workflows/full-portability.yml", head_branch: "main", head_sha: "3".repeat(40),
     event: "workflow_dispatch", status: "completed", run_attempt: 1 };
   const port: DerivationPort = { nightlies: () => [], run: () => run,
-    artifacts: () => [{ name: "full-portability-report-Linux-1-1", expired: false }],
+    artifacts: () => [{ name: "full-portability-report-Linux-1-1", expired: false, digest: REPORT_ARCHIVE_DIGEST }],
     download: (_, artifacts) => new Map(artifacts.map(({ name }) => [name, { report }])) };
-  const reading = readDerivation({ nights: 0, namedRunIds: ["300"] }, [], port);
+  const reading = readDerivation({ nights: 0, namedRuns: [{ id: "300", kind: "dispatch" }] }, [], port);
   return { index, mapping: mapRows({ reading, index, changes: { changed: () => new Set() }, locatingRunId: "300" }) };
 }
 

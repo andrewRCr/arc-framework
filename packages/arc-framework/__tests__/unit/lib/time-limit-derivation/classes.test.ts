@@ -1,3 +1,4 @@
+import { REPORT_ARCHIVE_DIGEST } from "../../../helpers/time-limit-runs.js";
 import { describe, expect, it } from "vitest";
 import type { TimeLimitTable } from "../../../../src/lib/test-cost/time-limit.js";
 import type { TimeLimitFitSettings } from "../../../../src/lib/time-limit-derivation/arithmetic.js";
@@ -208,7 +209,7 @@ function read(nights: Readonly<Record<string, Night>>): DerivationReading {
     })),
     run: id => { throw new Error(`Unexpected named run ${id}`); },
     artifacts: id => Object.keys(nights[id] ?? {}).map(platform => ({ name: archive(platform as DerivationPlatform),
-      expired: false })),
+      expired: false, digest: REPORT_ARCHIVE_DIGEST })),
     download: (id, artifacts) => new Map(artifacts.map(({ name, platform }) =>
       [name, { report: report(nights[id]?.[platform] ?? []) }])),
   };

@@ -2,6 +2,9 @@
 
 const namePattern = /^full-portability-report-(Windows|macOS|Linux)-(\d+|timing)-([1-9]\d*)$/u;
 
+/** the tagged SHA-256 format GitHub uses for archive digests */
+export const SHA256_DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u;
+
 /** a runner platform that contributes duration samples */
 export type DerivationPlatform = "Windows" | "macOS" | "Linux";
 

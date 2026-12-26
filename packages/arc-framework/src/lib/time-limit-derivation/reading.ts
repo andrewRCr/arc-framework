@@ -4,7 +4,7 @@ import type { TimeLimitTimer } from "../portability-check/rule.js";
 import type { KnownFailureEntry } from "../portability-known-failures.js";
 import type { DerivationPlatform } from "./artifacts.js";
 import { githubDerivationPort, type DerivationPort } from "./github.js";
-import { readRunReports, type DerivationRun, type RunReports, type RunWindow } from "./runs.js";
+import { readRunReports, type DerivationRun, type ReportArchive, type RunReports, type RunWindow } from "./runs.js";
 import { readReportRows, type CaseSamples, type ReportRow } from "./samples.js";
 import { classifyTimeLimits, type CaseTimeLimits, type LimitLines, type TimeLimitReading, type TimeLimitStop,
   type UnclassifiedReason } from "./timeouts.js";
@@ -13,8 +13,10 @@ const platforms: readonly DerivationPlatform[] = ["Windows", "macOS", "Linux"];
 const timers: readonly TimeLimitTimer[] = ["case", "hook", "helper"];
 const reasons: readonly UnclassifiedReason[] = ["no-record", "no-test", "not-failed", "no-error", "outnumbered"];
 
-/** a run read, with the platforms its first-attempt reports came from */
-export type RunRead = DerivationRun & Pick<RunReports, "platforms">;
+/** a run read, with its observed platforms and the identity of each selected archive */
+export type RunRead = DerivationRun & Pick<RunReports, "platforms"> & {
+  readonly archives: readonly Pick<ReportArchive, "name" | "digest">[];
+};
 
 /** everything the lifted run's planner and the derivation read from a window */
 export interface DerivationReading extends TimeLimitReading {
@@ -32,7 +34,9 @@ export function readDerivation(window: RunWindow, knownFailures: readonly KnownF
   port: DerivationPort = githubDerivationPort): DerivationReading {
   const reports = readRunReports(window, port);
   const { cases, rows } = readReportRows(reports);
-  const runs = reports.map(({ id, kind, attempt, headSha, platforms }) => ({ id, kind, attempt, headSha, platforms }));
+  const runs = reports.map(({ id, kind, attempt, headSha, platforms, artifacts }) => ({
+    id, kind, attempt, headSha, platforms, archives: artifacts.map(({ name, digest }) => ({ name, digest })),
+  }));
   return { runs, cases, rows, ...classifyTimeLimits(reports, cases, knownFailures) };
 }
 

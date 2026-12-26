@@ -56,7 +56,9 @@
   "floors": [],
   "reviewedInputs": [],
   "derivation": {
+    "sourceRevision": null,
+    "locatingRunId": null,
     "runs": [],
-    "sourceRevision": null
+    "outputDigest": null
   }
 }

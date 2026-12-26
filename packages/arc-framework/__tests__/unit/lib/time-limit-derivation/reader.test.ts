@@ -1,8 +1,9 @@
+import { REPORT_ARCHIVE_DIGEST } from "../../../helpers/time-limit-runs.js";
 import { describe, expect, it, vi } from "vitest";
 import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/github.js";
 import { collectCaseSamples } from "../../../../src/lib/time-limit-derivation/samples.js";
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../../../src/lib/test-cost/metrics.js";
-import { readRunReports } from "../../../../src/lib/time-limit-derivation/runs.js";
+import { readRunReports, type NamedDerivationRun } from "../../../../src/lib/time-limit-derivation/runs.js";
 import { describeReading, readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
 import type { CaseTimeLimits, TimeLimitStop, UnclassifiedRow } from "../../../../src/lib/time-limit-derivation/timeouts.js";
 import type { PortabilityError, PortabilityRunError, PortabilityTask } from "../../../../src/lib/portability-record.js";
@@ -10,6 +11,10 @@ import type { KnownFailureEntry } from "../../../../src/lib/portability-known-fa
 
 const workflow = ".github/workflows/full-portability.yml";
 type Night = ReturnType<DerivationPort["nightlies"]>[number];
+
+function dispatches(...ids: string[]): NamedDerivationRun[] {
+  return ids.map(id => ({ id, kind: "dispatch" }));
+}
 
 // a run's head commit, which GitHub gives as 40 lowercase hexadecimal digits
 function head(id: string): string {
@@ -39,7 +44,7 @@ function fakePort(
       return run;
     }),
     artifacts: vi.fn<DerivationPort["artifacts"]>(id => Object.entries(archives[id] ?? {}).map(
-      ([name, archive]) => ({ name, expired: archive.expired ?? false }),
+      ([name, archive]) => ({ name, expired: archive.expired ?? false, digest: REPORT_ARCHIVE_DIGEST }),
     )),
     download: vi.fn<DerivationPort["download"]>((id, artifacts) => new Map(artifacts.map(({ name, fileName }) => {
       const files = archives[id]?.[name]?.files;
@@ -75,13 +80,13 @@ describe("full-portability run window", () => {
       "106": mainDispatch,
       "200": night("200", { head_branch: "topic", event: "push", run_attempt: 3 }),
       "104": night("104"),
-    });
+    }, emptyLinuxReports("106", "200", "104"));
 
-    expect(readRunReports({ nights: 1, namedRunIds: ["106", "200", "105", "104", "200"] }, port)).toEqual([
+    expect(readRunReports({ nights: 1, namedRuns: dispatches("106", "200", "105", "104", "200") }, port)).toEqual([
       expect.objectContaining({ id: "105", kind: "night", attempt: 1 }),
-      expect.objectContaining({ id: "106", kind: "named", attempt: 1 }),
-      expect.objectContaining({ id: "200", kind: "named", attempt: 1 }),
-      expect.objectContaining({ id: "104", kind: "named", attempt: 1 }),
+      expect.objectContaining({ id: "106", kind: "dispatch", attempt: 1 }),
+      expect.objectContaining({ id: "200", kind: "dispatch", attempt: 1 }),
+      expect.objectContaining({ id: "104", kind: "dispatch", attempt: 1 }),
     ]);
     expect(port.run.mock.calls).toEqual([["106"], ["200"], ["104"]]);
   });
@@ -90,8 +95,8 @@ describe("full-portability run window", () => {
     [{ path: ".github/workflows/ci.yml" }, /Run 200.*Pass the run ID of a full-portability.yml run/u],
     [{ status: "in_progress" }, /Run 200 is in_progress.*Wait for it to complete and retry/u],
   ] as const)("refuses an ineligible named run and can retry with a valid run", (changes, remedy) => {
-    const port = fakePort([], { "200": night("200", changes) });
-    const window = { nights: 0, namedRunIds: ["200"] };
+    const port = fakePort([], { "200": night("200", changes) }, emptyLinuxReports("200"));
+    const window = { nights: 0, namedRuns: dispatches("200") };
 
     expect(() => readRunReports(window, port)).toThrow(remedy);
     expect(port.nightlies).not.toHaveBeenCalled();
@@ -99,17 +104,17 @@ describe("full-portability run window", () => {
 
     port.run.mockReturnValue(night("200"));
     expect(readRunReports(window, port)).toEqual([
-      expect.objectContaining({ id: "200", kind: "named", attempt: 1 }),
+      expect.objectContaining({ id: "200", kind: "dispatch", attempt: 1 }),
     ]);
   });
 
   it("carries each run's head commit through scheduled, named and deduplicated reads", () => {
     const port = fakePort([night("105"), night("104")], { "200": night("200", { event: "workflow_dispatch" }),
-      "104": night("104", { head_sha: head("999") }) });
-    const window = { nights: 2, namedRunIds: ["200", "104"] };
+      "104": night("104", { head_sha: head("999") }) }, emptyLinuxReports("200"));
+    const window = { nights: 2, namedRuns: dispatches("200", "104") };
 
     expect(readRunReports(window, port).map(({ id, kind, headSha }) => [id, kind, headSha])).toEqual([
-      ["105", "night", head("105")], ["104", "night", head("104")], ["200", "named", head("200")],
+      ["105", "night", head("105")], ["104", "night", head("104")], ["200", "dispatch", head("200")],
     ]);
     expect(readDerivation(window, [], port).runs.map(({ id, headSha }) => [id, headSha])).toEqual([
       ["105", head("105")], ["104", head("104")], ["200", head("200")],
@@ -122,16 +127,16 @@ describe("full-portability run window", () => {
     ["short", { head_sha: "abc123" }],
     ["uppercase", { head_sha: head("200").toUpperCase().replace(/^0/u, "A") }],
   ] as const)("refuses a night or named run whose head commit is %s, naming the run", (_, changes) => {
-    const named = fakePort([], { "200": night("200", changes) });
+    const named = fakePort([], { "200": night("200", changes) }, emptyLinuxReports("200"));
     const nightly = fakePort([night("201", changes), night("200")]);
 
-    expect(() => readRunReports({ nights: 0, namedRunIds: ["200"] }, named)).toThrow(
+    expect(() => readRunReports({ nights: 0, namedRuns: dispatches("200") }, named)).toThrow(
       /Run 200 has no valid head commit.*Read run 200 again once GitHub reports its head, or drop it, and retry/u);
     expect(() => readRunReports({ nights: 1 }, nightly)).toThrow(/Run 201 has no valid head commit/u);
     expect(named.artifacts).not.toHaveBeenCalled();
 
     named.run.mockReturnValue(night("200"));
-    expect(readRunReports({ nights: 0, namedRunIds: ["200"] }, named)).toEqual([
+    expect(readRunReports({ nights: 0, namedRuns: dispatches("200") }, named)).toEqual([
       expect.objectContaining({ id: "200", headSha: head("200") }),
     ]);
   });
@@ -146,6 +151,10 @@ const windowsTiming = "full-portability-report-Windows-timing-1";
 const macOSTiming = "full-portability-report-macOS-timing-1";
 const shardReport = JSON.stringify({ testResults: [] });
 const timingReport = JSON.stringify({ testResults: [], startTime: 1 });
+
+function emptyLinuxReports(...ids: string[]): Record<string, Record<string, Archive>> {
+  return Object.fromEntries(ids.map(id => [id, { [linux]: { files: { [shardFile]: shardReport } } }]));
+}
 
 describe("full-portability archives", () => {
   it("reads first-attempt shard and timing reports, retaining each run's observed platforms", () => {
@@ -168,7 +177,7 @@ describe("full-portability archives", () => {
       "200": { [linux]: { files: { [shardFile]: shardReport } } },
     });
 
-    const runs = readRunReports({ nights: 1, namedRunIds: ["200"] }, port);
+    const runs = readRunReports({ nights: 1, namedRuns: dispatches("200") }, port);
     expect(port.artifacts.mock.calls).toEqual([["104"], ["200"]]);
     expect(port.download.mock.calls.map(([id, reports]) => [id, reports.map(({ name }) => name)])).toEqual([
       ["104", [windows, macOS, linux, windowsTiming, macOSTiming]],
@@ -182,14 +191,14 @@ describe("full-portability archives", () => {
           [windowsTiming, timingReport], [macOSTiming, timingReport],
         ]),
         artifacts: [
-          { name: windows, platform: "Windows", shard: "14", attempt: 1, fileName: shardFile },
-          { name: macOS, platform: "macOS", shard: "2", attempt: 1, fileName: shardFile },
-          { name: linux, platform: "Linux", shard: "3", attempt: 1, fileName: shardFile },
-          { name: windowsTiming, platform: "Windows", shard: "timing", attempt: 1, fileName: timingFile },
-          { name: macOSTiming, platform: "macOS", shard: "timing", attempt: 1, fileName: timingFile },
+          { name: windows, platform: "Windows", shard: "14", attempt: 1, fileName: shardFile, digest: REPORT_ARCHIVE_DIGEST },
+          { name: macOS, platform: "macOS", shard: "2", attempt: 1, fileName: shardFile, digest: REPORT_ARCHIVE_DIGEST },
+          { name: linux, platform: "Linux", shard: "3", attempt: 1, fileName: shardFile, digest: REPORT_ARCHIVE_DIGEST },
+          { name: windowsTiming, platform: "Windows", shard: "timing", attempt: 1, fileName: timingFile, digest: REPORT_ARCHIVE_DIGEST },
+          { name: macOSTiming, platform: "macOS", shard: "timing", attempt: 1, fileName: timingFile, digest: REPORT_ARCHIVE_DIGEST },
         ],
       }),
-      expect.objectContaining({ id: "200", kind: "named", attempt: 1, platforms: ["Linux"] }),
+      expect.objectContaining({ id: "200", kind: "dispatch", attempt: 1, platforms: ["Linux"] }),
     ]);
   });
 });
@@ -223,12 +232,12 @@ it("refuses an expired first-attempt report and permits a newer run instead", ()
     },
   });
 
-  expect(() => readRunReports({ nights: 0, namedRunIds: ["200"] }, port)).toThrow(
+  expect(() => readRunReports({ nights: 0, namedRuns: dispatches("200") }, port)).toThrow(
     /Run 200.*expired.*full-portability-report-Linux-3-1.*90 days.*Read newer runs or drop run 200/u,
   );
   expect(port.download).not.toHaveBeenCalled();
 
-  expect(readRunReports({ nights: 0, namedRunIds: ["201"] }, port)).toEqual([
+  expect(readRunReports({ nights: 0, namedRuns: dispatches("201") }, port)).toEqual([
     expect.objectContaining({ id: "201", platforms: ["Linux"], reports: new Map([[linux, shardReport]]) }),
   ]);
 });
@@ -386,7 +395,7 @@ it("normalizes both Windows separators and macOS and Linux paths while keeping e
   };
   const port = fakePort([night("104")], { "200": night("200", { event: "workflow_dispatch", head_branch: "topic" }) }, reports);
 
-  const cases = collectCaseSamples(readRunReports({ nights: 1, namedRunIds: ["200"] }, port));
+  const cases = collectCaseSamples(readRunReports({ nights: 1, namedRuns: dispatches("200") }, port));
 
   expect(cases.map(group => ({
     platform: group.platform, file: group.file, fullName: group.fullName, runIds: group.samples.map(sample => sample.runId),
@@ -672,10 +681,10 @@ it.each([
     "201": { [windows]: { files: sound } },
   });
 
-  expect(() => readDerivation({ nights: 0, namedRunIds: ["200"] }, [], port)).toThrow(
+  expect(() => readDerivation({ nights: 0, namedRuns: dispatches("200") }, [], port)).toThrow(
     new RegExp(`^Invalid shard record in ${windows} for run 200\\. .*${reason.source}`, "u"),
   );
-  expect(readDerivation({ nights: 0, namedRunIds: ["201"] }, [], port).timeLimits).toEqual([
+  expect(readDerivation({ nights: 0, namedRuns: dispatches("201") }, [], port).timeLimits).toEqual([
     timeLimits({ fullName: "stops at its case limit", stops: [
       stop({ runId: "201", timer: "case", firstLine: "Test timed out in 5000ms." }),
     ] }),
@@ -856,10 +865,10 @@ it("describes the runs read, the samples, the stops, the failed rows no record c
     { platform: "windows", file, kind: "test", name: "listed helper", cause: "per-file", text: "runCli timed out" },
   ];
 
-  expect(describeReading(readDerivation({ nights: 1, namedRunIds: ["200"] }, entries, port)).split("\n")).toEqual([
+  expect(describeReading(readDerivation({ nights: 1, namedRuns: dispatches("200") }, entries, port)).split("\n")).toEqual([
     "Runs read: 2",
     "  104\tnight\tattempt 1\tWindows, macOS",
-    "  200\tnamed\tattempt 1\tLinux",
+    "  200\tdispatch\tattempt 1\tLinux",
     "Samples by platform",
     "  Windows\tsamples 2\tcases with samples 1\tfailed rows 5",
     "  macOS\tsamples 0\tcases with samples 0\tfailed rows 1",
@@ -888,5 +897,102 @@ it("describes the runs read, the samples, the stops, the failed rows no record c
     "Time limits among run errors: 2",
     `  Windows\trun 104\t${windows}\tunhandled\thelper\tCommand failed: git fetch origin`,
     `  Windows\trun 104\t${windows}\tclose\thelper\trunCli timed out after 5000ms\twrapped in: ${helperLimit.message}`,
+  ]);
+});
+
+it("reads nights first, distinguishing each named dispatch and lifted run in the output", () => {
+  const port = fakePort([night("104")], {
+    "200": night("200", { event: "workflow_dispatch", head_branch: "topic" }),
+    "300": night("300", { event: "workflow_dispatch", head_branch: "lifted" }),
+  }, {
+    "200": { [linux]: { files: { [shardFile]: shardReport } } },
+    "300": { [windows]: { files: { [shardFile]: shardReport } } },
+  });
+  const window = { nights: 1, namedRuns: [{ id: "200", kind: "dispatch" }, { id: "300", kind: "lifted" }] } as const;
+  const lines = describeReading(readDerivation(window, [], port)).split("\n");
+  expect(lines.slice(0, 4)).toEqual([
+    "Runs read: 3", "  104\tnight\tattempt 1\t", "  200\tdispatch\tattempt 1\tLinux",
+    "  300\tlifted\tattempt 1\tWindows",
+  ]);
+});
+
+it("refuses an explicit locating run outside the read window, then accepts one in the window", () => {
+  const port = fakePort([night("104"), night("103")]);
+  const window = { nights: 1, locatingRunId: "103" };
+  expect(() => readDerivation(window, [], port)).toThrow(/Locating run 103.*Read it as well/u);
+  expect(readDerivation({ ...window, locatingRunId: "104" }, [], port).runs.map(({ id }) => id)).toEqual(["104"]);
+});
+
+describe("first-attempt archive digests", () => {
+  it("keeps the listed digest with each selected archive and ignores other artifacts with missing digests", () => {
+    const record = JSON.stringify({ schemaVersion: 1 });
+    const windowsDigest = `sha256:${"a".repeat(64)}`;
+    const linuxDigest = `sha256:${"b".repeat(64)}`;
+    const port = fakePort([night("104")], {}, {
+      "104": {
+        [windows]: { files: { [recordFile]: record, [shardFile]: shardReport } },
+        [linux]: { files: { [shardFile]: shardReport } },
+      },
+    });
+    port.artifacts.mockReturnValue([
+      { name: windows, expired: false, digest: windowsDigest },
+      { name: linux, expired: false, digest: linuxDigest },
+      { name: "full-portability-report-Linux-3-2", expired: false },
+      { name: "full-portability-duration-input", expired: false },
+    ]);
+    const [run] = readRunReports({ nights: 1 }, port);
+    expect(run?.artifacts.map(({ name, digest }) => ({ name, digest }))).toEqual([
+      { name: windows, digest: windowsDigest }, { name: linux, digest: linuxDigest },
+    ]);
+    expect(run?.records.get(windows)).toBe(record);
+  });
+
+  it.each([{}, { digest: null }, { digest: `sha256:${"A".repeat(64)}` }])(
+    "refuses a selected archive without a valid digest (%j) and permits a retry",
+    listing => {
+      const port = fakePort([night("104")], {}, { "104": { [windows]: { files: { [shardFile]: shardReport } } } });
+      port.artifacts.mockReturnValue([{ name: windows, expired: false, ...listing }]);
+      expect(() => readRunReports({ nights: 1 }, port))
+        .toThrow(/Run 104.*full-portability-report-Windows-14-1.*digest.*Read.*or drop/u);
+      port.artifacts.mockReturnValue([{ name: windows, expired: false, digest: `sha256:${"a".repeat(64)}` }]);
+      expect(readRunReports({ nights: 1 }, port)[0]?.reports.get(windows)).toBe(shardReport);
+    },
+  );
+});
+
+describe("a run with no attempt-one reports", () => {
+  it.each(["dispatch", "lifted"] as const)("stops on a named %s and accepts it after a report becomes available", kind => {
+    const otherAttempt = "full-portability-report-Linux-3-2";
+    const port = fakePort([], { "200": night("200", { run_attempt: 2 }) }, {
+      "200": {
+        [linux]: { files: { [shardFile]: shardReport } },
+        [otherAttempt]: { files: { [shardFile]: shardReport } },
+      },
+    });
+    const window = { nights: 0, namedRuns: [{ id: "200", kind }] };
+    port.artifacts.mockReturnValueOnce(kind === "dispatch" ? [] : [
+      { name: otherAttempt, expired: false, digest: REPORT_ARCHIVE_DIGEST },
+    ]);
+    expect(() => readDerivation(window, [], port)).toThrow(
+      /Run 200.*no report archive.*attempt 1.*Read.*or drop run 200/u,
+    );
+    expect(readDerivation(window, [], port).runs).toMatchObject([{ id: "200", kind, platforms: ["Linux"] }]);
+  });
+
+  it("keeps an empty night in the read window", () => {
+    const port = fakePort([night("104")]);
+    expect(readRunReports({ nights: 1 }, port)).toMatchObject([
+      { id: "104", kind: "night", platforms: [], artifacts: [], reports: new Map(), records: new Map() },
+    ]);
+  });
+});
+
+it("carries archive names and their digests into the reading, including an empty night", () => {
+  const digest = `sha256:${"e".repeat(64)}`;
+  const port = fakePort([night("104"), night("103")], {}, emptyLinuxReports("104"));
+  port.artifacts.mockImplementation(id => id === "104" ? [{ name: linux, expired: false, digest }] : []);
+  expect(readDerivation({ nights: 2 }, [], port).runs).toEqual([
+    { id: "104", kind: "night", attempt: 1, headSha: head("104"), platforms: ["Linux"], archives: [{ name: linux, digest }] },
+    { id: "103", kind: "night", attempt: 1, headSha: head("103"), platforms: [], archives: [] },
   ]);
 });

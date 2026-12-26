@@ -21,7 +21,11 @@ const apiRun = z.object({
   run_attempt: z.number().int().positive(),
 });
 const apiNight = apiRun.extend({ id: z.number().int().positive() });
-const apiArtifact = z.object({ name: z.string(), expired: z.boolean() });
+const apiArtifact = z.object({
+  name: z.string(), expired: z.boolean(),
+  // only a selected archive needs a valid digest, and its refusal names the run and archive
+  digest: z.unknown().optional(),
+});
 
 type Run = z.infer<typeof apiRun>;
 type ListedRun = Run & { readonly id: string };
