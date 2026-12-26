@@ -48,6 +48,8 @@ beforeAll(async () => {
   await symlink("target-directory", join(root, "docs/directory-link.md"), "dir");
   await symlink(outside, join(root, "docs/escaping-link.md"), "file");
   await execa("git", ["init", "-q"], { cwd: root });
+  // Git can follow the Windows node_modules junction into the checkout's dependencies
+  await write(".git/info/exclude", "node_modules\n");
   await write(".git/administration.md", "# Git administration\n");
   await symlink("../.git/administration.md", join(root, "docs/git-admin-link.md"), "file");
   await execa("git", ["add", "."], { cwd: root });
