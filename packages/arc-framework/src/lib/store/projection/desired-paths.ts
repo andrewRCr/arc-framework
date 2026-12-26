@@ -72,8 +72,7 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     const path = projectionRecordPath(root, record, primaries, own, selection);
     return path === null ? [] : [[path, record]];
   });
-  const { files, clashes } = holdProjectionPaths(placed, { entries, complete: inventory.complete, partial: replanned !== undefined });
-  if (options.restoring !== true) for (const clash of clashes) reportPathClash(root, clash);
+  const { files, clashes } = holdProjectionPaths(placed, { entries, complete: inventory.complete, partial: replanned !== undefined || inventory.diagnostics.length > 0 });
   const unavailableCohorts = await addCurrentCohortCopies(root, inventory, own, files);
   // Two live claimed primaries leave the own unit unknown whatever the caller learned of its own read.
   const unknownOwn = matches.length > 1 || (options.ownUnavailable ?? (root.claim !== null && own === null && !inventory.complete(
@@ -94,14 +93,21 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     return !unknownView || !unknownOwn && selection.references.some(selected => sameOwner(selected.owner, reference.owner));
   };
   for (const [path, record] of files) if (!placementKnown(path, record.reference)) files.delete(path);
+  if (options.restoring !== true) reportPathClashes(root, clashes, placementKnown);
   return { files, own, placementKnown, selection, unresolved: unknownOwn || unknownView || unavailableCohorts.size > 0 };
 }
 
-/** report a clash once per command, however many plans and linked checkouts meet it */
-function reportPathClash(root: ProjectionRootState, clash: PathClash): void {
-  const mark = pathClashMark(clash);
-  if (projectionProcessState().diagnostics.some(reported => reported.mark.reason === mark.reason)) return;
-  root.context.report?.({ path: root.checkout, copy: null, mark });
+/**
+ * report each clash once per command, however many plans and linked checkouts meet it, leaving out one whose placement
+ * the plan could not settle, which the unsettled claim's own report covers.
+ */
+function reportPathClashes(root: ProjectionRootState, clashes: readonly PathClash[], known: DesiredProjection["placementKnown"]): void {
+  for (const clash of clashes) {
+    const mark = pathClashMark(clash);
+    if (!known(clash.path, clash.left) || !known(clash.path, clash.shown)
+      || projectionProcessState().diagnostics.some(reported => reported.mark.reason === mark.reason)) continue;
+    root.context.report?.({ path: root.checkout, copy: null, mark });
+  }
 }
 
 /** Live work items that all match the checkout's claim: name them and the store's repair for a live clash. */

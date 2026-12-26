@@ -3,18 +3,19 @@ import { clashRepair } from "../clash-repair.js";
 import { sameOwner, type OwnerIdentity, type RecordReference } from "../identity.js";
 import type { StoreRecord } from "../read.js";
 import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
+import { isArchivedPath } from "./paths.js";
 
 /** a record and the path its owner's placement gives it */
 export type PlacedRecord = readonly [path: string, record: StoreRecord];
 
 /** an owner whose files stay out of the checkout, beside the one shown in its place */
-export interface PathClash { readonly left: RecordReference; readonly shown: RecordReference }
+export interface PathClash { readonly path: string; readonly left: RecordReference; readonly shown: RecordReference }
 
 /** the indexed holders a plan weighs, and whether its inventory can say that an indexed record left its path */
 export interface PathHolderEvidence {
   readonly entries: ProjectionIndex["entries"];
   readonly complete: (reference: RecordReference) => boolean;
-  /** the inventory covers only some owners, so a path only one of them wants may be held by an owner outside it */
+  /** the inventory may miss an owner, so a path only one listed owner wants may be held by another */
   readonly partial: boolean;
 }
 
@@ -24,20 +25,19 @@ const ANCHORS: ReadonlySet<string> = new Set(["work-item/meta", "work-item/descr
 /**
  * keep every file of the owner a contested path already shows and none of the others', so no folder mixes two owners.
  * with no holder in the index, the lowest UID is shown, which every new checkout chooses alike.
- * @param evidence - the index is read only at a contested path or for a partial inventory, so a settled archive's
- *   partitions stay unloaded
+ * an archived item clashes with none, and its index partition stays unloaded.
  */
 export function holdProjectionPaths(placed: readonly PlacedRecord[], evidence: PathHolderEvidence): {
   files: Map<string, StoreRecord>; clashes: readonly PathClash[];
 } {
   const contenders = new Map<string, RecordReference[]>();
   for (const [path, { reference }] of placed) {
-    if (ANCHORS.has(reference.kind)) contenders.set(path, [...contenders.get(path) ?? [], reference]);
+    if (ANCHORS.has(reference.kind) && !isArchivedPath(path)) contenders.set(path, [...contenders.get(path) ?? [], reference]);
   }
   const clashes = [...contenders].flatMap(([path, references]) => {
     if (references.length < 2 && !evidence.partial) return [];
     const shown = holderOf(path, references, evidence);
-    return references.filter(reference => !sameOwner(reference.owner, shown.owner)).map(left => ({ left, shown }));
+    return references.filter(reference => !sameOwner(reference.owner, shown.owner)).map(left => ({ path, left, shown }));
   });
   const files = new Map<string, StoreRecord>();
   for (const [path, record] of placed) {
@@ -64,8 +64,8 @@ export function pathClashMark({ left, shown }: PathClash): RefusedMark {
   const named = left.owner.type === "cohort" ? "cohort" : left.kind === "work-item/description" ? "Errand" : "design unit";
   return { reason: `slug-clash: More than one live ${named} is named \`${left.owner.name}\`. `
     + `This checkout shows ${uidOf(shown.owner)} and leaves out ${uidOf(left.owner)}.`,
-  remedy: { text: `${clashRepair([left, shown].map(primaryReference), { liveness: "live" }).text} Then run \`arc sync\`. `
-    + "`arc status --project` lists each one's owner." } };
+  remedy: { text: `${clashRepair([left, shown].map(primaryReference), { liveness: "live" }).text} Then run \`arc sync\`.`
+    + (left.kind === "work-item/meta" ? " `arc status --project` lists each one's owner." : "") } };
 }
 
 /** an Errand's description names its record, which the repair closes */

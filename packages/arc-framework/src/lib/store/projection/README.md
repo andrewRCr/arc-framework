@@ -444,11 +444,12 @@ settings a completed layout acknowledged. `reprojection.ts` reconciles a changed
 confirmed. `inventory.ts` reads each projected family once at the materialization's state and reports an incomplete
 listing rather than reading its missing records as removed.
 
-`path-holders.ts` settles a path that several live owners sharing a slug want. The owner the index binds there keeps
-it, unless a complete inventory shows that owner gone; with none bound, the lowest UID takes it, so every new checkout
-chooses alike. The owners left out lay no file at all, so no folder mixes two owners. A plan scoped to some owners weighs
-them against the index alone, and a changed record of a backlog owner with nothing laid goes through its owner's plan,
-which finds the holder. A clash is reported once per command where a plan meets it, and never by the restoration that
+`path-holders.ts` settles a live path that several owners sharing a slug want. The owner the index binds there keeps it,
+unless a complete inventory shows that owner gone; with none bound, the lowest UID takes it, so every new checkout
+chooses alike. The owners left out lay no file at all, so no folder mixes two owners. A plan scoped to some owners, or
+one whose inventory is incomplete, weighs its owners against the index as well. A changed record goes through its
+owner's plan, which finds the holder, when another owner holds the path of its primary, or when nothing is laid there
+for a backlog owner. A clash is reported once per command where a plan settles it, and never by the restoration that
 precedes a sync. Once the shown owner leaves, the next plan covering the left-out one lays it, at the latest that
 restoration.
 

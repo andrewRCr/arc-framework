@@ -109,7 +109,7 @@ async function planChangedRecord(input: ProjectionRefreshPlanInput, plan: Projec
   }
   const primary = located.result;
   const own = primary?.placement?.kind === "active" && isClaimedProjectionOwner(input.root, primary.reference.owner) ? primary.reference.owner : null;
-  if (routedToOwnerRefresh(input, owners, primary, own !== null)) return false;
+  if (routedToOwnerRefresh(input, owners, primary, own)) return false;
   // A paused item stays out of the view even while the index still holds one of its records.
   const visible = primary !== null && Object.values(input.index.entries).some(entry => entry.kind === "record"
     && sameOwner(entry.reference.owner, primary.reference.owner)) && !pausedOutOfView(input.root.view, primary);
@@ -122,16 +122,22 @@ async function planChangedRecord(input: ProjectionRefreshPlanInput, plan: Projec
 
 /**
  * one record cannot settle its place where another live owner may share its slug, so its owner's re-plan does: under a
- * claim with no UID, and for a backlog owner none of whose files are laid, as a slug clash leaves one.
+ * claim with no UID, and for an owner a slug clash may leave out.
  */
-function routedToOwnerRefresh(input: ProjectionRefreshPlanInput, owners: OwnerIdentity[], primary: StoreRecord | null, claimed: boolean): boolean {
+function routedToOwnerRefresh(input: ProjectionRefreshPlanInput, owners: OwnerIdentity[], primary: StoreRecord | null, own: OwnerIdentity | null): boolean {
   if (primary === null) return false;
   const { owner } = primary.reference;
-  const leftOut = (): boolean => primary.placement?.kind === "backlog" && !Object.values(input.index.entries).some(entry =>
-    entry.kind === "record" && sameOwner(entry.reference.owner, owner));
-  if (!(claimed && input.root.claimUid === undefined) && !leftOut()) return false;
+  if (!(own !== null && input.root.claimUid === undefined) && !mayBeLeftOut(input, primary, own)) return false;
   if (!owners.some(other => sameOwner(other, owner))) owners.push(owner);
   return true;
+}
+
+/** whether another owner holds a live primary's path, whatever else of its owner is laid, or no one does in the backlog */
+function mayBeLeftOut(input: ProjectionRefreshPlanInput, primary: StoreRecord, own: OwnerIdentity | null): boolean {
+  if (primary.placement?.kind === "completed") return false;
+  const path = projectionRecordPath(input.root, primary, [primary], own, { kind: "selected", references: [primary.reference], missingPins: [] });
+  const entry = path === null ? undefined : input.index.entries[path];
+  return entry?.kind === "record" ? !sameOwner(entry.reference.owner, primary.reference.owner) : primary.placement?.kind === "backlog";
 }
 
 function removeRelocatedEntries(input: ProjectionRefreshPlanInput, plan: ProjectionRefreshPlan,

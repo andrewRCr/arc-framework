@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
-import { configureEngineCheckout } from "../../../helpers/store/projection/engine-fixture.js";
+import { configureEngineCheckout, overrideEngineStore } from "../../../helpers/store/projection/engine-fixture.js";
 import { projectionCommand } from "../../../helpers/store/projection/command.js";
 import { seedProjection } from "../../../helpers/store/projection/seeded-projection.js";
 import { cohortDoc } from "../../../helpers/store/cohort-rule-input.js";
@@ -15,6 +15,9 @@ import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identity-record.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
 import { prepareStoreRename, readStoreRenameSubject, submitStoreRename } from "../../../../src/lib/store/lifecycle-rename.js";
+import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
+import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
+import type { Store } from "../../../../src/lib/store/contract.js";
 import { createProjectionFanOutDependencies } from "../../../../src/lib/store/projection/fan-out-binding.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
@@ -44,7 +47,7 @@ function plantSecond(h: Fixture, uid: string, placement: typeof PLANNED | { kind
 }
 
 /** run one command and return the slug clashes it reported */
-async function command(h: Fixture, options: { rebuildProjection?: boolean } = {}) {
+async function command(h: Fixture, options: { rebuildProjection?: boolean; store?: Store } = {}) {
   const input = { checkout: h.f.root, store: h.f.store, ...options };
   expect(await startProjection(input)).toMatchObject({ kind: "ready" });
   await endProjection(input);
@@ -101,6 +104,7 @@ describe.each([["lower", LOWEST], ["higher", HIGHEST]])("a second planned work i
     expect(clash?.mark.reason).toContain(`leaves out ${uid}`);
     expect(clash?.mark.remedy.text).toContain(`arc rename ${uid} <new-slug>`);
     expect(clash?.mark.remedy.text).toContain(`arc rename ${first} <new-slug>`);
+    expect(clash?.mark.remedy.text).toContain("arc status --project");
     expect(await file(h, META)).toBe(before);
     expect((await stat(join(h.f.root, META))).ino).toBe(inode);
     expect(await shownAt(h, META)).toEqual({ uid: first, pending: false });
@@ -124,11 +128,17 @@ describe.each([["lower", LOWEST], ["higher", HIGHEST]])("a second planned work i
     const h = await plannedFixture(), second = await plantSecond(h, uid);
     await command(h);
     await seed(h.f, recordReferences["work-item/draft"](second.owner), "# The second's draft\n");
-    expect(await command(h)).toHaveLength(1);
-    expect(await folder(h, ".arc/backlog/planned/alpha")).toEqual(["meta-alpha.md"]);
-    expect(await indexedState(h)).toBe(success(await h.f.store.version()));
-    await command(h, { rebuildProjection: true });
-    expect(await folder(h, ".arc/backlog/planned/alpha")).toEqual(["meta-alpha.md"]);
+    for (const options of [{}, { rebuildProjection: true }]) {
+      expect(await command(h, options)).toHaveLength(1);
+      expect(await folder(h, ".arc/backlog/planned/alpha")).toEqual(["meta-alpha.md"]);
+      expect(await indexedState(h)).toBe(success(await h.f.store.version()));
+    }
+  });
+
+  it("still lays the shown one's own new record", async () => {
+    const h = await plannedFixture();
+    await plantSecond(h, uid);
+    await command(h);
     await seed(h.f, recordReferences["work-item/draft"](h.primary.reference.owner), "# The first's draft\n");
     expect(await command(h)).toEqual([]);
     expect(await file(h, DRAFT)).toContain("The first's draft");
@@ -170,21 +180,70 @@ describe.each([["lower", LOWEST], ["higher", HIGHEST]])("a second planned work i
     }
   });
 
-  it("shows both once either is renamed", async () => {
-    for (const renamed of ["second", "first"] as const) {
-      const h = await plannedFixture(), second = await plantSecond(h, uid);
-      expect(await command(h)).toHaveLength(1);
-      await renameUnit(h, renamed === "second" ? second : h.primary.reference, "beta");
-      expect(await command(h)).toEqual([]);
-      const synced = await projectionCommand({ checkout: h.f.root, store: h.f.store }, ["sync"]);
-      expect(synced.diagnostics).not.toContain("slug-clash:");
-      await settle(h);
-      const [stayed, moved] = renamed === "second" ? [h.primary.reference, second] : [second, h.primary.reference];
-      expect(await shownAt(h, META)).toEqual({ uid: uidOf(stayed), pending: false });
-      expect(await shownAt(h, ".arc/backlog/planned/beta/meta-beta.md")).toEqual({ uid: uidOf(moved), pending: false });
-      expect(await file(h, META)).toContain(renamed === "second" ? "`andrew`" : "`bob`");
-    }
+  it.each(["second", "first"] as const)("shows both once the %s is renamed", async renamed => {
+    const h = await plannedFixture(), second = await plantSecond(h, uid);
+    expect(await command(h)).toHaveLength(1);
+    await renameUnit(h, renamed === "second" ? second : h.primary.reference, "beta");
+    expect(await command(h)).toEqual([]);
+    const synced = await projectionCommand({ checkout: h.f.root, store: h.f.store }, ["sync"]);
+    expect(synced.diagnostics).not.toContain("slug-clash:");
+    await settle(h);
+    const [stayed, moved] = renamed === "second" ? [h.primary.reference, second] : [second, h.primary.reference];
+    expect(await shownAt(h, META)).toEqual({ uid: uidOf(stayed), pending: false });
+    expect(await shownAt(h, ".arc/backlog/planned/beta/meta-beta.md")).toEqual({ uid: uidOf(moved), pending: false });
+    expect(await file(h, META)).toContain(renamed === "second" ? "`andrew`" : "`bob`");
   });
+});
+
+it.each([["planned", PLANNED, ".arc/backlog/planned/alpha"], ["in-flight", { kind: "active" }, ".arc/active/in-flight/design-units/alpha"]] as const)(
+  "drops a %s left-out item's files that an earlier refresh laid beside the shown one's", async (_name, placement, path) => {
+    const h = await createAdoptionFixture({ placement });
+    directories.push(h.f.root);
+    const second = await plantSecond(h, HIGHEST, placement);
+    const draft = await seed(h.f, recordReferences["work-item/draft"](second.owner), "# The second's draft\n");
+    await rm(join(h.projected.location.stateDir, "index"));
+    await rm(join(h.f.root, path), { recursive: true });
+    await seedProjection({ store: h.f.store, checkout: h.f.root, files: [{ reference: h.primary.reference, path: `${path}/meta-alpha.md` },
+      { reference: draft.reference, path: `${path}/draft-alpha.md` }] });
+    await seed(h.f, recordReferences["work-item/notes"](second.owner), "# The second's notes\n");
+    expect(await command(h)).toHaveLength(1);
+    expect(await folder(h, path)).toEqual(["meta-alpha.md"]);
+  });
+
+it("keeps the shown one's folder to itself while its own record cannot be listed", async () => {
+  const h = await plannedFixture(), first = uidOf(h.primary.reference);
+  await command(h);
+  const before = await file(h, META), second = await plantSecond(h, HIGHEST);
+  await seed(h.f, recordReferences["work-item/draft"](second.owner), "# The second's draft\n");
+  const store = overrideEngineStore(h.f.store, { list: async input => {
+    const listing = await h.f.store.list(input);
+    return listing.status === "ok" && listing.result.status === "complete" ? { ...listing, result: { ...listing.result, missed: true,
+      records: listing.result.records.filter(record => uidOf(record.reference) !== first) } } : listing;
+  } });
+  await command(h, { rebuildProjection: true, store });
+  expect(await folder(h, ".arc/backlog/planned/alpha")).toEqual(["meta-alpha.md"]);
+  expect(await file(h, META)).toBe(before);
+  expect(await shownAt(h, META)).toMatchObject({ uid: first });
+});
+
+it("leaves two items that share an unbound checkout's slug to the claim's own report", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
+  directories.push(h.f.root);
+  await command(h);
+  await writeWorktreeMarker(h.f.root, { spawnedByArc: false, createdFor: { kind: "work-unit", name: "alpha" },
+    spawningIdentity: "andrew", createdAt: new Date(0).toISOString() });
+  await plantSecond(h, LOWEST, { kind: "active" });
+  expect(await command(h, { rebuildProjection: true })).toEqual([]);
+  expect(projectionProcessState().diagnostics.some(each => each.mark.reason.startsWith("ambiguous-claim:"))).toBe(true);
+});
+
+it("reports no live clash for two completed Errands that share an archive path", async () => {
+  const h = await createErrandAdoptionFixture({ completed: true });
+  directories.push(h.f.root);
+  const second = await seed(h.f, recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "alpha", uid: HIGHEST })),
+    h.primary.content.replaceAll("a".repeat(32), "b".repeat(32)), { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+  await seed(h.f, recordReferences["work-item/description"](second.reference.owner), "## Description\n\nThe second Errand.\n");
+  expect(await command(h, { rebuildProjection: true })).toEqual([]);
 });
 
 it("reports a clash once when linked checkouts meet it in the same command", async () => {
@@ -247,6 +306,7 @@ it.each([["lower", LOWEST], ["higher", HIGHEST]])("keeps the shown Errand's desc
   await seed(h.f, recordReferences["work-item/description"](second.owner), "## Description\n\nThe second Errand.\n");
   const [clash] = await command(h);
   expect(clash?.mark.remedy.text).toContain(`arc errand close ${uid}`);
+  expect(clash?.mark.remedy.text).not.toContain("arc status --project");
   for (const options of [{ rebuildProjection: true }, {}]) {
     await command(h, options);
     expect(await file(h, h.path)).toBe(before);
