@@ -434,8 +434,11 @@ from the launch, and nothing reads `HEAD` afterwards. The session never types a 
 - A criterion is identified as `validate-criteria` identifies it: its locus, the heading path and ordinal, and the
   SHA-256 of its text without the bullet and checkbox. That method specifies the digest and no code computes it today;
   the launch computes it.
-- An Errand has no criteria, so its launch binds the head alone, and an Errand on which no read runs and no code pass is
-  owed on the pull request records no launch.
+- An Errand has no criteria, so its launch binds the head alone, and an Errand on which no read runs records no launch. A
+  code pass it takes on the pull request is held from its request, whose launch names it, and not from the opening of
+  the pull request (A15): where the source list is emptied before that request, review is off and nothing is owed. A
+  launch that did record the pass as owed keeps the merge closed after the list is emptied, until the list is restored
+  and the pass runs, or a stop ends it.
 - The launch's record is the one record this decision adds. It holds a binding and no result. It is a stored review
   record, owned as the vehicle's other review records are; there is one per launch, and it is create-only.
 - **The launch names each look it admits,** by the request ID computed before admission, with the base tip observed for
@@ -1606,9 +1609,16 @@ its remedy composes what is missing and never archives. Archiving writes to the 
 
 #### D2.12 — One dispatch, carried by the CLI
 
-**Every review result names its continuation: a command line with its input.** The workflows carry no dispatch tables.
-This covers the ordinary next actions, which name only an action today; the checkpoint's and the merge's remedies
-already carry a continuation.
+**A review result names its continuation, a command line with its input, wherever one command carries the step (A14).**
+The workflows carry no dispatch tables. This covers the ordinary next actions, which name only an action today; the
+checkpoint's and the merge's remedies already carry a continuation. In five cases `code-review` or `run-errand` states
+the step instead, because the session supplies a judgment or the result already hands over the whole request:
+
+- a hosted request or wait, which `arc review status` returns whole as its `action`;
+- a reviewer that is unavailable for now, after which the caller's own route resolves the lane again;
+- the settlement of each pull-request thread, whose reply the session writes;
+- a refused pull-request review while an additional pass is held, where the refusal names the launch to give;
+- an Errand's push or merge that waits for a read, which the result names.
 
 **A workflow restates no check its command makes.** A recheck the verb performs before it acts, such as closure, the
 comparison and the bound head, is the verb's, and the workflow follows its result. The host's own blockers, a required
@@ -2163,6 +2173,11 @@ Each is checked at the unit's completion, by the test or the run it names.
     recorded receipt ends as attested (A1).
 30. The verification text the two workflows and the review methods ship names each check by what the session did, with
     `source-grounding`'s runner labels, and says "author" only of the side accountable for the work (A8).
+31. After publication, an Errand's ask for a fix puts no question about a shipped outcome or a deferral, and a design
+    unit's puts both (A13).
+32. Every review result on a singleton's or an Errand's path names its continuation as a command line with its input, or
+    is one of the five cases D2.12 lists, whose step `code-review` or `run-errand` states; and the two workflows carry
+    no dispatch table (A14).
 
 ## Open Questions
 
@@ -2272,5 +2287,9 @@ through its amendment route.
   _Supersedes:_ none. _Trigger:_ 7.6 segment. _Work:_ 7.R2. _Revalidated:_ 7.6.
 - **A13** — 2026-12-26 — design: after publication only a design unit's fix is asked its two questions, not an Errand's.
   _Supersedes:_ D1.11, One command and one record. _Trigger:_ door. _Work:_ 7.R3. _Revalidated:_ pending → 8.1.
+- **A14** — 2026-12-26 — design: a result prints its next command where one carries the step; the text covers five cases.
+  _Supersedes:_ D2.12, One dispatch; `Success Criteria > 17`. _Trigger:_ C19 review. _Work:_ none. _Revalidated:_ pending → 8.1.
+- **A15** — 2026-12-26 — design: an Errand's pull-request review is held from its request, not from the opening.
+  _Supersedes:_ D1.2, The head is bound once. _Trigger:_ C4 review. _Work:_ none. _Revalidated:_ pending → 8.1.
 
 ---
