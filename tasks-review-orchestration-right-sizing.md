@@ -1319,7 +1319,7 @@ under 39,000 bytes.
 
 - `[x]` A stack member's tests pass unmodified.
 
-- `[x]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
+- `[~]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
   input, and neither of the two workflows carries a dispatch table.
 
 - `[x]` One verb opens the change request, the checkpoint runs the reconcile it plans, and the merge calls closeout.
@@ -1359,7 +1359,7 @@ under 39,000 bytes.
 - `[x]` After publication, an Errand's ask for a fix puts no question about a shipped outcome or a deferral, and a design
   unit's puts both (A13).
 
-- `[ ]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
+- `[x]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
   input, or a test lists it, with its reason, among those that name none; `code-review` or the vehicle's workflow states
   the step wherever the printed command is missing or is not the whole step; and neither of the two workflows carries a
   dispatch table (A14).
