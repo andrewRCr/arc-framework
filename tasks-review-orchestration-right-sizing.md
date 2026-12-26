@@ -1218,6 +1218,10 @@ under 39,000 bytes.
 - _Goal:_ After publication, an Errand's findings ask puts no question about a shipped outcome or a deferral, while a
   design unit's ask puts both for each fix, and the shipped text says so (A13).
 
+- _Outcome:_ `postPublicationFixQuestions` returns none for an Errand's lineage, so its reply owes no answers and refuses
+  any it was not asked for. The criteria read's own ask needed no change, since only a design unit's launch admits that
+  read. `review-triage` § One ask for a look names a design unit's fix alone.
+
 ### `[x]` **7.6 A landing through the two workflows** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion is shown on the unit's build through the two workflows, not only by scripted CLI runs.
