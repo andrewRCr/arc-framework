@@ -554,6 +554,9 @@ Amendment evidence from the installed walk and supporting tests:
 - **A12** — the resumed singleton, the reverted base and the release note at the end of its file.
 - **A13** — `respond-command-report.test.ts` holds the Errand's ask to no question and a design unit's to both
   (criterion 31).
+- **A14** — the continuation inventories, `RESPOND_KEPT_STATES` and `NO_SOURCE_COMMAND`, name the results that print no
+  command, and `code-review` and `run-errand` state their steps (criterion 32).
+- **A15** — `landing-grid-errand.e2e.test.ts` launches an Errand's pull-request review with its request.
 
 ## Performance and portability
 
@@ -753,6 +756,24 @@ carried neither answer, and writing either into the stop or adding it to the lau
 now refuses unasked answers. The stop retains its optional field, and design unit and stack member asks retain the
 questions.
 
+### A14. Which steps a result prints
+
+A14 was settled on December 26, 2026, at the independent criteria read. The design said "Every review result names its
+continuation: a command line with its input", and criterion 17 said the same of every result on a singleton's or an
+Errand's path. The claim drew findings in at least three looks in a row: A11, A12, the author check, and the criteria
+read, which found four results without a command. Each repair had closed one gap and left the claim wider than the code.
+Two of the four were deliberate and commented as such: a settled thread needs a reply the session writes, and a source
+that is unavailable hands the lane back to its caller. The claim now names the five cases the text covers. Printing a
+command for each was set aside as four more repairs of one cause.
+
+### A15. When an Errand's pull-request review is owed
+
+A15 was settled on December 26, 2026, at the same read. D1.2 had an Errand record "a code pass that routing places on
+the pull request (D2.2) as owed there" before its request. Nothing wrote that record, and only emptying the project's
+source list between the opening and the request would show the difference: the Errand could then merge with no review.
+Writing it would have added a launch to every Errand reviewed on its pull request, and changed how its later looks are
+counted, for a choice the project itself makes in that gap.
+
 ## Accepted limits
 
 The limits accepted on December 26, 2026 will stay as shipped. Five came from the build:
@@ -765,8 +786,9 @@ The limits accepted on December 26, 2026 will stay as shipped. Five came from th
   workflow holds the push.
 - Asking for a local review with no reviewer left does not offer the accepted stop.
 
-The rest came from the author check over the whole change. Each needs an unusual or contrived event, and in none of them
-does unreviewed work land.
+The rest came from the author check and the independent criteria read over the whole change. Except where a line says
+otherwise, each needs an unusual or contrived event, and none lets a change land past a review its project still asks
+for.
 
 Reviews and stops:
 
@@ -778,13 +800,24 @@ Reviews and stops:
 - A failed manual CI run at a head does not count against a required check that the pull request's own run passed,
   since GitHub's run API does not say which inputs a dispatch had.
 - A fresh clone cannot compare against a base tip that was rewound after a local review.
-- A crash between saving an approval and saving its additional pass loses the pass until the same answer is sent again.
+- A stop saved just before a crash can be overtaken by a pull-request review that was still pending and then reports
+  findings. Giving the stop again settles it.
+- With two local passes cancelled at one commit, a retry of the first that then fails does not block another source or a
+  stop.
+- Two causes that reach their third look together need two answers, the second at the next look.
+- A pull-request review refused because the base moved is left out of the count for a recurring cause.
+- A base or target change between reading the pull request and taking the lock is seen when the review completes.
+- A request from an older build that was never acknowledged can hold up new reviews. The release notes say to finish or
+  cancel reviews before updating.
 - One stop accepts the same criteria fix in both its kept and withdrawn lists.
 - A local review admitted while another checkout fetches can use the earlier base. Publication compares again.
 - A retry printed before the head moved carries that head's grant for another pass, and is refused.
 - A mark survives an edit that changes only spaces inside a criterion's code text.
 - A corrupt reservation file for another unit blocks reviews in that clone until teardown clears it.
 - A failure recorded by an older build shows its internal pass number.
+- A crash between reserving a pull-request review and admitting it leaves one small file that cleanup keeps.
+- Requesting a pull-request review asks Git for one merge base three times, in ordinary use, at a cost of milliseconds.
+- Listing a unit's review records also loads the bytes of an old Candidate record, where it has one, and drops them.
 
 Publication and landing:
 
