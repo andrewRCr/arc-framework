@@ -1773,4 +1773,35 @@ Found by the audits of 5.3 and 5.4. Each at depth `medium`, a contained set of d
   running a second pass, and the task audits before 5.3 and 5.4 start check these fixes against the code. Stop reason:
   `owner-accepted`.
 
+
+## Grounding audit of 5.3 and 5.4, 2026-12-26
+
+Grounding-only audit of 5.3 and 5.4 as A9 to A11 and their pass-1 fixes left them, against the code at `6eabedbeac`, by
+an independent headless Codex reviewer; it checks those fixes, as A9 to A11's pass record says. Six major and six minor
+findings, each verified at source.
+
+- **Fixed.** A pair's fixed side, the 10 s `unscaledTimeLimit` controller deadline under `gate-qualification.test.ts`'s
+  8 s poll, resolved to no declaration, since `resolveReference` returns only class sites: 5.R3.b resolves it to its
+  unscaled value in the source (G1). A generated CLI in `dev-build-replaced.test.ts` gives up at a bare 45 s that lint
+  and the sweep cannot see: 5.R3 takes in deadlines in generated code, and `deny-read.test.ts`'s generated limits, which
+  its test checks, stay unscaled (G3). A night recorded with no reports made its own replay stop: the replay now checks
+  each archive the record names (G2).
+- **Settled.** An archive lost before its run's first read reads as fewer samples, the cause's fourth look (5.3's audit,
+  5.4's C1, pass 1's F5, G2). It is a stated limit: under A11 the loss leaves a limit unraised and lowers none. 5.5.b
+  checks that the lifted run's first read names all 13 Windows archives 4.5 read, since its samples exist nowhere else.
+  Set aside: a job-level completeness check before every first read, new code for an expected-rare loss.
+- **Not changed.** A concurrent writer, or an ignored module under the tests (G4): contrived, the only ignored file
+  there being a Vite cache JSON, and the same cause as pass 1's F10; 5.3's task text already stops on a difference in
+  any file the script reads, the known-failures list and the script included, which `gitSourceTree` covers only for the
+  tests and config today. A replay in a clone without the locating commit (G5): unusual, and `gitSourceChanges` already
+  stops with a fetch remedy. Nights out of order or repeated across pages (G6): contrived, since run IDs grow with time,
+  which `locatingRun` relies on, and a window's nights lie on the first page. C1 to C6 change no task.
+- **For the 5.3 build.** The ceiling is a share of the 150-minute job, 9,000,000 ms: take the share's integer
+  ten-thousandths times 900, since a floored product falls short on 294 of 10,000 four-decimal shares (at 0.6658 the
+  exact ceiling is 5,992,200 ms). Bind each archive's digest to the archive as read, its record included, leave the
+  output digest's own field out of what it hashes, and fix the order it hashes in. `checkRaisePlan` checks changes from
+  a prior state and skips pairs and floors that state already breaks, so the round trip's refused later lowering checks
+  the protected values and every final limit.
+- **Confirmed.** The lifted run's finished setups bound the hook class at 600,000 effective ms on Windows;
+  `NESTED_CALL_LIMIT` needs 214,750 ms on Windows at a class ratio of 3.2 and a factor of 2, which A11 forces.
 ---
