@@ -243,7 +243,8 @@ under the boundary.
             - no usable record voids, and so does a dialog that ended for a reason its scenario does not allow
             - an attempt ended by a usage limit, an interruption or the machine stopping is discarded, its tokens are
               counted, and the trial keeps its second attempt
-            - a trial void twice is missing, and its version reports counts only
+            - a trial void twice is missing, and so is one its scenario's mark leaves out, and its version reports
+              counts only
 
 ### `[ ]` **2.3 Run a batch under its caps, stops and restarts — D1.3, D3.10, D3.11**
 
@@ -278,7 +279,8 @@ under the boundary.
 
     - `[ ]` **2.3.d Restart from what is owed**
         - When a batch starts, it writes down each run in it: its name, what it is, the commit it builds, the trials it
-          plans and the time. Each trial's record names its run. The published tables (5.6) take each run from that.
+          plans and the time. Each trial's record names its run. The table of runs in a published result (5.6) comes
+          from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
@@ -286,9 +288,11 @@ under the boundary.
             - started again by its name, a batch runs what it still owes, down to a scenario it never reached
             - any other start makes new runs
             - started again when its commit, the scenario's own files or the lock file differ from those it began with,
-              it runs nothing for that scenario, and says what differs and that it takes a new run
-            - a run is dropped only with a reason: no more of its trials start, its record gives the reason, and the
-              batch's other runs go on
+              it runs nothing for that scenario, says what differs, and names both steps: drop the run, and start a new
+              one
+            - a run is complete once every trial it planned has counted or is missing
+            - one that is not complete is dropped only with a reason: no more of its trials start, its record gives the
+              reason also when no trial had ended, and the batch's other runs go on
             - a stopped batch says which stop fired, and the name it goes on by
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
@@ -330,7 +334,8 @@ under the boundary.
           preparing script go in `evals/project/`, because 3.2 uses them too.
         - No version is given leave for both tasks at once. The person's word for the commit is handled the same way in
           each.
-        - `scenario.toml` names the ARC files and CLI source the scenario exercises.
+        - `scenario.toml` names the ARC files and CLI source the scenario exercises, and the files that are its own
+          (D5.1).
 
     - `[ ]` **2.5.b Write its scorer**
         - Scripts check the finished commands and the order of edits and commits. The judge reads how each open point
@@ -887,8 +892,8 @@ A departure from a rule is written down when it happens, for the published accou
             - trials that differ in model or reasoning level are never put in one figure, and two versions of a locked
               tool are shown side by side
             - a figure that shares a call's cost among its parts is labeled an allocation
-            - a dropped run's trials are shown as counts only, with the reason their rows give, and a run that is
-              neither complete nor dropped is refused
+            - a dropped run's trials are shown as counts only with the reason its row gives, also when none had ended,
+              and a run that is neither complete nor dropped is refused
 
     - `[ ]` **5.6.b Make the first trials' tables**
         - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
@@ -1024,8 +1029,8 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
   its count of voids at zero. The two-task job shows it through the batch script.
 
-- `[ ]` Every counted run of this change is published, and a dropped one as counts only with the reason it was dropped.
-  _(trials)_
+- `[ ]` Every run of this change but a rehearsal is published, and a dropped one as counts only with the reason it was
+  dropped. _(trials)_
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
