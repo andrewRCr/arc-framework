@@ -25,6 +25,8 @@ export interface LimitDeclaration {
 export interface OrderedLimitPair {
   readonly outer: string;
   readonly inner: string;
+  /** the platforms that must keep the order, every fit platform when omitted */
+  readonly platforms?: readonly FactorPlatform[];
 }
 
 /** what the class fit reads */

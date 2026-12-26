@@ -105,3 +105,28 @@ it("writes against the head the index read, though an older commit, as a locatin
     { kind: "tree", files: [helperFile] }]);
   expect(writeSourceEdits({ ...input, readAt: indexed })).toEqual({ outcome: "written", written: [caseFile] });
 });
+
+it.each([
+  "portability-known-failures.json",
+  "src/lib/time-limit-derivation/raise.ts",
+  "src/scripts/time-limit-derivation.ts",
+])("withholds writes when %s differs and passes once the file is restored", async path => {
+  const original = path.endsWith(".json") ? '{"entries":[]}\n' : "export {};\n";
+  await put(packageRoot, path, original);
+  await commitAll(repo, "chore: add a derivation input");
+  const input = { tree: gitSourceTree(packageRoot), files: packageSourceFiles(packageRoot), readAt: headOf(repo), edits: [] };
+
+  await put(packageRoot, path, original + "\n");
+  expect(writeSourceEdits(input)).toEqual({ outcome: "withheld", differences: [{ kind: "tree", files: [path] }] });
+  await put(packageRoot, path, original);
+  expect(writeSourceEdits(input)).toEqual({ outcome: "written", written: [] });
+});
+
+it("withholds writes when a staged test edit differs even if its working file is restored", async () => {
+  await put(packageRoot, caseFile, caseText + "\n");
+  execFileSync("git", ["add", "--", caseFile], { cwd: packageRoot, env: sanitizeGitRepositoryEnvironment(process.env) });
+  await put(packageRoot, caseFile, caseText);
+  const input = { tree: gitSourceTree(packageRoot), files: packageSourceFiles(packageRoot), readAt: commit, edits: [] };
+
+  expect(writeSourceEdits(input)).toEqual({ outcome: "withheld", differences: [{ kind: "tree", files: [caseFile] }] });
+});

@@ -34,7 +34,7 @@ export function orderPairs(table: TimeLimitTable, classOf: ClassOf, pairs: reado
     || compareText(left.inner, right.inner));
   const ordered: PlatformPair[] = [];
   const outOfOrder: PairLimits[] = [];
-  for (const entry of sorted.flatMap(pair => platforms.map(platform => ({ pair, platform })))) {
+  for (const entry of sorted.flatMap(pair => (pair.platforms ?? platforms).map(platform => ({ pair, platform })))) {
     const limits = pairLimits(table, classOf, entry);
     if (limits.outerMs > limits.innerMs) ordered.push(entry);
     else outOfOrder.push(limits);

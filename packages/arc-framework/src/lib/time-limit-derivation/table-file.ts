@@ -7,6 +7,9 @@ import { SHA256_DIGEST_PATTERN } from "./artifacts.js";
 import type { DeclarationReference } from "./references.js";
 import type { WrapperEntry } from "./registrations.js";
 
+/** the checked-in table, by package-relative path */
+export const TABLE_FILE = "__tests__/helpers/time-limits.json";
+
 const name = z.string().min(1);
 const revision = z.string().regex(/^[a-f0-9]{40}$/u, "Use the full 40-hex commit ID.");
 const runId = z.string().regex(/^[1-9]\d*$/u, "Use the numeric GitHub run ID as a string.");

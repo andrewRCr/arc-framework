@@ -126,7 +126,7 @@ it("lists a raise the mapping has no declaration for, or whose call no longer na
 
   expect(raise).toMatchObject({ from: "interim30s", to: { name: "interim60s" } });
   expect(planSourceEdits({ ...input, port: portOf(moved), plan: { ...input.plan, raises: [unknown, ...input.plan.raises] } }))
-    .toEqual({ readAt: indexedHead, edits: [], added: [], listed: [
+    .toEqual({ readAt: indexedHead, edits: [], rewritten: [], added: [], listed: [
       { reason: "no-class-call", id: raise?.id, from: "interim30s", to: "interim60s",
         cases: [{ file: unit("twins.test.ts"), fullName: "twin" }] },
       { reason: "no-declaration", id: unknown.id, from: "interim30s", to: "interim60s", cases: [] },
@@ -239,7 +239,7 @@ it("lists a default's slow case whose call has no body it can add a limit after,
 
   const { edits } = derive(files, { [unit("built.test.ts")]: [["built", 'it("built"', 7000]] });
 
-  expect(edits).toEqual({ readAt: indexedHead, edits: [], added: [], listed: [{ reason: "no-place", id: `${unit("built.test.ts")}:7:1`,
+  expect(edits).toEqual({ readAt: indexedHead, edits: [], rewritten: [], added: [], listed: [{ reason: "no-place", id: `${unit("built.test.ts")}:7:1`,
     from: "interim5s", to: "interim10s", cases: [{ file: unit("built.test.ts"), fullName: "built" }] }] });
 });
 
@@ -283,7 +283,7 @@ it("adds no class at a call whose slow case the default already gives the highes
 
   expect(input.plan.listed).toContainEqual(expect.objectContaining({ kind: "default-case", outcome: "too-slow",
     needs: { name: "interim5s", linuxMs: 5000, added: false } }));
-  expect(edits).toEqual({ readAt: indexedHead, edits: [], added: [], listed: [] });
+  expect(edits).toEqual({ readAt: indexedHead, edits: [], rewritten: [], added: [], listed: [] });
 });
 
 it("carries the checkout's head the index read, which the write checks, not the locating run's older head", () => {

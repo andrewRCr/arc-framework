@@ -1,15 +1,18 @@
-/** print what the time-limit derivation reads from the nights and named full-portability runs, writing nothing */
+/** read or apply a time-limit derivation from nights and named full-portability runs */
 
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { configDefaults } from "vitest/config";
 import { isMainModule } from "../lib/main-module.mjs";
-import { KNOWN_FAILURES_FILE, readKnownFailures } from "../lib/portability-known-failures.js";
+import { deriveAndWrite, readCheckoutKnownFailures, type WriteOptions } from "../lib/time-limit-derivation/derive.js";
+import { githubDerivationPort } from "../lib/time-limit-derivation/github.js";
 import type { NamedDerivationRun, RunWindow } from "../lib/time-limit-derivation/runs.js";
 import { describeReading, readDerivation } from "../lib/time-limit-derivation/reading.js";
+import { gitSourceChanges } from "../lib/time-limit-derivation/source-changes.js";
+import { gitSourceTree, packageSourceFiles } from "../lib/time-limit-derivation/source-tree.js";
+import { packageSourcePort } from "../lib/time-limit-derivation/test-sources.js";
 
-const usage = "Usage: npm run -s time-limits:derive -- [--nights <n>] [--run <run-id>]... [--lifted <run-id>] [--locating-run <run-id>]\n"
-  + "Pass --nights, --run, or --lifted. --locating-run must name a run read.";
-const knownFailuresPath = fileURLToPath(new URL(`../../${KNOWN_FAILURES_FILE}`, import.meta.url));
+const usage = "Usage: npm run -s time-limits:derive -- [--nights <n> | --write] [--run <run-id>]... [--lifted <run-id>] [--locating-run <run-id>]\n"
+  + "Without --write, pass --nights, --run, or --lifted. --locating-run must name a run read.";
 
 const runId = /^[1-9]\d*$/u;
 
@@ -18,8 +21,7 @@ function validSingleOption(option: string, value: string): boolean {
   return (option === "--lifted" || option === "--locating-run") && runId.test(value);
 }
 
-/** parse the run window requested by the command line */
-export function parseWindow(args: readonly string[]): RunWindow | undefined {
+function parseOptions(args: readonly string[]): WriteOptions | undefined {
   const single = new Map<string, string>();
   const namedRuns: NamedDerivationRun[] = [];
   for (let index = 0; index < args.length; index += 2) {
@@ -35,26 +37,70 @@ export function parseWindow(args: readonly string[]): RunWindow | undefined {
     if (option === "--lifted") namedRuns.push({ id: value, kind: "lifted" });
   }
   const nights = single.get("--nights");
-  if (nights === undefined && namedRuns.length === 0) return undefined;
   const locatingRunId = single.get("--locating-run");
-  return { nights: Number(nights ?? 0), namedRuns, ...(locatingRunId === undefined ? {} : { locatingRunId }) };
+  return { namedRuns, ...nights === undefined ? {} : { nights: Number(nights) },
+    ...locatingRunId === undefined ? {} : { locatingRunId } };
+}
+
+/** parse the run window requested in reading mode */
+export function parseWindow(args: readonly string[]): RunWindow | undefined {
+  const options = parseOptions(args);
+  if (options === undefined || (options.nights === undefined && options.namedRuns?.length === 0)) return undefined;
+  return { ...options, nights: options.nights ?? 0 };
+}
+
+/** the reading and write operations and the command's two output streams */
+export interface DerivationCommand {
+  read(window: RunWindow): ReturnType<typeof readDerivation>;
+  write(options: WriteOptions): ReturnType<typeof deriveAndWrite>;
+  stdout(text: string): void;
+  stderr(text: string): void;
+}
+
+function usageError(command: DerivationCommand): number {
+  command.stderr(`${usage}\n`);
+  return 1;
+}
+
+function runWrite(args: readonly string[], flag: number, command: DerivationCommand): number {
+  // a switch in a value position, or a repeated switch, would change how the remaining flags pair up
+  if (flag % 2 !== 0 || flag !== args.lastIndexOf("--write")) return usageError(command);
+  const options = parseOptions(args.filter((_, index) => index !== flag));
+  if (options === undefined) return usageError(command);
+  const result = command.write(options);
+  for (const listing of result.lists) command.stdout(`${JSON.stringify(listing)}\n`);
+  if (result.status !== "stopped") return 0;
+  command.stderr(`${result.reason}\n`);
+  return 1;
+}
+
+/** run the time-limit command with its I/O supplied by the caller */
+export function runTimeLimitDerivation(args: readonly string[], command: DerivationCommand): number {
+  try {
+    const write = args.indexOf("--write");
+    if (write >= 0) return runWrite(args, write, command);
+    const window = parseWindow(args);
+    if (window === undefined) return usageError(command);
+    command.stdout(`${describeReading(command.read(window))}\n`);
+    return 0;
+  } catch (error) {
+    command.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
+  }
 }
 
 function main(args: readonly string[]): number {
-  const window = parseWindow(args);
-  if (window === undefined) {
-    process.stderr.write(`${usage}\n`);
-    return 1;
-  }
-  try {
-    const list = readKnownFailures(readFileSync(knownFailuresPath, "utf8"));
-    if (!list.ok) throw new Error(`Cannot read ${KNOWN_FAILURES_FILE}: ${list.problems.join("; ")}. Repair the list and retry.`);
-    process.stdout.write(`${describeReading(readDerivation(window, list.entries))}\n`);
-    return 0;
-  } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
-    return 1;
-  }
+  const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const files = packageSourceFiles(packageRoot);
+  return runTimeLimitDerivation(args, {
+    read: window => readDerivation(window, readCheckoutKnownFailures(files)),
+    write: options => deriveAndWrite(options, {
+      files, runs: githubDerivationPort, source: packageSourcePort(packageRoot), changes: gitSourceChanges(packageRoot),
+      tree: gitSourceTree(packageRoot), defaultExclude: configDefaults.exclude,
+    }),
+    stdout: text => { process.stdout.write(text); },
+    stderr: text => { process.stderr.write(text); },
+  });
 }
 
 if (await isMainModule(import.meta, process.argv[1])) process.exitCode = main(process.argv.slice(2));

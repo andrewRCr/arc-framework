@@ -8,8 +8,7 @@ export interface SourceTree {
   /** the commit the clone's head names now */
   head(): string;
   /**
-   * the package-relative paths under the package's tests, and its Vitest config, that differ from a commit, a file the
-   * commit lacks included; refuses a commit it cannot read
+   * the package-relative derivation inputs that differ from a readable commit, new files included
    */
   differences(commit: string): readonly string[];
 }
@@ -63,7 +62,7 @@ function inspect({ tree, files, readAt, edits }: RewriteInput): Inspected {
   ] };
 }
 
-/** every way the head, the test tree or a file's text differs from what the edits were made from */
+/** every way the head, the watched inputs or an edited file differs from what the edits were made from */
 export function checkSourceEdits(input: RewriteInput): SourceDifference[] {
   return [...inspect(input).differences];
 }

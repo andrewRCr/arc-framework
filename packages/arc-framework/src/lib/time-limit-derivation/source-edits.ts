@@ -51,6 +51,8 @@ export interface SourceEdits {
   readonly readAt: string;
   /** by file and position */
   readonly edits: readonly SourceEdit[];
+  /** classes at existing declarations whose edits are ready to write */
+  readonly rewritten: readonly { readonly id: string; readonly className: string }[];
   /** every class an edit names that the table lacks, by Linux value, for the table write to add */
   readonly added: readonly FitClass[];
   readonly listed: readonly EditListing[];
@@ -115,6 +117,10 @@ interface Written {
   readonly to?: FitClass;
 }
 
+interface Rewritten extends Required<Written> {
+  readonly id: string;
+}
+
 /** a limit to add at a call: its edit, the module and the place its registration starts, and whether it needs an import */
 interface Placed extends Required<Written> {
   readonly module: SourceModule;
@@ -165,7 +171,7 @@ function classText({ modules, resolver }: Context, call: ClassCall, className: s
     ? { file: call.file, start, end, oldText: className, newText: className } : undefined;
 }
 
-function raised(context: Context, { id, from, to }: ClassRaise): Written | EditListing | undefined {
+function raised(context: Context, { id, from, to }: ClassRaise): Rewritten | EditListing | undefined {
   const declaration = context.declarations.get(id);
   const listed = (reason: EditReason): EditListing => ({ reason, id, from, to: to.name, cases: declaration?.cases ?? [] });
   const fromMs = context.input.table.classes[from];
@@ -177,7 +183,7 @@ function raised(context: Context, { id, from, to }: ClassRaise): Written | EditL
     if (to.linuxMs < fromMs && declaration.held) return listed("held");
   }
   const found = classText(context, declaration.call, from);
-  return found === undefined ? listed("no-class-call") : { edit: { ...found, newText: to.name }, to };
+  return found === undefined ? listed("no-class-call") : { id, edit: { ...found, newText: to.name }, to };
 }
 
 // a default's cases by the call the mapping took each through, each call at the highest class its cases need
@@ -389,13 +395,14 @@ export function planSourceEdits(input: SourceEditInput): SourceEdits {
     declarations: new Map(input.mapping.declarations.map(declaration => [declaration.id, declaration])),
     registrations: new Map(input.index.registrations.map(registration => [registration.id, registration])) };
   const changes = input.plan.raises.flatMap(raise => raised(context, raise) ?? []);
-  const rewrites = changes.filter((change): change is Written => "edit" in change);
+  const rewrites = changes.filter((change): change is Rewritten => "edit" in change);
   const calls = callLimits(context, rewrites);
   const written = [...rewrites, ...calls.written];
   return {
     readAt: input.readAt,
     edits: written.map(({ edit }) => edit).sort((left, right) => compareText(left.file, right.file)
       || left.start - right.start),
+    rewritten: rewrites.map(({ id, to }) => ({ id, className: to.name })),
     added: additions(input.table, written),
     listed: [...changes.filter((change): change is EditListing => "reason" in change), ...calls.listed]
       .sort((left, right) => compareText(left.id, right.id) || compareText(left.reason, right.reason)),
