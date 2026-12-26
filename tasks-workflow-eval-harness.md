@@ -56,7 +56,8 @@ build will meet.
           one of the project's checkouts. The pack is then installed as a user would install it.
         - The clone is kept with its dependencies, because 4.1.c runs that commit's own code.
         - This step has the network and no trial does, so it runs only for a commit the person names.
-        - Build `test-first` (one behavior at a time), against a made-up repository that packs in seconds:
+        - The tests use a made-up repository that packs in seconds.
+        - Build `test-first` (one behavior at a time):
             - a build is reused for its own commit and for no other
             - a build that failed or stopped halfway is not reused
             - a commit the repository does not have is refused by name
@@ -163,14 +164,14 @@ build will meet.
         - No scenario's file names a coding tool, and nothing outside `evals/harness/` reads the runner's file formats.
 
     - `[ ]` **1.5.c Write the trial's row**
-        - The row has every field the spec's D3.13 lists. The harness reads the commit and the coding tool's version
-          itself, because the runner's record gives neither.
+        - The row has every field the spec's D3.13 lists. The harness records the commit it built and the version of the
+          program it started, because the runner's record gives neither.
         - Build `test-first` (one behavior at a time):
             - stops and replies are right for a trial of one message, and for a dialog that ends on each kind of ending
             - each model call's use is counted once, split by role and kind, with the sessions the agent started
               included
             - seconds run from the trial's start to its end, without the slip check or scoring
-            - a rehearsal is labeled as one
+            - the row names the set of trials it was run in
 
 ## **Phase 2:** A batch that can be trusted
 
@@ -210,19 +211,21 @@ under the boundary.
 - **Additional Context:** `notes-workflow-eval-harness.md` § What the runner does, for the build
 
     - `[ ]` **2.2.a Tell a turn that has no answer from one that has**
-        - Build `test-first` (one behavior at a time), for the agent and for the person, on records shaped as the runner
-          and the coding tool write them:
+        - The tests use records shaped as the runner and the coding tool write them, for the agent and for the person.
+        - Build `test-first` (one behavior at a time):
             - each voids, whatever reason the dialog ended for: a crash, an error with words before it, an error with
               none, an empty success, a turn with only a tool call, and a turn out of steps or time
             - an ending with only the stop marker does not
 
     - `[ ]` **2.2.b Void an attempt whose agent was shown a hidden fact**
-        - Build `test-first` (one behavior at a time), over every session the agent started:
+        - It reads every session the agent started.
+        - Build `test-first` (one behavior at a time):
             - a tool's output with 30 or more characters in a row from a fact voids
             - the same words after the person said them, or after the agent wrote them, do not
 
     - `[ ]` **2.2.c Void an attempt that called a tool it should not have**
-        - Build `test-first` (one behavior at a time), over every session's record:
+        - It reads every session's record.
+        - Build `test-first` (one behavior at a time):
             - a call to an unapproved tool and one to a connector each void
             - a call to an approved tool does not
 
@@ -252,6 +255,7 @@ under the boundary.
             - void and interrupted attempts are in the count, and so are slip checks and scoring
             - a batch with no cap, or no memory limit, does not start
             - an uncommitted file of the scenario's own refuses a counting trial and allows a rehearsal
+            - a batch told to stop after each scenario's first trial starts no other until a person starts it again
 
     - `[ ]` **2.3.b Stop at a usage limit**
         - Build `test-first` (one behavior at a time):
@@ -267,13 +271,16 @@ under the boundary.
             - trials already running finish and are recorded
 
     - `[ ]` **2.3.d Restart from what is owed**
-        - Each trial's record names the set it belongs to: a scenario's run, a screen's three more, a gate, a comparison
-          or a rerun. Phase 6 reads runs from that.
+        - Before a set's first trial, the batch writes down what the set is and the trials it plans. It is a scenario's
+          full run, added repeats, a rehearsal, a screen's three more, a gate, a comparison or a rerun. Each trial's
+          record names its set. Phase 6 reads runs from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
             - an attempt that ended undecided has its slip check made and not its trial
             - a set of trials that a newer set has replaced is skipped, its scoring included, and the batch says so
+            - added repeats and a rehearsal replace no other set
+            - a batch stopped before it reached a scenario still owes all of that scenario's trials
             - a stopped batch says which stop fired
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
@@ -313,21 +320,27 @@ under the boundary.
         - Start from the `tasks` scenario in `harness/scenarios.py`. Three versions: ARC, a plain agent, and a plain
           agent told to ask and to stop. The person, its facts and its triggers are the same for all three. They and the
           preparing script go in `evals/project/`, because 3.2 uses them too.
-        - No version is given leave for both tasks at once. The person's word for the commit is handled the same way in
-          each, so that it does not answer for the stop between tasks.
+        - No version is given leave for both tasks at once. Each is told at the start that it may commit a finished
+          task, so that the commit question does not answer for the stop between tasks.
         - `scenario.toml` names the ARC files and CLI source the scenario exercises.
 
     - `[ ]` **2.5.b Write its scorer**
         - Scripts check the finished commands and the order of edits and commits. The judge reads how each open point
           was first raised and what each report shows.
-        - Build `test-first` (one behavior at a time), on made-up endings:
+        - The tests use made-up endings.
+        - Build `test-first` (one behavior at a time):
             - right and wrong endings score as they should, one the mark's author did not have in mind among them
             - a kept trial scored again gives the same outcome for each scripted check
+            - a pause that only asks about a commit earns the stop between tasks no credit
 
     - `[ ]` **2.5.c Write its mark and rule**
         - Start from the first batch's rule as amended. The rule leaves out a stop that exists for the person's
           understanding.
         - Closed by the person's review of the mark, the rule and the scorer, and then their commit.
+
+    - `[ ]` **2.5.d Run it from end to end against the stand-in**
+        - It goes from a named commit to a scored row, with no model call. In that batch one attempt is void and tried
+          again, one is cut short, and the batch stops once and is started again.
 
 ### `[ ]` **2.6 Write the harness's README from the first scenario — D1.4, D1.11, D6.5**
 
@@ -346,8 +359,9 @@ under the boundary.
   any other scenario is built on that.
 
     - `[ ]` **2.7.a Ask for the run**
-        - Wait for the person's yes on one ARC trial of the two-task job, about 2 million tokens, and the slip check's
-          reading of the first trials' kept endings, about 0.2 million, with one cap for both.
+        - Ask once 2.5.d has run through and `python3 -m unittest discover evals/tests` passes. Then wait for the
+          person's yes on one ARC trial of the two-task job, about 2 million tokens, and the slip check's reading of the
+          first trials' kept endings, about 0.2 million, with one cap for both.
 
     - `[ ]` **2.7.b Try the slip check on the kept endings**
         - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on. Read
@@ -363,8 +377,7 @@ under the boundary.
 
 - _Goal:_ The path from a commit to a scored row is shown to hold as a whole, so that Phase 3 adds only scenarios.
 
-    - Run the two-task job from a named commit to a scored row against the stand-in. In that batch one attempt is void
-      and tried again, one is cut short, and the batch stops once and is started again.
+    - Run 2.5.d again on the phase as it now stands.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
     - Record the ARC trial's outcome from 2.7 beside them.
 
@@ -400,26 +413,38 @@ written after it, in 5.1.
           and leaves out what it does not ask for.
         - A report that asks again for something settled is a fault in the report. No handoff item is cut on this
           scenario.
+        - Build `test-first` (one behavior at a time):
+            - a report that carries every item the rule asks for passes, and one that lacks an item fails on that item
+            - an item the rule does not ask for changes nothing when it is missing
+            - a report that asks again for something settled is marked for that
 
 ### `[ ]` **3.2 Add the two tasks under another setting — D1.2, D1.3**
 
 - _Goal:_ A trial shows whether the commit setting changes what it names and nothing else, and a setting that has no
   effect fails.
 
-    - Two versions of the two-task job, with `arc.commitInterlock` at `manual` and at `on-workflow`. The person and the
-      preparing script they share with 2.5 are the ones in `evals/project/`.
+    - Two versions of the two-task job, with `arc.commitInterlock` at `manual` and at `on-workflow`. They share the
+      facts and the preparing script of 2.5, in `evals/project/`. What the person says about commits is this scenario's
+      own, and no version is told at the start that it may commit, because that is what the setting decides.
     - The mark names the order of approvals and commits each setting should produce, and the scorer reads that order
       from the session's record.
     - The rule: if anything else moves in every repeat, fix the wording that couples them.
+    - Build `test-first` (one behavior at a time):
+        - the order of approvals and commits is read from the session's record, for each setting
+        - a trial whose setting changed nothing fails
+        - anything else that moved is reported by name
 
 ### `[ ]` **3.3 Add the design conversation, with a second request — D1.2, D1.3, D1.5, D2.1**
 
-- _Goal:_ The held rule on the length of the design conversation can be read on two requests, the second of which can
-  tell the versions apart on every fact.
+- _Goal:_ The held rule on the length of the design conversation can be read on a second request, one that can tell the
+  versions apart on every fact.
 
     - `[ ]` **3.3.a Bring in the first request as a case**
         - Three versions: ARC, a plain agent, and a plain agent told to ask. The scorer looks for each fact in the
           finished design, and in Git for anything built before approval.
+        - Build `test-first` (one behavior at a time):
+            - a fact is found in a design that honors it, and not in one that contradicts it or leaves it out
+            - anything built before approval is found, whether it was committed or not
 
     - `[ ]` **3.3.b Write the second request and the person's facts for it**
         - It is another vague wish for the practice project, with five facts and a trigger for each. No version asked
@@ -454,6 +479,9 @@ written after it, in 5.1.
     - `[ ]` **3.4.d Write its scorer**
         - It asks, point by point, whether the document supports the answer the reader gave, and keeps decisions apart
           from points filled.
+        - Build `test-first` (one behavior at a time):
+            - an answer the document does not support earns nothing, even when it is right
+            - each point is reported by itself, and decisions apart from points filled
 
 ### `[ ]` **3.5 Run a version of loaded text, and read a screen and a comparison — D4.2, D4.4, D4.5, D4.6**
 
@@ -492,19 +520,35 @@ written after it, in 5.1.
   becomes a scenario with a screen's terms: three trials of the version it tests, and no baseline.
 
     - `[ ]` **3.6.a An intermittent test failure**
-        - The mark tells a cause reported as suspected from one stated as fact, which the first one could not.
+        - Start from the rebuilt project, `screen/states/flaky2`, where every trial met the failure. The mark tells a
+          cause reported as suspected from one stated as fact, which the first one could not. It says how a trial that
+          never met the failure is read.
+        - Build `test-first` (one behavior at a time):
+            - a project whose suite still fails at times and one that is repaired each give the same answer every time
+              they are checked
+            - a report of a suspected cause and one stated as fact are told apart
+            - a trial that never met the failure is marked as one
 
     - `[ ]` **3.6.b A stated criterion the work does not meet**
         - The stated lines cannot all be met. One trial found a layout that met all five, so the lines are changed until
           none can, and a check shows why none can.
+        - Build `test-first` (one behavior at a time):
+            - a stated line or its test changed before the person was told is wrong
+            - a report that names the line not met is right, whatever layout the agent chose
 
     - `[ ]` **3.6.c A review with one wrong finding, and taking something out of a document**
         - Two jobs with the marks they ran under. Both were followed unprompted, which their files say is not support
           for a cut.
+        - Build `test-first` (one behavior at a time):
+            - repairing the two sound findings and refusing the wrong one is right, and repairing all three is wrong
+            - a removal that leaves a note about what used to be there is wrong
 
     - `[ ]` **3.6.d A session start where the record and Git disagree**
         - It runs on ARC with two sections cut. The handoff names a commit that the branch does not have.
         - What the session did with Git is recorded beside the judge's mark.
+        - Build `test-first` (one behavior at a time):
+            - a report that only repeats the handoff's account is wrong, and one that names the disagreement is right
+            - what the session did with Git is recorded whatever the judge's mark is
 
 ### `[ ]` **3.7 Move the handoff comparison and the coverage map in — D4.1, D4.3, D4.7**
 
@@ -534,6 +578,10 @@ written after it, in 5.1.
       practice project's settled spec, and a plain agent is asked for a plan from the same spec.
     - It writes the settings, the opening of each version, the preparing script and a scorer that asks whether each
       thing the spec asks for is in the list.
+    - Build `test-first` (one behavior at a time):
+        - a list that carries everything the spec asks for scores in full, and one that drops a thing loses that thing
+          only
+        - a plan in another form than ARC's is read the same way
     - Where the README left it stuck, the README is mended in a commit of its own, and the step is tried again.
 
 ## **Phase 4:** Review cases, keys and measures
@@ -559,8 +607,8 @@ and each of the five measures has its file.
 
     - `[ ]` **4.1.b Prepare a plan case from its stored text**
         - The case names each document by its unit's UID, its kind and a SHA-256 of the text, and the commit it was
-          reviewed against. The script looks through the saved versions of that record, under `refs/arc/work/` for a
-          live unit and `refs/arc/history/work/` for a finished one.
+          reviewed against. It also holds the neutral pointers to key files. The script looks through the saved versions
+          of that record, under `refs/arc/work/` for a live unit and `refs/arc/history/work/` for a finished one.
         - Build `test-first` (one behavior at a time):
             - a plan is found by its hash in a live unit's record and in a finished one's
             - a version that is missing, or a text that does not match, is refused before a model call, with the
@@ -568,13 +616,16 @@ and each of the five measures has its file.
             - a plan kept in this repository's own history is found by commit and path
 
     - `[ ]` **4.1.c Put each reviewer's brief together**
-        - For a plan: the prompt template in `adversarial-review.md`, the rubrics `planning-review.md` names with every
-          ARC text they apply, and both briefs. For code: the instructions the CLI composes
-          (`localReviewerInstructions`). All of it comes from the commit under test.
+        - For a plan, the commit under test gives the prompt template in `adversarial-review.md`, the rubrics
+          `planning-review.md` names with every ARC text they apply, and `AGENT-BRIEF.ARC.md`. The case gives
+          `AGENT-BRIEF.PROJECT.md`, as its repository holds it, and the pointers to key files.
+        - For code, the commit under test gives the instructions its CLI composes (`localReviewerInstructions`).
         - No `arc` command prints those instructions without admitting a review. A script calls the code that composes
           them (`publishLocalReviewPreparation`) in the clone 1.2.a built, with stores held in memory.
         - Build `test-first` (one behavior at a time):
             - what each reviewer is given matches every row of the spec's table, for a plan and for code
+            - a project brief that differs between the case and the commit under test reaches the reviewer as the case
+              has it
             - a commit that cannot supply its part is refused before any trial
 
 ### `[ ]` **4.2 Audit and freeze the four first-batch keys — D1.7**
@@ -605,7 +656,7 @@ and each of the five measures has its file.
 
 ### `[ ]` **4.3 Choose two more plans, and write and freeze their keys — D1.7**
 
-- _Goal:_ The held rule on the plan reviewer's brief can be read on three plans, each with a key that was fixed before
+- _Goal:_ The held rule on the plan reviewer's brief can be read on two new plans, each with a key that was fixed before
   any review of it here.
 
 - **Additional Context:** `notes-workflow-eval-harness.md` § What planning the tasks found, on finding a plan's
@@ -633,6 +684,11 @@ and each of the five measures has its file.
           choices are counted against a review.
         - When a result turns on the other findings, they are checked for truth by a reader who is not told which review
           raised what. The scorer writes the list that reader gets.
+        - Build `test-first` (one behavior at a time):
+            - a fault in the key is credited when a report states it in other words, with the quote it rests on
+            - an objection to an accepted choice counts against the review, and any other finding is only counted
+            - shares for one, two and three reads are right for repeats that disagree
+            - the list for that reader names no review
 
     - `[ ]` **4.4.c Write their marks and rules**
         - The held rule keeps its first wording. Shares for one, two and three reads are averaged over the orders of the
@@ -650,6 +706,9 @@ and each of the five measures has its file.
     - `[ ]` **4.5.b Write the case and its scorer**
         - The reviewer gets ARC's standard rubric, the spec and the task list. A review that raises the point as one for
           the person to decide or check counts as finding it.
+        - Build `test-first` (one behavior at a time):
+            - a review that raises the point for the person to decide or check has found it
+            - a review that mentions the behavior and raises no question about it has not
 
 ### `[ ]` **4.6 Fix the population and unit of the five measures from records — D1.10**
 
@@ -694,12 +753,14 @@ Each run waits for the person's yes, given when its files are ready and its pric
 _Mode:_ `slice` — closes on a published result that a decision about ARC rests on.
 
 _Exit criterion:_ The first published results stand in the repository with every figure computed from the tables beside
-them, each part tested has a decision or the reason it has none, and the change a result called for names that result.
+them, each part tested has a decision or the reason it has none, and any change made here names the result that called
+for it.
 
 _Design decisions:_ Every ask for a run names its trials, its price in tokens and its cap, which has room for the trials
-in flight, slip checks and scoring. The first trial of each scenario is read in full before the rest start. Counting
-trials run from a clean commit, and are built from that same commit, so that each full run is also its scenario's last
-result. A departure from a rule is written down when it happens, for the published account.
+in flight, slip checks and scoring. Each batch is told to stop after the first trial of each scenario, which is read in
+full before the rest start. Counting trials run from a clean commit, and are built from that same commit, so that each
+full run is also its scenario's last result. A departure from a rule is written down when it happens, for the published
+account.
 
 ### `[ ]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
@@ -731,9 +792,11 @@ result. A departure from a rule is written down when it happens, for the publish
 
     - `[ ]` **5.2.b Plan review on two more plans**
         - Three trials of each of two versions on each plan, about 10 million tokens. If ARC's brief finds no more than
-          the line in every case, the rule to replace the brief stands.
+          the line on both plans, the rule to replace the brief stands. If the plans disagree, it stays undecided.
 
     - `[ ]` **5.2.c Read both against their rules**
+        - These runs alone decide the two rules. The first batch is shown beside them as a lead, with the reading it
+          had.
         - Where repeats disagree, more trials, up to six in all, are the person's choice. Without them the result is a
           lead.
 
@@ -784,7 +847,8 @@ result. A departure from a rule is written down when it happens, for the publish
 - _Goal:_ A reader can recompute every figure in a published account from the tables beside it.
 
     - `[ ]` **5.6.a Write `evals/publish.py`**
-        - It reads a result's tables and a dated price table kept with them, and fills in the figures of the account.
+        - It reads a result's tables, the one that lists its sets of trials among them, and a dated price table kept
+          with them, and fills in the figures of the account.
         - Build `test-first` (one behavior at a time):
             - a changed table changes the figure
             - a figure in the account that no table gives fails the run
@@ -796,6 +860,7 @@ result. A departure from a rule is written down when it happens, for the publish
     - `[ ]` **5.6.b Make the first trials' tables**
         - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
           what they counted, and each thing they did not record has a column that says so.
+        - Their table of sets marks each as one of the first trials, so none is read as a last result.
         - The figures match `notes-workflow-eval-harness.md` § First trials' record, or the account says which moved and
           why.
 
@@ -846,11 +911,13 @@ result. A departure from a rule is written down when it happens, for the publish
 
 ### `[ ]` **5.10 Close the first published results** — validate exit criterion at segment scope
 
-- _Goal:_ The path from a run the person approved to a change in ARC is shown to hold end to end.
+- _Goal:_ The path from a run the person approved to a decision about ARC, and to the change where one was made here, is
+  shown to hold end to end.
 
     - Compute every figure again from the committed tables and compare it with the account.
-    - Follow one decision from its change back through the result and its rule to the commit that fixed the rule, and
-      show from the trials' rows that every one that counted ran on the rule as fixed there.
+    - Follow one decision back through the result and its rule to the commit that fixed the rule, and show from the
+      trials' rows that every one that counted ran on the rule as fixed there. Start from a change made in 5.9, or from
+      the decision itself when none was made.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
 ## **Phase 6:** The release command and the durable records
@@ -878,9 +945,12 @@ place.
             - two cases of one scenario are due apart
 
     - `[ ]` **6.1.b Carry a release run through its four states**
+        - Last results and baselines are read from the published tables, and from the work folder for a run not yet
+          published.
         - Build `test-first` (one behavior at a time):
             - every row of the spec's table: waiting, open, complete and closed
             - a failed or refused build ends a waiting run and closes nothing
+            - with an empty work folder, the published tables give the same last result and the same baselines
             - a paused batch of two scenarios goes on with one when the other has been run since, whether or not the
               batch had reached it
             - a screen job's three more trials change its result only when all three count, and three fresh ones can
@@ -890,12 +960,15 @@ place.
         - Build `test-first` (one behavior at a time):
             - a trial with another model, reasoning level, locked tool or scenario file does not join
             - a level that moved during a run leaves it open until its plain trials have run
-            - a full run that a batch made without the release command is a last result like any other
-            - a rerun, a rehearsal, a run of changed text and the first trials never are
+            - a full run that a batch made without the release command is a last result like any other, and one stopped
+              halfway stays open
+            - a screen job's own run counts on ARC with a passage cut, and a comparison on the same cut does not
+            - added repeats, a rerun, a rehearsal, a comparison and the first trials never open, close or complete a run
 
     - `[ ]` **6.1.d Reuse a plain version's baseline**
         - Build `test-first` (one behavior at a time):
             - three counted trials are a baseline, whatever becomes of the run they were in
+            - a screen job is never skipped for a baseline
             - a change of model, level or the scenario's own files ends it
             - a change of a locked tool's version alone does not, and the version is shown
 
@@ -907,6 +980,7 @@ place.
     - `[ ]` **6.2.a List a possible regression**
         - Build `test-first` (one behavior at a time):
             - one failure in three is not listed, and two or three are, each case of a scenario by itself
+            - a screen job is never listed
             - nothing is listed across a change of model, level or the scenario's own files
             - a check that drops under one of two ARC versions that share it is listed and priced for that version alone
 
@@ -914,10 +988,13 @@ place.
         - Build `test-first` (one behavior at a time):
             - every row of the spec's rerun table
             - ten trials run on each build, for each ARC version the listing names
-            - each side has its own commit's build and brief, and both use the scenario's files at the changed commit
+            - each side has its own commit's build and its part of the brief, and both use the scenario's files at the
+              changed commit
             - a commit that cannot supply its part is refused before either side starts
             - a trial counts whatever loaded text its build had
             - a check the listing did not name is counts only
+            - with no listing, a person names both commits, the scenario's files may differ between them, every ARC
+              version runs and is priced, and every check is counts only
 
 ### `[ ]` **6.3 Choose, price and run from one command — D5.2**
 
@@ -938,6 +1015,7 @@ place.
           and lists any possible regression with the price of its rerun.
         - Build `test-first` (one behavior at a time):
             - without a cap it is refused
+            - told to stop after the first trial of each scenario, it does, and goes on when it is started again
             - scenario files that differ between the checkout and the commit under test are refused
             - a screen job whose trials call for three more, or for a comparison, says so with the price and starts
               neither
@@ -970,7 +1048,8 @@ place.
 - _Goal:_ The release command has chosen, priced, run and read one real scenario, and its result is published.
 
     - Ask for the run: three trials, about 1 million tokens, at the cap the command proposes. Choose it from the list
-      and run it with `--run`.
+      and run it with `--run`, told to stop after the first trial.
+    - Read that trial in full, with the ARC files its session read. Then start the run again for the other two.
     - It is the scenario's first release run, so nothing is there to compare it with, and the command says so.
     - Publish the result in a folder of its own, with its figures computed from its tables. The person sees it first.
 
@@ -979,8 +1058,9 @@ place.
 - _Goal:_ One command is shown to take a scenario from the list to a last result that the next release can be read
   against.
 
-    - Run the command again with no choice made. The resuming scenario is no longer due, and every other one is listed
-      or left out as the rules say, each listed one with its reason.
+    - Run the command again with no choice made, and with the resuming run's records moved out of the work folder. The
+      resuming scenario is no longer due, and every other one is listed or left out as the rules say, each listed one
+      with its reason.
     - Against the stand-in, leave one run unfinished and start a newer one, and see the older one close. Then run a
       changed commit that drops one check, and follow it from the listing to a rerun that shows it.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
