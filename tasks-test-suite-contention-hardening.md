@@ -731,7 +731,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   table's `nearLimitShare` of the limit it records, and writes `Windows.json`, `macOS.json` and `Linux.json`, uploaded
   as `full-portability-near-limits-<attempt>` for 90 days, with a summary. A missing or unreadable report and an unset
   share are recorded without failing; the share stays unset until the first derivation sets it. The Linux timing job
-  keeps its own verdict, which the timing suites' owner sets.
+  keeps its own verdict, which the timing suites' owner sets. Commit `8919f91b26`.
 
 ### `[ ]` **6.3 Print the derivation script's lists — § 8.4, § 8.7**
 
