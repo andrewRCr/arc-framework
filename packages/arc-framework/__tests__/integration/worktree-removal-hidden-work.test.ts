@@ -313,6 +313,16 @@ it("refuses only once its git status has finished, which can hold the index lock
   expect(finished).toBe(true);
 });
 
+it("says how to put back the .git file of a checkout with no other around it, where every Git command fails", async () => {
+  const h = await fixture(), beside = `${dirname(h.path)}-beside`;
+  try {
+    await h.exec("git", ["worktree", "add", "-b", "beside", beside]);
+    await rm(join(beside, ".git"));
+    const check = await checkWorktreeRemoval({ exec: h.exec, checkoutPath: beside, disposition: "remove" });
+    expect(check).toMatchObject({ kind: "refused", reason: "unobservable", detail: expect.stringContaining("put the file back by running git worktree repair in the primary checkout") });
+  } finally { await cleanupTempDir(beside); }
+});
+
 /** a checkout a delivery makes for resolving a conflict, with another one's place inside it */
 async function deliveryFixture() {
   const h = await fixture(), gate = join(h.path, "..", ".git", "arc", "delivery-resolutions", "plan", "member"), git = makeGitExec(gate), inner = join(gate, "ignored", "agent");
