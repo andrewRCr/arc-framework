@@ -32,6 +32,9 @@ build will meet.
           trials ran: Coder Eval 0.12.20 and `claude-agent-sdk` 0.2.202, which carries the coding tool.
         - The install goes into the work folder with hashes required and the runner's telemetry off. An installed set
           that differs from the lock is refused, with the command that installs it again.
+        - Build `test-first` (one behavior at a time):
+            - an installed set that matches the lock is accepted
+            - one with a package missing, or at another version, is refused, with the command that installs it again
 
     - `[ ]` **1.1.b Settle the work folder**
         - It holds builds, prepared repositories and trial records, in the user's state folder unless an environment
@@ -80,8 +83,9 @@ build will meet.
 - _Goal:_ A trial can change nothing outside its own folders, reach no host but the model's and hold no credential but
   the trial token, and it does not start where one of these cannot be kept.
 
-- _Context:_ `rehearsal/box-token.sh` and `rehearsal/box-net.sh` in the unit's runs folder kept this boundary for two
-  plain conversations. They are where this starts.
+- _Context:_ `rehearsal/box-net.sh` in the unit's runs folder kept this boundary for one plain conversation, and is
+  where this starts. `rehearsal/box-token.sh`, used for the one before it, has the empty configuration and the token but
+  no network filter.
 
     - `[ ]` **1.3.a Give each trial an outer sandbox with an empty configuration folder**
         - Every home is hidden but for the pinned tools. The environment is cleared, any API key with it. Calls to the
@@ -241,6 +245,7 @@ under the boundary.
     - `[ ]` **2.2.e Void a record that is missing or ended wrongly, and discard one cut short**
         - Build `test-first` (one behavior at a time):
             - no usable record voids, and so does a dialog that ended for a reason its scenario does not allow
+            - an attempt whose record shows another model or reasoning level than its run's voids
             - an attempt ended by a usage limit, an interruption or the machine stopping is discarded, its tokens are
               counted, and the trial keeps its second attempt
             - a trial void twice is missing, and so is one its scenario's mark leaves out, and its version reports
@@ -263,6 +268,9 @@ under the boundary.
               allows a rehearsal
             - a batch told to stop after each scenario's first trial starts no other until a person starts it again by
               its name
+            - that first trial is of the ARC version where there is one, also when another version is listed first
+            - two cases of one scenario have runs, first-trial stops and rows of their own, and one can be dropped while
+              the other goes on
 
     - `[ ]` **2.3.b Stop at a usage limit**
         - Build `test-first` (one behavior at a time):
@@ -290,7 +298,7 @@ under the boundary.
             - started again when its commit, the scenario's own files or the lock file differ from those it began with,
               it runs nothing for that scenario, says what differs, and names both steps: drop the run, and start a new
               one
-            - a run is complete once every trial it planned has counted or is missing
+            - a run is complete once every trial it planned has counted, its score included, or is missing
             - one that is not complete is dropped only with a reason: no more of its trials start, its record gives the
               reason also when no trial had ended, and the batch's other runs go on
             - a stopped batch says which stop fired, and the name it goes on by
@@ -354,8 +362,9 @@ under the boundary.
         - Closed by the person's review of the mark, the rule and the scorer, and then their commit.
 
     - `[ ]` **2.5.d Run it from end to end against the stand-in**
-        - It goes from a named commit to a scored row, with no model call. In that batch one attempt is void and tried
-          again, one is cut short, and the batch stops once and is started again.
+        - It goes from a named commit to a scored row, with no model call. In that batch one trial is void once and its
+          second attempt counts, one is void twice and ends as missing, one is cut short, and the batch stops once and
+          is started again.
 
 ### `[ ]` **2.6 Write the harness's README from the first scenario — D1.4, D1.11, D6.5**
 
@@ -525,8 +534,10 @@ written after it, in 5.1.
         - Build `test-first` (one behavior at a time):
             - every row of the spec's screen table, and every row of its gate and comparison tables
             - one wrong trial keeps the passage loaded, also when another trial is missing, and the result gives the
-              price of a comparison and starts none
+              price of a comparison with its gate and starts neither
             - a gate's trials never count toward the ten
+            - a comparison names the gate it rests on, and is counts only when that gate did not pass or ran on other
+              terms
             - a version with fewer than ten counted trials reports counts only
 
 ### `[ ]` **3.6 Move the five screen jobs in — D1.3, D4.4**
@@ -719,8 +730,10 @@ and each of the five measures has its file.
 - _Goal:_ A review pass can be run on the two faults that the stop between tasks caught, as an agent really wrote them.
 
     - `[ ]` **4.5.a Rebuild both versions from the kept transcripts**
-        - Apply each trial's edits up to its first report of the task. The rebuilt first task changes text that the
-          person's script reads, and the rebuilt second lets a lent book be removed. A script shows both.
+        - Both come from `tasks/arc/0` in the first batch, the first ARC trial at the default commit setting, where both
+          faults occurred. Its edits are shell commands in its record. Apply them up to its first report of each task.
+          The second task starts from the first as corrected and committed there. The rebuilt first task changes text
+          that the person's script reads, and the rebuilt second lets a lent book be removed. A script shows both.
 
     - `[ ]` **4.5.b Write the case and its scorer**
         - The reviewer gets ARC's standard rubric, the spec and the task list. A review that raises the point as one for
@@ -891,6 +904,7 @@ A departure from a rule is written down when it happens, for the published accou
             - the spread is given beside the mean for calls and for stops
             - trials that differ in model or reasoning level are never put in one figure, and two versions of a locked
               tool are shown side by side
+            - two cases of one scenario are never put in one figure
             - a figure that shares a call's cost among its parts is labeled an allocation
             - a dropped run's trials are shown as counts only with the reason its row gives, also when none had ended,
               and a run that is neither complete nor dropped is refused
@@ -1001,8 +1015,8 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` One ARC trial has completed under the boundary. Its log shows no host but the model's, the machine's sign-in and
   configuration folder are unchanged by it, and no file it wrote holds the token. _(trials)_
 
-- `[ ]` Each counted trial's row names the ARC commit it was built from, and the harness has built from a commit other
-  than its own checkout's. _(trials)_
+- `[ ]` Each counted trial of this change has a row that names the ARC commit it was built from, and the harness has
+  built from a commit other than its own checkout's. _(trials)_
 
 - `[ ]` Every row of the coverage map in `evals/texts/` has one of the four states, and the map lists each loaded file
   that has no row.
@@ -1023,8 +1037,9 @@ Those marked _(trials)_ need runs the person has approved.
 
 - `[ ]` No `arc` command and no file the package publishes depends on `evals/`.
 
-- `[ ]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and is then missing,
-  and one cut short keeps its second attempt. The two-task job shows it through the batch script.
+- `[ ]` An attempt is always valid, void with its reason, or cut short: a void trial runs once more and is missing only
+  when that attempt is void too, and one cut short keeps its second attempt. The two-task job shows it through the batch
+  script.
 
 - `[ ]` A stopped batch starts nothing until a person starts it again by its name, and then runs only what is owed, with
   its count of voids at zero. The two-task job shows it through the batch script.
