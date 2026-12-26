@@ -1,0 +1,116 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The gate question: is this task list ready to build from, and will building it as written deliver what the
+specification asks?
+- `.arc/system/methods/task-audit.md` at `full` depth, over the complete task list, its specification and its notes:
+  the grounding floor (`.arc/system/methods/source-grounding.md`, `artifact` scope) and all eight categories.
+- Executability: a session that did not write this list can carry out each task from the task list, the specification
+  and the files they name.
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`, and the pre-save checklist in
+  `.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list, for structure.
+- `.arc/system/methods/spec-review.md`, only over the passages of the specification that changed with this list: the
+  term "Release run" in § Terms, D5.3's opening, its bullet on the first trials, D6.6, and one sentence in the Testing
+  table's row "Due, last, regression". Check each against the rest of the specification.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-workflow-eval-harness.md`: the task list under review.
+- `.arc/active/current/spec-workflow-eval-harness.md`: the specification it is written from.
+- `.arc/active/current/notes-workflow-eval-harness.md`: the notes both cite, with two sections of review history left
+  out of this copy.
+- All three are stored records copied into this clone, so Git history does not hold them. The first line of each is a
+  marker the tool writes, not part of the text.
+- Key files, not necessarily complete:
+  - `packages/arc-framework/package.json` and `packages/arc-framework/init-recipe.json`
+  - `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts` and the `policy/` folder beside `core/`
+  - `.arc/system/arc-checks.yml` and `.arc/system/.internal/githooks/pre-commit`
+  - `.arc/system/methods/adversarial-review.md`, and `planning-review.md` and `review-model.md` beside it
+  - `.arc/system/methods/resolve-plan-segmentation.md`, `test-sequencing.md` and `assess-boundary-fit.md`
+  - `.arc/system/workflows/arc/session-lifecycle/session-init.md` and `.arc/system/workflows/arc/process-task-loop.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md` and `strategy-state-storage.md` beside it
+  - `.arc/reference/strategies/project/strategy-procedure-evolution.md`
+  - `.arc/reference/TECHNICAL-OVERVIEW.md`
+  - two Git refs in this clone, each one design unit's stored record history as ARC keeps it. Read them with plain Git
+    only: `refs/arc/work/f1cadcd2-7119-44a1-b5ef-50e048906c10` (a live unit) and
+    `refs/arc/history/work/34c87d41-b770-4b0f-9458-98d3d0cfb2d5` (a finished one)
+  - `review-probes/evidence/`: records and scripts to check the task list's claims against. They carry no authority
+    over the design. What the task list calls "the unit's runs folder" is represented here:
+    - `first-trials/` holds the scripts and prepared material the tasks start from. A task's `harness/`, `seed/`,
+      `fixtures/`, `screen/` and `analysis/` are the folders of those names; its `context/seed/` and `context/versions/`
+      are `context-seed/` and `context-versions/`; its `states/ready/resume` is `states-ready-resume/`, which holds the
+      work item's records only;
+    - `batch.py`, `scenarios.py`, `score.py`, `key.json`, `coverage-map.tsv` and `rehearsal-*` beside it are the
+      remaining ones. The private token file's location is removed from the rehearsal scripts;
+    - the first trials' rules, results, scores, cost analyses and record scans (`rules-*.md`, `results-*.md`,
+      `batch-1-*`, `dialog-endings.txt`, `hidden-facts-scan*`, `where-tokens-go.md`, `cost-view-table.md`,
+      `plan1216-unmatched-findings.md`);
+    - the Python source of the Coder Eval runner at 0.12.20 (`coder_eval/`) and of the Claude Agent SDK installed with
+      it, 0.2.202 (`claude_agent_sdk/`).
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - id:         # F1, F2, ... in the order reported
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) by source-grounding's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Run conditions:
+- Work in this clone only, and read no file outside it. Write nothing except under `review-probes/`, and change no file
+  under review.
+- Give the report as your final message.
+- Do the work yourself; don't delegate.
+- Advisor: none.
+- Run focused probes only, and no test tier or suite. Run no `arc` command. Start no trial and call no model.
+- The report is kept in a published record. Put in it no person's name or quoted words, no time of day, no token limit
+  or total of anyone's usage, and no absolute path. Cite an evidence file by its name.
