@@ -10,6 +10,7 @@ import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-asset
 
 import { assertSchemaAccepts, assertSchemaRefuses } from "../helpers/schema-assertion.js";
 
+import { NIGHTLY_SHARD_COUNTS } from "../../src/scripts/portability-near-limits.js";
 import type { BaseMergeResult } from "../../src/scripts/base/merge.js";
 import { RespondVerifiedFixSchema } from "../../src/scripts/review-gate/runtime/respond-command.js";
 import { indexOfSoftWrappedProse, softWrappedPattern, softWrappedProse } from "../helpers/soft-wrapped-prose.js";
@@ -358,6 +359,48 @@ describe("trusted review-gate workflows", () => {
       ]),
     });
     expect(check.permissions).toEqual({ actions: "read", contents: "read" });
+  });
+
+  it("publishes the nightly attempt's near-limit cases after the shard and timing jobs", async () => {
+    const file = await read("full-portability.yml");
+    const reporting = jobValue(file, "report-near-limits");
+    const check = jobValue(file, "check-full-portability");
+    expect(reporting).toMatchObject({
+      needs: ["full-portability", "full-portability-timing"],
+      if: "${{ !cancelled() }}",
+      "runs-on": "ubuntu-latest",
+      permissions: { actions: "read", contents: "read" },
+    });
+    expect(jobValue(file, "full-portability").strategy).toMatchObject({ matrix: { include: [
+      { os: "windows-latest", total: NIGHTLY_SHARD_COUNTS.Windows },
+      { os: "macos-latest", total: NIGHTLY_SHARD_COUNTS.macOS },
+      { os: "ubuntu-latest", total: NIGHTLY_SHARD_COUNTS.Linux },
+    ] } });
+    const setup = (check.steps as unknown[]).slice(0, -1);
+    const steps = reporting.steps as unknown[];
+    expect(steps.slice(0, setup.length)).toEqual(setup);
+    expect(steps.slice(setup.length)).toMatchObject([
+      {
+        "continue-on-error": true,
+        env: { GH_TOKEN: "${{ github.token }}" },
+        run: expect.stringContaining('gh run download "$GITHUB_RUN_ID" --name "$archive" --dir "$destination"'),
+      },
+      { run: 'npm run -s portability:near-limits -- "$RUNNER_TEMP/full-portability-reports" "$RUNNER_TEMP/near-limit-cases" "$GITHUB_RUN_ATTEMPT"' },
+      { uses: expect.stringMatching(/^actions\/upload-artifact@/u), with: {
+        name: "full-portability-near-limits-${{ github.run_attempt }}",
+        path: "${{ runner.temp }}/near-limit-cases/*.json",
+        "if-no-files-found": "error",
+        "retention-days": 90,
+      } },
+    ]);
+    expect(steps[setup.length]).toMatchObject({
+      run: expect.stringContaining('destination="$RUNNER_TEMP/full-portability-reports/$archive"'),
+    });
+    expect((steps[setup.length] as { run: string }).run).toContain('-$GITHUB_RUN_ATTEMPT$');
+    const { jobs } = load(file) as { jobs: Record<string, { steps: unknown[] }> };
+    expect(Object.keys(jobs).filter(name => JSON.stringify(jobs[name]?.steps).includes("portability:check")))
+      .toEqual(["check-full-portability"]);
+    expect(JSON.stringify(reporting)).not.toContain("portability-known-failures.json");
   });
 
   it("selects workflow lint when a local action changes", async () => {
