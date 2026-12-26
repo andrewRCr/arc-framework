@@ -9,14 +9,14 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-workflow-eval-harness.md`
-- **Task List:** [none]
+- **Task List:** `tasks-workflow-eval-harness.md`
 
 - **Current Workflow:** `generate-tasks`
 - **Last Completed:** Planned stub created from the release-gates behavioral-evaluation capture.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Run generate-tasks from its first step, § Inbound entry check, over `spec-workflow-eval-harness.md`.
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `e02ad1dc9569e078a2fdacdb1c1a1c46e21e791e`
 - **Commit at Handoff:** `74a6dc28ca56d37767edc65d5f633bb6552bbf4e`
