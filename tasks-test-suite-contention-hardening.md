@@ -769,8 +769,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The Errand that reads the success run after landing exists before landing, held until this change merges, so
   closeout cannot lose it.
 
-    - A personal § Errand capture through `arc-inbox`, held until this change's pull request merges, carrying the
-      success run's reading rules, its length setting and when the known-failures check starts counting time limits.
+- _Outcome:_ Captured as the personal Errand `715cac79`, waiting on this change's pull request merging: it carries the
+  success run's reading rules, the table's success-run setting, which the first derivation sets, and the point at which
+  the known-failures check starts counting time limits.
 
 ### `[ ]` **6.6 Read a dispatch's near-limit list and the script's lists** — validate exit criterion at segment scope
 
