@@ -2,7 +2,21 @@
 
 import { describe, expect, it } from "vitest";
 
+import { TEST_COST_VITEST_TIMEOUT_META } from "../../src/lib/test-cost/metrics.js";
+import { E2E_CASE_TIMEOUT } from "../helpers/project-time-limits.js";
 import { runCli } from "../helpers/run-cli.js";
+import { unscaledTimeLimit } from "../helpers/time-limit.js";
+
+it("records the project default timeout", ({ task }) => {
+  expect(task.meta).toHaveProperty(TEST_COST_VITEST_TIMEOUT_META, E2E_CASE_TIMEOUT);
+});
+
+it("records an explicit case timeout", {
+  // eslint-disable-next-line arc/time-limit-class -- the test reads back this exact options timeout from Vitest metadata
+  timeout: unscaledTimeLimit(7_319),
+}, ({ task }) => {
+  expect(task.meta).toHaveProperty(TEST_COST_VITEST_TIMEOUT_META, 7_319);
+});
 
 const pages = [
   { path: ["start"], examples: ["arc start my-work", "arc start fresh-work --new", "arc start my-work --here"], notes: ["planned target", "new target"] },

@@ -91,7 +91,7 @@ export default defineConfig({
           name: "unit",
           runner: "__tests__/helpers/unit-process-runner.ts",
           root: packageRoot,
-          setupFiles: ["__tests__/helpers/unit-setup.ts"],
+          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts", "__tests__/helpers/unit-setup.ts"],
           include: ["__tests__/unit/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...ISOLATED_UNIT_MOCK_FILES],
           // Module-mocking files are quarantined to the `unit-mocks` tier, so the
@@ -106,7 +106,7 @@ export default defineConfig({
           name: "unit-mocks",
           runner: "__tests__/helpers/unit-process-runner.ts",
           root: packageRoot,
-          setupFiles: ["__tests__/helpers/unit-setup.ts"],
+          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts", "__tests__/helpers/unit-setup.ts"],
           include: [...ISOLATED_UNIT_MOCK_FILES],
           isolate: true,
           ...unitTimeLimits,
@@ -117,7 +117,11 @@ export default defineConfig({
         test: {
           ...integrationTest,
           name: "integration",
-          setupFiles: ["__tests__/helpers/store/projection/index-schema-guard.ts", "__tests__/helpers/removal-sweep.ts"],
+          setupFiles: [
+            "__tests__/helpers/test-timeout-metadata.ts",
+            "__tests__/helpers/store/projection/index-schema-guard.ts",
+            "__tests__/helpers/removal-sweep.ts",
+          ],
           include: ["__tests__/integration/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...timingTests, ...burstTests],
         },
@@ -127,6 +131,7 @@ export default defineConfig({
         test: {
           ...integrationTest,
           name: "integration-timing",
+          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts"],
           include: timingTests,
           // Finish the parallel group before collecting uncontended operation medians.
           sequence: { groupOrder: 1 },
@@ -137,6 +142,7 @@ export default defineConfig({
         test: {
           ...integrationTest,
           name: "integration-bursts",
+          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts"],
           include: burstTests,
           // Keep unrelated selected tests outside the twenty-writer workload.
           sequence: { groupOrder: 2 },
@@ -147,7 +153,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           root: packageRoot,
-          setupFiles: ["__tests__/helpers/removal-sweep.ts"],
+          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts", "__tests__/helpers/removal-sweep.ts"],
           include: ["__tests__/e2e/**/*.test.ts"],
           globalSetup: ["__tests__/e2e/global-setup.ts"],
           testTimeout: E2E_CASE_TIMEOUT,

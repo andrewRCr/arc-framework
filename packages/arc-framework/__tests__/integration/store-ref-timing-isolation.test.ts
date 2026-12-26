@@ -1,7 +1,8 @@
 /** The store check's invocation keeps operation measurements and contention workloads outside parallel test execution. */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { createVitest } from "vitest/node";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
@@ -13,16 +14,36 @@ const isolatedSuites = ["store-ref-timing", "store-ref-projection-timing", "stor
   "store-ref-projection-bursts-separate"];
 const selectedSuites = ["store-ref-parallel-a", "store-ref-parallel-b", ...isolatedSuites];
 
+it("loads only the timeout metadata setup in the measurement projects", async () => {
+  const packageRoot = resolve(import.meta.dirname, "../..");
+  const projects = ["integration-timing", "integration-bursts"];
+  const controller = await createVitest("test", {
+    config: join(packageRoot, "vitest.config.ts"), project: projects, watch: false,
+  });
+  try {
+    const setupFile = join("__tests__", "helpers", "test-timeout-metadata.ts");
+    for (const name of projects) {
+      const project = controller.projects.find(project => project.name === name);
+      const setupFiles = project?.config.setupFiles.map(file => relative(packageRoot, file));
+      expect.soft(setupFiles, name).toEqual([setupFile]);
+    }
+  } finally {
+    await controller.close();
+  }
+});
+
 it("runs timing and bursts once without overlap while ordinary store suites still overlap", async () => {
   const fixture = await makeVitestControllerFixture();
   try {
     await rm(join(fixture.packageRoot, "vitest.config.mjs"));
-    await copyLiveDependencies(resolve(import.meta.dirname, "../.."), fixture.packageRoot, ["vitest.config.ts"]);
+    await copyLiveDependencies(resolve(import.meta.dirname, "../.."), fixture.packageRoot, [
+      "vitest.config.ts",
+      "__tests__/helpers/test-timeout-metadata.ts",
+    ]);
     const directory = join(fixture.packageRoot, "__tests__/integration");
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, "global-setup.ts"), "export function setup() {}\n");
-    // the integration project's setup files guard real index writes and finish real fixture removals, and these
-    // synthetic suites make neither.
+    // the synthetic suites need no index write guard or fixture removal
     for (const name of ["store/projection/index-schema-guard.ts", "removal-sweep.ts"]) {
       const setupFile = join(fixture.packageRoot, "__tests__/helpers", name);
       await mkdir(dirname(setupFile), { recursive: true });
