@@ -566,7 +566,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           turn and another's waiting turn while the next case's setup, its turn and a worker its turn starts see only
           its own value; a worker stands in for a child process, which the unit tier refuses. Commit `b05e574286`.
 
-    - `[ ]` **5.R.c Build each shared template for its keyed store**
+    - `[x]` **5.R.c Build each shared template for its keyed store**
         - `initializedRepository` in `initialized-repository.ts` takes an optional `store`, and its build gives
           `arc init` and its committing `git` the store the template is keyed on, as `delivery-position-suite.ts`'s
           template and the review-response block's in `errand.e2e.test.ts` now do; a caller that names no store still
