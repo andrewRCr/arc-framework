@@ -1213,7 +1213,7 @@ under 39,000 bytes.
   described as the caller's. The tests missed the stale base because their helper moved it from the unit's own checkout;
   it now restores the last-fetched ref. See `notes-review-orchestration-right-sizing.md` § Amendments, A12.
 
-### `[ ]` **7.R3 An Errand's fix is asked no question nothing reads — D1.11, D2.11 (A13)**
+### `[x]` **7.R3 An Errand's fix is asked no question nothing reads — D1.11, D2.11 (A13)**
 
 - _Goal:_ After publication, an Errand's findings ask puts no question about a shipped outcome or a deferral, while a
   design unit's ask puts both for each fix, and the shipped text says so (A13).
