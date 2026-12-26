@@ -967,7 +967,8 @@ place.
 
     - `[ ]` **6.1.c Keep a run to what it began as**
         - Build `test-first` (one behavior at a time):
-            - a trial with another model, reasoning level, locked tool or scenario file does not join
+            - a trial with another model, reasoning level, locked tool or scenario file does not join, and a screen's
+              three more trials keep to the same terms and the same commit as the run they follow
             - a level that moved during a run leaves it unfinished until its plain trials have run
             - a release run that a batch made without the release command is a last result like any other once it is
               complete
