@@ -712,14 +712,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - _Goal:_ Every case that runs, in every project, carries its effective limit in its report row's `meta`.
 
-    - A setup file of its own records `TEST_COST_VITEST_TIMEOUT_META` in every project, apart from
-      `__tests__/helpers/unit-setup.ts`, whose guards stay with the unit projects. `integration` loads
-      `index-schema-guard.ts` today, and `integration-timing`, `integration-bursts` and `e2e` load none.
-    - The setup files' consumers follow: the copied-config stubs in `store-ref-timing-isolation.test.ts`, the list in
-      `native-vitest-config.test.ts`, and `__tests__/reach/store-suites.json`, which `check-store-environment.test.ts`
-      holds to the `integration` project's setup files.
-    - Build `test-first` (one behavior at a time):
-        - a running case in each project records its effective limit, inherited or explicit
+- _Outcome:_ `__tests__/helpers/test-timeout-metadata.ts` records each case's `task.timeout` under
+  `TEST_COST_VITEST_TIMEOUT_META` and loads first in all six projects; `unit-setup.ts` keeps only its guards, and the
+  timing and burst projects load nothing else. A case in `unit`, `unit-mocks`, `integration` and `e2e` reads back its
+  inherited and explicit limits, and `store-ref-timing-isolation.test.ts` checks the two measurement projects' resolved
+  setup files, so their measured cases stay as they are. The copied-config fixtures, `store-suites.json` and the
+  store-environment test follow; the store-override and removal-sweep fixtures keep their own setup files.
 
 ### `[ ]` **6.2 List the near-limit cases in the nightly — § 9**
 
