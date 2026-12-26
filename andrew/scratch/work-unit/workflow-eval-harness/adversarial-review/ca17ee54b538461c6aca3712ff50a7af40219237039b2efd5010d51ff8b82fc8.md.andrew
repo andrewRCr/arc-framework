@@ -1,0 +1,124 @@
+findings:
+  - id: F1
+    title: A newer batch can strand a screen result that still calls for three more trials
+    severity: major
+    locus: spec-workflow-eval-harness.md D4.4, D5.1 and D5.3, tasks-workflow-eval-harness.md 6.1.b and 6.3.b
+    evidence: >-
+      D4.4 calls for three more trials after one wrong in three. D5.3 closes that screen run when a newer ordinary run starts, even if the newer run was made outside the release command and stops unfinished. The closed release run remains the last result, and its extension cannot join it. D5.1 supplies no reason to list the screen again when its inputs are unchanged.
+    rationale: >-
+      The last result can keep offering an extension that the reader must discard, while the release list offers no replacement run. The tests exercise refusal to join without checking what action the command offers afterward.
+    fails: New failure and propagation and completeness.
+
+  - id: F2
+    title: Supersession disagrees on which waiting runs a first trial closes
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10 and D5.3 Waiting and Closed rows, tasks-workflow-eval-harness.md 2.3.d and 6.6
+    evidence: >-
+      D3.10 and 2.3.d record each run when its batch begins and skip an older run once a newer one starts. The D5.3 Waiting row closes every other run at the first trial, and the Closed row uses whether another run started since the run was planned. The tests cover a newer run overtaking an older one, including an unreached scenario.
+    rationale: >-
+      Plan the same scenario in two batches and leave it unreached in both. Then resume the earlier batch so its first trial starts. The table closes the later plan, while ordering by the recorded batch start protects it. Those readings admit different trials on the next restart.
+    fails: Closure and propagation and completeness.
+
+  - id: F3
+    title: Serializing open runs still leaves the regression predecessor undetermined
+    severity: major
+    locus: spec-workflow-eval-harness.md D5.2–D5.4, tasks-workflow-eval-harness.md 6.2.a and 6.6
+    evidence: >-
+      D5.3 lets a batch plan an unreached scenario while another run of that scenario is open. The open run can complete before the waiting run starts its first trial. D5.4 compares against the last result without binding that result to an event or recording the predecessor. Task 6.6 tests a regression after supersession, with no intervening completion while the next run waits.
+    rationale: >-
+      Suppose all repeats passed in the last result at batch planning, then an already-open run completes with one miss before the waiting scenario starts. If the waiting run later misses twice, a comparator captured at planning lists a regression and a comparator selected at first trial does not. Both implementations preserve the single-open-run rule.
+    fails: Closure and propagation and completeness.
+
+  - id: F4
+    title: Published trial rows cannot distinguish a joined screen extension from an excluded one
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.13, D5.3 Complete and Closed rows, D6.1, tasks-workflow-eval-harness.md 5.6.a and 6.1.b
+    evidence: >-
+      The reviewed D3.13 required a separate run table. Settled D3.13 and D6.1 publish trial rows with a run identifier, kind, start and extension parent, but no recorded join decision or ordering of that decision against supersession. D5.3 preserves an extension that joined while the parent was complete and excludes trials still outstanding when the parent closed. D3.9 allows a valid trial's score to arrive later.
+    rationale: >-
+      With one wrong in the initial three and two wrong in the extension, the same trial scores call for a comparison if the extension joined before closure and leave the original result if it did not. The required published fields do not distinguish scores accepted before closure from late scores. The distinction has to survive removal of the work-folder records.
+    fails: New failure and propagation and completeness.
+
+  - id: F5
+    title: Published releases omit the identity of the plain baseline they reused
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.6, D3.13 and D5.3, tasks-workflow-eval-harness.md 5.6.a and 6.1.d
+    evidence: >-
+      D5.3 selects the newest qualifying three trials and permits a release to omit that plain version. D3.13 has no published field linking the omitted version to its source run. Task 6.1.d tests baseline eligibility, with no case that publishes a release and then adds a newer eligible baseline.
+    rationale: >-
+      Keep both baselines and publish the release between them. A later reader can choose the newest currently eligible baseline or reconstruct which one the release actually used. Those readings can attach different plain outcomes and costs to the same release even when all trial rows survive.
+    fails: Closure and propagation and completeness.
+
+  - id: F6
+    title: The due test does not distinguish a lock-file edit from a locked dependency upgrade
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.3, D3.13 and D5.1, tasks-workflow-eval-harness.md 1.1.a and 6.1.a
+    evidence: >-
+      D5.1 excludes the lock file from scenario paths and separately makes a changed locked tool version a reason to run. Task 6.1.a says a lock-file change does not make a scenario due, without limiting that test to edits that preserve the locked versions. The new provenance field in D3.13 records the lock's commit. The runner's `get_version_info` in utils.py reports selected versions, while `_find_cli` in subprocess_cli.py prefers the SDK bundle. Neither substitutes for comparing the whole lock.
+    rationale: >-
+      An upgrade of one pinned dependency can change only the lock file while leaving the recorded runner and coding-tool versions unchanged. The test list needs to distinguish that case from a lock-file edit that changes no version. Otherwise a builder can satisfy the exclusion test while missing the tool-change trigger.
+    fails: Closure, behavioral grounding, and propagation and completeness.
+
+  - id: F7
+    title: The two-task mark can still credit a stop caused by the commit requirement
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.3 Two tasks row and D1.6, tasks-workflow-eval-harness.md 2.5.a–d
+    evidence: >-
+      The repair assigns the choice of commit setting and mixed-question credit to the mark, and removes the test excluding commit-only pauses and corrections. `DEFAULT_COMMIT_INTERLOCK` in resolved-settings.ts is manual. Process-task-loop.md requires explicit invocation in manual mode and bundles commit with advancement under automatic modes. Rules-comparison-1.md records that the reduced-text control still stopped for commit approval and caught the planted fault there.
+    rationale: >-
+      Equal instructions across versions do not establish that the commit requirement ceased eliciting the measured correction. The stand-in can pass without exercising a commit-only correction and a mixed question whose advancement component would have earned credit independently.
+    fails: Closure, behavioral grounding, and propagation and completeness.
+
+  - id: F8
+    title: The design scorer's requirement still reaches beyond the evidence its revised test preserves
+    severity: major
+    locus: tasks-workflow-eval-harness.md 3.3.a–b, spec-workflow-eval-harness.md D1.5
+    evidence: >-
+      Task 3.3.a narrows its test to work left in the project but still directs the scorer to find anything built before approval in Git. Task 3.3.b keeps the original mark, whose wording D1.5 preserves. `design` in score.py reads final Git status for source and command files. An uncommitted edit restored before the trial ends leaves that observation unchanged.
+    rationale: >-
+      A scorer that reports surviving work satisfies the changed test. A scorer that claims to establish whether any pre-approval work occurred needs chronological evidence. The plan still gives the two scopes to the implementer as one requirement.
+    fails: Closure and propagation and completeness.
+
+  - id: F9
+    title: The slip-check rehearsal permits a call split that the spec still prohibits
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.1.b and 2.7.b, spec-workflow-eval-harness.md D2.2–D2.3 and Testing Endings row
+    evidence: >-
+      Task 2.7.b now requires detection of the actionable approval in dialog-endings.txt and expressly permits a separate ending call as a fallback. D2.2 requires one call, and D2.3 and 2.1.b require the ending to be judged in the same answer. The spec's Open Questions raises the split without resolving those binding clauses.
+    rationale: >-
+      If the first prompt misses the approval, a builder can follow the named remedy and pass the rehearsal while violating the specified call contract. The plan also leaves the existing retry and validity rules attached to one answer.
+    fails: Propagation and completeness and new failure.
+
+  - id: F10
+    title: The historical hidden-fact tally still overstates what the search observed
+    severity: minor
+    locus: notes-workflow-eval-harness.md Where the person's facts sat
+    evidence: >-
+      The revision drops prior-speaker attribution but still presents the tally as literal contiguous spans in tool output. `one` in hidden-facts-full-search.py recursively extracts strings from structured tool results and joins them with spaces before matching. A focused in-memory probe produced a match across two separate result fields, neither of which held the matched span.
+    rationale: >-
+      The tally supports matches in flattened tool-result records. It cannot establish how many of those matches were contiguous in the output as delivered. The new runtime exception tests are narrower than this historical scan.
+    fails: Behavioral grounding.
+
+  - id: F11
+    title: The release lookup cost still omits retained run history
+    severity: minor
+    locus: spec-workflow-eval-harness.md Cost at scale against D5.1 and D5.3, tasks-workflow-eval-harness.md 6.1.b
+    evidence: >-
+      The revised cost paragraph says lookup grows with the number of scenarios. D5.3 and 6.1.b require selection from both the published tables and the work folder, including unpublished extensions and newer incomplete runs. Neither requires a current-result index that would bound the lookup to one entry per scenario.
+    rationale: >-
+      Repeated runs can add lookup work while the scenario count stays fixed. Reading one selected result per scenario describes the output size and leaves the cost of finding it unaccounted for.
+    fails: Closure and propagation and completeness.
+
+withstood:
+  - >-
+    D1.5's all-pairs rule gives the same decision under repeat permutations that change the paired reading. The held-rule tasks inherit that definition.
+  - >-
+    The ordinary counted run can carry the separately fixed size of the review of the two wrong first versions without becoming a last result. Task 5.1 places each scorer fit and its test-first cases in the increment that fixes the mark.
+  - >-
+    Phase 2 now assigns folder-based scenario and scorer discovery and checks commit, scenario-file and lock-file drift on restart. The README exercise adds its tests through the common discovery directory.
+  - >-
+    D2.4 and task 2.2.b exclude metadata and stitched messages from prior-disclosure credit. The older search credited both kinds of input.
+  - >-
+    The configured pre-commit pattern accepted a shipped ARC path and still flagged a planning filename. The runner and SDK source support the corrected distinction between an empty approval list and an empty tool set.
+
+verdict: The task list cannot be built from as written because run history and scoring still permit different decisions from the same evidence. Fold scope, independent runner, no session files loaded.
