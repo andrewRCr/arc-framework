@@ -494,8 +494,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The table records the runs, settings, source revision and reviewed inputs it came from, and given them the
   script reproduces its raises while the runs' reports are kept.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24, and § Amendments A9
-  to A11
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24, § Amendments A9 to
+  A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
 
     - Build `test-first` (one behavior at a time):
         - § 8.6's record: every run ID and attempt read with its platform, the settings and the source revision
@@ -510,8 +510,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Build `test-first` (one behavior at a time):
             - the record holds each run read by ID, attempt, head, platforms and kind, which of them located the rows,
               the name and digest of each report archive read, and a digest of the script's own output (§ 2)
-            - a run named to the script, or one a record names, with no report at its attempt, or a report whose digest
-              differs, stops it before it writes
+            - a run named to the script with no report at its attempt, or a report archive a record names that is
+              missing or whose digest differs, stops it before it writes; a run recorded with no archive replays with
+              none
             - a replay checks out the recorded source revision clean and runs its script on the record alone, with all
               nine settings, the ceiling given as its share of the job and taken to whole milliseconds, and compares its
               output, the table, each class it writes and its lists, with the recorded output digest
@@ -529,8 +530,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - _Amended in:_ 5.4.R (A11)
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24, and § Amendments A9
-  to A11
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24, § Amendments A9 to
+  A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
 
     - _Note:_ Before this task starts, the default polling deadlines (`vi.waitFor`, `expect.poll` and `vi.waitUntil`
       without a timeout) go through the amendment gate (`notes-test-suite-contention-hardening.md` § Task 4.3's audit,
@@ -622,19 +623,24 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `[ ]` **5.R3.a List what to name and class**
         - At the head, after 5.R2.b's search: every `vi.waitFor`, `vi.waitUntil` and `expect.poll` call under
           `__tests__/` given no timeout, one in code a test generates for its child included
-          (`focused-test-runtime.test.ts`); every watchdog timer on a bare value; `batch-reader.test.ts`'s limit, read
-          after it switches `process.platform`; every binding that reaches another's class call, as `NESTED_CALL_LIMIT`
-          reaches `CALL_LIMIT`'s through `nestedRunLimit` in `call-limit.ts`; and every hook, helper and test-body limit
-          a reviewed input will name, the pair sides and the config's hook defaults among them, that has no binding a
+          (`focused-test-runtime.test.ts`); every deadline in generated code, as the 45 s one in
+          `dev-build-replaced.test.ts`, with a generated limit a test checks, as in `deny-read.test.ts`, kept unscaled
+          (§ 1.9); every watchdog timer on a bare value; `batch-reader.test.ts`'s limit, read after it switches
+          `process.platform`; every binding that reaches another's class call, as `NESTED_CALL_LIMIT` reaches
+          `CALL_LIMIT`'s through `nestedRunLimit` in `call-limit.ts`; and every hook, helper and test-body limit a
+          reviewed input will name, the pair sides and the config's hook defaults among them, that has no binding a
           reference can name. The list goes into the notes' § Amendments A9 to A11 before anything changes.
 
     - `[ ]` **5.R3.b Name and class them in one commit**
         - Each listed limit takes a named binding, the config's hook defaults through a helper's; each binding that
           reaches another's class call a class call of its own at the same value; each default poll an explicit class at
-          today's 1 s, a generated one through a class its test passes in; each bare watchdog a class at today's value;
-          and `batch-reader.test.ts` reads its limit before the switch. No limit's value changes.
+          today's 1 s, a generated one through a class its test passes in; each generated deadline a class its test
+          passes in at today's value; each bare watchdog a class at today's value; and `batch-reader.test.ts` reads its
+          limit before the switch. No limit's value changes.
         - Build `test-first`: the lint rule rejects a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no
-          timeout, and each new binding resolves through `resolveReference` to exactly one declaration.
+          timeout, and each new binding resolves through `resolveReference` to exactly one declaration, a pair's fixed
+          side to its unscaled value in the source at that revision, so 5.R2.a compares with the value the source holds,
+          never a copied one.
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
@@ -652,7 +658,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.5.b Run the first derivation**
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
-          lifted run (4.5), the last three by run ID. The window read goes into the notes.
+          lifted run (4.5), the last three by run ID. The window read goes into the notes. The lifted run's first read
+          names all 13 Windows archives 4.5 read, or the derivation stops, since its samples exist nowhere else.
         - The session edits each row the script lists, and the diff names those edits. The session proposes each named
           setting's default from the measurement, and the same diff's review settles them.
         - Each group the script lists takes a recorded disposition in the diff: an edit at its call, or no edit with its
