@@ -582,9 +582,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `wu-reconcile.e2e.test.ts`, `errand.e2e.test.ts` and `delivery-plan.e2e.test.ts` reach their case on its typed
           test context, and `integration-landing-link-native.test.ts` registers its cleanups on its case's context. In
           `per-case-cleanup.test.ts` a finished case's late value and directory arrive during the next case, which
-          neither reads nor removes them. The 34 cleanups in a case's own `finally` are unchanged.
+          neither reads nor removes them. The 34 cleanups in a case's own `finally` are unchanged. Commit `dc5414848e`.
 
-    - Each changed file's tests pass in every tier that runs them.
+- _Outcome:_ Each changed file's tests passed in the integration and E2E tiers that run them, at each of 5.R's commits.
+  5.R.c landed before 5.R.b, since the in-repo blocks 5.R.b moved off the process's override need a template that names
+  its store, and a suite that passes each case's signal needs its shared template built outside any case. Commits
+  `25802b7e05`, `b05e574286` and `dc5414848e`.
 
 ### `[x]` **5.R2 Keep the limits that must outlast a helper's — § 1.6, § 8.3, § 8.4 (A7)**
 
