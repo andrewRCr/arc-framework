@@ -76,7 +76,7 @@ describe("two ends in the default layout", () => {
     const result = success(await h.a.store.push());
     expect(result.publishes.every(({ status }) => status !== "failed")).toBe(true);
     expect(result.pulls.flatMap(({ notices }) => notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.reference.owner }));
-    expect(result.pulls.flatMap(({ notices }) => notices).some(({ kind }) => kind === "ended-twice")).toBe(false);
+    expect(result.pulls.flatMap(({ notices }) => notices).some(({ kind }) => kind === "ended-twice" || kind === "conflict-filed")).toBe(false);
     if (published === "archive") {
       expect(success(await h.a.store.read({ reference: h.reference })).placement).toMatchObject({ kind: "completed", quarter: publishedQuarter });
       expect(await h.a.store.read({ reference: h.transition })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });

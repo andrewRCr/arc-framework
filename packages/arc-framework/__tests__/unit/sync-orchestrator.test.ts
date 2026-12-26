@@ -549,7 +549,7 @@ describe("handleSync orchestrator matrix dispatch", () => {
     expect(pushedBranchInvocations()).toEqual([]);
     expect(outcome.cell).toBe("noop");
     expect(outcome).toMatchObject({
-      worktree: { action: "skip", result: "skipped", detail: "not-configured" },
+      worktree: { action: "skip", result: "skipped", detail: "not-configured", reason: expect.stringContaining("`main` has no upstream branch") },
       exitCode: 0,
     });
   });

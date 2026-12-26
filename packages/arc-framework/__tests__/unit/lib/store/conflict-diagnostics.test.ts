@@ -1,6 +1,6 @@
 /** the commands named for a conflicted design unit follow where its record sits */
 import { expect, it } from "vitest";
-import { describeConflictExit } from "../../../../src/lib/store/conflict-diagnostics.js";
+import { describeConflictExit, filedConflictNotices } from "../../../../src/lib/store/conflict-diagnostics.js";
 import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 
 const uid = "36c46f30-0bee-4913-8e16-1a12cd05dfdf", first = "72196b45-962c-40d1-816c-a68bcbb6c9e3", second = "0f3c8b8a-3c35-4506-8b08-00d02651ffe4";
@@ -30,4 +30,14 @@ it.each([
 
 it("names no command when a conflict lacks its owner's UID", () => {
   expect(describeConflictExit({ conflicts: [conflict(first), conflict(second, { type: "work-item", name: "design" })], placement: archived })).toBe("");
+});
+
+it("names a review pass by its activity and number", () => {
+  const owner = { type: "work-item", name: "design", uid }, label = { actor: "andrew@other", time: "2026-12-26T12:00:00.000Z" };
+  const record = RecordReferenceSchema.parse({ owner, kind: "review/adversarial-pass", key: { activity: "code-review", number: 2 } });
+  const reference = RecordReferenceSchema.parse({ owner, kind: "review/conflict-record", key: first });
+  const clash = { record, location: { kind: "record" as const }, base: null, current: { value: null, label }, incoming: { value: null, label } };
+  const [notice] = filedConflictNotices([{ clash, record, reference, archived: false }], undefined, () => false);
+  expect(notice).toMatchObject({ condition: expect.stringContaining("Two versions of review/adversarial-pass code-review pass 2 for design clashed."),
+    remedy: { text: expect.stringContaining(`arc store conflict ${uid} review/conflict-record ${first} --discard`) } });
 });

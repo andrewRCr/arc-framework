@@ -127,7 +127,7 @@ const personalPaths: Partial<Record<KindId, (identity: Slug, key: RecordReferenc
 };
 
 /** Whether any view could lay a record in a checkout under this identity, before its owner's placement is read. */
-export function projectableRecord(identity: Slug, reference: RecordReference): boolean {
+export function projectableRecord(identity: Slug | null, reference: RecordReference): boolean {
   if (KIND_REGISTRY[reference.kind].projection === "never") return false;
   if (reference.owner.type !== "person") return true;
   const path = reference.owner.name === identity ? personalPaths[reference.kind]?.(identity, reference.key) ?? null : null;

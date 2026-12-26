@@ -181,13 +181,16 @@ describe("arc sync over an off-branch store", () => {
     expect(quiet.state).not.toHaveProperty("notices");
   });
 
-  it("says when a branch it may not push has no upstream", async () => {
+  it.each([
+    { state: "no-upstream", ahead: 0, reason: "`topic` has no upstream branch, so it may never have been pushed." },
+    { state: "local-ahead", ahead: 2, reason: "2 unpushed commit(s) on `topic`." },
+  ])("says what a branch it may not push still has to publish: $state", async ({ state, ahead, reason }) => {
     pushSetting.value = "manual";
-    mockInspection.mockResolvedValueOnce({ state: "no-upstream", ahead: 0, behind: 0, branch: "topic", upstreamBranch: null, remoteEvidence: "not-applicable" });
+    mockInspection.mockResolvedValueOnce({ state, ahead, behind: 0, branch: "topic", upstreamBranch: null, remoteEvidence: "not-applicable" });
     const outcome = await syncJson(store(PULLED));
     expect(events).not.toContain("branch-push");
-    expect(events).toContain("info: Worktree: `topic` has no upstream branch, so it may never have been pushed.");
-    expect(outcome).toMatchObject({ exitCode: 0, worktree: { action: "skip", result: "skipped", detail: "not-configured" } });
+    expect(events).toContain(`info: Worktree: ${reason}`);
+    expect(outcome).toMatchObject({ exitCode: 0, worktree: { action: "skip", result: "skipped", detail: "not-configured", reason } });
   });
 
   it("leaves the state push reported as succeeded when the branch push fails", async () => {

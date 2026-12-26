@@ -206,6 +206,8 @@ export interface LegOutcomeRecord {
   action: string;
   result: "success" | "skipped" | "blocked" | "failed" | "noop";
   detail?: string;
+  /** what a branch that sync left alone still has to publish */
+  reason?: string;
   /** Why the push gate refused a failed worktree push, when the gate recorded a refusal for it. */
   gate?: PushGateRefusal;
 }
@@ -461,18 +463,19 @@ async function executeBranchLeg(ctx: BranchLegContext, worktree: StoreWorktreeAc
       ctx.output.log.warn(worktreeBlockGuidance(worktree));
       return { record: { action: "skip", result: "blocked", detail: worktree.reason }, failed: true };
     case "skip-not-configured":
-      reportUnpushedBranch(ctx);
-      return { record: { action: "skip", result: "skipped", detail: "not-configured" }, failed: false };
+      return { record: skipUnconfiguredPush(ctx), failed: false };
   }
 }
 
-/** say what a branch that sync leaves alone still has to publish */
-function reportUnpushedBranch(ctx: BranchLegContext): void {
-  if (ctx.branch === null) return;
-  if (ctx.worktreeState === "local-ahead") ctx.output.log.info(`Worktree: ${ctx.worktreeAhead} unpushed commit(s) on \`${ctx.branch}\`.`);
-  if (ctx.worktreeState === "no-upstream") {
-    ctx.output.log.info(`Worktree: \`${ctx.branch}\` has no upstream branch, so it may never have been pushed.`);
-  }
+/** leave the branch alone, and say what it still has to publish */
+function skipUnconfiguredPush(ctx: BranchLegContext): LegOutcomeRecord {
+  const record: LegOutcomeRecord = { action: "skip", result: "skipped", detail: "not-configured" };
+  const reason = ctx.branch === null ? undefined
+    : ctx.worktreeState === "local-ahead" ? `${ctx.worktreeAhead} unpushed commit(s) on \`${ctx.branch}\`.`
+    : ctx.worktreeState === "no-upstream" ? `\`${ctx.branch}\` has no upstream branch, so it may never have been pushed.` : undefined;
+  if (reason === undefined) return record;
+  ctx.output.log.info(`Worktree: ${reason}`);
+  return { ...record, reason };
 }
 
 /** The cell a store sync reports: the state leg beside the worktree's own decision. */
@@ -652,8 +655,7 @@ async function executeSingleLeg(ctx: ExecuteContext): Promise<ExecutedOutcome> {
     worktreeRecord = pushed.record;
     worktreeFailed = pushed.failed;
   } else {
-    worktreeRecord = { action: "skip", result: "skipped", detail: "not-configured" };
-    reportUnpushedBranch(ctx);
+    worktreeRecord = skipUnconfiguredPush(ctx);
   }
 
   return { cell: decision.cellName, worktree: worktreeRecord, exitCode: worktreeFailed ? 1 : 0 };

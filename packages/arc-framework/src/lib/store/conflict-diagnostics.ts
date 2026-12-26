@@ -5,7 +5,6 @@ import type { ConflictRecord, SideLabel } from "./conflict.js";
 import type { RecordReference } from "./identity.js";
 import type { ReadPlacement } from "./placement.js";
 import type { StoreRefusal } from "./refusal.js";
-import type { KindDefinition } from "./registry.js";
 import type { PullNotice } from "./sync.js";
 
 /** The resolution route for every named conflict record. */
@@ -50,45 +49,48 @@ export function describeConflictExit(record: { conflicts: readonly RecordReferen
     + ` keep any text you need, ${discard}, arc sync and arc materialize ${first.reference.owner.name}, then edit the file there.`;
 }
 
-/** a clash a merge filed, with the reference of the conflict record that keeps it */
-export interface FiledConflict { readonly clash: ConflictRecord; readonly reference: RecordReference }
+/** a clash a merge filed, with its record and conflict record under the names they have after the merge */
+export interface FiledConflict { readonly clash: ConflictRecord; readonly record: RecordReference; readonly reference: RecordReference; readonly archived: boolean }
 
 /**
  * report the clashes a merge filed, one notice for each record. each says whose version stays current, whose is set
  * aside, and which commands settle that kind of record.
  * @param writer - this clone's own label, so that a notice can say which version is its own
+ * @param hasFile - whether a checkout can hold the record's file
  */
-export function filedConflictNotices(filed: readonly FiledConflict[], registry: Readonly<Record<string, KindDefinition>>,
-  writer: string | undefined): PullNotice[] {
+export function filedConflictNotices(filed: readonly FiledConflict[], writer: string | undefined,
+  hasFile: (record: RecordReference) => boolean): PullNotice[] {
   const records = new Map<string, FiledConflict[]>();
   for (const each of filed) {
-    const key = canonicalize(each.clash.record);
+    // two clones that end one item clash here, and the notice about the withdrawn end reports that and may settle it
+    if (each.record.kind === "lineage/transition") continue;
+    const key = canonicalize(each.record);
     records.set(key, [...records.get(key) ?? [], each]);
   }
   return [...records.values()].flatMap((group) => {
     const [first] = group;
     if (first === undefined) return [];
-    const { record, current, incoming } = first.clash;
+    const { record, clash: { current, incoming } } = first;
     const conflicts = group.map(({ reference }) => reference), tokens = conflicts.map(formatConflictToken);
     const saved = ({ actor, time }: SideLabel): string => `${actor === writer ? "this clone" : actor} at ${time}`;
     return [{ kind: "conflict-filed" as const, record, conflicts,
       condition: `Two versions of ${nameClash(group)} clashed. The one saved by ${saved(current.label)} stays current. `
         + `The one saved by ${saved(incoming.label)} is set aside as conflict ${tokens.join(", ")}.`,
-      remedy: { text: describeSettlement(group, registry[record.kind]), argv: ["arc", "status", "--conflicts", ...tokens.slice(0, 1)] } }];
+      remedy: { text: describeSettlement(group, hasFile(record)), argv: ["arc", "status", "--conflicts", ...tokens.slice(0, 1)] } }];
   });
 }
 
 /** name the entries or the record a clash is about */
 function nameClash(group: readonly FiledConflict[]): string {
-  const record = group[0]?.clash.record;
+  const record = group[0]?.record, key = record?.key;
   const entries = group.flatMap(({ clash }) => clash.location.kind === "entry" ? [clash.location.id] : []);
-  const subject = [record?.kind, ...typeof record?.key === "string" ? [record.key] : [],
+  const subject = [record?.kind, ...key === undefined ? [] : [typeof key === "string" ? key : `${key.activity} pass ${key.number}`],
     ...record?.owner.type === "project" ? [] : [`for ${record?.owner.name}`]].join(" ");
   return entries.length === 0 ? subject : `${entries.length === 1 ? "entry" : "entries"} ${entries.join(", ")} in ${subject}`;
 }
 
 /** name the commands that settle one record's clashes, which depend on whether a file shows them and how */
-function describeSettlement(group: readonly FiledConflict[], definition: KindDefinition | undefined): string {
+function describeSettlement(group: readonly FiledConflict[], hasFile: boolean): string {
   const conflicts = group.map(({ reference }) => reference), tokens = conflicts.map(formatConflictToken);
   const view = `View both versions: ${tokens.map((token) => `arc status --conflicts ${token}`).join("; ")}.`;
   const resolve = tokens.map((token) => `arc save --resolve ${token}`).join("; ");
@@ -100,13 +102,14 @@ function describeSettlement(group: readonly FiledConflict[], definition: KindDef
   }
   if (clash?.record.kind === "personal/errand-queue") return `${view} Then set the order you want with arc errand queue set and run arc sync.`;
   const removed = clash !== undefined && "value" in clash.current && clash.current.value === null;
-  if (definition?.projection === "never" || removed) {
+  if (!hasFile || removed) {
     // no file shows this record, and only a work item's own conflicts have a command that settles them without one
     const discard = conflicts.flatMap(({ owner, kind, key }) => owner.type === "work-item" && owner.uid !== undefined && typeof key === "string"
       && (kind === "work-item/conflict-record" || kind === "review/conflict-record") ? [`arc store conflict ${owner.uid} ${kind} ${key} --discard`] : []);
     return discard.length === conflicts.length ? `${view} To keep the current version, run ${discard.join("; ")} and arc sync.` : view;
   }
-  return clash?.location.kind === "record" ? `${view} Edit its file to the result you want, then run ${resolve} and arc sync.`
-    : `${view} Edit its file to the text you want and delete the conflict markers, then run arc save and arc sync.`
+  const edit = group[0]?.archived === true ? "It is archived, so run arc edit on its file first, then edit the file" : "Edit its file";
+  return clash?.location.kind === "record" ? `${view} ${edit} to the result you want, then run ${resolve} and arc sync.`
+    : `${view} ${edit} to the text you want and delete the conflict markers, then run arc save and arc sync.`
       + ` If the file shows a notice instead of markers, run ${resolve} in place of arc save.`;
 }

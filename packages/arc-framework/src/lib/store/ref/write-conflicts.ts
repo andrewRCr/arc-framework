@@ -7,6 +7,7 @@ import { filedConflictNotices, type FiledConflict } from "../conflict-diagnostic
 import { RecordReferenceSchema, type RecordReference } from "../identity.js";
 import { expandStoredPath } from "../stored-path.js";
 import type { PullNotice } from "../sync.js";
+import { projectableRecord } from "../projection/desired-paths.js";
 import type { WriteResult } from "../write.js";
 import type { RefBackendContext } from "./context.js";
 import type { CapturedWriteGroup } from "./write-current.js";
@@ -37,7 +38,7 @@ async function fileConflicts(context: RefBackendContext, group: RefWriteGroup, w
 export async function observeFiledConflicts(context: RefBackendContext, filed: readonly FiledConflict[]): Promise<PullNotice[]> {
   if (filed.length === 0) return [];
   const identity = await context.identity();
-  return filedConflictNotices(filed, context.registry, identity === null ? undefined : await context.actor(identity));
+  return filedConflictNotices(filed, identity === null ? undefined : await context.actor(identity), (record) => projectableRecord(identity, record));
 }
 
 /** Append immutable conflict records to a prospective group without changing its subjects. */
@@ -56,7 +57,10 @@ export async function appendRefConflicts(context: RefBackendContext, ref: string
     const content = canonicalize(ConflictRecordSchema.parse(clash));
     group.entries.set(home.path, { path: home.path, mode: "100644", oid: await writeRefBlob(context, content) });
     group.metadata.formats[refFormatKey(reference)] = context.registry[reference.kind].formatVersion;
-    filed.push({ clash, reference });
+    // the merge may have taken a new name from either side, while the clash keeps the one its record had
+    const owner = { ...clash.record.owner, name: group.metadata.slug ?? clash.record.owner.name };
+    filed.push({ clash, record: RecordReferenceSchema.parse({ ...clash.record, owner }), reference: RecordReferenceSchema.parse({ ...reference, owner }),
+      archived: ref.startsWith("refs/arc/history/") });
   }
   return filed;
 }
