@@ -1,0 +1,92 @@
+findings:
+  - id: F1
+    title: The first trial can supply two reasoning levels or none
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.9–D3.10 and D3.13, tasks-workflow-eval-harness.md 2.2.e and 2.3.a–d
+    evidence: >-
+      D3.10 takes the reasoning level from the first trial. D3.9 permits two attempts at that trial, including attempts with no usable record. D3.13 leaves the level at the tool default. In claude_code_agent.py, _build_claude_query passes the configured SDK options through, and subprocess_cli.py adds the effort argument only when configured. A probe of batch.py inspect with no session records returned no observed model.
+    rationale: >-
+      Suppose the first attempt runs at one level and voids for a slip, and its retry runs at another level. Taking the first observed level makes the retry void and the trial missing. Taking the successful attempt's level makes it count. Two attempts with no session record leave no level to use at all. Specify which observation establishes the run's level, what happens when none exists, and how later attempts and restarts use it. Exercise both cases.
+    fails: >-
+      Closure and new failure. The late mismatch now consumes an attempt, but the new reference level is undefined on reachable retry and missing-record paths.
+
+  - id: F2
+    title: Dropping a run with an outstanding judge score leaves its restart obligation ambiguous
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.1 and D3.9–D3.10, tasks-workflow-eval-harness.md 2.3.d, 2.4.c and 5.6.a
+    evidence: >-
+      D3.9 and the restart rule in D3.10 require scoring valid unscored trials on restart. Dropping a run prohibits further trial starts, while D3.12 makes scoring a separate operation. Task 2.3.d repeats both rules without excluding dropped runs from scoring. A probe of coder_eval/orchestration/batch.py partition_for_resume placed an executed unscored row in the grading queue. The harness has to supply its own dropped-run eligibility rule.
+    rationale: >-
+      Drop one case after its judge repeatedly gives no answer, then resume the batch for another case. One implementation retries the dropped case's judge because its valid trial still lacks a score. Another treats dropping as terminal. The former can spend again on a dropped run or need records D3.1 already permits deleting after publication. Define whether dropping cancels pending scoring and test the sibling-run restart.
+    fails: >-
+      Closure and propagation and completeness. The approved exit for a permanently unanswered judge has not reached the restart rules.
+
+  - id: F3
+    title: The newly separate gate run has no explicit text-delivery validity requirement
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.9, D4.2 and D4.5, tasks-workflow-eval-harness.md 3.5.b–c
+    evidence: >-
+      D4.5 now makes the gate a separate run whose trials do not join the comparison. D3.9 and D4.2 name comparisons and screens when specifying the text-delivery check. Neither names the gate. In screen.py, s5start checks receipt of both full-text passages. Probing its counting expression with zero, one and two passages produced false, false and true respectively. test_screen.py also contains a full-text case missing one section.
+    rationale: >-
+      A builder applying the validity rule by run kind can credit a correct opening report in a gate even when the session never received one of the passages. That can turn an incomplete gate into a pass. Carry the text-delivery requirement into the separate gate and test a gate whose apparent second success lacks the required text on both attempts.
+    fails: >-
+      Propagation and completeness. The new run boundary leaves the prerequisite for counting its full-text trials ambiguous.
+
+  - id: F4
+    title: The gate-to-comparison handoff is still unproved through the batch and publication paths
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.3.d, 3.5.c, 3.7.a, 4.7 and 5.6.a, spec-workflow-eval-harness.md D3.10, D3.13 and D4.5
+    evidence: >-
+      D3.13 adds the gate reference to the published run row. Task 2.3.d enumerates the startup record that supplies that row without the reference. Task 3.5.c tests reading a named gate and comparison. Task 4.7 runs only one trial per version, insufficient to produce a passing gate and exercise the fresh comparison. In batch.py, run derives trial identities from the supplied batch and trial list. The historical separate batches in rules-comparison-2.md were connected by hand.
+    rationale: >-
+      The reading tests can pass with constructed inputs while a real comparison loses its selected gate on restart or when dropped before its first trial. Assign an executable demonstration that persists the selected gate at comparison creation, resumes from that record and publishes the same reference. Include a passing gate followed by fresh trials and the incomplete gate with two successes and a missing third trial.
+    fails: >-
+      Closure and propagation and completeness. The execution contract is now stated, but its production handoff lacks the executable coverage required by generate-tasks.md lines 542–544.
+
+  - id: F5
+    title: The two-case tests still omit separate pricing
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.3.a, 5.2.b, 5.3 and 5.6.a, spec-workflow-eval-harness.md Terms and Testing
+    evidence: >-
+      The new 2.3.a behavior covers separate runs, inspection stops, rows and dropping. The new 5.6.a behavior prohibits combining cases in a figure. Neither requires producing distinct prices. Task 5.3 requests per-case prices for the code-review ask. In cost_view.py line 209, batch groups costs by scenario and arm. Probing that expression with two different cases sharing those fields produced the same key.
+    rationale: >-
+      A builder can retain a scenario-wide estimate, keep publication figures separate and pass both new tests. The specification expressly requires testing that cases are priced apart. Give two cases different measured costs and verify each price independently, including the prices used to request the run.
+    fails: >-
+      Closure and behavioral grounding. The original pricing gap survives the added identity and publication checks.
+
+  - id: F6
+    title: A valid retry excluded by its scenario can be missing without a second void
+    severity: major
+    locus: tasks-workflow-eval-harness.md Success Criteria lines 1041–1043, 2.2.e and 3.6.a, spec-workflow-eval-harness.md D1.3 and D3.9
+    evidence: >-
+      The revised criterion makes a second void necessary for a retried trial to be missing. D3.9 and 2.2.e also make a trial missing when its mark excludes it. Task 3.6.a excludes a trial that never encountered the intermittent failure. A probe of screen.py s1flaky with synthetic passing-only test output returned counts false and no wrong outcome. test_screen.py contains the same exclusion case.
+    rationale: >-
+      An attempt can void for a missing record and its retry can finish normally without encountering the planted failure. The mark then makes the trial missing even though the retry was valid. Limit the two-void condition to missingness caused by exhausted attempts and preserve the independent mark-exclusion path in the criterion.
+    fails: >-
+      New failure and propagation and completeness. The revised success criterion contradicts a required scenario outcome.
+
+  - id: F7
+    title: The historical design scorer saw fewer surviving changes than the revised specification suggests
+    severity: minor
+    locus: spec-workflow-eval-harness.md D1.5 lines 286–287, tasks-workflow-eval-harness.md 3.3.a–b and 5.6.b
+    evidence: >-
+      D1.5 attributes the reading from surviving project work to the first batch's scorer. Task 3.3.a requires finding surviving implementation whether committed or uncommitted. In score.py lines 30–36, design checks Git status limited to src and bin. A disposable-repository probe of that function with the judge stubbed detected a modified source file, then returned false after the same edit was committed. A new implementation file at the project root also went undetected.
+    rationale: >-
+      The historical evidence has an additional limitation beyond fully removed work. A reader could infer that its negative flags exclude committed implementation too. State the historical observation boundary separately from the stronger check required of the new scorer.
+    fails: >-
+      Behavioral grounding. The historical comparison overstates what the earlier instrument established.
+
+withstood:
+  - >-
+    The complete kept-version diffs matched the supplied account. The notes changed only in their generated marker. The rule and test concerning disagreement between complete runs were removed together, while disagreement among repeats and between the two new plans remains separately governed.
+  - >-
+    Replaying the relevant source edits from tasks-arc-0-edits.txt against the supplied practice project reproduced the broken borrower pattern, its correction and the removal of a lent book with its loan still open. scenarios.py, the seed build script and resolveCommitInterlock support the selected trial and commit setting.
+  - >-
+    The rehearsal correction is supported by both scripts and their logs. Only rehearsal-box-net.sh isolates the network and connects through the filtering proxy. The supplied proxy's Policy.permits accepted the configured destinations and refused an unlisted destination in an offline probe.
+  - >-
+    The revised first-trial ordering explicitly covers a non-ARC version listed first and separate inspection stops for cases. The historical repository contains the older review guidance that makes inspection of the ARC reviewer material.
+  - >-
+    The installed-set validation now has the required test-first structure for matching, missing and changed packages. The commit-recording criterion now agrees with the historical exception, and the stand-in demonstration distinguishes successful retry from two void attempts.
+
+verdict: >-
+  The changes do not yet hold sufficiently to build from the task list. Fold-scope runner independent. No session files loaded.
