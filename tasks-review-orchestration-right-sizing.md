@@ -1216,28 +1216,15 @@ under 39,000 bytes.
 
 - _Goal:_ The exit criterion is shown on the unit's build through the two workflows, not only by scripted CLI runs.
 
-    - Cite or rerun Task 6.6's scenarios and vehicle matrix on the exact build, and record that build, its installed
-      revision and the effective configuration.
-
-    - Run a clean singleton through the two workflows to its merge on a scratch project, resuming a session between the
-      publication approval and the push, and a partial Errand through `run-errand`; record the asks raised, the two
-      clean review decisions, release stops counted apart, the landing measures and each workflow's size.
-
-    - The clean singleton runs under full protection with a local reader and no tracked verification edit. Read a private
-      delivery plan's entry, return, correction and terminal steps in the installed copy.
-
-    - Run a clean full Errand through `run-errand` to its merge, with a local reader and a change that is not exempt, and
-      record its two asks, the change gate and the merge.
-
-    - Run a full Errand under an accepted stop with a non-blocking post on its pull request before the merge approval
-      and another after it; neither returns it for a new offer.
-
-    - Resume a singleton between the publication approval and the push after base removed content its reads covered:
-      the resumed push routes the difference to its read before it pushes. The reads start before the topic's commit,
-      and base takes that commit and then reverts it after the approval.
-
-    - Request `arc check segment` from the unit's checkout on its intended range, and record its range, base, tree,
-      selections, skips and result. Run by name the tests that read the rewritten texts.
+- _Outcome:_ The exit criterion holds on the package built from this branch and installed against a private repository on
+  GitHub. A clean singleton reached its merge through the two workflows with two review decisions, resumed between the
+  approval and the push; a clean full Errand asked at its change gate and its merge; a full Errand under an accepted stop
+  drew no new offer from two posts; and a partial Errand landed with no review step. A base that removed reviewed content
+  sent the difference to its read before the push. The first walk failed on four gaps, fixed in Task 7.R2, and every
+  scenario was run again. Task 6.6's scenarios and vehicle matrix pass at this head, as do the 93 test files that read
+  the rewritten texts. `arc check segment` passed on the unpublished range from `9aa2d15bb5` to tree `10bba3bb44`:
+  six checks ran and passed, seven were reused, and eleven had no changed input. Build, configuration, asks, measures, sizes and each amendment's evidence:
+  `notes-review-orchestration-right-sizing.md` § The landings on an installed build.
 
 ## **Phase 8:** Verification
 
