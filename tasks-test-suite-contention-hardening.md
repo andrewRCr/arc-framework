@@ -613,26 +613,21 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** inbound `6d42736d`; `notes-test-suite-contention-hardening.md` § Amendments A9 to A11
 
     - `[ ]` **5.R3.a List what to name and class**
-        - At the head, after 5.R2.b's search: every `vi.waitFor`, `vi.waitUntil` and `expect.poll` call under
-          `__tests__/` given no timeout, one in code a test generates for its child included
-          (`focused-test-runtime.test.ts`); every deadline in generated code, as the 45 s one in
-          `dev-build-replaced.test.ts`, with a generated limit a test checks, as in `deny-read.test.ts`, kept unscaled
-          (§ 1.9); every watchdog timer on a bare value; `batch-reader.test.ts`'s limit, read after it switches
-          `process.platform`; every binding that reaches another's class call, as `NESTED_CALL_LIMIT` reaches
-          `CALL_LIMIT`'s through `nestedRunLimit` in `call-limit.ts`; and every hook, helper and test-body limit a
-          reviewed input will name, the pair sides and the config's hook defaults among them, that has no binding a
-          reference can name. The list goes into the notes' § Amendments A9 to A11 before anything changes.
+        - Listed at `b711394cf3` in `notes-test-suite-contention-hardening.md` § Amendments A9 to A11, "5.R3's list",
+          with 5.R2.b's search for ordered pairs run first: five pairs, the six limits their sides need named, the
+          config's three hook defaults, `NESTED_CALL_LIMIT`, 25 default polls in 10 files and one in generated code,
+          four bare deadlines and watchdogs, and `batch-reader.test.ts`'s read after its platform switch.
 
     - `[ ]` **5.R3.b Name and class them in one commit**
-        - Each listed limit takes a named binding, the config's hook defaults through a helper's; each binding that
-          reaches another's class call a class call of its own at the same value; each default poll an explicit class at
-          today's 1 s, a generated one through a class its test passes in; each generated deadline a class its test
-          passes in at today's value; each bare watchdog a class at today's value; and `batch-reader.test.ts` reads its
-          limit before the switch. No limit's value changes.
-        - Build `test-first`: the lint rule rejects a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no
-          timeout, and each new binding resolves through `resolveReference` to exactly one declaration, a pair's fixed
-          side to its unscaled value in the source at that revision, so 5.R2.a compares with the value the source holds,
-          never a copied one.
+        - Each listed limit takes a module-level binding at today's class, the hook defaults through
+          `__tests__/helpers/project-time-limits.ts`; `NESTED_CALL_LIMIT` takes a class call of its own; each default
+          poll takes `interim1s`, the generated one and the generated deadlines interpolated from the parent; the two
+          watchdogs take classes; and `batch-reader.test.ts` reads its limit first. A probe over every touched file
+          found each effective value unchanged on Linux, Windows and macOS.
+        - `arc/time-limit-class` rejects a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call whose options give no
+          `timeout`, and `resolveReference` resolves a binding to one unscaled literal to `fixed` with its source value,
+          which every reviewed input still lists as unresolved. The live index resolves each new binding to one
+          declaration and `CONTROLLER_DEADLINE` to 10,000 ms.
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
