@@ -109,8 +109,8 @@ ADR-035.
 
 **Deviations.** Fifteen amendments, A1 to A15, are in the spec's log. Two criteria are superseded. The landing asks
 show no disclosure line, because attestation already refuses a run given the author's reasoning, and the findings ask
-keeps what its report shows (A2). Five kinds of result leave their next step to the workflow text, since the session
-supplies a judgment there or the result already hands over the whole request (A14).
+keeps what its report shows (A2). Some results leave their next step to the workflow text, since the session
+supplies a judgment there, the result already hands over the whole request, or the step is the caller's own (A14).
 
 Five criteria are met with a deviation. A stack member's behavior is unchanged, but some of its tests changed with the
 shared commands they call: the `--json` flag, renamed count fields, an added field naming the next command, and text
