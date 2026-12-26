@@ -758,11 +758,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The limit model stands recorded as an ADR a reader can follow without this change's planning: what it decides,
   the alternatives weighed, and how it differs from common practice.
 
-- _Note:_ The ADR takes number 058: the numbers from 046 to 057 are reserved or used by other branches.
-
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - The next free number in `.arc/reference/adr/` (`adr-045` is the latest today), recording what § 14 assigns to it.
+- _Outcome:_ `adr-058-derive-test-time-limits-from-hosted-runs.md` records the limit model § 14 assigns to it, with the
+  alternatives weighed and the prior art it departs from, and reads `Proposed` until the delivering change accepts it.
+  It takes 058 since 046 to 057 are reserved or used by other branches. It states the near-limit list and the script's
+  lists as the model's rules, and leaves out the interim classes and the first derivation's values.
 
 ### `[ ]` **6.5 Capture the success-run verification Errand — § Success Criteria**
 
