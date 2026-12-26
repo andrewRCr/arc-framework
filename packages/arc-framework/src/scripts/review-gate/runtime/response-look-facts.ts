@@ -41,20 +41,23 @@ RespondCommandDependencies["readProposalStop"] {
       : (await readReviewLaunch(input.store, owner, criteria.launchId))?.value;
     const launches = [codeLaunch, criteriaLaunch].filter(launch => launch !== undefined);
     return readResponseStopOffer({ ...input, owner, repositoryId: result.repositoryId, headSha: result.target.headSha,
-      codeFixes, criteriaIds, launches });
+      codeFixes, criteriaIds, launches, answeringProducerId: result.producerId });
   };
 }
 
 /** observe one stop pair and keep proposed criteria terms pending until their record exists */
 export async function readResponseStopOffer(input: ReviewInvocationInput & ReviewInvocationContext & {
   owner: NonNullable<ReviewInvocationContext["workItem"]>; repositoryId: string; headSha: string;
-  codeFixes: AcceptedStopOffer["fixes"]; criteriaIds: string[]; launches: ReviewLaunch[];
+  codeFixes: AcceptedStopOffer["fixes"]; criteriaIds: string[]; launches: ReviewLaunch[]; answeringProducerId?: string;
 }): Promise<ResponseStopFacts> {
   const held = await readHeldAdditionalPass(input);
+  const basis = held?.value.choice.basis;
+  // the reply must recover the stop offer from before it took its own pass
+  const heldByReply = basis?.kind === "producer" && basis.producerId === input.answeringProducerId;
   try {
     const envelope = await executeReviewStop({ schemaVersion: 1, action: "offer", terms: {
       fixes: input.codeFixes, withdrawals: [],
-      ...(held === undefined ? {} : { heldPass: reviewDecisionKey(held.value) }),
+      ...(held === undefined || heldByReply ? {} : { heldPass: reviewDecisionKey(held.value) }),
     } }, input);
     if (envelope.state !== "offered") throw new Error("Retry the response to obtain a read-only stop offer.");
     if (envelope.payload.offer.pair.headSha !== input.headSha) {

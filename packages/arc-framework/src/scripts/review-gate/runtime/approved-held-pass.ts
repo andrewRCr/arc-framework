@@ -44,16 +44,14 @@ Promise<{ passHeld?: true }> {
  * @param request - The approval, with the Owner's choice of the pass where it takes one.
  * @param result - The look the approval answers.
  * @param read - Reads whether this change holds such a pass, and how it is recorded.
- * @param settle - Settles the approval it is given; the pass is held once its fixes are released.
+ * @param settle - Settles the approval, holding the pass before releasing its fixes.
  */
-export async function settleHoldingPass<Settled extends { state: string }>(request: Approval, result: ReviewResult,
-  read: ReadAnsweredPassHold | undefined, settle: (approval: Approval) => Promise<Settled>): Promise<Settled> {
+export async function settleHoldingPass<Settled>(request: Approval, result: ReviewResult,
+  read: ReadAnsweredPassHold | undefined, settle: (approval: Approval, hold?: () => Promise<void>) => Promise<Settled>): Promise<Settled> {
   const { conditionalNextPassAuthorization: pass, ...approval } = request;
   const hold = pass === undefined ? undefined : await read?.(result, request.policyRequest.target, pass);
   if (hold === undefined) return settle(request);
   const { ceilingOverride, ...policyRequest } = request.policyRequest;
   void ceilingOverride;
-  const settled = await settle({ ...approval, policyRequest });
-  if (settled.state === "ready-to-fix") await hold();
-  return settled;
+  return settle({ ...approval, policyRequest }, hold);
 }

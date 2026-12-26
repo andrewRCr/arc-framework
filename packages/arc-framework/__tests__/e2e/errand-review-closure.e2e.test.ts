@@ -11,6 +11,7 @@ import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { withRepositoryReviewOperationLock } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
 import { nativeReviewInFlightRecordPrefix } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
@@ -448,6 +449,59 @@ async function performScenarioRepair(f: Fixture, request: object, reviewedHead: 
   expect(performed).toMatchObject({ state: "errand-advanced" });
   return fixedHead;
 }
+
+it("keeps the approval pending until its extra pass is held", async () => {
+  const f = await errand(false, undefined, undefined, false, 1);
+  const look = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] },
+  }, "complete");
+  const attested = await attestRead(f.review, look, "errand-repair", fixedPath);
+  const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
+  const proposal = withReviewReport({ schemaVersion: 1, source, proposal: {
+    severityGatingPolicy: { minorGating: "record-only" },
+    findings: [{ findingId: "fix-value", sourceVerification: "verified", verifiedSeverity: "major",
+      verificationRefs: [fixedPath], disposition: "fix", title: "Correct the default", issue: "The value should be false.",
+      rationale: "The source confirms the wrong default.", recommendation: "Set the default to false.", openQuestions: [] }],
+  } });
+  const offered = readResult(await f.review(["respond"], proposal), 0);
+  const { reference, revision, groups } = offered.payload.ask;
+  const approval = { approvedBy: identity, approvedAt: "2026-10-19T12:00:00Z" };
+  const policyRequest = await responsePolicyRequest(f.cwd, source);
+  const passes = { exhaustedPassCount: 1, nextPass: 2 };
+  const reply = { ...offered.continuation.stdin, reply: {
+    action: "approve", reference, revision, groupIds: groups.map(({ groupId }: { groupId: string }) => groupId), approval,
+    policyRequest: { ...policyRequest, ceilingOverride: { target: policyRequest.target, lane: "standard", ...passes } },
+    conditionalNextPassAuthorization: { authorizedBy: identity, ...passes },
+  } };
+  const answer = () => f.review(["respond"], reply);
+  if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected a stored Errand");
+  const blocked = await withRepositoryReviewOperationLock(makeGitExec(f.cwd), f.cwd, `review-held-pass/${f.owner.uid}`, 10_000, answer);
+  expect(blocked.exitCode, blocked.stdout + blocked.stderr).toBe(1);
+  expect(blocked.stdout + blocked.stderr).toMatch(/Timed out .*waiting for advisory lock/);
+
+  const holds = async () => {
+    const decisions = await f.decisions();
+    if (decisions.status !== "complete") throw new Error(JSON.stringify(decisions));
+    return decisions.records.filter(({ value }) => value.choice.kind === "held-additional-pass");
+  };
+  expect(await holds()).toEqual([]);
+  const fixedHead = await fixErrand(f);
+  const dispositions = approveDispositionState({ proposed: offered.payload.proposal, ...approval });
+  const checkResult = readResult(await f.cli(["check", "new-head", "--from", f.head, "--json"]), 0);
+  const perform = () => f.review(["respond"], withReviewReport({
+    schemaVersion: 1, source, dispositions, policyRequest, verifiedFix: { checkResult },
+  }));
+  expect(readResult(await perform(), 1).error.message).toContain("approved response policy projection is pending");
+
+  await f.git("reset", "--keep", f.head);
+  expect(readResult(await answer(), 0)).toMatchObject({ state: "ready-to-fix" });
+  const held = await holds();
+  expect(held).toHaveLength(1);
+  expect(readResult(await answer(), 0)).toMatchObject({ state: "ready-to-fix" });
+  expect(await holds()).toEqual(held);
+  await f.git("reset", "--keep", fixedHead);
+  expect(readResult(await perform(), 0)).toMatchObject({ state: "errand-advanced" });
+}, scenarioTimeout);
 
 /** a complete pass with two approved minor repairs and a rejected finding, major unless the case lets the bar be met */
 async function minorRepairs(rejected: "minor" | "major" = "major") {

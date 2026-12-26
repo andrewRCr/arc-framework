@@ -2479,9 +2479,12 @@ async function appendAndResolveApprovedPolicy(
   recordedPolicyRequest: ReviewPolicyCommandRequest,
   target: ReviewTarget,
   dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "resolvePolicy">,
+  hold?: () => Promise<void>,
 ) {
   let appended = await dependencies.dispositionStore.appendDispositionRecord(record);
   const policy = await dependencies.resolvePolicy(policyRequestToResolve, target);
+  // keep fixes blocked until the pass taken with them is durable
+  await hold?.();
   if (currentApprovedDispositionNode(record).policyProjectionPending === true) {
     const resolved = ApprovedDispositionRecordSchema.parse({
       ...record,
@@ -2512,6 +2515,7 @@ async function settleNewApprovedResponse(
   dispositionReportText: string,
   unchangedCandidateLineage: CandidateLineageBinding | null,
   dependencies: RespondCommandDependencies,
+  hold?: () => Promise<void>,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   validateApprovedResponsePolicyBinding(request.policyRequest, source);
   const supersession = request.supersedes;
@@ -2523,6 +2527,7 @@ async function settleNewApprovedResponse(
   const deliveryMember = source.hostedAttempt?.vehicle ?? source.deliveryAdmission?.vehicle ?? null;
   const lineage = deliveryMember !== null ? null
     : unchangedCandidateLineage ?? await readSourceCandidateLineage(source, dependencies);
+  const deliveryCorrection = deliveryMember !== null && lineage === null;
   const singleton = isSingletonSource(source) ? requireSingletonResponse(source, dependencies) : undefined;
   const errand = singleton === undefined && lineage === null && deliveryMember === null
     ? source.errand ?? await dependencies.resolveActiveErrand()
@@ -2719,6 +2724,7 @@ async function settleNewApprovedResponse(
   }
   const { appended, policy } = await appendAndResolveApprovedPolicy(
     record, request.policyRequest, responsePolicyRequest, source.target, dependencies,
+    plan.state === "ready-to-fix" && !deliveryCorrection ? hold : undefined,
   );
   if (conditionalSupersessionInput !== undefined) {
     await dependencies.invalidateConditionalNextPass(conditionalSupersessionInput);
@@ -2796,7 +2802,7 @@ async function settleNewApprovedResponse(
     dispositions,
     hostedSupersession?.carriedFindingIds,
   );
-  if (plan.state === "ready-to-fix" && deliveryMember !== null && lineage === null) {
+  if (plan.state === "ready-to-fix" && deliveryCorrection) {
     const repository = source.hostedAttempt?.target.repository ?? source.deliveryAdmission?.target.repository;
     if (repository === undefined || plan.fixAuthorization === null) {
       throw new RespondCommandError(
@@ -3000,6 +3006,6 @@ async function respondToResolvedReviewCommand(
   if (launched && approvalReply === undefined) {
     await requirePublishedFixReply(dispositions, source, supersession, dependencies);
   }
-  return settleHoldingPass(request, source.result, dependencies.readAnsweredPassHold, approval => settleNewApprovedResponse(
-    approval, source, dispositions, dispositionReportText, unchangedCandidateLineage, dependencies));
+  return settleHoldingPass(request, source.result, dependencies.readAnsweredPassHold, (approval, hold) => settleNewApprovedResponse(
+    approval, source, dispositions, dispositionReportText, unchangedCandidateLineage, dependencies, hold));
 }
