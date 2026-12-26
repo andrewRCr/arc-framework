@@ -347,7 +347,7 @@ export const RoutedReviewObligationSchema = z.union([
     state: z.literal("review-required"),
     detail: z.string().min(1),
     scope: z.literal("errand"),
-    action: HostedRequestEnvelopeSchema,
+    action: HostedRequestCommandInputSchema,
     comparison: ReviewComparisonSchema.optional(),
   }),
   z.strictObject({

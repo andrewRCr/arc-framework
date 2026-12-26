@@ -188,26 +188,27 @@ async function completeErrandHostedPass(f: Fixture, producerId: string) {
   const statusArgs = ["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha: f.head }), "--json"];
   expect(readResult(await f.cli(statusArgs), 0)).toMatchObject({ currentBaseOid: f.base });
   const grant = { target, lane: "standard", completedPasses: 1, nextPass: 2, basis: { kind: "producer", producerId } };
-  const granted = readResult(await f.cli([...statusArgs, "--source", "codex-pr", "--additional-pass", JSON.stringify(grant)]), 0);
+  const granted = readResult(await f.cli([
+    ...statusArgs, "--source", "codex-pr", "--local-code-reader-unavailable", "--additional-pass", JSON.stringify(grant),
+  ]), 0);
   expect(granted).toMatchObject({ routedObligation: { state: "review-required", action: {
     additionalPassAuthorization: { ...grant, decisionKey: expect.any(String) },
+    launch: { schemaVersion: 1, purpose: "follow-up", marks: [], localCodeReaderUnavailable: true },
   } } });
-  const sizing = readResult(await f.review(["changeset", "resolve"], {
-    schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: f.head },
-  }), 0);
   await mkdir(f.hostedBin);
   await writeHostedBoundary(f.hostedBin, f.head, f.base);
   const env = { PATH: `${f.hostedBin}${delimiter}${f.host.env.PATH}` };
-  const request = readResult(await f.cli(["review", "hosted", "request", "-", "--json"], { ...granted.routedObligation.action,
-    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
-  }, env), 0);
+  const request = readResult(await f.cli(["review", "hosted", "request", "-", "--json"], granted.routedObligation.action, env), 0);
   expect(request).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, reviewTarget: { headSha: f.head } } } });
   // the acknowledged request finds the launch its admission wrote, after the looks before it
   const hosted = (await f.launches()).map(({ value }) => value).find(launch => launch.codeRead?.kind === "hosted");
   expect(request.baseMergesBetweenFixRounds, JSON.stringify(request.baseMergesBetweenFixRounds)).toMatchObject({
     producer: "arc review hosted request", status: "observed", launches: { current: hosted?.id } });
   await writeHostedBoundary(f.hostedBin, f.head, f.base, "main", { cwd: f.cwd });
-  expect(readResult(await f.cli(["review", "hosted", "await", "-", "--json"], request.action, env), 0)).toMatchObject({ state: "clean" });
+  expect(readResult(await f.cli(["review", "hosted", "await", "-", "--json"], request.action, env), 0)).toMatchObject({
+    state: "clean", completion: { kind: "starting-point" },
+  });
+  expect(readResult(await f.cli(statusArgs), 0)).toMatchObject({ routedObligation: { state: "settled" } });
 }
 
 it.each([false, true])("merges without an earlier look after disjoint base movement (during host merge: %s)",

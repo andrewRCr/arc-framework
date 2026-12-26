@@ -4,6 +4,7 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
   from "./core/review-continuation.js";
 import { LAUNCH_SUPPLY, LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { stopOfferRemedy } from "./core/review-stop-continuation.js";
+import type { ReviewLaunchRequest } from "./core/review-launch-command-schema.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "./review-resolve-envelope.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
@@ -59,14 +60,21 @@ function prepareRead(invariant: string, request: Request, extra: { path: string[
 /** what a lane's hosted request binds beyond its target: its vehicle, and whether a launch records the vehicle's reads */
 export interface HostedLane { errand: boolean; launches: boolean }
 
-/** the launch that records a hosted pass's result: whole for an Errand, which has no criteria, and the author's otherwise */
+/** the code-only follow-up that records a hosted Errand pass */
+export function errandHostedLaunch({ scope, localCodeReaderUnavailable }: Pick<ReviewLaunchRequest, "scope" | "localCodeReaderUnavailable">):
+ReviewLaunchRequest {
+  return { schemaVersion: 1, purpose: "follow-up", marks: [],
+    ...(scope === undefined ? {} : { scope }),
+    ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }) };
+}
+
+/** the Errand's own launch, or the author-supplied launch for a vehicle with criteria */
 function hostedLaunch(request: Request, { errand, launches }: HostedLane) {
   if (!launches) return { stdin: {}, supply: [] };
   if (!errand) return { stdin: {}, supply: [LAUNCH_SUPPLY] };
-  const { scopeSelection, localCodeReaderUnavailable } = request;
-  return { stdin: { launch: { schemaVersion: 1, purpose: "follow-up", marks: [],
-    ...(scopeSelection === undefined ? {} : { scope: scopeSelection.mode }),
-    ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }) } }, supply: [] };
+  return { stdin: { launch: errandHostedLaunch({
+    scope: request.scopeSelection?.mode, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
+  }) }, supply: [] };
 }
 
 /** request a provider's complete pass at the lane's target, under its own vehicle and launch */

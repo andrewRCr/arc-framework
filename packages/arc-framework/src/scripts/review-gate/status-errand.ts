@@ -42,8 +42,7 @@ import type { ReviewResult } from "./core/review-result.js";
 import type { LaneProgressState } from "./core/operation-state-schema.js";
 import type { LaunchedReviewPassProgress } from "./core/review-pass-allocation.js";
 import type { ChangeRequestCandidate } from "./change-request.js";
-import { HostedProviderIdSchema } from "./hosted/request.js";
-import { errandReviewContinuationDecision } from "./errand-review-continuation.js";
+import { errandHostedRequestObligation, errandReviewContinuationDecision, projectStandardReview } from "./errand-review-continuation.js";
 import type { ReviewNextPassContext } from "./policy/review-next-pass-schema.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "./policy/standard-review.js";
 import { parseReviewSourceIds, resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
@@ -62,7 +61,6 @@ import { confirmErrandFixResponseApplicability } from "./policy/local-review-cov
 import {
   type IncrementalPredecessorApplicability,
 } from "./policy/incremental-coverage-basis.js";
-import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import type { RoutedReviewObligation } from "./status.js";
 import {
   BaseMovementObservationSchema, classifyPathTreatment, composeEvidenceDelta, reduceEvidenceApplicability,
@@ -280,15 +278,6 @@ async function confirmErrandCorrectionPredecessor(input: {
     confirmGrounds: () => sharesCorrectionBase(predecessor, current)
       ? confirmChangedErrandResponse(input) : Promise.resolve("unavailable"),
   });
-}
-
-function projectStandardReview(result: ReviewResult): StandardReviewObligationProjection {
-  const requirement = result.requirement;
-  return {
-    obligation: requirement.obligation, reasons: requirement.reasons,
-    rubricVersion: requirement.rubricVersion, rubricDigest: requirement.rubricDigest,
-    retrigger: requirement.retrigger, count: requirement.count,
-  };
 }
 
 /**
@@ -550,7 +539,7 @@ function errandCarryProofKind(invocation: ReviewInvocationContext, standing?: Er
 }
 
 /** Carry one claim's spent passes into the status of a new, unreviewed head. */
-async function readUnreviewedErrandHead(input: {
+async function readUnreviewedErrandHead(input: ErrandHostedLaunchRoute & {
   readonly invocation: ReviewInvocationContext;
   readonly selectOwner?: NonNullable<Awaited<ReturnType<typeof readErrandStatusPassGrants>>["selectOwner"]>;
   readonly dispositionStore: ApprovedDispositionRecordReader;
@@ -626,6 +615,7 @@ async function readUnreviewedErrandHead(input: {
     if (carried !== null) return carried;
   }
   return nextErrandPassObligation({
+    invocation: input.invocation, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
     automaticGrants: input.automaticGrants,
     dispositionStore: input.dispositionStore,
     cwd: input.cwd, exec: input.exec, publisher: input.publisher, store, resultReader, errand, policyTarget, configured, result, completedPasses,
@@ -656,7 +646,7 @@ async function currentErrandReadCarries(input: ReviewInvocationContext & Paramet
 }
 
 /** Report the next standard-review pass an unreviewed Errand head needs within the claim's pass ceiling. */
-async function nextErrandPassObligation(input: {
+async function nextErrandPassObligation(input: ErrandHostedLaunchRoute & {
   readonly dispositionStore: ApprovedDispositionRecordReader;
   readonly cwd: string;
   readonly exec: GitExec;
@@ -673,7 +663,6 @@ async function nextErrandPassObligation(input: {
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
-  readonly localCodeReaderUnavailable?: true;
   readonly statusTarget: ExactErrandStatusTarget;
   readonly automaticGrants?: NativeAutomaticGrants;
 }): Promise<RoutedReviewObligation> {
@@ -729,7 +718,8 @@ async function nextErrandPassObligation(input: {
   }
   const detail = `This Errand claim has used ${count}; the new head still requires review.`;
   if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-    const obligation = errandHostedRequestObligation({ ...input, sourceId: policy.payload.sourceId, detail });
+    const { sourceId, scope } = policy.payload;
+    const obligation = await errandHostedRequestObligation({ ...input, sourceId, scope, detail });
     return !("action" in obligation) || !await headMovedPastSettledReview(input, nextPassContext.convergence)
       ? obligation
       : errandContinuationObligation({ detail, reviewedHeadSha: input.result.target.headSha,
@@ -775,29 +765,10 @@ function errandLocalReviewObligation(detail: string): RoutedReviewObligation {
     + "arc review local prepare -; local prepare offers the admissible coverage." };
 }
 
-/** Offer the exact complete hosted request admitted by the next-pass rule. */
-function errandHostedRequestObligation(input: {
-  readonly policyTarget: ErrandPolicyTarget;
-  readonly result: ReviewResult;
-  readonly sourceId: string;
-  readonly detail: string;
-  readonly ceilingOverride?: ReviewCeilingOverride;
-  readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
-}): RoutedReviewObligation {
-  const provider = HostedProviderIdSchema.safeParse(input.sourceId);
-  if (!provider.success) return { state: "review-required", detail: input.detail };
-  return {
-    state: "review-required", scope: "errand",
-    detail: `${input.detail} The next hosted pass reviews complete coverage.`,
-    action: {
-      schemaVersion: 1, target: input.policyTarget, provider: provider.data, coverage: "complete",
-      vehicle: { kind: "errand", standardReview: projectStandardReview(input.result) },
-      ...(input.ceilingOverride === undefined ? {} : { ceilingOverride: input.ceilingOverride }),
-      ...(input.additionalPassAuthorization === undefined ? {}
-        : { additionalPassAuthorization: input.additionalPassAuthorization }),
-    },
-  };
-}
+type ErrandHostedLaunchRoute = {
+  readonly invocation: ReviewInvocationInput;
+  readonly localCodeReaderUnavailable?: true;
+};
 
 type ErrandRoutedObligationInput = ReviewInvocationInput & {
   readonly rawExec: RawGitExec;
@@ -888,6 +859,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
         dispositionStore,
         cwd: input.cwd, exec, rawExec: input.rawExec, publisher, store, repositoryId, errand: selected.record,
         target: input.target, pullRequest: input.pullRequest, sourceId: input.sourceId,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
         completedPasses: progress.completedPasses,
         standing,
         ...(input.currentBaseOid === undefined ? {} : { currentBaseOid: input.currentBaseOid }),
@@ -983,7 +955,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       if (settlement !== null) return projectHostedSettlementRefusal(settlement);
       const settings = (await readConfigSettings(input.cwd)).settings;
       const baseRef = input.changeRequestCandidate?.baseRefName;
-      return await nextErrandPassObligation({ ...input, ...grants, store, resultReader, dispositionStore, result, publisher,
+      return await nextErrandPassObligation({ ...input, ...grants, invocation: input, store, resultReader, dispositionStore, result, publisher,
         errand: selected.record, policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
           headSha: input.target.headSha }, statusTarget: input.target,
         configured: resolveConfiguredLanePolicy({ lane: "standard", settings }),
@@ -1021,8 +993,10 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     }
     const detail = `The exact Errand standard-review lane requires ${policy.state}/${policy.nextAction}.`;
     if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-      return errandHostedRequestObligation({ result, policyTarget: { repository: input.target.repository,
-        pullRequest: input.pullRequest, headSha: input.target.headSha }, sourceId: policy.payload.sourceId, detail,
+      const { sourceId, scope } = policy.payload;
+      return await errandHostedRequestObligation({ sourceId, scope, detail, result, invocation: input,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+        policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest, headSha: input.target.headSha },
         ceilingOverride: grants.ceilingOverride, additionalPassAuthorization: grants.additionalPassAuthorization });
     }
     if (policy.state === "ready" && policy.nextAction === "local-prepare") return errandLocalReviewObligation(detail);
