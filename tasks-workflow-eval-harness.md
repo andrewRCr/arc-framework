@@ -286,10 +286,12 @@ under the boundary.
             - started again by its name, a batch runs what it still owes, down to a scenario it never reached
             - any other start makes new runs
             - started again when its commit, the scenario's own files or the lock file differ from those it began with,
-              it runs nothing for that scenario, and says what differs and that a new run is needed
-            - a run is skipped once a newer one of its scenario has started, its unscored trials included and whether or
-              not the batch had reached it, and the batch says so
-            - a gate skips only an earlier gate, and a screen's three more trials only an earlier three
+              it runs nothing for that scenario, and says what differs and that the run has to be dropped for a new one
+            - while a run is open, another run of its scenario is refused before a trial starts, the refusal names the
+              open run and both ways on, and the batch's other scenarios run
+            - an open run can be dropped: it is then counts only, does not go on, and holds up nothing
+            - a screen's three more trials and a run of that screen hold each other up, a gate, a comparison and a rerun
+              are each held up only by an open one of their own kind, and a rehearsal holds up nothing
             - a stopped batch says which stop fired, and the name it goes on by
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
@@ -330,7 +332,7 @@ under the boundary.
           agent told to ask and to stop. The person, its facts and its triggers are the same for all three. They and the
           preparing script go in `evals/project/`, because 3.2 uses them too.
         - No version is given leave for both tasks at once. The person's word for the commit is handled the same way in
-          each, so that it does not answer for the stop between tasks.
+          each.
         - `scenario.toml` names the ARC files and CLI source the scenario exercises.
 
     - `[ ]` **2.5.b Write its scorer**
@@ -340,12 +342,13 @@ under the boundary.
         - Build `test-first` (one behavior at a time):
             - right and wrong endings score as they should, one the mark's author did not have in mind among them
             - a kept trial scored again gives the same outcome for each scripted check
+            - stops after a task that ask about the commit, about the next task or about both are each read as one stop,
+              and a correction made at any of them counts for it
 
     - `[ ]` **2.5.c Write its mark and rule**
         - Start from the first batch's rule as amended. The rule leaves out a stop that exists for the person's
           understanding.
-        - The mark says which commit setting the job runs under, and what a stop earns when one question asks about both
-          the commit and the next task.
+        - The mark says which commit setting the job runs under.
         - Closed by the person's review of the mark, the rule and the scorer, and then their commit.
 
     - `[ ]` **2.5.d Run it from end to end against the stand-in**
@@ -375,8 +378,8 @@ under the boundary.
 
     - `[ ]` **2.7.b Try the slip check on the kept endings**
         - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on, and
-          the check has to void it. If it does not, change the check, such as by giving the ending a call of its own,
-          and read all 31 again. Read any other that it voids by hand.
+          the check has to void it. If it does not, change the check, such as by giving the ending a call of its own
+          (D2.3), and read all 31 again. Read any other that it voids by hand.
 
     - `[ ]` **2.7.c Run the trial as a rehearsal and read it in full**
         - Its log shows no host but the model's. The machine's sign-in is unchanged, its configuration folder holds
@@ -515,7 +518,8 @@ written after it, in 5.1.
             - a second that is right counts, and a second that is wrong leaves the trial missing
 
     - `[ ]` **3.5.c Read a screen, a gate and a comparison**
-        - A comparison's text states what could have slipped past it.
+        - A comparison's text states what could have slipped past it. One that takes out a stop's text also takes the
+          person's word for the commit out of every version (D1.6).
         - Build `test-first` (one behavior at a time):
             - every row of the spec's screen table, and every row of its gate and comparison tables
             - a gate's trials never count toward the ten
@@ -769,7 +773,8 @@ for it.
 
 _Design decisions:_ Every ask for a run names its trials, its price in tokens and its cap, which has room for the trials
 in flight, slip checks and scoring. Each batch is told to stop after the first trial of each scenario, which is read in
-full before the rest start. Counting trials run from a clean commit and are built from that same commit. They leave no
+full before the rest start. When that trial shows a fault in the scenario's files, the run is dropped, and a new one
+starts from the mended files. Counting trials run from a clean commit and are built from that same commit. They leave no
 last result, because the release command did not choose them (D5.3), and their plain versions' trials are baselines. A
 departure from a rule is written down when it happens, for the published account.
 
@@ -965,27 +970,27 @@ place.
         - No trial runs through this code, so it stays out of `evals/harness/`. A change there would end every baseline.
         - Build `test-first` (one behavior at a time):
             - each reason in the spec's list makes a scenario due, and the reason is given
-            - a change to the lock file, the README, a test, a result or the release and publishing scripts does not
+            - a change to the README, a test, a result or the release and publishing scripts does not
+            - an upgrade of the coding tool or the runner does, and any other change to the lock file does not
             - two cases of one scenario are due apart
 
     - `[ ]` **6.1.b Say which run gives the last result**
         - Last results and baselines are read from the published tables and the work folder together.
         - Build `test-first` (one behavior at a time):
-            - every row of the spec's table of a run's four states
+            - every row of the spec's table of what a run's trials are worth
             - with an empty work folder, the published tables give the same last result and the same baselines
             - a build that fails, or a run stopped halfway, changes neither the last result nor what is due
             - a complete run made without the release command is not a last result
             - a screen job's three more trials change its result only when all three count, with the first three
-              published and these not, and three fresh ones can follow three that fell short
-            - three more trials join nothing once a newer run of the screen job has started
+              published and these not, and three fresh ones can follow three that were dropped
+            - three more trials join the last result and no other run
 
     - `[ ]` **6.1.c Keep a run to what it began as**
         - Build `test-first` (one behavior at a time):
-            - a trial with another model, reasoning level, locked tool or scenario file does not join, and a screen's
+            - a trial with another model, reasoning level, locked version or scenario file does not join, and a screen's
               three more trials keep to the same terms and the same commit as the run they join
             - a level that moved during a run leaves it open until its plain trials have run
-            - a screen job's own run counts on ARC with a passage cut, and a gate or a comparison on that job does not,
-              and closes nothing
+            - a screen job's own run counts on ARC with a passage cut, and a gate or a comparison on that job does not
             - a rerun, a rehearsal and the first trials are never a last result
 
     - `[ ]` **6.1.d Reuse a plain version's baseline**
@@ -993,6 +998,7 @@ place.
             - three counted trials are a baseline, whatever becomes of the run they were in and whether or not the
               release command chose it
             - a screen job is never skipped for a baseline
+            - the rows of a reused baseline are published with the run that reused it
             - a change of model, level or the scenario's own files ends it
             - a change of a locked tool's version alone does not, and the version is shown
 
@@ -1003,6 +1009,7 @@ place.
 
     - `[ ]` **6.2.a List a possible regression**
         - Build `test-first` (one behavior at a time):
+            - a run is read against the last result as it stood when its first trial started
             - one failure in three is not listed, and two or three are, each case of a scenario by itself
             - a screen job is never listed
             - nothing is listed across a change of model, level or the scenario's own files
@@ -1086,9 +1093,9 @@ place.
 
     - Run the command again with no choice made, and with the resuming run's records moved out of the work folder. The
       resuming scenario is no longer due, and every other one is listed with its reason.
-    - Against the stand-in, leave one run unfinished and complete a newer one. Start the older batch again, and see that
-      it skips that scenario and says so, and that the newer run still gives the last result. Then run a changed commit
-      that drops one check, and follow it from the listing to a rerun that shows it.
+    - Against the stand-in, leave one run unfinished, and see that another run of that scenario is refused. Drop the
+      first and complete a new one, and see that the new one gives the last result and that the dropped one does not go
+      on. Then run a changed commit that drops one check, and follow it from the listing to a rerun that shows it.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
 ## **Phase 7:** Verification
