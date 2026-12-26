@@ -79,12 +79,16 @@ describe("cleanup removal observations", () => {
     expect((await sweep({ husk, nested: true, locked: true })).worktrees.find(({ worktreePath }) => worktreePath === checkout)?.decision)
       .toEqual({ action: "blocked", reason: "nested-checkout" });
   });
-  it.each([{ status: "dirty" as const, says: "commit or discard the changes in" }, { status: "failed" as const, says: "ARC can't tell what" }])(
-    "reports what the removal check says about the checkout inside a husk (status=$status)", async ({ status, says }) => {
-    const result = await sweep({ husk: true, nested: true, status });
-    expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)).toMatchObject({ decision: { action: "blocked", reason: "nested-checkout" },
-      innerCheckouts: expect.stringContaining(`${says} ${join(checkout, "inside")}`) });
+  it.each([
+    { state: { status: "dirty" as const }, says: "commit or discard changes: changed" }, { state: { status: "failed" as const }, says: "status unavailable" },
+    { state: { locked: true }, says: "worktree is locked (owner)" }, { state: { nested: true }, says: "holds other checkouts" },
+  ])("keeps the removal check's reason with a husk it refuses ($says)", async ({ state, says }) => {
+    const result = await sweep({ husk: true, ...state });
+    expect(result.worktrees.find(({ worktreePath }) => worktreePath === checkout)).toMatchObject({ decision: { action: "blocked" }, refusal: expect.stringContaining(says) });
     expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+  });
+  it("gives no refusal with a husk it could remove", async () => {
+    expect((await sweep({ husk: true })).worktrees[0]).not.toHaveProperty("refusal");
   });
   it("maps a disappeared branched folder to external", async () => {
     expect((await sweep({ missing: true })).worktrees[0]?.decision).toEqual({ action: "external" });

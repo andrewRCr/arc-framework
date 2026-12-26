@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import type { GitExec } from "../git/exec.js";
 import type { CanonicalDigest } from "../kernel/index.js";
 import { findCheckoutsInside, readHiddenEdits } from "../git/checkout-work.js";
+import { selectRegistration } from "../git/worktree-removal.js";
 import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
 import {
   reserveDeliveryOperation,
@@ -115,13 +116,13 @@ async function readGateRegistration(input: {
   const expectedPath = resolve(input.path);
   const roster = await scanRegisteredWorktrees(input.exec);
   if (!roster.ok) return { status: "refused", reason: "unavailable" };
-  let exists: boolean;
+  let exists: boolean, registered: (typeof roster.worktrees)[number] | undefined;
   try {
     exists = await input.pathExists(expectedPath);
+    registered = selectRegistration(roster.worktrees, expectedPath);
   } catch {
     return { status: "refused", reason: "unavailable" };
   }
-  const registered = roster.worktrees.find((worktree) => resolve(worktree.path) === expectedPath);
   if (registered === undefined) {
     return exists
       ? { status: "refused", reason: "path-collision" }

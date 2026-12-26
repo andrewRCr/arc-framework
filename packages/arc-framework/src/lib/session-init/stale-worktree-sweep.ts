@@ -140,8 +140,8 @@ export type StaleWorktreeReport = (
       decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" | "nested-checkout" };
       movedHead?: { stamped: string; current: string };
       unfinishedRelease?: true;
-      /** what the removal check says about the checkouts inside, present while there are any */
-      innerCheckouts?: string;
+      /** why the removal check refuses it, in the words a refused removal uses */
+      refusal?: string;
     }) & { actions?: SessionAction[]; teardown?: TeardownCommand };
 
 export type StaleWorktreeSweepResult = z.infer<typeof StaleWorktreeSweepResultSchema>;
@@ -511,13 +511,12 @@ async function inspectHuskRemoval(context: {
     decision,
     ...(entry.head === stamp.sha ? {} : { movedHead: { stamped: stamp.sha, current: entry.head } }),
     ...(unfinishedRelease ? { unfinishedRelease } : {}),
-    ...innerCheckoutsOf(removalCheck),
+    ...refusalOf(removalCheck),
   };
 }
 
-/** what the removal check says about the checkouts inside, in the words a refused removal uses */
-function innerCheckoutsOf(check: Awaited<ReturnType<typeof checkWorktreeRemoval>>): { innerCheckouts?: string } {
-  return check.kind === "refused" && check.reason === "nested-checkout" ? { innerCheckouts: describeRemovalRefusal(check) } : {};
+function refusalOf(check: Awaited<ReturnType<typeof checkWorktreeRemoval>>): { refusal?: string } {
+  return check.kind === "refused" ? { refusal: describeRemovalRefusal(check) } : {};
 }
 
 /** whether a clean husk at its stamped commit had its teardown stop before releasing its projection, with the base this

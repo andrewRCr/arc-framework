@@ -348,4 +348,15 @@ describe("delivery gate checkout", () => {
       exec, path, expectedHead: head, pathExists: async () => present,
     })).resolves.toEqual({ status: "adopted" });
   });
+
+  it("keeps a gate whose path Git lists twice, since only one of the two was checked", async () => {
+    const calls: string[] = [];
+    const exec: GitExec = async (_command, args) => {
+      calls.push(args.slice(0, 2).join(" "));
+      return { stdout: args[1] === "list" ? [head, "8".repeat(40)].map((commit) => `worktree ${path}\0HEAD ${commit}\0detached\0\0`).join("") : "" };
+    };
+    await expect(removeDeliveryGateCheckout({ exec, path, expectedHead: head, pathExists: async () => true }))
+      .resolves.toEqual({ status: "refused", reason: "unavailable" });
+    expect(calls).not.toContain("worktree remove");
+  });
 });

@@ -46,27 +46,23 @@ export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Prom
   if (marked.size === 0) return [];
   const edited = new Set(await readEditedWithoutMarks(exec, checkoutPath, new Map([...marked].map(([path, { entry }]) => [path, entry]))));
   return (["skip-worktree", "assume-unchanged"] as const).flatMap((mark) => {
-    const files = [...marked].flatMap(([path, { marks, entry }]) => edited.has(path) && marks.includes(mark) ? [{ path, entry }] : []);
-    if (files.length === 0) return [];
-    return [{ mark, paths: files.map(({ path }) => path), showCommand: showEditsCommand(checkoutPath, files) }];
+    const paths = [...marked].flatMap(([path, { marks }]) => edited.has(path) && marks.includes(mark) ? [path] : []);
+    return paths.length === 0 ? [] : [{ mark, paths, showCommand: showEditsCommand(checkoutPath, mark, paths) }];
   });
 }
 
 /**
- * the command that makes Git show edits a mark hides. clearing the mark alone would leave the file's stored time and
- * size, which can still match an edited file, so it puts each entry back in without them.
+ * the command that makes Git show edits a mark hides. clearing the mark alone leaves the file time and size Git stored,
+ * which can still match an edited file, so it also gives each file a new time. it changes nothing in the files or in
+ * what is staged, so running it again later loses nothing.
  */
-function showEditsCommand(checkoutPath: string, files: readonly { readonly path: string; readonly entry: string }[]): string {
-  const entries = files.map(({ path, entry }) => {
-    const [mode = "", oid = ""] = entry.split(" ");
-    return `--cacheinfo ${quoteShellArgument(`${mode},${oid},${path}`)}`;
-  });
-  // where core.ignoreStat is set, Git marks each entry it puts in as assume-unchanged
-  return `git -C ${quoteShellArgument(checkoutPath)} update-index ${entries.join(" ")} --no-assume-unchanged -- ${files.map(({ path }) => quoteShellArgument(path)).join(" ")}`;
+function showEditsCommand(checkoutPath: string, mark: HidingMark, paths: readonly string[]): string {
+  return `git -C ${quoteShellArgument(checkoutPath)} update-index --no-${mark} -- ${paths.map(quoteShellArgument).join(" ")}`
+    + ` && touch -ch ${paths.map((path) => quoteShellArgument(join(checkoutPath, path))).join(" ")}`;
 }
 
 /** whether ARC can't tell which file or folder a name means, since bytes that aren't UTF-8 all decode to this character */
-export function isUnreadableName(path: string): boolean {
+function isUnreadableName(path: string): boolean {
   return path.includes("\uFFFD");
 }
 

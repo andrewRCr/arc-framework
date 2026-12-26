@@ -2,7 +2,7 @@
 import { relative, resolve } from "node:path";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
 import type { Remedy } from "../store/refusal.js";
-import { findCheckoutsInside, folderExists, isUnreadableName, readChangedPaths, readHiddenEdits, removeCheckoutCommand, type HiddenEdits } from "./checkout-work.js";
+import { findCheckoutsInside, folderExists, readChangedPaths, readHiddenEdits, type HiddenEdits } from "./checkout-work.js";
 import type { GitExec } from "./exec.js";
 import { readWorktreeMarker, type WorktreeMarkerReadResult } from "./worktree-marker.js";
 import { parseGitWorktreePorcelainZ, type GitWorktreePorcelainRecord } from "./worktree-porcelain.js";
@@ -34,9 +34,8 @@ interface CheckoutWork { paths: readonly string[]; hidden?: readonly HiddenEdits
 export type RemovalCheck =
   | { kind: "removable" } | { kind: "missing" }
   | { kind: "refused"; reason: "dirty" } & CheckoutWork
-  /** paths lists the checkouts inside, innermost first; work names those that hold any of their own, unreadable those ARC can't tell about */
-  | { kind: "refused"; reason: "nested-checkout"; paths: readonly string[]; work?: readonly { path: string; work: CheckoutWork }[];
-      unreadable?: readonly { path: string; detail: string }[] }
+  /** paths lists the checkouts inside, innermost first */
+  | { kind: "refused"; reason: "nested-checkout"; paths: readonly string[] }
   | { kind: "refused"; reason: "unobservable"; detail: string }
   | { kind: "refused"; reason: "locked"; path: string; lockReason: string | null; folderPresent: boolean }
   | { kind: "refused"; reason: "persist-would-refuse"; remedy: Remedy };
@@ -56,7 +55,7 @@ export async function checkWorktreeRemoval(options: WorktreeRemovalOptions): Pro
       const registrations = await readRegistrations(options.exec), registration = selectRegistration(registrations, options.checkoutPath);
       // before the lock, which its owner can clear without knowing what is inside
       const nested = present ? await findCheckoutsInside(registrations, registration?.path ?? options.checkoutPath, options.folderExists) : [];
-      if (nested.length !== 0) return await refuseNestedCheckouts(options.exec, nested);
+      if (nested.length !== 0) return { kind: "refused", reason: "nested-checkout", paths: nested };
       if (registration?.locked !== undefined && registration.locked !== PROJECTION_LOCK_REASON) {
         return { kind: "refused", reason: "locked", path: options.checkoutPath, lockReason: registration.locked, folderPresent: present };
       }
@@ -75,21 +74,6 @@ async function readWork(exec: GitExec, checkoutPath: string): Promise<CheckoutWo
   const paths = [...new Set([...changed, ...hidden.flatMap((edits) => edits.paths)])];
   return paths.length === 0 ? null : { paths, ...(hidden.length === 0 ? {} : { hidden }) };
 }
-/** look into each checkout inside too, so the refusal never suggests a command that would delete work */
-async function refuseNestedCheckouts(exec: GitExec, paths: readonly string[]): Promise<Extract<RemovalCheck, { reason: "nested-checkout" }>> {
-  const read = await Promise.all(paths.map(async (path) => {
-    if (isUnreadableName(path)) return { path, detail: UNREADABLE_CHECKOUT };
-    // a failed look is still an answer: the checkout inside is there, whatever it holds
-    try { return { path, work: await readWork(exec, path) }; }
-    catch (error) { return { path, detail: `${message(error)}; save any work there by hand before you repair or remove it` }; }
-  }));
-  const work = read.flatMap((inner) => inner.work === undefined || inner.work === null ? [] : [{ path: inner.path, work: inner.work }]);
-  const unreadable = read.flatMap((inner) => inner.detail === undefined ? [] : [{ path: inner.path, detail: inner.detail }]);
-  return { kind: "refused", reason: "nested-checkout", paths, ...(work.length === 0 ? {} : { work }), ...(unreadable.length === 0 ? {} : { unreadable }) };
-}
-/** no command here, since one ARC printed could name another checkout's folder */
-const UNREADABLE_CHECKOUT = "its name isn't valid UTF-8, so ARC can't tell which folder it is, or whether it is still there; "
-  + "save any work there and remove it by hand, or run git worktree prune if its folder is gone";
 /** Complete physical removal outcome. */
 export type WorktreeRemovalResult =
   | { kind: "removed" } | { kind: "pruned" }
@@ -150,7 +134,7 @@ async function describeLateChange(options: RemoveWorktreeCheckoutOptions, checke
   const changed = describeCheckoutChange(options.checkoutPath, checked, current);
   if (changed !== null) return changed;
   const nested = await findCheckoutsInside(registrations, current?.path ?? options.checkoutPath, options.folderExists);
-  return nested.length === 0 ? null : describeRemovalRefusal(await refuseNestedCheckouts(options.exec, nested));
+  return nested.length === 0 ? null : describeNestedCheckouts(nested);
 }
 /** why a checkout must stay after its check, with the steps that finish its removal, or null where it is unchanged */
 function describeCheckoutChange(path: string, checked: GitWorktreePorcelainRecord | undefined, current: GitWorktreePorcelainRecord | undefined): string | null {
@@ -230,7 +214,7 @@ export function describeSpawnLock(checkoutPath: string, lock: SpawnLock): string
 export function describeRemovalRefusal(check: Extract<RemovalCheck, { kind: "refused" }>): string {
   switch (check.reason) {
     case "dirty": return `refusing to remove a dirty worktree; commit or discard changes: ${describeWork(check)}`;
-    case "nested-checkout": return describeNestedCheckouts(check);
+    case "nested-checkout": return describeNestedCheckouts(check.paths);
     case "unobservable": return `cannot observe worktree removal safety: ${check.detail}; retry the observation`;
     case "locked": return `worktree is locked${check.lockReason === null ? "" : ` (${check.lockReason})`}: ${check.path}; its owner may run git worktree unlock ${quoteShellArgument(check.path)}`;
     case "persist-would-refuse": return check.remedy.text;
@@ -241,17 +225,10 @@ function describeWork(work: CheckoutWork): string {
   return [work.paths.join(", "), ...(work.hidden ?? []).map((edits) =>
     `git status leaves out ${edits.paths.join(", ")}, marked ${edits.mark}; to see the edits, run ${edits.showCommand}`)].join(". ");
 }
-/** what holds a removal back when other checkouts lie inside the one being removed, and how to clear it */
-function describeNestedCheckouts(check: Extract<RemovalCheck, { reason: "nested-checkout" }>): string {
-  const refused = `refusing to remove a checkout that holds another checkout: ${check.paths.join(", ")}`;
-  const { work = [], unreadable = [] } = check;
-  if (work.length === 0 && unreadable.length === 0) {
-    return `${refused}; save any ignored files there, and any commit no branch holds, run ${check.paths.map(removeCheckoutCommand).join(" and ")}, then retry`;
-  }
-  // no removal command yet, not even for a checkout without work, since one that holds work can lie inside it
-  return `${refused}; ${[...work.map((inner) => `commit or discard the changes in ${inner.path}: ${describeWork(inner.work)}`),
-    ...unreadable.map(({ path, detail }) => `ARC can't tell what ${path} holds: ${detail}`)].join(". ")}. `
-    + (unreadable.length === 0 ? "Then retry for the commands that remove what is inside" : "Then retry");
+/** no command and no look inside, since Git can answer for another checkout than the one named, and a command could then delete work */
+function describeNestedCheckouts(paths: readonly string[]): string {
+  return `refusing to remove a checkout that holds other checkouts: ${paths.join(", ")}; save any work in each, including commits no branch holds `
+    + "and edits or untracked files that git status can leave out, and remove it, innermost first, or run git worktree prune if its folder is gone; then retry";
 }
 async function readRegistrations(exec: GitExec): Promise<GitWorktreePorcelainRecord[]> {
   return parseGitWorktreePorcelainZ((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout);
@@ -259,7 +236,8 @@ async function readRegistrations(exec: GitExec): Promise<GitWorktreePorcelainRec
 async function readRegistration(exec: GitExec, path: string): Promise<GitWorktreePorcelainRecord | undefined> {
   return selectRegistration(await readRegistrations(exec), path);
 }
-function selectRegistration(registrations: readonly GitWorktreePorcelainRecord[], path: string): GitWorktreePorcelainRecord | undefined {
+/** find the one registration at a path, and throw where Git lists more than one there */
+export function selectRegistration<Registration extends { readonly path: string }>(registrations: readonly Registration[], path: string): Registration | undefined {
   // on Windows, Git and the caller can spell one path in different letter case, which relative ignores
   const matches = registrations.filter((entry) => relative(entry.path, path) === "");
   // names that differ only in bytes that aren't UTF-8 decode alike, and Git may remove the one ARC didn't read

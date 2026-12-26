@@ -26,7 +26,9 @@ function currentHuskSurface(input: AgendaCompileInput): OrientationSurface | nul
   if (!slot?.ok || slot.value === null) return null;
   const { subject, branch, stamp, worktreePath } = slot.value;
   if (stamp.kind === "manual-only") return { id: "husk", steps: [{ type: "render", surface: "husk",
-    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath, savesProjection(input))}` }] };
+    // no removal steps, since nothing has checked what this checkout holds
+    text: `**Husk:** ${stamp.reason}. This checkout is left over from finished work, and removing it is a manual decision.`
+      + " Start a session in the primary checkout, which checks what this one holds before it gives the steps." }] };
   const argv = ["arc", "teardown", subject.uid ?? subject.name, "--husk", worktreePath];
   const command = `${workUnitTeardownAction(subject.uid ?? subject.name).text} --husk ${quoteShellArgument(worktreePath)}`;
   const authorization = stamp.authorization;
@@ -153,17 +155,13 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand");
-  const moved = manual ? report.movedHead : undefined;
+  const moved = manual ? report.movedHead : undefined, refusal = manual ? report.refusal : undefined;
   return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
     + (remedies === "" ? "" : `; ${remedies}`)
-    // stands in for the removal steps, which would delete the inner checkout too
-    + (manual && report.innerCheckouts !== undefined ? `; ${report.innerCheckouts}. Each session start checks again` : "")
+    // stands in for the removal steps, which could delete what the check just refused over
+    + (refusal === undefined ? "" : `; the removal steps wait until a session start finds nothing to lose: ${refusal}`)
     + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
-      : manual && !holdsCheckout(report) ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
-}
-
-function holdsCheckout(report: WorktreeReport): boolean {
-  return report.decision.action === "blocked" && report.decision.reason === "nested-checkout";
+      : manual && refusal === undefined ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
 }
 
 /** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit;

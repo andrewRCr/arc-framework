@@ -63,25 +63,13 @@ describe("agenda current husk cleanup", () => {
     expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("arc teardown") })]);
   });
 
-  it("keeps manual-only cleanup subject to inspection and saving personal state", async () => {
+  it("sends a manual-only husk to the primary checkout, where its contents are checked before any removal steps", async () => {
     const value = await huskInput("manual-only");
     const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: refStore } }));
-    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("pre-store-husk") })]);
-    const render = steps[0];
-    if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*arc save[\s\S]*git worktree list[\s\S]*ls-files -v[\s\S]*git worktree unlock[\s\S]*git -c status.showUntrackedFiles=normal worktree remove/iu);
-    expect(render.text).toContain("primary checkout");
+    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk",
+      text: expect.stringMatching(/pre-store-husk[\s\S]*manual decision[\s\S]*primary checkout, which checks what this one holds/u) })]);
+    expect(steps[0]).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove)/u) });
     expect(offers(steps)).toEqual([]);
-  });
-
-  it("directs a backend with no projection save to copy the husk's files out by hand", async () => {
-    const value = await huskInput("manual-only");
-    const inRepo = { capabilities: { stateOffBranch: false } } as Store;
-    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: inRepo } }));
-    const render = steps[0];
-    if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*copy out by hand[\s\S]*worktree remove/iu);
-    expect(render.text).not.toContain("arc save");
   });
 });
 
@@ -193,15 +181,17 @@ describe("agenda stale worktree cleanup", () => {
       worktreePath: "/repo/outer", decision: { action: "blocked", reason: "nested-checkout" } }] })));
     expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("another checkout inside it; surfaced, not removed") });
   });
-  it.each([{ subject: { kind: "errand" as const, slug: "done" } }, { subject: { kind: "work-unit" as const, name: "done" }, manual: true },
-    { subject: { kind: "errand" as const, slug: "done" }, moved: true }])("gives what the removal check says in place of the steps for a husk that holds another checkout ($subject.kind, moved: $moved)", async ({ subject, manual, moved }) => {
-    const report = { ...huskReport(subject), decision: { action: "blocked" as const, reason: "nested-checkout" as const },
-      innerCheckouts: "commit or discard the changes in /repo/done/inner: draft.txt",
-      ...(manual ? { stamp: { kind: "manual-only" as const, reason: "evidence-mismatch" as const } } : {}),
+  it.each([
+    { reason: "uncommitted" as const, manual: false }, { reason: "unobservable" as const, manual: false }, { reason: "locked" as const, manual: false },
+    { reason: "nested-checkout" as const, manual: false }, { reason: "pre-store-husk" as const, manual: true }, { reason: "head-moved" as const, manual: false, moved: true },
+  ])("gives the removal check's reason in place of a husk's removal steps ($reason, manual stamp: $manual)", async ({ reason, manual, moved }) => {
+    const refusal = "refusing to remove a dirty worktree; commit or discard changes: draft.txt";
+    const report = { ...huskReport(manual ? { kind: "branch", ref: "done" } : { kind: "errand", slug: "done" }), decision: { action: "blocked" as const, reason }, refusal,
+      ...(manual ? { stamp: { kind: "manual-only" as const, reason: "pre-store-husk" as const } } : {}),
       ...(moved ? { movedHead: { stamped: "a".repeat(40), current: "b".repeat(40) } } : {}) };
     const [step] = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
-    expect(step).toMatchObject({ text: expect.stringContaining(`; ${report.innerCheckouts}. Each session start checks again`) });
-    expect(step).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove) '/u) });
+    expect(step).toMatchObject({ text: expect.stringContaining(`; the removal steps wait until a session start finds nothing to lose: ${refusal}`) });
+    expect(step).not.toMatchObject({ text: expect.stringMatching(/worktree (?:unlock|remove)/u) });
   });
   it("keeps a blocked report's published teardown as text", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/blocked",
@@ -396,11 +386,12 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     expect(render.text).not.toContain("arc user save");
   });
 
-  it("names the store's save for the current husk", async () => {
-    const value = await huskInput("manual-only");
-    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: refStore } }));
-    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("`arc save` in the husk") })]);
-    expect(steps[0]).not.toMatchObject({ text: expect.stringContaining("arc user save") });
+  it("directs a backend with no projection save to copy the husk's files out by hand", async () => {
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [huskReport({ kind: "errand", slug: "manual" })] })));
+    const render = steps[0];
+    if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(render.text).toMatch(/inspect[\s\S]*manual decision[\s\S]*copy out by hand[\s\S]*worktree remove/iu);
+    expect(render.text).not.toContain("arc save");
   });
 
   it("renders a blocked retirement's repair once without offering teardown", async () => {

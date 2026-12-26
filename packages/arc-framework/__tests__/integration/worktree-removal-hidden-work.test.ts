@@ -6,7 +6,6 @@ import { afterEach, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
 import { removeDeliveryGateCheckout } from "../../src/lib/delivery/residue-reaping.js";
-import { removeCheckoutCommand } from "../../src/lib/git/checkout-work.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { isWorktreeClean } from "../../src/lib/git/worktree-cleanup.js";
@@ -41,12 +40,14 @@ async function fixture() {
   };
 }
 
-/** find the command a refusal gives for seeing one file's edit, and run it */
-async function showEdit(git: ReturnType<typeof makeGitExec>, text: string, file = "settings.txt") {
-  const [mode, oid] = (await git("git", ["ls-files", "-s", file])).stdout.split(" "), entry = `${mode},${oid},${file}`;
-  expect(text).toContain(` update-index --cacheinfo ${quoteShellArgument(entry)} --no-assume-unchanged -- ${quoteShellArgument(file)}`);
-  await git("git", ["update-index", "--cacheinfo", entry, "--no-assume-unchanged", "--", file]);
-  expect((await git("git", ["status", "--porcelain"])).stdout).toContain(` M ${file}`);
+/** run the commands a refusal gives for seeing a file's edit, one for each mark that hides it */
+async function showEdit(h: Awaited<ReturnType<typeof fixture>>, text: string, marks: readonly string[], file = "settings.txt") {
+  for (const mark of marks) {
+    const command = `git -C ${quoteShellArgument(h.path)} update-index --no-${mark} -- ${quoteShellArgument(file)} && touch -ch ${quoteShellArgument(join(h.path, file))}`;
+    expect(text).toContain(`marked ${mark}; to see the edits, run ${command}`);
+    await h.exec("sh", ["-c", command]);
+  }
+  expect((await h.git("git", ["status", "--porcelain"])).stdout).toContain(` M ${file}`);
 }
 
 it("keeps a checkout holding another registered checkout, and removes it once that one is gone", async () => {
@@ -56,51 +57,24 @@ it("keeps a checkout holding another registered checkout, and removes it once th
   const refused = await h.remove();
   expect(refused).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", paths: [expect.stringMatching(/ignored.agent$/u)] } });
   expect(await readFile(join(h.nested, "draft.txt"), "utf8")).toBe("unsaved\n");
-  expect(await h.refusal()).toMatch(/holds another checkout: .*; commit or discard the changes in .*ignored.agent: draft.txt. Then retry for the commands/u);
+  expect(await h.refusal()).toMatch(/holds other checkouts: .*ignored.agent; save any work in each.* and remove it, innermost first.*; then retry$/u);
 
   await rm(join(h.nested, "draft.txt"));
-  expect(await h.refusal()).toMatch(/run git -c status.showUntrackedFiles=normal worktree remove .*ignored.agent'?, then retry/u);
   await h.exec("git", ["worktree", "remove", h.nested]);
   expect(await h.remove()).toEqual({ kind: "removed" });
 });
 
-it.each(["an untracked file the settings hide", "an edit a mark hides"])("suggests no removal command while a nested checkout holds %s", async (held) => {
-  const h = await fixture(), git = makeGitExec(h.nested);
+it.each(["clean", "missing its .git file", "unable to read its .git file"])("gives no command for checkouts inside others when the innermost is %s", async (state) => {
+  const h = await fixture(), innermost = join(h.nested, "ignored", "inner"), link = join(innermost, ".git");
   await h.nest();
-  if (held.startsWith("an untracked")) {
-    await h.exec("git", ["config", "status.showUntrackedFiles", "no"]);
-    await writeFile(join(h.nested, "draft.txt"), "unsaved\n");
-  } else {
-    await git("git", ["update-index", "--skip-worktree", "settings.txt"]);
-    await writeFile(join(h.nested, "settings.txt"), "mine\n");
-  }
-  const text = await h.refusal();
-  expect(text).toContain(held.startsWith("an untracked") ? "draft.txt" : "update-index --cacheinfo ");
-  expect(text).not.toContain("worktree remove");
-  if (held.startsWith("an edit")) await showEdit(git, text);
-
-  // the command it gives later refuses a file that has appeared since
-  if (held.startsWith("an untracked")) {
-    await rm(join(h.nested, "draft.txt"));
-    const refused = await h.remove();
-    if (refused.kind !== "refused" || refused.check.reason !== "nested-checkout") throw new Error(`Expected a refusal, got ${JSON.stringify(refused)}`);
-    const path = refused.check.paths[0] ?? "";
-    expect(await h.refusal()).toContain(removeCheckoutCommand(path));
-    await writeFile(join(h.nested, "draft.txt"), "unsaved\n");
-    await expect(h.exec("git", ["-c", "status.showUntrackedFiles=normal", "worktree", "remove", path])).rejects.toThrow(/contains modified or untracked files/u);
-  }
-});
-
-it("names a nested checkout it can't look into, and gives no removal command", async () => {
-  const h = await fixture(), link = join(h.nested, ".git");
-  await h.nest();
-  const working = await readFile(link, "utf8");
-  await writeFile(link, "gitdir: /missing\n");
-  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", unreadable: [{ path: expect.stringMatching(/ignored.agent$/u) }] } });
-  expect(await h.refusal()).toMatch(/ARC can't tell what .*ignored.agent holds: .*save any work there by hand before you repair or remove it. Then retry$/su);
-  expect(await h.refusal()).not.toContain("worktree remove");
-  await writeFile(link, working);
-  expect(await h.refusal()).toMatch(/worktree remove .*ignored.agent'?, then retry$/u);
+  await h.exec("git", ["worktree", "add", "-b", "inner", innermost]);
+  await writeFile(join(innermost, "draft.txt"), "unsaved\n");
+  if (state.startsWith("missing")) await rm(link);
+  if (state.startsWith("unable")) await writeFile(link, "gitdir: /missing\n");
+  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "nested-checkout",
+    paths: [expect.stringMatching(/agent.ignored.inner$/u), expect.stringMatching(/ignored.agent$/u)] } });
+  expect(await h.refusal()).not.toMatch(/worktree remove|update-index/u);
+  expect(await readFile(join(innermost, "draft.txt"), "utf8")).toBe("unsaved\n");
 });
 
 it("counts a nested checkout as there when it can't look at the folder", async () => {
@@ -129,7 +103,7 @@ it("keeps a nested checkout that has no changes, since only its registration may
   expect(existsSync(h.nested)).toBe(true);
 });
 
-it("suggests removing the innermost nested checkout first, so no suggested command deletes another", async () => {
+it("names the innermost nested checkout first, so removing each in turn deletes no other", async () => {
   const h = await fixture(), innermost = join(h.nested, "ignored", "inner");
   await h.nest();
   await h.exec("git", ["worktree", "add", "-b", "inner", innermost]);
@@ -152,23 +126,21 @@ it.runIf(process.platform === "linux").each([true, false])("keeps a checkout hol
   if (present) await writeFile(draft, "unsaved\n");
   else await rm(nested, { recursive: true });
 
-  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", unreadable: [{ path: expect.stringMatching(/ignored.ag\uFFFD$/u) }] } });
+  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", paths: [expect.stringMatching(/ignored.ag\uFFFD$/u)] } });
   expect(existsSync(h.path)).toBe(true);
   expect(existsSync(draft)).toBe(present);
-  expect(await h.refusal()).toMatch(/its name isn't valid UTF-8.*save any work there and remove it by hand, or run git worktree prune if its folder is gone. Then retry$/u);
+  expect(await h.refusal()).toMatch(/or run git worktree prune if its folder is gone; then retry$/u);
   expect(await h.refusal()).not.toContain("worktree remove");
   if (present) { await rm(draft); await worktree("remove"); }
   else await h.exec("git", ["worktree", "prune"]);
   expect(await h.remove()).toEqual({ kind: "removed" });
 });
 
-it.runIf(process.platform === "linux")("suggests no command for nested checkouts whose names decode alike, or for the one that holds them", async () => {
+it.runIf(process.platform === "linux")("gives no command for nested checkouts whose names decode alike, or for the one that holds them", async () => {
   const h = await fixture(), named = (name: string) => `"$(printf 'ignored/ag\\${name}')"`;
   await h.nest();
   await makeGitExec(h.nested)("sh", ["-c", `git worktree add -b first ${named("351")} && git worktree add -b second ${named("357\\277\\275")} && printf unsaved > ${named("351")}/draft.txt`]);
-  const refused = await h.remove();
-  expect(refused).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", unreadable: [{}, {}] } });
-  expect(refused).not.toHaveProperty("check.work");
+  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", paths: [expect.stringMatching(/\uFFFD$/u), expect.stringMatching(/\uFFFD$/u), expect.stringMatching(/agent$/u)] } });
   expect(await h.refusal()).not.toContain("worktree remove");
 });
 
@@ -204,9 +176,7 @@ it.each([
   expect(await readFile(join(h.path, "settings.txt"), "utf8")).toBe("mine\n");
   expect(await readFile((await h.git("git", ["rev-parse", "--git-path", "index"])).stdout.trim())).toEqual(index);
 
-  const text = await h.refusal();
-  for (const mark of hidden) expect(text).toContain(`marked ${mark}; to see the edits, run git -C ${quoteShellArgument(h.path)} update-index `);
-  await showEdit(h.git, text);
+  await showEdit(h, await h.refusal(), hidden);
   await h.git("git", ["restore", "settings.txt"]);
   expect(await h.remove()).toEqual({ kind: "removed" });
 });
@@ -241,22 +211,36 @@ it.runIf(process.platform === "linux").each([
   expect(await h.remove()).toEqual({ kind: "removed" });
 });
 
-it.each(["--skip-worktree", "--assume-unchanged"])("keeps a %s file's edit that keeps its length and time, also after the command that shows it", async (mark) => {
+it.each(["skip-worktree", "assume-unchanged"])("keeps a %s file's edit that keeps its length and time, also after the command that shows it", async (mark) => {
   const h = await fixture(), file = join(h.path, "settings.txt");
   // an old time, which an edit then keeps, leaves Git only the length to go by
   const old = new Date("2026-01-01T00:00:00Z");
   await h.exec("git", ["config", "core.trustctime", "false"]);
   await utimes(file, old, old);
   await h.git("git", ["update-index", "--refresh"]);
-  await h.git("git", ["update-index", mark, "settings.txt"]);
+  await h.git("git", ["update-index", `--${mark}`, "settings.txt"]);
   await writeFile(file, "mine..\n");
   await utimes(file, old, old);
   expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "dirty", paths: ["settings.txt"] } });
-  await showEdit(h.git, await h.refusal());
+  await showEdit(h, await h.refusal(), [mark]);
   expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "dirty", paths: ["settings.txt"] } });
   expect(await readFile(file, "utf8")).toBe("mine..\n");
   await h.git("git", ["restore", "settings.txt"]);
   expect(await h.remove()).toEqual({ kind: "removed" });
+});
+
+it.each(["skip-worktree", "assume-unchanged"])("keeps a draft staged after the command that shows a %s file's edit, when that command runs again", async (mark) => {
+  const h = await fixture(), file = join(h.path, "settings.txt");
+  await h.git("git", ["update-index", `--${mark}`, "settings.txt"]);
+  await writeFile(file, "mine\n");
+  const text = await h.refusal();
+  await showEdit(h, text, [mark]);
+  await writeFile(file, "a staged draft\n");
+  await h.git("git", ["add", "settings.txt"]);
+  await writeFile(file, "shared\n");
+  await h.exec("sh", ["-c", text.slice(text.indexOf("git -C "))]);
+  expect((await h.git("git", ["show", ":settings.txt"])).stdout.trim()).toBe("a staged draft");
+  expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "dirty", paths: ["settings.txt"] } });
 });
 
 it("sees an edit where Git's settings mark every file, and removes the checkout once it is gone", async () => {
@@ -265,7 +249,7 @@ it("sees an edit where Git's settings mark every file, and removes the checkout 
   await h.git("git", ["update-index", "--assume-unchanged", "settings.txt"]);
   await writeFile(join(h.path, "settings.txt"), "mine\n");
   expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "dirty", paths: ["settings.txt"] } });
-  await showEdit(h.git, await h.refusal());
+  await showEdit(h, await h.refusal(), ["assume-unchanged"]);
   expect(await h.remove()).toMatchObject({ kind: "refused", check: { reason: "dirty", paths: ["settings.txt"] } });
   await writeFile(join(h.path, "settings.txt"), "shared\n");
   expect(await h.remove()).toEqual({ kind: "removed" });
