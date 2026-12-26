@@ -515,7 +515,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   (`derive.ts`); a run that raises nothing leaves the table byte-identical. The ceiling is the share's ten-thousandths
   times 900 ms. Commits `f91cd15cdc`, `7eb0be8324` and `b711394cf3`.
 
-### `[ ]` **5.4 Apply the first derivation's rules — § 1.5, § 8.3**
+### `[x]` **5.4 Apply the first derivation's rules — § 1.5, § 8.3**
 
 - _Goal:_ In its first-derivation mode the script replaces the interim classes and factors with derived ones, may set a
   class below today's value, and protects each case the lifted run left unresolved with a floor.
@@ -525,7 +525,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24, § Amendments A9 to
   A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
 
-    - `[ ]` **5.4.R Lower nothing in the first derivation (A11)**
+    - `[x]` **5.4.R Lower nothing in the first derivation (A11)**
         - A fresh ladder from the smallest class in use replaces the interim one (`first-derivation.ts`): every mapped
           declaration and every class call a scan of the tests and config finds (`class-calls.ts`) takes the smallest
           class at or above today's limit on every platform, the Windows ×3 included, that also covers a case's or
