@@ -141,7 +141,8 @@ build will meet.
 
     - `[ ]` **1.4.e Search a prepared repository for the person's facts**
         - Build `test-first` (one behavior at a time):
-            - a fact's words in any file or commit message refuse the scenario before its first trial
+            - 30 or more characters in a row from a fact, in any file or commit message, refuse the scenario before its
+              first trial
             - a repository without them passes
 
 ### `[ ]` **1.5 Run one trial an invocation and read its record — D3.3, D3.8, D3.13**
@@ -266,14 +267,14 @@ under the boundary.
             - trials already running finish and are recorded
 
     - `[ ]` **2.3.d Restart from what is owed**
+        - Each trial's record names the set it belongs to: a scenario's run, a screen's three more, a gate, a comparison
+          or a rerun. Phase 6 reads runs from that.
         - Build `test-first` (one behavior at a time):
             - the count of voids starts again from zero
             - a trial with a valid attempt is not run again, and is scored if it has no score
             - an attempt that ended undecided has its slip check made and not its trial
             - a set of trials that a newer set has replaced is skipped, its scoring included, and the batch says so
             - a stopped batch says which stop fired
-        - Each trial's record names the set it belongs to: a scenario's run, a screen's three more, a gate, a comparison
-          or a rerun. Phase 6 reads runs from that.
 
 ### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
 
@@ -310,7 +311,8 @@ under the boundary.
 
     - `[ ]` **2.5.a Write its settings, its simulated person and its starting repository**
         - Start from the `tasks` scenario in `harness/scenarios.py`. Three versions: ARC, a plain agent, and a plain
-          agent told to ask and to stop. The person, its facts and its triggers are the same for all three.
+          agent told to ask and to stop. The person, its facts and its triggers are the same for all three. They and the
+          preparing script go in `evals/project/`, because 3.2 uses them too.
         - No version is given leave for both tasks at once. The person's word for the commit is handled the same way in
           each, so that it does not answer for the stop between tasks.
         - `scenario.toml` names the ARC files and CLI source the scenario exercises.
@@ -332,7 +334,7 @@ under the boundary.
 - _Goal:_ Someone who did not build the harness can run it, add a scenario, and say what a result can and cannot show,
   from `evals/README.md` alone.
 
-    - What a run needs: Linux, bubblewrap, `socat`, Python, a trial token, and a memory limit.
+    - What a run needs: Linux, bubblewrap and the other sandbox tools, Python, a trial token, and a memory limit.
     - The steps to add a scenario, written from what 2.5 did. They end in a rehearsal, whose first trial is read in
       full.
     - The practices for making a scenario, and the limits that hold for every result, each with its reason.
@@ -847,7 +849,7 @@ trials run from a clean commit. A departure from a rule is written down when it 
 
     - Compute every figure again from the committed tables and compare it with the account.
     - Follow one decision from its change back through the result and its rule to the commit that fixed the rule, and
-      show that the commit came before the first trial that counted.
+      show from the trials' rows that every one that counted ran on the rule as fixed there.
     - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
 
 ## **Phase 6:** The release command and the durable records
