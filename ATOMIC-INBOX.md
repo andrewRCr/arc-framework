@@ -4067,3 +4067,22 @@
   comments and test names.
 
 - _Check:_ search the shipped workflows for any quoted CLI message that changes, and update the quote with it.
+
+### `[ ]` **Give delivery's review-fix push the same protected-base check as `arc release push`**
+
+- _Created:_ `2026-12-26`
+- _Id:_ `fbd64af9`
+
+- _Kind:_ Fix
+- _Area:_ Checks and hooks
+- _Waits on:_ delivery work resuming
+
+- _Observation:_ under `branch.protection: full`, `arc release push` refuses by where the push would land. The push that
+  delivery makes after a review fix (`runRecordPush` in `handlers/delivery-review-fix-release-effects.ts`) runs the same
+  `runReleasePush`, but passes no `pushTarget`, so it still checks only the branch's name. `push.default: upstream` or a
+  push mapping could send that branch to the protected base. Found by reading the code, not reproduced.
+
+- _Approach:_ pass a `pushTarget` there too. `readPushTarget` looks only at `origin` and runs in the current directory,
+  while delivery names its own remote and checkout, so give the lookup both.
+
+- _Captured during:_ the change that made `arc release push` check where a push lands.
