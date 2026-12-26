@@ -54,9 +54,13 @@ export function pullDesignation(result: PullResult): PullDesignation | undefined
 
 /** Render every notice a push or pull's outcomes raised, with each failed read source beside them. */
 export function pullOutcomeNotices(pulls: readonly PullOutcome[]): string[] {
-  const notices = pulls.flatMap(pull => pull.notices);
-  const unique = [...new Map(notices.map(notice => [JSON.stringify(notice), notice])).values()];
-  return [...readFailures(pulls.filter(pull => pull.status === "failed")), ...unique.map(renderPullNotice)];
+  return [...readFailures(pulls.filter(pull => pull.status === "failed")),
+    ...uniquePullNotices(pulls.flatMap(pull => pull.notices)).map(renderPullNotice)];
+}
+
+/** keep one of each repeated notice, in order */
+export function uniquePullNotices(notices: readonly PullNotice[]): PullNotice[] {
+  return [...new Map(notices.map(notice => [JSON.stringify(notice), notice])).values()];
 }
 
 /**

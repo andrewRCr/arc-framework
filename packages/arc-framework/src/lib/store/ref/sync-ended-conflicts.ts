@@ -7,12 +7,17 @@ import type { SyncMergedTree } from "./sync-tree.js";
 import { readBatchObjects, readRefTrees } from "./batch-read.js";
 import { readLineageOwners } from "./lineage-resolution.js";
 import { decodeStoredReference } from "./path-decode.js";
-import { parseRefMetadata } from "./metadata.js";
+import { parseRefMetadata, type RefMetadata } from "./metadata.js";
+
+/** check whether an ended item keeps no readable record, so that its conflicts need the notice below and not the ordinary one */
+export function retiredWithoutRecord(ref: string, metadata: RefMetadata | undefined): boolean {
+  return ref.startsWith("refs/arc/history/work/") && !metadata?.primary && !metadata?.placement;
+}
 
 /** Observe the immutable result before applying either a fast-forward or a prepared merge. */
 export async function observeSyncEndedConflicts(context: RefBackendContext, ref: string, tip: string,
   tips: ReadonlyMap<string, string>, prepared?: SyncMergedTree): Promise<PullNotice[]> {
-  if (!ref.startsWith("refs/arc/history/work/") || prepared?.metadata?.primary || prepared?.metadata?.placement) return [];
+  if (!retiredWithoutRecord(ref, prepared?.metadata)) return [];
   const entries = prepared?.entries ?? new Map((await readRefTrees(context, new Map([[ref, tip]]))).get(ref)?.map((entry) => [entry.path, entry]));
   const paths = [...entries.keys()].filter((path) => /^(?:review\/)?conflicts\/[^/]+\.json$/u.test(path));
   if (!paths.length) return [];

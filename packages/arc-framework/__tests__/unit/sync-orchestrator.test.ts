@@ -431,6 +431,17 @@ describe("handleSync orchestrator matrix dispatch", () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it("manual → a branch with no upstream is named, and nothing is pushed", async () => {
+    setConfig("manual");
+    setWorktree("no-upstream", 0, 0, "topic");
+
+    await handleSync({}, undefined, makeTestContext(), inRepoStore);
+
+    expect(pushedBranchInvocations()).toEqual([]);
+    expect(mockLog.info).toHaveBeenCalledWith("Worktree: `topic` has no upstream branch, so it may never have been pushed.");
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it("reports errand reconcile success", async () => {
     installWorktreeGitScript();
     includeExecInput = true;
@@ -538,7 +549,7 @@ describe("handleSync orchestrator matrix dispatch", () => {
     expect(pushedBranchInvocations()).toEqual([]);
     expect(outcome.cell).toBe("noop");
     expect(outcome).toMatchObject({
-      worktree: { action: "skip", result: "skipped", detail: "not-configured" },
+      worktree: { action: "skip", result: "skipped", detail: "not-configured", reason: expect.stringContaining("`main` has no upstream branch") },
       exitCode: 0,
     });
   });

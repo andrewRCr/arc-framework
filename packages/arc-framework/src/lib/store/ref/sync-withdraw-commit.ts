@@ -18,6 +18,8 @@ import { writeRefTree } from "./tree-write.js";
 import type { RefChange } from "../../git/ref-transaction.js";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
 import type { PullNotice } from "../sync.js";
+import type { FiledConflict } from "../conflict-diagnostics.js";
+import { observeFiledConflicts } from "./write-conflicts.js";
 import { refObjectFault } from "./object-fault.js";
 import { isArchiveRef } from "./archive-read.js";
 import { RefSyncLabelError } from "./sync-label.js";
@@ -67,7 +69,7 @@ export async function commitWithdrawEnd(context: RefBackendContext, end: Withdra
 }
 
 async function commitWithdrawal(context: RefBackendContext, basis: WithdrawalBasis,
-  plan: { targets: ReadonlyMap<string, string>; prepared: ReadonlyMap<string, ReadonlyMap<string, RefTreeEntry>> },
+  plan: { targets: ReadonlyMap<string, string>; prepared: ReadonlyMap<string, ReadonlyMap<string, RefTreeEntry>>; filed: readonly FiledConflict[] },
   watched: ReadonlySet<string>, options: RefMergeOptions): Promise<RefMergeResult> {
   const { end, state, reference } = basis, { targets, prepared } = plan;
   const batch = randomUUID(), identity = await context.identity(), actor = identity === null ? undefined : await context.actor(identity);
@@ -88,7 +90,8 @@ async function commitWithdrawal(context: RefBackendContext, basis: WithdrawalBas
   if (committed.status === "layout-changed" || committed.result.transaction.status === "lost-race") return { status: "restart" };
   const notices: PullNotice[] = [{ kind: "end-withdrawn", item: end.owner,
     condition: `The unpublished end ${end.batch} was withdrawn because another end published first.`,
-    remedy: { text: "Review the published end and any retained late-write conflicts before making further lifecycle changes." } }];
+    remedy: { text: "Review the published end and any retained late-write conflicts before making further lifecycle changes." } },
+  ...await observeFiledConflicts(context, plan.filed)];
   for (const change of committed.result.applied) if ("next" in change) {
     const canonical = [...watched].find((ref) => (options.targetRef?.(ref) ?? ref) === change.ref) ?? change.ref;
     await options.onApplied?.(context, canonical, state.get(canonical) ?? null, change.next, canonical === end.history ? notices : []);

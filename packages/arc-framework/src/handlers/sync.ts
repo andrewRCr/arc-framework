@@ -32,6 +32,7 @@ import { executeInboundPull } from "../lib/git/inbound-pull.js";
 import { StoreImportedError, storeImportedRefusal } from "../lib/store/store-imported.js";
 import { preCutoverBuildSealed } from "./pre-cutover-seal.js";
 import { pushWorktreeBranch } from "../lib/git/push-worktree.js";
+import { renderPullNotice } from "../lib/store/pull-consumption.js";
 import { createPushGateId, readCheckoutPushGateRefusal, type PushGateRefusal } from "../lib/checks/push-gate-record.js";
 import {
   DEFAULT_FETCH_TIMEOUT_MS,
@@ -205,6 +206,8 @@ export interface LegOutcomeRecord {
   action: string;
   result: "success" | "skipped" | "blocked" | "failed" | "noop";
   detail?: string;
+  /** what a branch that sync left alone still has to publish */
+  reason?: string;
   /** Why the push gate refused a failed worktree push, when the gate recorded a refusal for it. */
   gate?: PushGateRefusal;
 }
@@ -227,9 +230,9 @@ export interface SyncOutcome {
    */
   errand?: LegOutcomeRecord;
   /**
-   * State-aware top-of-Confirm-Handoff line composed from the probed worktree
-   * state. Non-null for the diverged cell (`**Reconcile required:** ...`);
-   * null otherwise. Workflow renders verbatim above `**Sync:**`.
+   * top-of-Confirm-Handoff line. it names a diverged branch (`**Reconcile required:** ...`), each change the state leg
+   * set aside (`**Set aside:** ...`), or both, and is null when there is neither. the workflow renders it verbatim above
+   * `**Sync:**`.
    */
   recommendedSummaryLine: string | null;
   /**
@@ -409,7 +412,7 @@ async function finishStoreSync(run: StoreSyncRun): Promise<void> {
   const reconcile = worktreeAction.kind === "skip-blocked-worktree" && worktreeAction.reason === "diverged"
     ? { ahead: worktreeAction.ahead, behind: worktreeAction.behind, branch: worktreeAction.branch ?? leg.branch ?? "HEAD" }
     : undefined;
-  const report = { interlockState: run.interlockState, recommendedSummaryLine: run.recommendedSummaryLine,
+  const report = { interlockState: run.interlockState, recommendedSummaryLine: summarizeStoreSync(run.recommendedSummaryLine, state?.state),
     ...(reconcile === undefined ? {} : { reconcile }) };
   if (state === null) {
     const planned = (action: string): LegOutcomeRecord => ({ action, result: "skipped", detail: "dry-run" });
@@ -426,6 +429,14 @@ async function finishStoreSync(run: StoreSyncRun): Promise<void> {
     ...(state.tripwires === undefined ? {} : { tripwires: state.tripwires }) };
   await writeSyncAuditEntry({ cwd: leg.cwd, identity: leg.identity, outcome, interlockState: run.interlockState });
   emitStoreSyncOutcome(run, outcome);
+}
+
+/** add each change the state leg set aside to the branch's own summary line */
+function summarizeStoreSync(branchLine: string | null, state: StateLegOutcome | undefined): string | null {
+  const setAside = (state?.notices ?? []).filter(notice => notice.kind === "conflict-filed")
+    .map(notice => `**Set aside:** ${renderPullNotice(notice)}`);
+  const lines = [...branchLine === null ? [] : [branchLine], ...setAside];
+  return lines.length === 0 ? null : lines.join(" ");
 }
 
 function emitStoreSyncOutcome(run: StoreSyncRun, outcome: SyncOutcome): void {
@@ -452,11 +463,19 @@ async function executeBranchLeg(ctx: BranchLegContext, worktree: StoreWorktreeAc
       ctx.output.log.warn(worktreeBlockGuidance(worktree));
       return { record: { action: "skip", result: "blocked", detail: worktree.reason }, failed: true };
     case "skip-not-configured":
-      if (ctx.worktreeState === "local-ahead" && ctx.branch !== null) {
-        ctx.output.log.info(`Worktree: ${ctx.worktreeAhead} unpushed commit(s) on \`${ctx.branch}\`.`);
-      }
-      return { record: { action: "skip", result: "skipped", detail: "not-configured" }, failed: false };
+      return { record: skipUnconfiguredPush(ctx), failed: false };
   }
+}
+
+/** leave the branch alone, and say what it still has to publish */
+function skipUnconfiguredPush(ctx: BranchLegContext): LegOutcomeRecord {
+  const record: LegOutcomeRecord = { action: "skip", result: "skipped", detail: "not-configured" };
+  const reason = ctx.branch === null ? undefined
+    : ctx.worktreeState === "local-ahead" ? `${ctx.worktreeAhead} unpushed commit(s) on \`${ctx.branch}\`.`
+    : ctx.worktreeState === "no-upstream" ? `\`${ctx.branch}\` has no upstream branch, so it may never have been pushed.` : undefined;
+  if (reason === undefined) return record;
+  ctx.output.log.info(`Worktree: ${reason}`);
+  return { ...record, reason };
 }
 
 /** The cell a store sync reports: the state leg beside the worktree's own decision. */
@@ -636,13 +655,7 @@ async function executeSingleLeg(ctx: ExecuteContext): Promise<ExecutedOutcome> {
     worktreeRecord = pushed.record;
     worktreeFailed = pushed.failed;
   } else {
-    worktreeRecord = { action: "skip", result: "skipped", detail: "not-configured" };
-    if (
-      ctx.worktreeState === "local-ahead"
-      && ctx.branch !== null
-    ) {
-      ctx.output.log.info(`Worktree: ${ctx.worktreeAhead} unpushed commit(s) on \`${ctx.branch}\`.`);
-    }
+    worktreeRecord = skipUnconfiguredPush(ctx);
   }
 
   return { cell: decision.cellName, worktree: worktreeRecord, exitCode: worktreeFailed ? 1 : 0 };
