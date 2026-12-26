@@ -14,6 +14,7 @@ import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 const events: string[] = [];
 let rebasing = false;
 const pushSetting = vi.hoisted(() => ({ value: "on-sync" }));
+const protection = vi.hoisted(() => ({ value: "partial" }));
 
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...await importOriginal<typeof import("node:fs/promises")>(),
@@ -44,7 +45,7 @@ vi.mock("../../src/lib/paths.js", async (importOriginal) => ({
 
 vi.mock("../../src/lib/config/resolved-settings.js", () => ({
   resolveAllSettings: () => Promise.resolve({
-    settings: { "session.remote_sync": "enabled", "sync.auto_pull": "false" },
+    settings: { "session.remote_sync": "enabled", "sync.auto_pull": "false", "branch.base": "main", "branch.protection": protection.value },
     resolved: {
       commitInterlock: { value: "manual", source: "default" },
       pushInterlock: { value: pushSetting.value, source: "yaml" },
@@ -139,7 +140,7 @@ beforeEach(() => {
   events.length = 0;
   branchPushFails = false;
   rebasing = false;
-  pushSetting.value = "on-sync";
+  pushSetting.value = "on-sync"; protection.value = "partial";
   mockAppendAuditEntry.mockResolvedValue({ ok: true });
   process.exitCode = undefined;
 });
@@ -191,6 +192,33 @@ describe("arc sync over an off-branch store", () => {
     expect(events).not.toContain("branch-push");
     expect(events).toContain(`info: Worktree: ${reason}`);
     expect(outcome).toMatchObject({ exitCode: 0, worktree: { action: "skip", result: "skipped", detail: "not-configured", reason } });
+  });
+
+  it.each([
+    { push: "on-sync", state: "local-ahead", ahead: 2, reason: expect.stringMatching(/2 unpushed commit\(s\)\. Run `git switch -c <name>` and `arc sync`.*open a pull request/u) },
+    { push: "on-workflow", state: "local-ahead", ahead: 1, reason: expect.stringContaining("did not push its 1 unpushed commit(s)") },
+    { push: "on-sync", state: "no-upstream", ahead: 0, reason: expect.stringContaining("If origin has no `main` yet, run `git push -u origin main` once.") },
+    { push: "on-sync", state: "clean", ahead: 0, reason: undefined },
+  ])("syncs state and leaves a protected base unpushed: $push, $state", async ({ push, state, ahead, reason }) => {
+    pushSetting.value = push; protection.value = "full";
+    mockInspection.mockResolvedValueOnce({ state, ahead, behind: 0, branch: "main", upstreamBranch: "main", remoteEvidence: "exact" });
+    const outcome = await syncJson(store(PULLED));
+    expect(events).toContain("push");
+    expect(events).not.toContain("branch-push");
+    expect(outcome).toMatchObject({ cell: "state-only", exitCode: 0, state: { push: { result: "success" } } });
+    expect(outcome.worktree).toEqual({ action: "skip", result: "skipped", detail: "protected-base", ...reason === undefined ? {} : { reason } });
+    expect(events.filter((event) => event.startsWith("warn: Worktree:"))).toHaveLength(reason === undefined ? 0 : 1);
+    expect(auditOutcome()).toMatchObject({ worktree: "skip:skipped:protected-base", exitCode: 0 });
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("pushes any other branch under full protection, and plans to skip only the base", async () => {
+    protection.value = "full";
+    expect((await syncJson(store(PULLED), { dryRun: true })).worktree).toMatchObject({ action: "skip", detail: "dry-run" });
+    expect(events).toContain("info: Worktree: skip (main is protected)");
+    mockInspection.mockResolvedValueOnce({ state: "local-ahead", ahead: 1, behind: 0, branch: "topic", upstreamBranch: "topic", remoteEvidence: "exact" });
+    expect(await syncJson(store(PULLED))).toMatchObject({ exitCode: 0, worktree: { action: "push", result: "success" } });
+    expect(events).toContain("branch-push");
   });
 
   it("leaves the state push reported as succeeded when the branch push fails", async () => {
