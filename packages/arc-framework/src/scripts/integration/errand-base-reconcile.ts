@@ -9,6 +9,9 @@ import { resolveCheckoutGitDir } from "../../lib/git/exec.js";
 import { readRemoteHeadSnapshot } from "../../lib/git/remote-ref-reader.js";
 import { requireReviewRepository } from "../../handlers/review-handler.js";
 import { createBaseMergePort, mergeInProgress, resolveBaseMergeParents } from "../base/merge-composition.js";
+import { baseMergeCheckContinuation, BaseMergePrintedResultSchema } from "../base/merge-continuation.js";
+import { ReviewContinuationSchema, reviewContinuation, type ContinuedResult, type ReviewContinuation } from "../review-gate/core/review-continuation.js";
+import { stopOfferRemedy } from "../review-gate/core/review-stop-continuation.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { selectErrandStatus } from "../review-gate/status-errand.js";
 import {
@@ -16,7 +19,6 @@ import {
 } from "../base/merge.js";
 import { ErrandMergeRequestSchema, validateErrandMergeBinding, type ErrandMergeDependencies } from "./errand-merge.js";
 import { planErrandConflictReview, ResolvedErrandConflictSchema } from "./errand-base-review.js";
-import { spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 import { performedReconcile, ReconcilePlanSchema, skippedReconcile, type ReconcilePlan } from "../base/reconcile-measure.js";
 import { approvalAskedAgain, ERRAND_MERGE_PRODUCER, errandApprovalBinding } from "./merge-approval-measure.js";
 
@@ -41,14 +43,31 @@ export type ErrandBaseReconcileInput = z.infer<typeof ErrandBaseReconcileInputSc
 
 export const ErrandBaseReconcileResultSchema = z.union([ResolvedErrandConflictSchema, BaseMergeResultSchema]);
 export type ErrandBaseReconcileResult = z.infer<typeof ErrandBaseReconcileResultSchema>;
+export const ErrandBaseReconcilePrintedResultSchema = z.union([
+  ResolvedErrandConflictSchema.extend({ continuation: ReviewContinuationSchema.optional() }),
+  BaseMergePrintedResultSchema,
+]);
+
+/** name the check after a local merge, or the review once the resolution is published */
+export function continueErrandBaseReconcile(result: ErrandBaseReconcileResult): ContinuedResult<ErrandBaseReconcileResult> {
+  if (result.state !== "merged") return result;
+  if (result.nextAction === "run-quality-gates") return { ...result, continuation: baseMergeCheckContinuation(result) };
+  const { review } = result;
+  if ("continuation" in review) return { ...result, continuation: review.continuation };
+  return review.kind === "accepted-stop" ? { ...result, continuation: stopOfferRemedy(review.detail) } : result;
+}
 
 type ReconcileContext = ReviewInvocationInput & {
   identity: string;
   authority: Pick<ErrandMergeDependencies, "readCurrentIdentity" | "refreshTarget">;
 };
 
-function retry(input: ErrandBaseReconcileInput, invariant: string, correction: string): SpineRemedy {
-  return spineRemedy(invariant, correction, ["arc", "errand", "merge", input.request.identity.slug, "-", "--json"], input);
+function retry(input: ErrandBaseReconcileInput, invariant: string, correction: string): ReviewContinuation {
+  const supply = input.kind === "continue-conflict" && input.localCodeReaderUnavailable !== true
+    ? [{ path: ["localCodeReaderUnavailable"], detail: "An optional fact. Set it to true when the configured local reader cannot run." }]
+    : undefined;
+  return reviewContinuation({ invariant, correction, argv: ["arc", "errand", "merge", input.request.identity.slug, "-", "--json"],
+    stdin: input, supply });
 }
 
 function blocked(input: ErrandBaseReconcileInput, detail: unknown, actualHead?: string): BaseMergeResult {

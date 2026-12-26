@@ -245,7 +245,7 @@ describe("Errand terminal identity composition", () => {
   );
 });
 
-describe("Errand merge dependencies over the native store", () => {
+describe("Errand merge dependencies", () => {
   it("composes without a bound work item, since an Errand merge settles no review response", () => {
     const { store } = createReviewHarness();
     expect(store.capabilities.stateOffBranch).toBe(true);
@@ -255,11 +255,12 @@ describe("Errand merge dependencies over the native store", () => {
     expect(compose()).toMatchObject({ readCurrentIdentity: expect.any(Function), mergePinned: expect.any(Function) });
   });
 
-  // the close the merge runs records the landing commit, so a replay's merged read confirms it once, and reports none
-  // where the host cannot say, leaving the close to stop on it
-  it.each([[true, "d".repeat(40)], [false, null]] as const)(
-    "confirms the merge commit of an already-merged Errand change request (host answers: %s)", async (answers, providerMergeId) => {
+  it.each([
+    [true, true, "d".repeat(40)], [true, false, null], [false, true, "d".repeat(40)], [false, false, null],
+  ] as const)(
+    "confirms an already-merged Errand's landing commit (native store: %s, host answers: %s)", async (stateOffBranch, answers, providerMergeId) => {
     const { store } = createReviewHarness();
+    Object.defineProperty(store, "capabilities", { value: { ...store.capabilities, stateOffBranch } });
     const target = { repository: "owner/repo", pullRequest: 42, baseRef: "main", headRef: "chore/repair", headSha: "c".repeat(40) };
     const calls: string[][] = [];
     const dependencies = createErrandMergeDependencies({ cwd: resolve("/unavailable"), exec: scriptGitExec([]).exec,
@@ -275,7 +276,8 @@ describe("Errand merge dependencies over the native store", () => {
         listByHead: async () => [{ number: 42, url: "https://example.test/owner/repo/pull/42", state: "MERGED",
           baseRefName: "main", headRefName: target.headRef, headRefOid: target.headSha }],
         searchByHeadSha: async () => [], isAncestor: async () => false } });
-    await expect(dependencies.readMerged(target)).resolves.toEqual({ merged: true, providerMergeId });
+    await expect(dependencies.readMerged(target)).resolves.toEqual({ merged: true, providerMergeId,
+      ...(answers ? {} : { confirmationDetail: "Exact merged-state confirmation was unavailable: host unavailable" }) });
     expect(calls).toEqual([["api", "repos/owner/repo/pulls/42"]]);
   });
 });

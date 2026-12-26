@@ -11,6 +11,9 @@ import { compareReviewToHead, type ReviewStartingPoint } from "../../lib/git/rev
 import { buildLocalCompleteReviewInput, LocalCompleteReviewInputSchema } from "../../lib/git/review-read-input.js";
 import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
 import { BaseMergeInputSchema, MergedBaseResultSchema } from "../base/merge.js";
+import { ReviewContinuationSchema, reviewContinuation } from "../review-gate/core/review-continuation.js";
+import { LOCAL_PREPARE_ARGV } from "../review-gate/core/review-local-continuations.js";
+import { PREPARE_SUPPLY } from "../review-gate/review-resolve-continuations.js";
 import { readRepositoryIdentity } from "../review-gate/hosts/local/git-common-state.js";
 import { resolveObservedReviewDiffBase } from "../review-gate/hosts/local/repository-target.js";
 import type { ReviewLaunchRequest } from "../review-gate/core/review-launch-command-schema.js";
@@ -37,7 +40,7 @@ const ConflictReviewSchema = z.discriminatedUnion("kind", [
     source: z.literal("delegated-agent"),
     input: LocalCompleteReviewInputSchema,
     conflictedPaths: paths.readonly(),
-    continuation: SpineRemedySchema,
+    continuation: ReviewContinuationSchema,
   }),
   z.strictObject({ ...stopFact, kind: z.literal("push-for-hosted"), continuation: SpineRemedySchema,
     push: z.strictObject({ requiresApproval: z.boolean(), argv: z.array(z.string().min(1)).min(1) }) }),
@@ -125,9 +128,9 @@ export async function planErrandConflictReview(
   return {
     kind: "local-read", source: "delegated-agent", input: reviewInput, acceptedStop,
     conflictedPaths: reviewInput.difference?.conflictedPaths ?? input.conflictedPaths,
-    continuation: spineRemedy("The exact resolution needs a local read before the Errand can proceed.",
-      "After the quality gates, supply the local prepare request for this head",
-      ["arc", "review", "local", "prepare", "-"]),
+    continuation: reviewContinuation({ invariant: "The exact resolution needs a local read before the Errand can proceed.",
+      correction: "After the quality gates, prepare the local read", argv: LOCAL_PREPARE_ARGV,
+      stdin: { schemaVersion: 1 }, supply: PREPARE_SUPPLY }),
   };
 }
 

@@ -15,7 +15,8 @@ const CHANGES_REQUESTED: HostReviewStatus = { state: "changes-requested",
   blockingReviews: [{ reviewId: 7, author: "reviewer", commitSha: oid("c"), submittedAt: "2026-12-01T00:00:00Z" }] };
 
 /** a published singleton at a clean base, whose closure and host review the case sets */
-function singleton(closure: ReviewClosure, hostReview: HostReviewStatus = { state: "clear" }): IntegrationCheckpointDependencies {
+function singleton(closure: ReviewClosure, hostReview: HostReviewStatus = { state: "clear" },
+  requiredChecks: "green" | "pending" = "green"): IntegrationCheckpointDependencies {
   const deps = checkpointDependencies();
   const readDrift = deps.readDrift;
   return { ...deps, boundarySchemaVersion: 2,
@@ -26,7 +27,9 @@ function singleton(closure: ReviewClosure, hostReview: HostReviewStatus = { stat
     readLandingFixes: async () => [{ fixId: "fix-after-publication", shippedOutcomeChanged: true, addsDeferral: false }],
     readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
       approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
-      statusSummary: { lifecycle, requiredChecks: "green", hostReview, changeRequest: { repository: "owner/repo",
+      statusSummary: { lifecycle, requiredChecks, hostReview,
+        ...(requiredChecks === "pending" ? { checkEvidence: [{ name: "build", state: "pending" as const }] } : {}),
+        changeRequest: { repository: "owner/repo",
         pullRequest: 42, baseRef: "main", headRef: "feat/example", headSha: head, state: "open" } },
     }) }) }) };
 }
@@ -57,6 +60,19 @@ describe("the checkpoint's review facts", () => {
       closure: { state: "open", blockers: ["additional-pass-owed"] }, comparison: { state: "not-compared" },
       heldPass: { state: "held", decisionKey: KEY, owed: "now" },
       hostReview: { state: "unevaluated" }, landingFixes: { state: "unevaluated" } } });
+  });
+
+  it.each(["checks pending", "later policy read failed"] as const)("retains observed review facts when %s", async stop => {
+    const hostReview = { state: "approval-required" } as const;
+    const deps = singleton({ blockers: [], retired: [], comparison: { kind: "carries" } }, hostReview,
+      stop === "checks pending" ? "pending" : "green");
+    if (stop === "later policy read failed") deps.resolveMergeMethod = async () => { throw new Error("Merge policy is unavailable."); };
+    const result = await run(deps);
+    expect(result).toMatchObject({ state: "blocked", reason: "composition-unavailable",
+      coordinates: { observedBaseOid: oid("b"), observedHeadOid: oid("c") },
+      remedy: { argv: ["arc", "integrate", "checkpoint", "example"], text: expect.not.stringContaining("Candidate") },
+      reviewFacts: { closure: { state: "closed" }, comparison: { state: "read", verdict: "carries" },
+        heldPass: { state: "none" }, hostReview, landingFixes: { state: "unevaluated" } } });
   });
 
   it("says every fact is unevaluated where the checkpoint stopped before reading closure", async () => {

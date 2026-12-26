@@ -1,9 +1,11 @@
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { expect, it } from "vitest";
-import { continuation } from "../helpers/review-protocol.js";
+import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
 import { attestRead, installReviewScenarioHost, readResult } from "../helpers/review-closure-e2e.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { ReviewContinuationSchema } from "../../src/scripts/review-gate/core/review-continuation.js";
+import { runArcWithStdin } from "./helpers.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import {
   slug, branch, claimId, repository, pullRequest, testTimeout, maxPasses, type History, hostedCheckout,
@@ -11,13 +13,14 @@ import {
 } from "../helpers/hosted-admission-e2e.js";
 
 async function conflictFixture(history?: History, sources?: string, vehicle: "errand" | "awaiting-errand" = "awaiting-errand",
-  fileThreshold?: number, stopBeforeConflict = false) {
+  fileThreshold?: number, stopBeforeConflict = false, basePath = "change.ts") {
   const fixture = await hostedCheckout(history, maxPasses, vehicle, sources, fileThreshold);
   const acceptedStop = stopBeforeConflict ? await acceptReviewStop(fixture.cwd) : undefined;
   const { git, cwd } = fixture;
   await git("switch", "--detach", fixture.baseTipSha);
-  await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "base\0" : "export const value = false;\n");
-  await git("add", "change.ts");
+  await writeFile(join(cwd, basePath), basePath === "package-lock.json" ? "{}\n"
+    : history === "binary-conflict" ? "base\0" : "export const value = false;\n");
+  await git("add", basePath);
   await git("commit", "-m", "Add the base version of the change");
   const expectedBase = await git("rev-parse", "HEAD");
   await git("push", "origin", "HEAD:main");
@@ -33,6 +36,29 @@ async function conflictFixture(history?: History, sources?: string, vehicle: "er
   return { ...fixture, expectedBase, mergeRequest, acceptedStop,
     start: (manual = true) => fixture.errandMerge({ kind: "reconcile-base", request: mergeRequest, expectedBase, manual }) };
 }
+
+async function readErrandReconcile(fixture: Awaited<ReturnType<typeof conflictFixture>>, input: unknown) {
+  const requestFile = join(fixture.bin, "read-errand-reconcile.json");
+  await writeFile(requestFile, JSON.stringify(input));
+  return fixture.run(["errand", "merge", slug, requestFile]);
+}
+
+it.each([true, false])("names the exact new-head check after a clean dependency merge (JSON: %s)", async json => {
+  const fixture = await conflictFixture(undefined, undefined, "awaiting-errand", undefined, false, "package-lock.json");
+  const result = json ? await fixture.start(false) : await readErrandReconcile(fixture, {
+    kind: "reconcile-base", request: fixture.mergeRequest, expectedBase: fixture.expectedBase, manual: false,
+  });
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  if (json) {
+    expect(JSON.parse(result.stdout)).toMatchObject({ state: "merged", nextAction: "run-quality-gates",
+      dependencyChange: { status: "changed", paths: ["package-lock.json"] },
+      continuation: { argv: ["arc", "check", "new-head", "--from", fixture.headSha],
+        text: expect.stringContaining("Reinstall dependencies") } });
+  } else {
+    expect(result.stdout).toContain("Reinstall dependencies");
+    expect(result.stdout).toContain(`Run: arc check new-head --from ${fixture.headSha}`);
+  }
+}, testTimeout);
 
 it.each([true, false])("keeps an Errand base conflict in progress (planned conflict: %s)", async (manual) => {
   const fixture = await conflictFixture();
@@ -162,6 +188,7 @@ it("compares the committed resolution and supplies its conflicted paths before a
   const resumed = JSON.parse(result.stdout);
   expect(resumed).toMatchObject({
     actualHead, conflictedPaths: ["change.ts"], qualityGate: ["arc", "check", "new-head", "--from", fixture.headSha],
+    continuation: { argv: ["arc", "check", "new-head", "--from", fixture.headSha] },
     review: { kind: "local-read", source: "delegated-agent", input: {
       wholeChange: [fixture.expectedBase, actualHead],
       difference: { commits: [fixture.headSha, actualHead], conflictedPaths: ["change.ts"],
@@ -170,13 +197,22 @@ it("compares the committed resolution and supplies its conflicted paths before a
   });
   expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
     `${fixture.headSha}\trefs/heads/${branch}`);
-  const prepared = await fixture.prepareLocal();
+  const reading = await readErrandReconcile(fixture, resume);
+  expect(reading.stdout).toContain(`Run: arc check new-head --from ${fixture.headSha}`);
+  expect(reading.stdout).toContain("| arc review local prepare -");
+  const prepare = resumed.review.continuation;
+  expect(prepare).toMatchObject({ argv: ["arc", "review", "local", "prepare", "-"], stdin: { schemaVersion: 1 },
+    supply: expect.arrayContaining([{ path: ["evaluatorIdentity"], detail: expect.any(String) },
+      { path: ["routingFacts"], detail: expect.any(String) }]) });
+  const { evaluatorIdentity, routingFacts } = localPrepareRequest();
+  const prepareInput = { ...prepare.stdin, evaluatorIdentity, routingFacts };
+  const prepared = await fixture.review(prepare.argv.slice(2, -1), prepareInput);
   expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
   const local = JSON.parse(prepared.stdout);
   expect(local).toMatchObject({ state: "coverage-required", nextAction: "select-coverage", payload: { coverageSelectionAction: {
     choices: expect.arrayContaining([{ requestedCoverage: "complete" }]), target: { headSha: actualHead },
   } } });
-  const selected = await fixture.prepareLocal({ coverageAdmission: { requestedCoverage: "complete" } });
+  const selected = await fixture.review(prepare.argv.slice(2, -1), { ...prepareInput, coverageAdmission: { requestedCoverage: "complete" } });
   expect(selected.exitCode, selected.stderr || selected.stdout).toBe(0);
   const ready = JSON.parse(selected.stdout);
   expect(ready).toMatchObject({ state: "ready", nextAction: "launch-review", payload: {
@@ -318,25 +354,33 @@ it("blocks a push when a later base conflicts and retries once the resolution la
 }, testTimeout);
 
 async function pushConflictForHostedReview(fixture: Awaited<ReturnType<typeof conflictFixture>>, localUnavailable = false) {
-  const original = await beginConflict(fixture) as object;
-  const resume = localUnavailable ? { ...original, localCodeReaderUnavailable: true } : original;
+  const started = await fixture.start();
+  expect(started.exitCode, started.stderr || started.stdout).toBe(0);
+  const command = ReviewContinuationSchema.parse(JSON.parse(started.stdout).continuation.remedy);
+  expect(command.argv[0]).toBe("arc");
+  const supply = command.supply?.find(member => member.path.join(".") === "localCodeReaderUnavailable");
+  expect(supply?.detail).toContain("optional");
+  const additions = localUnavailable && supply !== undefined ? { [supply.path.join(".")]: true } : {};
+  const invoke = (printed: typeof command, input: unknown = printed.stdin) =>
+    runArcWithStdin(printed.argv.slice(1), fixture.cwd, JSON.stringify(input),
+      { env: { PATH: `${fixture.bin}${delimiter}${process.env.PATH}` } });
   const actualHead = await commitConflictResolution(fixture);
-  const result = await fixture.errandMerge(resume);
+  const result = await invoke(command, { ...command.stdin as object, ...additions });
   expect(result.exitCode, result.stderr || result.stdout).toBe(0);
   const planned = JSON.parse(result.stdout);
   expect(planned).toMatchObject({ actualHead, review: {
     kind: "push-for-hosted", push: { requiresApproval: true, argv: ["git", "push", "origin",
       `${actualHead}:refs/heads/${branch}`] }, continuation: { stdin: { kind: "after-conflict-push" } },
   } });
-  const reentry = planned.review.continuation.stdin;
-  const waiting = await fixture.errandMerge(reentry);
+  const reentry = ReviewContinuationSchema.parse(planned.review.continuation);
+  const waiting = await invoke(reentry);
   expect(JSON.parse(waiting.stdout)).toMatchObject({ state: "blocked", detail: expect.stringContaining("published") });
   expect(await fixture.dispatches()).toBe("");
   expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
     `${fixture.headSha}\trefs/heads/${branch}`);
   await fixture.git(...(planned.review.push.argv as string[]).slice(1));
   await fixture.reportHead(actualHead, fixture.expectedBase);
-  return { actualHead, result: await fixture.errandMerge(reentry) };
+  return { actualHead, result: await invoke(reentry) };
 }
 
 it.each([false, true])("routes the conflict through manual push approval to an admitted complete hosted pass (local configured but unavailable: %s)", async (localUnavailable) => {

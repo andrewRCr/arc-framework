@@ -75,6 +75,8 @@ import { closeoutCompletedDelivery } from "../../lib/delivery/closeout.js";
 import { composeDeliveryCloseoutDependencies } from "../delivery/closeout-composition.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { readWorkUnit } from "../../lib/store/lifecycle-write.js";
+import { sameOwner } from "../../lib/store/identity.js";
+import { StoreRefusalError } from "../../lib/store/refusal-error.js";
 import { WorkUnitReadPlacementSchema } from "../../lib/store/placement.js";
 import type { SettlementAction } from "./settlement-plan.js";
 import {
@@ -168,7 +170,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   lifecycleStorage?: IntegrationLifecycleStoragePort;
   changeRequestPort?: ChangeRequestResolutionPort;
   hostedRunner?: HostedProcessRunner;
-  /** Whether a native merge confirms the merge commit its landing link records; false for a merge that records none. */
+  /** Whether to confirm the landing commit on replay, defaulting to the native store's landing-link requirement. */
   confirmMergeIdentity?: boolean;
 }): IntegrationMergeDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
@@ -341,11 +343,22 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         return archived ? null : { prUrl };
       },
     } : {}),
-    closeoutDelivery: async (target) => closeoutCompletedDelivery(
-      { workUnitId: input.workUnit, repository: target.repository, remote: "origin" },
-      await composeDeliveryCloseoutDependencies({ cwd: input.cwd, exec: rootExec, rawExec, store: input.store,
-        publisher: input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(rootExec, input.cwd),
-        baseBranch: (await settings()).settings["branch.base"].trim(), remote: "origin" })),
+    closeoutDelivery: async (target, checkpoint) => {
+      if (input.store.capabilities.stateOffBranch) {
+        const owner = await nativeCheckpointOwner(checkpoint, input.projectId);
+        const named = await (input.reads?.live ?? input.store).lookup({ kind: "slug", slug: SlugSchema.parse(input.workUnit) });
+        if (named.status === "refused") {
+          if (named.refusal.code === "not-found") return undefined;
+          throw new StoreRefusalError(named.refusal, true);
+        }
+        if (!sameOwner(named.result.reference.owner, owner)) return undefined;
+      }
+      return closeoutCompletedDelivery(
+        { workUnitId: input.workUnit, repository: target.repository, remote: "origin" },
+        await composeDeliveryCloseoutDependencies({ cwd: input.cwd, exec: rootExec, rawExec, store: input.store,
+          publisher: input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(rootExec, input.cwd),
+          baseBranch: (await settings()).settings["branch.base"].trim(), remote: "origin" }));
+    },
     readCheckpoint: async (workUnit, handle) => {
       const identity = await (input.reads?.identity() ?? resolveIdentity({ exec: input.exec }));
       if (identity === null) throw new Error("An ARC identity is required to read the integration checkpoint.");
@@ -412,7 +425,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         // the resolver also accepts the branch below a stacked change request, and merging there lands nothing on the base
         || resolved.candidate.baseRefName !== (await settings()).settings["branch.base"]) return { merged: false, providerMergeId: null };
       requestUrls.set(resolved.candidate.number, resolved.candidate.url);
-      if (!input.store.capabilities.stateOffBranch || input.confirmMergeIdentity === false) return { merged: true, providerMergeId: null };
+      if (!(input.confirmMergeIdentity ?? input.store.capabilities.stateOffBranch)) return { merged: true, providerMergeId: null };
       const confirmed = await confirmPinned(target);
       if (confirmed.state === "merged") return { merged: true, providerMergeId: confirmed.providerMergeId };
       // The landing-link fact reports why no merge commit was confirmed, not that the host reported none.

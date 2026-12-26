@@ -10,6 +10,7 @@ interface UnpublishedReadInput {
   readonly exec: GitExec;
   readonly cwd: string;
   readonly baseBranch: string;
+  readonly expectedBranch: string;
   /** the observed base tip the merged base must belong to */
   readonly baseOid: string;
   readonly headOid: string;
@@ -50,7 +51,7 @@ Promise<Omit<CheckpointMergeFacts, "merge"> | null> {
   const { exec, cwd, headOid } = input;
   const branch = await readBranch(exec, cwd);
   // a head the remote-tracking ref already names was pushed, so only a head it lacks is asked of the host
-  if (branch === null || await readTrackedHead(exec, cwd, branch) === headOid) return null;
+  if (branch !== input.expectedBranch || await readTrackedHead(exec, cwd, branch) === headOid) return null;
   const parents = await resolveBaseMergeParents(exec, cwd, headOid);
   const [expectedHead, expectedBase] = parents;
   if (parents.length !== 2 || expectedHead === undefined || expectedBase === undefined) return null;

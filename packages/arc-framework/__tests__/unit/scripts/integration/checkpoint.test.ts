@@ -356,8 +356,9 @@ describe("integration checkpoint", () => {
       });
   });
 
-  it("returns the distinct regenerable reconcile continuation", async () => {
+  it.each([true, false])("returns the regenerable conflict route for delivery plan present: %s", async planned => {
     const deps = dependencies();
+    deps.readDeliveryPlanPresent = async () => planned;
     deps.readMovementObservation = async () => ({
       feasibility: {
         state: "regenerable-conflict", base: oid("b"), head: oid("c"), paths: ["ROADMAP.md"],
@@ -367,8 +368,8 @@ describe("integration checkpoint", () => {
         base: oid("b"), head: oid("c"),
       },
     });
-    await expect(checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps))
-      .resolves.toMatchObject({
+    const result = await checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps);
+    expect(result).toMatchObject(planned ? {
         state: "reconcile",
         nextAction: "reconcile-regenerable",
         reason: "regenerable-reconcile-required",
@@ -382,6 +383,10 @@ describe("integration checkpoint", () => {
           ],
         },
         payload: { candidateHead: oid("c") },
+      } : {
+        state: "blocked", reason: "conflict",
+        remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
+        payload: { paths: ["ROADMAP.md"] },
       });
   });
 

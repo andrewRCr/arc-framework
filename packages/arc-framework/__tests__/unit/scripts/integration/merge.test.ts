@@ -5,6 +5,10 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
+import { checkpointIntegration } from "../../../../src/scripts/integration/checkpoint.js";
+import { continueCheckpoint } from "../../../../src/scripts/integration/checkpoint-continuation.js";
+import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
 
 import {
   mergeIntegration,
@@ -638,9 +642,47 @@ describe("integration merge", () => {
     expect(state).toEqual({ held: true, merged: false });
   });
 
+  it("sends a late singleton roadmap conflict to the checkpoint's hand-merge route", async () => {
+    const { value, state } = dependencies();
+    const readCheckpoint = value.readCheckpoint;
+    value.readCheckpoint = async (workUnit, handle) => {
+      const checkpoint = await readCheckpoint(workUnit, handle);
+      if (checkpoint === null) throw new Error("Missing checkpoint");
+      return { ...checkpoint, mergeMethod: { ...checkpoint.mergeMethod, stackPosition: "non-delivery" } };
+    };
+    value.readFinalPlan = async target => {
+      const direct = directFinalPlan(target), baseOid = oid("e");
+      return { ...direct, baseOid, observation: { ...direct.observation, admission: { ...direct.observation.admission, base: baseOid },
+        feasibility: { state: "regenerable-conflict", base: baseOid, head: target.headSha, paths: ["ROADMAP.md"] } },
+        plan: { state: "reconcile", nextAction: "reconcile-regenerable", rule: "regenerable-conflict" } };
+    };
+    const result = await mergeIntegration(request, value);
+    expect(result).toMatchObject({ state: "blocked", reason: "base-reconcile-required",
+      remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
+      payload: { observation: { feasibility: { paths: ["ROADMAP.md"] } } } });
+    expect(readCommandResult(result).text).toContain("Run: arc integrate checkpoint example");
+    expect(state).toEqual({ held: true, merged: false });
+  });
+
   it.each(["refused", "base-currentness-required"] as const)(
     "reobserves singleton approval when the base moves during %s",
     async outcome => {
+      const checkpointReads = checkpointDependencies();
+      const approved = await checkpointIntegration({ schemaVersion: 1, workUnit: request.workUnit }, { ...checkpointReads,
+        readDrift: async workUnit => {
+          const drift = await checkpointReads.readDrift(workUnit);
+          if (drift.verdict !== "reconcile") throw new Error("Expected fixture drift");
+          return { ...drift, verdict: "clean", movement: "disjoint" };
+        },
+        readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
+          approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
+          statusSummary: { lifecycle, requiredChecks: "green", changeRequest: { repository: "owner/repo", pullRequest: 42,
+            baseRef: "main", headRef: "feat/example", headSha: head, state: "open" } },
+        }) }) }),
+      });
+      expect(continueCheckpoint(approved)).toMatchObject({ state: "ready", continuation: { reference: {
+        value: request.checkpointHandle, lifetime: expect.stringContaining("Merge rechecks base movement"),
+      } } });
       const { value, state } = dependencies();
       const readCheckpoint = value.readCheckpoint;
       value.readCheckpoint = async (workUnit, handle) => {
@@ -1376,14 +1418,37 @@ it("reports a landed merge when its link write fails and repairs the link on an 
     ? { status: "refused", refusal: { code: "version-conflict", class: "recoverable", records: [h.meta.reference],
         condition: "Metadata changed before its landing link was saved.", remedy: { text: "Reread metadata and retry." } } }
     : write(input);
-  expect(await mergeIntegration(request, h.value)).toMatchObject({ state: "merged", payload: {
+  const result = await mergeIntegration(request, h.value);
+  expect(result).toMatchObject({ state: "merged", nextAction: "retry",
+    continuation: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] }, payload: {
     landingLink: { state: "not-written", detail: expect.stringContaining("Metadata changed"),
       remedy: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] } } } });
+  expect(readCommandResult(result)).toMatchObject({ stream: "stdout",
+    text: expect.stringMatching(/merged: Landing link: .*Metadata changed.*\nNext: retry\nRun: arc integrate merge/u) });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(h.meta);
   h.store.write = write;
   expect(await mergeIntegration(request, h.value)).toMatchObject({ state: "merged", payload: { landingLink: { state: "written" } } });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).links).toEqual({ ...h.links,
     landingCommit: { repository: h.projectId, sha: oid("d") } });
+});
+
+it.each(["blocked", "not-run"] as const)("promotes a delivery closeout that is %s before naming archive", async status => {
+  const { value } = dependencies();
+  const merge = vi.fn(value.mergePinned);
+  value.mergePinned = merge;
+  const detail = "Restore the delivery records.";
+  value.closeoutDelivery = async () => status === "blocked"
+    ? { status, reason: "record-unavailable", recommendedActionText: detail } : { status, detail };
+  value.readArchiveContinuation = async () => ({ prUrl: "https://example.test/owner/repo/pull/42" });
+  const result = await mergeIntegration(request, value);
+  expect(result).toMatchObject({ state: "merged", nextAction: "retry",
+    continuation: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] },
+    payload: { closeout: { state: status, detail } } });
+  expect(readCommandResult(result)).toEqual({ stream: "stdout",
+    text: `merged: Delivery closeout: ${detail}\nNext: retry\nRun: arc integrate merge example --checkpoint ${checkpointHandle}` });
+  value.closeoutDelivery = async () => ({ status: "closed-out", planIds: [], workUnitId: "example", recommendedActionText: "" });
+  await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "merged", nextAction: "archive" });
+  expect(merge).toHaveBeenCalledOnce();
 });
 
 it("reports the link unwritten when a successful merge has no reported merge commit", async () => {

@@ -3,7 +3,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { formatErrandMergeResult } from "../../../../src/handlers/errand-merge.js";
+import { ErrandBaseReconcileInputSchema } from "../../../../src/scripts/integration/errand-base-reconcile.js";
 
 import { publishedCheckHost, pullRequestRun } from "../../../helpers/github-published-checks.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
@@ -90,7 +92,7 @@ describe("Errand merge contract", () => {
       ...resultBase,
       state: "merged",
       nextAction: "complete",
-      providerMergeId: "merge-123",
+      providerMergeId: oid("d"),
     })).toMatchObject({ state: "merged", nextAction: "complete" });
   });
 
@@ -251,7 +253,7 @@ function dependencies(): {
     state,
     value: {
       readCurrentIdentity: async () => request.identity,
-      readMerged: async () => ({ merged: state.merged, providerMergeId: state.merged ? "merge-123" : null }),
+      readMerged: async () => ({ merged: state.merged, providerMergeId: state.merged ? oid("d") : null }),
       refreshTarget: async (target) => target,
       observeChecks: async () => ({
         schemaVersion: 1,
@@ -286,7 +288,7 @@ function dependencies(): {
       mergePinned: async (target) => {
         state.mergeCalls += 1;
         state.merged = true;
-        return { state: "merged", target, providerMergeId: "merge-123" };
+        return { state: "merged", target, providerMergeId: oid("d") };
       },
     },
   };
@@ -329,7 +331,7 @@ describe("Errand merge operation", () => {
       nextAction: "complete",
       identity: request.identity,
       approvedTarget,
-      providerMergeId: "merge-123",
+      providerMergeId: oid("d"),
     });
     expect(state).toEqual({ held: false, merged: true, mergeCalls: 1 });
   });
@@ -344,7 +346,7 @@ describe("Errand merge operation", () => {
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "merged",
       nextAction: "complete",
-      providerMergeId: "merge-123",
+      providerMergeId: oid("d"),
       approvalAskedAgain: { producer: "arc errand merge", status: "observed", value: 0, changed: [] },
     });
     expect(state).toEqual({ held: true, merged: true, mergeCalls: 0 });
@@ -372,24 +374,57 @@ describe("Errand merge operation", () => {
       throw new Error("The Errand is finalized, so no current identity reads.");
     };
     await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "closed", outcome: "idempotent" } });
-    const landed = { generation: request.identity.generation, landed: { target: request.approvedTarget, mergeCommitSha: "merge-123" } };
+    const landed = { generation: request.identity.generation, landed: { target: request.approvedTarget, mergeCommitSha: oid("d") } };
+    expect(closed).toEqual([landed, landed]);
+    value.readMerged = async () => ({ merged: true, providerMergeId: null, confirmationDetail: "Host unavailable." });
+    value.readGenerationClosed = async generation => generation.claimId === request.identity.claimId;
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "closed", outcome: "idempotent" } });
     expect(closed).toEqual([landed, landed]);
     expect(state.mergeCalls).toBe(1);
+  });
+
+  it.each([
+    "Exact merged-state confirmation was unavailable: host unavailable",
+    "The change-request head moved before exact merge confirmation.",
+    undefined,
+  ])("leaves a live Errand open until the host confirms its landing commit (%s)", async confirmationDetail => {
+    const { value, state } = dependencies();
+    const closeGeneration = vi.fn<NonNullable<ErrandMergeDependencies["closeGeneration"]>>()
+      .mockResolvedValue({ outcome: "applied" });
+    value.closeGeneration = closeGeneration;
+    value.readMerged = async () => ({ merged: true, providerMergeId: null, confirmationDetail });
+    const stopped = await mergeErrand(request, value);
+    expect(closeGeneration).not.toHaveBeenCalled();
+    expect(stopped).toMatchObject({ state: "merged", providerMergeId: null, nextAction: "retry",
+      continuation: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request }, close: { state: "not-run",
+      detail: confirmationDetail ?? "The host did not report the Errand's landing commit.",
+      remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
+    expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
+      text: expect.stringContaining(`Next: retry\nRun: printf '%s\\n' '${JSON.stringify(request)}' | arc errand merge example - --json`) });
+    value.readMerged = async () => ({ merged: true, providerMergeId: oid("c") });
+    const remedy = stopped.state === "merged" && stopped.close?.state === "not-run" ? stopped.close.remedy : null;
+    await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value))
+      .resolves.toMatchObject({ state: "merged", close: { state: "closed" } });
+    expect(closeGeneration).toHaveBeenCalledOnce();
+    expect(state.mergeCalls).toBe(0);
   });
 
   it("keeps a merge whose close stopped, naming the retry, and closes when the retry runs", async () => {
     const { value } = dependencies();
     let refused = true;
     value.closeGeneration = async () => refused ? { outcome: "refused", detail: "The Errand checkout has uncommitted changes." }
-      : { outcome: "applied" };
+      : { outcome: "applied", notice: "The next queued Errand is ready." };
     const stopped = await mergeErrand(request, value);
-    expect(stopped).toMatchObject({ state: "merged", close: { state: "blocked",
+    expect(stopped).toMatchObject({ state: "merged", nextAction: "retry", close: { state: "blocked",
       detail: "The Errand checkout has uncommitted changes.",
       remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
+    expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
+      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRun:/u) });
     refused = false;
     const remedy = stopped.state === "merged" && stopped.close?.state === "blocked" ? stopped.close.remedy : null;
-    await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value)).resolves.toMatchObject({
-      state: "merged", close: { state: "closed" } });
+    const settled = await mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value);
+    expect(settled).toMatchObject({ state: "merged", nextAction: "complete", close: { state: "closed" } });
+    expect(formatErrandMergeResult(settled, false).text).toContain("The next queued Errand is ready.");
   });
 
   it("resumes a close interrupted after the merge through the merge's remedy, without merging twice", async () => {
@@ -606,9 +641,9 @@ describe("Errand merge operation", () => {
   });
 
   it.each([
-    ["reconcile-base", "reconcile-base", "base-reconcile-required", []],
-    ["reconcile-regenerable", "reconcile-regenerable", "regenerable-reconcile-required", ["--regenerate-roadmap"]],
-  ] as const)("returns %s from the shared final plan", async (stateName, nextAction, reason, extraArgv) => {
+    ["reconcile-base", "reconcile-base", "base-reconcile-required"],
+    ["reconcile-regenerable", "reconcile-regenerable", "regenerable-reconcile-required"],
+  ] as const)("returns %s from the shared final plan", async (stateName, nextAction, reason) => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => composeErrandFinalPlan({
       target: approvedTarget,
@@ -637,7 +672,8 @@ describe("Errand merge operation", () => {
           },
     });
 
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
+    const result = await mergeErrand(request, value);
+    expect(result).toMatchObject({
       state: stateName,
       nextAction,
       reason,
@@ -646,15 +682,14 @@ describe("Errand merge operation", () => {
       continuation: {
         kind: "remedy",
         remedy: {
-          ...(stateName === "reconcile-regenerable" ? { argv: [
-            "arc", "base", "merge", "--expected-base", oid("b"), "--expected-head", approvedTarget.headSha, ...extraArgv,
-          ] } : {
-            argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
-            stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
-          }),
+          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: stateName === "reconcile-regenerable" },
         },
       },
     });
+    if (result.state !== "reconcile-base" && result.state !== "reconcile-regenerable") throw new Error("Expected the reconcile");
+    if (result.continuation.kind !== "remedy") throw new Error("Expected the exact reconcile request");
+    expect(ErrandBaseReconcileInputSchema.parse(result.continuation.remedy.stdin)).toMatchObject({ kind: "reconcile-base" });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
@@ -1272,7 +1307,7 @@ describe("Errand merge operation", () => {
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "merged",
       nextAction: "complete",
-      providerMergeId: "merge-123",
+      providerMergeId: oid("d"),
     });
     expect(state).toEqual({ held: false, merged: true, mergeCalls: 1 });
   });

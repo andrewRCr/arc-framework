@@ -178,7 +178,8 @@ export function createErrandMergeDependencies(input: {
     projectId, reads: input.reads,
     workUnit: slug,
     hostedRunner: runner,
-    // the close the merge runs records the Errand's landing commit, so a replay's merged read confirms it exactly
+    // Errand cleanup requires an exact landing even where the store writes no landing link
+    confirmMergeIdentity: true,
     ...(input.changeRequestPort === undefined ? {} : { changeRequestPort: input.changeRequestPort }),
   });
   const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
@@ -233,10 +234,7 @@ export function createErrandMergeDependencies(input: {
       });
       return selectCurrentErrandMergeIdentity(frame, slug, store);
     },
-    readMerged: async (target) => {
-      const { merged, providerMergeId } = await common.readMerged(target);
-      return { merged, providerMergeId };
-    },
+    readMerged: target => common.readMerged(target),
     refreshTarget: (target) => common.refreshTarget(target),
     observeChecks: (target) => common.observeChecks(target, false),
     observeHostRuns: (headSha, checks) => observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha, checks }),

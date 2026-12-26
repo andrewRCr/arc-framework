@@ -128,8 +128,9 @@ describe("the singleton checkpoint's own base merge", () => {
     expect(resolved).toMatchObject({ state: "reconciled", payload: { merge: "unpublished", mergedHead: MERGED } });
   });
 
-  it("stops a regenerable plan for the merge by hand without running a merge that cannot regenerate", async () => {
+  it.each([false, true])("stops a regenerable plan for the merge by hand (merge port available: %s)", async withPort => {
     const result = await runIntegrationCheckpoint({ schemaVersion: 1, workUnit: "example" }, singleton(checkout({ merges: [] }), {
+      ...(withPort ? {} : { openBaseMerge: undefined }),
       readMovementObservation: async () => ({ feasibility: { state: "regenerable-conflict", base: BASE, head: HEAD, paths: ["ROADMAP.md"] },
         admission: { state: "mergeable", repository: "owner/repo", changeRequest: 42, baseRef: "main", base: BASE, head: HEAD } }),
     }));

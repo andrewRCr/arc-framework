@@ -45,7 +45,12 @@ const checkpointFacts: ReadingFacts = (result) => {
   if (!facts.success) return [];
   const { closure, comparison, heldPass, hostReview } = facts.data;
   const verdict = comparison.state === "read" ? comparison.verdict : comparison.state;
-  return [`Review: closure ${closure.state}; comparison ${verdict}; held pass ${heldPass.state}; host review ${hostReview.state}.`];
+  const lines = [`Review: closure ${closure.state}; comparison ${verdict}; held pass ${heldPass.state}; host review ${hostReview.state}.`];
+  if (result.state !== "ready" && (closure.state !== "unevaluated" || hostReview.state !== "unevaluated")) {
+    const coordinates = z.object({ observedBaseOid: z.string(), observedHeadOid: z.string() }).safeParse(result.coordinates);
+    if (coordinates.success) lines.push(`Head ${coordinates.data.observedHeadOid} on observed base ${coordinates.data.observedBaseOid}.`);
+  }
+  return lines;
 };
 
 /** a merge that waits on its checks names the retry in its payload */

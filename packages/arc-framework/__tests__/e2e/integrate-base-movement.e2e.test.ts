@@ -799,11 +799,11 @@ describe("regenerable base movement over the in-repo store", () => {
       .toBe(baseBefore);
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
     expect(await takeContinuation(fixture, result)).toMatchObject({
-      state: "reconcile", nextAction: "reconcile-regenerable",
+      state: "blocked", reason: "conflict", remedy: { argv: ["arc", "integrate", "checkpoint", WORK_UNIT] },
     });
   });
 
-  it("offers a reconcile for an advance over the regenerable projection alone", async () => {
+  it("offers a hand reconcile for an unplanned unit's regenerable projection", async () => {
     const paths = movementPaths("overlapping-regenerable-only", WORK_UNIT);
     const fixture = await publishedAtLanding({ branchPaths: paths.branch });
     await advanceFor(fixture, "overlapping-regenerable-only");
@@ -812,9 +812,10 @@ describe("regenerable base movement over the in-repo store", () => {
     const result = await runCheckpoint(fixture);
 
     expect(result, JSON.stringify(result)).toMatchObject({
-      state: "reconcile",
-      nextAction: "reconcile-regenerable",
-      reason: "regenerable-reconcile-required",
+      state: "blocked",
+      nextAction: "stop",
+      reason: "conflict",
+      remedy: { argv: ["arc", "integrate", "checkpoint", WORK_UNIT] },
       payload: {
         observation: {
           movement: "disjoint",

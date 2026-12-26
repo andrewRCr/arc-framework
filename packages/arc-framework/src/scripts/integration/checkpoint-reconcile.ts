@@ -61,13 +61,6 @@ function mergedOutcome(plan: SingletonPlan, pair: PlannedPair, merged: BaseMerge
     actualBase: "actualBase" in merged ? merged.actualBase : null, actualHead: "actualHead" in merged ? merged.actualHead : null });
 }
 
-/** a regenerable plan's merge is the one the typed merge cannot make, since it regenerates nothing */
-function regenerableStop(plan: SingletonPlan): IntegrationCheckpointResult {
-  const { feasibility } = plan.payload.observation;
-  return handMergeStop(plan, feasibility.state === "regenerable-conflict" ? feasibility.paths : [],
-    "The base conflicts only in regenerable paths, which the typed base merge does not regenerate.");
-}
-
 /** compose the checkpoint, running the singleton's planned base merge where it plans one */
 export async function runIntegrationCheckpoint(
   input: z.input<typeof IntegrationCheckpointRequestSchema>,
@@ -76,7 +69,7 @@ export async function runIntegrationCheckpoint(
   const result = await reconcileCheckpoint(input, dependencies);
   // the fixes after publication are a ready singleton's to state, before the merge it asks approval for
   const singletonReady = result.state === "ready" && result.payload.approvedBase !== undefined;
-  return stateReviewFacts(result, singletonReady ? await dependencies.readLandingFixes?.() : undefined);
+  return stateReviewFacts(result, { landingFixes: singletonReady ? await dependencies.readLandingFixes?.() : undefined });
 }
 
 async function reconcileCheckpoint(
@@ -89,8 +82,7 @@ async function reconcileCheckpoint(
     const result = await checkpointIntegration(input, dependencies);
     const plan = singletonPlan(result);
     if (plan === null || dependencies.openBaseMerge === undefined) return result;
-    if (plan.nextAction === "reconcile-regenerable") return regenerableStop(plan);
-    port ??= await dependencies.openBaseMerge();
+    port ??= await dependencies.openBaseMerge(plan.workUnit);
     const pair = { expectedBase: plan.payload.observation.feasibility.base, expectedHead: plan.payload.approvedHead };
     const merged = await mergeExpectedBase(pair, port);
     if (!replans(merged) || attempt > 1) return mergedOutcome(plan, pair, merged);
