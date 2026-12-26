@@ -492,6 +492,46 @@ hold (D3.1, D3.9) and leaves how to the build.
 - **A project can hold its own full path,** as an installed Python environment does. The practice project has no
   installed package and no link.
 
+## What planning the tasks found
+
+Checked in this repository and in the runner's source while the task list was written.
+
+- **The commit hook reads these scripts.** In a staged code file outside a `tests/` folder, the pre-commit hook refuses a
+  `.arc/` path, a task number such as "Task 1.1", a phase number, and a name such as `tasks-….md`. In every code file it
+  refuses a section sign and a bare `R1` or `B1`. It skips `.toml`, `.txt`, `.md` and `.json`. So ARC's paths and the
+  practice project's task numbers belong in `scenario.toml` and `.txt` files, and Python builds a path from its parts.
+- **What a code reviewer is sent has no command of its own.** `arc review local prepare` composes it and admits a pending
+  review. `localReviewerInstructions` is not exported. `publishLocalReviewPreparation` is, and it returns the text as
+  `state.reviewerInstructions` from stores it is handed, as this project's own unit tests for it do. The part from
+  `renderLocalEvaluatorInstructions` names the review root and says that every ARC command is refused there.
+- **The runner needs Python 3.13 or later.** It comes from the package index with 67 packages in all, so each can be
+  locked by hash. A sandbox with no network starts another inside it on this machine.
+
+**Finding a plan's first-reviewed text.** The record of a plan's first complete pass is
+`review/adversarial-pass-spec-finalization-1-….json` under the unit's ref. Three things in it look alike:
+
+- Its `artifacts` field holds versions of the stored record, taken when the pass was recorded. They are not hashes of the
+  text and do not say what was reviewed.
+- Its `report` names each kept version by SHA-256, and most name the commit the plan was read against. That hash is of
+  the file as the checkout held it, with ARC's `arc-base` comment as its first line.
+- The saved text has no such line. So the reviewed version is the saved one that gives the report's hash once the line is
+  put back, with one of that ref's object ids in it. The case then names the hash of the saved text.
+
+The `test-suite-contention-hardening` text the first batch used was traced this way and is the text first reviewed, read
+against `6cbd97ad8e`. Thirteen units have such a record. Leaving out that one and this unit, both the spec and its draft
+were traced for eight. Findings are those accepted for fixing at the pass, before the key's rule is applied.
+
+| Unit                                | Findings accepted | Commit named in the report |
+| ----------------------------------- | ----------------- | -------------------------- |
+| `review-orchestration-right-sizing` | 81                | yes                        |
+| `autonomy-levels`                   | 22                | yes                        |
+| `ci-cross-platform-hardening`       | 21                | yes                        |
+| `store-cross-call-sharing`          | 21                | yes                        |
+| `git-read-reuse`                    | 17                | not found by the search    |
+| `review-evaluator-isolation`        | 16                | yes                        |
+| `local-review-default`              | 15                | yes                        |
+| `frontline-lane-removal`            | 9                 | yes                        |
+
 ## What the spec review settled
 
 Where the spec states a decision, its reason is there. This is what stands beside it.
