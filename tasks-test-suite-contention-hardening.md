@@ -140,6 +140,8 @@ case's or suite's limit and a helper's splits into two names with their own clas
   generated child code, or a watchdog timer — comes from the class function at today's effective value, and the wrapper
   list names each wrapper that registers cases under one limit.
 
+    - _Amended in:_ 5.R3 (A10)
+
     - `[x]` **3.2.a Convert the shared helpers' constants, defaults and watchdogs**
         - Nineteen helper files name classes at today's values: the shared constants and defaults, `startRefWriter`'s
           default with its parameter still `number`, the rule's 26 reports, `hook-manager-tools.ts`'s 180 s lock wait,
@@ -172,6 +174,8 @@ case's or suite's limit and a helper's splits into two names with their own clas
 ### `[x]` **3.3 Convert the unit tests — § 3**
 
 - _Goal:_ Every limit declared under `__tests__/unit/` names a class at today's value, with the rule holding the tier.
+
+    - _Amended in:_ 5.R3 (A10)
 
 - _Outcome:_ Thirty-nine unit files name classes. The tier's 91 limits a test checks, mostly deadlines handed to the
   review gate's ports and awaits, and the class function's own tests, stay literal through the unscaled constructor
@@ -227,6 +231,8 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
 - _Goal:_ Every limit declared anywhere else under `__tests__/` names a class at today's value, so the rule can hold
   the whole tree.
+
+    - _Amended in:_ 5.R3 (A10)
 
     - `[x]` 3.7.a Root integration files `a*` to `c*`
 
@@ -403,6 +409,8 @@ the interim table.
 _Exit criterion:_ The first derivation's reviewed diff sets every class, factor, named setting, the hook class, the
 helper classes, the project defaults and every declaration's class, leaving no interim class or `nestedRunLimit`; a
 whole-suite dispatch at its head ends no case at a time limit on Windows or macOS beyond the listed suspected hangs.
+Amended 2026-12-26 — a case listed as too slow to fit may also end at its time limit there under its known-failures
+entry — the A8 review found A6 left the exit criterion and 5.6's goal allowing only listed suspected hangs (A6).
 
 _Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
 see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
@@ -462,6 +470,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each row reaches the one declaration its registering source establishes at the head the script reads, or is
   listed for the session, and each declaration's class is rewritten to the highest any of its rows needs.
 
+    - _Amended in:_ 5.4.R (A11)
+
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.2's audit, 2026-12-24, and § Amendment A8
 
     - `[x]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
@@ -484,7 +494,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The table records the runs, settings, source revision and reviewed inputs it came from, and given them the
   script reproduces its raises while the runs' reports are kept.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24, and § Amendments A9
+  to A11
 
     - Build `test-first` (one behavior at a time):
         - § 8.6's record: every run ID and attempt read with its platform, the settings and the source revision
@@ -495,12 +506,29 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - a replay from the prior table, the reviewed inputs, the revision and the runs reproduces the raises,
           recomputing only case classes and factors
 
+    - `[ ]` **5.3.R Record what the derivation read, and replay from that record alone (A9)**
+        - Build `test-first` (one behavior at a time):
+            - the record holds each run read by ID, attempt, head, platforms and role, the name and digest of each
+              report archive read, and the session's edits by reference (§ 2)
+            - a run named to the script, or one a record names, with no report at its attempt, or a report whose digest
+              differs, stops it before it writes
+            - a replay checks out the recorded source revision clean and runs its script on the record alone, with all
+              nine settings, the ceiling given as its share of the job and taken to whole milliseconds, and compares the
+              table, every declaration's class and the lists with the result, leaving out the session's edits
+            - a reviewed input whose reference resolves to no declaration or to several withholds the change it guards
+              and is listed
+            - a round trip: derive and write the record, then a fresh invocation replays from the record alone and
+              matches an independently stated result, and each loss of required evidence stops it without a write
+
 ### `[ ]` **5.4 Apply the first derivation's rules — § 1.5, § 8.3**
 
 - _Goal:_ In its first-derivation mode the script replaces the interim classes and factors with derived ones, may set a
   class below today's value, and protects each case the lifted run left unresolved with a floor.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24
+    - _Amended in:_ 5.4.R (A11)
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24, and § Amendments A9
+  to A11
 
     - _Note:_ Before this task starts, the default polling deadlines (`vi.waitFor`, `expect.poll` and `vi.waitUntil`
       without a timeout) go through the amendment gate (`notes-test-suite-contention-hardening.md` § Task 4.3's audit,
@@ -513,6 +541,20 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - a hook's own declared limit, such as `ci-build-transfer.test.ts`'s, takes § 8.3's no-sample rule: today's
           value rounded up to a class
         - a first derivation replays from the table it wrote (§ 8.6)
+
+    - `[ ]` **5.4.R Lower nothing in the first derivation (A11)**
+        - Build `test-first` (one behavior at a time):
+            - a fresh ladder from the smallest limit in use today replaces the interim classes, and every declaration,
+              helper, project default and other class call takes the smallest class that meets § 8.3's rules and keeps
+              its effective limit at or above today's on every platform, `nestedRunLimit`'s ×3 included
+            - a factor the fit would set below 1 stays 1
+            - every class call under the tests is found, and one no row reaches is written by the no-sample rule
+            - where keeping a limit at today's would break the ceiling, the script writes nothing and lists it
+            - a check of the whole result: every limit at or above today's on every platform, each covering its samples
+              with the margin apart from a declaration too slow for the ceiling (A6), within the ceiling and with every
+              pair in order
+            - `planSourceEdits` writes upward only, its first-derivation lowering removed
+        - 5.R2.a lands before this subtask, so the fit already keeps every pair.
 
 ### `[ ]` **5.R Keep a cut case's state out of later cases — § 15 (A3)**
 
@@ -567,6 +609,28 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Build `test-first`: the first derivation keeps each pair in order, a classed outer at least one class above a
           classed inner, and lists a pair no class keeps in order (§ 8.3).
 
+### `[ ]` **5.R3 Name reviewed inputs' limits and class default polls and watchdogs — § 1.6, § 4, § 8.6 (A10)**
+
+- _Goal:_ Before the locating dispatch, one commit that changes no limit's value names every limit a reviewed input
+  needs and gives every default poll and bare watchdog a class, so the revision a derivation records holds every name
+  its table references (A10).
+
+- **Additional Context:** inbound `6d42736d`; `notes-test-suite-contention-hardening.md` § Amendments A9 to A11
+
+    - `[ ]` **5.R3.a List what to name and class**
+        - At the head, after 5.R2.b's search: every `vi.waitFor`, `vi.waitUntil` and `expect.poll` call under
+          `__tests__/` given no timeout; every watchdog timer on a bare value; `batch-reader.test.ts`'s limit, read
+          after it switches `process.platform`; and every hook, helper and test-body limit a reviewed input will name,
+          the pair sides and the config's hook defaults among them, that has no binding a reference can name. The list
+          goes into the notes' § Amendments A9 to A11 before anything changes.
+
+    - `[ ]` **5.R3.b Name and class them in one commit**
+        - Each listed limit takes a named binding, the config's hook defaults through a helper's; each default poll an
+          explicit class at today's 1 s; each bare watchdog a class at today's value; and `batch-reader.test.ts` reads
+          its limit before the switch. No limit's value changes.
+        - Build `test-first`: the lint rule rejects a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no
+          timeout, and each new binding resolves through `resolveReference` to exactly one declaration.
+
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
@@ -600,6 +664,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - _Goal:_ The derived limits hold on a whole-suite run: on Windows and macOS no case ends at a time limit beyond the
   listed suspected hangs.
+
+    - _Amended in:_ 5.1.R2 (A6)
 
     - `gh workflow run full-portability.yml --ref <branch>` at 5.5's head.
     - A time limit there is met by an evidenced move, a suspected-hang listing or, for a case listed as too slow, a
@@ -796,6 +862,18 @@ behavior under test and their Git process starts counted, and each fix found is 
 - `[ ]` A row maps through its locating run's row of the same file and full name, a row that run lacks or cannot place
   is listed, a one-limit wrapper maps its unlocated rows, and a table reference that resolves to no declaration or to
   more than one stops the change it guards (A8).
+
+- `[ ]` From a clean checkout of the recorded source revision, the derivation script given the record's reports, each
+  matched to its digest, and its settings and reviewed inputs reproduces the table, every declaration's class and the
+  lists, apart from the session's recorded edits, and a missing, expired or changed report stops it before it writes
+  (A9).
+
+- `[ ]` Each reference the table records resolves to exactly one declaration at the source revision it records; no
+  `vi.waitFor`, `vi.waitUntil` or `expect.poll` call under `__tests__/` waits on a deadline no class sets, and the lint
+  rule rejects one given no timeout; and no watchdog timer uses a bare value (A10).
+
+- `[ ]` In the first derivation's diff no effective limit on any platform is below the one it replaces, and no factor is
+  below 1 (A11).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
