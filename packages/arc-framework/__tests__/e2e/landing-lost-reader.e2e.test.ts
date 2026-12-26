@@ -128,8 +128,15 @@ it("carries that no local reader can run through a criteria fix alone, into the 
     "source.record": { ...cleanCriteriaValues(), report: "Major C1: the empty case is not landed." },
     "source.dispositions": [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
     groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }] }) ?? {};
-  // before a pull request opens the ask names no local read, as where only hosted sources are configured
-  expect(ask.payload, JSON.stringify(ask)).toMatchObject({ criteriaFixRead: { criteria: "bounded", code: { kind: "accepted-stop" } } });
+  expect(ask.payload, JSON.stringify(ask)).toMatchObject({ codeRead: { kind: "owed", sources: ["codex-pr"] },
+    criteriaFixRead: { criteria: "bounded", code: null },
+    dispositionReportText: expect.stringContaining("**Code read** · owed on the pull request by codex-pr") });
+  const report = (ask.payload as { dispositionReportText: string }).dispositionReportText;
+  expect(report).toContain("and the code read owed on the pull request.");
+  expect(report).not.toMatch(/local code read|accepted stop|skipped/i);
+  expect(ask.payload).not.toHaveProperty("stopPreview");
+  expect(ask.payload).not.toHaveProperty("stopOffer");
+  expect(ask.payload).not.toHaveProperty("stopUnavailable");
   const release = await d.next(ask, { "reply.groupIds": ["coverage"], "reply.approval": ownerApproval }) ?? {};
   expect(release, JSON.stringify(release)).toMatchObject({ state: "ready-to-fix", continuation: {
     argv: ["arc", "review", "launch", "-"], stdin: { purpose: "follow-up", ...lost } } });

@@ -47,6 +47,7 @@ export const RespondCriteriaEnvelopeSchema = z.union([
     criteria: CriteriaResponseProposalSchema,
     codeRead: z.discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("clean"), producerId: z.string().min(1) }),
+      z.strictObject({ kind: z.literal("owed"), sources: z.array(z.string().min(1)).min(1) }),
       z.strictObject({ kind: z.literal("skipped") }),
     ]),
     criteriaFixRead: z.strictObject({ criteria: z.literal("bounded"), code: LaterReviewSourceSchema.nullable() }).optional(),

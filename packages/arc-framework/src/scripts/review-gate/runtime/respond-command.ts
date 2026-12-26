@@ -11,7 +11,7 @@ import { requireCompleteReviewReply, requireCurrentReviewAsk, ReviewAskApprovalR
   ReviewAskReplyError, ReviewAskRevisionReplySchema, requirePostPublicationFixAnswers,
   reviewResponseAsk, reviewResponseGroups } from "../core/review-response-ask.js";
 import { approveDispositionState } from "../core/dispositions.js";
-import { bindResponseStopPreview } from "./response-look-facts.js";
+import { bindResponseStopPreview, proposedCriteriaFixIds } from "./response-look-facts.js";
 import { applyReviewAskEdits } from "./response-ask-edit.js";
 import {
   approvalPolicyBindingMismatches,
@@ -2068,7 +2068,7 @@ async function prepareResponseProposal(
   await verifyEarlierFindingReferences(request.report.earlierFindings, source.result, dependencies.resultReader);
   const proposal = prepareDispositionProposal(request, source);
   const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies,
-    { launched, ...readerJudgment(request) });
+    { launched, ...readerJudgment(request), hasCriteriaFixes: proposedCriteriaFixIds(criteriaFacts.criteria).length > 0 });
   const release = await proposedApprovalRelease(source, proposal, supersession, dependencies);
   const readHead = () => readProposalCheckoutHead(source.target, supersession, dependencies);
   const closure = launched ? await dependencies.readProposalClosure?.(source.result, currentHeadSha, readHead) : undefined;

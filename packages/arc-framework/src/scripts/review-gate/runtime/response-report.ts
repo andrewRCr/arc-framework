@@ -78,8 +78,8 @@ function reportDecisions(input: ProposedResponseReportInput): string[] {
     `${next === null ? "" : `After the fix: ${next}. `}Recommended: ${recommendation}`,
     ...renderFixReads(input),
     ...(refused === undefined ? [] : [`Hosted completion refused: ${refused.detail} The pass was charged and establishes no coverage.`]),
-    ...(complete == null ? [] : [`Complete pass (${complete.sources.join(", ")}): `
-      + (complete.ceilingOverrideRequired ? "requires a ceiling override." : "available.")]),
+    ...(complete == null ? [] : [renderCompletePass(complete,
+      input.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix"))]),
     ...(laneOffer?.closeOnLocalFixReads === true ? ["Close the lane if the local fix reads are clean."] : []),
     ...(input.assessment.recurrenceStops ?? []).map(({ cause, looks }) =>
       `Recurring cause ${cause}: ${looks.map(({ producerId, findingIds }) =>
@@ -131,13 +131,26 @@ export function describeCodeFixRead(reader: NonNullable<ProposedResponseReportIn
   }
 }
 
+/**
+ * offer another complete pass, naming the later command that takes one past the ceiling where this reply cannot
+ *
+ * a reply grants that pass only with an approved code fix
+ */
+export function renderCompletePass(complete: { sources: readonly string[]; ceilingOverrideRequired: boolean }, hasCodeFix: boolean): string {
+  const choice = !complete.ceilingOverrideRequired ? "available."
+    : `requires a ceiling override.${hasCodeFix ? "" : " Take it with arc review status --ceiling-override after this answer."}`;
+  return `Complete pass (${complete.sources.join(", ")}): ${choice}`;
+}
+
 function renderFixReads({ assessment, proposal, criteria }: ProposedResponseReportInput): string[] {
   const { fixReader } = assessment;
+  const codeRead = fixReader === undefined ? undefined : describeCodeFixRead(fixReader);
   const criteriaFixes = criteria?.dispositions.filter(finding => finding.action === "fix") ?? [];
   const codeFixes = proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix");
   return [
-    ...criteriaFixes.map(({ findingId }) => `Criteria ${findingId}: a bounded criteria read where its reader can run.`),
-    ...(fixReader === undefined ? [] : codeFixes.map(({ findingId }) => `${findingId}: ${describeCodeFixRead(fixReader)}.`)),
+    ...criteriaFixes.map(({ findingId }) => `Criteria ${findingId}: a bounded criteria read where its reader can run`
+      + (codeRead === undefined ? "." : ` and ${codeRead}.`)),
+    ...(codeRead === undefined ? [] : codeFixes.map(({ findingId }) => `${findingId}: ${codeRead}.`)),
   ];
 }
 
@@ -238,8 +251,10 @@ async function readCitedProducer(producerId: string, reader: ReviewResultReader)
 function reportCloser(input: ProposedResponseReportInput): string {
   const set = input.proposal.dispositionSet;
   const { commit, push, threads } = input.release;
-  const fixSteps = set.findings.every(finding => finding.disposition !== "fix") ? []
-    : [...verificationDetails(set), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])];
+  const codeFix = set.findings.some(finding => finding.disposition === "fix");
+  const hasFix = codeFix || input.criteria?.dispositions.some(finding => finding.action === "fix") === true;
+  const fixSteps = hasFix
+    ? [...(codeFix ? verificationDetails(set) : []), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])] : [];
   const settled = threads === null ? 0 : threads.beforeFix + (commit && push ? threads.afterFix : 0);
   const settleSteps = settled === 0 ? [] : [`settle ${plural(settled, "thread")}`];
   return approvalQuestion(set.findings, [...fixSteps, ...settleSteps], input.criteria?.dispositions.length);
@@ -309,7 +324,7 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
 export async function readResponsePassAssessment(
   result: ReviewResult, proposal: ProposedDispositionSet,
   dependencies: Pick<RespondCommandDependencies, "readConfiguredLanePolicy" | "readProvisionalPassFacts">,
-  { launched, localCodeReaderUnavailable }: { launched: boolean; localCodeReaderUnavailable?: true },
+  { launched, localCodeReaderUnavailable, hasCriteriaFixes }: { launched: boolean; localCodeReaderUnavailable?: true; hasCriteriaFixes: boolean },
 ) {
   const configured = await dependencies.readConfiguredLanePolicy("standard");
   const standardFacts = await dependencies.readProvisionalPassFacts({
@@ -317,7 +332,7 @@ export async function readResponsePassAssessment(
     ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }),
   });
   return { standardFacts, assessment: projectProvisionalPassAssessment({ proposal, result, lane: "standard",
-    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts, launched }) };
+    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts, launched, hasCriteriaFixes }) };
 }
 
 

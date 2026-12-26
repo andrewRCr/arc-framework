@@ -31,7 +31,7 @@ const interruptedExit = 87;
 const caseLimitMs = 300_000;
 
 /** a design unit's checkout: unpublished, with its pull request open at the head, or claimed for publication at an unpushed head */
-async function checkout(standardSources = "delegated-agent", publication: "none" | "open" | "claimed" = "none") {
+async function checkout(standardSources = "delegated-agent", publication: "none" | "open" | "claimed" = "none", ceiling = 4) {
   const cwd = await createTempRepo("arc-shared-ask-");
   onTestFinished(() => cleanupTempDir(cwd));
   const runGit = (...args: string[]) => git(cwd, args);
@@ -41,7 +41,7 @@ async function checkout(standardSources = "delegated-agent", publication: "none"
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
   await writeFile(join(system, "arc-config.yml"), "branch.base: main\nbranch.protection: full\narchive.cadence: manual\n"
-    + `storage.track_design_docs: none\nreview.standard_sources: [${standardSources}]\nreview.standard_max_passes: 4\n`);
+    + `storage.track_design_docs: none\nreview.standard_sources: [${standardSources}]\nreview.standard_max_passes: ${ceiling}\n`);
   await writeFile(join(system, "arc-checks.yml"), JSON.stringify({
     checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
   }));
@@ -95,11 +95,13 @@ function readerBarrier() {
   return { promise, release };
 }
 
-async function codeAndCriteria(f: Fixture, first: Read, codeFinding = finding, criteriaFindingId = "coverage:F1") {
+async function codeAndCriteria(f: Fixture, first: Read,
+  codeFinding: Omit<typeof finding, "severity"> & { severity: "minor" | "major" } = finding,
+  criteriaFindingId = "coverage:F1", reviewRisk = "sensitive") {
   const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
   const request = localPrepareRequest();
-  const prepared = await prepareRead(f.review, { ...request, routingFacts: { ...request.routingFacts, reviewRisk: "sensitive" },
+  const prepared = await prepareRead(f.review, { ...request, routingFacts: { ...request.routingFacts, reviewRisk },
     launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up",
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] } }, "complete");
   const launch = (await listReviewLaunches(f.store, f.owner)).at(-1)?.value;
@@ -331,6 +333,24 @@ it("offers both fixes with a shared finding ID before publication", async () => 
   expect(offer.payload).not.toHaveProperty("postPublicationFixQuestions");
 }, caseLimitMs);
 
+it("shows the local code read and release steps when only the criteria findings are fixed", async () => {
+  const f = await checkout(undefined, "claimed", 1);
+  await f.git("config", "arc.commitInterlock", "on-workflow");
+  await f.git("config", "arc.pushInterlock", "on-workflow");
+  const { criteria, source } = await codeAndCriteria(f, "code", { ...finding, severity: "major" }, undefined, "routine");
+  const request = jointProposal(source, criteria, "major");
+  const ask = readResult(await f.review(["respond"], { ...request,
+    proposal: { ...request.proposal, findings: request.proposal.findings.map(item => ({ ...item, disposition: "defer" })) },
+    report: { ...request.report, tags: [] },
+  }), 0);
+  expect.soft(ask.payload.provisionalPassAssessment).toMatchObject({ capPosition: "at-ceiling",
+    proposedSignal: { confirmedFindingCount: 1, maxConfirmedSeverity: "major", materialFix: false },
+    laneOffer: { major: 1, critical: 0, closeOnLocalFixReads: true } });
+  const report = ask.payload.dispositionReportText;
+  expect.soft(report).toMatch(/Criteria .*: a bounded criteria read .*local code read \(delegated-agent\)/);
+  expect.soft(report).toMatch(/Approve: .*commit → push\?$/);
+}, caseLimitMs);
+
 it("shows the criteria a mixed stop waives and records the same criteria after resume", async () => {
   const f = await checkout();
   const { criteria, source } = await codeAndCriteria(f, "code");
@@ -512,6 +532,7 @@ it("offers the ceiling choice and an exact stop when the criteria fix needs a co
     laneOffer: { critical: 0, major: 0, acceptedStop: true,
       completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } },
     stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.mergeBase } }, criteriaFixFindingIds: ["coverage:F1"] },
+    dispositionReportText: expect.stringContaining("requires a ceiling override. Take it with arc review status --ceiling-override after this answer."),
   } });
   const { reference, revision } = ask.payload.ask;
   const approved = readResult(await f.respond({ ...request, reply: { action: "approve", reference, revision, groupIds: ["criteria"],
