@@ -437,3 +437,29 @@ Faults found by the fourth loop's pass, to settle when each file is written:
 - **Measures from records (F5):** the entry that asked for the comprehension measure proposed judging such a stop by
   whether it shows a change of a size and form a person can take in, with a run of bare approvals a lead and never a
   verdict.
+
+## Spec review, while it runs
+
+This history is cut when the review ends.
+
+**Pass 1, of 2.** Rubric: `assess-design-proportionality`, `design-audit` at its spec audit point, and `spec-review` at
+`detailed`. The reviewer was independent, on a disposable clone. Its report is `990d02e7….md` and its prompt
+`e06c19b6….md`, in the unit's `adversarial-review` scratch folder. Every finding was checked at source, and all eleven
+were approved as fixes. All but F3 are local corrections.
+
+| Finding | Grade | What the spec now says                                                                                                                                                           |
+| ------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | D1.7: a plan case names the commit its plan was first reviewed against, and the trial's repository is the project there. An entry whose truth rests on anything else is dropped. |
+| F2      | major | D3.4: the reviewer's prompt is filled from the methods that choose its rubric, and a review scenario names them.                                                                 |
+| F3      | major | New design. D4.4, D5.2, D5.3: a screen job has its own terms for a release run, a last result and a further step.                                                                |
+| F4      | major | Terms, D3.4: in a rerun the commit under test is the changed ARC's, and the previous one is not checked against the checkout's files.                                            |
+| F5      | major | D5.1: a run whose reasoning level moved is unfinished until its plain trials have run at the new level.                                                                          |
+| F6      | major | D3.9, D3.10: a judge that gives no answer never voids an attempt. The draft voided it. A trial can cost up to two million tokens, and the judge reads kept records.              |
+| F7      | major | D3.5: scoring that runs a trial's project, or Git in it, is boxed with no network and no token.                                                                                  |
+| F8      | major | D3.7: the simulated person, the slip check and the judge each start with no tool.                                                                                                |
+| F9      | major | D3.1, D6.1, criterion 12: figures come from a result's tables, with one for each reading that has no trials.                                                                     |
+| F10     | minor | D1.7: the first batch's four cases are named.                                                                                                                                    |
+| F11     | minor | D3.1, § Checks in this repository: two claims about the checks are narrowed.                                                                                                     |
+
+One correction was made while grounding the fixes: D3.4 also says the prompt carries the rubrics' text, because a
+review case's repository holds ARC's older copies.
