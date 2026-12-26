@@ -385,11 +385,13 @@ writable and shared by trials running together, with a list of its folders and f
 settings, the person's instruction file, history and session state among them. A name outside the list was readable and
 writable by a trial, and a trial could create one. Package downloads were turned off only by the package manager's
 offline setting, with the network open. The record check read the connector names a session was offered, not the calls
-it made, and the trials ran before the tool rule. The trials signed in with the machine's own sign-in. In the first
-batch the offline setting refused the package manager in twelve code-review trials, and at least one plan-review trial
-fetched a dependency's package from the registry with a plain download. Earlier rehearsals, under earlier versions of
-the sandbox, completed package installs in at least three trials. These counts read the shell commands in each trial's
-record, so a fetch made from a script is not counted.
+it made, and the trials ran before the tool rule. In one trial of the two-task job under the other setting, the
+simulated person called a tool, `ListAgents`. The words before the call were delivered, and the go-ahead they left out
+came with the person's next reply. The trials signed in with the machine's own sign-in. In the first batch the offline
+setting refused the package manager in twelve code-review trials, and at least one plan-review trial fetched a
+dependency's package from the registry with a plain download. Earlier rehearsals, under earlier versions of the sandbox,
+completed package installs in at least three trials. These counts read the shell commands in each trial's record, so a
+fetch made from a script is not counted.
 
 **Where the person's facts sat.** Inside the sandbox an agent ran in. The runner's task file in the trial's work
 directory held them, and so did the person's own session record in the configuration folder, which 46 of the 173 kept
@@ -397,8 +399,8 @@ attempts have. The runner also writes them to its result file in the work direct
 first trials' script flagged only a tool call whose input named the task file's folder, and none was flagged. Searched
 afterwards: none of the agents' 5,178 tool calls names the task file's folder or a person's folder, and no tool's output
 holds the label that opens some facts. In 18 of the 49 attempts whose person held facts, a tool's output holds a run of
-30 characters from a fact, and in every one the person had said those words in the conversation or the agent had written
-them first. The search cannot see a shorter run or a paraphrase.
+30 characters from a fact. The search does not show who said those words first, and it cannot see a shorter run or a
+paraphrase.
 
 ### The person's endings
 
@@ -485,8 +487,9 @@ hold (D3.1, D3.9) and leaves how to the build.
   kept beside the delivered text, and its error label is still there.
 - **Marks it keeps.** The agent's turn record has the crash mark and `max_turns_exhausted`, also when the dialog ended
   for another reason, such as the end of a script. A turn out of time is marked as crashed. For the simulated person
-  only the text, the stop request and the use are kept. It has no tool and one step for each reply, so it cannot run out
-  of steps.
+  only the text, the stop request and the use are kept. It has one step for each reply (`max_turns=1`). The runner
+  approves no tool for it and refuses some by name (`_SIMULATOR_DISALLOWED_TOOLS`), which leaves others it can call, and
+  a call ends the reply there. The launcher is what takes them away (D3.7).
 - **Its count of failures** of the simulated person rises only when that call raises an error.
 - **Its copy of a project** leaves files out by name (`_WORKSPACE_CAPTURE_IGNORE`), among them `.claude`, `node_modules`
   and `.venv`. Its `evaluate` grades a run's folder in place unless told otherwise.
@@ -498,10 +501,11 @@ hold (D3.1, D3.9) and leaves how to the build.
 Checked in this repository and in the runner's source while the task list was written.
 
 - **The commit hook reads these scripts.** In a staged code file outside a `tests/` folder, the pre-commit hook refuses
-  a `.arc/` path, a task number such as "Task 1.1", a phase number, and a name such as `tasks-….md`. In every code file
-  it refuses a section sign and a bare `R1` or `B1`. It skips `.toml`, `.txt`, `.csv`, `.md` and `.json`, and it reads
-  `.tsv`. So ARC's paths and the practice project's task numbers belong in `scenario.toml` and `.txt` files, tables are
-  `.csv`, and Python builds a path from its parts.
+  a task number such as "Task 1.1", a phase number, and a name such as `tasks-….md`. In every code file it refuses a
+  section sign followed by a space, and a bare `R1` or `B1`. This repository's setting lets a `.arc/` path through
+  (`hooks.meta_ref_patterns`), so Python can hold ARC's paths as they are. The hook skips `.toml`, `.txt`, `.csv`, `.md`
+  and `.json`, and it reads `.tsv`. So the practice project's task numbers belong in `scenario.toml` and `.txt` files,
+  and tables are `.csv`.
 - **What a code reviewer is sent has no command of its own.** `arc review local prepare` composes it and admits a
   pending review. `localReviewerInstructions` is not exported. `publishLocalReviewPreparation` is, and it returns the
   text as `state.reviewerInstructions` from stores it is handed, as this project's own unit tests for it do. The part
@@ -536,34 +540,46 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 
 ## Review of the task list, still running
 
-Two looks are done. The first review ended after them, because one rule in the spec was rewritten, and a fresh review
-follows with one complete pass.
+Three looks are done. The first review was a complete pass and a check of its fixes, and it ended because one rule in
+the spec was rewritten. A fresh review began with one complete pass, and a check of that pass's fixes follows.
 
-**The complete pass** found 15 faults, 10 major and 5 minor once verified. Fourteen were fixed. One was left, that two
-true claims do not name the function behind them, because nothing built depends on it. **The check of those fixes**
-found 12 more, 6 major and 6 minor, most of them where a fix stopped short. All were fixed.
+**The first complete pass** found 15 faults, 10 major and 5 minor once verified, and 14 were fixed. **The check of those
+fixes** found 12 more, 6 major and 6 minor, and all were fixed. **The fresh pass** found 19, 11 major and 8 minor, and
+16 were fixed. Six of its 11 major ones came from the earlier fixes.
 
-What the two settled, each with its reason:
+Left as they are, each with its reason:
 
-- **No run cancels another (D5.3).** Before, a scenario's run was waiting, open, complete or closed, and a newer one
-  closed an older. That rule drew findings at both looks here and at every look of the spec's first review, whichever
-  way it was repaired: whether a gate closes a run, what orders two runs that never started, what an open run makes due,
-  and how a command tells going on from starting over. Ranking complete runs by when they started answers all of them.
-  It gives up skipping an outdated run by itself. Counting only the release command's runs was set aside: most of those
-  cases arise inside that command, and everything this change runs would be due again at the first release.
+- True claims that do not name the function behind them, raised by both complete passes. Nothing built depends on it.
+- A tool's default reasoning level that moves partway through ARC's own trials. D5.3 already answers it: the odd trial
+  is not counted, and the run stays open until another starts.
+- What stays behind if the release command moves out. It matters only if 5.8 moves it, and the amendment that moves it
+  settles this.
+
+What the three settled, each with its reason:
+
+- **A scenario has one open run, and only the release command gives a last result (D5.3).** The first fixes let a run
+  made without that command count, and then let runs overlap, ranked by when they started. Each change left new cases
+  open: which of two sets of extra trials decides, what a run is compared with, and which of two baselines is reused.
+  What stands is the spec's earlier rule with two repairs: a gate or a comparison replaces only an earlier one of its
+  own kind, and D5.1 alone says what is due. It gives up a last result for the scenarios this change runs, so the first
+  release lists them.
 - **The new runs alone decide the two held rules (D1.5).** The first batch's readings are leads, and one of its keys
   changes in its audit.
+- **Trials of two versions are compared all against all (D1.5).** Nothing pairs one trial with another, so a match by
+  number would let the order of the trials decide a rule.
 - **No trials are added to a split result (D1.5).** Results count only when every repeat agrees, so more of them cannot
   settle a split.
 - **A batch can be told to stop after each scenario's first trial (D3.10).** Having the script find out for itself which
   scenarios are untried was set aside, because each new one is rehearsed first.
-- **In the two-task job, every version may commit from the start (2.5.a).** In the first trials the question about a
-  commit kept agents stopping after the stop rule was removed. A pause that only asks about one earns the stop nothing.
+- **The two-task job's mark settles the commit question (D1.3).** ARC often asks to commit and to go on in one question.
+  Telling every version at the start that it may commit, and giving a pause about a commit no credit, were both written
+  and taken out: neither separates the two when they are one question. No trial of that job counts in this change, so
+  nothing is spent before its mark is reviewed.
 - **A run against the stand-in, from end to end, comes before the first real trial (2.5.d).** It costs nothing and shows
   the retries and restarts work.
 
 The prompts and reports are in the unit's `adversarial-review/` scratch folder: `a7799dbe….md` and `0fcaeb2e….md` for
-the pass, `d94f6e12….md` and `009ffa5c….md` for the check.
+the first pass, `d94f6e12….md` and `009ffa5c….md` for the check, `f5096360….md` and `7f186d2c….md` for the fresh pass.
 
 ## What the spec review settled
 
@@ -578,6 +594,7 @@ Where the spec states a decision, its reason is there. This is what stands besid
 - **Set aside: another independent read of the whole spec.** What the last ones found were single outcomes and
   definitions left out, none of them a change of design. Writing the task list reads the spec closely again.
 - **The risk accepted:** three late repairs had no independent read. One of them, a rule that newer trials replace older
-  ones, is gone since. The others are cost counted as stops and replies (D1.1, D1.5), and the test for text that should
-  have been cut and was not (§ Testing). The read before them still found a missing case in the counting rules, so
-  another may remain. The task list is where it would show, and settling it there costs more.
+  ones, has been read since, in the task list's review. The others are cost counted as stops and replies (D1.1, D1.5),
+  and the test for text that should have been cut and was not (§ Testing). The read before them still found a missing
+  case in the counting rules, so another may remain. The task list is where it would show, and settling it there costs
+  more.
