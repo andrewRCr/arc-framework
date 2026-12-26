@@ -904,8 +904,9 @@ A departure from a rule is written down when it happens, for the published accou
             - a changed table changes the figure
             - a figure in the account that no table gives fails the run
             - the spread is given beside the mean for calls and for stops
-            - trials that differ in model or reasoning level are never put in one figure, a version whose trials ran at
-              different levels is counts only, and two versions of a locked tool are shown side by side
+            - trials that differ in model or reasoning level are never put in one figure, a version is counts only when
+              another model answered any of its trials or their levels differ, and two versions of a locked tool are
+              shown side by side
             - two cases of one scenario are never put in one figure, cost included
             - a figure that shares a call's cost among its parts is labeled an allocation
             - a dropped run's trials are shown as counts only with the reason its row gives, also when none had ended,
