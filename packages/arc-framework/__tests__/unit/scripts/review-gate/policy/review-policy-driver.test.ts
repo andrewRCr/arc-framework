@@ -698,6 +698,10 @@ describe("resolveReviewPolicy", () => {
       .toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override", laneOffer: {
         completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true,
       } });
+    const stack = resolveReviewPolicy({ ...disposed, terminalResponseSettled: true,
+      nextPassContext: { completePasses: 1, convergence: "converged", responseDue: false, incremental: null, endsOnResponse: true } });
+    expect(stack).toMatchObject({ state: "pass-complete", nextAction: "none" });
+    expect(stack).not.toHaveProperty("laneOffer");
     expect(() => resolveReviewPolicy(withReviewNextPassContext({
       ...request, verifiedTerminalSignal: { ...request.verifiedTerminalSignal, maxConfirmedSeverity: "minor" },
     }))).toThrow(/material fix requires a major or critical confirmed finding/u);

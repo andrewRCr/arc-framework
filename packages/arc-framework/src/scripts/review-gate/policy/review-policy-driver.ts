@@ -679,7 +679,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
 
 function terminalLaneOffer(request: ReviewPolicyRequest, state: ReviewResolveEnvelope["state"]) {
   const signal = request.verifiedTerminalSignal;
-  if (signal === undefined || state === "invalid-override") return undefined;
+  if (signal === undefined || state === "invalid-override" || request.nextPassContext?.endsOnResponse === true) return undefined;
   const { critical, major } = request.nextPassContext?.codeBar ?? signal.materialFindings ?? {
     critical: signal.maxConfirmedSeverity === "critical" ? 1 : 0, major: signal.maxConfirmedSeverity === "major" ? 1 : 0,
   };
@@ -832,8 +832,8 @@ function needsCoverageSelection(request: ReviewPolicyRequest, signal: NonNullabl
 }
 
 function missesFullFinalBar(request: ReviewPolicyRequest, signal: NonNullable<ReviewPolicyRequest["verifiedTerminalSignal"]>) {
-  const bar = request.nextPassContext?.codeBar;
-  return request.standardReview.retrigger === "full-final"
+  const { codeBar: bar, endsOnResponse } = request.nextPassContext ?? {};
+  return request.standardReview.retrigger === "full-final" && endsOnResponse !== true
     && (bar === undefined ? isMaterialSeverity(signal.maxConfirmedSeverity) : bar.critical + bar.major > 0);
 }
 

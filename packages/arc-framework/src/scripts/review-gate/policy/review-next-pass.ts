@@ -119,6 +119,11 @@ function incrementalBasis(input: ReviewNextPassInput, ground: IncrementalPredece
 
 /** Derive the predecessor's convergence, response obligation, and exact next correction scope. */
 export async function deriveReviewNextPassContext(input: ReviewNextPassInput): Promise<ReviewNextPassContext> {
+  const context = await deriveNextLook(input);
+  return input.currentLineage.kind === "head-bound" ? context : { ...context, endsOnResponse: true };
+}
+
+async function deriveNextLook(input: ReviewNextPassInput): Promise<ReviewNextPassContext> {
   const { predecessor, currentTarget, completePasses } = input;
   if (predecessor === null) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const readResponseEvidence = (result: ReviewResult) => readIncrementalPredecessorResponseEvidence(

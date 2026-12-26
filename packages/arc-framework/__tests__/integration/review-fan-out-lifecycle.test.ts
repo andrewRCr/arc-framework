@@ -3374,7 +3374,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const finding = { findingId: "codex-record-only", origin: "review-body" as const,
       reviewId: "codex-review", fingerprint: "codex-finding", settlement: "not-applicable" as const,
       body: "Record this finding without replying on the host.",
-      severity: "minor" as const, locus: "second.txt:1", url: "https://example.test/codex-finding",
+      severity: "major" as const, locus: "second.txt:1", url: "https://example.test/codex-finding",
       sourceOrdinal: 1 };
     const progress = await recordHostedAwaitAttempt(harness.store, { repositoryId: harness.repositoryId,
       result: { schemaVersion: 1, mode: "review-hosted-await", handle, state: "findings",
@@ -4995,7 +4995,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       commentId: "comment-1",
       threadId: "thread-1",
       settlement: "reply-and-resolve",
-      severity: "minor" as const,
+      severity: "major" as const,
       locus: "src/example.ts:1",
       url: "https://example.test/finding-1",
       sourceOrdinal: 1,

@@ -10,6 +10,8 @@ export const ReviewNextPassContextSchema = z.strictObject({
   completePasses: z.number().int().nonnegative(),
   convergence: z.enum(["none", "converged", "pending", "unconverged"]),
   responseDue: z.boolean(),
+  /** a stack's lane ends once its response is performed, whatever grade that response deferred or rejected */
+  endsOnResponse: z.literal(true).optional(),
   codeBar: CodeBarSchema.optional(),
   successorOffer: ReviewLaneOfferSchema.optional(),
   completePassSources: z.array(ReviewIdentifierSchema).readonly().optional(),
