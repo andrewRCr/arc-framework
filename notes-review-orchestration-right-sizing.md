@@ -786,6 +786,21 @@ for build review because it fails safe by waiting and the future host-policy rea
 - **Phase 7.** Its entry re-check took Task 6.6 to add tests only. The design copy, the owed read and the list of what
   each command now returns are re-checked at the head after Task 6.6.R.
 
+#### A12 — publication compares with the base the remote holds now (2026-12-26)
+
+- **What the walk showed.** Task 7.6 ran the two workflows from an installed copy against a private repository on GitHub.
+  Two of its scenarios failed as shipped. A resume after base reverted the reviewed commit said to push, because no
+  command on that path fetched the base. A clean unit whose release note ended its file was refused at the checkpoint,
+  after publication. Two printed texts were also wrong: the stored next step was a bare push, and the criteria result's
+  input asked for values no reader is told to return.
+- **The gate's read: step 2, the task arm.** D1.7 (the base tip observed then), D1.17 (a read after the command's own
+  fetch), D2.11 and D2.12 already require each outcome. No statement in the spec changes.
+- **What could have landed unread: nothing.** `arc review status`, the checkpoint and the merge each fetch before they
+  compare. What failed is that the difference is read before the push.
+- **An Errand was right already,** since its base check fetches.
+- **Left as it is:** a publication claimed by an earlier build keeps its stored push step. The resume route starts from
+  `arc review pre-publication` whatever the stored step says.
+
 ### Left for later
 
 #### Held for the re-audit
