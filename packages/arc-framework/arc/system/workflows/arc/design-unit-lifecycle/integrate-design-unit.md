@@ -164,10 +164,10 @@ arc review status --target '{targetRef}' --json
 After a fix, [mark the criteria again][verify-re-mark] once its reads are recorded, and update the pull request's
 description where the fix made it wrong.
 
-**A fix that no finding asked for,** such as one for a failed CI run, takes its ordinary approval and commit. Request
-`arc check new-head --from <previous head> --json`, then answer the same two questions for it and give them to its
-follow-up launch as `postPublicationFixes: [{ fixId, shippedOutcomeChanged, addsDeferral }]`. Then continue as for an
-approved fix.
+**A fix that no finding asked for,** such as one for a failed CI run, takes its ordinary approval and commit, and that
+approval's ask puts the same two questions for it. After the commit, request
+`arc check new-head --from <previous head> --json` and give the answers to the fix's follow-up launch as
+`postPublicationFixes: [{ fixId, shippedOutcomeChanged, addsDeferral }]`. Then continue as for an approved fix.
 
 **Checks** run on the published head, and Step 10 reads them. To wait for them here, run
 `arc review checks await --repository <owner/repo> --pull-request <number> --head-sha {head-sha} --json`. `green`,

@@ -496,8 +496,9 @@ checkout paths, and `settlement` are the sole closure evidence.
   removes its origin entry by its ID at the version observed at open, leaving an entry edited since in place and
   reporting it. It creates no branch, PR, or portable identity.
 
-**Report a full Errand's landing** from the results you saved and this session's transcript. Count each measure's
-`identity` once, and give an unavailable one its reason in place of a zero.
+**Report the landing** from the results you saved and this session's transcript. Count each measure's `identity` once,
+and give an unavailable one its reason in place of a zero. A partial Errand has no review or merge result, so it reports
+the transcript's measures and marks those about reviews as not applicable.
 
 - From results: a merge approval asked again (`approvalAskedAgain`), an overlapping reconcile (`overlappingReconcile`),
   base merges between two fix rounds (`baseMergesBetweenFixRounds`), and the minutes of each local `arc check new-head`
