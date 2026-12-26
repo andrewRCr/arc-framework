@@ -1359,6 +1359,10 @@ under 39,000 bytes.
 - `[x]` After publication, an Errand's ask for a fix puts no question about a shipped outcome or a deferral, and a design
   unit's puts both (A13).
 
+- `[ ]` Every review result on a singleton's or an Errand's path names its continuation as a command line with its
+  input, or is one of the five cases the design lists, whose step `code-review` or `run-errand` states; and neither of
+  the two workflows carries a dispatch table (A14).
+
 - `[x]` All quality gates pass (tests, linting, type checking)
 
 - `[x]` Ready for integration
