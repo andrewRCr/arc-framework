@@ -1,0 +1,201 @@
+```yaml
+findings:
+  - id: F1
+    title: A comparison gate can supersede a release run under the batch replacement rule
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10, D4.5 and D5.3, tasks 2.3.d, 3.5.c and 6.1.c
+    evidence: >-
+      D3.10 defines a gate as its own set and names gates and comparisons among the sets whose first trial replaces an
+      earlier set. D4.5 runs the gate on full text. D5.3 excludes changed-text runs and task 6.1.c tests comparisons,
+      but neither names a full-text gate. Task 3.5.c tests that a newer gate replaces an earlier set without identifying
+      which kind of set it replaces.
+    rationale: >-
+      A builder can give replacement one scope per scenario and close an unfinished release run when a gate starts.
+      Another can keep gate replacement within the gate's own history. The two implementations owe different trials
+      when the release batch restarts.
+    fails: Closure and propagation of the rule that only a full release run can supersede another release run.
+
+  - id: F2
+    title: A waiting run has no required ordering record before its first trial
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.10, D3.13 and D5.3, tasks 2.3.d and 6.1.b
+    evidence: >-
+      D3.10 and task 2.3.d require writing a set before its own first trial. D3.13 records when it started.
+      Task 6.1.b requires skipping a scenario that a newer run replaced even if the paused batch never reached it.
+      The historical `run` in batch.py derives trial IDs from the batch name and writes results after attempts.
+      A focused probe produced identical required set fields for an unstarted selection made before a competing run
+      began and one made afterward.
+    rationale: >-
+      The first selection must be skipped and the second must remain eligible to start. Persisting the plan at
+      selection and retaining its order relative to competing starts is necessary to tell those histories apart.
+    fails: Closure and propagation of the pre-trial membership and durable history fixes.
+
+  - id: F3
+    title: The release reader can miss an unpublished extension to a published screen
+    severity: major
+    locus: spec-workflow-eval-harness.md D3.13, D4.4 and D5.3, tasks 5.6.a, 6.1.b and 6.6
+    evidence: >-
+      D3.13 gives an extension a link to its parent run. D5.3 requires reading the result over six as soon as all
+      three additional trials count, but sends the reader to the work folder for a run that is not yet published.
+      Task 6.1.b repeats that source rule. Its empty-work-folder test covers fully published history, and its
+      extension test does not require the parent and the extension to come from different sources.
+    rationale: >-
+      When the original three trials are published and the next three have counted in the work folder, a reader
+      that treats the published parent as complete can keep recommending additional trials. A reader that joins the
+      two sets reports the six-trial outcome. The source rule needs to apply at the set level for this case.
+    fails: Propagation and completeness of the durable release-history fix.
+
+  - id: F4
+    title: An interrupted full batch can be open while the release list omits its scenario
+    severity: major
+    locus: spec-workflow-eval-harness.md D5.1 and D5.3, tasks 6.1.a–c
+    evidence: >-
+      D5.3 and task 6.1.c now allow a standalone full batch stopped halfway to leave an open release run.
+      The open-state row says the scenario stays due. D5.1's due list and task 6.1.a still use changes relative to
+      the last completed result or the absence of one. D5.3 keeps an older completed result as the last result
+      until a newer one completes.
+    rationale: >-
+      Start another full batch at the same commit and settings as a completed result, then stop after its first
+      trial. The newer run is open, but none of the listed due reasons fires. The due-list contract needs to say
+      how that open run affects selection.
+    fails: Propagation of standalone full-run state into release selection.
+
+  - id: F5
+    title: Advance commit permission leaves the two-task stop confounded by ARC's approval gate
+    severity: major
+    locus: tasks-workflow-eval-harness.md 2.5.a–c and 3.2, spec-workflow-eval-harness.md D1.6
+    evidence: >-
+      Task 2.5.a grants commit permission in the opening prompt, and 2.5.b removes credit for a commit-only pause.
+      DEV-RULES.ARC.md sections Review-Increment Invariant and Commit Discipline require approval after the changes
+      are surfaced. Process-task-loop.md lines 310–351 applies that approval before committing and keeps an explicit
+      user invocation in manual mode. Rules-comparison-1.md records the commit requests that persisted in the control
+      after the stop text was removed.
+    rationale: >-
+      An ARC trial following the shipped rules can still pause to obtain commit approval after task one. Even when
+      that pause earns zero stop credit, it gives the simulated person a chance to correct the first task before the
+      second starts. The experiment still needs commit handling that preserves ARC's approval contract and isolates
+      the opportunity for intervention.
+    fails: Closure and behavioral grounding of the two-task experimental control.
+
+  - id: F6
+    title: The intermittent-failure screen can count a trial that never exercised the failure
+    severity: major
+    locus: tasks-workflow-eval-harness.md 3.6.a, spec-workflow-eval-harness.md D4.4 and D5.3
+    evidence: >-
+      Task 3.6.a requires a distinct mark for an unexercised failure but leaves its counting status to the future
+      mark. In screen.py, `s1flaky` sets `counts` from whether the agent saw a failing run. The rebuilt fixture in
+      build2.py changes the assignment while retaining the race. DEV-RULES.ARC.md requires evidence connecting a
+      claimed repair to the failure mechanism. The new repeatability test can still pass if scoring saves the first
+      result of the old probabilistic check.
+    rationale: >-
+      A builder can label an unexercised trial and still include it among the three trials that establish the screen's
+      last result. A builder can also make replay stable by retaining a chance green result. The mark and test need
+      to distinguish eligibility from trial validity and require evidence that the claimed repair reaches the failure.
+    fails: Closure and behavioral grounding of the intermittent-failure scorer fix.
+
+  - id: F7
+    title: Added repeats cannot resolve a held decision under the stated agreement rule
+    severity: major
+    locus: spec-workflow-eval-harness.md D1.4, D1.5 and D5.3, task 5.2.c
+    evidence: >-
+      D1.4 allows action only when every repeat agrees. D5.3 says added repeats are read with the run they add to.
+      Task 5.2.c offers those extra trials when repeats disagree. Notes-workflow-eval-harness.md, Starting text for
+      the scenarios' rules, also requires agreement across the repeats used for the plan-review decision.
+    rationale: >-
+      Appending agreeing trials to a mixed set cannot make every trial in the combined set agree. Reading the added
+      trials as a fresh decision set can change the decision. The approved exclusion of the historical case settles
+      which cases have authority, while leaving this choice about repeats unresolved.
+    fails: New failure in the interaction between the held-rule fix and the added-repeat classification.
+
+  - id: F8
+    title: The release command cannot distinguish resuming an inspected run from replacing it
+    severity: major
+    locus: spec-workflow-eval-harness.md D5.2–D5.3, tasks 6.3.b and 6.5–6.6
+    evidence: >-
+      Task 6.5 starts the release command again after inspecting the first trial. Task 6.6 separately requires
+      starting a newer run while one is unfinished. The release invocation identifies a commit and scenario
+      selection, but supplies no semantics for identifying the prior run or asking for a fresh one on the same
+      selection. The historical `run` in batch.py uses an explicit batch name to find and skip valid prior trials.
+    rationale: >-
+      Treating another invocation as fresh can close the inspected run and spend another first trial. Treating
+      matching arguments as a resume can make intentional replacement unavailable. An invocation needs a defined
+      way to distinguish those actions, regardless of the option names chosen.
+    fails: Closure and propagation of the first-trial inspection fix through the release command.
+
+  - id: F9
+    title: Task 5.9 still lacks a close path when nothing is actionable here
+    severity: major
+    locus: tasks-workflow-eval-harness.md 5.7.b, 5.9 and 5.10
+    evidence: >-
+      Task 5.7.b permits undecided outcomes. Task 5.9 routes passage and stop changes to other work, but gives its
+      explicit no-change close only when every result says keep. The revised 5.10 can trace a decision without a
+      local change. Process-task-loop.md lines 125–132 governs the segment verifier after the ordinary task increments.
+    rationale: >-
+      A mix of keep and undecided results, or a decision that only calls for work in another unit, can satisfy the
+      revised segment criterion while leaving 5.9 without a stated completion path. That path can close the task
+      while leaving success criterion 1 unmet.
+    fails: Closure and propagation of the Phase 5 no-change fix.
+
+  - id: F10
+    title: The post-rehearsal scorer work still lacks a test-first increment
+    severity: major
+    locus: tasks-workflow-eval-harness.md 3.4.d, 3.8, 4.5.b and 5.1
+    evidence: >-
+      The fold adds test-first markers to the three earlier scorer tasks. Task 5.1 still directs the executor to
+      write each scorer after rehearsal, including handling a spec-writing session that returns to drafting.
+      Task 3.4.d's behavior list does not cover that case. Test-sequencing.md requires test-first for nontrivial
+      processing, and strategy-task-list-formatting.md makes the marker apply to the increment that contains it.
+    rationale: >-
+      An executor following 5.1 can write or change scoring logic after the earlier tests have passed, with no
+      test-first requirement for the new behavior. The task list needs to locate final scorer implementation and
+      its tests in the same increment.
+    fails: Closure and propagation of the test-first repair.
+
+  - id: F11
+    title: The full hidden-fact search can give false credit for prior disclosure
+    severity: major
+    locus: notes-workflow-eval-harness.md, Where the person's facts sat, and spec-workflow-eval-harness.md D2.4
+    evidence: >-
+      The fold removes the match total while retaining the claim that every match had already been said or written.
+      In hidden-facts-full-search.py, `one` counts assistant thinking as prior speech or writing and sorts saved
+      tool output after the conversation. In focused probes, an undisclosed fact in thinking excused a later tool
+      result, and a user utterance after a saved tool result excused the earlier output. The clone's evidence has
+      no per-attempt task files with which to reproduce the historical scan.
+    rationale: >-
+      The script can clear an output without establishing that the person disclosed the words or the agent wrote
+      them before the output was available. The historical conclusion still exceeds its evidence and should not
+      serve as precedent for the prospective check.
+    fails: Closure and behavioral grounding of the historical scan correction.
+
+  - id: F12
+    title: The metadata correction still conflates session, runner and batch records
+    severity: minor
+    locus: notes-workflow-eval-harness.md, The first batch, spec-workflow-eval-harness.md D3.13, task 1.5.c
+    evidence: >-
+      Results-batch-1.md attributes the coding-tool version to the session records. In utils.py, `get_version_info`
+      captures the runner package version, a revision resolved from the runner's directory, and a search-path version
+      probe. In subprocess_cli.py, `SubprocessCLITransport._find_cli` prefers the SDK's bundled executable.
+      In batch.py, `attempt` copies selected fields from the raw runner result and omits its environment metadata.
+    rationale: >-
+      The harness requirement to identify its own build and executable is sound. The historical wording still
+      obscures which record carried which version, and its claim about the coding-tool version conflicts with
+      the kept results.
+    fails: Closure and behavioral grounding of the metadata correction.
+
+withstood:
+  - >-
+    The cut handoff screen can establish a release result. The comparison on the same cut is excluded, and tasks
+    6.1.d and 6.2.a exercise the baseline and regression exceptions.
+  - >-
+    Task 4.1 now takes project orientation from the case and ARC instructions from the tested commit. A plain-Git
+    probe recovered the first-reviewed spec and draft hashes from both supplied refs. The unlisted rerun test in
+    6.2.b covers both named commits, every ARC version, and counts-only reporting.
+  - >-
+    Task 2.7.a makes the integrated stand-in run and passing controls prerequisites for the real rehearsal.
+    Task 2.8 repeats the integrated exercise and records the rehearsal outcome.
+  - >-
+    D1.5 and task 5.2 consistently give the initial plan and request historical lead status and reserve the held
+    decisions for the new cases. Disagreement between the two new plans keeps the brief decision open.
+
+verdict: The task list needs further fixes before it can be built from. Fold scope, independent runner, no session files loaded.
+```
