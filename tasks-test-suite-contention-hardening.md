@@ -568,14 +568,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           not name.
 
     - `[ ]` **5.R.c Build each shared template for its keyed store**
-        - Each shared template listed, among them `delivery-position-suite.ts`'s `initializedTemplate`, the template
-          build in `candidate-lineage-suite.ts` and `initializedRepository` in `initialized-repository.ts`, gives its
-          `arc init` the store it is keyed on when it starts, and neither reads nor restores the process's override.
-        - Its test switches the store while a template builds, under both stores, then has a later case reuse the
-          cached template, extending `initialized-repository.e2e.test.ts`.
-        - _Note:_ The template build in `candidate-lineage-suite.ts` already gives `arc init` its store; the builds to
-          change are `delivery-position-suite.ts`'s, `initialized-repository.ts`'s and the review-response block's in
-          `errand.e2e.test.ts`.
+        - `initializedRepository` in `initialized-repository.ts` takes an optional `store`, and its build gives `arc
+          init` and its committing `git` the store the template is keyed on, as `delivery-position-suite.ts`'s template
+          and the review-response block's in `errand.e2e.test.ts` now do; a caller that names no store still selects
+          from the process's override at the call. `candidate-lineage-suite.ts`'s build already held.
+          `initialized-repository.e2e.test.ts` switches the override while both stores' templates build, then has a
+          later case reuse both cached templates.
 
     - `[ ]` **5.R.d Keep per-case values and cleanup in the case**
         - Each place listed under the third mechanism keeps what it builds in its own variables or on the test context,
