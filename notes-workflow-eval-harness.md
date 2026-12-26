@@ -463,3 +463,21 @@ were approved as fixes. All but F3 are local corrections.
 
 One correction was made while grounding the fixes: D3.4 also says the prompt carries the rubrics' text, because a
 review case's repository holds ARC's older copies.
+
+**Fix check, round 1 since pass 1.** The reviewer was independent. Its report is `73f6dc70….md` and its prompt
+`a0f950ff….md`, in the same folder. Every finding was checked at source, and all seven were approved as fixes. Each
+finding's origin is a pass 1 fix, or a gap that fix left. Two causes hold five of them, and each is settled by one stated
+rule, which is new design.
+
+| Finding | Grade | Cause                | What the spec now says                                                                                                                             |
+| ------- | ----- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | review trial inputs  | D3.4 states what a review trial is given and where each part comes from. A case's repository holds no later commit, other branch or review record. |
+| F2      | major | review trial inputs  | D3.4: a code reviewer's prompt is the instructions the CLI composes for a local review, not the text of the Markdown methods.                      |
+| F4      | major | review trial inputs  | Terms, D3.4, D5.5: a rerun has two commits under test, and only the scenario's files are matched to the changed ARC's.                             |
+| F3      | major | trials read together | D5.3 states when trials make one result. An unfinished run or a screen's next step is dropped when they no longer match.                           |
+| F5      | minor | trials read together | The same rule. Graded below the reviewer's major, since D3.13 already forbids the comparison.                                                      |
+| F7      | major | figure inputs        | D6.1: a figure that needs more than a trial's totals has a table with a row for each model call.                                                   |
+| F6      | minor |                      | § Testing: the scoring sandbox's test also shows that no token is there.                                                                           |
+
+Two corrections were made while grounding these fixes: D3.4 and D5.5 no longer say that a review case's repository is
+rebuilt with the ARC build.
