@@ -42,7 +42,8 @@ export const repositoryId = "123e4567-e89b-42d3-a456-426614174099";
 export const repository = "owner/repo";
 export const pullRequest = 42;
 export const timestamp = "2026-10-19T12:00:00Z";
-export const cliTimeout = 20_000;
+// review commands that take about a second on Linux take around twenty on Windows
+export const cliTimeout = process.platform === "win32" ? 120_000 : 20_000;
 export const testTimeout = 120_000;
 export const maxPasses = 5;
 

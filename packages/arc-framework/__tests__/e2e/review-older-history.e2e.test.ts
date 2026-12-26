@@ -27,6 +27,7 @@ import { seedStore } from "../helpers/store/seed-store.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
 
 const historyTimeout = 60_000;
+const launchedResponseTimeout = 180_000;
 const routingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" };
 
 
@@ -314,4 +315,4 @@ it("refuses an older additional-pass reference even on a launched response at th
       lane: "standard", completedPasses: 1, nextPass: 3, precedingProducerId: prior.attemptId, decisionKey: reviewDecisionKey(saved.value) } } }));
   expect(readResult(result, 1)).toMatchObject({ error: { message: expect.stringContaining("older review") },
     remedy: { text: expect.stringContaining("fresh review") } });
-}, historyTimeout);
+}, launchedResponseTimeout);
