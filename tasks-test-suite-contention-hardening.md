@@ -430,7 +430,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           millisecond or a declaration pair is withheld and listed. `checkRaisePlan` (`raise-check.ts`) refuses a plan
           that breaks a rule.
 
-    - `[ ]` **5.1.c Read timeouts without raising**
+    - `[x]` **5.1.c Read timeouts without raising**
         - `readStops` (`stops.ts`) reads each Windows and macOS stop by its timer: a helper's or hook's limit is listed,
           a helper's with the time-limit error's own message; a case stop is flagged as a suspected hang when the case's
           passes fit the limit its message names, or it has none there, and a cut after a cut names the earlier case; a
