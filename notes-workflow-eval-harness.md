@@ -457,150 +457,19 @@ Read in Coder Eval 0.12.20's source, some of it by running its functions on made
 - **A project can hold its own full path,** as an installed Python environment does. The practice project has no
   installed package and no link.
 
-## Spec review, while it runs
+## What the spec review settled
 
-This history is cut when the review ends.
+Where the spec states a decision, its reason is there. This is what stands beside it.
 
-**Pass 1, of 2.** Rubric: `assess-design-proportionality`, `design-audit` at its spec audit point, and `spec-review` at
-`detailed`. The reviewer was independent, on a disposable clone. Its report is `990d02e7….md` and its prompt
-`e06c19b6….md`, in the unit's `adversarial-review` scratch folder. Every finding was checked at source, and all eleven
-were approved as fixes. All but F3 are local corrections.
-
-| Finding | Grade | What the spec now says                                                                                                                                                           |
-| ------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | D1.7: a plan case names the commit its plan was first reviewed against, and the trial's repository is the project there. An entry whose truth rests on anything else is dropped. |
-| F2      | major | D3.4: the reviewer's prompt is filled from the methods that choose its rubric, and a review scenario names them.                                                                 |
-| F3      | major | New design. D4.4, D5.2, D5.3: a screen job has its own terms for a release run, a last result and a further step.                                                                |
-| F4      | major | Terms, D3.4: in a rerun the commit under test is the changed ARC's, and the previous one is not checked against the checkout's files.                                            |
-| F5      | major | D5.1: a run whose reasoning level moved is unfinished until its plain trials have run at the new level.                                                                          |
-| F6      | major | D3.9, D3.10: a judge that gives no answer never voids an attempt. The draft voided it. A trial can cost up to two million tokens, and the judge reads kept records.              |
-| F7      | major | D3.5: scoring that runs a trial's project, or Git in it, is boxed with no network and no token.                                                                                  |
-| F8      | major | D3.7: the simulated person, the slip check and the judge each start with no tool.                                                                                                |
-| F9      | major | D3.1, D6.1, criterion 12: figures come from a result's tables, with one for each reading that has no trials.                                                                     |
-| F10     | minor | D1.7: the first batch's four cases are named.                                                                                                                                    |
-| F11     | minor | D3.1, § Checks in this repository: two claims about the checks are narrowed.                                                                                                     |
-
-One correction was made while grounding the fixes: D3.4 also says the prompt carries the rubrics' text, because a
-review case's repository holds ARC's older copies.
-
-**Fix check, round 1 since pass 1.** The reviewer was independent. Its report is `73f6dc70….md` and its prompt
-`a0f950ff….md`, in the same folder. Every finding was checked at source, and all seven were approved as fixes. Each
-finding's origin is a pass 1 fix, or a gap that fix left. Two causes hold five of them, and each is settled by one stated
-rule, which is new design.
-
-| Finding | Grade | Cause                | What the spec now says                                                                                                                             |
-| ------- | ----- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | review trial inputs  | D3.4 states what a review trial is given and where each part comes from. A case's repository holds no later commit, other branch or review record. |
-| F2      | major | review trial inputs  | D3.4: a code reviewer's prompt is the instructions the CLI composes for a local review, not the text of the Markdown methods.                      |
-| F4      | major | review trial inputs  | Terms, D3.4, D5.5: a rerun has two commits under test, and only the scenario's files are matched to the changed ARC's.                             |
-| F3      | major | trials read together | D5.3 states when trials make one result. An unfinished run or a screen's next step is dropped when they no longer match.                           |
-| F5      | minor | trials read together | The same rule. Graded below the reviewer's major, since D3.13 already forbids the comparison.                                                      |
-| F7      | major | figure inputs        | D6.1: a figure that needs more than a trial's totals has a table with a row for each model call.                                                   |
-| F6      | minor |                      | § Testing: the scoring sandbox's test also shows that no token is there.                                                                           |
-
-Two corrections were made while grounding these fixes: D3.4 and D5.5 no longer say that a review case's repository is
-rebuilt with the ARC build.
-
-**Fix check, round 2 since pass 1.** The reviewer was independent. Its report is `7c2ed53f….md` and its prompt
-`2cd5203c….md`, in the same folder. Every finding was checked at source, and all three were approved as fixes. The same
-two causes had now drawn findings in three looks in a row, so both rules were cut back to what must be true instead of
-being repaired again. If the next look finds either cause, it goes back as a design decision, with no further repair.
-
-| Finding | Grade | Cause                | What the spec now says                                                                                                                                                                                                                                  |
-| ------- | ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | review trial inputs  | D3.4 states what must be true: both reviewers get one repository and are told one target, and nothing there shows how a fault was settled. How ARC's brief is composed moves to the scenario's own files, with a line in D1.3's table for their review. |
-| F3      | minor | review trial inputs  | D3.4: a commit whose brief those files cannot compose is refused before any trial. Graded below the reviewer's major: it takes a hand-picked old commit.                                                                                                |
-| F2      | major | trials read together | D4.4, D5.1, D5.2, D5.3: the release list shows only what is due. A run is continued at its own commit, or the scenario runs afresh.                                                                                                                     |
-
-**Fix check, round 3 since pass 1.** The reviewer was independent. Its report is `e2e7401c….md` and its prompt
-`393f5bc5….md`, in the same folder. Every finding was checked at source, and all three were approved as fixes. The same
-two causes came up for a fourth look, and the cut in round 2 had dropped three requirements with the mechanics. Each
-cause was a question the design had never answered, so each is now settled as a stated rule. Reopening the two sections
-under a new review was the alternative, set aside because each question has a short answer that covers every earlier
-finding on it. If the next look finds either cause again, the recommendation is to reopen them.
-
-| Finding | Grade | Cause                | What the spec now says                                                                                                                                                                                                                                                                    |
-| ------- | ----- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | review trial inputs  | D3.4: every ARC text the reviewer works by, and whatever those send it on to, comes from the commit under test. The plan or change, the source and the project's description of itself come from the case. The brief is the one for a first complete pass, with no rubric a project adds. |
-| F3      | minor | review trial inputs  | § Testing: a commit that cannot supply ARC's side is refused before either side of a rerun starts.                                                                                                                                                                                        |
-| F2      | major | trials read together | D5.3: a scenario has one open release run, its newest, and only that one can be continued. A fresh run ends the chance to finish an older one.                                                                                                                                            |
-
-Two corrections were made while grounding these fixes: D5.3 says that closing a complete run leaves its result in place,
-and D5.5 names ARC's side of the brief in place of the reviewer's prompt.
-
-**Fix check, round 4 since pass 1.** The reviewer was independent. Its report is `e817e0fb….md` and its prompt
-`83cecfdc….md`, in the same folder. Every finding was checked at source and graded minor. The same two causes had now
-come up in five looks in a row, each time in text written during the review. So the review ended here, reopened on two
-sections, D3.4 and D5.3, which are worked out in full as tables with these three findings in them.
-
-| Finding | Grade | Cause                | What the spec now says                                                                                                                                                                                                                                    |
-| ------- | ----- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | minor | review trial inputs  | D3.4: for code, ARC's brief is the one the CLI composes for a local review, whichever review source a project has chosen. Graded below the reviewer's major: the hosted route carries the same rubric text, and a trial has no pull request to use it on. |
-| F2      | minor | trials read together | D5.3: a run opens with its first trial, so a build that fails or is refused closes nothing. Graded below the reviewer's major: no result comes out wrong.                                                                                                 |
-| F3      | minor | trials read together | D5.3, § Failure and recovery, § Testing: a batch started again skips only a scenario whose run has closed.                                                                                                                                                |
-
-**The rework.** D3.4 has a table of everything each reviewer is given and where it comes from. D5.3 has a table of the
-four states of a release run. Both were checked against every finding of the ended review and every point settled before
-it. Working the states through showed one case that no review had found: a paused batch can hold a scenario it never
-reached, and running that scenario later would have replaced a newer result. One rule now covers it and the findings:
-the first trial of a run closes every other run of its scenario.
-
-**A new review, pass 1 of 2.** Same rubric, over the whole spec. The reviewer was independent. Its report is
-`3bedbf3f….md` and its prompt `cfdc667c….md`, in the same folder. It found nothing on the two reworked sections. Every
-finding was checked at source, and all seven were approved as fixes. F1 and F2 share a cause, what counts as one trial
-when a scenario has parts. Every scenario was read for other instances, which added the design conversation's requests to
-F1.
-
-| Finding | Grade | What the spec now says                                                                                                                                                                           |
-| ------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F1      | major | New design. Terms, § Choosing and reading a release's runs, D3.13, D5.5: a case counts as a scenario of its own in a release, and a rerun runs ten trials a build for each ARC version it reads. |
-| F2      | major | New design. D1.8: one trial is one writer and one reader, each with its own validity and second attempt. A spec is read for one trial only.                                                      |
-| F3      | major | D3.9: a turn is read with the runner's labels taken off, and one that ran out of steps or time voids whatever reason the dialog ended for.                                                       |
-| F4      | major | D3.1, D3.2: a trial's project is kept as long as its records, so every check can be scored again until the result is published.                                                                  |
-| F5      | major | D6.1, D6.6: the run through the release command is published after it, and moves with the command.                                                                                               |
-| F6      | minor | § Checks in this repository: the claim about CI is narrowed.                                                                                                                                     |
-| F7      | minor | § Amendments is added.                                                                                                                                                                           |
-
-**Fix check, round 1 since the new pass 1.** The reviewer was independent. Its report is `e93e5ca3….md` and its prompt
-`34dfaa06….md`, in the same folder. Every finding was checked at source, and all five were approved as fixes. Each is
-about the text of the last fixes, and three causes have now come up twice. If one comes up a third time, the spec keeps
-only what must be true and the test that proves it, and the build settles the rest.
-
-| Finding | Grade | Cause                               | What the spec now says                                                                                                                                                                                                                     |
-| ------- | ----- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F1      | minor | what counts as one trial            | Terms, D5.4, D5.5: each case counts as a scenario of its own wherever trials are counted, and a listing names the check, its case and its ARC version. Graded below the reviewer's major, since D5.4 already reads each version by itself. |
-| F2      | major | what counts as one trial            | New design. D1.8: a writer and its reader are one trial in a result and two to the harness, so every batch rule holds for each.                                                                                                            |
-| F3      | major | answers read from the runner's text | D3.9: a turn counts by the runner's marks and the words in the session's own record, never by the text the runner delivers.                                                                                                                |
-| F4      | major | scoring inputs                      | D3.1: the whole project is kept from the folder the trial ran in, and each check that runs it gets a fresh copy.                                                                                                                           |
-| F5      | minor |                                     | § Checks in this repository: the claim about an earlier pass is cut.                                                                                                                                                                       |
-
-**Fix check, round 2 since the new pass 1.** The reviewer was independent. Its report is `c94b5970….md` and its prompt
-`fb3ae292….md`, in the same folder. Every finding was checked at source, and all five were approved as fixes. The three
-causes came up a third time, so F3 and F4 are cut back to what must be true and its test. No third fix check follows: the
-second and last complete pass reads these repairs with the rest, and whatever changes after it gets a fix check of its
-own. From here, a harness detail that changes no decision, result or cost of the trials is left to the build, with a
-test.
-
-| Finding | Grade | Cause                               | What the spec now says                                                                                                                                                                                 |
-| ------- | ----- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| F1      | minor | what counts as one trial            | § Testing: a check that drops under one of two ARC versions is listed, priced and rerun for that one alone.                                                                                            |
-| F2      | major | what counts as one trial            | D1.8: a trial counts once its reader does, or once its writer does and has left no spec.                                                                                                               |
-| F3      | minor | answers read from the runner's text | D3.9 keeps the rule and its test, and a sentence before D3.1 says that what binds in D3.8 to D3.12 is what must hold. Graded below the reviewer's major: the simulated person cannot reach that limit. |
-| F4      | minor | scoring inputs                      | D3.1 keeps the promise that every scripted check can be run again. Graded below the reviewer's major: the practice project depends on no path.                                                         |
-| F5      | minor |                                     | § Checks in this repository: such a change is not classed as documentation.                                                                                                                            |
-
-**The new review, pass 2 of 2.** Same rubric, over the whole spec. The reviewer was independent. Its report is
-`5c8eaf06….md` and its prompt `58f09f23….md`, in the same folder. It found nothing more on the causes that had kept
-coming back. Every finding was checked at source, and all six were approved as fixes, none of them new design. A last fix
-check follows. The review ends there if its reviewer grades nothing critical or major. Another complete pass was set
-aside: these findings are single outcomes and definitions left out, writing the task list reads the spec closely again,
-and a gap found there can still be settled, at a higher cost.
-
-| Finding | Grade | What the spec now says                                                                                                     |
-| ------- | ----- | -------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | D3.9, D4.2: in a comparison or a screen, an attempt that did not get its version's text is void, so it is tried once more. |
-| F2      | major | D5.4: a check that fails two or all three repeats is listed, and one failure is not.                                       |
-| F3      | major | D5.3: a screen's three more trials join its result only when all three count.                                              |
-| F4      | major | Terms, D3.13, D6.1: a stop and a reply are defined and recorded apart. The first trials' "replies" counted stops.          |
-| F5      | minor | § Alternatives & Rationale: a trial can cost two million tokens or more.                                                   |
-| F6      | minor | D3.1, D3.7, D3.8: three claims name the function behind them.                                                              |
+- **How the harness does a thing is left to the build** where the spec says so (D3.1, and D3.8 to D3.12). The spec gives
+  what must hold and the test that shows it. Naming the runner's mechanism was tried first, and each wording missed a
+  case the runner's source holds (§ What the runner does, for the build). The same goes for a harness detail found
+  later: when it changes no decision, no result and no cost of the trials, the build settles it, with a test.
+- **What a review trial gives its reviewer (D3.4) and the states of a release run (D5.3) are tables on purpose.** As
+  separate rules, each repair left another case open. A change to either is checked against every row.
+- **Set aside: another independent read of the whole spec.** What the last ones found were single outcomes and
+  definitions left out, none of them a change of design. Writing the task list reads the spec closely again.
+- **The risk accepted:** three late repairs had no independent read. They are the rule that a newer set of trials
+  replaces an earlier one for good (D3.10, § Failure and recovery), cost counted as stops and replies (D1.1, D1.5), and
+  the test for text that should have been cut and was not (§ Testing). The read before them still found a missing case in
+  the counting rules, so another may remain. The task list is where it would show, and settling it there costs more.
