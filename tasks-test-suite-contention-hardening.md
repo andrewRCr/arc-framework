@@ -407,7 +407,7 @@ whole-suite dispatch at its head ends no case at a time limit on Windows or macO
 _Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
 see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
-### `[ ]` **5.1 Fit classes and factors and raise them — § 1.1, § 1.7, § 8.2**
+### `[x]` **5.1 Fit classes and factors and raise them — § 1.1, § 1.7, § 8.2**
 
 - _Goal:_ From the samples, the script finds each platform's factor and each declaration's class, only ever raises
   them, never breaks the ceiling, a floor or an ordered helper pair, and lists what it cannot make consistent; a timeout
@@ -448,7 +448,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           every other row unclassified with its reason (`no-test`, `not-failed`, `no-error`, `outnumbered`), which
           replaces the `unjoined` list.
 
-    - `[ ]` **5.1.R2 Raise a declaration too slow for the ceiling to the highest class it allows (A6)**
+    - `[x]` **5.1.R2 Raise a declaration too slow for the ceiling to the highest class it allows (A6)**
         - Landed with 5.1.b and 5.1.c: no class above the ceiling is ever chosen, a too-slow declaration takes the
           highest class the ceiling allows and is listed, and each of its case stops is listed for the known-failures
           list under its capture, never flagged.
