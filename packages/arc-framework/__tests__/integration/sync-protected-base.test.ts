@@ -36,7 +36,8 @@ async function sync(cwd: string): Promise<{ exitCode: number | string; text: str
   }
 }
 
-it.each(["full", "partial"] as const)("handles a merged local commit on the base under %s protection", async (protection) => {
+/** clone A with ARC installed under the given protection, its base published, and pushes released on sync */
+async function setup(protection: "full" | "partial"): Promise<{ cwd: string; published: string; remote: (ref: string) => Promise<string> }> {
   harness = await setupMultiClone({ cloneA: { config: { "arc.identity": "test-user", "arc.pushInterlock": "on-sync" } } });
   const cwd = harness.cloneA;
   await runInit({ cwd, io: makeIOContext(cwd), templateDir: getArcTemplatePath(), internalTemplateDir: getInternalTemplatePath(),
@@ -44,13 +45,17 @@ it.each(["full", "partial"] as const)("handles a merged local commit on the base
   const config = join(cwd, ".arc", "system", "arc-config.yml"), text = await readFile(config, "utf8");
   await writeFile(config, text.replace(/^branch\.protection:.*$/mu, `branch.protection: ${protection}`));
   await git(cwd, "add", "."); await git(cwd, "commit", "-m", "install arc"); await git(cwd, "push", "origin", "main");
-  const published = await git(cwd, "rev-parse", "HEAD");
+  return { cwd, published: await git(cwd, "rev-parse", "HEAD"),
+    remote: async (ref) => (await git(cwd, "ls-remote", "origin", ref)).split("\t")[0] ?? "" };
+}
+
+it.each(["full", "partial"] as const)("handles a merged local commit on the base under %s protection", async (protection) => {
+  const { cwd, published, remote } = await setup(protection);
   await git(cwd, "switch", "-c", "topic"); await git(cwd, "commit", "--allow-empty", "-m", "add work");
   await git(cwd, "switch", "main"); await git(cwd, "merge", "--ff-only", "topic");
   const store = createStore(createDefaultStorePorts({ checkoutRoot: cwd }));
   success(await store.write({ action: "put", reference: recordReferences["personal/document"]({ type: "person", name: "test-user" } as never, "scratch/plan.md"),
     expected: null, content: "saved\n", provenance: { verb: "user", lifecycleAction: "save" } }));
-  const remote = async (ref: string): Promise<string> => (await git(cwd, "ls-remote", "origin", ref)).split("\t")[0] ?? "";
 
   const synced = await sync(cwd);
 
@@ -64,5 +69,38 @@ it.each(["full", "partial"] as const)("handles a merged local commit on the base
   const followed = await sync(cwd);
   expect(followed.exitCode, followed.text).toBe(0);
   expect(await remote("refs/heads/add-work")).toBe(await git(cwd, "rev-parse", "HEAD"));
+  expect(await remote("refs/heads/main")).toBe(published);
+}, 60_000);
+
+it.each([
+  { name: "push.default set to upstream", config: ["push.default", "upstream"] },
+  { name: "a push mapping", config: ["remote.origin.push", "refs/heads/topic:refs/heads/main"] },
+])("leaves the protected base alone when Git sends another branch to it: $name", async ({ config }) => {
+  const { cwd, published, remote } = await setup("full");
+  await git(cwd, "config", ...config);
+  await git(cwd, "switch", "-c", "topic", "--track", "origin/main"); await git(cwd, "commit", "--allow-empty", "-m", "add work");
+
+  const synced = await sync(cwd);
+
+  expect(synced.exitCode, synced.text).toBe(0);
+  expect(await remote("refs/heads/main")).toBe(published);
+  const command = /Git is set to push `topic` to `main`, which is protected.*Run `git (push -u origin \S+)`/u.exec(synced.text)?.[1];
+  await git(cwd, ...(command ?? "").split(" "));
+  expect(await remote("refs/heads/topic")).toBe(await git(cwd, "rev-parse", "HEAD"));
+  expect(await remote("refs/heads/main")).toBe(published);
+}, 60_000);
+
+it("leaves the protected base alone when a tag shares its name, and recovers once the tag is renamed", async () => {
+  const { cwd, published, remote } = await setup("full");
+  await git(cwd, "commit", "--allow-empty", "-m", "add work"); await git(cwd, "tag", "main");
+
+  const synced = await sync(cwd);
+
+  expect(synced.exitCode, synced.text).toBe(0);
+  expect(synced.text).toContain("A tag or another ref is also named `main`");
+  expect(await remote("refs/heads/main")).toBe(published);
+
+  await git(cwd, "tag", "-d", "main");
+  expect((await sync(cwd)).text).toContain("did not push its 1 unpushed commit(s)");
   expect(await remote("refs/heads/main")).toBe(published);
 }, 60_000);

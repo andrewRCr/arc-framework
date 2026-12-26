@@ -158,6 +158,18 @@ export async function pushWorktreeBranch(
   }
 }
 
+/**
+ * the checked-out branch's own name, and the branch on origin that {@link pushWorktreeBranch} would update: the same
+ * name, unless `push.default` or a push mapping sends it elsewhere. a tag sharing the name does not change either.
+ */
+export async function readPushTarget(exec: GitExec): Promise<{ branch: string; destination: string }> {
+  const ref = (await exec("git", ["symbolic-ref", "HEAD"])).stdout.trim();
+  const branch = ref.replace(/^refs\/heads\//u, "");
+  const tracking = (await exec("git", ["for-each-ref", "--format=%(push)", ref])).stdout.trim();
+  const origin = "refs/remotes/origin/";
+  return { branch, destination: tracking.startsWith(origin) ? tracking.slice(origin.length) : branch };
+}
+
 const defaultSpawnPush: PushWorktreeSpawn = async ({ branch, remote, args, cwd, interaction, pushGateId }) => {
   const invocation = ["push", remote, branch, ...args];
   const forbidden = interaction?.terminalPrompts === "forbidden";
