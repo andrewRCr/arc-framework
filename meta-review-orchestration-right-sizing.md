@@ -54,7 +54,7 @@
 ## Release Notes Entry
 
 A clean change now lands on two review decisions, publication and merge. A review follows the change by its content
-when the head or the base moves, and each review or landing command prints the command to run next.
+when the head or the base moves, and review and landing commands print the command to run next.
 
 ### Added
 
