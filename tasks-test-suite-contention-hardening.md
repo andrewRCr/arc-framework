@@ -798,11 +798,10 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - _Goal:_ The store-suite families are ranked by summed Windows time, and the top ones to profile are named.
 
-    - A family is the `store-ref-*` files sharing the first word after `store-ref-`; the store code's own record
-      families are a different thing.
-    - Summed from the nightlies' Windows durations, with the lifted run's filling the cases that never passed. The
-      ranking, the nights and lifted samples it summed, and the cut go into `notes-test-suite-contention-hardening.md`
-      § Store-suite profile; the cut is settled at this task's approval, and 7.2 gains a subtask per family named.
+- _Outcome:_ Ranked over the seven scheduled nightlies `50606616566` to `51927156129`, with the lifted run `51613506052`
+  filling the 9 cases that never passed there: `follow` and `withdraw` lead at 11.2% each of 1,004.8 Windows minutes.
+  The ranking, its method, what it leaves out and the proposed cut, the top seven families holding 49.6%, are in
+  `notes-test-suite-contention-hardening.md` § Store-suite profile.
 
 ### `[ ]` **7.2 Profile the top families and capture each fix — § 11**
 
