@@ -14,11 +14,6 @@ decision without its reason, the reason is here. "The draft" is the design text 
 - **Code-review shares from the first batch decide nothing.** The keys as built held entries that do not stand under the
   keys' own rule, and the shares moved each time the keys were read again, so every key is audited before the batch it
   scores.
-- **Regression between two ARC versions:** a check that held in every repeat at a scenario's last result and fails in
-  two of three now is listed as a possible regression. Only a side-by-side rerun of the previous and the changed ARC,
-  ten trials a side, can show one. A change of model or reasoning level resets every baseline, and the command reports
-  and holds nothing. Reading each check, and not the whole mark, was chosen because by whole marks only two of the seven
-  scenarios could ever be listed after the first batch.
 - **The build under test:** a run is built from the commit under test: the CLI packed from it, every starting repository
   rebuilt with that build, the reviewer's prompt read from that commit's text, and the commit recorded in each result.
 - **Where rules live:** with the scenario, as its own files, changed only by reviewed commits. This replaces the single
@@ -26,10 +21,10 @@ decision without its reason, the reason is here. "The draft" is the design text 
   spec will not state later batches' rules, so a flaw in one is caught at its commit's review and not at the draft's.
   Each comes back when its scenario's files are written and reviewed before the scenario's first batch. The wordings
   that left the draft are below (§ Starting text for the scenarios' rules).
-- **Established practice:** the draft names the practices it follows: a regression test read over repeats, an ablation
-  read as mutation testing reads a surviving mutant, preregistration by commit, and Fisher's exact test for the
-  comparison's two decisive rows. The runner's own features come before a script of ours, and the first trials' scripts
-  are compared with what the runner ships before the draft says how the trial boundary is built.
+- **Established practice:** the draft names the practices it follows: an ablation read as mutation testing reads a
+  surviving mutant, preregistration by commit, and Fisher's exact test for the comparison's two decisive rows. The
+  runner's own features come before a script of ours, and the first trials' scripts are compared with what the runner
+  ships before the draft says how the trial boundary is built.
 - **What the review rows decide, a cut:** two things, whether another independent read of the same text finds more, and
   whether the reviewer brief finds more than a one-line request. They say nothing about a second pass in either
   direction, because one repair can remove a cause that several fresh reads each found a part of. What is lost: this
@@ -40,18 +35,21 @@ decision without its reason, the reason is here. "The draft" is the design text 
 - **What the runner ships:** read against the runner at 0.12.20, its own variants and second grading replace what the
   first trials' scripts did for those. Repeats stay with the batch script: the runner runs every repeat of one
   invocation together, which would put several trials in one sandbox and pass the cap's check once, so each trial is its
-  own invocation. A stop and a token cap that span a batch, the check on what the simulated person said and the release
-  listing stay ours, because the runner has none. The judge stays ours too: the runner's judge with no tools needs an
-  API key, which a run on the normal sign-in does not have.
-- **Size, and two runs that move (a cut):** the unit stays one design unit, gauged by the expected size of its spec and
-  diff and not by hours, with the published results built before the release command and a check right after them. Two
-  of the three wider-level runs go to `unit-scoped-review`'s inbound list, because they wait on loaded text that unit
-  writes and would hold this unit open on its schedule. What is lost: nothing in between, since their results are first
-  used in that unit's spec; that unit takes on writing two scenarios and a dependency on this one. This reverses the
-  earlier decision that all three stay here. Two other moves were weighed and set aside. Splitting the instrument from
-  its first results would cost a second spec and task list and land the results second, and nothing needs the instrument
-  landed before them. Moving the release command out would take the one-command half of the success signal from this
-  unit, and it is built last anyway.
+  own invocation. A stop and a token cap that span a batch, and the check on what the simulated person said, stay ours,
+  because the runner has none. The judge stays ours too: the runner's judge with no tools needs an API key, which a run
+  on the normal sign-in does not have.
+- **Size, and what moves out (a cut):** the unit stays one design unit, gauged by the expected size of its spec and diff
+  and not by hours. Two of the three wider-level runs go to `unit-scoped-review`'s inbound list, because they wait on
+  loaded text that unit writes and would hold this unit open on its schedule. Nothing is lost in between, since their
+  results are first used in that unit's spec. That unit takes on writing two scenarios and a dependency on this one.
+  Splitting the instrument from its first results was weighed and set aside. It would cost a second spec and task list
+  and land the results second, and nothing needs the instrument landed before them.
+- **The release command goes to `workflow-eval-coverage` (a cut).** One command was to say which scenarios a change to
+  ARC calls for, price and run them, and compare each result with the one before. Its rule for which run counts failed
+  in four versions, and no result here needs one. The later unit already depends on this one and will have real results
+  to compare. `draft-workflow-eval-coverage.md` holds the design so far, the four rules and why each failed. What is
+  lost until it lands: nothing checks ARC's behavior from release to release, though any scenario can still be run by
+  hand on any commit.
 - **The Codex CLI:** this unit runs on Claude Code only, and `workflow-eval-coverage` names the Codex CLI on its own
   model as its first addition, ahead of further models. It is a second coding tool and not only a second model: ARC
   ships skills and hooks for it that no trial has exercised. What is lost until then: every result holds for Claude Code
@@ -68,15 +66,6 @@ decision without its reason, the reason is here. "The draft" is the design text 
   runner's `egress.py`. It is untried under Docker. The filter is the runner's own `egress_proxy.py` outside a sandbox
   with no network, reached over a socket by two forwarders. What the sandbox no longer gives a trial is the person's
   sign-in, so a trial runs only where a token has been made for it.
-- **A listing skips the release in which a scenario's own files change (a narrowing).** A release run is read against
-  the last result only when the scenario's own files, the harness scripts among them, have not changed since. What is
-  lost: that one release's listing, each time. It returns at the next release, read against the new result. Keeping a
-  listing across such a change was set aside: it would mean grading the last result's records again under the new files,
-  a step added to a listing that decides nothing.
-- **A rerun after such a change is kept, under one rule:** a rerun's two sides differ in the ARC build and in nothing
-  else, and with no listing it reports counts only. Dropping it was set aside: in a release that changes a scenario's
-  files or the harness scripts, a regression in that scenario would be neither listed nor shown, and would pass into the
-  new baseline.
 - **The slip check is made as each trial ends.** That keeps the stop on a run of slips, and moves one call that already
   existed. The lighter alternative, a void found at scoring stopping only reruns, would have cut that stop.
 - **The batch script's controls are decided by what each protects, and their exact terms are the spec's.** Three
@@ -105,9 +94,6 @@ decision without its reason, the reason is here. "The draft" is the design text 
   this unit has no scenario for those stages, so an edit that changes how they behave can go unnoticed. Two things reach
   verification sooner: the count from records kept here, and the run to `unit-scoped-review` that continues through
   verification.
-- **A rerun is given its two commits, each named as the previous ARC or the changed one.** A listing supplies them, and
-  with no listing the person names them. Three rules that derived the previous one each failed a review: from the
-  listing alone, from the result before the release run, and as the earlier of the two.
 - **How a failed gate is read, for later comparisons:** a full text wrong in all three trials is a fault in the passage,
   and a gate failed with its trials disagreeing is a lead, as disagreeing repeats are elsewhere. A gate with fewer than
   three counted trials reports counts only (D4.5).
@@ -538,33 +524,31 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 
 ## Review of the task list, still running
 
-Four looks are done. The first review was a complete pass and a check of its fixes, and it ended because one rule in the
-spec was rewritten. A fresh review began with one complete pass and a check of its fixes. A check of that check's fixes
-follows.
+Two reviews have ended, and a third starts with one complete pass over the spec and the task list. The first ended
+because one rule in the spec was rewritten, the second because the release command moved out.
 
 **The first complete pass** found 15 faults, 10 major and 5 minor once verified, and 14 were fixed. **The check of those
-fixes** found 12 more, 6 major and 6 minor, and all were fixed. **The fresh pass** found 19, 11 major and 8 minor, and
-16 were fixed. **Its check** found 11, 3 major and 8 minor, and 10 were fixed. Six of the fresh pass's 11 major ones,
-and all three of its check's, came from earlier fixes.
+fixes** found 12 more, 6 major and 6 minor, and all were fixed. **The second complete pass** found 19, 11 major and 8
+minor, and 16 were fixed. **Its first check** found 11, 3 major and 8 minor, and 10 were fixed. **Its second check**
+found 6, 4 major and 2 minor. All four major ones were in the rules for which run counts, so those rules moved out with
+the release command, and the other two went with that or were cut.
 
 Left as they are, each with its reason:
 
 - True claims that do not name the function behind them, raised by both complete passes. Nothing built depends on it.
-- A tool's default reasoning level that moves partway through ARC's own trials. D5.3 already answers it: the odd trial
-  is not counted, and the run stays open until another starts.
-- What stays behind if the release command moves out. It matters only if 5.8 moves it, and the amendment that moves it
-  settles this.
+- A tool's default reasoning level that moves partway through ARC's own trials. D3.10 answers it: the odd trial is not
+  counted, and the run still owes it.
 
-What the three settled, each with its reason:
+What they settled, each with its reason:
 
-- **A scenario has one open run, and a second is refused (D3.10, D5.3).** Which of two unfinished runs counts drew a
-  major finding at every look, under three rules in turn: a newer run closes an older one, none closes another, the
-  first to start closes the rest. No goal needs two at once, so the second is refused until the first is finished or
-  dropped. A search of every sequence of up to eleven steps, over three runs and two sets of a screen's extra trials,
-  found a fault in the last of the three rules and none in the refusal. It gives up that an abandoned run ends by
-  itself.
-- **Only the release command gives a last result (D5.3).** Letting any batch give one needed rules for which batches
-  qualify. Without it the first release lists the scenarios this change runs, and their baselines are reused.
+- **Each run is read by itself, and every one but a rehearsal is published (D3.10).** Which of several runs counts drew
+  a major finding at five looks, under four rules. Nothing here needs one to count over another. Publishing them all, a
+  dropped one with its reason, keeps a run from being picked over another.
+- **A screen with one wrong trial runs no more trials (D4.4).** The passage stays loaded, and a comparison can be asked
+  for. Three more trials needed a rule for joining two runs, and could only have led to that comparison or left the
+  passage loaded.
+- **One slip-check call judges everything, the ending included (D2.3).** If it misses the known bad ending, its prompt
+  is changed. Two calls would need rules for retrying and deciding together.
 - **The new runs alone decide the two held rules (D1.5).** The first batch's readings are leads, and one of its keys
   changes in its audit.
 - **Trials of two versions are compared all against all (D1.5).** Nothing pairs one trial with another, so a match by
@@ -581,8 +565,8 @@ What the three settled, each with its reason:
   the retries and restarts work.
 
 The prompts and reports are in the unit's `adversarial-review/` scratch folder: `a7799dbe….md` and `0fcaeb2e….md` for
-the first pass, `d94f6e12….md` and `009ffa5c….md` for its check, `f5096360….md` and `7f186d2c….md` for the fresh pass,
-`8dc01052….md` and `ca17ee54….md` for its check.
+the first pass, `d94f6e12….md` and `009ffa5c….md` for its check, `f5096360….md` and `7f186d2c….md` for the second pass,
+`8dc01052….md` and `ca17ee54….md` for its first check, and `67aa14cc….md` and `bf25b44b….md` for its second.
 
 ## What the spec review settled
 
@@ -592,8 +576,8 @@ Where the spec states a decision, its reason is there. This is what stands besid
   what must hold and the test that shows it. Naming the runner's mechanism was tried first, and each wording missed a
   case the runner's source holds (§ What the runner does, for the build). The same goes for a harness detail found
   later: when it changes no decision, no result and no cost of the trials, the build settles it, with a test.
-- **What a review trial gives its reviewer (D3.4) and what a run's trials are worth (D5.3) are tables on purpose.** As
-  separate rules, each repair left another case open. A change to either is checked against every row.
+- **What a review trial gives its reviewer (D3.4) is a table on purpose.** As separate rules, each repair left another
+  case open. A change to it is checked against every row.
 - **Set aside: another independent read of the whole spec.** What the last ones found were single outcomes and
   definitions left out, none of them a change of design. Writing the task list reads the spec closely again.
 - **The risk accepted:** three late repairs had no independent read. One of them, a rule that newer trials replace older
