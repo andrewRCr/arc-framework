@@ -58,10 +58,11 @@ export async function readHiddenEdits(exec: GitExec, checkoutPath: string): Prom
 /**
  * the command that shows an edit a mark hides. naming the staged contents makes Git compare them with the file whatever
  * its mark, time or size. it changes nothing: with the mark cleared, Git can still miss an edit that kept the file's
- * time and size, and the next removal would delete it.
+ * time and size, and the next removal would delete it. the :0: and ./ keep Git from reading a name such as 0:notes or
+ * :notes as something other than that file.
  */
 function showEditCommand(checkoutPath: string, path: string): string {
-  return `git -C ${quoteShellArgument(checkoutPath)} diff ${quoteShellArgument(`:${path}`)} -- ${quoteShellArgument(path)}`;
+  return `git -C ${quoteShellArgument(checkoutPath)} diff ${quoteShellArgument(`:0:${path}`)} -- ${quoteShellArgument(`./${path}`)}`;
 }
 
 /** why a checkout without its .git file is kept, and how to put that file back; given the path, Git repairs it but reports an error first */

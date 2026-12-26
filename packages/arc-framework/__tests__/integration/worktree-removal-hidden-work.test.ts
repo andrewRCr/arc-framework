@@ -40,13 +40,17 @@ async function fixture() {
   };
 }
 
-/** what no text about checkouts inside another gives: a command that names one, or one that reaches past them */
-const COMMAND_FOR_NESTED = /worktree (?:remove [^,]|prune)|git -C|update-index/u;
+/** what no text about checkouts inside another gives, since each could delete work there */
+const COMMAND_FOR_NESTED = /git worktree|git -C|update-index/u;
+
+/** the command a refusal gives for seeing a file's edit */
+const showCommand = (h: Awaited<ReturnType<typeof fixture>>, file: string) =>
+  `git -C ${quoteShellArgument(h.path)} diff ${quoteShellArgument(`:0:${file}`)} -- ${quoteShellArgument(`./${file}`)}`;
 
 /** run the command a refusal gives for seeing an edit, which shows it and changes nothing, then follow its other steps */
 async function showThenDrop(h: Awaited<ReturnType<typeof fixture>>, marks: readonly string[], file = "settings.txt") {
   const readIndex = async () => readFile((await h.git("git", ["rev-parse", "--git-path", "index"])).stdout.trim());
-  const text = await h.refusal(), command = `git -C ${quoteShellArgument(h.path)} diff ${quoteShellArgument(`:${file}`)} -- ${quoteShellArgument(file)}`;
+  const text = await h.refusal(), command = showCommand(h, file);
   const edit = await readFile(join(h.path, file), "utf8"), index = await readIndex();
   for (const mark of marks) {
     expect(text).toContain(`git status leaves out ${file}, marked ${mark}; save each edit you want elsewhere, delete the file and retry; to see the edit, run ${command}`);
@@ -66,7 +70,8 @@ it("keeps a checkout holding another registered checkout, and removes it once th
   const refused = await h.remove();
   expect(refused).toMatchObject({ kind: "refused", check: { reason: "nested-checkout", paths: [expect.stringMatching(/ignored.agent$/u)] } });
   expect(await readFile(join(h.nested, "draft.txt"), "utf8")).toBe("unsaved\n");
-  expect(await h.refusal()).toMatch(/holds other checkouts: .*ignored.agent; save any work in each.* and remove each with git worktree remove, innermost first, which also clears one whose folder is gone; then retry$/u);
+  expect(await h.refusal()).toMatch(/holds other checkouts: .*ignored.agent; save any work in each.* and remove it, innermost first; then retry$/u);
+  expect(await h.refusal()).not.toMatch(COMMAND_FOR_NESTED);
 
   await rm(join(h.nested, "draft.txt"));
   await h.exec("git", ["worktree", "remove", h.nested]);
@@ -195,10 +200,23 @@ it("names every hidden edit, and shows the first one's command for the rest to f
   await h.git("git", ["commit", "-m", "an awkward name"]);
   await h.git("git", ["update-index", "--skip-worktree", "--", named, "settings.txt"]);
   for (const file of [named, "settings.txt"]) await writeFile(join(h.path, file), "mine\n");
-  const command = `git -C ${quoteShellArgument(h.path)} diff ${quoteShellArgument(`:${named}`)} -- ${quoteShellArgument(named)}`;
+  const command = showCommand(h, named);
   expect(await h.refusal()).toContain(`git status leaves out ${named}, settings.txt, marked skip-worktree; save each edit you want elsewhere, delete the file and retry; `
     + `to see the edit in ${named}, and each other one the same way, run ${command}`);
   expect((await h.exec("sh", ["-c", command])).stdout).toContain("\n+mine");
+});
+
+// Windows allows no colon in a name
+it.skipIf(process.platform === "win32").each(["0:notes", ":notes", "0:no*es"])("shows the edit in a file named %s, not another file's", async (file) => {
+  const h = await fixture();
+  await writeFile(join(h.path, file), "shared\n");
+  // read as a Git expression, 0:notes means the staged contents of this one, which match the edit
+  await writeFile(join(h.path, "notes"), "mine\n");
+  await h.git("git", ["add", "."]);
+  await h.git("git", ["commit", "-m", "names Git can misread"]);
+  await h.git("git", ["--literal-pathspecs", "update-index", "--skip-worktree", "--", file]);
+  await writeFile(join(h.path, file), "mine\n");
+  await showThenDrop(h, ["skip-worktree"], file);
 });
 
 it.each(["an unlocked", "a locked"])("keeps %s checkout that has lost its .git file, and says how to put it back", async (lock) => {

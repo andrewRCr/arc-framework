@@ -227,13 +227,12 @@ function describeWork(work: CheckoutWork): string {
       + `to see the edit${paths.length === 1 ? "" : ` in ${paths[0]}, and each other one the same way`}, run ${showCommand}`)].join(". ");
 }
 /**
- * no command for a path and no look inside, since Git can answer for another checkout than the one named, and a command
- * could then delete work. git worktree prune is left out, since it clears every checkout Git finds broken, not only these.
+ * no command and no look inside, since Git can answer for another checkout than the one named, and every form of git
+ * worktree remove deletes an edit that a mark hides
  */
 function describeNestedCheckouts(paths: readonly string[]): string {
   return `refusing to remove a checkout that holds other checkouts: ${paths.join(", ")}; save any work in each, including commits no branch holds `
-    + "and edits or untracked files that git status can leave out, and remove each with git worktree remove, innermost first, "
-    + "which also clears one whose folder is gone; then retry";
+    + "and edits or untracked files that git status can leave out, and remove it, innermost first; then retry";
 }
 async function readRegistrations(exec: GitExec): Promise<GitWorktreePorcelainRecord[]> {
   return parseGitWorktreePorcelainZ((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout);
