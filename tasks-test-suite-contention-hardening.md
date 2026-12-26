@@ -548,7 +548,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** inbound `9c741a69`; `notes-test-suite-contention-hardening.md` § Amendment A3
 
-    - `[ ]` **5.R.a List every place the mechanisms apply**
+    - `[x]` **5.R.a List every place the mechanisms apply**
         - The twelve files § 15 names were read at `11e4a6760d`, the merge that brought `main` in, and every place is in
           `notes-test-suite-contention-hardening.md` § Amendment A3, "The places, at `11e4a6760d`", with its mechanism
           and whether the rule holds there. `candidate-lineage-suite.ts` already keeps its signal per case and builds
