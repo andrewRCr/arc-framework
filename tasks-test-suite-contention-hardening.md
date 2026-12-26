@@ -598,7 +598,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Build `test-first`: the first derivation keeps each pair in order, a classed outer at least one class above a
           classed inner, and lists a pair no class keeps in order (§ 8.3).
 
-### `[ ]` **5.R3 Name reviewed inputs' limits and class default polls and watchdogs — § 1.6, § 4, § 8.6 (A10)**
+### `[x]` **5.R3 Name reviewed inputs' limits and class default polls and watchdogs — § 1.6, § 4, § 8.6 (A10)**
 
 - _Goal:_ Before the locating dispatch, one commit that changes no limit's value names every limit a reviewed input
   needs and gives every default poll and bare watchdog a class, so the revision a derivation records holds every name
@@ -612,7 +612,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           config's three hook defaults, `NESTED_CALL_LIMIT`, 25 default polls in 10 files and one in generated code,
           four bare deadlines and watchdogs, and `batch-reader.test.ts`'s read after its platform switch.
 
-    - `[ ]` **5.R3.b Name and class them in one commit**
+    - `[x]` **5.R3.b Name and class them in one commit**
         - Each listed limit takes a module-level binding at today's class, the hook defaults through
           `__tests__/helpers/project-time-limits.ts`; `NESTED_CALL_LIMIT` takes a class call of its own; each default
           poll takes `interim1s`, the generated one and the generated deadlines interpolated from the parent; the two
