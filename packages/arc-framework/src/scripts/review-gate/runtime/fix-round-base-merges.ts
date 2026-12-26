@@ -5,7 +5,7 @@
  * a landing is one commit on the base's first-parent line, so a landing that put several commits on that line, as a
  * rebase merge does, counts each. it overlaps the change where the paths it changed against its first parent meet the
  * paths the change itself touches since its merge base with this look's base tip, compared as raw paths. the previous
- * look is the launch the owner recorded just before this one.
+ * look is the most recent earlier launch with a read's base tip and the same kind of binding.
  *
  * @module
  */
@@ -38,6 +38,16 @@ function launchBaseTip(launch: ReviewLaunch): string | undefined {
 
 function launchHead(launch: ReviewLaunch): string {
   return launch.binding.kind === "singleton" ? launch.binding.singleton.headSha : launch.binding.headSha;
+}
+
+function previousRead(launches: readonly ReviewLaunch[], current: ReviewLaunch): { id: string; baseTipSha: string } | undefined {
+  for (let index = launches.indexOf(current) - 1; index >= 0; index -= 1) {
+    const launch = launches[index];
+    if (launch?.binding.kind !== current.binding.kind) continue;
+    const baseTipSha = launchBaseTip(launch);
+    if (baseTipSha !== undefined) return { id: launch.id, baseTipSha };
+  }
+  return undefined;
 }
 
 /** what names the look a command recorded: its launch, the local read it admitted, or the hosted request it admitted */
@@ -120,14 +130,14 @@ export async function countFixRoundBaseMerges(input: { exec: GitExec; cwd: strin
     return unavailableFixRoundMerges(producer, { previous: null, current: null },
       "No stored launch holds this look, so it records no base tip.");
   }
-  const previous = launches[launches.indexOf(launch) - 1];
-  if (previous === undefined) return firstLookFixRoundMerges(producer, launch.id);
-  const ids = { previous: previous.id, current: launch.id };
-  const [from, to] = [launchBaseTip(previous), launchBaseTip(launch)];
-  if (from === undefined || to === undefined) {
-    return unavailableFixRoundMerges(producer, ids, `${from === undefined ? "The previous look's" : "This"} launch admitted no read, `
-      + "so it records no base tip.");
+  const previous = previousRead(launches, launch);
+  const to = launchBaseTip(launch);
+  const ids = { previous: previous?.id ?? null, current: launch.id };
+  if (to === undefined) {
+    return unavailableFixRoundMerges(producer, ids, "This launch admitted no read, so it records no base tip.");
   }
+  if (previous === undefined) return firstLookFixRoundMerges(producer, launch.id);
+  const from = previous.baseTipSha;
   const range = await readOverlappingLandings(exec, cwd, { from, to, head: launchHead(launch) });
   return "unavailable" in range ? unavailableFixRoundMerges(producer, ids, range.unavailable)
     : observedFixRoundMerges(producer, ids, { from, to, merges: range.merges });

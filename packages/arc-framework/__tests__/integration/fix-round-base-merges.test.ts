@@ -102,11 +102,25 @@ describe("the overlapping base merges between two looks", () => {
     expect(counts[0]?.identity).not.toBe(counts[1]?.identity);
   }, caseLimitMs);
 
+  it("counts from the latest read across a marks-only launch", async () => {
+    const h = await history();
+    const first = singletonLook(h.start, h.head);
+    const previous = singletonLook(h.tips.overlapping, h.head);
+    const marks = singletonLook(h.tips.apart, h.head, { criteriaRead: undefined });
+    const launch = singletonLook(h.tips.again, h.head);
+    await expect(count(h, [first, previous, marks, launch], launch)).resolves.toMatchObject({
+      status: "observed", value: 1, merges: [h.tips.again], launches: { previous: previous.id, current: launch.id },
+    });
+    await expect(count(h, [first, previous, marks], marks)).resolves.toMatchObject({
+      status: "unavailable", reason: expect.stringContaining("no base tip"),
+    });
+  }, caseLimitMs);
+
   it("finds a local look's launch by the read it admitted, and keeps one identity when read again", async () => {
     const h = await history();
     const read = { operationId: "operation-1", evaluatorRequestId: digest("b") };
     const requestId = reviewLaunchRequestId({ kind: "local", ...read, logicalPass: 2, retryGeneration: 1 });
-    const earlier = singletonLook(h.start, h.head);
+    const earlier = errandLook(h.start, h.head);
     const launch = errandLook(h.tips.overlapping, h.head, requestId);
     const input = { exec: h.exec, cwd: h.cwd, producer: "arc review local prepare" } as const;
     const first = await countFixRoundBaseMerges(input, [earlier, launch], { localRead: read });
@@ -124,10 +138,14 @@ describe("the overlapping base merges between two looks", () => {
       merges: [h.tips.again, h.tips.overlapping], launches: { previous: earlier.id, current: launch.id } });
   }, caseLimitMs);
 
-  it("states the count as not applicable at the owner's first look, with no Git read", async () => {
+  it("states the count as not applicable at the owner's first read, with no Git read", async () => {
     const first = errandLook("a".repeat(40), "b".repeat(40));
+    const noRead = ReviewLaunchSchema.parse({ ...first, id: randomUUID(), codeRead: undefined });
     const exec = () => Promise.reject(new Error("a first look reads no history"));
-    await expect(countFixRoundBaseMerges({ exec, cwd: ".", producer: "arc review launch" }, [first], { launchId: first.id }))
+    const input = { exec, cwd: ".", producer: "arc review launch" } as const;
+    await expect(countFixRoundBaseMerges(input, [noRead], { launchId: noRead.id }))
+      .resolves.toMatchObject({ status: "unavailable", reason: expect.stringContaining("no base tip") });
+    await expect(countFixRoundBaseMerges(input, [noRead, first], { launchId: first.id }))
       .resolves.toMatchObject({ status: "not-applicable", reason: expect.stringContaining("first look"),
         launches: { previous: null, current: first.id } });
   });
@@ -140,16 +158,12 @@ describe("the overlapping base merges between two looks", () => {
   }, caseLimitMs);
 
   it.each([
-    ["the previous look admitted no read", "no base tip"],
     ["the base was rewritten between the looks", "not in the history"],
     ["the previous base tip is not in the local history", "cannot be read"],
   ] as const)("is unavailable, with why, where %s", async (condition, reason) => {
     const h = await history();
     const round = errandLook(h.tips.again, h.head);
-    const earlier = condition === "the previous look admitted no read"
-      ? ReviewLaunchSchema.parse({ ...errandLook(h.start, h.head), codeRead: undefined })
-      : errandLook(condition === "the base was rewritten between the looks" ? h.head
-        : condition === "the previous base tip is not in the local history" ? "e".repeat(40) : h.start, h.head);
+    const earlier = errandLook(condition === "the base was rewritten between the looks" ? h.head : "e".repeat(40), h.head);
     await expect(count(h, [earlier, round], round)).resolves.toMatchObject({ status: "unavailable", reason: expect.stringContaining(reason) });
   }, caseLimitMs);
 });
