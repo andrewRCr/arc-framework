@@ -647,17 +647,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
 
     - `[ ]` **5.R4.a Leave an asserted value out of a limit's uses**
-        - A read of a binding's value that reaches only the expected side of an assertion of Vitest's own `expect` is
-          not a use of the limit, whether it is the matcher's argument or reaches it through a local value used only
-          there, shorthand properties included, as two of the tests of the project defaults do. `LimitUses.useAt`
-          decides it where it classes each use, so a check added in any project is covered, leaving
-          `isSyntaxValueReference`, which other readers share, as it is; a binding any of whose reads also sets a timer
-          stays mixed (D1).
-        - Tested through indexing, mapping and both planners on the named defaults as they stand: each inheriting row
-          credits its project's default once, in both unit projects, the three integration projects and E2E, a made-up
-          bare case standing in for the two integration projects that have none; two bindings of one value stay apart;
-          a direct `toBe` argument, `toHaveProperty`'s second argument and both object paths to `toEqual`, hook fields
-          included, are left out; and `expect.poll(fn, { timeout: U }).toBe(U)` and a genuinely mixed use still hold.
+        - `AssertionReads` (`assertion-reads.ts`), which `LimitUses.useAt` consults, leaves out a read whose value
+          reaches only `toBe`'s or `toEqual`'s argument or `toHaveProperty`'s second on Vitest's own `expect`, found by
+          its import: directly, through object literals and shorthand properties, or through a local every read of which
+          does. Other matchers' arguments, the actual side and `expect.poll`'s timeout stay uses, as does a read into a
+          local with any other read, so a binding with another use stays mixed (D1).
+        - The live source index now shows the six named defaults with no use. A fixture over the real config and
+          defaults, copying the four checks' reads and adding bare cases in the timing and burst projects, shows each
+          inheriting row in all six projects crediting its default once, and both planners sizing it.
 
     - `[ ]` **5.R4.b List time limits that ended no test**
         - Each Windows or macOS run error at a case's, hook's or helper's limit (`runErrorLimits`) is listed as its own
