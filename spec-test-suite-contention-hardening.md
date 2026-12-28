@@ -487,14 +487,18 @@ only those a row reaches, and writes each that no row reaches by the rule for a 
 **8.4 Lists.** Each run prints:
 
 - what could come down (A13): declarations, project defaults and factors whose samples over the runs read would fit
-  something lower with the margin, leaving out any case with a timeout among the runs read, or with a failure in a
-  report without the shard record, and any lowering that would take a declaration below its floor (1.8) or break an
-  ordered pair (1.6, A7). Each lowering starts from the value the run leaves, after its own raises, and is tested
-  alone, with every other class and factor as the run leaves them; the session rechecks those it takes together (1.8).
-  A factor's lower value is its fitted one (1.1), listed only when it is below the current factor and every case that
-  ran on that platform among the runs read maps to its declaration, is left out for none of the reasons above and would
-  still fit there, with a note that it also shortens every helper limit and class call there, which no sample
-  measures; otherwise the list gives the reason it is withheld;
+  something lower with the margin, leaving out any case with a timeout among the runs read, with a failure in a report
+  without the shard record, or hidden on a platform, its file or an enclosing suite having failed there in a report
+  with the record, and any lowering that would take a declaration below its floor (1.8) or break an ordered pair (1.6,
+  A7). A declaration or default is listed only when every case it reaches has a passing sample among the runs read and
+  none is left out, so a case skipped on every platform keeps it off the list. Each lowering starts from the value the
+  run leaves, after its own raises, and is tested alone, with every other class and factor as the run leaves them; the
+  session rechecks those it takes together (1.8). A factor's lower value is its fitted one (1.1), listed only when a
+  ratio was measured for it and it is below the current factor, and when every case that ran or was hidden on that
+  platform among the runs read, apart from one at a limit a test checks (1.9), maps to its declaration, has a passing
+  sample there, is left out for none of the reasons above and would still fit there; its item notes that it also
+  shortens every helper limit and class call there, which no sample measures. Otherwise the list gives the reason it
+  is withheld;
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
 - cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
@@ -538,7 +542,8 @@ first derivation's from the table it wrote, and recomputes only case classes and
 reviewed inputs, that revision and those runs, the script reproduces its raises and its lists while the runs' report
 artifacts are kept (`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`). Edits a session made
 for rows the script listed (8.5) and its lowerings from the list are not the script's, and their reviewed diffs name
-them.
+them. A run that changes nothing writes no record and leaves the prior one in place, so its lists are outside the
+replay; a lowering taken from them names those runs in its reviewed diff, which rechecks it (1.8, A13).
 
 The script reads every report its record will name, or stops: a run named to it with no report at its attempt, or a
 report archive a record names that is missing or whose digest differs from the record's, stops it before it writes, so a
@@ -905,11 +910,13 @@ This change lands when:
     watchdog timer uses a bare value.
 18. **The first derivation lowers nothing** (A11): in its diff no effective limit on any platform is below the one it
     replaces, and no factor is below 1.
-19. **The come-down list offers only lowerings the runs read allow** (A13): the script's tests list a lowering only
-    where every passing sample of every case it reaches, among all the runs read, still fits with the margin, from the
-    value the run leaves after its own raises, one lowering at a time; list a factor at its fitted value only when
-    every case that ran on its platform maps and still fits, and otherwise its reason; and list none that takes a limit
-    below its floor, a hook default's included, or breaks an ordered pair.
+19. **The come-down list offers only lowerings the runs read allow** (A13): the script's tests list a declaration or
+    default only when every case it reaches has a passing sample among all the runs read, nights and named runs alike,
+    that still fits with the margin, and none is left out, a case skipped everywhere or hidden keeping it off; test
+    each lowering alone from the value the run leaves after its own raises; list a factor at its fitted value only when
+    a ratio was measured and every case that ran or was hidden on its platform, apart from a limit a test checks, maps,
+    passed there and still fits, and otherwise with its reason; and list none that takes a limit below its floor, a
+    hook default's included, or breaks an ordered pair.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -960,5 +967,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
 - **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
   _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
-- **A13** — 2026-12-28 — design: the come-down list counts every run read, tests each lowering alone and keeps the hook
-  bound. _Supersedes:_ § 1.8 ¶4, § 8.3 ¶8, § 8.4 ¶2. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
+- **A13** — 2026-12-28 — design: the come-down list counts every run read, one lowering at a time. _Supersedes:_
+  § 1.8 ¶4, § 8.3 ¶8, § 8.4 ¶2, § 8.6 ¶1. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
