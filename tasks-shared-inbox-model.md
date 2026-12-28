@@ -397,7 +397,7 @@ review.
     - `[x]` **4.4.a Pass over what is not ready**
         - `inspectMember` in `offer.ts` finds each entry's home among open work, through `shareEntryReadings`.
 
-    - `[ ]` **4.4.b Treat the closing Errand as ended**
+    - `[x]` **4.4.b Treat the closing Errand as ended**
         - `close-offer.ts` serves both closes. The result lists finished entries under `finished`, and the close writes
           no queue.
         - A partial close settles its entry before it frees the checkout. If freeing it fails, the retry finds the entry
