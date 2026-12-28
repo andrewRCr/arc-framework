@@ -65,6 +65,9 @@ export type PushedHeadReading =
  * `formatRefusal()` can compose specific remediation text without re-deriving
  * from caller context. the setting is keyed by the per-developer git-config
  * key, paired with the value-typed resolved value.
+ *
+ * code 13 names the protected base in `branch`, and in `pushedFrom` the other
+ * branch that Git's push settings would send there.
  */
 export type AuthorizationDecision =
   | { kind: "authorize" }
@@ -78,7 +81,7 @@ export type AuthorizationDecision =
         | { key: "arc.pushInterlock"; value: PushInterlock };
     }
   | { kind: "refuse"; code: 12; identifier: "destructive-flag"; flag: string; head?: PushedHeadReading }
-  | { kind: "refuse"; code: 13; identifier: "branch-protection-violation"; branch: string }
+  | { kind: "refuse"; code: 13; identifier: "branch-protection-violation"; branch: string; pushedFrom?: string }
   | {
       kind: "refuse";
       code: 14;
