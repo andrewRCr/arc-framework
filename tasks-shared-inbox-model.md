@@ -288,13 +288,10 @@ refusal fails without the observation wherever the store alone would merge the o
 - _Goal:_ Linking, abandoning and closing an Errand each check what they read, and none loses an entry or a late edit.
 
     - `[ ]` **3.4.a Link an entry to an open Errand**
-        - `arc errand link` takes `--expected-version`, or reads the entry then when it is not given, as a start by name
-          does. It observes the entry's inbox, the queue, and the Errand's record and description. A refused link gives
-          its code, remedy and version in the command's result.
-        - Build `test-first` (one behavior at a time):
-            - the entry changed: the link refuses with the version found
-            - an unrelated capture lands after the check: the link goes again and lands
-            - the Errand closes or is abandoned after the check: the link refuses
+        - `errand-link-entry.ts` admits the entry, and shares `planErrandCapture` with a start. The planner gets the
+          Errand's record from the transition that writes it.
+        - A repeated link of an entry that the Errand already holds still counts as done, unless it names a version. A
+          damaged queue refuses a link, because the link takes the entry off it.
 
     - `[ ]` **3.4.b Return the entries of an abandoned Errand**
         - A full abandon observes the description, the inbox each entry returns to and the Errand's record. It dates
