@@ -172,16 +172,17 @@ registerHooks({
     ARC_TEST_INTERRUPT_REVIEW_WRITE: recordKind };
 }
 
-function jointProposal(source: ReductionFindingsPayload["responseSource"],
-  criteria: Awaited<ReturnType<typeof codeAndCriteria>>["criteria"], grade: "minor" | "major" = "minor") {
-  const findings = [{ findingId: finding.findingId, sourceVerification: "verified", verifiedSeverity: grade,
+function jointProposal(source: ReductionFindingsPayload["responseSource"] | { kind: "hosted"; attemptRef: string },
+  criteria: Awaited<ReturnType<typeof codeAndCriteria>>["criteria"], grade: "minor" | "major" = "minor",
+  { findingId, locus }: Pick<typeof finding, "findingId" | "locus"> = finding) {
+  const findings = [{ findingId, sourceVerification: "verified", verifiedSeverity: grade,
     disposition: "fix", title: "Correct the report", issue: "The default is wrong.",
     rationale: "The source confirms the wrong default.", recommendation: "Correct the default.",
-    verificationRefs: [finding.locus], openQuestions: [] }];
+    verificationRefs: [locus], openQuestions: [] }];
   return { schemaVersion: 1, source, criteria, proposal: { severityGatingPolicy: { minorGating: "record-only" }, findings },
-    report: { tags: [{ findingId: finding.findingId, tag: "local-correction" }],
-      fails: [{ findingId: finding.findingId, fails: "Correctness and failure behavior" }],
-      triggers: [{ findingId: finding.findingId, class: "normal-use" }],
+    report: { tags: [{ findingId, tag: "local-correction" }],
+      fails: [{ findingId, fails: "Correctness and failure behavior" }],
+      triggers: [{ findingId, class: "normal-use" }],
       successorRecommendation: "Read the repaired behavior.", reading: { kind: "baseline", rationale: "The first look finished." } },
   };
 }
@@ -649,6 +650,38 @@ it("offers the ceiling choice and an exact stop when the criteria fix needs a co
   expect(accepted.payload.decision.choice.postPublicationFixes)
     .toEqual([{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }]);
   expect(readResult(await f.stop(accept), 0)).toEqual(accepted);
+}, caseLimitMs);
+
+it("joins hosted and criteria findings from the same launch in one question", async () => {
+  const f = await hostedCheckout(undefined, 4, "singleton");
+  const requested = requestResult(await f.request({ launch: await f.launchInput() }));
+  await f.deliverReceipt({ finding: true });
+  const hosted = readResult(await f.awaitReview(requested.action), 0);
+  expect(hosted).toMatchObject({ state: "findings", responseSourceRef: expect.any(String) });
+  const codeFinding = hosted.findings[0];
+  const launch = (await f.launches()).at(-1)?.value;
+  expect(launch).toMatchObject({ criteriaRead: expect.any(Object) });
+  if (launch === undefined) throw new Error("Expected the joined launch");
+  const { rubric, pass, report } = adversarialPassFixture("criteria");
+  const criteria = { launchId: launch.id, record: { rubric, pass, report, stopReason: null },
+    dispositions: [{ findingId: "missing-coverage", action: "fix", account: "Exercise the missing case." }] };
+  const criteriaOnly = readResult(await f.respond({ schemaVersion: 1, source: { kind: "criteria", ...criteria } }), 1);
+  expect(criteriaOnly.error.message).toContain("joint proposal");
+  const proposal = jointProposal({ kind: "hosted", attemptRef: hosted.responseSourceRef }, criteria, "major", codeFinding);
+  const ask = readResult(await f.respond(proposal), 0);
+  expect(ask).toMatchObject({ state: "awaiting-approval", payload: { ask: { groups: [
+    { read: "code", findings: [{ findingId: codeFinding.findingId }] },
+    { read: "criteria", readId: launch.id, findings: [{ findingId: "missing-coverage" }] },
+  ] } } });
+  const release = readResult(await f.respond({ ...ask.continuation.stdin, reply: {
+    ...ask.continuation.stdin.reply, groupIds: ["code", "criteria"],
+    approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },
+    postPublicationFixAnswers: ask.payload.postPublicationFixQuestions.map((question: object) =>
+      ({ ...question, shippedOutcomeChanged: false, addsDeferral: false })),
+  } }), 0);
+  expect(release).toMatchObject({ state: "ready-to-fix", payload: {
+    criteriaRecord: { key: { number: 1 } }, fixAuthorization: { authorizedFindingIds: [codeFinding.findingId] },
+  } });
 }, caseLimitMs);
 
 async function pendingRepairRead(f: Fixture) {

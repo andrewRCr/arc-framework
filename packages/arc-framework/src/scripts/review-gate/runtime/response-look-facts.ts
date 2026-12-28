@@ -131,7 +131,6 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
     return { outcome, launch: matching?.value };
   };
   const readProposalCriteriaLaunch = async (result: ReviewResult): Promise<string | undefined> => {
-    if (result.kind !== "attested-local") return undefined;
     const launch = (await readLaunch(result))?.launch;
     return launch !== undefined && "criteriaRead" in launch && launch.criteriaRead !== undefined ? launch.id : undefined;
   };
@@ -139,6 +138,7 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
     readProposalStop: responseStopReader(input, readLaunch),
     readProposalCriteriaLaunch,
     readPendingCriteriaLaunch: async result => {
+      if (result.kind !== "attested-local") return undefined;
       const launchId = await readProposalCriteriaLaunch(result);
       if (launchId === undefined) return undefined;
       const passes = await listAdversarialPasses(input.reads?.live ?? input.store, owner, "criteria");
