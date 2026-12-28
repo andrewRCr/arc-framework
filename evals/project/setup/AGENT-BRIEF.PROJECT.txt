@@ -1,0 +1,31 @@
+# AGENT-BRIEF.PROJECT.md — shelf Orientation for Agents
+
+## Project Overview
+
+shelf is a small command-line list of one person’s books and who has borrowed them.
+
+**Project Type**: Personal command-line tool
+**Primary Goal**: Know where every book is
+
+## Project Snapshot
+
+**Technology Stack:**
+
+- **Runtime**: Node.js, ES modules, no dependencies
+- **Storage**: one JSON file, `~/.shelf.json` or the path in `SHELF_FILE`
+- **Quality Gates**: `npm test` (the Node test runner)
+
+**Repository Layout:**
+
+- `bin/` - the command
+- `src/` - books, loans and storage
+- `test/` - unit tests
+- `.arc/` - Development documentation (rules, strategies, workflows, active tasks)
+
+## Critical Path Information
+
+**Common Friction Points:**
+
+- Set `SHELF_FILE` to a temporary path when trying a command, so the real list is never touched.
+
+---

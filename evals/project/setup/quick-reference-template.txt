@@ -1,0 +1,99 @@
+# Quick Reference - {{PROJECT_NAME}}
+
+Command patterns and environment context for {{PROJECT_NAME}}.
+
+## Environment & Path Context
+
+**Repository Root**: Current checkout root (the directory containing `.arc/`).
+**All commands in this document assume you are at repository root.**
+
+**On-demand sections**: `Command Patterns`, `ARC CLI Commands`, `Platform Commands` — load on demand when workflow
+steps reference them.
+
+### Critical Path Reference
+
+| Resource         | Location from Repo Root | Why It Matters       |
+| ---------------- | ----------------------- | -------------------- |
+| \[Resource name] | `[path]`                | \[brief explanation] |
+| \[Resource name] | `[path]`                | \[brief explanation] |
+
+### Runtime Environment
+
+[Runtime description]
+
+**Quality Tools**:
+
+- _[Primary linter/formatter]_: `[command]`
+- _[Type checker (if applicable)]_: `[command]`
+- _[Test runner]_: `[command]`
+
+---
+
+## Command Patterns
+
+All commands from **repository root**.
+
+<!-- Document the commands your agents will run most often. Group by concern -->
+<!-- (code linting, markdown linting, testing, type checking, building). -->
+<!-- Include both "check" and "fix" variants where applicable. -->
+
+### Code Linting
+
+```bash
+# Check all files
+[lint_command_all]
+
+# Check specific file
+[lint_command_single]
+
+# Auto-fix
+[lint_fix_command]
+```
+
+### Markdown Linting
+
+<!-- ARC documentation benefits from markdown linting. Fill in your tool's commands below. -->
+<!-- Example using markdownlint-cli2 (zero-install via npx): -->
+<!-- npx --yes markdownlint-cli2 "**/*.md" -->
+<!-- npx --yes markdownlint-cli2 --no-globs "path/to/file.md" -->
+<!-- npx --yes markdownlint-cli2 --fix --no-globs "path/to/file.md" -->
+
+```bash
+# Check all documentation
+[md_lint_command_all]
+
+# Check specific file
+[md_lint_command_single]
+
+# Auto-fix specific file
+[md_lint_fix_command]
+```
+
+### Type Checking
+
+<!-- Omit this section if your project doesn't use static type checking -->
+
+```bash
+# Full project
+[type_check_command_all]
+
+# Specific file or directory
+[type_check_command_targeted]
+```
+
+### Testing
+
+```bash
+# Run all tests
+[test_command_all]
+
+# Run specific test file
+[test_command_single]
+
+# With coverage
+[test_command_coverage]
+```
+
+<!-- If tests require services (database, containers), note that here -->
+
+---

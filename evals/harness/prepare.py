@@ -1,0 +1,104 @@
+import fcntl
+import hashlib
+import os
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+from collections.abc import Iterable
+from pathlib import Path
+
+from . import sandbox, workfolder
+from .arcbuild import Build
+from .refusal import Refusal
+
+PROJECT = workfolder.REPOSITORY / "evals/project"
+_ARC = sandbox.HOME / ".local/lib/arc"
+_INPUTS = Path("/run/evals/inputs")
+_SHARED = _INPUTS.with_name("project")
+_TRIAL = sandbox.HOME / "shelf"
+
+
+def _key(commit: str, script: Path, state: str, files: list[Path]) -> str:
+    digest = hashlib.sha256()
+
+    def add(value: object) -> None:
+        digest.update(os.fsencode(str(value)) + b"\0")
+
+    for value in (commit, script, state, *files):
+        add(value)
+    for source in sorted({PROJECT, script, *files}):
+        entries = [source, *sorted(source.rglob("*"))] if source.is_dir() else [source]
+        for path in entries:
+            if "__pycache__" in path.relative_to(source).parts:
+                continue
+            mode = path.lstat().st_mode
+            add(path)
+            add(mode)
+            if stat.S_ISLNK(mode):
+                add(path.readlink())
+            elif stat.S_ISREG(mode):
+                with path.open("rb") as stream:
+                    add(hashlib.file_digest(stream, "sha256").hexdigest())
+            elif not stat.S_ISDIR(mode):
+                raise ValueError(f"Preparation input is neither a file nor a directory: {path}")
+    return digest.hexdigest()
+
+
+def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path]) -> Path:
+    """cache a scenario's repository by build, state and inputs
+
+    the script starts as <python> <script> <state> <folder> with folder as its cwd.
+    folder is empty at the trial's path, and HOME starts fresh. ARC is on PATH.
+    own_files are read-only and keep their relative layout with the script.
+    ARC_EVAL_PROJECT points to the read-only shared project and its preparing script.
+    """
+    script = script.resolve()
+    files = sorted({Path(path).resolve() for path in own_files})
+    repair = f'"${{EDITOR:-vi}}" {shlex.quote(str(script))}'
+    cli = build.install / "node_modules/.bin/arc"
+    if not cli.is_file() or not os.access(cli, os.X_OK):
+        raise Refusal(f"Build {build.commit} has no executable ARC at {cli}",
+                      f"python3 -m evals.harness build {shlex.quote(build.commit)}")
+    base = Path(os.path.commonpath([script.parent, *files]))
+    script_path = _INPUTS / script.relative_to(base)
+    cache = workfolder.sub("prepared")
+    try:
+        key = _key(build.commit, script, state, files)
+        entry = cache / key
+        repository = entry / _TRIAL.name
+        complete = entry / ".complete"
+        with (cache / f"{key}.lock").open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            if complete.is_file() and (repository / ".git/HEAD").is_file():
+                return repository
+            if entry.exists():
+                shutil.rmtree(entry)
+            repository.mkdir(parents=True)
+            binds = [(build.install, _ARC, False), (PROJECT, _SHARED, False), (repository, _TRIAL, True)]
+            binds += [(path, _INPUTS / path.relative_to(base), False) for path in {script, *files}]
+            with sandbox.offline([sys.executable, script_path, state, _TRIAL], binds=binds, cwd=_TRIAL,
+                                 env={"ARC_EVAL_PROJECT": str(_SHARED), "PYTHONDONTWRITEBYTECODE": "1"},
+                                 timeout=120) as process:
+                out, err = process.communicate(timeout=125)
+                if process.returncode:
+                    output = (out + err).decode(errors="replace").rstrip()
+                    raise Refusal(f"{script.name} failed for {state!r} with build {build.commit} "
+                                  f"(exit {process.returncode}).\n{output}", repair)
+            if not (repository / ".git/HEAD").is_file():
+                raise Refusal(f"{script.name} did not leave a Git repository for {state!r}", repair)
+            if _key(build.commit, script, state, files) != key:
+                raise Refusal(f"Preparation inputs changed while {script.name} ran", repair)
+            complete.touch()
+            return repository
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        raise Refusal(f"Cannot prepare {state!r} with {script.name}: {error}", repair) from error
+
+
+def copy_for_attempt(prepared: Path, folder: Path) -> None:
+    """copy a prepared repository into a new or empty attempt folder"""
+    folder.mkdir(exist_ok=True)
+    if any(folder.iterdir()):
+        raise FileExistsError(f"Attempt folder is not empty: {folder}")
+    subprocess.run(["cp", "-aT", "--", prepared, folder], check=True, timeout=60)
