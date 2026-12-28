@@ -214,7 +214,7 @@
     },
     "system/.internal/harness-hooks/common/claude-recovery-hold.mjs": {
       "classification": "Framework",
-      "pristine_hash": "a5b8d87fdd951b79e2611deedefc498d9b9530356e80a39e643ac4e70e03d12a"
+      "pristine_hash": "860a83f0548d06eddffb1ec1c590f6c8d873fe001c6de8e3ce50746130d62a60"
     },
     "system/.internal/harness-hooks/common/clear-codex-recovery-pending.mjs": {
       "classification": "Framework",
@@ -234,7 +234,7 @@
     },
     "system/.internal/harness-hooks/common/pre-tool-use-hold.mjs": {
       "classification": "Framework",
-      "pristine_hash": "7f3e624bda7d9168a648076c6acff2b35dfbd3ba016bc6f15bdd52f33b42eb95"
+      "pristine_hash": "bfcdc9ce01676f636f1bab8275dd34849933cbd07e1e711714a62af48df2878c"
     },
     "system/.internal/harness-hooks/common/session-start-compact.mjs": {
       "classification": "Framework",

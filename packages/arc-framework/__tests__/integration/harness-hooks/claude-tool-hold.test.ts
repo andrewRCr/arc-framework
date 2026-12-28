@@ -1,8 +1,9 @@
 /** Claude Code's tools wait after a compaction until the session has sent the recovery audit */
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -64,6 +65,15 @@ function call(tool: string, input: object = {}, extra: object = {}): string | nu
 
 const shell = (command: string, extra: object = {}) => call("Bash", { command }, extra);
 
+/** send one shell call without waiting for others to finish */
+async function shellAtOnce(session: string): Promise<void> {
+  const running = promisify(execFile)(process.execPath, [join(hookRoot, "common", "pre-tool-use-hold.mjs")], {
+    env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+  });
+  running.child.stdin!.end(JSON.stringify({ session_id: session, tool_name: "Bash", tool_input: { command: "git status" } }));
+  expect((await running).stdout).toContain("deny");
+}
+
 const marksDir = () => join(project, ".arc", "system", ".local", "recovery-hold");
 const marks = () => existsSync(marksDir()) ? readdirSync(marksDir()).sort() : [];
 
@@ -79,6 +89,7 @@ describe("holding Claude Code's tools until the recovery audit is sent", () => {
   it.each([
     ["Bash", "arc recover audit"],
     ["Bash", "cd /work/project && npx arc recover audit 2>&1 | head -80"],
+    ["Bash", "cd \"/work/my project\" && timeout 90 npx arc recover audit </dev/null"],
     ["PowerShell", "npx arc recover audit"],
   ])("lets %s send `%s` and everything after it", (tool, command) => {
     compact();
@@ -86,6 +97,17 @@ describe("holding Claude Code's tools until the recovery audit is sent", () => {
     expect(call(tool, { command })).toBeNull();
     expect(shell("git status")).toBeNull();
     expect(marks()).toEqual([]);
+  });
+
+  it.each([
+    "rg -n 'arc recover audit' docs",
+    "git log --grep=\"recover audit\"",
+    "echo \"npx arc recover audit\"",
+  ])("turns back `%s`, which only mentions the audit", (command) => {
+    compact();
+
+    expect(shell(command)).not.toBeNull();
+    expect(shell("git status")).not.toBeNull();
   });
 
   it("holds no session that has not compacted", () => {
@@ -124,6 +146,15 @@ describe("holding Claude Code's tools until the recovery audit is sent", () => {
     expect(marks()).toEqual([]);
   });
 
+  it("counts every call that is refused at the same moment", async () => {
+    const sessions = ["one", "two", "three", "four"];
+    for (const session of sessions) compact(session);
+
+    await Promise.all(sessions.flatMap((session) => [1, 2, 3, 4, 5].map(() => shellAtOnce(session))));
+
+    for (const session of sessions) expect(shell("git status", { session_id: session }), session).toBeNull();
+  });
+
   it("holds again after the next compaction, with a full count", () => {
     compact();
     for (let refused = 1; refused <= 4; refused++) shell("git status");
@@ -143,16 +174,20 @@ describe("holding Claude Code's tools until the recovery audit is sent", () => {
     expect(JSON.parse(readFileSync(seen, "utf8"))).toEqual([SESSION]);
   });
 
-  it("clears marks older than a day at the next compaction, and keeps newer ones", () => {
+  it("keeps a session's mark for as long as the session can be resumed, then clears it", () => {
+    const age = (days: number) => {
+      const then = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      utimesSync(join(marksDir(), OTHER_SESSION), then, then);
+    };
     compact(OTHER_SESSION);
-    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-    utimesSync(join(marksDir(), OTHER_SESSION), twoDaysAgo, twoDaysAgo);
 
+    age(29);
+    compact();
+    expect(marks()).toEqual([OTHER_SESSION, SESSION]);
+
+    age(31);
     compact();
     expect(marks()).toEqual([SESSION]);
-
-    compact(OTHER_SESSION);
-    expect(marks()).toEqual([OTHER_SESSION, SESSION]);
   });
 
   it("lets a call through when the mark can't be read or counted", () => {
