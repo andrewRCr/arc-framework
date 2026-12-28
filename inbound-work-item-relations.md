@@ -123,3 +123,21 @@
   `next-work-recommender` as what reads typed edges for the critical path and the capacity mode.
 
 - _Captured during:_ `goal-aware-direction` draft-design, the readiness pass.
+
+### `[ ]` **Take the exclusion question whole: a small record of what a person decided**
+
+- _Shapes:_ `D5, and Open question 2.`
+- _Created:_ `2026-12-28`
+- _Id:_ `06c70087`
+
+- _Observation:_ D5 defers exclusions and calls the question shared with `goal-aware-direction`. That unit's design now
+  holds no wait and adds no field for work that must not run side by side, so nobody owns the question, and nobody is
+  named to watch for D5's trigger. The trigger, two owners' units contending for the same files, cannot occur in a
+  project with one person, though the contention does. Holds on merging, and turns on one file, are kept by hand today.
+
+- _Approach:_ take the question in scope here. What follows is a proposal from planning, not a decision. Record only
+  what a person decided: not beside X until Y, with the reason and what ends it. Store no list of overlapping files,
+  since ARC can work those out when asked (`arc errand check` compares paths, and `assess-parallel-fit` judges the
+  result) and a stored copy would go stale. Drop D5's trigger.
+
+- _Captured during:_ `goal-aware-direction` draft-design, the readiness pass.
