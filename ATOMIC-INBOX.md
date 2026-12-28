@@ -4084,6 +4084,8 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `13050c73`
+- _Kind:_ Fix
+- _Area:_ Storage and sync
 
 - _Observation:_ a checkout marker with no UID matches its own work item by slug alone (`isClaimedProjectionOwner`,
   `lib/store/projection/desired-paths.ts`), and an Errand's marker never carries a UID
@@ -4095,10 +4097,10 @@
   also happens: a design unit's marker with no UID takes a same-slug Errand as its own when the unit's record can't be
   read. One machine refuses the second name, so this needs two that have not synced.
 
-- _Approach:_ compare the marker's `claimKind` with the primary's kind wherever a checkout decides which item is its own
-  (about six calls in `desired-paths.ts`, `refresh-owners.ts` and `refresh-plan.ts`). The index's `projectedUnder`
-  records no kind, so check whether its two uses need one. Test both forms: an Errand's checkout with a same-slug active
-  design unit, and a design unit's marker without a UID with an unreadable meta. Reproduced on 2026-12-28 at `85ef6345c1`
-  and `b4eac55cfe`, with the same result.
+- _Approach:_ compare the marker's `claimKind` with the primary's kind wherever a checkout decides which item is its
+  own (about six calls in `desired-paths.ts`, `refresh-owners.ts` and `refresh-plan.ts`). The index's `projectedUnder`
+  records no kind, so check whether its two uses need one. Test both forms: an Errand's checkout with a same-slug
+  active design unit, and a design unit's marker without a UID with an unreadable meta. Reproduced at `85ef6345c1` and
+  `b4eac55cfe`, with the same result.
 
-- _Captured during:_ the second full review of #1648, its finding F2 (Owner-approved capture, 2026-12-28).
+- _Captured during:_ the second full review of #1648, its finding F2.
