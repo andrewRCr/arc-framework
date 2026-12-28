@@ -10,7 +10,7 @@ import type { PendingHostedSettlement } from "./hosted-response-completion.js";
 import { laterReadRemedy, selectReviewSources, type LaterReviewSource } from "./policy/review-source-eligibility.js";
 import { composeHostedRequest, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
-import type { StandardReviewCeilingOverrideSchema } from "./policy/review-ceiling-override.js";
+import { omitSpentReviewCeilingOverride, type StandardReviewCeilingOverrideSchema } from "./policy/review-ceiling-override.js";
 import type { LaunchedReviewPassProgress } from "./core/review-pass-allocation.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import type { HostedProviderId } from "./hosted/request.js";
@@ -24,11 +24,15 @@ type LaterReadStatus = { state: "blocked" | "review-required"; laterRead: LaterR
     scope: PublishedLaterRead["scope"]; action: HostedRequestCommandInput };
 
 /** project the choice of reader for an exact later read without attempting dispatch */
-export function projectLaterReviewStatus(input: Pick<ReviewStatusPolicyJudgment,
+export function projectLaterReviewStatus(submitted: Pick<ReviewStatusPolicyJudgment,
   "sourceId" | "localCodeReaderUnavailable" | "ceilingOverride" | "additionalPassAuthorization"> & {
   sources: readonly string[]; target: NonNullable<Parameters<typeof selectReviewSources>[0]["target"]>;
   laterRead: "fix" | "difference"; route: ReviewStatusRoute; published?: PublishedLaterRead;
 }): z.infer<typeof ReviewDriverRefusalSchema> | LaterReadStatus {
+  const passes = submitted.published?.passes;
+  // a completed pass has used the override that admitted it, even where its completion was refused
+  const input = passes === undefined ? submitted
+    : { ...submitted, ...omitSpentReviewCeilingOverride({ ...passes, ceilingOverride: submitted.ceilingOverride }, passes.completedPasses) };
   const selection = selectReviewSources({
     sources: input.sources, target: input.target, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
     ...(input.sourceId === undefined ? {} : { invocation: { mode: "force", sourceId: input.sourceId } }),

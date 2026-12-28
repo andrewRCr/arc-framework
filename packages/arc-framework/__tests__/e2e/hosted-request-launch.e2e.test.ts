@@ -270,6 +270,22 @@ it.each(vehicles)("asks the Owner before a later difference takes the %s past th
   await completePrintedRequest(fixture, fromAction(approved.action), 2);
 }, testTimeout);
 
+it("asks again once a refused completion has used the Errand's override", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", 1, "errand");
+  await seedConcludedLocalRead(fixture);
+  const override = { target: fixture.action.target, lane: "standard" };
+  const granted = readResult(await fixture.status("--ceiling-override", JSON.stringify({ ...override, exhaustedPassCount: 1, nextPass: 2 })), 0);
+  const first = requestResult(await fixture.requestHosted(granted.action));
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base" });
+  expect(readResult(await fixture.awaitReview(first.action), 0)).toMatchObject({ completion: { kind: "refused-completion" } });
+  await fixture.retargetToMain();
+  const status = readResult(await fixture.status(), 0);
+  const consequence = { ...override, exhaustedPassCount: 2, nextPass: 3 };
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "approval-required", routedObligation: { consequence } });
+  const approved = readResult(await fixture.status("--ceiling-override", JSON.stringify(consequence)), 0);
+  await completePrintedRequest(fixture, fromAction(approved.action), 3);
+}, testTimeout);
+
 it.each(vehicles)("counts the printed redo under the %s's held pass after refused completion", async vehicle => {
   const fixture = await hostedCheckout(undefined, 1, vehicle);
   const launch = await fixture.launchInput();
