@@ -15,10 +15,24 @@ import { makeGitExec } from "../integration.js";
 
 const fixtureVersion = RecordVersionSchema.parse("fixture-review-artifact");
 
-function seedReviewLaunch(store: Store, owner: OwnerIdentity, input: {
+/** the design, task list and marked criteria the fixture stored for its unit, with stand-ins for what it did not */
+async function storedCriteria(store: Store, owner: OwnerIdentity) {
+  const readOf = async (reference: RecordReference) => {
+    const read = await store.read({ reference });
+    return read.status === "ok" ? read.result : undefined;
+  };
+  const taskList = await readOf(recordReferences["work-item/task-list"](owner)), spec = await readOf(recordReferences["work-item/spec"](owner));
+  const artifacts: ReviewLaunchArtifacts = { taskList: taskList?.version ?? fixtureVersion,
+    design: [{ part: "spec", version: spec?.version ?? fixtureVersion }] };
+  const content = taskList?.content ?? "";
+  const criteria = /^## Success Criteria$/mu.test(content) ? bindReviewLaunchCriteria(content, identifyCriteria(content)
+    .map(({ locus }) => ({ locus, state: "[x]" as const, evidence: "source:fixture", deviation: null }))) : [];
+  return { artifacts, criteria };
+}
+
+async function seedReviewLaunch(store: Store, owner: OwnerIdentity, input: {
   repositoryId: string; headSha: string; recordedAt: string; errand: boolean; codeRead?: ReviewLaunchCodeRead;
-  skippedReads?: ReviewLaunchReadSkip[]; owedCodeRead?: ReviewLaunch["owedCodeRead"]; artifacts?: ReviewLaunchArtifacts;
-  criteria?: ReturnType<typeof bindReviewLaunchCriteria>;
+  skippedReads?: ReviewLaunchReadSkip[]; owedCodeRead?: ReviewLaunch["owedCodeRead"];
 }) {
   const { repositoryId, headSha, recordedAt, codeRead, errand, skippedReads, owedCodeRead } = input;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a native owner generation");
@@ -27,7 +41,7 @@ function seedReviewLaunch(store: Store, owner: OwnerIdentity, input: {
     ...(owedCodeRead === undefined ? {} : { owedCodeRead }) };
   return createReviewLaunch(store, owner, errand ? { ...header, binding: { kind: "errand", headSha } } : {
     ...header, binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
-    criteria: input.criteria ?? [], artifacts: input.artifacts ?? { design: [{ part: "spec", version: fixtureVersion }], taskList: fixtureVersion },
+    ...await storedCriteria(store, owner),
   }, []);
 }
 
@@ -47,17 +61,7 @@ export async function seedCriteriaWalk(cwd: string, owner: OwnerIdentity, skippe
 export async function seedCriteriaWalkAt(store: Store, owner: OwnerIdentity,
   { repositoryId, headSha, ...reads }: { repositoryId: string; headSha: string }
     & ({ skippedReads: ReviewLaunchReadSkip[] } | { owedCodeRead: NonNullable<ReviewLaunch["owedCodeRead"]> })) {
-  const readOf = async (reference: RecordReference) => {
-    const read = await store.read({ reference });
-    return read.status === "ok" ? read.result : undefined;
-  };
-  const taskList = await readOf(recordReferences["work-item/task-list"](owner)), spec = await readOf(recordReferences["work-item/spec"](owner));
-  const artifacts: ReviewLaunchArtifacts = { taskList: taskList?.version ?? fixtureVersion,
-    design: [{ part: "spec", version: spec?.version ?? fixtureVersion }] };
-  const content = taskList?.content ?? "";
-  const criteria = /^## Success Criteria$/mu.test(content) ? bindReviewLaunchCriteria(content, identifyCriteria(content)
-    .map(({ locus }) => ({ locus, state: "[x]" as const, evidence: "source:fixture", deviation: null }))) : [];
-  return seedReviewLaunch(store, owner, { repositoryId, headSha, recordedAt: new Date().toISOString(), artifacts, criteria, errand: false, ...reads });
+  return seedReviewLaunch(store, owner, { repositoryId, headSha, recordedAt: new Date().toISOString(), errand: false, ...reads });
 }
 
 /** bind a fixture admission to its observed base and launch request */

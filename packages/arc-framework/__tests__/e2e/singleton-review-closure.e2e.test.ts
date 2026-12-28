@@ -178,6 +178,12 @@ async function followUpLaunch(f: Fixture) {
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: retainedPath, deviation: null }] };
 }
 
+/** mark every criterion again at the current head, once the reads of what changed there are done */
+async function markAgain(f: Fixture) {
+  expect(readResult(await f.review(["launch"], { ...await followUpLaunch(f), purpose: "marks-only",
+    criteriaReaderUnavailable: undefined }), 0)).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
+}
+
 async function finishPublication(f: Fixture, resumed: boolean) {
   const postRead = readResult(await publish(f), 1);
   expect(postRead, JSON.stringify(postRead)).toMatchObject({ status: "rejected",
@@ -558,6 +564,7 @@ it("reviews a hand-resolved singleton conflict before pushing the resolved head"
   await f.open();
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "unchanged" });
   expect(readResult(await merge(f, approved), 0)).toMatchObject({ state: "invalidated", reason: "head-mismatch" });
+  await markAgain(f);
   await expectLandingSuccess(f, await checkpointHandle(f));
 }, testTimeout);
 
@@ -682,7 +689,9 @@ it.each([false, true])("holds a complete pass across a fix and fresh CLI process
   expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.adopted, headSha: fixedHead } });
   await readyForPublish(f);
   expect(readResult(await publish(f), 0)).toMatchObject({ status: resumed ? "unchanged" : "published" });
-  if (resumed) await expectLandingSuccess(f, await checkpointHandle(f));
+  if (!resumed) return;
+  await markAgain(f);
+  await expectLandingSuccess(f, await checkpointHandle(f));
 }, testTimeout);
 
 it.each([false, true])("refuses a changed head with a saved publication boundary (resumed: %s)", async resumed => {
@@ -739,8 +748,7 @@ it.each(["reject", "defer", "fix"] as const)("lands a singleton after the Owner 
   expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
   const looked = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
   await attestRead(f.review, looked, "review-fixed-singleton");
-  expect(readResult(await f.review(["launch"], { ...await followUpLaunch(f), purpose: "marks-only",
-    criteriaReaderUnavailable: undefined }), 0)).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
+  await markAgain(f);
   await readyForPublish(f);
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
   await f.open();

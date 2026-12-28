@@ -78,7 +78,7 @@ afterEach(async () => {
 
 const META = `${makeMetaFixture(WORK_UNIT, {
   owner: "test-user", branch: HEAD_REF, workClass: "Light", priority: "P2",
-  taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
+  design: [`spec-${WORK_UNIT}.md`], taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
   nextAction: "verification complete",
 })}\n## Completion Notes\n\nAdded one surface and its verification.\n`;
 const TASKS = verificationTaskList("x");
@@ -204,7 +204,6 @@ async function publishedAtLanding(
     readonly predecessor?: boolean;
     readonly archiveCadence?: "manual" | "with-integration";
     readonly sharedSurface?: boolean;
-    readonly criteriaRead?: boolean;
     readonly reviewed?: boolean;
     readonly acceptedStop?: boolean;
     readonly humanPublication?: boolean;
@@ -267,13 +266,8 @@ async function publishedAtLanding(
     // The store holds the work unit, its task list beside it, bound to this checkout, where `arc init` never ran.
     await seedProjectIdentity(repository, SlugSchema.parse("test-user"));
     const seeded = await seedWorkUnit(repository, WORK_UNIT, {
-      identity: "test-user", content: options.criteriaRead === true
-        ? `${makeMetaFixture(WORK_UNIT, { owner: "test-user", branch: HEAD_REF, workClass: "Light", priority: "P2",
-          design: ["spec-example.md"], taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
-          nextAction: "verification complete" })}\n## Completion Notes\n\nAdded one surface and its verification.\n` : META,
-      taskList: options.criteriaRead === true ? TASKS + "\n## Success Criteria\n\n- [x] The example is present.\n" : TASKS,
-      branch: HEAD_REF, bind: repository,
-      ...(options.criteriaRead === true ? { records: [{ kind: "work-item/spec", content: "# Example\n" }] } : {}),
+      identity: "test-user", content: META, taskList: TASKS + "\n## Success Criteria\n\n- [x] The example is present.\n",
+      branch: HEAD_REF, bind: repository, records: [{ kind: "work-item/spec", content: "# Example\n" }],
     });
     owner = seeded.meta.reference.owner;
     await writeFile(join(repository, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", {
@@ -317,7 +311,8 @@ async function publishedAtLanding(
 
   if (!store) expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
   if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
-  else if (options.acceptedStop !== true && owner !== undefined) await seedCriteriaWalk(repository, owner);
+  else if (owner !== undefined) await seedCriteriaWalk(repository, owner, options.acceptedStop === true
+    ? [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "owner-accepted" }] : undefined);
   if (options.acceptedStop === true) await acceptReviewStop(repository);
   const reviewed = await runArc(
     ["review", "pre-publication", WORK_UNIT, "--self-review", "settled", "--json"],
@@ -513,7 +508,7 @@ it.runIf(onStore())("prints the accepted risk when publishing in human mode", as
 }, 120_000);
 
 it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and again after merge approval", async () => {
-  const fixture = await publishedAtLanding({ criteriaRead: true });
+  const fixture = await publishedAtLanding();
   const handle = await mintHandle(fixture);
   const { repository, env } = fixture;
   const invoke = async (argv: string[], input: unknown) => {
@@ -924,6 +919,7 @@ describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () 
     expect(JSON.parse(read.stdout), read.stdout).toMatchObject({ locus: "publication-claimed", headSha: merged });
     await pushHead(fixture);
 
+    await markAgain(fixture);
     expect(await runMerge(fixture, stale), "the approval for the earlier head does not carry").toMatchObject({ state: "invalidated" });
     await writeFile(join(repository, ".arc-fixture", "review-decision"), "CHANGES_REQUESTED");
     const calls = join(repository, ".arc-fixture", "host-calls");
@@ -961,6 +957,7 @@ async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture
   expect(reconciled, JSON.stringify(reconciled)).toMatchObject({ state: "reconciled", nextAction: "run-quality-gates",
     payload: { merge: "made", mergedHead: await git(repository, ["rev-parse", "HEAD"]) } });
   await pushHead(fixture);
+  await markAgain(fixture);
   const stale = await runCheckpoint(fixture);
   expect(stale, JSON.stringify(stale)).toMatchObject({
     state: "publication-required",
@@ -969,6 +966,23 @@ async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture
     remedy: { argv: ["arc", "review", "pre-publication", WORK_UNIT] },
   });
   return { fixture, stale };
+}
+
+/** mark every criterion again at the current head, as the checkpoint asks once a base merge moved it with review off */
+async function markAgain(fixture: LandingFixture): Promise<void> {
+  const owed = await runCheckpoint(fixture);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ state: "blocked", reason: "review-closure-open",
+    payload: { closure: { blockers: [{ kind: "criteria-marks-owed" }] } } });
+  const { repository, env } = fixture;
+  const review = async (args: readonly string[], request: object) => {
+    const run = await runArcWithStdin(["review", ...args, "-"], repository, JSON.stringify(request), { env });
+    expect(run.exitCode, run.stdout + run.stderr).toBe(0);
+    return JSON.parse(run.stdout) as unknown;
+  };
+  const { sizedAt } = launchSizing(await review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true }));
+  expect(await review(["launch", "--json"], { schemaVersion: 1, purpose: "marks-only", sizedAt,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:src/example.ts", deviation: null }] }))
+    .toMatchObject({ state: "recorded" });
 }
 
 async function pushHead(fixture: LandingFixture): Promise<void> {
@@ -1016,6 +1030,7 @@ describe("a shipped singleton whose publication an overlapping base merge left s
     await pushHead(fixture);
     const refreshed = await runJson(fixture, argv.slice(1));
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
+    await markAgain(fixture);
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
   }, 120_000);
 });
