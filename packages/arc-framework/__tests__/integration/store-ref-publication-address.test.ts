@@ -1,6 +1,6 @@
 /** state publication selects one effective address in its invoking checkout */
 import { expect, it, vi } from "vitest";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleSync } from "../../src/handlers/sync.js";
 import { runStateLeg } from "../../src/handlers/sync-state-leg.js";
@@ -76,6 +76,39 @@ it("checks fresh addresses when admitting pending state", async () => {
   expect(pushed.publishes).toEqual([expect.objectContaining({ status: "failed", failure: { code: "multiple-push-addresses", class: "recoverable",
     condition: `Remote origin has multiple push addresses: ${origin}, ${mirror}.`, remedy: expect.any(Object) } })]);
   expect((await remote("git", ["for-each-ref", ref])).stdout).toBe("");
+}, timeout);
+
+it("names the address of an accepted push when the store has to be reopened before it is recorded", async () => {
+  const { publisher, name, origin, remote } = await refPublicationFixture("backing"), { ports, gitDir } = publisher;
+  if (!gitDir) throw new Error("A backing store needs its own directory");
+  success(await publisher.store.write(record));
+  let step: "pending" | "accepted" | "away" | "reopened" = "pending";
+  const reopen = async (): Promise<void> => {
+    if (step !== "away") return;
+    step = "reopened";
+    await rename(`${gitDir}-away`, gitDir);
+  };
+  const store = createRefStore({ ...ports,
+    exec: async (...args) => {
+      await reopen();
+      const result = await ports.exec(...args);
+      if (args[1].includes("push")) step = "accepted";
+      return result;
+    },
+    execInput: async (...args) => {
+      await reopen();
+      if (step !== "accepted") return ports.execInput(...args);
+      step = "away";
+      await rename(gitDir, `${gitDir}-away`);
+      throw Object.assign(new Error("The store directory is gone."), { code: "ENOENT", path: join(gitDir, "HEAD") });
+    } });
+  const { output } = makeCapturingSyncOutput(), notes: string[] = [];
+  output.log.info = line => { notes.push(line); };
+  expect(await runStateLeg({ store, cwd: publisher.root, context: makeInteractionContext(), output }))
+    .toMatchObject({ failed: false, state: { push: { result: "success", remote: name, address: origin } } });
+  expect(step).toBe("reopened");
+  expect(notes).toEqual([`State pushed to ${name} (${origin}).`]);
+  expect((await remote("git", ["for-each-ref", "--format=%(refname)", ref])).stdout).toBe(ref);
 }, timeout);
 
 it("shows the publisher and distinct tracked pointer in sync and remote inspection", async () => {

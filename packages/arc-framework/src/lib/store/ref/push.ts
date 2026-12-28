@@ -116,7 +116,8 @@ async function publishRefAttempt(context: RefBackendContext, loop: PushLoop): Pr
   if (resolved.states.some(({ status }) => status !== "move-unfinished") || resolved.pulls.length) return stoppedRefPublication(context, loop, resolved);
   const remote = designation.pushes[0];
   if (!remote) return { status: "ok", result: { states: statePushStates([{ status: "no-remote" }], await context.identity()), pulls: loop.pulls, publishes: [] } };
-  loop.destination = { remote: remote.name };
+  // a retry to the same remote keeps the address an accepted push already reached
+  if (loop.destination?.remote !== remote.name) loop.destination = { remote: remote.name };
   const { pulled, merged } = await pullPushBasis(source, remote.name, loop);
   if (pulled.status === "refused") return namedPushRefusal(loop, pulled.refusal);
   loop.pulls.push(...pulled.result.pulls);
