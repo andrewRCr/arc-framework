@@ -145,3 +145,20 @@
   is adjacent (planning pipeline) but owns iteration _content_, not entry _establishment_.
 - _Captured during:_ `recovery-hardening` grooming via ad-hoc `/arc-plan`, 2026-07-04.
 
+### `[ ]` **Stop asking which AI tools a project uses at install**
+
+- _Shapes:_ `` what `arc init` and `arc join` ask, and where they write skills (with entries `56e9cbba` and `f0708746`) ``
+- _Created:_ `2026-12-28`
+- _Id:_ `6d882044`
+
+- _Observation:_ `arc init` and `arc join` ask a person to pick from 13 tools, only to decide where skill copies go.
+  Ten of the 13 share `.agents/skills/`, and Claude Code documents only `.claude/skills/`, so the answer rarely changes
+  more than those two folders. The stored answer also causes faults: an update writes skills for the manifest's tools
+  instead of the clone's, `--tools` is ignored with `arc init --reconfigure`, and no command changes the manifest's
+  tools (project inbox `ddafba2c`, its Tools note).
+- _Approach:_ drop the question and write both folders for everyone, with `--tools` as the override. Establish first:
+  whether Augment and Antigravity now read `.agents/skills/` reliably (ADR-011 says neither did in March 2026); whether
+  a tool that reads both folders lists each skill twice; what replaces the existing-folder detection and Codex's
+  `agents/openai.yaml`; and how an installed project moves over without leaving old copies. Amend ADR-011. First-class
+  support for further tools stays with `agent-platform-support`.
+- _Captured during:_ planning what a first-time user sees before launch
