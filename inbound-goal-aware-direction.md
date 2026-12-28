@@ -153,3 +153,19 @@
 
 - _Captured during:_ `naming-conventions` draft-design, design review pass 1.
 
+### `[ ]` **Design the goals half now, and move the recommender to a later unit**
+
+- _Shapes:_ `§ Scope and decomposition seams, the predicted cut; § The recommender`
+- _Created:_ `2026-12-28`
+- _Id:_ `d65c1eb6`
+
+- _Observation:_ the draft held both halves together until the store's records were typed. They are now. The goals half
+  needs nothing that isn't shipped. The recommender's best input is the typed links `work-item-relations` adds, so it
+  would be designed twice if it came first.
+
+- _Approach:_ take the predicted cut. This unit keeps what a person or project writes about direction, how it is kept
+  and edited, and at least one place where ARC shows it. The recommender, its capacity mode and its Errand-queue arm go
+  to a new unit that follows `work-item-relations`, along with the inbound entries it owns. State what is lost until
+  that unit lands: ARC shows the goals but suggests no next work from them.
+
+- _Captured during:_ the 2026-12-28 ordering of planned work.
