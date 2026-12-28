@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,3 +40,20 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse(any("/initial-setup/" in step["path"] for step in reads.values()))
         run("npm", "test")
         self.assertEqual(run("git", "status", "--porcelain"), "")
+
+    def test_passage_versions_share_history(self):
+        build = support.head_build()
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, ARC_EVALS_HOME=root))
+        script = workfolder.REPOSITORY / "evals/project/prepare.py"
+        listing = workfolder.REPOSITORY / "evals/texts/handoff.toml"
+        kept, cut = (prepare.prepared(build, script, "installed", [], text=(m, listing)) for m in ("keep", "cut"))
+
+        def git(path, *args):
+            return subprocess.run(["git", *args], cwd=path, check=True, capture_output=True, timeout=10).stdout
+
+        self.assertEqual(git(kept, "log", "--format=%s %an %aI %cI"), git(cut, "log", "--format=%s %an %aI %cI"))
+        self.assertEqual([git(path, "status", "--porcelain") for path in (kept, cut)], [b"", b""])
+        path = ".arc/system/workflows/arc/session-lifecycle/session-init.md"
+        self.assertIn("State authority and mismatches", (kept / path).read_text())
+        self.assertNotIn("State authority and mismatches", (cut / path).read_text())

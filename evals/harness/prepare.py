@@ -1,5 +1,6 @@
 import fcntl
 import hashlib
+import json
 import os
 import shlex
 import shutil
@@ -46,7 +47,8 @@ def _key(commit: str, script: Path, state: str, files: list[Path]) -> str:
     return digest.hexdigest()
 
 
-def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path]) -> Path:
+def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path],
+             *, text: tuple[str, Path] | None = None) -> Path:
     """cache a scenario's repository by build, state and inputs
 
     the script starts as <python> <script> <state> <folder> with folder as its cwd.
@@ -55,7 +57,11 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path]) 
     ARC_EVAL_PROJECT points to the read-only shared project and its preparing script.
     """
     script = script.resolve()
-    files = sorted({Path(path).resolve() for path in own_files})
+    inputs = {Path(path).resolve() for path in own_files}
+    helper = Path(__file__).with_name("passages.py")
+    if text:
+        inputs.update((helper, text[1].resolve()))
+    files = sorted(inputs)
     repair = f'"${{EDITOR:-vi}}" {shlex.quote(str(script))}'
     cli = build.install / "node_modules/.bin/arc"
     if not cli.is_file() or not os.access(cli, os.X_OK):
@@ -65,7 +71,8 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path]) 
     script_path = _INPUTS / script.relative_to(base)
     cache = workfolder.sub("prepared")
     try:
-        key = _key(build.commit, script, state, files)
+        key_state = repr((state, text)) if text else state
+        key = _key(build.commit, script, key_state, files)
         entry = cache / key
         repository = entry / _TRIAL.name
         complete = entry / ".complete"
@@ -78,9 +85,18 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path]) 
             repository.mkdir(parents=True)
             binds = [(build.install, _ARC, False), (PROJECT, _SHARED, False), (repository, _TRIAL, True)]
             binds += [(path, _INPUTS / path.relative_to(base), False) for path in {script, *files}]
+            env = {"ARC_EVAL_PROJECT": str(_SHARED), "PYTHONDONTWRITEBYTECODE": "1"}
+            if text:
+                record = entry / "text.json"
+                record.touch()
+                target = _INPUTS.with_name(record.name)
+                binds.append((record, target, True))
+                env.update(ARC_EVAL_TEXT_HELPER=str(_INPUTS / helper.relative_to(base)),
+                           ARC_EVAL_TEXT=json.dumps([str(_INPUTS / text[1].resolve().relative_to(base)),
+                                                     str(target), text[0]]),
+                           GIT_AUTHOR_DATE="@946684800 +0000", GIT_COMMITTER_DATE="@946684800 +0000")
             with sandbox.offline([sys.executable, script_path, state, _TRIAL], binds=binds, cwd=_TRIAL,
-                                 env={"ARC_EVAL_PROJECT": str(_SHARED), "PYTHONDONTWRITEBYTECODE": "1"},
-                                 timeout=120) as process:
+                                 env=env, timeout=120) as process:
                 out, err = process.communicate(timeout=125)
                 if process.returncode:
                     output = (out + err).decode(errors="replace").rstrip()
@@ -88,7 +104,9 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path]) 
                                   f"(exit {process.returncode}).\n{output}", repair)
             if not (repository / ".git/HEAD").is_file():
                 raise Refusal(f"{script.name} did not leave a Git repository for {state!r}", repair)
-            if _key(build.commit, script, state, files) != key:
+            if text and not record.stat().st_size:
+                raise ValueError("The preparation script did not apply the passage list")
+            if _key(build.commit, script, key_state, files) != key:
                 raise Refusal(f"Preparation inputs changed while {script.name} ran", repair)
             complete.touch()
             return repository

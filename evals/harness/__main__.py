@@ -37,6 +37,9 @@ def main() -> int:
     show = commands.add_parser("show")
     show.add_argument("batch")
     show.set_defaults(run=lambda: print(batch.show(args.batch)))
+    read = commands.add_parser("read")
+    read.add_argument("batch")
+    read.set_defaults(run=lambda: print(batch.read(args.batch)))
     args = parser.parse_args()
     try:
         args.run()

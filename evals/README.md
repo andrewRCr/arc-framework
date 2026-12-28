@@ -107,13 +107,19 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    | `source`        | List of ARC source paths the scenario exercises, including both CLI code and loaded text. |
    | `own_files`     | List of extra files or folders to track, such as shared project inputs.                   |
    | `cases`         | Optional list of unique case names. Each case gets its own run.                           |
-   | `gate`          | Optional string naming the run a comparison rests on. The batch records it.               |
+   | `kind`          | Optional `screen`, `gate` or `comparison`.                                                |
+   | `gate`          | For a comparison, the earlier gate run as `batch:scenario` or `batch:scenario/case`.      |
+   | `misses`        | For a comparison, a sentence saying what could have slipped past it.                      |
    | `versions`      | One or more named tables such as `[versions.arc]`, with the fields below.                 |
 
    Each version has `opening`, the first message, or a list of scripted turns if there is no simulated person.
    `state` selects the starting repository to prepare. `arc` is `true` to mount the built ARC for the agent and
    `false` to leave it out. Use `{case}` in an opening or state for the case name. All versions name the same build,
    even a plain version with ARC left out. Give every version the same job and permission to act.
+   Use `cut` or `keep` to name a repository-relative TOML list under `evals/texts/`, such as
+   [handoff.toml](texts/handoff.toml). Each `[[passages]]` entry has a unique `name`, a project-relative `file`
+   and unique `first` and `last` anchors, both included in the cut. The shared preparer applies the list
+   before the ARC installation commit. `show` reports long cut lines still present in other Markdown.
    Use `single_message` for a single opening without a person. Two tasks allows `stop_token` and `max_turns`
    for the person's end marker and turn limit. An unfinished task can fail the mark and still count.
 
@@ -130,6 +136,7 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    fact and `trigger` to when to say it. Use the same person and facts in every version. Have the person answer when a
    question or proposal touches a fact, correct contradictions and avoid hints. Keep facts out of the starting
    repository, including Git history. A copied stretch of 30 characters after folding whitespace can cause refusal.
+   When cutting a stop's text, omit the person's word for the commit in every version so it cannot supply the rule.
    The person ends with `<<<END>>>`. The harness checks for facts volunteered, withheld or left contradicted.
 5. Write `scorer.py` or set `scorer` to a shared script. If the scorer needs an answer key, put it in `key.toml`
    or name it with `key`. The scorer runs outside the sandbox. Import only `scoring` from the harness.
@@ -189,9 +196,10 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 
 Read the scenario's mark and rule with its kept scores. Use the attempt records for usage, time and actions.
 
-- Use each run by itself, and act only when its repeats agree, since three trials are too few to average. When they
-  disagree, the result is a lead. It decides nothing, and no trial is added to the run. A planned comparison with ten
-  trials per side uses its own fixed rule and requires a passed full-text run first.
+- `python3 -m evals.harness read <batch>` reads each complete screen, gate or comparison for its recorded model.
+  Return `checks["pass"] = True` on a right trial. A screen runs one version three times and prices a gate and
+  comparison if a trial goes wrong. A gate keeps the text for three trials. A comparison needs a matching passed
+  gate and runs ten fresh trials each with the text kept and cut on the same list. Follow `rule.md` for other runs.
 - A result applies to its model, reasoning level and coding tool. Three repeats can show only a large difference.
   A smaller effect is a lead. A version with a missing trial gives counts only, since a planned outcome is unknown.
 - Fresh reviews of unchanged text tell you about that first reading. A second pass or a review of fixes has

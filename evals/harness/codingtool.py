@@ -2,8 +2,10 @@ import json
 import re
 import subprocess
 import tempfile
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -251,7 +253,7 @@ def _evidence(rows: list[dict], child: bool, tools: dict[str, ToolCall]) -> tupl
         message = row.get("message") or {}
         at, cwd = row.get("timestamp", ""), row.get("cwd", "")
         if _prompt(row):
-            events.append(Evidence("text", _text(message.get("content", ""))))
+            events.append(Evidence("text", _text(message.get("content", "")), ref="input"))
         elif _model(row):
             for block in _blocks(row):
                 if block.get("type") == "text":
@@ -262,6 +264,8 @@ def _evidence(rows: list[dict], child: bool, tools: dict[str, ToolCall]) -> tupl
                         events.append(Evidence(kind, block["input"].get("prompt", ""), ref=block["id"],
                                                response=message.get("id", "")))
         elif row.get("type") == "user":
+            if not row.get("isVisibleInTranscriptOnly") and (text := _text(message.get("content", ""))):
+                events.append(Evidence("input", text))
             for block in _blocks(row):
                 if block.get("type") != "tool_result":
                     continue
@@ -314,6 +318,23 @@ def read_session(home: Path) -> Session:
     traces = tuple(_evidence(rows, child, tools) for child, rows in ordered)
     return Session(tuple(calls.values()), tuple(tools.values()), any(_usage_limit(row) for row in rows),
                    traces, tuple(problem for _, problem in sorted(turns, key=lambda t: t[0])), unreadable)
+
+
+def shown(session: Session) -> Iterator[str]:
+    """return delivered text, joining adjacent numbered reads of the same file"""
+    reads = {call.id: call.input.get("file_path") for call in session.tools if call.name == "Read"}
+    files = defaultdict(lambda: defaultdict(set))
+    for trace in session.traces:
+        for item in trace:
+            if item.kind in ("input", "output", "fork") or item.ref == "input":
+                yield re.sub(r"(?m)^[ ]*\d+\t", "", item.text) if item.kind == "output" else item.text
+            if item.kind == "output" and (path := reads.get(item.ref)):
+                for number, line in re.findall(r"(?m)^[ ]*(\d+)\t(.*)$", item.text):
+                    files[Path(item.workspace) / path][int(number)].add(line)
+    for lines in files.values():
+        numbered = sorted((i, next(iter(values))) for i, values in lines.items() if len(values) == 1)
+        for _, block in groupby(enumerate(numbered), key=lambda item: item[1][0] - item[0]):
+            yield "\n".join(line for _, (_, line) in block)
 
 
 _FENCE = re.compile(r"\A```(?:json)?\s*\n(.*)\n```\Z", re.S)

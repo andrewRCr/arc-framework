@@ -14,7 +14,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import arcbuild, batch, codingtool, prepare, refusal, runner, scenario, slipcheck
+from evals.harness import arcbuild, batch, codingtool, passages, prepare, refusal, runner, scenario, slipcheck
 from evals.harness import toolset, validity, workfolder
 
 FACT = "The west shelf cannot hold more than twenty books all at once."
@@ -179,6 +179,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(loaded.scorer, self.default / "scorer.py")
         self.start()
         self.assertEqual({row["scenario"] for row in self.records()}, {"shelf"})
+        self.assertIn("evals/scenarios/shelf/rule.md", batch.read("example"))
 
     def test_settings_refuse_typos_and_omissions(self):
         for old, new, field in (("steps = 20\n", "", "steps"), ("turn_seconds", "turn_second", "turn_second"),
@@ -501,3 +502,125 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(self.scores), 1)
         self.resume(cap=7)
         self.assertEqual(len(self.turns), 1)
+
+    def text_fixture(self):
+        line = "Check the ledger against the stored record before reporting this interruption."
+        (self.prepared / "rules.md").write_text(
+            f"Keep this line.\n{line}\nKeep this line.\nSecond unique line.\nKeep this line.\n")
+        (self.prepared / "other.md").write_text("Set the total against the stored record before reporting the week.\n")
+        listing = self.repo / "evals/texts/passage.toml"
+        listing.parent.mkdir(exist_ok=True)
+        listing.write_text('[[passages]]\nname="ledger"\nfile="rules.md"\n'
+                           'first="Check the ledger"\nlast="Second unique line."\n')
+        return listing, line
+
+    def test_exact_passage_and_refusals(self):
+        listing, _ = self.text_fixture()
+        path = self.prepared / "rules.md"
+        original = path.read_bytes().replace(b"\n", b"\r\n")
+        path.write_bytes(original)
+        passages.apply(self.prepared, listing, cut=True)
+        self.assertEqual(path.read_bytes(), b"Keep this line.\r\n\r\nKeep this line.\r\n")
+        for content, reason in ((b"Missing\n", "0"), (original * 2, "2")):
+            path.write_bytes(content)
+            with self.assertRaisesRegex(ValueError, reason):
+                passages.apply(self.prepared, listing, cut=True)
+            self.assertEqual(path.read_bytes(), content)
+
+    def test_duplicate_line_is_reported(self):
+        listing, line = self.text_fixture()
+        (self.prepared / "extra.md").write_text(f"> {line}\n")
+        record = passages.apply(self.prepared, listing, cut=True)
+        self.make("shelf", SETTINGS + 'cut = "evals/texts/passage.toml"\n')
+        self.save()
+        self.prepared.with_name("text.json").write_text(json.dumps(record))
+        self.start()
+        self.assertIn(f"extra.md: {line}", batch.show("example"))
+        self.assertEqual(len(self.scores), 3)
+
+    def test_version_retry(self):
+        listing, line = self.text_fixture()
+        self.prepared.with_name("text.json").write_text(json.dumps(passages.apply(self.prepared, listing, cut=False)))
+        for mode in ("keep", "cut"):
+            self.make("shelf", SETTINGS + f'{mode} = "evals/texts/passage.toml"\n')
+
+            def play(folder, **kw):
+                self.attempt(folder, **kw)
+                correct = kw["repeat"] == 3 or kw["repeat"] == 1 and folder.name.endswith("2")
+                chunks = ["1\tKeep this line.", "9\t" + (self.prepared / "other.md").read_text()]
+                if mode == "keep" and correct:
+                    chunks = [f"2\t{line}", "3\tKeep this line.\n4\tSecond unique line."]
+                path, = (folder / "agent/home").rglob("*.jsonl")
+                saved = path.read_text().splitlines(keepends=True)
+                if not correct and mode == "cut":
+                    chunks = ["4\tSecond unique line."]
+                    path = path.with_suffix("") / "subagents" / "agent-read.jsonl"
+                    path.parent.mkdir(parents=True)
+                    saved = []
+                # the coding tool records a tool-use block followed by the user tool result
+                reads = []
+                for i, chunk in enumerate(chunks):
+                    key = f"read-{i}"
+                    call = dict(type="tool_use", id=key, name="Read", input=dict(file_path="/shelf/rules.md"))
+                    result = dict(type="tool_result", tool_use_id=key, content=chunk)
+                    reads += [dict(type="assistant", message=dict(model="fixture", content=[call])),
+                              dict(type="user", message=dict(content=[result]))]
+                path.write_text("".join(saved[:1] + [json.dumps(item) + "\n" for item in reads] + saved[1:]))
+
+            self.start(name=mode, rehearsal=True, actions=batch.Actions(play, self.slip, self.score))
+            rows = [json.loads(path.read_bytes()) for path in sorted(
+                self.location.with_name(mode).rglob("attempt.json"))]
+            self.assertEqual([row["verdict"] for row in rows], ["void", "valid", "void", "void", "valid"])
+            self.assertIn("kept text" if mode == "keep" else "cut text", rows[0]["reasons"][0])
+            self.assertIn("complete", batch.show(mode))
+
+    def test_screen_price_without_starting(self):
+        self.make("shelf", 'kind="screen"\n' + SETTINGS)
+        self.save()
+        outcomes = iter((False, None, True))
+
+        def score(folder, spec, **kw):
+            result = next(outcomes)
+            (folder / "score.json").write_text(json.dumps(dict(checks={"pass": result}, left_out=result is None)))
+
+        self.start(actions=batch.Actions(self.attempt, self.slip, score))
+        result = batch.read("example")
+        self.assertIn("stays loaded", result)
+        self.assertIn("23 tokens", result)
+        self.assertEqual((len(self.turns), len(list(self.location.parent.glob("*/batch.json")))), (3, 1))
+
+    def test_comparison_uses_its_gate_only(self):
+        self.text_fixture()
+        self.prepared.with_name("text.json").write_text('{"windows": {}, "duplicates": []}')
+        kept = 'keep="evals/texts/passage.toml"\n'
+        self.make("full", 'kind="gate"\n' + SETTINGS + kept)
+        self.make("shelf", 'kind="comparison"\ngate="earlier:full"\nmisses="A later session may differ."\n'
+                  + SETTINGS.replace("trials = 3", "trials = 10") + kept
+                  + SETTINGS[SETTINGS.index("[versions."):].replace("versions.plain", "versions.cut")
+                  + kept.replace("keep", "cut"))
+        self.save()
+
+        def score(folder, spec, **kw):
+            (folder / "score.json").write_text(json.dumps(dict(checks={"pass": True},
+                left_out=folder.is_relative_to(self.location) and folder.parent.name == "0018")))
+
+        actions = batch.Actions(self.attempt, self.slip, score)
+        self.start("shelf", name="absent", actions=actions)
+        self.assertIn("counts only", batch.read("absent"))
+        self.start("full", name="earlier", actions=actions)
+        self.start("shelf", actions=actions)
+        self.assertIn("earlier:full", batch.read("example"))
+        self.assertIn("counts only", batch.read("example"))
+        last = next(self.location.rglob("0018/try-0001/score.json"))
+        last.write_text('{"checks":{"pass":true}}')
+        self.assertIn("candidate to cut", batch.read("example"))
+        gate = self.location.with_name("earlier")
+        original = (gate / "batch.json").read_text()
+        data = json.loads(original)
+        data["runs"]["full"]["terms"]["models"]["agent"] = "another"
+        (gate / "batch.json").write_text(json.dumps(data))
+        self.assertIn("counts only", batch.read("example"))
+        (gate / "batch.json").write_text(original)
+        for saved in gate.rglob("score.json"):
+            saved.write_text('{"checks":{"pass":false}}')
+        self.assertIn("counts only", batch.read("example"))

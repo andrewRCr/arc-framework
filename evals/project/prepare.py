@@ -90,6 +90,9 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) ->
     run("arc", "save")
     _finish_setup(folder)
     run("arc", "save")
+    if helper := os.environ.get("ARC_EVAL_TEXT_HELPER"):
+        import runpy
+        runpy.run_path(helper)["prepare"](folder)
     commit("chore: install and set up ARC")
 
     if state == "planned":

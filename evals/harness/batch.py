@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from . import arcbuild, codingtool, hidden, judge, prepare, runner, sandbox, scenario, scoring, slipcheck, toolset
 from . import trial, validity, workfolder
+from . import passages, reading
 from .refusal import Refusal
 
 _COMMAND = "python3 -m evals.harness"
@@ -114,9 +115,18 @@ def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool) -> dict:
         names = ", ".join(row[3:] for row in dirty.split("\0") if row)
         raise Refusal(f"Uncommitted changes in {names}", f"git status -- {shlex.join([*paths, lock])}")
     tracked = _git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths)
-    return {"commit": _git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"),
-            "scenario files": {path: _digest(repo / path) for path in tracked.split("\0") if path},
-            "lock file": _digest(toolset.LOCK), "models": codingtool.MODELS.copy()}
+    files = {path: _digest(repo / path) for path in tracked.split("\0") if path}
+    terms = {"commit": _git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"),
+             "scenario files": files, "lock file": _digest(toolset.LOCK), "models": codingtool.MODELS.copy()}
+    if spec.kind in ("gate", "comparison"):
+        full = next(v for v in spec.versions.values() if v.text[0] == "keep")
+        skip = {*spec.documents.values(), spec.scorer, spec.folder / "scenario.toml"}
+        inputs = {str((repo / p).relative_to(spec.folder)) if (repo / p).is_relative_to(spec.folder) else p: digest
+                  for p, digest in files.items() if repo / p not in skip}
+        terms["gate basis"] = dict(files=inputs, scorer=_digest(spec.scorer), prepare=_digest(spec.prepare),
+                                   opening=full.opening, state=full.state, arc=full.arc,
+                                   listing=str(full.text[1].relative_to(repo)))
+    return terms
 
 
 def _versions() -> list[str]:
@@ -209,6 +219,7 @@ class _Batch:
         self.plans = _plans(root, data)
         self.specs = {}
         self.prepared = {}
+        self.text = {}
         self.lock = RLock()
         self.live = {}
         self.limited = set()
@@ -285,7 +296,11 @@ class _Batch:
             self.specs[key] = (spec, build)
             for name, version in spec.versions.items():
                 state = version.state.replace("{case}", run["case"] or "")
-                path = prepare.prepared(build, spec.prepare, state, spec.own_files)
+                path = prepare.prepared(build, spec.prepare, state, spec.own_files, text=version.text)
+                if version.text:
+                    text = _read(path.parent / "text.json")
+                    self.text[key, name] = text["windows"]
+                    run.setdefault("text", {})[name] = text["duplicates"]
                 facts = tuple(fact.text for fact in spec.facts.values())
                 if (path, facts) not in checked:
                     hidden.search_repository(path, facts)
@@ -336,6 +351,9 @@ class _Batch:
                 evidence, record, sessions=sessions, token_files=dict.fromkeys(ledger["removed"]),
                 allowed_stops=spec.allowed_stops, approved_tools=codingtool.APPROVED,
                 facts=(fact.text for fact in spec.facts.values()))
+            if text := spec.versions[plan.version].text:
+                verdict = verdict.with_reasons(*passages.reasons(
+                    text[0], self.text[plan.run, plan.version], codingtool.shown(sessions["agent"])))
             row = json.loads(safe) or self.identity(plan)
             row.update(rehearsal=self.data["rehearsal"], tokens=_use(path, ledger["use"]), verdict=None)
             if verdict.kind != "valid":
@@ -451,7 +469,7 @@ class _Batch:
             self.stop(str(error), hold=True)
         for run in self.data["runs"].values():
             if run["status"] == "open" and _complete(run, self.plans):
-                run["status"] = "complete"
+                run.update(status="complete", completed=datetime.now(timezone.utc).isoformat())
         self.save()
 
 
@@ -483,14 +501,19 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
                 terms = _terms(spec, commit, rehearsal=rehearsal)
                 terms["locked versions"] = _versions()
                 versions = sorted(spec.versions, key=lambda item: not spec.versions[item].arc)
+                rule = spec.documents["rule"] or spec.folder / "rule.md"
                 for case in cases:
                     key = f"{label}/{case}" if case else label
                     selected[key] = spec
-                    data["runs"][key] = dict(name=f"{name}:{key}", selector=key, scenario=label, case=case,
-                                             scenario_commit=_git("rev-parse", "HEAD"), terms=terms, source=spec.source,
-                                             status="open", started=datetime.now(timezone.utc).isoformat(),
-                                             gate=spec.gate, trials=[(v, i) for i in range(1, spec.trials + 1)
-                                                                     for v in versions])
+                    data["runs"][key] = dict(
+                        name=f"{name}:{key}", selector=key, scenario=label, case=case,
+                        scenario_commit=_git("rev-parse", "HEAD"), terms=terms, source=spec.source,
+                        status="open", started=datetime.now(timezone.utc).isoformat(),
+                        gate=spec.gate, kind=spec.kind, misses=spec.misses,
+                        trials=[(v, i) for i in range(1, spec.trials + 1) for v in versions],
+                        rule=str(rule.relative_to(workfolder.REPOSITORY)),
+                        keep=next((v for v in versions if spec.versions[v].text and spec.versions[v].text[0] == "keep"),
+                                  None))
             batch.prepare(selected)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             raise Refusal(str(error), command) from error
@@ -548,6 +571,79 @@ def show(name: str) -> str:
         elif _complete(row, plans):
             status = "complete"
         lines.append(f"{key}: {status}")
+        for version, duplicates in row.get("text", {}).items():
+            lines.extend(f"{version} still has a cut line in {line}" for line in duplicates)
         if status == "open" and row.get("difference"):
             lines.append(row["difference"])
+    return "\n".join(lines)
+
+
+def _outcomes(plans: list[Planned], models: dict) -> tuple[dict, set, bool]:
+    outcomes, levels, mixed = {}, set(), False
+    for plan in plans:
+        outcome = None
+        if plan.standing() == "counted":
+            attempt = plan.last()
+            score = _read(attempt / "score.json", {})
+            outcome = "right" if score.get("checks", {}).get("pass") is True else "wrong"
+            row = _read(attempt / "attempt.json")
+            levels.update(row.get("agent_reasoning", ()))
+            mixed |= any(answer != models.get(role) for role, answers in row.get("models", {}).items()
+                         for answer in answers)
+        outcomes.setdefault(plan.version, []).append(outcome)
+    return outcomes, levels, mixed or len(levels) > 1
+
+
+def _passed_gate(root: Path, data: dict, run: dict, levels: set) -> bool:
+    name, _, selector = run["gate"].partition(":")
+    if not scenario.name_ok(name) or name == root.name:
+        return False
+    previous = _path(name)
+    saved = _read(previous / "batch.json", {})
+    gate = saved.get("runs", {}).get(selector, {})
+    if (gate.get("kind") != "gate" or gate["status"] != "complete" or gate["completed"] >= run["started"]
+            or gate["case"] != run["case"] or saved["rehearsal"] and not data["rehearsal"]
+            or any(gate["terms"].get(k) != run["terms"][k]
+                   for k in ("commit", "models", "lock file", "locked versions", "gate basis"))):
+        return False
+    plans = [p for p in _plans(previous, saved) if p.run == selector]
+    outcomes, gate_levels, mixed = _outcomes(plans, gate["terms"]["models"])
+    return not mixed and gate_levels == levels and reading.gate(outcomes.get(gate["keep"], [])) == reading.PASSED
+
+
+def read(name: str) -> str:
+    """read completed runs from their kept outcomes and recorded terms"""
+    root = _path(name)
+    data = _load(root)
+    plans = _plans(root, data)
+    lines = []
+    for key, run in data["runs"].items():
+        kind = run.get("kind")
+        if not kind:
+            rule = run.get("rule", f"evals/scenarios/{run['scenario']}/rule.md")
+            lines.append(f"{key} has no table reading. See {rule}")
+        elif run["status"] == "complete":
+            own = [p for p in plans if p.run == key]
+            models = run["terms"]["models"]
+            outcomes, levels, mixed = _outcomes(own, models)
+            result = reading.COUNTS
+            if not mixed:
+                if kind == "screen":
+                    result = reading.screen(next(iter(outcomes.values())))
+                elif kind == "gate":
+                    result = reading.gate(outcomes[run["keep"]])
+                elif _passed_gate(root, data, run, levels):
+                    full = run["keep"]
+                    result = reading.comparison(outcomes[full], next(v for k, v in outcomes.items() if k != full))
+            model = ", ".join([models["agent"], *sorted(levels)])
+            lines.append(f"{key} ({kind}, {model}): {result}")
+            for version, values in outcomes.items():
+                lines.append(f"  {version}: {values.count('right')} right, {values.count('wrong')} wrong, "
+                             f"{values.count(None)} missing")
+            if result == reading.STAYS:
+                lines.append(f"  Comparison with its gate (23 trials): {23 * _spent(own) / len(own):.0f} tokens")
+            elif result == reading.COUNTS and kind == "screen":
+                lines.append("  Passage stays loaded.")
+            if kind == "comparison":
+                lines += [f"  Gate: {run['gate']}", f"  What could have slipped past: {run['misses']}"]
     return "\n".join(lines)

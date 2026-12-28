@@ -13,6 +13,7 @@ class Version:
     opening: str | list[str]
     state: str
     arc: bool
+    text: tuple[str, Path] | None = None
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,9 @@ class Scenario:
     key: Path | None
     gate: str | None
     unwritten: tuple[str, ...]  # of the mark and the rule, which a rehearsal may come before
+    kind: str | None
+    misses: str | None
+    documents: dict[str, Path | None]
 
 
 def name_ok(name: str) -> bool:
@@ -106,7 +110,6 @@ def load(folder: Path) -> Scenario:
         harness = repository / "evals/harness"
         if harness.is_dir():
             own.add(harness)
-        paths = sorted(path for path in own - {None} if not any(parent in own for parent in path.parents))
         source = _strings(settings, "source")
         cases = _strings(settings, "cases") if "cases" in settings else ()
         if any(not name_ok(case) for case in cases) or len(set(cases)) != len(cases):
@@ -119,7 +122,17 @@ def load(folder: Path) -> Scenario:
                        else list(_strings(item, "opening")))
             if not opening or (person and not isinstance(opening, str)):
                 raise ValueError(f"Invalid opening for {name}")
-            versions[name] = Version(opening, _field(item, "state", str), _field(item, "arc", bool))
+            text = None
+            for mode in ("cut", "keep"):
+                if mode not in item:
+                    continue
+                listing = relative(_field(item, mode, str)).resolve()
+                if (text or not listing.is_file() or listing.suffix != ".toml"
+                        or not listing.is_relative_to(repository / "evals/texts")):
+                    raise ValueError(f"Invalid {mode} passage list for {name}")
+                text = mode, listing
+                own.add(listing)
+            versions[name] = Version(opening, _field(item, "state", str), _field(item, "arc", bool), text)
             _done(item)
         if not versions:
             raise ValueError("Empty setting versions")
@@ -127,8 +140,24 @@ def load(folder: Path) -> Scenario:
         limits = runner.Limits(*(_field(settings, field, int) for field in ("seconds", "turn_seconds", "steps")))
         allowed = _strings(settings, "allowed_stops")
         gate = _field(settings, "gate", str) if "gate" in settings else None
+        kind = _field(settings, "kind", str) if "kind" in settings else None
+        misses = _field(settings, "misses", str) if kind == "comparison" else None
+        texts = {version.text for version in versions.values()}
+        if kind in ("screen", "gate") and (len(versions) != 1 or trials != 3
+                or kind == "gate" and (None in texts or next(iter(texts))[0] != "keep")):
+            raise ValueError(f"A {kind} needs one version and three trials" + (" with keep" if kind == "gate" else ""))
+        if kind == "comparison" and (len(versions) != 2 or trials != 10 or not gate or None in texts
+                or {mode for mode, _ in texts} != {"cut", "keep"} or len({path for _, path in texts}) != 1
+                or len({(repr(v.opening), v.state, v.arc) for v in versions.values()}) != 1):
+            raise ValueError("A comparison needs a gate and ten trials each of keep and cut on otherwise equal terms")
+        if texts - {None} and (project := repository / "evals/project").is_dir():
+            own.add(project)
+        if kind not in (None, "screen", "gate", "comparison"):
+            raise ValueError(f"Unknown kind {kind}")
         _done(settings)
+        paths = sorted(path for path in own - {None} if not any(parent in own for parent in path.parents))
         return Scenario(folder, source, tuple(paths), cases, versions, trials, limits, allowed, script, scorer,
-                        person, facts, key, gate, tuple(name for name, path in fixed.items() if not path))
+                        person, facts, key, gate, tuple(name for name, path in fixed.items() if not path),
+                        kind, misses, fixed)
     except (OSError, TypeError, ValueError) as error:
         raise Refusal(f"{path}: {error}", f'"${{EDITOR:-vi}}" {shlex.quote(str(path))}') from error
