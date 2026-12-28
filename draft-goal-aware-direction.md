@@ -389,6 +389,24 @@ neighbors, not prerequisites.
 - **`none`, meeting none of the criteria:** the personal document is stored and published as a person's other records
   are, which adds no rule; the cost statement is an analysis, not a decision.
 
+## Inbound dispositions
+
+The pass that made this draft ready settled the unit's eleven inbound entries:
+
+| Entry      | Outcome                  | Fold location                                                                                    | Reason for a rejection or dismissal                                                                                                                                                          |
+| ---------- | ------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ee8b8df8` | Fold                     | § Carried for the split                                                                          |                                                                                                                                                                                              |
+| `2c035270` | Fold                     | § Carried for the split                                                                          |                                                                                                                                                                                              |
+| `f121cc42` | Fold                     | § Scope boundary and § Distance for holds; § Carried for the split for offering resumable pauses |                                                                                                                                                                                              |
+| `67edc3df` | Fold                     | § Boundary with `work-item-relations`; § Carried for the split for the recommender's input       |                                                                                                                                                                                              |
+| `c4477e1d` | Fold                     | § The personal document; § Carried for the split for the recheck of what rested on privacy       |                                                                                                                                                                                              |
+| `3c382f8a` | Fold, the rest dismissed | § What a person writes, § Keeping it true                                                        | Dismissed: fields that vary by band (typed bands are cut), references to inbox entries (the personal document makes none), and a failing gate on a dangling name (it is flagged where shown) |
+| `72817e5e` | Fold                     | § Scope boundary, § What a person writes, § Distance                                             | Resume instructions and project doctrine are no part of direction: a pause holds the first, the project's rules the second                                                                   |
+| `d65c1eb6` | Fold                     | § Scope boundary, § Boundary fit                                                                 |                                                                                                                                                                                              |
+| `510af344` | Fold, one part rejected  | § How an entry leaves, § Distance                                                                | Rejected: a set size for the document. The block prints each outcome's first entries and counts the rest, and the record's cap is the bound                                                  |
+| `c46e42ae` | Fold                     | § Boundary with `work-item-relations`                                                            |                                                                                                                                                                                              |
+| `c2bc1569` | Dismiss                  |                                                                                                  | The rewrite removed both notes: no entry has an owner field, and the draft assigns nothing to `naming-conventions`                                                                           |
+
 ## Boundary fit
 
 The read returns a cut, then one unit.
@@ -420,6 +438,14 @@ Also for that unit, from the hand-kept plan:
 - the two questions it has to answer: what should start beside what is in motion, and whether anything could be moving
   that is not;
 - offering paused work that can resume, and pauses open to takers (inbound entry `f121cc42`);
+- a value counterpart to `Class` (inbound entry `ee8b8df8`): `Class` prices what work costs, and nothing records what it
+  buys. A coarse leverage value recorded beside `Class` at classification, such as core, multiplier or comfort, lets
+  heavy work of low leverage be questioned when it is picked;
+- inputs from the lifecycle view (inbound entry `2c035270`): `readLifecycleView` returns each unit's owner, cohort,
+  dependencies, priority, `Class` and pause, and the `--json` facts of `arc status --project` carry none of them. The
+  Inputs table below still names the readiness composition;
+- the point at which each dependency holds, which is activation, a named task or landing, read from
+  `work-item-relations`' typed edges once they exist and never from a person's order (inbound entry `67edc3df`);
 - a recheck of what rested on privacy (inbound entry `c4477e1d`): the text below calls the personal document
   unpublished, and it narrates where a person's order and the project's differ on that footing.
 
