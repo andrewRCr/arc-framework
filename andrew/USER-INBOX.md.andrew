@@ -997,6 +997,16 @@
   limits.
 - _Captured during:_ `test-suite-contention-hardening`, Task 6.5, so closeout cannot lose the reading.
 
+### `[ ]` **Before a store move deletes the old copy, check the new one at the address it was pushed to**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `28a18613`
+
+- _Observation:_ `arc store migrate --to` and a follow read the destination through its fetch address and copy to its push address. Before deleting the source's refs, `deleteFollowSource` and the remote move's delete round compare against the fetched view, and skip a row already equal there. If the two addresses reach different repositories, the push address can lack that row when the source's copy is deleted. Found by reading `follow-delete.ts`, `migrate-remote-delete.ts` and `migrate-remote-fetch.ts`; not reproduced.
+- _Approach:_ Reproduce it first with a destination whose fetch and push addresses are separate repositories. When the two addresses differ, list the push address and compare each row the copy skipped before the delete. On a mismatch, or when the push address can't be read, keep the source's copy, say why, and offer the retry. Move destinations with one address need no extra check.
+- _Files:_ `packages/arc-framework/src/lib/store/ref/follow-delete.ts`, `migrate-remote-delete.ts`, `migrate-remote-fetch.ts`
+- _Captured during:_ reading the store's move code
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
