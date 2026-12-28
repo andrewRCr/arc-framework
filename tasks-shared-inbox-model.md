@@ -404,8 +404,7 @@ review.
           already gone and reports it as absent, not as finished.
 
     - `[ ]` **4.4.c Say "queued"**
-        - Replace "execute-bound" in the text a person sees, starting with `buildErrandNextResult`. State kept in
-          checkout files keeps the term.
+        - The term stays in checkout files, in the code that serves them and in result field names.
 
 ### `[ ]` **4.5 Hold is retired, and the picker lists what waits — D2.1, D2.6**
 
