@@ -12,6 +12,10 @@ import type { MigrateReport } from "../commands.js";
 import { migrateNoticeFromPull } from "../commands.js";
 import { readSyncRefs } from "./sync-graph.js";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
+import { KEPT_SAVES_ROOT } from "./rollback-refs.js";
+
+/** Where the refs a layout carries live, versions set aside included; every step of a move reads the same roots. */
+export const LAYOUT_ROOTS = ["refs/arc/", "refs/arc-remotes/", KEPT_SAVES_ROOT];
 
 /** Copy preparation keeps its resulting refs private until the caller's one landing transaction. */
 export interface PreparedRefCopy { refs: Map<string, string>; notices: MigrateReport["notices"] }
@@ -21,7 +25,7 @@ export async function prepareRefCopy(context: RefBackendContext, source: Readonl
   const targetRef = (ref: string): string => targetRoot ? targetRoot + ref.slice("refs/arc/".length) : ref;
   const capture = async (): Promise<Map<string, string>> => targetRoot
     ? new Map([...(await readSyncRefs(context, targetRoot))].map(([ref, tip]) => ["refs/arc/" + ref.slice(targetRoot.length), tip]))
-    : readSyncRefs(context, ["refs/arc/", "refs/arc-remotes/"]);
+    : readSyncRefs(context, LAYOUT_ROOTS);
   const incoming = new Map([...source].filter(([ref]) => isStateRef(ref)));
   const requested = [...incoming.keys()].flatMap((ref) => {
     const history = HistoryRefSchema.safeParse(ref);

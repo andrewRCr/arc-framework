@@ -82,9 +82,13 @@ async function captureChangeWindow(context: RefBackendContext, window: RefChange
  */
 function backwardWindow({ ref, upper, lower, paths }: RefChangeWindow, rows: readonly HistoryCommit[]): StoreRefusal | undefined {
   if (lower === undefined || lower === upper || paths !== undefined || !isManifestRef(ref) || rows.some(({ parents }) => parents.includes(lower))) return undefined;
-  return { code: "record-rolled-back", class: "recoverable", refs: [ref],
-    condition: `The compared state holds ${ref} at ${upper.slice(0, 12)}, which does not descend from ${lower.slice(0, 12)}.`,
-    remedy: { text: "Run any arc command in this checkout: it names saves this ref lost outside ARC and how to restore them. Otherwise compare from a newer state." } };
+  return rolledBackWindow([ref], `The compared state holds ${ref} at ${upper.slice(0, 12)}, which does not descend from ${lower.slice(0, 12)}.`);
+}
+
+/** Refuse an interval over which a record went back or disappeared, since no list of changes describes it. */
+export function rolledBackWindow(refs: string[], condition: string): StoreRefusal {
+  return { code: "record-rolled-back", class: "recoverable", refs, condition,
+    remedy: { text: "Run any arc command in this checkout: it names saves lost outside ARC and how to restore them. Otherwise compare from a newer state." } };
 }
 
 async function changeWindowRows(context: RefBackendContext, window: RefChangeWindow,

@@ -9,6 +9,7 @@ import { readRefRepository } from "./repository.js";
 import { publisherLayout } from "./layout-state.js";
 import { readSyncRefs } from "./sync-graph.js";
 import { fetchLayoutObjects } from "./migrate-layout-build.js";
+import { unsettledSaves } from "./migrate-layout.js";
 import { copyRemoteMove, clearUnrecordedGathering, prepareRemoteGathering, remoteCopyReport, type RemoteCopy } from "./migrate-remote-copy.js";
 import { deleteRemoteSource } from "./migrate-remote-delete.js";
 import { forwardRemoteMove } from "./migrate-remote-forward.js";
@@ -39,6 +40,8 @@ async function performRemoteMove(context: RefBackendContext, code: RefBackendCon
   await fetchLayoutObjects(code, physical.repository?.gitDir ?? physical.repository?.commonDir ?? "", local);
   const active = resume;
   if (!trial && active && await remoteSwitchComplete(context, active)) return finishRemoteMove(code, active);
+  const lost = await unsettledSaves(physical);
+  if (lost) throw new MigrationRefusal({ code: "store", refusal: lost });
   return runRemoteMoveRounds(context, code, store, transports, local, trial, active);
 }
 

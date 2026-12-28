@@ -7,6 +7,7 @@ import { followFixture } from "../helpers/store/follow.js";
 import { createRemoteMover, personal, provenance } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
+import { follow, look } from "../helpers/store/rollback.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 const written = "Written while the follow was paused.\n";
@@ -47,6 +48,17 @@ it.each(["layout.rename", "layout.designation", "layout.deleted"])("undoes a fol
   expect(success(await follower.store.read({ reference: during })).content).toBe(written);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect((await h.remote("git", ["grep", "-F", written.trim(), "refs/arc/user/andrew/personal"])).stdout).toContain(written.trim());
+}, 60_000);
+
+it("waits to undo a follow while a save made during it is lost, then carries it back", async () => {
+  const overtaken = await overtakenInsideSwitch("layout.designation"), { follower, during } = overtaken, ref = "refs/arc/user/andrew/personal";
+  const from = success(await follower.store.version());
+  await follower.git(["update-ref", ref, `${ref}^`]);
+  const { refusal } = await look(follower.store, from);
+  expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "refused", refusal: { code: "store", refusal: { code: "record-rolled-back", refs: [ref] } } });
+  await follow(follower, refusal?.remedy.text ?? "", "Restore");
+  await expectUndone(overtaken, await invokeStoreMigrate([], follower.ports));
+  expect(success(await follower.store.read({ reference: during })).content).toBe(written);
 }, 60_000);
 
 it.each(["layout.rename", "layout.delete"])("finishes a follow's undo interrupted at its own %s", async boundary => {

@@ -2,7 +2,7 @@
 
 import { join } from "node:path";
 import type { MigrateReport } from "../commands.js";
-import { prepareRefCopy } from "./migrate-copy.js";
+import { LAYOUT_ROOTS, prepareRefCopy } from "./migrate-copy.js";
 import type { Store } from "../contract.js";
 import type { RefBackendContext } from "./context.js";
 import { bindRefRepository } from "./repository-context.js";
@@ -27,7 +27,7 @@ const LAYOUT_KEEPERS = ["refs/arc/tmp/seen/", "refs/arc/tmp/read/", KEPT_SAVES_R
  * `refs/arc/` belongs to its own writer and stays where it is. A move refuses while lost saves are unsettled.
  */
 export async function layoutRefs(context: RefBackendContext): Promise<Map<string, string>> {
-  return new Map([...(await readSyncRefs(context, ["refs/arc/", "refs/arc-remotes/", KEPT_SAVES_ROOT]))].filter(([ref]) => carriedByLayout(ref)));
+  return new Map([...(await readSyncRefs(context, LAYOUT_ROOTS))].filter(([ref]) => carriedByLayout(ref)));
 }
 
 function carriedByLayout(ref: string): boolean {

@@ -87,20 +87,23 @@ async function moveHeldLayout(context: RefBackendContext, store: Store, destinat
     await clearRemoteGathering(code);
     return { status: "ok", result: report };
   }
-  const lost = resume ? null : await unsettledSaves(selected);
-  if (lost) return { status: "refused", refusal: { code: "store", refusal: lost } };
   const record: LayoutMoveRecord = resume?.record ?? { kind: "layout", source: current, destination, ...setting ? { setting } : {} };
   const paths = { common, directory: join(common, "arc", "store"), build: join(common, "arc", "store-migrate-build"), aside: join(common, "arc", "store-migrate-old") };
   const state = { context, code, record, paths, configuration, carried };
   const directoryPresent = await directoryExists(code, paths.directory);
   const switched = record.destination === "separate" ? directoryPresent : !directoryPresent;
+  const lost = switched ? null : await unsettledSaves(selected);
+  if (lost) return { status: "refused", refusal: { code: "store", refusal: lost } };
   const completed = switched ? await finishSwitchedLayout(state, resume) : await buildAndSwitchLayout(state, store, resume);
   await deleteLayoutSource(state, completed.recorded);
   return { status: "ok", result: completed.report };
 }
 
-/** Deleting the source's records needs every one writable, so an unsettled loss stops a new move before it copies. */
-async function unsettledSaves(source: RefBackendContext): Promise<StoreRefusal | null> {
+/**
+ * Deleting the source's records needs every one writable, and can delete the only copy of a lost save. So an unsettled
+ * loss stops every move until its switch, one that another move or a resume started included.
+ */
+export async function unsettledSaves(source: RefBackendContext): Promise<StoreRefusal | null> {
   const pins = await readSyncRefs(source, LOST_SAVES_ROOT);
   if (pins.size === 0) return null;
   const lost = await releaseSettledSaves(source, pins, await readHoldingTips(source));

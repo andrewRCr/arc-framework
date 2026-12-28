@@ -1,5 +1,6 @@
 /** A forced fetch of ARC's state is reported by every command, stops what would write over it, and is undone or accepted by hand. */
 import { chmod, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { git, runArcWithStdin } from "./helpers.js";
 import { lifecycleRepository, LIFECYCLE_TIMEOUT_MS } from "../helpers/store-lifecycle-fixture.js";
@@ -81,4 +82,20 @@ it("goes on from the older version once the lost saves are set aside, leaving a 
   expect(await h.run(["sync"], h.checkout)).toMatchObject({ exitCode: 0, stderr: "" });
   expect(await readFile(h.meta, "utf8")).toContain("**Next Action:** published");
   expect(await h.handoff("after")).toMatchObject({ exitCode: 0, stderr: "" });
+}, CASE_TIMEOUT_MS);
+
+it("removes a deleted record's file once the deletion is accepted, but never an unsaved edit", async () => {
+  const h = await lifecycleRepository({ remote: true });
+  expect((await h.run(["start", "design", "--new"])).exitCode).toBe(0);
+  const checkout = h.checkoutPath("design"), file = (name: string): string => join(checkout, ".arc", "user", "test-user", name);
+  expect((await h.run(["status"], checkout)).exitCode).toBe(0);
+  await edit(file("WORKING-MEMORY.md"), "An edit nobody has saved.");
+  await git(checkout, ["update-ref", "-d", "refs/arc/user/test-user/personal"]);
+  const status = await h.run(["status"], checkout);
+  expect(status.stderr).toMatch(/was deleted outside ARC at/u);
+  await expect(readFile(file("INBOX.USER.md"), "utf8")).resolves.toContain("# User Inbox");
+  await follow(checkout, status.stderr, "Or keep what is there now");
+  expect((await h.run(["status"], checkout)).exitCode).toBe(0);
+  await expect(readFile(file("INBOX.USER.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(file("WORKING-MEMORY.md"), "utf8")).toContain("An edit nobody has saved.");
 }, CASE_TIMEOUT_MS);

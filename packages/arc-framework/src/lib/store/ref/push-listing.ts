@@ -7,6 +7,7 @@ import { isStateRef } from "./manifest.js";
 import { readSyncRefs, syncRefIsAncestor } from "./sync-graph.js";
 import { withRefLocks } from "./write-locks.js";
 import { readPendingRefEnds } from "./sync-lifecycle.js";
+import { LOST_SAVES_ROOT } from "./rollback-refs.js";
 
 /** Immutable source and tracking tips read while the selected refs were locked. */
 export interface RefPushListing {
@@ -14,6 +15,8 @@ export interface RefPushListing {
   pending: Set<string>;
   /** The last tip seen of each ref the remote pruned, which bounds what this clone has yet to publish on it. */
   kept: Map<string, string>;
+  /** The refs that hold unsettled lost saves, whose records are not published. */
+  lost: Map<string, string>;
 }
 
 /** Release and retake the whole lock set whenever the locked listing gains a ref. */
@@ -56,7 +59,7 @@ async function readPushListing(context: RefBackendContext, remote: string, ident
     diverged?: ReadonlySet<string>; blocked?: ReadonlySet<string>; detectEnds?: boolean;
   } = {}): Promise<RefPushListing> {
   const prefix = `refs/arc-remotes/${remote}/`, seenPrefix = `refs/arc/tmp/seen/${remote}/`;
-  const [allLocal, allTracking] = await Promise.all([readSyncRefs(context, "refs/arc/"), readSyncRefs(context, [seenPrefix, prefix])]);
+  const [allLocal, allTracking] = await Promise.all([readSyncRefs(context, "refs/arc/"), readSyncRefs(context, [seenPrefix, prefix, LOST_SAVES_ROOT])]);
   const local = new Map([...allLocal].filter(([ref]) => publishableRef(ref, identity)));
   const tracking = new Map([...allTracking].filter(([ref]) => ref.startsWith(prefix)).map(([ref, tip]) => [`refs/arc/${ref.slice(prefix.length)}`, tip]));
   const seen = new Map([...allTracking].filter(([ref]) => ref.startsWith(seenPrefix)).map(([ref, tip]) => [`refs/arc/${ref.slice(seenPrefix.length)}`, tip]));
@@ -72,7 +75,8 @@ async function readPushListing(context: RefBackendContext, remote: string, ident
       : /^refs\/arc\/(work|cohort)\//u.test(ref) ? ref.replace("refs/arc/", "refs/arc/history/") : null;
     if (counterpart && local.has(counterpart)) changes.push({ ref, next: null });
   }
-  return { local, tracking, changes, pending, kept };
+  const lost = new Map([...allTracking].filter(([ref]) => ref.startsWith(LOST_SAVES_ROOT)));
+  return { local, tracking, changes, pending, kept, lost };
 }
 
 function publishableRef(ref: string, identity: string | null): boolean {

@@ -10,12 +10,12 @@ import type { RefBackendContext } from "./context.js";
 import { isLifecycleRef } from "./changes-ends.js";
 import { lifecycleChangeWindows } from "./changes-lifecycle.js";
 import { isArchiveRef } from "./archive-read.js";
-import { createChangeWindowReader, type RefChangeWindow } from "./changes-graph.js";
+import { createChangeWindowReader, rolledBackWindow, type RefChangeWindow } from "./changes-graph.js";
 import { changeWindowReferences, changeWindowEvents, groupChangeBatches, type RefChangeEvent } from "./changes-records.js";
 import { isUnavailableGraphFailure } from "./history-graph.js";
 import { HistoricalReadMemo } from "./history-snapshots.js";
 import type { OwnerIdentity } from "../identity.js";
-import { checkRefKey } from "./path-admission.js";
+import { checkRefKey, refKeyHome } from "./path-admission.js";
 import { resolveChangeRestrictions, needsLifecycleWindows, matchesChangeRestriction, restrictedChangeWindow } from "./changes-scope.js";
 import { projectIdentityQueries, projectOwnerFromObjects } from "./project-identity.js";
 import { readBatchObjects, readRefTips } from "./batch-read.js";
@@ -44,7 +44,7 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
     remedy: { text: "Rebuild the saved comparison from current state, then retry with available state versions." } } };
   if (input.references?.length === 0) return { status: "ok", result: [] };
   const interval = { input, before, after };
-  const restrictions = await resolveChangeRestrictions(context, interval);
+  const restrictions = await admittedRestrictions(context, interval, identity);
   if (restrictions.status === "refused") return restrictions;
   input = { ...input, references: restrictions.result };
   const windows: RefChangeWindow[] = [...after].filter(([ref, upper]) => !isArchiveRef(ref) && !isLifecycleRef(ref) && before.get(ref) !== upper
@@ -71,6 +71,28 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
   if (project.status === "refused") return project;
   return collectChangeEvents(replay, input, selected, readWindow, project.result ?? undefined);
 }
+
+/**
+ * Resolve the compared records, and refuse when the later state lacks a permanent one the earlier held. ARC never removes
+ * one, so it went outside ARC, and no window can say so without a later commit. Ended items and archive quarters are
+ * compared their own way. A person's records count for the configured identity alone, and not once the later state brings
+ * in someone the earlier lacked, which is a change of identity.
+ */
+async function admittedRestrictions(context: RefBackendContext, interval: Parameters<typeof resolveChangeRestrictions>[1],
+  identity: string | null): ReturnType<typeof resolveChangeRestrictions> {
+  const resolved = await resolveChangeRestrictions(context, interval);
+  if (resolved.status === "refused") return resolved;
+  const compared = resolved.result?.map((reference) => refKeyHome(reference, context.registry).ref);
+  const people = new Set([...interval.before.keys()].map(refPerson));
+  const own = [...interval.after.keys()].every((ref) => people.has(refPerson(ref)) || refPerson(ref) === undefined) ? identity : null;
+  const vanished = [...interval.before.keys()].filter((ref) => !interval.after.has(ref) && !isLifecycleRef(ref) && !isArchiveRef(ref)
+    && (refPerson(ref) ?? own) === own && (compared === undefined || compared.includes(ref)));
+  return vanished.length === 0 ? resolved
+    : { status: "refused", refusal: rolledBackWindow(vanished, `The compared state no longer holds ${vanished.join(", ")}.`) };
+}
+
+/** The person a ref's records belong to, if they are one person's. */
+function refPerson(ref: string): string | undefined { return /^refs\/arc\/user\/([^/]+)\//u.exec(ref)?.[1]; }
 
 /**
  * The commit ranges that estimate how many commits the interval holds: each live ref it moved, archive quarter refs left

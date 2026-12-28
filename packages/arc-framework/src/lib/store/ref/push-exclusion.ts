@@ -8,6 +8,8 @@ import { refMovementFamilies, statePushFamilies } from "./push-families.js";
 import { checkSyncRefTip } from "./sync-tip.js";
 import { readUnpublishedRefBatches, expandRefBatchExclusion } from "./sync-batches.js";
 import { holdLifecycleRef } from "./sync-lifecycle-holds.js";
+import { rollbackRefusal } from "./rollback-refusal.js";
+import { readHoldingTips, releaseSettledSaves } from "./rollback-settle.js";
 
 /** Exclusions retain failure facts independently of the publishing loop's final measurements. */
 export interface RefPushExclusion {
@@ -15,7 +17,7 @@ export interface RefPushExclusion {
   failures: { families: FamilyId[]; failure: Extract<PublishOutcome, { status: "failed" }>["failure"] }[];
 }
 
-/** Reject unusable captured trees without changing their tips or holding back healthy families. */
+/** Hold back unusable captured trees and records with unsettled lost saves, without changing their tips or holding back healthy families. */
 export async function excludeBrokenPushRefs(context: RefBackendContext, listing: RefPushListing,
   notices: readonly PullNotice[] = []): Promise<RefPushExclusion> {
   const seeds = notices.filter((notice) => notice.kind === "namespace-corrupt" || notice.kind === "end-pending" || notice.kind === "tracking-update-failed");
@@ -23,6 +25,7 @@ export async function excludeBrokenPushRefs(context: RefBackendContext, listing:
   for (const { ref } of seeds) holdLifecycleRef(excluded, ref);
   const refusals: { condition: string; remedy: { text: string } }[] = [
     ...seeds, ...pendingEndRefusals(listing.pending, seeds, notices),
+    ...await holdRolledBackRefs(context, listing.lost, excluded),
   ];
   for (const { ref, next } of listing.changes) {
     if (!next) continue;
@@ -44,8 +47,22 @@ export async function excludeBrokenPushRefs(context: RefBackendContext, listing:
   }
   return { listing: { ...listing, changes: listing.changes.filter(({ ref }) => !excluded.has(ref)) },
     failures: families.size ? [{ families: [...families], failure: { code: "refused", class: "terminal",
-      message: `The push excluded ${[...excluded].join(", ")}.`, condition: refusals.map(({ condition }) => condition).join("\n"),
-      remedy: { text: refusals.map(({ remedy }) => remedy.text).join("\n") } } }] : [] };
+      message: `The push excluded ${[...excluded].join(", ")}.`, condition: distinctLines(refusals.map(({ condition }) => condition)),
+      remedy: { text: distinctLines(refusals.map(({ remedy }) => remedy.text)) } } }] : [] };
+}
+
+/** Say each reason once: every record a rollback holds back carries the whole report. */
+function distinctLines(texts: readonly string[]): string { return [...new Set(texts)].join("\n"); }
+
+/** Hold the records whose lost saves nobody has restored or set aside yet, whether or not the pull tried to write them. */
+async function holdRolledBackRefs(context: RefBackendContext, pins: ReadonlyMap<string, string>,
+  held: Set<string>): Promise<{ condition: string; remedy: { text: string } }[]> {
+  if (pins.size === 0) return [];
+  const lost = await releaseSettledSaves(context, pins, await readHoldingTips(context));
+  if (lost.size === 0) return [];
+  const refusal = await rollbackRefusal(context, lost);
+  for (const ref of refusal.refs) holdLifecycleRef(held, ref);
+  return [refusal];
 }
 
 /** Supply one reason for each pending seed that an existing ref-keyed seed does not already explain. */

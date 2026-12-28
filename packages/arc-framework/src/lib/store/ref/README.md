@@ -8,5 +8,6 @@ and lock acquisition. Construction binds pure defaults and failure-time Git chec
 Operation modules share the resolved context, while identity remains callable for each operation.
 
 `rollback.ts` notices saves a state ref lost outside ARC, as to a forced fetch. `refs/arc-lost/` holds them until a
-person restores them or sets them aside under `refs/arc-kept/`, and `ref-transaction.ts` has Git refuse a write to that
-record meanwhile. Send every state ref move through `updateStoreRefTransaction`, which also has Git log it.
+person restores them or sets them aside under `refs/arc-kept/`. Meanwhile `ref-transaction.ts` has Git refuse a write to
+that record, a push leaves it out, and a move of the store waits. Send every state ref move through
+`updateStoreRefTransaction`, which also has Git log it.

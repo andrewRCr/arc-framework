@@ -1,8 +1,11 @@
 /** Saves a ref update outside ARC drops are held, reported with commands that settle them, and never written over. */
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { follow, look } from "../helpers/store/rollback.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, RecordReferenceSchema, type StateVersion, type Store } from "../../src/lib/store/index.js";
 import type { RecordReference } from "../../src/lib/store/identity.js";
@@ -32,22 +35,6 @@ async function place(store: Store, reference: RecordReference, placement: { kind
   const record = success(await store.read({ reference })), verb = placement.kind === "active" ? "reopen" : "archive";
   success(await store.write({ action: "put", reference: record.reference, expected: record.version, content: record.content,
     placement, provenance: { verb, lifecycleAction: verb } }));
-}
-
-/** Look at the store as a checkout's next command does, with the state it last recorded. */
-async function look(store: Store, from: StateVersion | null) {
-  const to = success(await store.version());
-  if (!store.rollbacks) throw new Error("The ref store reports no rollbacks");
-  return success(await store.rollbacks({ from, to }));
-}
-
-/** Run the commands a remedy prints under one of its headings. */
-async function follow(side: Side, text: string, heading: "Restore" | "Or keep"): Promise<void> {
-  const lines = text.slice(text.indexOf(heading)).split("\n").slice(1), end = lines.findIndex((line) => !line.startsWith("git "));
-  for (const line of lines.slice(0, end)) {
-    const argv = [...line.matchAll(/'([^']*)'|(\S+)/gu)].map((match) => match[1] ?? match[2] ?? "");
-    await side.exec("git", argv.slice(1), { cwd: side.root });
-  }
 }
 
 const tip = async (side: Side, ref: string): Promise<string> => (await side.git(["rev-parse", ref])).stdout.trim();
@@ -140,6 +127,47 @@ describe.each(["default", "separate"] as const)("saves lost outside ARC (%s)", {
   });
 });
 
+it.each(["went back", "was replaced"] as const)("publishes the other records, but not one that %s, until its lost saves are restored", { timeout: CASE_TIMEOUT_MS }, async (change) => {
+  const h = await rolledBack("default"), { store } = h.a, published = async (ref: string): Promise<string> => (await h.remote("git", ["rev-parse", ref])).stdout.trim();
+  const second = await tip(h.a, `${h.newer}^`), commit = ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit-tree", `${second}^{tree}`, "-p", h.older];
+  await h.a.git(["update-ref", h.lost.ref, change === "went back" ? second
+    : (await h.a.git([...commit, "-m", (await h.a.git(["log", "-1", "--format=%B", second])).stdout])).stdout.trim()]);
+  const { refusal } = await look(store, h.from);
+  success(await save(store, h.other.note, "unrelated\n"));
+  const failed = (await success(await store.push())).publishes.filter(({ status }) => status === "failed");
+  expect(failed).toEqual([expect.objectContaining({ families: ["work-item"], failure: expect.objectContaining({ condition: refusal?.condition, remedy: refusal?.remedy }) as unknown })]);
+  expect(await published(h.lost.ref)).toBe(h.older);
+  expect(await published(h.other.ref)).toBe(await tip(h.a, h.other.ref));
+  await follow(h.a, refusal?.remedy.text ?? "", "Restore");
+  expect(success(await store.push()).publishes.filter(({ status }) => status === "failed")).toEqual([]);
+  expect(await published(h.lost.ref)).toBe(h.newer);
+});
+
+it("reports no failure for a rolled-back record that has nothing to publish", { timeout: CASE_TIMEOUT_MS }, async () => {
+  const h = await rolledBack("default");
+  await look(h.a.store, h.from);
+  expect(success(await h.a.store.push()).publishes.filter(({ status }) => status === "failed")).toEqual([]);
+  expect(await held(h.a)).toHaveLength(1);
+});
+
+it("goes on holding lost saves whose history Git can't read, and notices a healthy loss beside them", { timeout: CASE_TIMEOUT_MS }, async () => {
+  const h = await rolledBack("default"), { store } = h.a;
+  success(await save(store, h.other.note, "second\n"));
+  const from = success(await store.version()), healthy = await tip(h.a, h.other.ref), missing = await tip(h.a, `${h.newer}^`);
+  await look(store, h.from);
+  await rm(join(h.a.root, ".git", "objects", missing.slice(0, 2), missing.slice(2)));
+  await h.a.git(["update-ref", h.other.ref, `${healthy}^`]);
+  const { compared, refusal } = await look(createRefStore(h.a.ports), from);
+  expect({ compared, refs: refusal?.refs }).toEqual({ compared: true, refs: [h.lost.ref, h.other.ref].sort() });
+  expect(refusal?.condition).toContain(`${h.lost.ref} (lost) changed outside ARC from ${h.newer.slice(0, 12)} to ${h.older.slice(0, 12)}. Git can't read all of its history`);
+  expect(refusal?.condition).toContain("(other) went back outside ARC");
+  expect(await save(store, h.lost.note, "on top\n")).toMatchObject({ status: "refused", refusal: { code: "record-rolled-back" } });
+  expect(await held(h.a)).toHaveLength(2);
+  await follow(h.a, refusal?.remedy.text ?? "", "Or keep");
+  for (const { note } of [h.lost, h.other]) success(await save(store, note, "goes on\n"));
+  expect(await held(h.a)).toEqual([]);
+});
+
 it("holds back an end withdrawn over a rolled-back record, and withdraws it once the record settles", { timeout: CASE_TIMEOUT_MS }, async () => {
   const h = await refSyncFixture(), { meta, ref } = await item(h.a, "ended-twice");
   success(await h.a.store.push());
@@ -210,6 +238,18 @@ it("refuses to compare a state with one its records went back to", { timeout: CA
   const h = await rolledBack("default"), to = success(await h.a.store.version());
   expect(await h.a.store.changes({ from: h.from, to })).toMatchObject({ status: "refused", refusal: { code: "record-rolled-back", refs: [h.lost.ref] } });
   expect(success(await h.a.store.changes({ from: to, to: h.from }))).toHaveLength(2);
+});
+
+it("refuses to compare across a permanent record's disappearance, unless the comparison is about other records", { timeout: CASE_TIMEOUT_MS }, async () => {
+  const h = await refSyncFixture("default"), { store } = h.a, { note } = await item(h.a, "kept"), ref = "refs/arc/user/andrew/personal";
+  const inbox = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
+  success(await store.write({ action: "put", reference: inbox, expected: null, content: "# User Inbox\n", provenance }));
+  const from = success(await store.version());
+  await h.a.git(["update-ref", "-d", ref]);
+  await follow(h.a, (await look(store, from)).refusal?.remedy.text ?? "", "Or keep");
+  const to = success(await store.version());
+  for (const references of [undefined, [inbox]]) expect(await store.changes({ from, to, references })).toMatchObject({ status: "refused", refusal: { code: "record-rolled-back", refs: [ref] } });
+  expect(success(await store.changes({ from, to, references: [note] }))).toEqual([]);
 });
 
 describe.each(["default", "separate"] as const)("the log of state moves (%s)", { timeout: CASE_TIMEOUT_MS }, (layout) => {

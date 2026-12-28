@@ -35,9 +35,10 @@ const EXPIRE_BATCH = 100;
 
 /**
  * Drop log entries past Git's configured age. Its automatic maintenance looks at `HEAD`'s log alone, so these logs would
- * otherwise grow by an entry a save. A transaction logs all it moves, the state's tracking refs and token included. An
- * ended item's log gains nothing more, so retained history is passed over. The token's log goes whole: all it would do
- * is keep old manifests from being collected.
+ * otherwise grow by an entry a save. A transaction logs all it moves, the state's tracking refs and token included.
+ * Retained history is passed over: its logs gain an entry only when a finished item is edited, and trimming them would
+ * cost more with every item that finishes. The token's log goes whole: all it would do is keep old manifests from being
+ * collected.
  */
 async function expireStateLogs(context: RefBackendContext): Promise<void> {
   const options = { cwd: context.checkoutRoot, objectAccess: "local-only" as const };

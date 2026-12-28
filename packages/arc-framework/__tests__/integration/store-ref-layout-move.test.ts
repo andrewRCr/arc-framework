@@ -143,7 +143,7 @@ describe.each([
 });
 
 
-it("refuses a layout move while lost saves are unsettled, then carries the version set aside", async () => {
+it("refuses a layout move while lost saves are unsettled, then carries the version set aside there and back", async () => {
   const h = await layoutFixture(), { reference } = h.primary, uid = "uid" in reference.owner ? reference.owner.uid ?? "" : "", ref = `refs/arc/work/${uid}`;
   const older = (await h.a.git(["rev-parse", ref])).stdout.trim();
   success(await h.a.store.write({ action: "put", expected: null, content: "Unpublished.\n", provenance,
@@ -159,6 +159,10 @@ it("refuses a layout move while lost saves are unsettled, then carries the versi
   expect(await runStoreMigrate(h.a.ports)).toMatchObject({ status: "ok" });
   expect((await h.a.git(["for-each-ref", "--format=%(refname)", "refs/arc-lost/", "refs/arc-kept/"])).stdout.trim()).toBe(`refs/arc-kept/work/${uid}/${newer}`);
   expect((await h.a.exec("git", ["for-each-ref", "refs/arc-kept/"])).stdout).toBe("");
+  await h.a.exec("git", ["config", "remote.origin.arc-state", "push"]);
+  expect(await runStoreMigrate(h.a.ports)).toMatchObject({ status: "ok" });
+  await expect(h.a.ports.fs.lstat(h.storeDirectory)).rejects.toMatchObject({ code: "ENOENT" });
+  expect((await h.a.exec("git", ["for-each-ref", "--format=%(objectname)", "refs/arc-kept/"])).stdout.trim()).toBe(newer);
 });
 
 

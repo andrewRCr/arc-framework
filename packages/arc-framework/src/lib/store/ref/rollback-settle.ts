@@ -8,8 +8,8 @@ import { isStateRef } from "./state-refs.js";
 import { KEPT_SAVES_ROOT } from "./rollback-refs.js";
 
 /**
- * Whether any commit of the earlier tips is in none of the current ones, which may be refs that don't exist; an
- * unreadable graph proves no loss.
+ * Whether any commit of the earlier tips is in none of the current ones, which may be refs that don't exist. A graph
+ * Git can't read counts as a loss, since nothing shows that a ref still keeps those saves.
  */
 export async function losesSaves(context: RefBackendContext, earlier: readonly string[], current: readonly string[]): Promise<boolean> {
   try {
@@ -19,7 +19,7 @@ export async function losesSaves(context: RefBackendContext, earlier: readonly s
     return stdout.trim() !== "";
   } catch (error) {
     if (!await isUnavailableGraphFailure(context, error)) throw error;
-    return false;
+    return true;
   }
 }
 

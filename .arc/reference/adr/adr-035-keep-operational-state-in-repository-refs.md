@@ -401,15 +401,17 @@ start, `reportRollbacks` in `lib/store/ref/rollback.ts` compares the state the c
 one. A save that no state ref holds any longer is lost: ARC keeps it under `refs/arc-lost/`, beside `refs/arc/*` so a
 fetch of state can't reach it, and every command names the record, both versions and the commands that settle it. Reads
 go on. Git refuses an ARC write to that record in the same transaction for as long as the kept save stands, whichever
-checkout noticed the loss, and writes to other records go on. A checkout whose files are newer than the store also stops
-its saves, so a pending edit never lands on the older version. The person restores the lost saves, or sets them aside
-under `refs/arc-kept/` and goes on from the older version. When the other version is published, restoring and then
-pulling merges the two; ARC doesn't combine two versions that exist only on the machine.
+checkout noticed the loss, and writes to other records go on. `arc sync` leaves that record out and exchanges the rest,
+and a move of the store waits, since it could delete the only copy of the lost save. A checkout whose files are newer
+than the store also stops its saves, so a pending edit never lands on the older version. The person restores the lost
+saves, or sets them aside under `refs/arc-kept/` and goes on from the older version. When the other version is published,
+restoring and then pulling merges the two; ARC doesn't combine two versions that exist only on the machine.
 
-Three rollbacks go unreported: one in a closed item's retained history, one whose older state the checkout has already
-recorded, and one whose earlier state Git has since collected. The log has entries for the first two. Git's automatic
-maintenance leaves these logs alone, so `maintainRefStore` in `lib/store/ref/maintain.ts` trims them at each handoff to
-Git's configured age, by default 90 days, and 30 for an entry whose saves were lost.
+Four rollbacks go unreported: one in a closed item's retained history, one whose older state the checkout has already
+recorded, one that goes further back than a version a person accepted, and one whose earlier state Git has since
+collected. The log has entries for the first three, and in the third the version set aside still holds the saves. Git's
+automatic maintenance leaves these logs alone, so `maintainRefStore` in `lib/store/ref/maintain.ts` trims them at each
+handoff, a closed item's excepted, to Git's configured age, by default 90 days, and 30 for an entry whose saves were lost.
 
 ---
 

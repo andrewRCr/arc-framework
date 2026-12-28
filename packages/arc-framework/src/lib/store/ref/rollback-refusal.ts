@@ -5,6 +5,7 @@ import type { StoreRefusal } from "../refusal.js";
 import { StoreRefusalError } from "../refusal-error.js";
 import type { PullNotice } from "../sync.js";
 import type { RefBackendContext } from "./context.js";
+import { isUnavailableGraphFailure } from "./history-graph.js";
 import { keptSavesRef, rolledBackRef } from "./rollback-refs.js";
 import { readSyncRefs } from "./sync-graph.js";
 
@@ -12,8 +13,8 @@ interface Rollback {
   ref: string; name: string;
   /** The newest saves the record lost, and the version it holds now, if it still exists. */
   lost: string; current: string | null;
-  /** How many saves only the lost version holds, and how many only the current one does. */
-  missing: number; added: number;
+  /** How many saves only the lost version holds, and how many only the current one does; null where Git can't read the history. */
+  missing: number | null; added: number | null;
 }
 
 /**
@@ -29,7 +30,7 @@ Promise<Extract<StoreRefusal, { code: "record-rolled-back" }>> {
   const command = (...args: string[]): string => [...git, "update-ref", ...args].map(shellWord).join(" ");
   const setAside = (ref: string, commit: string): string => command(keptSavesRef(ref, commit), commit);
   const restore = rollbacks.flatMap(({ ref, lost, current: held, added }) => [
-    ...held !== null && added > 0 ? [setAside(ref, held)] : [], command(ref, lost, held ?? "0".repeat(lost.length))]);
+    ...held !== null && added !== 0 ? [setAside(ref, held)] : [], command(ref, lost, held ?? "0".repeat(lost.length))]);
   return { code: "record-rolled-back", class: "recoverable", refs: rollbacks.map(({ ref }) => ref),
     condition: rollbacks.map(describeRollback).join("\n"),
     remedy: { text: [`Restore the lost saves:`, ...restore, "Or keep what is there now, and set the lost saves aside:",
@@ -50,17 +51,23 @@ export function heldByRollback(error: unknown): PullNotice[] | null {
 
 async function measureRollback(context: RefBackendContext, ref: string, lost: string, current: string | null): Promise<Rollback> {
   const read = async (args: string[]): Promise<string> =>
-    (await context.exec("git", args, { cwd: context.checkoutRoot, objectAccess: "local-only" })).stdout.trim();
-  const [subject, counts] = await Promise.all([read(["log", "-1", "--format=%s", lost]), current === null
-    ? read(["rev-list", "--count", lost, "--not", "--glob=refs/arc/*"])
-    : read(["rev-list", "--left-right", "--count", `${lost}...${current}`])]);
-  const [missing = 0, added = 0] = counts.split(/\s+/u).map(Number);
+    (await context.exec("git", args, { cwd: context.checkoutRoot, objectAccess: "local-only", diagnosticLocale: "stable" })).stdout.trim();
+  const count = async (args: string[]): Promise<(number | null)[]> => {
+    try { return (await read(["rev-list", "--count", ...args])).split(/\s+/u).map(Number); }
+    catch (error) {
+      if (!await isUnavailableGraphFailure(context, error)) throw error;
+      return [null, null];
+    }
+  };
+  const [subject, [missing = 0, added = 0]] = await Promise.all([read(["rev-list", "--no-walk", "--no-commit-header", "--format=%s", lost]),
+    count(current === null ? [lost, "--not", "--glob=refs/arc/*"] : ["--left-right", `${lost}...${current}`])]);
   return { ref, name: subject.slice(subject.lastIndexOf(" ") + 1), lost, current, missing, added };
 }
 
 function describeRollback({ ref, name, lost, current, missing, added }: Rollback): string {
   const record = name === "" || ref.endsWith(`/${name}`) || name === ref ? ref : `${ref} (${name})`;
   const newer = lost.slice(0, 12), older = current?.slice(0, 12);
+  if (missing === null || added === null) return `${record} ${older === undefined ? `was deleted outside ARC at ${newer}` : `changed outside ARC from ${newer} to ${older}`}. Git can't read all of its history, so the saves that would be lost can't be counted.`;
   if (older === undefined) return `${record} was deleted outside ARC at ${newer}, and ${saves(missing)} would be lost with it.`;
   if (added === 0) return `${record} went back outside ARC from ${newer} to ${older}, which lacks ${saves(missing)}.`;
   return `${record} was replaced outside ARC: ${newer} holds ${saves(missing)} that ${older} lacks, and ${older} holds ${saves(added)} that ${newer} lacks.`;
