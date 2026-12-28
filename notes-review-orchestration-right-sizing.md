@@ -558,7 +558,7 @@ Amendment evidence from the installed walk and supporting tests:
   when a review or landing command is missing from it. `code-review`, `run-errand` and `integrate-design-unit` state
   their steps (criterion 32).
 - **A15** — `landing-grid-errand.e2e.test.ts` launches an Errand's pull-request review with its request, and
-  `hosted-request-launch.e2e.test.ts` sends each printed request as it stands.
+  `hosted-request-launch.e2e.test.ts` sends each printed request with only the members it asks for.
 
 ## Performance and portability
 
@@ -810,6 +810,8 @@ Reviews and stops:
 - One stop accepts the same criteria fix in both its kept and withdrawn lists.
 - A local review admitted while another checkout fetches can use the earlier base. Publication compares again.
 - A retry printed before the head moved carries that head's grant for another pass, and is refused.
+- `arc review status --additional-pass` saves the grant before checking it, so a grant that fails there blocks the
+  override that would work. No printed step leads to it after a refused completion.
 - A mark survives an edit that changes only spaces inside a criterion's code text.
 - A corrupt reservation file for another unit blocks reviews in that clone until teardown clears it.
 - A failure recorded by an older build shows its internal pass number.
