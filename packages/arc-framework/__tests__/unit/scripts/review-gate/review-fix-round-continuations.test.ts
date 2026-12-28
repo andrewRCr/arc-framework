@@ -110,7 +110,7 @@ describe("a fix whose read has no reader left before a pull request opens", () =
     const { result } = await nextLook("singleton-advanced", round(), lost, { local: true, hosted: true }, resolvedStop);
     expect(result).toMatchObject({ continuation: offered, retry: { argv: ["arc", "review", "launch", "-"],
       stdin: { purpose: "follow-up", localCodeReaderUnavailable: true },
-      supply: [{ path: ["sizedAt"] }, { path: ["marks"], detail: expect.stringContaining("Otherwise an empty list") }] } });
+      supply: [{ path: ["sizedAt"] }, { path: ["marks"], detail: expect.stringMatching(/Otherwise an empty list.*refuses the empty list.*every criterion/u) }] } });
   });
 
   it("prints the stop and the hosted launch as choices with their own input", async () => {

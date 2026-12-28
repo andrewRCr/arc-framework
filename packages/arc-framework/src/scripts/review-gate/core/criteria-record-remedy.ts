@@ -15,7 +15,8 @@ export const CRITERIA_RECORD_DETAIL = "The criteria read's record: the rubric it
 
 /** the marks a launch takes with approved fixes a read follows, which it keeps from the earlier launch wherever they still stand */
 export const FIX_MARKS_SUPPLY = { path: ["marks"], detail: "A mark for every criterion where the fixes changed a criterion's "
-  + "text or the design. Otherwise an empty list, since the launch keeps the earlier marks until the read ends." };
+  + "text or the design. Otherwise an empty list, since the launch keeps the earlier marks until the read ends. "
+  + "If the launch refuses the empty list, it needs a mark for every criterion." };
 
 /** record an unfinished criteria read's result once publication is claimed, with the Owner's approval of its look */
 export function criteriaRecordRemedy(workUnit: string, blocker: { launchId: string; remedy: string }): ReviewContinuation {
