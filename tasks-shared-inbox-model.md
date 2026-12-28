@@ -261,22 +261,11 @@ refusal fails without the observation wherever the store alone would merge the o
   three.
 
     - `[ ]` **3.2.a Plan the entry's part again when a start goes again**
-        - The open handler plans the entry's writes before `applyTransform` runs. Let that transaction plan them again,
-          so that a retry repeats no branch or checkout step. Every attempt keeps the Errand's ID that the first plan
-          drew, because the branch is named from it (`planOpenOwnerUid`).
-        - Observe the entry's inbox and the queue.
-        - The start takes its own member off the queue, even when it was re-ranked since. When that member is in
-          conflict it settles each conflict about it, and leaves every other member and conflict alone.
-        - Build `test-first` (one behavior at a time):
-            - an unrelated capture lands after the check: the start goes again and opens, with one ID on its branch, its
-              record and its description
-            - the entry changes after the start read it: the start refuses with the version found
-            - another session started the entry and that Errand is open: the start refuses and names it
-            - that Errand has closed: the start refuses, because the entry has gone
-            - that Errand was abandoned and the entry returned unchanged: the start opens
-            - an edit brought the entry back after it went to the project inbox, to another person's inbox or into an
-              open Errand: a start of it refuses and names that place, whether or not the other copy has been started
-            - a member in conflict is started by name: its conflict is settled and the others stay
+        - `errand-start-entry.ts` checks the entry and plans its writes, and `writeTransform` in `store-runtime.ts` runs
+          that plan again inside the claim. An ID drawn before the claim goes into every attempt.
+        - A conflict that cannot be read, and so may be about another entry, stays open. A start of a member that is in
+          conflict but no longer in the queue leaves its conflict too.
+        - A landed start warns about a list that is nearly full, which 5.2.b asks for.
 
     - `[ ]` **3.2.b Hand on the offer's version, and work the offer out again**
         - `arc errand next`, the session agenda and the next offer a close prints give the entry's version beside its
