@@ -811,8 +811,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - What could come down counts every passing sample among the runs read, starts from the values the run leaves
           after its own raises, and tests each lowering alone, every other class and factor as the run leaves them.
         - A factor is listed at its fitted value only when that is below the current factor and every case that ran on
-          its platform among the runs read maps to its declaration and still fits, with a note that it also shortens
-          every helper limit and class call there; otherwise it is listed as withheld, with the reason.
+          its platform among the runs read maps to its declaration, has no hold and still fits, with a note that it also
+          shortens every helper limit and class call there; otherwise it is listed as withheld, with the reason.
         - No lowering is listed that takes a limit below its floor, a hook default's included, or breaks an ordered
           pair; a test holds a factor lowering under a hook default's floor off the list.
 
