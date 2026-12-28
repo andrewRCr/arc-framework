@@ -2025,6 +2025,60 @@ tree, and the reviewer's synthetic probe reproduced U1, S1, M1, G1 and G2.
 - **Dispositions, 2026-12-28.** D1 and G2 to A12 and 5.R4; S1, S2, M1 and M2 to the amendment of § 8.4, which 6.3's
   build waits for; U1, G1, I1, T1, A1 and G4 to notes on 6.3; O1 and O2 carried; G3 cut.
 
+## Task 5.R4's grounding audit, 2026-12-28
+
+Grounding-only, at `8919f91b26`, by a fresh headless Codex reviewer with the records copied in and no session files
+loaded, as A12's depth asks: four major findings and five minor ones, each verified at source.
+
+- **Fixed in 5.R4's text.** Two of the default checks read the bindings into local objects, `unit` and `integration`,
+  which only then reach `toEqual`, so a rule that saw only matcher arguments would leave D1 in place (G1). 5.R4.a covers
+  a value that reaches an assertion through a local, keeps a binding mixed when any read also sets a timer, and tests
+  the two integration projects with no case of their own through a made-up one (G2). The run-error reader keeps each
+  message's first line and the carrying error's (`firstLine`, `outerLine`), not the whole message, which
+  `execa-with-time-limit.ts` builds over several lines; 5.R4.b names those two lines, and the session reads the rest
+  from the run's archive (G5).
+- **Not changed.** A limit read through a namespace import inside a timer, or one binding set as both a project's case
+  and hook limit, is not seen as a second use (`SourceModules.declared` returns `namespace`; `ProjectReader` reads the
+  config apart), so after 5.R4 such a binding would be credited with no hold (G3). Neither form occurs: the tests
+  import limits by name and each project option has its own binding. The loss would be a shortened timer that stops
+  and is listed (§ 6).
+- **For 5.5's audit.** Once credited, an inheritance check, a case asserting its `task.timeout` is its project's
+  default, could take an explicit class from a slow sample and then fail (G4). Those cases take milliseconds, the
+  failure would show in the derivation's reviewed diff, and 5.5.b's disposition of a limit a test checks drops the edit.
+- **Carried.** Diagnostics lost when a run stops after reading (G6) and the planners', record's and replay's separate
+  outputs (G7) are 6.3's, under its A1 and I1 notes. Cut: a count that moved with the tree (G8) and outdated
+  descriptions in completed tasks (G9).
+
+## Amendment A13: what could come down, 2026-12-28
+
+From Task 6.3's audit (S1, S2, M1, M2), at depth `medium`, a contained set of decisions to compose; `Class` stays
+`Heavy`. Superseded, § 8.4's first item: "declarations, project defaults and factors whose samples over the nights
+read would fit something lower with the margin". § 8.3's last rule and § 1.8's floor item gain the hook defaults'
+floor.
+
+- **Every run read** (S1). A pass from a named run is as real as a night's, and a lowering the nights allow can be
+  ruled out by one: a 400 ms night pass fits 500 ms at a margin of 1.2, where an 800 ms dispatch pass needs 960 ms.
+  Set aside: nights for eligibility with named runs only as a veto, which lists lowerings a pass the script read rules
+  out.
+- **From the run's result, one at a time** (S2). The baseline is what the run leaves after its own raises, so a factor
+  it raised is the one a class lowering is tested under; each lowering is tested alone, since two that each fit can
+  break together (500 × 2 and 1,000 × 1 each cover 720 ms, 500 × 1 does not), and § 1.8 leaves the combined recheck to
+  the session. Set aside: today's values as the baseline, which lists nothing a raise has just made possible, and a
+  combined search, which is the session's reviewed call.
+- **A factor at its fitted value** (M1). The candidate is the measured percentile itself, not any smaller value that
+  still covers, so a listed factor is always a measured ratio. Only cases that ran on the platform count: the 132 store
+  cases skipped on Windows every night would otherwise keep the Windows factor off for good. Since some families never
+  map, a factor will often be withheld, with its reason. A lower factor shortens every helper limit and class call on
+  the platform, none of which a sample measures; they take no floor, which would keep every factor up for good, and
+  the item says so for the session's recheck, and a stop at one afterwards is listed for an evidenced move (§ 6).
+- **The hook bound as a floor** (M2). § 1.5 holds the hook class's effective limit at or above the lifted bound on each
+  platform, but only the first planner enforces it (`finishedSetupBound` through `prepareFirst`), so a later lower
+  factor could undercut it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8,
+  under the 600,000 ms the lifted setups finished within. The session records the bound as a reviewed floor on each
+  hook default with the first derivation's other reviewed inputs; `resolveReview` resolves a hook default's binding to
+  its site, and `protectedBreaches` then holds it under any lowered factor, in later derivations and in replay. No code
+  records it, so 6.3.R adds only the test.
+
 ---
 
 ## Store-suite profile
