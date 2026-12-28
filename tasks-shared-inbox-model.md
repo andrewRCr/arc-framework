@@ -389,7 +389,7 @@ review.
         - The view adds the marker and the configuration file to what the listing read, and open work when an entry waits.
           In this repository, `arc inbox project` took a median of 0.5 s with 181 entries, over 16 runs.
 
-### `[ ]` **4.4 The queue offers only what is ready — D1.10, D2.7**
+### `[x]` **4.4 The queue offers only what is ready — D1.10, D2.7**
 
 - _Goal:_ The queue never offers work that cannot start, says why it passed something over, and offers at once what a
   close has just unblocked.
@@ -403,7 +403,7 @@ review.
         - A partial close settles its entry before it frees the checkout. If freeing it fails, the retry finds the entry
           already gone and reports it as absent, not as finished.
 
-    - `[ ]` **4.4.c Say "queued"**
+    - `[x]` **4.4.c Say "queued"**
         - The term stays in checkout files, in the code that serves them and in result field names.
 
 ### `[ ]` **4.5 Hold is retired, and the picker lists what waits — D2.1, D2.6**
