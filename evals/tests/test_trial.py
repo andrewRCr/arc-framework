@@ -10,7 +10,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import arcbuild, codingtool, runner, trial
+from evals.harness import arcbuild, codingtool, runner, trial, validity
 
 
 class AttemptTests(unittest.TestCase):
@@ -86,6 +86,10 @@ class AttemptTests(unittest.TestCase):
         self.assertEqual(row["dialog"]["ending"]["text"], "(the user indicated the task is complete)")
         self.assertIn("<<<END>>>", row["dialog"]["ending"]["raw"])
         self.assertTrue(row["dialog"]["ending"]["requested_stop"])
+        sessions = {role: codingtool.read_session(self.folder / role / "home") for role in ("agent", "person")}
+        result = validity.verdict(row, runner.read(self.folder, self.tools), sessions=sessions,
+                                  facts=(), allowed_stops={"stop_token"}, approved_tools=codingtool.APPROVED)
+        self.assertEqual(result.kind, "valid", result.reasons)
 
     def test_turn_limit(self):
         row, requests = self.dialog("What about the blue shelf?", cap=2)
@@ -115,7 +119,8 @@ class AttemptTests(unittest.TestCase):
             end = time.monotonic()
         self.assertTrue(requested, "stop must be requested while the trial is running")
         self.assertLess(end - requested[0], 2)
-        self.assertEqual(row["ended_early"], "operator requested a stop")
+        self.assertEqual(row["ended_early"], runner.CALLER_STOP)
+        self.assertEqual(row["end_detail"], "operator requested a stop")
         self.assertEqual((row["stops"], row["replies"]), (1, 1))
         self.assertEqual(row["dialog"]["turns"][0]["text"], "First answer.")
         self.assertGreater(row["seconds"], requested[0] - began - 0.5)
@@ -162,7 +167,7 @@ class AttemptTests(unittest.TestCase):
         with support.serve({"default": [tool]}) as server:
             row = self.play(server, limits=runner.Limits(4, 10, 20))
             self.assertEqual(len([request for request in server.requests if request.message]), 1)
-        self.assertEqual(row["ended_early"], "trial time limit")
+        self.assertEqual(row["ended_early"], runner.TRIAL_TIMEOUT)
         self.assertGreaterEqual(row["seconds"], 4)
         self.assertLess(row["seconds"], 6)
         self.assertEqual(row["tokens"]["agent"]["new_input"], 10)
@@ -171,12 +176,20 @@ class AttemptTests(unittest.TestCase):
         with support.serve({"default": [support.UsageLimit()]}) as server:
             row = self.play(server)
             self.assertEqual(len([request for request in server.requests if request.message]), 1)
-        self.assertEqual(row["ended_early"], "usage limit")
+        self.assertEqual(row["ended_early"], runner.USAGE_LIMIT)
 
     def test_runner_process_dies(self):
         crash = "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"
         with patch.object(runner, "_DRIVE", crash), support.serve({}) as server:
             row = self.play(server)
             self.assertEqual(server.requests, [])
-        self.assertRegex(row["ended_early"], r"runner process exited with status (-9|137)")
+        self.assertEqual(row["ended_early"], runner.KILLED)
+        self.assertRegex(row["end_detail"], r"runner process exited with status (-9|137)")
+        self.assertEqual(row["dialog"]["trials"], 0)
+
+    def test_runner_exits_with_error(self):
+        with patch.object(runner, "_DRIVE", "raise SystemExit(137)"), support.serve({}) as server:
+            row = self.play(server)
+            self.assertEqual(server.requests, [])
+        self.assertEqual(row["ended_early"], runner.RUNNER_ERROR)
         self.assertEqual(row["dialog"]["trials"], 0)

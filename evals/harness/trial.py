@@ -30,7 +30,7 @@ def attempt(
         if reason:
             return reason
         if any(codingtool.usage_limited(folder / role / "home") for role in ("agent", "person")):
-            return "usage limit"
+            return runner.USAGE_LIMIT
         return None
 
     execution = runner.run(launcher.Trial(folder, project, install), [task], experiment, tools=tools,
@@ -45,10 +45,10 @@ def attempt(
         tokens[role] = dict(total)
     agent = sessions["agent"]
     ended_early = execution.ended_early
-    if ended_early is None and any(session.usage_limit for session in sessions.values()):
-        ended_early = "usage limit"
-    if ended_early is None and dialog.status == "TIMEOUT":
-        ended_early = "trial time limit"
+    if ended_early not in (runner.CALLER_STOP, runner.KILLED) and any(s.usage_limit for s in sessions.values()):
+        ended_early = runner.USAGE_LIMIT
+    if ended_early is None and dialog.timed_out:
+        ended_early = runner.TRIAL_TIMEOUT
     row = dict(scenario=scenario, case=case, version=version, repeat=repeat, run=run,
                arc_commit=build.commit if build else None, scenario_commit=scenario_commit,
                runner_version=tools.runner_version, program_version=tools.program_version,
@@ -56,7 +56,8 @@ def attempt(
                agent_reasoning=sorted({call.reasoning for call in agent.calls if call.reasoning}),
                tokens=tokens, tool_calls=[asdict(call) for call in agent.tools],
                seconds=execution.seconds, stops=sum(not t.crashed and t.result_kind is not None for t in dialog.turns),
-               replies=max(0, dialog.messages_sent - 1), dialog=asdict(dialog), ended_early=ended_early)
+               replies=max(0, dialog.messages_sent - 1), dialog=asdict(dialog), ended_early=ended_early,
+               end_detail=execution.end_detail)
     pending = folder / "attempt.tmp"
     payload = json.dumps(row, indent=2) + "\n"
     pending.write_text(payload)

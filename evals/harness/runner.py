@@ -2,6 +2,7 @@
 
 import json
 import math
+import signal
 import subprocess
 import time
 from collections.abc import Callable, Sequence
@@ -15,6 +16,14 @@ _CHECK_ONE = True
 _OUT = "run"
 _PROGRESS = "progress.jsonl"
 _STOP_TOKEN = "<<<END>>>"
+_EXIT_STATUS = "runner-exit"
+_REFUSED = "runner-refused"
+USAGE_LIMIT = "usage_limit"
+CALLER_STOP = "caller_stop"
+KILLED = "killed"
+TRIAL_TIMEOUT = "trial_timeout"
+RUNNER_ERROR = "runner_error"
+NO_ATTEMPT_ROW = "no_attempt_row"
 
 # the CLI rejects ungraded dialogs, but the batch API supports them
 _DRIVE = """
@@ -47,7 +56,20 @@ try:
         asyncio.run(run_batch(resolved, config, skipped_tasks=skipped,
                               stream_callback_factory=lambda _: SimpleNamespace(on_event=report)))
 except ValueError as error:
+    (args.run_dir.parent / "runner-refused").write_text(str(error))
     parser.exit(64, str(error) + "\\n")
+"""
+
+# bubblewrap's shell-style status loses the distinction between exit(137) and SIGKILL
+_SUPERVISE = """
+import subprocess, sys
+from pathlib import Path
+status = subprocess.run(sys.argv[3:], timeout=float(sys.argv[2])).returncode
+path = Path(sys.argv[1])
+pending = path.with_suffix(".tmp")
+pending.write_text(str(status))
+pending.replace(path)
+raise SystemExit(status if status >= 0 else 1)
 """
 
 _UTTERANCES = """
@@ -78,6 +100,14 @@ class User:
     text: str
     raw: str | None
     requested_stop: bool | None
+    modeled: bool = False
+
+    @property
+    def result_error(self) -> bool:
+        if not self.modeled:
+            return False
+        result = next((line for line in (self.raw or "").splitlines() if line.startswith("[RESULT - ")), "")
+        return result.startswith("[RESULT - ERROR]")
 
 
 @dataclass(frozen=True)
@@ -93,6 +123,10 @@ class Turn:
     result_error: bool | None
     result_text: str | None
 
+    @property
+    def timed_out(self) -> bool:
+        return self.crashed and (self.crash_reason or "").startswith("Agent turn timed out after ")
+
 
 @dataclass(frozen=True)
 class Record:
@@ -106,11 +140,16 @@ class Record:
     person_failures: int = 0
     problem: str | None = None
 
+    @property
+    def timed_out(self) -> bool:
+        return self.status == "TIMEOUT"
+
 
 @dataclass(frozen=True)
 class Execution:
     seconds: float
     ended_early: str | None
+    end_detail: str | None = None
 
 
 def write_task(folder: Path, opening: str | Sequence[str] | None, *, person: Person | None = None,
@@ -165,11 +204,16 @@ def command(box: launcher.Trial, tasks: Sequence[Path], experiment: Path) -> lis
 
 def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: toolset.Toolset,
         endpoint: codingtool.Endpoint, seconds: float, stop: Callable[[], str | None] | None = None) -> Execution:
-    argv = command(box, tasks, experiment)
+    argv = [launcher.TOOLS / "bin/python", "-Ic", _SUPERVISE, launcher.TRIAL / _EXIT_STATUS, str(seconds + 4),
+            *command(box, tasks, experiment)]
     started = time.monotonic()
-    reason = stop() if stop else None
-    if reason:
-        return Execution(time.monotonic() - started, reason)
+    detail = stop() if stop else None
+    reason = None
+    if detail:
+        return Execution(time.monotonic() - started, USAGE_LIMIT if detail == USAGE_LIMIT else CALLER_STOP, detail)
+    status_file, refusal_file = (box.folder / name for name in (_EXIT_STATUS, _REFUSED))
+    status_file.unlink(missing_ok=True)
+    refusal_file.unlink(missing_ok=True)
     with sandbox.filtered(argv, trial=box, tools=tools, endpoint=endpoint, log=box.folder / "egress.log",
                           env=toolset.RUNNER_ENV, timeout=seconds + 5) as process:
         while True:
@@ -178,22 +222,27 @@ def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: 
                 out, err = process.communicate(timeout=max(0, min(1, remaining)))
                 break
             except subprocess.TimeoutExpired:
-                reason = stop() if stop else None
-                if not reason and time.monotonic() - started >= seconds:
-                    reason = "trial time limit"
+                detail = stop() if stop else None
+                if detail:
+                    reason = USAGE_LIMIT if detail == USAGE_LIMIT else CALLER_STOP
+                elif time.monotonic() - started >= seconds:
+                    reason = TRIAL_TIMEOUT
                 if reason:
                     process.kill()
                     out, err = process.communicate(timeout=2)
                     break
         finished = time.monotonic()
     (box.folder / "runner.log").write_bytes(out + err)
-    if not reason and process.returncode == 64:
-        detail = err.decode(errors="replace").strip().splitlines()
+    if not reason and refusal_file.is_file():
         repair = 'python3 -m unittest discover evals/tests -p test_runner.py'
-        raise Refusal(detail[-1] if detail else "Runner refused the task", repair)
+        raise Refusal(refusal_file.read_text(), repair)
     if not reason and process.returncode:
-        reason = f"runner process exited with status {process.returncode}"
-    return Execution(finished - started, reason)
+        status = int(status_file.read_text()) if status_file.is_file() else None
+        signaled = (status < 0 if status is not None else
+                    process.returncode < 0 or process.returncode - 128 in signal.valid_signals())
+        reason = KILLED if signaled else RUNNER_ERROR
+        detail = f"runner process exited with status {process.returncode if status is None else status}"
+    return Execution(finished - started, reason, detail)
 
 
 def record_files(folder: Path) -> list[Path]:
@@ -212,7 +261,8 @@ def _user(turn: dict) -> User:
     # the simulated person is prepended; SDK tool results also travel as user messages
     messages = turn["messages"]
     message = messages[0] if messages and messages[0]["role"] == "user" else {}
-    return User(message.get("text", turn["user_input"]), message.get("raw_text"), message.get("stop_requested"))
+    return User(message.get("text", turn["user_input"]), message.get("raw_text"), message.get("stop_requested"),
+                message.get("model") is not None)
 
 
 def _turns(agent: list[dict], tools: toolset.Toolset) -> tuple[Turn, ...]:
@@ -224,8 +274,9 @@ def _turns(agent: list[dict], tools: toolset.Toolset) -> tuple[Turn, ...]:
     turns = []
     for turn, text in zip(agent, json.loads(decoded.stdout), strict=True):
         result = turn["result_summary"] or {}
+        step_limit = turn["max_turns_exhausted"] or result.get("subtype") == "error_max_turns"
         turns.append(Turn(turn["user_input"], text, turn["agent_output"], _user(turn),
-                          turn["crashed"], turn["crash_reason"], turn["max_turns_exhausted"],
+                          turn["crashed"], turn["crash_reason"], step_limit,
                           result.get("subtype"), result.get("is_error"), result.get("result")))
     return tuple(turns)
 

@@ -132,25 +132,43 @@ class ToolCall:
 
 
 @dataclass(frozen=True)
+class Evidence:
+    kind: str
+    text: str
+    at: str = ""
+    ref: str = ""
+    workspace: str = ""
+    response: str = ""
+
+
+@dataclass(frozen=True)
 class Session:
     calls: tuple[ModelCall, ...]
     tools: tuple[ToolCall, ...]
     usage_limit: bool
+    traces: tuple[tuple[Evidence, ...], ...] = ()
+    turn_problems: tuple[str, ...] = ()
+    unreadable: bool = False
 
 
-def _rows(home: Path, *, only_errors: bool = False) -> Iterator[dict]:
-    for path in sorted(home.glob(".claude/projects/**/*.jsonl")):
-        with path.open("rb") as file:
-            for line in file:
-                if only_errors and b'"isApiErrorMessage"' not in line:
-                    continue
-                try:
-                    row = json.loads(line)
-                    if row.get("type") in ("api-request", "assistant") or row.get("isApiErrorMessage"):
-                        yield row
-                except ValueError:
-                    if line.endswith(b"\n"):
-                        raise
+def _records(home: Path) -> Iterator[Path]:
+    root = home / ".claude/projects"
+    if root.resolve().is_relative_to(home.resolve()):
+        yield from (p for p in sorted(root.rglob("*.jsonl")) if not p.is_symlink() and p.is_file())
+
+
+def _rows(path: Path, *, only_errors: bool = False) -> Iterator[dict]:
+    with path.open("rb") as file:
+        for line in file:
+            if not line.strip() or (only_errors and b'"isApiErrorMessage"' not in line):
+                continue
+            try:
+                row = json.loads(line)
+                if isinstance(row, dict):
+                    yield row
+            except ValueError:
+                if line.endswith(b"\n"):
+                    raise
 
 
 def _usage_limit(row: dict) -> bool:
@@ -162,7 +180,13 @@ def _usage_limit(row: dict) -> bool:
 
 def usage_limited(home: Path) -> bool:
     """look for the program's own limit message while the record is still growing"""
-    return any(_usage_limit(row) for row in _rows(home, only_errors=True))
+    for path in _records(home):
+        try:
+            if any(_usage_limit(row) for row in _rows(path, only_errors=True)):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def _usage(data: dict) -> Usage:
@@ -174,14 +198,99 @@ def _usage(data: dict) -> Usage:
                  data.get("cache_read_input_tokens", 0), data.get("output_tokens", 0))
 
 
+def _text(content: str | list) -> str:
+    if isinstance(content, str):
+        return content
+    return "\n".join(b["text"] for b in (content or ()) if b.get("type") == "text")
+
+
+def _prompt(row: dict) -> bool:
+    return (row.get("type") == "user" and not any(row.get(k) for k in
+            ("isMeta", "isCompactSummary", "isVisibleInTranscriptOnly", "sourceToolAssistantUUID"))
+            and not any(b.get("type") == "tool_result" for b in _blocks(row)))
+
+
+def _blocks(row: dict) -> list[dict]:
+    content = (row.get("message") or {}).get("content")
+    return content if isinstance(content, list) else []
+
+
+def _model(row: dict) -> bool:
+    model = (row.get("message") or {}).get("model")
+    return (row.get("type") == "assistant" and bool(model)
+            and model != "<synthetic>" and not row.get("isApiErrorMessage"))
+
+
+def _answer(rows: list[dict]) -> str:
+    outcome = next((r for r in reversed(rows) if _model(r) or r.get("isApiErrorMessage")), {})
+    if outcome.get("isApiErrorMessage"):
+        return "model error"
+    message = outcome.get("message", {})
+    last = [r for r in rows if _model(r) and r["message"].get("id") == message.get("id")]
+    if message.get("stop_reason") == "tool_use" or any(b.get("type") == "tool_use" for r in last for b in _blocks(r)):
+        return "tool call without a final answer"
+    if message.get("stop_reason") == "max_tokens":
+        return "model output limit"
+    return "" if any(_text(_blocks(r)).strip() for r in last) else "no model text"
+
+
+def _written(call: ToolCall | None, row: dict) -> str:
+    result = row.get("toolUseResult")
+    if not call or not isinstance(result, dict) or result.get("userModified"):
+        return ""
+    if call.name == "Write":
+        return result.get("content") or ""
+    if call.name == "Edit" and isinstance(original := result.get("originalFile"), str) and result.get("oldString"):
+        return original.replace(result["oldString"], result["newString"], -1 if result.get("replaceAll") else 1)
+    return ""
+
+
+def _evidence(rows: list[dict], child: bool, tools: dict[str, ToolCall]) -> tuple[Evidence, ...]:
+    events = []
+    for row in rows:
+        message = row.get("message") or {}
+        at, cwd = row.get("timestamp", ""), row.get("cwd", "")
+        if _prompt(row):
+            events.append(Evidence("text", _text(message.get("content", ""))))
+        elif _model(row):
+            for block in _blocks(row):
+                if block.get("type") == "text":
+                    events.append(Evidence("text", block["text"], response=message.get("id", "")))
+                elif block.get("type") == "tool_use" and block.get("name") == "Agent":
+                    if block["input"].get("subagent_type") == "fork":
+                        kind = "fork" if child and not events else "launch"
+                        events.append(Evidence(kind, block["input"].get("prompt", ""), ref=block["id"],
+                                               response=message.get("id", "")))
+        elif row.get("type") == "user":
+            for block in _blocks(row):
+                if block.get("type") != "tool_result":
+                    continue
+                key = block.get("tool_use_id", "")
+                if not block.get("is_error") and (written := _written(tools.get(key), row)):
+                    events.append(Evidence("file", written, at, workspace=cwd))
+                events.append(Evidence("output", _text(block.get("content", "")), at, key, cwd))
+        elif row.get("subtype") == "compact_boundary":
+            events.append(Evidence("compact", ""))
+    return tuple(events)
+
+
 def read_session(home: Path) -> Session:
-    """read model and tool calls across one role's project and subagent records"""
-    calls, tools = {}, {}
-    rows = sorted(_rows(home), key=lambda row: row.get("timestamp", ""))
+    """read usage, turn endings and ordered evidence from one role's records"""
+    calls, tools, records = {}, {}, []
+    unreadable = False
+    for path in _records(home):
+        rows = []
+        try:
+            rows.extend(_rows(path))
+        except (OSError, ValueError):
+            unreadable = True
+        if rows:
+            records.append(("subagents" in path.relative_to(home).parts, rows))
+    rows = sorted((r for _, rows in records for r in rows), key=lambda r: r.get("timestamp", ""))
     efforts = {row["id"]: (row.get("params", {}).get("output_config") or {}).get("effort")
                for row in rows if row.get("type") == "api-request"}
     for row in rows:
-        if row.get("type") != "assistant" or row.get("isApiErrorMessage"):
+        if not _model(row):
             continue
         message = row["message"]
         if model := message.get("model"):
@@ -195,7 +304,16 @@ def read_session(home: Path) -> Session:
             if block.get("type") == "tool_use":
                 call = ToolCall(block["id"], block["name"], block["input"])
                 tools.setdefault(call.id, call)
-    return Session(tuple(calls.values()), tuple(tools.values()), any(_usage_limit(row) for row in rows))
+    turns = []
+    for child, transcript in records:
+        if not child:
+            starts = [i for i, row in enumerate(transcript) if _prompt(row)]
+            turns.extend((transcript[i].get("timestamp", ""), _answer(transcript[i:j]))
+                         for i, j in zip(starts, [*starts[1:], len(transcript)]))
+    ordered = sorted(records, key=lambda item: (item[0], item[1][0].get("timestamp", "")))
+    traces = tuple(_evidence(rows, child, tools) for child, rows in ordered)
+    return Session(tuple(calls.values()), tuple(tools.values()), any(_usage_limit(row) for row in rows),
+                   traces, tuple(problem for _, problem in sorted(turns, key=lambda t: t[0])), unreadable)
 
 
 _FENCE = re.compile(r"\A```(?:json)?\s*\n(.*)\n```\Z", re.S)
