@@ -211,52 +211,29 @@ under the boundary.
   only when they start it, from what is still owed.
 
     - `[ ]` **2.3.a Admit a batch and each of its trials**
-        - Start from `harness/batch.py`. A batch needs a token cap and a time limit for each trial. It refuses to start
-          when its process group has no memory limit, and names a command that sets one.
-        - Build `test-first` (one behavior at a time):
-            - no trial starts at or past the cap
-            - void and interrupted attempts are in the count, and so are slip checks and scoring
-            - a batch with no cap, or no memory limit, does not start
-            - a scenario and its scorer are found from the scenario's folder alone, with no list that names them
-            - an uncommitted change to a file of the scenario's own, or to the lock file, refuses a counting trial and
-              allows a rehearsal
-            - a batch told to stop after each scenario's first trial starts no other until a person starts it again by
-              its name
-            - that first trial is of the ARC version where there is one, also when another version is listed first
-            - two cases of one scenario have runs, first-trial stops and rows of their own, and one can be dropped while
-              the other goes on
+        - `scenario.load` reads a scenario from its folder alone. `batch.run` checks every scenario, the tools offered
+          and each prepared repository for hidden text before any trial.
+        - A run that counts needs a mark, a rule and committed files. A rehearsal needs none of them, since a mark can
+          be written from one.
+        - The cap counts every use the records show, also of trials still running, and is checked before each trial.
+          `standing` also takes a trial that its scorer leaves out as missing.
 
     - `[ ]` **2.3.b Stop at a usage limit**
-        - Build `test-first` (one behavior at a time):
-            - the running trial ends within seconds of the coding tool's own limit message
-            - no trial, slip check or judge call starts until a person restarts the batch
-            - the attempt cut short is not void
+        - Each running trial is watched for the coding tool's limit message. A limit cuts that attempt short and holds
+          every later call. An attempt cut short for any other reason stops the batch too.
 
     - `[ ]` **2.3.c Stop after three void attempts in a row**
-        - Build `test-first` (one behavior at a time):
-            - three in a row by order of decision stop the batch, with trials that finish in another order than they
-              started
-            - a valid attempt between them prevents the stop
-            - trials already running finish and are recorded
+        - Voids are counted under one lock in the order they are decided. Trials already running finish, and their slip
+          checks are made.
 
     - `[ ]` **2.3.d Restart from what is owed**
-        - When a batch starts, it writes down each run in it: its name, what it is, the commit it builds, the trials it
-          plans, the time, and for a comparison the gate it rests on. Each trial's record names its run. The table of
-          runs in a published result (5.6) comes from that.
-        - Build `test-first` (one behavior at a time):
-            - the count of voids starts again from zero
-            - a trial with a valid attempt is not run again, and is scored if it has no score
-            - an attempt that ended undecided has its slip check made and not its trial
-            - started again by its name, a batch runs what it still owes, down to a scenario it never reached
-            - any other start makes new runs
-            - started again when its commit, the scenario's own files or the lock file differ from those it began with,
-              it runs nothing for that scenario, says what differs, and names both steps: drop the run, and start a new
-              one
-            - a run is complete once every trial it planned has counted, its score included, or is missing
-            - one that is not complete is dropped only with a reason: nothing more of it starts, its record gives the
-              reason also when no trial had ended, and the batch's other runs go on
-            - a batch started again does not score a dropped run's trials
-            - a stopped batch says which stop fired, and the name it goes on by
+        - `batch.json` holds each run with its terms, its planned trials and the gate it names. `resume`, `drop` and
+          `show` work from it, and a second process on the same batch is refused.
+        - The commit's name is looked up again on a restart, so a run started on a branch name can't go on once the
+          branch has moved. Naming a commit by its hash avoids that.
+
+- _Outcome:_ One small batch ran for real against the stand-in, stopped at a usage limit and was resumed. The other
+  tests script the parts it joins.
 
 ### `[x]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
 
