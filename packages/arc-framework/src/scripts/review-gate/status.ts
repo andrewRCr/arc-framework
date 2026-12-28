@@ -50,7 +50,7 @@ import {
   HostedTargetSchema,
   type HostedReviewCoverage,
 } from "./hosted/request.js";
-import { HostedRequestCommandInputSchema } from "./runtime/hosted-request-input.js";
+import { composeHostedRequest, HostedRequestCommandInputSchema } from "./runtime/hosted-request-input.js";
 import { composeOwedHostedReadRequest, type OwedPullRequestRead } from "./runtime/owed-hosted-read-request.js";
 import { HostedAwaitEnvelopeSchema } from "./hosted/await.js";
 import { ErrandReviewContinuationDecisionSchema } from "./errand-review-continuation.js";
@@ -656,6 +656,9 @@ function composeReviewDischargeIntervention(
 }
 
 interface SingletonReviewRequest {
+  readonly localCodeReaderUnavailable?: true;
+  readonly launches?: boolean;
+  readonly wholeTarget?: boolean;
   readonly standardReview?: StandardReviewObligationProjection;
   readonly target: z.infer<typeof HostedTargetSchema>;
   readonly admission: ReviewResolveEnvelope;
@@ -738,15 +741,15 @@ function composeSingletonRequest(
 /** the singleton's hosted request, run as a follow-up of the launch that owes it where the closure owes the read */
 function singletonHostedAction(request: SingletonReviewRequest, provider: HostedProviderId, owedRead?: OwedPullRequestRead) {
   const action = {
-    schemaVersion: 1 as const,
     target: request.target,
     provider,
-    coverage: request.coverage,
     ceilingOverride: request.ceilingOverride,
     additionalPassAuthorization: request.additionalPassAuthorization,
     ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
   };
-  return composeOwedHostedReadRequest(owedRead, action) ?? action;
+  const { launches, wholeTarget, localCodeReaderUnavailable } = request;
+  const judgment = { launch: launches, wholeTarget, localCodeReaderUnavailable };
+  return (composeOwedHostedReadRequest(owedRead, action, judgment) ?? composeHostedRequest(action, judgment)).stdin;
 }
 
 /**

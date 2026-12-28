@@ -11,6 +11,7 @@ import { observeReviewLaunchTarget, sizeReviewLaunch } from "./review-launch-siz
 import { bindReviewLaunchCriteria, identifyCriteria, invalidCriteria, requireMetCriteriaMarks } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
+import { HostedWholeTargetRequiredError } from "./hosted-request-input.js";
 import { launchPermitsWholeTarget, readOwedReviewSources, readReviewLaunchRouting } from "./review-launch-routing.js";
 import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
@@ -79,8 +80,7 @@ function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest,
 function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchRequest,
   sizing: Awaited<ReturnType<typeof sizeReviewLaunch>>, admission?: CodeReadAdmission): void {
   if (admission?.codeRead.kind === "hosted" && !launchPermitsWholeTarget(request, sizing)) {
-    throw new ReviewOwnerSelectionError("invalid-input", "The launch does not select the whole target for hosted review.",
-      { text: "Choose a whole-target complete hosted pass, recover the local reader, or obtain an Owner-accepted stop." });
+    throw new HostedWholeTargetRequiredError();
   }
   if (admission !== undefined && (routing.skippedReads.some(skip => skip.read === "code")
     || (admission.codeRead.kind === "local" && request.localCodeReaderUnavailable === true)

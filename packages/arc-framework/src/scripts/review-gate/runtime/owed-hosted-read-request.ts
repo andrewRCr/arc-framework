@@ -1,7 +1,7 @@
 /** the hosted request that runs the code read a singleton's closure owes on its pull request */
-import type { HostedRequestEnvelope } from "../hosted/request.js";
+import { HostedProviderIdSchema, type HostedRequestEnvelope } from "../hosted/request.js";
 import { launchOwedReadAt, type ReviewClosure } from "../review-closure-schema.js";
-import { hostedFollowUpLaunch, HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./hosted-request-input.js";
+import { composeHostedRequest, HostedRequestCommandInputSchema, type HostedRequestJudgment } from "./hosted-request-input.js";
 
 export type OwedPullRequestRead = ReviewClosure["owedOnPullRequest"];
 type OwedReadRequestBasis = Pick<HostedRequestEnvelope, "target"> & Partial<Omit<HostedRequestEnvelope, "target">>;
@@ -13,17 +13,18 @@ type OwedReadRequestBasis = Pick<HostedRequestEnvelope, "target"> & Partial<Omit
  *
  * @param read - the closure's read owed on the pull request
  * @param request - the request's target at the current head, with any members the caller composed
+ * @param judgment - the session's reader judgment and configured sources
  * @returns the request, or undefined where the caller's own fallback holds
  */
-export function composeOwedHostedReadRequest(read: OwedPullRequestRead, request: OwedReadRequestBasis):
-HostedRequestCommandInput | undefined {
+export function composeOwedHostedReadRequest(read: OwedPullRequestRead, request: OwedReadRequestBasis,
+  judgment: HostedRequestJudgment = {}): ReturnType<typeof composeHostedRequest> | undefined {
   const owed = launchOwedReadAt(read, request.target.headSha);
   if (owed === undefined) return undefined;
-  const provider = request.provider ?? owed.sources[0];
-  if (provider === undefined || !owed.sources.includes(provider) || (request.coverage ?? "complete") !== "complete") {
+  const provider = HostedProviderIdSchema.safeParse(request.provider ?? owed.sources[0]);
+  if (!provider.success || !owed.sources.includes(provider.data) || (request.coverage ?? "complete") !== "complete") {
     return undefined;
   }
-  const composed = HostedRequestCommandInputSchema.safeParse({ ...request, schemaVersion: 1, provider, coverage: "complete",
-    launch: hostedFollowUpLaunch() });
-  return composed.success ? composed.data : undefined;
+  const composed = composeHostedRequest({ ...request, provider: provider.data },
+    { ...judgment, launch: true, wholeTarget: true });
+  return HostedRequestCommandInputSchema.safeParse(composed.stdin).success ? composed : undefined;
 }

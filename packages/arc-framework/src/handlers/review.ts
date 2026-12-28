@@ -346,7 +346,7 @@ import { fixRoundMergesMember, requestedHostedLook, withLocalFixRoundMerges } fr
 import { continueAfterRespond, ReviewRespondPrintedEnvelopeSchema } from "../scripts/review-gate/review-respond-continuations.js";
 import {
   closureStepWithReturn, continueAfterResolve, ReviewResolvePrintedEnvelopeSchema, unreadableLaterRead, withChangeRequestContinuation,
-  withErrandHostedRequest,
+  withHostedRequest,
 } from "../scripts/review-gate/review-resolve-continuations.js";
 import { projectSingletonPrePublicationResult } from "../scripts/review-gate/policy/singleton-pre-publication-result.js";
 import {
@@ -356,6 +356,7 @@ import {
   withLocalReaderJudgment, continueAfterHostedAwait, continueAfterHostedRequest, continueAfterHostedSettle, HostedAwaitPrintedResultSchema,
   HostedRequestCommandResultSchema, HostedSettleCommandResultSchema,
 } from "../scripts/review-gate/hosted/hosted-continuations.js";
+import { recordedHostedScope } from "../scripts/review-gate/runtime/hosted-request-input.js";
 import {
   continueAfterAttest, continueAfterCancel, continueAfterPrepare, continueAfterReduce, continueAfterResume, joinPendingCriteria, withCancelledHoldContinuation,
   LocalAttestCommandEnvelopeSchema, LocalCancelCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema,
@@ -1474,9 +1475,10 @@ function defaultReviewResolveDependencies(exec: GitExec, invocation: ReviewInvoc
         const input = { ...context, cwd: root };
         return resolveErrandActClosure({ ...input, ...resolveReviewInvocation(input, request) }, request, request.errandAct);
       }
-      return resolveConfiguredReviewPolicy(request, root, context.exec, context)
-        .then(result => withChangeRequestContinuation(result, request, { cwd: root, exec: context.exec }))
-        .then(result => withErrandHostedRequest(result, request, () => readHostedLane(request, { ...context, cwd: root })));
+      const bound = await resolveReviewPolicyInvocation({ ...context, cwd: root }, request);
+      return resolveConfiguredReviewPolicy(request, root, bound.exec, bound)
+        .then(result => withChangeRequestContinuation(result, request, bound))
+        .then(result => withHostedRequest(result, request, () => readHostedLane(request, bound)));
     },
   };
 }
@@ -1548,9 +1550,8 @@ async function resolveConfiguredReviewPolicy(
   request: StandardReviewPolicyCommandRequest,
   root: string,
   exec: GitExec,
-  invocation: ReviewInvocationOptions = {},
+  bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>,
 ): Promise<unknown> {
-  const bound = await resolveReviewPolicyInvocation({ ...invocation, cwd: root, exec }, request);
   try {
     await requireCurrentReviewPublication(bound);
     if (request.terminus !== undefined && bound.store.capabilities.stateOffBranch) {
@@ -1617,8 +1618,11 @@ async function readHostedLane(request: StandardReviewPolicyCommandRequest, bound
     readConfigSettings(bound.cwd), errandStandardVehicle(request, { ...bound, root: bound.cwd }),
   ]);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  return { sources, errand,
-    launches: bound.store.capabilities.stateOffBranch && (!errand || settings["branch.protection"] === "full") };
+  const owner = bound.workItem;
+  const launches = bound.store.capabilities.stateOffBranch && owner !== undefined
+    && (errand ? settings["branch.protection"] === "full"
+      : !await hasDeliveryReviewPlan({ ...bound, owner, baseRef: settings["branch.base"].trim() }));
+  return { sources, errand, launches, wholeTarget: launches && !errand && await recordedHostedScope(bound, await bound.projectId()) };
 }
 
 async function readResolveLaunchPosition(request: StandardReviewPolicyCommandRequest,
@@ -3314,6 +3318,7 @@ async function admitHostedUnderLaneLock(input: {
   index: HostedRequestOwnerIndex;
   indexed: HostedRequestOwnerIndexRecord | null;
   launchInput: HostedLaunchInput;
+  sources: readonly string[];
   launchReplay?: HostedLaunchRead;
   admission: Pick<HostedLaneAdmission, "request" | "progressVehicle" | "supersessionAncestors" | "actorIdentity"> & {
     authorizeCapacity(input: HostedLaneCapacity): Promise<number>;
@@ -3342,7 +3347,7 @@ async function admitHostedUnderLaneLock(input: {
       assertHostedLaunchPass(launchReplay, indexed, claims);
       return claims;
     },
-    publishLaunch: hostedLaunchWriter({ ...bound, cwd: root }, launchInput, launchReplay,
+    publishLaunch: hostedLaunchWriter({ ...bound, cwd: root, sources: input.sources }, launchInput, launchReplay,
       () => observation, async (admitted, id) => {
         await reserve(admitted.logicalPass, completedPasses, id);
         requestId = id;
@@ -3448,7 +3453,7 @@ async function executeDefaultHostedRequest(
         admitCapacity: true,
         ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
       });
-      const launchInput = await bindFreshHostedLaunch({ ...bound, cwd: root }, context.lineage, submittedLaunch);
+      const launchInput = await bindFreshHostedLaunch({ ...bound, cwd: root }, context.lineage, context.repositoryId, submittedLaunch);
       const launched = launchInput.launch !== undefined || launchReplay !== undefined;
       checkHostedLaunchTarget(launchReplay, context.admissionObservation, launched);
       if (request.coverage === "incremental") throw new HostedIncrementalCoverageError(context.statusTarget);
@@ -3729,7 +3734,7 @@ async function executeDefaultHostedRequest(
         deliveryMemberLookup,
         ...(context.errandBinding === null ? {} : { errandBinding: context.errandBinding }),
         admitRequest: (admittedRequest, progressVehicle) => admitHostedUnderLaneLock({
-          root, exec, context, index, indexed, bound, family, launchInput, launchReplay,
+          root, exec, context, index, indexed, bound, family, launchInput, launchReplay, sources: policy.sources,
           admission: { request: admittedRequest, progressVehicle, actorIdentity, supersessionAncestors, authorizeCapacity },
         }),
         acknowledgeRequest: async (admission, handle) => {
@@ -3830,7 +3835,12 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
         readSettings: async () => (await readConfigSettings(root)).settings });
       const awaited = await awaitSelectedHostedReview(selected, request, root, publisher, { ...hosted, head })
         .catch(completingFrontlineReviewVehicle(() => selected));
-      return withLocalReaderJudgment(awaited, request.handle, async () => (await configuredReaders(root)).local);
+      return withLocalReaderJudgment(awaited, request.handle, async () => (await configuredReaders(root)).local, async admission => {
+        const { settings } = await readConfigSettings(root);
+        const launch = await usesLaunchedReviewAuthority(selected, admission.lineage);
+        return { launch, sources: resolveConfiguredLanePolicy({ lane: "standard", settings }).sources,
+          wholeTarget: launch && await recordedHostedScope(selected, admission.repositoryId) };
+      });
     },
   };
 }

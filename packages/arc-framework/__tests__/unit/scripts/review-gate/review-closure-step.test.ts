@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../../src/scripts/review-gate/policy/standard-review.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
-import { closureStepWithReturn, withErrandHostedRequest } from "../../../../src/scripts/review-gate/review-resolve-continuations.js";
+import { closureStepWithReturn, withHostedRequest } from "../../../../src/scripts/review-gate/review-resolve-continuations.js";
 
 const headSha = "a".repeat(40);
 const decisionKey = `sha256:${"b".repeat(64)}`;
@@ -38,9 +38,10 @@ describe("an open closure's step", () => {
     expect(step?.continuation.stdin).not.toHaveProperty("invocation");
   });
 
-  it("asks a design unit's author for the launch its hosted request carries", () => {
+  it("asks the design unit for the local reader judgment", () => {
     const step = closureStepWithReturn(closure(held(hosted)), request(42), { ...errand, errand: false });
-    expect(step?.continuation).toMatchObject({ stdin: { provider: "codex-pr" }, supply: [{ path: ["launch"] }] });
+    expect(step?.continuation).toMatchObject({ stdin: { provider: "codex-pr", launch: { purpose: "follow-up", marks: [] } },
+      supply: [{ path: ["launch", "localCodeReaderUnavailable"] }] });
     expect(step?.continuation.stdin).not.toHaveProperty("vehicle");
   });
 
@@ -80,16 +81,16 @@ describe("an Errand's hosted request", () => {
   const lane = (isErrand: boolean, launches = true) => () => Promise.resolve({ errand: isErrand, launches });
 
   it("carries the vehicle and its launch at any pass", async () => {
-    expect(await withErrandHostedRequest(ready, request(42), lane(true))).toMatchObject({ ...ready, continuation: {
+    expect(await withHostedRequest(ready, request(42), lane(true))).toMatchObject({ ...ready, continuation: {
       stdin: { provider: "codex-pr", vehicle: { kind: "errand" }, launch: { purpose: "follow-up", marks: [] } } } });
   });
 
   it("leaves another vehicle's request, one no launch records, and an Errand's other results, as the policy named them", async () => {
     const narrowed = { ...ready, payload: { ...ready.payload, coverage: "incremental" } };
-    expect(await withErrandHostedRequest(ready, request(42), lane(true, false))).toBe(ready);
-    expect(await withErrandHostedRequest(narrowed, request(42), lane(true))).toBe(narrowed);
+    expect(await withHostedRequest(ready, request(42), lane(true, false))).toBe(ready);
+    expect(await withHostedRequest(narrowed, request(42), lane(true))).toBe(narrowed);
     const local = { state: "ready", nextAction: "local-prepare", payload: { sourceId: "delegated-agent" } };
-    expect(await withErrandHostedRequest(ready, request(42), lane(false))).toBe(ready);
-    expect(await withErrandHostedRequest(local, request(null), lane(true))).toBe(local);
+    expect(await withHostedRequest(ready, request(42), lane(false, false))).toBe(ready);
+    expect(await withHostedRequest(local, request(null), lane(true))).toBe(local);
   });
 });

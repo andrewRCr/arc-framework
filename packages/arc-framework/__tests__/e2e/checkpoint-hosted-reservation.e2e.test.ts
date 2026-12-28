@@ -57,7 +57,7 @@ else {
 const HOSTED_REQUEST_ARGV = ["arc", "review", "hosted", "request", "-"];
 const LAUNCH_ARGV = ["arc", "review", "launch", "-"];
 const CHECKPOINT_ARGV = ["arc", "integrate", "checkpoint", slug];
-const FOLLOW_UP = { schemaVersion: 1, purpose: "follow-up", marks: [] };
+const FOLLOW_UP = { schemaVersion: 1, purpose: "follow-up", marks: [], scope: "whole-target" };
 
 type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
 type Run = (argv: readonly string[], stdin?: unknown) => ReturnType<typeof runArcWithStdin>;
@@ -71,8 +71,9 @@ async function commandsAt(fixture: Fixture): Promise<Run & { reading: Run }> {
 }
 
 /** the author's launch at the head, which owes the code read on the pull request */
-async function launchOwedRead(fixture: Fixture, run: Run, head = fixture.headSha) {
-  const launched = readResult(await run(LAUNCH_ARGV, { ...await fixture.launchInput(head), criteriaReaderUnavailable: true }), 0);
+async function launchOwedRead(fixture: Fixture, run: Run, head = fixture.headSha, whole = false) {
+  const launched = readResult(await run(LAUNCH_ARGV, { ...await fixture.launchInput(head), criteriaReaderUnavailable: true,
+    ...(whole ? { scope: "whole-target", localCodeReaderUnavailable: true } : {}) }), 0);
   expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded", payload: { launch: { owedCodeRead: {} } } });
   return launched.payload.launch as { id: string };
 }
@@ -89,10 +90,11 @@ async function requestToVerdict(fixture: Fixture, run: Run, printed: { argv: str
 
 const pastClosure = { state: "ready", nextAction: "request-approval", reviewFacts: { closure: { state: "closed" } } };
 
-it("runs publication's printed review of the owed read to its verdict, and the checkpoint passes closure", async () => {
-  const fixture = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr", undefined, false, true);
+it.each([false, true])("runs publication's printed review of the owed read to its verdict (whole-target choice: %s)", async whole => {
+  const fixture = await hostedCheckout(whole ? "base-drops-reviewed-change" : undefined, maxPasses, "singleton",
+    whole ? "codex-pr, delegated-agent" : "codex-pr", whole ? 1 : undefined, false, true);
   const run = await commandsAt(fixture);
-  await launchOwedRead(fixture, run);
+  await launchOwedRead(fixture, run, fixture.headSha, whole);
   const titles = await mkdtemp(join(tmpdir(), "arc-checkpoint-open-"));
   onTestFinished(() => rm(titles, { recursive: true, force: true }));
   await writeFile(join(titles, "title"), "Hosted admission\n");
@@ -102,17 +104,18 @@ it("runs publication's printed review of the owed read to its verdict, and the c
   expect(opened, JSON.stringify(opened)).toMatchObject({ state: "open", continuation: { argv: ["arc", "review", "status",
     "--target", JSON.stringify({ repository, headRef: branch, headSha: fixture.headSha }), "--source", "codex-pr"] } });
 
-  const status = readResult(await run(opened.continuation.argv), 0);
+  const status = readResult(await run([...opened.continuation.argv, ...(whole ? ["--local-code-reader-unavailable"] : [])]), 0);
   expect(status, JSON.stringify(status)).toMatchObject({ nextAction: "review-hosted-request",
     action: { provider: "codex-pr", invocation: { mode: "force", sourceId: "codex-pr" }, launch: FOLLOW_UP } });
   const after = await requestToVerdict(fixture, run, { argv: HOSTED_REQUEST_ARGV, stdin: status.action });
   expect(after, JSON.stringify(after)).toMatchObject(pastClosure);
 }, 120_000);
 
-it("runs the checkpoint's printed review of the owed read to its verdict, and the next checkpoint passes closure", async () => {
-  const fixture = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr", undefined, false, true);
+it.each([false, true])("runs the checkpoint's printed review of the owed read to its verdict (whole-target choice: %s)", async whole => {
+  const fixture = await hostedCheckout(whole ? "base-drops-reviewed-change" : undefined, maxPasses, "singleton",
+    whole ? "codex-pr, delegated-agent" : "codex-pr", whole ? 1 : undefined, false, true);
   const run = await commandsAt(fixture);
-  const launch = await launchOwedRead(fixture, run);
+  const launch = await launchOwedRead(fixture, run, fixture.headSha, whole);
 
   const owed = readResult(await run(CHECKPOINT_ARGV), 0);
   expect(owed, JSON.stringify(owed)).toMatchObject({ state: "blocked", reason: "review-closure-open",
@@ -122,7 +125,11 @@ it("runs the checkpoint's printed review of the owed read to its verdict, and th
   // the checkpoint is a read, so its reading is taken again without the flag and prints the same request
   const lines = expectReading(await run.reading(CHECKPOINT_ARGV), owed, 0, "checkpoint reading");
   expect(lines).toContain(`Run: printf '%s\\n' '${JSON.stringify(owed.remedy.stdin)}' | arc review hosted request -`);
-  const after = await requestToVerdict(fixture, run, owed.remedy);
+  const { stdin, supply } = owed.remedy;
+  expect(supply?.map(({ path }: { path: string[] }) => path) ?? [])
+    .toEqual(whole ? [["launch", "localCodeReaderUnavailable"]] : []);
+  const after = await requestToVerdict(fixture, run, { ...owed.remedy, stdin: whole
+    ? { ...stdin, launch: { ...stdin.launch, localCodeReaderUnavailable: true } } : stdin });
   expect(after, JSON.stringify(after)).toMatchObject(pastClosure);
 }, 120_000);
 
@@ -140,5 +147,5 @@ it("names no request for a read owed at an earlier head, where the follow-up nee
   const status = readResult(await run(["arc", "review", "status", "--target",
     JSON.stringify({ repository, headRef: branch, headSha: fixture.headSha }), "--source", "codex-pr"]), 0);
   expect(status, JSON.stringify(status)).toMatchObject({ nextAction: "review-hosted-request" });
-  expect(status.action).not.toHaveProperty("launch");
+  expect(status.action.launch).toMatchObject(FOLLOW_UP);
 }, 120_000);

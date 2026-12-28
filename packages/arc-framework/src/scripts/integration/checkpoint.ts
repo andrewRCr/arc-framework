@@ -559,6 +559,7 @@ const IntegrationCheckpointBlockedResultSchema = z.discriminatedUnion("reason", 
   z.strictObject({
     ...CheckpointBlockedBaseShape,
     reason: z.literal("hosted-reservation-pending"),
+    remedy: ReviewContinuationSchema,
     payload: z.strictObject({ requirement: CheckpointRequirementSchema }),
   }),
   z.strictObject({
@@ -988,6 +989,7 @@ export interface IntegrationCheckpointDependencies {
   readDeliveryPlanPresent?(workUnit: string): Promise<boolean>;
   mergeGate?: HeadMergeGatePort;
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
+  readHostedReviewSources?(): Promise<readonly string[]>;
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
   readLandingReads?(closure: ReviewClosure | undefined): Promise<LandingReads | null>;
   /** the Git port the singleton's planned base merge runs through; absent, the plan is returned unrun */
@@ -1692,7 +1694,8 @@ async function checkpointSingleton(input: ObservedCheckpoint & {
     const blocker = closure?.blockers[0];
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,
-      remedy: owedHostedReadRemedy(closure, observation.admission, head) ?? (blocker.kind === "criteria-read-unfinished"
+      remedy: owedHostedReadRemedy(closure, observation.admission, head,
+        blocker.kind === "code-read-owed" ? await dependencies.readHostedReviewSources?.() : undefined) ?? (blocker.kind === "criteria-read-unfinished"
         ? criteriaRecordRemedy(base.workUnit, blocker)
         : spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit))), payload: { closure } });
     if (boundary === null) return withReview(singletonCheckpointPublicationRequired(base, coordinates));

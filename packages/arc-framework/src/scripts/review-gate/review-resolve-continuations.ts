@@ -4,13 +4,14 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
   from "./core/review-continuation.js";
 import { LAUNCH_SUPPLY, LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { stopOfferRemedy } from "./core/review-stop-continuation.js";
-import { errandHostedLaunch, HostedRequestInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
+import { composeHostedRequest, HostedRequestInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "./review-resolve-envelope.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 import { laterReadRemedy, type LaterReviewSource } from "./policy/review-source-eligibility.js";
 import { changeRequestOpenContinuation } from "./change-request.js";
 import { readReviewLaunchHead } from "./runtime/review-launch-source.js";
+import { HostedProviderIdSchema, type HostedProviderId } from "./hosted/request.js";
 import type { GitExec } from "../../lib/git/exec.js";
 
 const RESOLVE_ARGV = ["arc", "review", "resolve", "-"] as const;
@@ -57,27 +58,17 @@ function prepareRead(invariant: string, request: Request, extra: { path: string[
     stdin: { schemaVersion: 1, ...laneJudgment(request), ...members }, supply: [...PREPARE_SUPPLY, LAUNCH_SUPPLY, ...extra] });
 }
 
-/** what a lane's hosted request binds beyond its target: its vehicle, and whether a launch records the vehicle's reads */
-export interface HostedLane { errand: boolean; launches: boolean }
+/** what the lane can bind about the vehicle and the choices the next launch carries */
+export interface HostedLane { errand: boolean; launches: boolean; sources?: readonly string[]; wholeTarget?: boolean }
 
-/** the Errand's own launch, or the author-supplied launch for a vehicle with criteria */
-function hostedLaunch(request: Request, { errand, launches }: HostedLane) {
-  if (!launches) return { stdin: {}, supply: [] };
-  if (!errand) return { stdin: {}, supply: [LAUNCH_SUPPLY] };
-  return { stdin: { launch: errandHostedLaunch(request.localCodeReaderUnavailable) }, supply: [] };
-}
-
-/** request a provider's complete pass at the lane's target, under its own vehicle and launch */
-function requestCompletePass(invariant: string, request: Request, provider: string, lane: HostedLane,
-  action?: HostedRequestCommandInput): ReviewContinuation {
-  const { target, standardReview, ceilingOverride, additionalPassAuthorization } = request;
-  const launch = hostedLaunch(request, lane);
-  return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV, supply: launch.supply, stdin: {
-    ...action, schemaVersion: 1, target, provider, coverage: "complete",
-    ...(lane.errand ? { vehicle: { kind: "errand", standardReview } } : {}),
-    ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
-    ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }), ...launch.stdin,
-  } });
+function requestCompletePass(invariant: string, request: Request & { target: HostedRequestCommandInput["target"] },
+  provider: HostedProviderId, lane: HostedLane, action?: HostedRequestCommandInput): ReviewContinuation {
+  const { target, standardReview, ceilingOverride, additionalPassAuthorization, localCodeReaderUnavailable } = request;
+  const vehicle = lane.errand ? { kind: "errand" as const, standardReview } : action?.vehicle;
+  const invocation = vehicle?.kind === "errand" ? undefined : action?.invocation ?? request.invocation;
+  return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV,
+    ...composeHostedRequest({ target, provider, vehicle, invocation, ceilingOverride, additionalPassAuthorization },
+      { launch: lane.launches, sources: lane.sources, wholeTarget: lane.wholeTarget, localCodeReaderUnavailable }) });
 }
 
 /** the additional pass a closure holds, by the decision a stop names to release it */
@@ -122,9 +113,10 @@ export function closureStep(closure: ReviewClosure, request: Request,
   if (held === undefined || closure.blockers[0]?.kind !== "additional-pass-owed") return undefined;
   const { remedy, laterRead } = held;
   if (laterRead.kind === "local") return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } });
-  const provider = laterRead.kind !== "hosted" || request.target.pullRequest === null ? undefined
-    : lane.sources.find(source => laterRead.sources.some(hosted => hosted === source));
-  return provider === undefined ? undefined : requestCompletePass(remedy, request, provider, lane);
+  if (laterRead.kind !== "hosted" || request.target.pullRequest === null) return undefined;
+  const provider = laterRead.sources.find(source => lane.sources.includes(source));
+  const target = { ...request.target, pullRequest: request.target.pullRequest };
+  return provider === undefined ? undefined : requestCompletePass(remedy, { ...request, target }, provider, lane);
 }
 
 /** an open closure's step, with the recheck to return through once it has run; nothing where no command takes it */
@@ -151,33 +143,31 @@ const HostedReadySchema = z.looseObject({ state: z.literal("ready"), nextAction:
   payload: z.looseObject({ sourceId: z.string().min(1), coverage: z.literal("complete").optional() }) });
 
 /**
- * name an Errand's hosted request under its own vehicle and with the launch its result is recorded by.
- *
- * the policy proves the vehicle only for a first pass and knows no launch, so the command, which knows both, names
- * every complete pass's request the same way. An unproven vehicle, an Errand whose reads no launch records and a pass
- * narrowed to a fix keep the request the policy names.
+ * name a complete hosted request with the vehicle and launch that records its result; the resolve chose its reviewer on
+ * the session's reader judgment, so the step carries that judgment and never asks for it
  */
-export async function withErrandHostedRequest(result: unknown, request: Request, readLane: () => Promise<HostedLane>): Promise<unknown> {
+export async function withHostedRequest(result: unknown, request: Request, readLane: () => Promise<HostedLane>): Promise<unknown> {
   const ready = HostedReadySchema.safeParse(result);
-  if (!ready.success) return result;
-  const lane = await readLane();
-  if (!lane.errand || !lane.launches) return result;
-  const { sourceId } = ready.data.payload;
-  const continuation = requestCompletePass(`The hosted read by ${sourceId} is next.`, request, sourceId, lane, ready.data.action);
+  if (!ready.success || request.target.pullRequest === null) return result;
+  const provider = HostedProviderIdSchema.safeParse(ready.data.payload.sourceId);
+  if (!provider.success) return result;
+  const lane = { ...await readLane(), sources: undefined };
+  if (!lane.launches || ready.data.action?.vehicle?.kind === "delivery-member") return result;
+  const target = { ...request.target, pullRequest: request.target.pullRequest };
+  const continuation = requestCompletePass(`The hosted read by ${provider.data} is next.`, { ...request, target },
+    provider.data, lane, ready.data.action);
   return { ...ready.data, action: continuation.stdin, continuation };
 }
 
-function hostedRequest(request: Request, result: Extract<Result, { state: "ready" }>): ReviewContinuation {
+function hostedRequest(request: Request, result: Extract<Result, { state: "ready" }>): ReviewContinuation | undefined {
   const invariant = `The hosted read by ${result.payload.sourceId} is next.`;
   if ("action" in result && result.action !== undefined) {
     return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV, stdin: result.action });
   }
-  const { invocation, ceilingOverride, additionalPassAuthorization } = request;
-  return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV, stdin: {
-    schemaVersion: 1, target: request.target, provider: result.payload.sourceId, coverage: result.payload.coverage ?? "complete",
-    ...(invocation === undefined ? {} : { invocation }), ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
-    ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }),
-  } });
+  const provider = HostedProviderIdSchema.safeParse(result.payload.sourceId);
+  if (!provider.success || request.target.pullRequest === null) return undefined;
+  const target = { ...request.target, pullRequest: request.target.pullRequest };
+  return requestCompletePass(invariant, { ...request, target }, provider.data, { launches: false, errand: false });
 }
 
 function nameAfterResolve(request: Request, result: Result): ReviewContinuation | undefined {

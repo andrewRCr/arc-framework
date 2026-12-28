@@ -48,6 +48,25 @@ it.each(["errand", "singleton"] as const)("counts the printed redo after refused
   expect(redo.handle.admission.logicalPass).toBe(first.handle.admission.logicalPass + 1);
 }, testTimeout);
 
+
+it("counts the printed redo of a later difference when the local reader is unavailable", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "errand", "codex-pr, delegated-agent", 1);
+  await seedConcludedLocalRead(fixture);
+  const first = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(),
+    scope: "whole-target", localCodeReaderUnavailable: true } }));
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base" });
+  const refused = readResult(await fixture.awaitReview(first.action), 0);
+  expect(refused).toMatchObject({ nextAction: "review-again", completion: { kind: "refused-completion" } });
+  await fixture.retargetToMain();
+  const retry = refused.continuation;
+  const input = structuredClone(retry.stdin);
+  for (const { path } of retry.supply ?? []) {
+    expect(path).toEqual(["launch", "localCodeReaderUnavailable"]);
+    input.launch.localCodeReaderUnavailable = true;
+  }
+  await completePrintedRequest(fixture, input, 3);
+}, testTimeout);
+
 it.each(["errand", "singleton"] as const)("counts the printed redo under the %s's held pass after refused completion", async vehicle => {
   const fixture = await hostedCheckout(undefined, 1, vehicle);
   const launch = await fixture.launchInput();
@@ -102,11 +121,11 @@ it("counts the design unit's status request when no launch at the head owes the 
   }, []);
   const status = readResult(await fixture.status(), 0);
   expect(status).toMatchObject({ routedObligation: { state: "review-required" } });
-  expect(status.routedObligation.action).not.toHaveProperty("launch");
+  expect(status.routedObligation.action.launch).not.toHaveProperty("scope");
   await completePrintedRequest(fixture, status.routedObligation.action);
 }, testTimeout);
 
-it("prints a complete retry when a launch-less design review needs fresh marks", async () => {
+it("prints a complete retry when a design review needs fresh marks", async () => {
   const fixture = await hostedCheckout(undefined, maxPasses, "singleton");
   const status = readResult(await fixture.status(), 0);
   const input = status.routedObligation.action;
@@ -120,4 +139,19 @@ it("prints a complete retry when a launch-less design review needs fresh marks",
   const { sizedAt, marks } = await fixture.launchInput();
   const retry = refused.remedy.stdin;
   await completePrintedRequest(fixture, { ...retry, launch: { ...retry.launch, sizedAt, marks } });
+}, testTimeout);
+
+it("refuses a whole-target read the session has yet to choose and names the member that admits it", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "codex-pr", 1);
+  const launch = await fixture.launchInput();
+  const refused = readResult(await fixture.request({ launch }), 1);
+  expect(refused.error.message).toContain("launch.scope");
+  expect(refused.remedy).toMatchObject({
+    text: expect.stringContaining("launch.scope"),
+    supply: [{ path: ["launch", "scope"] }],
+  });
+  expect(refused.remedy.stdin.launch).not.toHaveProperty("scope");
+  expect(await fixture.dispatches()).toBe("");
+  const retry = refused.remedy.stdin;
+  await completePrintedRequest(fixture, { ...retry, launch: { ...retry.launch, scope: "whole-target" } });
 }, testTimeout);

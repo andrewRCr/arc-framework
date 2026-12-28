@@ -1,12 +1,12 @@
 /** Preserve native refusal repair guidance at review command boundaries. */
+import type { z } from "zod";
 import type { ProjectIdentityError } from "../../../lib/store/project-identity.js";
 import { nativeRefusalReport } from "../../../lib/store/native-refusal.js";
 import type { Remedy } from "../../../lib/store/refusal.js";
-import { ReviewRemarkingRequiredError } from "../../../lib/store/kinds/review/errors.js";
 import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { reviewContinuation, type ReviewContinuation } from "../core/review-continuation.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode } from "../core/review-command-envelope.js";
-import { hostedFollowUpLaunch, HostedRequestInputSchema } from "./hosted-request-input.js";
+import { composeHostedRequest, HostedLaunchRepairError, HostedRequestInputSchema, HostedWholeTargetRequiredError } from "./hosted-request-input.js";
 
 // Pre-publication takes its work unit as an operand, not a request, and supplies its own retry.
 const COMMAND_PATHS: Record<Exclude<ReviewCommandMode, "review-pre-publication">, readonly string[]> = {
@@ -54,8 +54,9 @@ export function reviewRequestRetryArgv(mode: ReviewCommandMode): readonly string
  * selection refusal, or an off-branch store's refusal. Other failures and other command families get none.
  */
 export function reviewFailureRequestRemedy(mode: string, error: unknown, submittedRequest?: unknown): SpineRemedy | undefined {
-  if (error instanceof ReviewRemarkingRequiredError && mode === "review-hosted-request" && submittedRequest !== undefined) {
-    return remarkedHostedRequest(error, submittedRequest);
+  if (mode === "review-hosted-request" && error instanceof HostedLaunchRepairError) {
+    const parsed = HostedRequestInputSchema.safeParse(submittedRequest);
+    if (parsed.success) return repairHostedRequest(error, parsed.data);
   }
   const report = nativeRefusalReport(error);
   const parsed = ReviewCommandModeSchema.safeParse(mode);
@@ -64,14 +65,23 @@ export function reviewFailureRequestRemedy(mode: string, error: unknown, submitt
     : reviewFailureSpineRemedy(report.condition, report.remedy, argv, submittedRequest);
 }
 
-// the request goes again as it was sent, with the sizing and every criterion's mark its launch needs
-function remarkedHostedRequest(error: ReviewRemarkingRequiredError, request: unknown): ReviewContinuation {
-  const parsed = HostedRequestInputSchema.safeParse(request);
-  const stdin = parsed.success && parsed.data.launch === undefined && parsed.data.launchId === undefined
-    ? { ...parsed.data, launch: hostedFollowUpLaunch() } : request;
+// a refusal retains the request and names only the launch members the session needs to supply
+function repairHostedRequest(error: HostedLaunchRepairError,
+  request: z.infer<typeof HostedRequestInputSchema>): ReviewContinuation {
+  const { target, provider, vehicle, invocation, ceilingOverride, additionalPassAuthorization } = request;
+  const basis = { target, provider, vehicle, invocation, ceilingOverride, additionalPassAuthorization };
+  const { sources } = error;
+  if (error.problem instanceof HostedWholeTargetRequiredError) {
+    const request = composeHostedRequest(basis, { sources, launch: { ...error.launch, scope: undefined } });
+    return reviewContinuation({ invariant: error.condition, correction: 'Choose "whole-target" and resubmit the request',
+      argv: ["arc", "review", "hosted", "request", "-"],
+      stdin: request.stdin, supply: [
+        { path: ["launch", "scope"], detail: `The session's whole-target choice, "whole-target".` }, ...request.supply] });
+  }
+  const retry = composeHostedRequest(basis, { sources, launch: error.launch });
   return reviewContinuation({ invariant: error.condition,
     correction: "Size the head with `arc review changeset resolve` for a launch, re-mark the criteria, then resubmit the request",
-    argv: ["arc", "review", "hosted", "request", "-"], stdin, supply: [
+    argv: ["arc", "review", "hosted", "request", "-"], stdin: retry.stdin, supply: [
       { path: ["launch", "sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at this head." },
-      { path: ["launch", "marks"], detail: "The author's marks for every current criterion, the changed ones re-marked." }] });
+      { path: ["launch", "marks"], detail: "The author's marks for every current criterion, the changed ones re-marked." }, ...retry.supply] });
 }

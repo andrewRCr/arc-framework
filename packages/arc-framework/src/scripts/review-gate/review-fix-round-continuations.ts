@@ -31,6 +31,7 @@ const PerformedResultSchema = z.looseObject({
   state: z.enum(["singleton-advanced", "singleton-current", "errand-advanced", "errand-current"]),
   payload: z.looseObject({ policyRequest: z.looseObject({}), fixHeadSha: z.string().min(1), fixRound: z.string().optional() }),
 });
+const LaunchMemberSchema = z.looseObject({ launch: z.looseObject({}).optional() });
 const ContinuedSchema = z.looseObject({ continuation: ReviewContinuationSchema, retry: ReviewContinuationSchema.optional() });
 const LaterReadSchema = z.looseObject({ laterRead: z.looseObject({ kind: z.enum(["local", "hosted", "accepted-stop"]) }) });
 const ClosedAtFixSchema = z.looseObject({ closure: ReviewClosureSchema });
@@ -61,9 +62,10 @@ function writesIntoLaunch(fixRound: string | undefined): fixRound is string {
 
 function carryRound(next: ReviewContinuation, fixRound: string, fixHead: string, unavailable: true | undefined): ReviewContinuation {
   const supply = (next.supply ?? []).filter(member => member.path.join(".") !== "launch");
+  const carried = LaunchMemberSchema.safeParse(next.stdin).data?.launch;
   return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}. ${next.invariant}`,
     correction: "Run it with the fix round, which its launch records", argv: next.argv,
-    stdin: { ...next.stdin as object, launch: { schemaVersion: 1, purpose: "follow-up", fixRound, ...readerMember(unavailable) } },
+    stdin: { ...next.stdin as object, launch: { schemaVersion: 1, purpose: "follow-up", ...carried, fixRound, ...readerMember(unavailable) } },
     supply: [...supply, { path: ["launch", "marks"], detail: MARKS }, { path: ["launch", "sizedAt"], detail: SIZING }],
     reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } });
 }

@@ -16,9 +16,8 @@ import { LOCAL_PREPARE_ARGV } from "../review-gate/core/review-local-continuatio
 import { PREPARE_SUPPLY } from "../review-gate/review-resolve-continuations.js";
 import { readRepositoryIdentity } from "../review-gate/hosts/local/git-common-state.js";
 import { resolveObservedReviewDiffBase } from "../review-gate/hosts/local/repository-target.js";
-import type { ReviewLaunchRequest } from "../review-gate/core/review-launch-command-schema.js";
 import type { HostedProviderId } from "../review-gate/hosted/request.js";
-import { HostedRequestInputSchema } from "../review-gate/runtime/hosted-request-input.js";
+import { composeHostedRequest } from "../review-gate/runtime/hosted-request-input.js";
 import { observeHostedRequestBase } from "../review-gate/runtime/hosted-request-observation.js";
 import { resolveConfiguredLanePolicy } from "../review-gate/policy/lane-policy-config.js";
 import { selectLaterReviewSource } from "../review-gate/policy/review-source-eligibility.js";
@@ -27,7 +26,7 @@ import { createReviewCompositionContext } from "../review-gate/runtime/compositi
 import { readAcceptedStopComparison } from "../review-gate/runtime/accepted-stop-policy.js";
 import { StandingAcceptedStopSchema } from "../review-gate/review-closure-schema.js";
 import { IntegrationMergeTargetSchema, type IntegrationMergeTarget } from "./merge.js";
-import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
+import { SpineRemedySchema, type SpineRemedy } from "./spine-refusal.js";
 
 const oid = BaseMergeInputSchema.shape.expectedHead;
 const paths = z.array(z.string().min(1)).min(1);
@@ -44,7 +43,7 @@ const ConflictReviewSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ ...stopFact, kind: z.literal("push-for-hosted"), continuation: SpineRemedySchema,
     push: z.strictObject({ requiresApproval: z.boolean(), argv: z.array(z.string().min(1)).min(1) }) }),
-  z.strictObject({ ...stopFact, kind: z.literal("hosted-request"), continuation: SpineRemedySchema }),
+  z.strictObject({ ...stopFact, kind: z.literal("hosted-request"), continuation: ReviewContinuationSchema }),
   z.strictObject({ ...stopFact, kind: z.literal("accepted-stop"), reason: z.string().min(1), detail: z.string().min(1) }),
 ]);
 
@@ -118,7 +117,7 @@ export async function planErrandConflictReview(
   if (sources.length === 0) return { kind: "not-required", reason: "review-off", acceptedStop };
   const route = selectLaterReviewSource({ sources, hasPullRequest: true, localCodeReaderUnavailable: input.localCodeReaderUnavailable });
   if (route.kind !== "local") {
-    return { ...await routeHostedConflictReview(input, context, route.kind === "hosted" ? route.sources[0] : undefined, startingPoint),
+    return { ...await routeHostedConflictReview(input, context, route.kind === "hosted" ? route.sources[0] : undefined, startingPoint, sources),
       acceptedStop };
   }
   const diffBase = await resolveObservedReviewDiffBase({ ...context, headSha: context.currentHeadSha });
@@ -144,15 +143,8 @@ async function planConflictPush(context: ReviewContext, target: IntegrationMerge
   return { kind: "push-for-hosted" as const, push: { requiresApproval: push.value !== "on-workflow", argv }, continuation };
 }
 
-function hostedConflictLaunch(input: ReviewRoutingInput, context: ComparisonContext,
-  provider: HostedProviderId): ReviewLaunchRequest | undefined {
-  if (createReviewCompositionContext(context).family.mode !== "stored") return undefined;
-  return { schemaVersion: 1, purpose: "follow-up", scope: "whole-target", marks: [],
-    codeSource: provider, ...(input.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true } : {}) };
-}
-
 async function routeHostedConflictReview(input: ReviewRoutingInput, context: ComparisonContext, provider: HostedProviderId | undefined,
-  earlierStartingPoint: ReviewStartingPoint | null): Promise<z.infer<typeof ConflictReviewSchema>> {
+  earlierStartingPoint: ReviewStartingPoint | null, sources: readonly string[]): Promise<z.infer<typeof ConflictReviewSchema>> {
   if (provider === undefined) {
     return { kind: "accepted-stop", reason: "no-hosted-source", detail: "No configured reader can review the conflict resolution." };
   }
@@ -170,16 +162,15 @@ async function routeHostedConflictReview(input: ReviewRoutingInput, context: Com
     return { kind: "accepted-stop", reason: "hosted-errand-unavailable",
       detail: error instanceof Error ? error.message : String(error) };
   }
-  const launch = hostedConflictLaunch(input, context, provider);
-  const request = HostedRequestInputSchema.parse({
-    schemaVersion: 1, target: { repository, pullRequest, headSha }, provider, coverage: "complete",
+  const request = composeHostedRequest({
+    target: { repository, pullRequest, headSha }, provider,
     vehicle: { kind: "errand", standardReview: { obligation: "required", reasons: ["unknown-change-set"],
       retrigger: "full-final", count: 1, rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
       rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest } },
-    ...(launch === undefined ? {} : { launch }),
-  });
-  return { kind: "hosted-request", continuation: spineRemedy(
-    "The published resolution has an admissible base observation for a complete hosted read.",
-    "Submit the exact request for normal hosted policy admission",
-    ["arc", "review", "hosted", "request", "-"], request) };
+  }, { launch: createReviewCompositionContext(context).family.mode === "stored",
+    localCodeReaderUnavailable: input.localCodeReaderUnavailable, sources });
+  return { kind: "hosted-request", continuation: reviewContinuation({
+    invariant: "The published resolution has an admissible base observation for a complete hosted read.",
+    correction: "Submit the exact request for normal hosted policy admission",
+    argv: ["arc", "review", "hosted", "request", "-"], ...request }) };
 }

@@ -1,4 +1,5 @@
 /** Compose the actionable review status of one published singleton Candidate. */
+import { recordedHostedScope } from "./runtime/hosted-request-input.js";
 import { readReviewStatusPassFailure } from "./status-pass-failure.js";
 
 import { selectReviewSources } from "./policy/review-source-eligibility.js";
@@ -181,7 +182,7 @@ async function resolveSingletonRequest(
   dischargeInput: Parameters<HostedReservationDischargeReader>[0],
 ): Promise<NonNullable<Parameters<typeof composeSingletonReviewObligation>[0]["request"]>> {
   if (discharge.nextSource === null) throw new Error("The singleton review source is unavailable.");
-  const { publisher, family } = createReviewCompositionContext(input);
+  const { publisher, family, projectId } = createReviewCompositionContext(input);
   const store = family.ports.inFlight;
   const policy = resolveConfiguredLanePolicy({
     lane: "standard",
@@ -211,7 +212,11 @@ async function resolveSingletonRequest(
     ),
   });
   const sourceId = admission.state === "ready" ? admission.payload.sourceId : discharge.nextSource;
+  const launches = family.mode === "stored" && input.workItem !== undefined;
   return {
+    launches,
+    wholeTarget: launches && await recordedHostedScope(input, await projectId()),
+    localCodeReaderUnavailable: input.judgment?.localCodeReaderUnavailable,
     target: input.target,
     standardReview: input.reservation.obligation,
     admission,
@@ -265,8 +270,7 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
     : undefined;
   return composeSingletonReviewObligation({
     statusRoute: input.statusRoute, discharge, request,
-    owedRead: owedRead ?? (owedPass?.launchId === undefined ? undefined
-      : { launchId: owedPass.launchId, headSha: target.headSha, sources: [...reservation.sources] }),
+    owedRead,
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
   });
 }

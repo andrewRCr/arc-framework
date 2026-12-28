@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import { HostedProviderIdSchema } from "./hosted/request.js";
-import { errandHostedLaunch, HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
+import { composeHostedRequest, HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import { usesLaunchedReviewAuthority } from "./runtime/accepted-stop-policy.js";
 import type { ReviewInvocationInput } from "./runtime/invocation.js";
 import type { ReviewResult } from "./core/review-result.js";
@@ -70,18 +70,14 @@ export async function errandHostedRequestObligation(input: {
 }): Promise<RoutedReviewObligation> {
   const provider = HostedProviderIdSchema.safeParse(input.sourceId);
   if (!provider.success) return { state: "review-required", detail: input.detail };
-  const launch = await usesLaunchedReviewAuthority(input.invocation, input.result.admission.lineage)
-    ? errandHostedLaunch(input.localCodeReaderUnavailable) : undefined;
+  const launch = await usesLaunchedReviewAuthority(input.invocation, input.result.admission.lineage);
   return {
     state: "review-required", scope: "errand",
     detail: `${input.detail} The next hosted pass reviews complete coverage.`,
-    action: {
-      schemaVersion: 1, target: input.policyTarget, provider: provider.data, coverage: "complete",
+    action: composeHostedRequest({
+      target: input.policyTarget, provider: provider.data,
       vehicle: { kind: "errand", standardReview: projectStandardReview(input.result) },
-      ...(launch === undefined ? {} : { launch }),
-      ...(input.ceilingOverride === undefined ? {} : { ceilingOverride: input.ceilingOverride }),
-      ...(input.additionalPassAuthorization === undefined ? {}
-        : { additionalPassAuthorization: input.additionalPassAuthorization }),
-    },
+      ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization,
+    }, { launch, localCodeReaderUnavailable: input.localCodeReaderUnavailable }).stdin,
   };
 }

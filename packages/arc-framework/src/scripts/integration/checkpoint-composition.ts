@@ -1,4 +1,6 @@
 /** Production composition for the typed integration checkpoint. */
+import { recordedHostedScope } from "../review-gate/runtime/hosted-request-input.js";
+import { resolveConfiguredLanePolicy } from "../review-gate/policy/lane-policy-config.js";
 
 import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { resolve } from "node:path";
@@ -600,7 +602,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       if (readiness.status !== "complete") throw new Error(readiness.condition);
       singletonVersions.set(workUnit, { version, digest: readiness.digest });
       return { composeReady: (lifecycle, baseRevision) => composeSingletonCheckpoint({
-        approvedHead: headSha, boundary, baseBranch, baseRevision, lifecycle, resolved: openChangeRequest(),
+        ...input, store: reviewRecordStore, approvedHead: headSha, boundary, baseBranch, baseRevision, lifecycle, resolved: openChangeRequest(),
         readDischarge: readHostedReservationDischarge, cwd: input.cwd, exec: input.exec, settings,
       }) };
     } } satisfies SingletonCheckpointPort;
@@ -628,6 +630,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       if (plan.status === "unavailable") throw new Error("Restore the design unit's delivery plan inventory, then retry the checkpoint.");
       return plan.status !== "absent";
     },
+    readHostedReviewSources: async () => resolveConfiguredLanePolicy({ lane: "standard", settings: (await settings()).settings }).sources,
     readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
@@ -1565,7 +1568,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   };
 }
 
-async function composeSingletonCheckpoint(input: {
+async function composeSingletonCheckpoint(input: ReviewInvocationContext & {
   approvedHead: string; boundary: SingletonPublicationBoundary; baseBranch: string; baseRevision: string;
   lifecycle: IntegrationLifecycleSummary; resolved: ReturnType<typeof resolveOpenChangeRequest>;
   cwd: string; exec: GitExec; readDischarge: HostedReservationDischargeReader; settings: () => ReturnType<typeof readConfigSettings>;
@@ -1584,7 +1587,10 @@ async function composeSingletonCheckpoint(input: {
     readCheckpointHostChecks(target, false, async () => (await input.settings()).settings),
   ]);
   const hostRuns = await observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha: approvedHead, checks: checks.checkEvidence ?? [] });
-  const hostedRemedy = singletonHostedReviewRemedy(discharge, target);
+  const launch = !discharge.discharged && input.store.capabilities.stateOffBranch && input.workItem !== undefined;
+  const hostedRemedy = singletonHostedReviewRemedy(discharge, target, { launch,
+    wholeTarget: launch && await recordedHostedScope(input, await input.projectId()),
+    sources: resolveConfiguredLanePolicy({ lane: "standard", settings: (await input.settings()).settings }).sources });
   return { ...(hostedRemedy === undefined ? {} : { hostedRemedy }), ...CheckpointReadyCompositionSchema.parse({
     approvedHead, approvedBase: baseRevision,
     requirementSummary: { conclusion: discharge.discharged ? "satisfied" : "pending",

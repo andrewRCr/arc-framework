@@ -13,7 +13,7 @@ import { ReviewLaunchRequestSchema } from "../../../../../src/scripts/review-gat
 const headSha = "c".repeat(40);
 const target = { repository: "owner/repo", pullRequest: 42, headSha };
 const owed = { launchId: "5f0c2b8e-3c55-4f43-9a52-2c8f5a0b7d11", headSha, sources: ["codex-pr", "coderabbit-pr"] };
-const launch = { schemaVersion: 1, purpose: "follow-up", marks: [] };
+const launch = { schemaVersion: 1, purpose: "follow-up", marks: [], scope: "whole-target" };
 
 const later = "d".repeat(40);
 const held = { decisionKey: `sha256:${"e".repeat(64)}` as const, headSha, sources: ["codex-pr"] };
@@ -64,14 +64,14 @@ describe("the request for a read owed on the pull request", () => {
   });
 
   it("requests the first listed source at the owing launch's head, recording the read as its follow-up", () => {
-    expect(composeOwedHostedReadRequest(owed, { target }))
+    expect(composeOwedHostedReadRequest(owed, { target })?.stdin)
       .toEqual({ schemaVersion: 1, target, provider: "codex-pr", coverage: "complete", launch });
   });
 
   it("keeps what the caller's own request carries", () => {
     const invocation = { mode: "force" as const, sourceId: "coderabbit-pr" };
     expect(composeOwedHostedReadRequest(owed, { schemaVersion: 1, target, provider: "coderabbit-pr", coverage: "complete",
-      invocation })).toEqual({ schemaVersion: 1, target, provider: "coderabbit-pr", coverage: "complete", invocation, launch });
+      invocation })?.stdin).toEqual({ schemaVersion: 1, target, provider: "coderabbit-pr", coverage: "complete", invocation, launch });
   });
 
   it("composes nothing where the follow-up would not record the owed read", () => {

@@ -13,14 +13,14 @@ import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { ReviewPassClaim } from "../core/review-pass-allocation.js";
 import type { HostedRequestOwnerIndexRecord } from "../hosts/local/hosted-request-owner-index.js";
 import type { ReviewCompositionContext } from "./composition-context.js";
-import { errandHostedLaunch, hostedFollowUpLaunch, type HostedLaunchInput } from "./hosted-request-input.js";
+import { hostedFollowUpLaunch, recordedHostedScope, HostedLaunchRepairError, HostedWholeTargetRequiredError, type HostedLaunchInput } from "./hosted-request-input.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { prepareReviewLaunch } from "./review-launch-command.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { readAttestedLocalFailure, usesLaunchedReviewAuthority } from "./accepted-stop-policy.js";
-import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import { ReviewOwnerSelectionError, ReviewRemarkingRequiredError } from "../../../lib/store/kinds/review/errors.js";
 
 export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { stopped?: boolean };
 
@@ -30,14 +30,14 @@ class HostedLaunchError extends Error {
 
 /** bind a fresh request to the launch that records its read, after any older admission has been replayed */
 export async function bindFreshHostedLaunch(input: ReviewInvocationInput, lineage: LaneSubjectLineage,
-  submitted: HostedLaunchInput): Promise<HostedLaunchInput> {
+  repositoryId: string, submitted: HostedLaunchInput): Promise<HostedLaunchInput> {
   if (submitted.launchId !== undefined) return submitted;
   const errand = lineage.kind === "head-bound" && lineage.vehicleKind === "errand";
   if (submitted.launch !== undefined) {
     return errand ? { launch: { ...submitted.launch, scope: "whole-target" } } : submitted;
   }
   if (!await usesLaunchedReviewAuthority(input, lineage)) return submitted;
-  return { launch: errand ? errandHostedLaunch() : hostedFollowUpLaunch() };
+  return { launch: hostedFollowUpLaunch({ wholeTarget: errand || await recordedHostedScope(input, repositoryId) }) };
 }
 
 /** require a fresh hosted pass owed by a held decision to have a launch */
@@ -92,7 +92,7 @@ function hostedLaunchRequestId(admission: HostedAdmission) {
 }
 
 /** publish the launch before reserving its request so an interruption leaves a retry reference */
-export function hostedLaunchWriter(input: ReviewInvocationInput, requested: HostedLaunchInput,
+export function hostedLaunchWriter(input: ReviewInvocationInput & { sources: readonly string[] }, requested: HostedLaunchInput,
   replay: HostedLaunchRead | undefined, observe: () => AdmittedHostedReviewRequest | undefined, reserve: (admission: HostedAdmission, requestId: HostedLaunchRead["requestId"]) => Promise<void>,
 ) {
   let published: string | undefined;
@@ -126,7 +126,8 @@ async function requireNoFailedLocalLook(input: ReviewInvocationInput, admission:
     + "Run arc review local prepare with a new launch and retryOfLaunchId naming the failed look, then retry the review.");
 }
 
-async function prepareHostedLaunch(launch: NonNullable<HostedLaunchInput["launch"]>, input: ReviewInvocationInput,
+async function prepareHostedLaunch(launch: NonNullable<HostedLaunchInput["launch"]>,
+  input: ReviewInvocationInput & { sources: readonly string[] },
   admission: HostedAdmission, observed: AdmittedHostedReviewRequest, requestId: HostedLaunchRead["requestId"]) {
   const held = input.store === undefined || input.workItem === undefined || admission.requestedCoverage !== "complete"
     ? undefined : await readHeldAdditionalPass({
@@ -135,7 +136,12 @@ async function prepareHostedLaunch(launch: NonNullable<HostedLaunchInput["launch
   return prepareReviewLaunch(launch, input, { target: admission.reviewTarget, codeRead: {
     kind: "hosted", logicalPass: admission.logicalPass, retryGeneration: 0, requestId, admission: observed,
     ...(held === undefined ? {} : { heldPass: reviewDecisionKey(held.value) }),
-  } });
+  } }).catch((error: unknown) => {
+    if (error instanceof ReviewRemarkingRequiredError || error instanceof HostedWholeTargetRequiredError) {
+      throw new HostedLaunchRepairError(error, launch, input.sources);
+    }
+    throw error;
+  });
 }
 
 /** a resumed launch can reuse its pass while only its own intent and reservation hold the slot */
