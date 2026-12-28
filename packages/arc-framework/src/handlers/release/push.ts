@@ -137,7 +137,7 @@ export interface ReleasePushDeps {
   settings: ResolvedSettingsResult;
   currentBranch: string;
   /**
-   * the checked-out branch's own name and the remote branch its push would update, for the branch-protection gate.
+   * the pushed branch's own name and the remote branch its push would update, for the branch-protection gate.
    * the gate checks both beside {@link currentBranch}.
    */
   pushTarget?: { branch: string; destination: string };

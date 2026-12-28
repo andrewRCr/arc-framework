@@ -104,7 +104,7 @@ export async function handleReleasePush(
     argv: opts.args,
     settings,
     currentBranch,
-    pushTarget: worktreeSync.branch === null ? undefined : await readPushTarget(exec, cwd),
+    pushTarget: worktreeSync.branch === null ? undefined : await readPushTarget(exec, worktreeSync.branch, cwd),
     runPushability: () =>
       runPushabilityStatus({
         exec,

@@ -1,6 +1,6 @@
-/** where `git push origin <branch>` sends the checked-out branch, as read from Git's settings and as Git's own dry run reports it */
+/** where `git push origin <branch>` sends a branch, as read from Git's settings and as Git's own dry run reports it */
 import { afterEach, expect, it, vi } from "vitest";
-import { appendFile } from "node:fs/promises";
+import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readPushTarget } from "../../src/lib/git/push-worktree.js";
 import { createGitExec } from "../../src/lib/io-context.js";
@@ -26,9 +26,9 @@ async function setup(settings: string): Promise<string> {
   return cwd;
 }
 
-/** the branch that Git says a push of `topic` would update */
-async function dryRun(cwd?: string): Promise<string | undefined> {
-  const { stdout } = await exec("git", ["push", "--dry-run", "--porcelain", "origin", "topic"], cwd === undefined ? undefined : { cwd });
+/** the branch that Git says a push of `topic`, given this name, would update */
+async function dryRun(cwd?: string, pushed = "topic"): Promise<string | undefined> {
+  const { stdout } = await exec("git", ["push", "--dry-run", "--porcelain", "origin", pushed], cwd === undefined ? undefined : { cwd });
   return /^[ +*=]\trefs\/heads\/topic:refs\/heads\/(\S+)/mu.exec(stdout)?.[1];
 }
 
@@ -56,7 +56,7 @@ it.each([
 ])("reads where Git sends the branch: $name", async ({ settings, destination }) => {
   const cwd = await setup(settings);
 
-  expect(await readPushTarget(exec, cwd)).toEqual({ branch: "topic", destination });
+  expect(await readPushTarget(exec, "topic", cwd)).toEqual({ branch: "topic", destination });
   expect(await dryRun(cwd)).toBe(destination);
 }, 30_000);
 
@@ -65,13 +65,33 @@ it("reads settings inherited from the environment only when the push would", asy
   vi.stubEnv("GIT_CONFIG_COUNT", "1"); vi.stubEnv("GIT_CONFIG_KEY_0", "push.default"); vi.stubEnv("GIT_CONFIG_VALUE_0", "upstream");
   process.chdir(cwd);
 
-  expect(await readPushTarget(exec, cwd)).toEqual({ branch: "topic", destination: "topic" });
+  expect(await readPushTarget(exec, "topic", cwd)).toEqual({ branch: "topic", destination: "topic" });
   expect(await dryRun(cwd)).toBe("topic");
-  expect(await readPushTarget(exec)).toEqual({ branch: "topic", destination: "main" });
+  expect(await readPushTarget(exec, "topic")).toEqual({ branch: "topic", destination: "main" });
   expect(await dryRun()).toBe("main");
+}, 30_000);
+
+it("reads the checkout's settings when GIT_CONFIG names another file, as the push does", async () => {
+  const cwd = await setup(upstream), other = join(cwd, ".git", "other-config");
+  await writeFile(other, ""); vi.stubEnv("GIT_CONFIG", other);
+  process.chdir(cwd);
+
+  expect(await readPushTarget(exec, "topic")).toEqual({ branch: "topic", destination: "main" });
+  expect(await dryRun()).toBe("main");
+}, 30_000);
+
+it("reads the branch it is given, checked out or not, and by the longer name a tag gives it", async () => {
+  const cwd = await setup(upstream);
+  await exec("git", ["switch", "-c", "other", "--no-track"], { cwd });
+  expect(await readPushTarget(exec, "topic", cwd)).toEqual({ branch: "topic", destination: "main" });
+  expect(await dryRun(cwd)).toBe("main");
+
+  await exec("git", ["tag", "topic"], { cwd });
+  expect(await readPushTarget(exec, "heads/topic", cwd)).toEqual({ branch: "topic", destination: "main" });
+  expect(await dryRun(cwd, "heads/topic")).toBe("main");
 }, 30_000);
 
 it("reports a Git setting that cannot be read", async () => {
   const cwd = await setup("[push\n");
-  await expect(readPushTarget(exec, cwd)).rejects.toThrow("bad config");
+  await expect(readPushTarget(exec, "topic", cwd)).rejects.toThrow("bad config");
 }, 30_000);

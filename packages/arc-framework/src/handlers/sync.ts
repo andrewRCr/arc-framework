@@ -318,7 +318,7 @@ export async function handleSync(
     isTty,
     autoPull,
     protectedPush: branch === null || pushInterlock === "manual" ? null
-      : await readProtectedPush(io.exec, resolvedSettings.settings),
+      : await readProtectedPush(io.exec, resolvedSettings.settings, branch),
   };
 
   const recommendedSummaryLine = inferRecommendedSummaryLine({
@@ -492,11 +492,11 @@ function skipUnconfiguredPush(ctx: BranchLegContext): LegOutcomeRecord {
   return { ...record, reason };
 }
 
-/** the protected base a push of the checked-out branch would update, whatever the branch is called; null for any other push */
-async function readProtectedPush(exec: UserIOContext["exec"], settings: ConfigSettings): Promise<ProtectedPush | null> {
+/** the protected base that pushing this branch would update, whatever the branch is called; null for any other push */
+async function readProtectedPush(exec: UserIOContext["exec"], settings: ConfigSettings, pushed: string): Promise<ProtectedPush | null> {
   const base = settings["branch.base"];
   if (!isProtectedBranch(settings, base)) return null;
-  const { branch, destination } = await readPushTarget(exec);
+  const { branch, destination } = await readPushTarget(exec, pushed);
   return isProtectedBranch(settings, destination) ? { branch, base } : null;
 }
 

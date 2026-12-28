@@ -35,7 +35,7 @@ import { PUSH_GATE_ID_VARIABLE, type GitExec } from "./exec.js";
 import { gitExecutable } from "./executable.mjs";
 import { environmentForGitCwd, MAX_GIT_OUTPUT_BYTES } from "./process-executor.js";
 import type { InteractionContext } from "../command-input/interaction-context.js";
-import { type GitProcessError, isGitProcessError, normalizeGitRejection } from "./process-error.js";
+import { type GitProcessError, normalizeGitRejection } from "./process-error.js";
 
 export interface PushWorktreeSpawnArgs {
   branch: string;
@@ -159,29 +159,30 @@ export async function pushWorktreeBranch(
 }
 
 /**
- * the checked-out branch's own name, and the branch on origin that {@link pushWorktreeBranch} would update: the same
- * name, unless a push mapping or `push.default` sends it elsewhere. a tag sharing the name does not change either.
- * `cwd` must be the one the push gets, since Git settings inherited from the environment reach only a run without it.
+ * the own name of a branch about to be pushed, and the branch on origin that {@link pushWorktreeBranch} would update:
+ * the same name, unless a push mapping or `push.default` sends it elsewhere. `pushed` is the name that push gets, which
+ * Git writes as `heads/<name>` when a tag shares it. `cwd` must be the push's too, since Git settings inherited from
+ * the environment reach only a run without it.
+ *
+ * this follows the usual settings, not every one. a mapping that excludes branches (`^`) is ignored, since Git applies
+ * it beside some mappings and not others, and a short destination is read as a branch name, where Git asks origin.
  */
-export async function readPushTarget(exec: GitExec, cwd?: string): Promise<{ branch: string; destination: string }> {
+export async function readPushTarget(exec: GitExec, pushed: string, cwd?: string): Promise<{ branch: string; destination: string }> {
   const read = async (...args: string[]): Promise<string> => (await exec("git", args, cwd === undefined ? undefined : { cwd })).stdout.trim();
-  const ref = await read("symbolic-ref", "HEAD");
+  const ref = await read("rev-parse", "--symbolic-full-name", pushed);
   const branch = ref.replace(/^refs\/heads\//u, "");
-  const settings = await readConfigLines(read, "--get-regexp", "^(remote\\.origin\\.push|push\\.default)$");
-  const values = (key: string): string[] => settings.filter((line) => line.startsWith(`${key} `)).map((line) => line.slice(key.length + 1));
+  // `git var` reads the settings `git push` reads, while GIT_CONFIG can point `git config` at another file
+  const settings = (await read("var", "-l")).split("\n");
+  const values = (key: string): string[] => settings.filter((line) => line.startsWith(`${key}=`)).map((line) => line.slice(key.length + 1));
   let destination = mappedDestination(ref, values("remote.origin.push"));
   if (destination === undefined && /^(upstream|tracking)$/u.test(values("push.default").at(-1) ?? "")) {
-    const upstreams = await readConfigLines(read, "--get-all", `branch.${branch}.merge`);
+    const upstreams = values(`branch.${branch}.merge`);
     if (upstreams.length === 1) destination = upstreams[0];
   }
-  // a destination may leave out `refs/` or `refs/heads/`, and Git then finds the branch on origin
   return { branch, destination: (destination ?? ref).replace(/^(refs\/)?heads\//u, "") };
 }
 
-/**
- * where origin's push mappings send a branch: the first one that matches its full name and names a destination. a
- * mapping that excludes branches (`^`) is ignored, since Git applies it beside some mappings and not others.
- */
+/** where origin's push mappings send a branch: the first one that matches its full name and names a destination */
 function mappedDestination(ref: string, mappings: readonly string[]): string | undefined {
   for (const mapping of mappings) {
     const [source = "", destination = ""] = mapping.replace(/^\+/u, "").split(":"), [before = "", after] = source.split("*");
@@ -193,16 +194,6 @@ function mappedDestination(ref: string, mappings: readonly string[]): string | u
     }
   }
   return undefined;
-}
-
-/** the lines `git config` prints for a query, none when nothing is set */
-async function readConfigLines(read: (...args: string[]) => Promise<string>, ...query: string[]): Promise<string[]> {
-  try {
-    return (await read("config", ...query)).split("\n");
-  } catch (error) {
-    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return [];
-    throw error;
-  }
 }
 
 const defaultSpawnPush: PushWorktreeSpawn = async ({ branch, remote, args, cwd, interaction, pushGateId }) => {

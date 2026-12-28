@@ -126,7 +126,7 @@ describe("handleReleasePush", () => {
       cwd: "/repo",
     });
     expect(mocks.resolveCurrentBranchName).not.toHaveBeenCalled();
-    expect(mocks.readPushTarget).toHaveBeenCalledWith(mocks.boundExec, "/repo");
+    expect(mocks.readPushTarget).toHaveBeenCalledWith(mocks.boundExec, "feat/test", "/repo");
     expect(mocks.runReleasePush).toHaveBeenCalledWith(expect.objectContaining({
       currentBranch: "feat/test", pushTarget: { branch: "feat/test", destination: "main" },
     }));
