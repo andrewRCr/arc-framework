@@ -269,14 +269,18 @@ The lean for open item 2 is the project inbox's rule: anyone who can push ARC's 
 ## Unknowns and Assumptions
 
 - **This design builds on `shared-inbox-model`.** It uses that unit's checked writes, entry commands, removal records
-  and housekeeping review step. All but the last are built on its branch. So this unit's housekeeping step is its last
-  phase, and its entry-list code, where outcome headings go, is that branch's.
+  and housekeeping review step. All but the last are built on its branch. So this unit is built on that branch, with its
+  housekeeping step as its last phase. It takes in whatever that unit's review changes in a command used here, and it
+  merges only after that unit does.
 - **Outcome headings need a grammar change.** `ENTRY_CONFIGS` gives each entry list fixed section names. A heading a
   person names, with fields of its own, is new to the parser and to entry merge. If that proves costly, the spec may
   keep one flat list and mark which entries are outcomes. The decision here is how the file reads to a person.
-- **Order under merge is unchecked.** The order is the one fact these documents author. What entry merge does when two
-  clones reorder the same list has not been read on `shared-inbox-model`'s branch. If it cannot keep an order, the
-  Errand queue's fractional ranks are the existing answer (`strategy-storage-evolution.md`, Principle 7).
+- **Two reorders can cancel each other.** The order is the one fact these documents author. When two sides of a merge
+  each moved a different entry, `orderEntries` keeps the order from before both, and records no conflict. A reorder made
+  by command is checked against the list first and goes again, so this reaches only edits saved from a stale copy and
+  reorders made in two clones. The design needs both moves to survive, or the merge to say which it dropped. The lean is
+  the Errand queue's fractional ranks (`strategy-storage-evolution.md`, Principle 7), kept by ARC so that a person still
+  reorders by moving an entry in the file.
 - **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
   today. `history-policy` decides what may be rewritten, and the reader has to survive that or say what it lost
   (`strategy-storage-evolution.md`, Principle 11).
@@ -318,7 +322,9 @@ neighbors, not prerequisites.
 
 **Entries this unit sends at readiness:**
 
-- to `work-item-relations`, the D4 correction and the whole exclusion question;
+- to `work-item-relations`, the D4 correction and the whole exclusion question, with a proposal for a small version:
+  record only what a person decided (not beside X until Y, with the reason and what ends it), work out overlapping files
+  on request and store none, and drop the trigger that waits for two owners to contend;
 - to `roadmap-tooling`, the document's shape and that no cohort is planned, replacing the two entries it holds from this
   unit;
 - to `external-pm-composition`, a replacement for `25c02900`;
