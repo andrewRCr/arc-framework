@@ -1,0 +1,93 @@
+findings:
+  - title: "A selected night can pass without supplying the sample required to release a hidden case"
+    severity: major
+    locus: "F1 — spec Stated limits 849–851 and Task 6.3.R 816–821 against spec §§ 6 and 8.4 at 359–362 and 491–501, A13 notes 2085–2088"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/samples.ts:87–112, `keepRow` retains a
+      durationless pass and `addRow` skips it. In review-probes/fc2-read.mjs, selected night 503 had
+      Windows status `passed` without a duration. Run 501, included only by name, supplied the sole Windows sample of 800 ms.
+      With the suite listed, the selected nights supplied zero Windows samples. The measurements alone
+      allowed a class decrease from 1,000 to 500 ms and, separately, a Windows factor decrease from 3 to 2.
+    rationale: >-
+      The repair identifies the right nights but still uses two tests for release. Checking whether a
+      selected night “has passed it” releases both holds here. Checking for a passing sample as § 8.4
+      requires keeps both. The named measurement satisfies the separate sample requirement across all
+      runs. A named pass also needs a duration to size the case. Use “passing sample” consistently and
+      combine these inputs in the derivation and replay test.
+    fails: "Closure and propagation of F1. The task calls a durationless row a pass and also says a night pass releases the hold."
+
+  - title: "§ 6 still promises a class raise or a too-slow listing when a factor increase alone covers the pass"
+    severity: major
+    locus: "F2 — spec § 6 lines 367–370, governing the next stop after early release in Stated limits 849–853, against §§ 1.8 and 8.2"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/, stops.ts:138–153 `readCaseStop` leaves
+      a pass needing more room to the fit. In raise.ts:254–270 `planRaises`
+      decides factors before classes. In review-probes/fc2-read.mjs with no list entry, a 500 ms Windows
+      stop and passes of 475 ms on Windows and 400 ms on Linux at margin 1.2 needed 570 ms on Windows.
+      Only the Windows factor rose, to 1.19. The 500 ms class then gave 595 ms, with a hold, no hang flag
+      and no too-slow listing.
+    rationale: >-
+      Removing the prediction from Stated limits leaves the same incomplete account of the fit in § 6.
+      It assumes the factor stays fixed. A reader following that rule would expect a class change even
+      though the existing class now covers the sample. Refer the nonfitting passes to § 8.2.
+    fails: "Behavioral grounding and propagation of F2. The governing spec rule still excludes the observed outcome."
+
+  - title: "The general child-limit rules still promise an ordinary failure and a red check"
+    severity: major
+    locus: "F3 — spec §§ 1.6 and 13 at 193–195 and 640–641, Stated limits 837–841"
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/git-ref-transaction.test.ts:35–52,132–148,
+      `holdLock` exits 0 on release and the parent checks the commit and ref value. In review-probes/fc2-lock.mjs
+      the timer fired before the parent release and both checks passed even with Git started after release.
+      The slow child from __tests__/e2e/check-gates.e2e.test.ts:103–139 exited 3 and
+      src/lib/checks/result.ts:29–39 `normalizeCheckInvocationOutcome` returned failure. With synthetic records,
+      src/lib/portability-check/rule.ts:156–175,213–227 `decidePortability` returned red for an uncovered
+      ordinary error and green for the same error with a matching entry.
+    rationale: >-
+      The new example distinguishes the lock release, but the general rules still infer a parent failure
+      from where the timer ran and a red verdict from the type of failure. The parent must surface an error
+      before the reader can see one. Restrict the ordinary-failure rule to propagated errors and the red
+      verdict to uncovered ones.
+    fails: "Closure and propagation of F3. The general spec rules still contradict the specific example and the verdict reader."
+
+  - title: "M1 still says unmeasured limits have no floor, including the protected hook defaults"
+    severity: minor
+    locus: "notes-test-suite-contention-hardening.md:2078–2080 (A13 M1), against M2 at 2095–2102 and spec §§ 1.8, 8.3 and 8.4"
+    evidence: >-
+      Under packages/arc-framework/src/lib/time-limit-derivation/, declarations.ts:170–172 `addProject` registers
+      each hook default as a hook. In first-derivation.ts:176–188 `classDecisions` applies the hook bound and
+      floors separately from case samples. In review-probes/fc2-read.mjs, using the three bindings from __tests__/helpers/project-time-limits.ts,
+      `fitClasses` returned `unsampled` for all three. With a 600,000 ms Windows floor on each, reviewed-limits.ts:64–78
+      `protectedBreaches` allowed 409,600 × 1.50 but rejected 409,600 × 1.40 on all three.
+    rationale: >-
+      M1 still infers the absence of a floor from the absence of a sample. The reviewed hook bound needs no
+      duration sample. Limit the no-floor statement to helpers or say that lack of a sample adds no floor of
+      its own. This changes only the explanation. The spec, 5.5.b and 6.3.R already require the hook floors.
+    fails: "Closure of F4 and propagation. M1 still contradicts M2 about the same unmeasured limits."
+
+  - title: "The new claim about recording selected nights omits the code that sets and preserves the kind"
+    severity: minor
+    locus: "notes-test-suite-contention-hardening.md:2083–2086 (A13 Hidden cases)"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/, runs.ts:47–70 `selectNights` assigns `night`
+      before `selectRuns` deduplicates named IDs. record.ts:9–20 `recordRuns` preserves the kind. In
+      review-probes/fc2-read.mjs the same named schedule 501 was recorded as `dispatch` with two newer nights
+      selected and as `night` with three nights selected. Both replays matched.
+    rationale: >-
+      The new clause names the stored value and attributes the behavior to the record. The two functions
+      named nearby read known failures and match stops. Name `selectNights` and `recordRuns` for this
+      behavior. The claim holds and no task or spec rule changes.
+    fails: "Behavioral grounding, source-grounding's Name the actor requirement."
+
+withstood:
+  - >-
+    The same named schedule can be distinguished on replay. In review-probes/fc2-read.mjs, run 501
+    contributed the same sample in both windows. With three nights it appeared once and the reading was
+    identical to omitting its name. Both recorded derivations replayed without live run selection.
+    This checks the inputs available to the planned 6.3.R list.
+  - >-
+    The revised `holdLock` example correctly leaves contention open. With both files and reftable,
+    `updateRefTransaction` committed with the lock present at launch and with it already gone.
+    The ref assertions cannot establish whether Git encountered the lock.
+
+verdict: "Andrew, at 8919f91b26 the A13 repairs leave three material propagation gaps and two minor issues. Scope fold, runner independent, no session files loaded. Node probes used synthetic reports, stubs for validation, indexing and edits, shortened timers and real Git."
