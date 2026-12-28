@@ -16,7 +16,7 @@ import type { StandardReviewObligationProjection } from "../scripts/review-gate/
 import { projectReviewPolicyAttempt, type ReviewResolveEnvelope, StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { createSingletonStandardReviewReservation } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import { selectReviewSources, sourceAwaitingPullRequest } from "../scripts/review-gate/policy/review-source-eligibility.js";
-import { readOwedCompletePass } from "../scripts/review-gate/runtime/owed-complete-pass.js";
+import { readCreditedPassTerms, readOwedCompletePass } from "../scripts/review-gate/runtime/owed-complete-pass.js";
 import type { OwnerIdentity } from "../lib/store/identity.js";
 import { readLifecycleMetaFields, readWorkUnit } from "../lib/store/lifecycle-write.js";
 import { unwrapReviewRecordResult } from "../lib/store/kinds/review/access-shared.js";
@@ -334,8 +334,9 @@ async function composeSingletonReview(input: SingletonPrePublicationInput, basis
     throw error;
   }
   // before publication the lane's own policy holds the unit at a pass its terms still ask for
-  const owedPass = published ? await readOwedCompletePass({ ...input, closure, headSha }) : undefined;
-  const approvedTerms = basis.claimed?.obligation ?? owedPass?.terms;
+  const lastProducerId = progress.status === "recorded" ? progress.attempts.at(-1)?.attemptId : undefined;
+  const { owedPass, terms } = await readPublishedPass(published, { ...input, closure, headSha, lastProducerId });
+  const approvedTerms = basis.claimed?.obligation ?? terms;
   const composed = await resolveSingletonPrePublicationPolicy(input, { assurance, target: target.target, progress, lineage,
     published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes, closure, approvedTerms });
   if (composed.status === "refused") return composed;
@@ -356,6 +357,12 @@ async function composeSingletonReview(input: SingletonPrePublicationInput, basis
   return { status: "composed" as const, policy, ready, selfReviewPending, reservation, diagnostics };
 }
 
+/** once the unit is published, the terms its credited pass ran under and the complete pass those terms still owe */
+async function readPublishedPass(published: boolean, input: Parameters<typeof readOwedCompletePass>[0] & { lastProducerId?: string }) {
+  return published ? { owedPass: await readOwedCompletePass(input), terms: await readCreditedPassTerms(input) }
+    : { owedPass: undefined, terms: undefined };
+}
+
 /** the sources the next complete pass keeps in order where its first runs on the pull request, which the push then precedes */
 function pullRequestPassSources(sources: readonly string[], lanes: z.infer<typeof PrePublicationLaneJudgmentsSchema>["standard"]):
 readonly string[] | undefined {
@@ -374,7 +381,7 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   const { judgment, owner } = input;
   const { assurance, target, progress, lineage, published, lanes } = basis;
   const routing = resolveReviewRouting(prePublicationRoutingInput(judgment.changeSet, assurance.assurance, assurance.activity));
-  // a claimed publication re-entered without a new judgment keeps the terms its approval reserved, or its owed pass runs under
+  // a claimed publication re-entered without a new judgment keeps the terms its approval reserved, or its credited pass ran under
   const approvedTerms = judgment.changeSet === undefined ? basis.approvedTerms : undefined;
   const diagnostics = approvedTerms === undefined ? routingInputDiagnostics(routing.diagnostics) : [];
   const attempts = progress.status === "recorded" ? progress.attempts : [];
@@ -382,13 +389,12 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   const lastPass = attempts.filter(attempt => attempt.logicalPass === last?.logicalPass);
   const selfReviewPending = !published && !basis.reuseAuthorCheck && judgment.selfReview !== "settled" && assurance.activity.selfReview;
   const standardReview = approvedTerms ?? projectStandardReviewObligation(routing.decision);
-  const policyTarget = published ? { ...target, pullRequest: null } : target;
   const request = StandardReviewPolicyCommandRequestSchema.parse({
-    schemaVersion: 1, lane: "standard", frontlineActive: false, target: policyTarget, standardReview,
+    schemaVersion: 1, lane: "standard", frontlineActive: false, target, standardReview,
     completedPasses: progress.status === "recorded" ? progress.completedPasses : 0,
     attempts: lastPass.map(projectReviewPolicyAttempt), invocation: lanes?.invocation,
-    ...bindLaneExtraPassJudgment(lanes, policyTarget, "standard"),
-    ...(lanes?.scopeMode === undefined ? {} : { scopeSelection: { mode: lanes.scopeMode, target: policyTarget } }),
+    ...bindLaneExtraPassJudgment(lanes, target, "standard"),
+    ...(lanes?.scopeMode === undefined ? {} : { scopeSelection: { mode: lanes.scopeMode, target } }),
   });
   let policy: ReviewResolveEnvelope | null;
   try { policy = selfReviewPending ? null : await input.resolvePolicy(request, lineage, basis.closure); }

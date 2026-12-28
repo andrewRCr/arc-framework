@@ -254,10 +254,8 @@ export function prePublicationPendingReviewRefusal(
     : pending.request !== null
       ? ["arc", "review", "hosted", "await", "-"]
       : ["arc", "review", "status", "--work-unit", workUnit];
-  const requestDetail = pending.request === null
-    ? "The admitted request has no acknowledged handle yet."
-    : `Exact stdin request: ${JSON.stringify(pending.request)}.`;
-  const message = `The ${pending.lane} review operation ${pending.operationId} from ${pending.sourceId} is still in progress. ${requestDetail}`;
+  const missingHandle = pending.request === null ? " The admitted request has no acknowledged handle yet." : "";
+  const message = `The ${pending.lane} review operation ${pending.operationId} from ${pending.sourceId} is still in progress.${missingHandle}`;
   return ReviewCommandErrorEnvelopeSchema.parse({
     schemaVersion: 1,
     mode: "review-pre-publication",
@@ -267,6 +265,7 @@ export function prePublicationPendingReviewRefusal(
       "An admitted review is not completed policy evidence.",
       "Continue that exact operation, then re-enter pre-publication",
       argv,
+      pending.request ?? undefined,
     ),
   });
 }

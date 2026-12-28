@@ -118,9 +118,10 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   let pendingOutput = "";
   await handleReviewPrePublication("example", { selfReview: "settled" }, { resolveRoot: () => cwd,
     write: text => { pendingOutput += text; }, setExitCode: () => {} }, undefined, h.native);
-  const pending: { error: { code: string; message: string } } = JSON.parse(pendingOutput);
-  expect(pending, pendingOutput).toMatchObject({ error: { code: "review-in-progress" } });
-  const emitted: unknown = JSON.parse(pending.error.message.split("Exact stdin request: ")[1]!.slice(0, -1));
+  const pending: { remedy: { stdin: unknown } } = JSON.parse(pendingOutput);
+  expect(pending, pendingOutput).toMatchObject({ error: { code: "review-in-progress" },
+    remedy: { argv: ["arc", "review", "local", "resume", "-"] } });
+  const emitted = pending.remedy.stdin;
   expect(emitted).toMatchObject({ schemaVersion: 1, operationId: prepared.payload.operationId, operationRef });
   expect(LocalResumeCommandEnvelopeSchema.parse(await invoke(handleReviewLocalResume, emitted)))
     .toMatchObject({ payload: { operationId: prepared.payload.operationId } });

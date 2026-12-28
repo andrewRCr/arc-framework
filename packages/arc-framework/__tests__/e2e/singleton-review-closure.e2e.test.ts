@@ -185,11 +185,11 @@ async function finishPublication(f: Fixture, resumed: boolean) {
     remedy: { argv: ["arc", "review", "pre-publication", slug] },
   });
   expect(postRead.closure?.blockers ?? []).toEqual([]);
-  const bare = readResult(await f.cli(["review", "pre-publication", slug, "--json"]), 1);
-  expect(bare, JSON.stringify(bare)).toMatchObject({ error: { code: "invalid-input",
-    message: expect.stringContaining("policy or rubric does not match") },
-    remedy: { text: expect.stringContaining("change-set") },
-  });
+  // once claimed, a bare re-entry keeps the terms the finished review ran under; before that, it needs the change set
+  const bare = readResult(await f.cli(["review", "pre-publication", slug, "--json"]), resumed ? 0 : 1);
+  expect(bare, JSON.stringify(bare)).toMatchObject(resumed ? { locus: "publication-claimed", closure: { blockers: [] } }
+    : { error: { code: "invalid-input", message: expect.stringContaining("policy or rubric does not match") },
+      remedy: { text: expect.stringContaining("change-set") } });
   const renewed = readResult(await readiness(f), 0);
   expect(renewed, JSON.stringify(renewed)).toMatchObject({ locus: resumed ? "publication-claimed" : "publication-ready" });
   expect(readResult(await publish(f), 0)).toMatchObject({ status: resumed ? "unchanged" : "published" });

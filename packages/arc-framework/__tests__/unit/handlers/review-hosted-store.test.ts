@@ -221,7 +221,7 @@ Reclassify the changed target before continuing.`,
       let output = "";
       await handleReviewPrePublication("example", { selfReview: "settled" }, { resolveRoot: () => checkout.cwd,
         write: text => { output += text; }, setExitCode: () => {} }, undefined, checkout);
-      return JSON.parse(output) as { error: { code: string; message: string } };
+      return JSON.parse(output) as { remedy: { stdin: unknown } };
     },
     removeProject: async () => { lifecycleSuccess(await h.store.write({ action: "remove", reference: projectRecord.reference,
       expected: projectRecord.version, provenance: { verb: "remove", lifecycleAction: "remove" } })); },
@@ -276,7 +276,7 @@ it("continues a hosted request using the exact native await input emitted by pre
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const pending = await h.pending();
   expect(pending, JSON.stringify(pending)).toMatchObject({ error: { code: "review-in-progress" } });
-  const emitted: unknown = JSON.parse(pending.error.message.split("Exact stdin request: ")[1]!.slice(0, -1));
+  const emitted = pending.remedy.stdin;
   expect(emitted).toMatchObject({ schemaVersion: 1, handle: requested.handle, operationRef: requested.operationRef });
   h.complete();
   expect(await h.awaitResult(emitted)).toMatchObject({ state: "clean", nextAction: "complete", operationRef: requested.operationRef });

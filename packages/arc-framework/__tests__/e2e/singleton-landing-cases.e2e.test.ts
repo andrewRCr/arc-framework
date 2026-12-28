@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 import { moveReviewBase } from "../helpers/review-closure-e2e.js";
 import { branch, changedPath, commitsFix, exportPath, landFrom, mergeAtCheckpoint, openThrough, publicationAsk, publish, publishApproved,
-  readPending, reads, readsAt, recordFreshMarks, singleton } from "../helpers/landing-singleton.js";
+  readPending, reads, readsAt, recordFreshMarks, singleton, slug } from "../helpers/landing-singleton.js";
 import { follow } from "../helpers/landing-reads.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { git } from "./helpers.js";
@@ -159,6 +159,8 @@ it("continues in a new session from the printed merge after an interruption betw
   const settled = await openThrough(first, await publish(first, await publicationAsk(f, first, pending))) ?? {};
   const ready = await first.next(settled) ?? {};
   expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval" });
+  // with no new judgment, the finished review keeps the terms it ran under
+  expect(await f.session().enter(["review", "pre-publication", slug])).toMatchObject({ state: "act-ready", closure: { blockers: [] } });
   const next = f.session();
   await startSession(next);
   expect(await next.next(handedOver(ready))).toMatchObject({ state: "merged" });
