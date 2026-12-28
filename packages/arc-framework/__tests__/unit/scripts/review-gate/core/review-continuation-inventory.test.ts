@@ -24,6 +24,7 @@ import { stopAcceptance } from "../../../../../src/scripts/review-gate/core/revi
 import { responseApproval, separationReply } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
 import { ReviewStatusCommandResultSchema } from "../../../../../src/scripts/review-gate/status.js";
 import { MergeMethodResolveResultSchema } from "../../../../../src/scripts/review-gate/merge-method.js";
+import { MergeLockReleaseEnvelopeSchema } from "../../../../../src/scripts/review-gate/merge-lock-command-envelope.js";
 import { scanCommanderSource } from "../../../../../src/lib/command-input/source-scanner.js";
 
 function registeredEnvelopes(): Map<string, z.ZodType> {
@@ -46,6 +47,7 @@ const PRINTED_RESULTS: Record<string, z.ZodType> = {
   "arc integrate merge": IntegrationMergeResultSchema,
   "arc errand merge": ErrandMergeResultSchema,
   "arc base merge": BaseMergePrintedResultSchema,
+  "arc merge lock release": MergeLockReleaseEnvelopeSchema,
 };
 
 /** registered envelopes that are not a head-bound vehicle's review or landing step, each with its reason */
@@ -55,9 +57,10 @@ const OFF_PATH: Record<string, string> = {
   "review-chunking-resolve-envelope": "gives the caller sizing and the binding for a launch",
 };
 
-/** registered commands outside this review and landing path */
+/** registered commands whose result this inventory does not read, each with its reason */
 const OFF_PATH_COMMANDS: Record<string, string> = {
   "arc review changeset resolve": "gives the caller sizing and the binding for a launch",
+  "arc publish": "answers with a status and no next action; a claimed publication carries the command that opens the pull request",
   "arc review terminus accept": "only a delivery member's route accepts that terminus",
 };
 
@@ -101,6 +104,7 @@ const KEPT: Record<string, string> = {
   "arc integrate checkpoint candidate-publication-required / resume-pre-publication": "the Candidate path",
   "arc integrate checkpoint candidate-publication-required / refresh-shipped-delivery": "the Candidate path",
   "arc integrate checkpoint blocked / run-convergence-verification": "the Candidate path",
+  "arc merge lock release released / proceed": "releasing alone ends the Errand's workflow and authorizes no merge",
   "arc base merge skipped-clean / continue-reconcile": "the reconcile step that invoked the base merge is the caller's",
 };
 
@@ -175,7 +179,7 @@ describe("the review continuation inventory", () => {
     const sourceText = await readFile(new URL("../../../../../src/cli.ts", import.meta.url), "utf8");
     const { commands } = scanCommanderSource({ file: "cli.ts", sourceText });
     const registered = commands.filter(command => command.action !== null
-      && /^(?:review |integrate |errand merge(?: |$)|base merge(?: |$))/u.test(command.path))
+      && /^(?:review |integrate |(?:publish|merge lock release|errand merge|base merge)(?: |$))/u.test(command.path))
       .map(command => `arc ${command.path}`);
     const envelopes = registeredEnvelopes();
     expect(registered.filter(command => !(command in PRINTED_RESULTS) && !(command in OFF_PATH_COMMANDS)
