@@ -56,9 +56,6 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   checkout. That stays an open limit until it is built separately. It takes a merge made by hand, so it should be rare,
   except in two kinds of project that meet it with every design unit: one whose only merging account bypasses a required
   review, and one whose base branch uses a merge queue.
-- A base conflict in generated files only (`reconcile-regenerable`). The command supplied for it names an option the CLI
-  does not have. `cutover-in-repo-removal` removes the case and the option, and ARC's default store already refuses a
-  checkout that tracks such a file.
 - An adapter for a second host. ARC has one for GitHub only. This design keeps GitHub's words and requests inside it.
 
 ## Proposed Design
@@ -115,8 +112,8 @@ merge reads in this order, which `mergeErrand` has today and the prerequisite gi
 3. the host's verdict.
 
 Whatever else stops a step today, such as an unfinished lifecycle, still comes before the verdict, so a running check
-never hides something ARC could already name. In the checkpoint, today's check gate in `finishReadyCheckpoint` goes, and
-the verdict comes directly before `createHandle`, after the merge method, the verification task and the head's merge
+never hides something ARC could already name. In the checkpoint, today's check gate in `evaluateReadyCheckpoint` goes,
+and the verdict comes directly before `createHandle`, after the merge method, the verification task and the head's merge
 gate. In both merge commands it comes before the lock is lifted. An Errand's merge act makes the same three reads (D4).
 The wait makes no plan, so `behind` and `conflicted` end it, and the next command decides.
 
@@ -130,10 +127,10 @@ delivery:
 - `arc review status` returns `checks-pending` or `blocked` ahead of `settled`, and only `settled` moves a hosted review
   forward. On such a branch it now answers one question, whether review is done, and only reports the checks. It does
   not read the verdict, because the next step does.
-- The workflow that merges a design unit, `integrate-design-unit.md` today, tells the session not to merge until the
-  checks shown at the ask are green. That instruction goes, since the merge command decides.
-- `run-errand.md` sends the merge after the approval only when its wait reports the checks as `green` or `not-required`.
-  That condition goes too: the workflow follows the new wait's result (D4).
+- The workflow that merges a design unit, `integrate-design-unit.md`, tells the session not to merge until the checks
+  shown at the ask are green. That instruction goes, since the merge command decides.
+- `run-errand.md` sends the merge after the approval only when its wait reports the checks as `green`, `not-required` or
+  `unreported`. That condition goes too: the workflow follows the new wait's result (D4).
 
 The ready checkpoint shows the host's verdict on its check line, with ARC's reading as a note where it differs or is
 `unreported`. No other reader of checks holds a merge. `code-review.md` ends a hosted wait when a check fails or cannot
@@ -141,7 +138,8 @@ be read, so that it can be looked at, and keeps the review request.
 
 **A branch that names no required check.** There the verdict says nothing about CI, so ARC's reading of the pull
 request's own runs still counts, as the prerequisite has it: a run in progress waits, a failed one stops, and
-`unreported` goes ahead with its note. It is read with the verdict, last in the order. This holds at each of these
+`unreported` goes ahead with its note. That note (`HEAD_CHECKS_UNREPORTED_NOTE`) no longer says that ARC reads no other
+merge rule, which this design makes untrue. It is read with the verdict, last in the order. This holds at each of these
 places, in the wait and in an Errand's merge act. The one change is that a failed run no longer ends an approval (D7).
 
 **Telling the two apart.** The same reading can come from either kind of branch. So a step whose reading would hold it
@@ -201,13 +199,13 @@ time. An approval already given stands.
 
 Each cell gives the state and next action, then the reason where one applies.
 
-| Step                      | Wait                                                      | Stop                                                                              | Retry                                                                              | Reconcile                                                   |
-| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `checkpointIntegration`   | `blocked / stop`, reason `host-rules-unmet`; run it again | `blocked / stop`, reason `host-rules-unmet` or D2's own                           | `blocked / stop`, reason `host-pending`, as today                                  | as today                                                    |
-| `resolveErrandActClosure` | `merge-not-ready / await`                                 | `merge-not-ready / stop`                                                          | `merge-not-ready / retry`                                                          | `merge-not-ready`, with the merge command's own next action |
-| `arc review checks await` | keeps polling; at its limit `pending / await`, as today   | `settled / complete`; a failed check `failed / stop`, as today                    | keeps polling; at its limit `unavailable / retry`; a conflict `settled / complete` | `settled / complete`                                        |
-| `mergeIntegration`        | `awaiting-checks / retry`, as today                       | `blocked`, with `retry` or `stop` as below, reason `host-rules-unmet` or D2's own | `blocked / retry`, reason `host-pending`, as today                                 | as today                                                    |
-| `mergeErrand`             | `awaiting-checks / retry`, as today                       | `host-rules-unmet`, with `retry` or `stop` as below, and D2's own reason if any   | `host-pending / retry`, as today                                                   | as today                                                    |
+| Step                      | Wait                                                      | Stop                                                                              | Retry                                                                              | Reconcile                                                                   |
+| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `checkpointIntegration`   | `blocked / stop`, reason `host-rules-unmet`; run it again | `blocked / stop`, reason `host-rules-unmet` or D2's own                           | `blocked / stop`, reason `host-pending`, as today                                  | as today                                                                    |
+| `resolveErrandActClosure` | `merge-not-ready / await`                                 | `merge-not-ready / stop`                                                          | `merge-not-ready / retry`                                                          | `merge-not-ready`, with the merge command's own next action and its command |
+| `arc review checks await` | keeps polling; at its limit `pending / await`, as today   | `settled / complete`; a failed check `failed / stop`, as today                    | keeps polling; at its limit `unavailable / retry`; a conflict `settled / complete` | `settled / complete`                                                        |
+| `mergeIntegration`        | `awaiting-checks / retry`, as today                       | `blocked`, with `retry` or `stop` as below, reason `host-rules-unmet` or D2's own | `blocked / retry`, reason `host-pending`, as today                                 | as today                                                                    |
+| `mergeErrand`             | `awaiting-checks / retry`, as today                       | `host-rules-unmet`, with `retry` or `stop` as below, and D2's own reason if any   | `host-pending / retry`, as today                                                   | as today                                                                    |
 
 Every stop carries the findings and the command that continues once they are cleared. A supplied command keeps
 `--for-merge` and `--base` where the call had them, including the ones that `continueChecksAwait` and
@@ -228,12 +226,16 @@ stop ends the attempt. Only D7's list ends the approval.
   `run-errand.md` asks for this once its review step is done.
 - **A needed base merge comes before an Errand's ask.** Today the ask comes first, the merge command then answers with a
   reconcile, and the new head asks again. Now `run-errand.md` reconciles before asking. The result names the action and
-  the base it saw. The workflow uses the command that `mergeErrand` supplies for that action, with the merge request it
-  has already composed; that command checks the request and does not need an approval. A clean base merge runs on the
-  terms `DEV-RULES.ARC.md` § Review-Increment Invariant gives a design unit, which D8 extends to Errands: only after
-  review is settled, with the overlap named in the ask, and with the new head passing `arc check new-head --from
-  <pre-merge head>` and going back through review applicability before the ask. The extension stops there. A conflict
-  resolved by hand on an Errand still goes to the approver before its commit, as it does today.
+  the base it saw, and prints the whole command that `mergeErrand` supplies for that action
+  (`errandBaseReconcileRemedy`). As `act-ready` does, it leaves the merge method for the caller to fill in. That command
+  checks the merge request it carries and does not need an approval. Where the plan calls for a clean base merge, the
+  merge act reads closure before it names that merge. It answers `closure-open` if anything is open other than a step
+  that waits for the merge, as the prerequisite has the checkpoint do before it merges the base (A1). A clean base merge
+  runs on the terms `DEV-RULES.ARC.md` § Review-Increment Invariant gives a design unit, which D8 extends to Errands:
+  only after review is settled, with the overlap named in the ask, and with the new head passing `arc check new-head
+  --from <pre-merge head>` and going back through review applicability before the ask. The extension stops there. A
+  conflict resolved by hand on an Errand, one in generated files alone included, still goes to the approver before its
+  commit, as it does today.
 - **An Errand's checks finish before its ask:** the required ones, or the pull request's own runs where none is
   required. Today `run-errand.md` asks first and waits afterwards. Now the merge act's read comes first. A base merge it
   asks for is done at once, so CI does not run twice. On `await` the workflow runs the wait and reads again, and on
@@ -333,18 +335,22 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 - A required review that goes missing after the approval stops the merge as D4 says, and the approval stands. So does a
   review of ARC's own that is still open, which the prerequisite already handles this way.
 - `merge-outcome-unknown` keeps its own result, which confirms what happened before anything is sent again.
+- **The count of approvals asked again follows the same rules (A2).** The prerequisite has each merge result carry that
+  count (`approvalAskedAgain`). Today `integrationApprovalAskedAgain` counts one for a design unit's `checks-failed`
+  whatever the result's state, and `reconcileMeasures` counts one for every base merge on an Errand. From now on no row
+  above counts one. Neither does an Errand's base merge made before its ask, so the command printed there says that no
+  approval was given yet. A base merge that a merge command calls for after the approval still counts one.
 
 ### D8. Documents and decisions
 
 - **Workflows, methods and rules,** in both copies: `integrate-design-unit.md` (the checkpoint's new stops, and the
-  instruction D2 removes), `run-errand.md` (the merge act's read before the ask, which no workflow makes yet, the base
-  merge and the wait that it can call for, `merge-not-ready`, the release-only route for a missing review, what follows
-  the wait after the approval, and retries that keep the approval), `code-review.md` (the wait without the option only
-  reports), `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms for a
-  clean base reconcile also cover an Errand; one resolved by hand keeps its approval first), and
-  `strategy-concurrent-work.md` (ARC stops at a merge queue, and a person adds the pull request to it). The edits named
-  for `integrate-design-unit.md` go to whichever workflow merges a design unit that is not a delivery once the
-  prerequisite has landed.
+  instruction D2 removes), `run-errand.md` (what the merge act's read before the ask can now answer, the base merge and
+  the wait that it can call for, `merge-not-ready`, the release-only route for a missing review, what follows the wait
+  after the approval, and retries that keep the approval), `code-review.md` (the wait without the option only reports),
+  `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms for a clean
+  base reconcile also cover an Errand; one resolved by hand keeps its approval first), and `strategy-concurrent-work.md`
+  (ARC stops at a merge queue, and a person adds the pull request to it). In `integrate-design-unit.md` the edits apply
+  to a design unit delivered as one change, and one with a Delivery Plan keeps today's steps.
 - **Reference:** `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate, and the help of the two commands that gain an
   option.
 - **ADR-054,** new, records four decisions and one reason: the host's merge verdict decides and ARC's readings only
@@ -355,7 +361,8 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   directly pushed commit outside an archived design unit as unexplained, so the rule refused sound merges and caught
   nothing the test does not.
 - **No ADR:** the merge method follows the branch's rules, which is a fuller read behind an existing check and is plain
-  from the code. The new port, module, option and reason names are tactical choices.
+  from the code. The new port, module, option and reason names are tactical choices. The closure read before an Errand's
+  base merge follows the checkpoint's existing rule, and the count follows D7.
 
 ## Alternatives & Rationale
 
@@ -441,10 +448,21 @@ Everything else keeps the approval, and the result carries the same checkpoint h
     both merge commands, a failed run stops them, and an `unreported` head goes ahead with its note. On a branch that
     names one, the same readings hold none of them once the host allows the merge. Where the rules cannot be read, each
     gives a retry.
+14. An Errand whose base has overlapping changes while a review is open gets `closure-open` naming that review, and no
+    base merge. Once the review is settled, it gets the base merge (A1).
+15. No row of D7's table, and no base merge on an Errand before its ask, gives a result that counts an approval asked
+    again. A base merge that a merge command calls for after the approval counts one (A2).
 
 ## Open Questions
 
 None that block the build. One is settled by use: how often GitHub takes longer than three reads to compute the state.
 In the test it took about two seconds after a base move. If retries prove common, the bound is raised.
+
+## Amendments
+
+- **A1** — 2026-12-28 — spec-depth: an Errand's open review is named before a clean base merge. _Supersedes:_ none.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A2** — 2026-12-28 — spec-depth: a merge result counts a new approval only where D7 ends one. _Supersedes:_ none.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
