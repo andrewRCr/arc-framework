@@ -493,6 +493,18 @@ it("launches the bounded criteria read and records the answers from a criteria r
   } } });
 }, caseLimitMs);
 
+it("prints the criteria read handed off by a launch in text mode", async () => {
+  const f = await checkout();
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);
+  const result = await f.cli(["review", "launch", "-"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }] });
+  expect(result.exitCode, result.stderr).toBe(0);
+  expect((await listReviewLaunches(f.store, f.owner)).at(-1)?.value).toHaveProperty("criteriaRead");
+  expect.soft(result.stdout).toContain("criteria read");
+  expect(result.stdout).not.toMatch(/Nothing is left to run|Next: none/u);
+}, caseLimitMs);
+
 async function criteriaOnlyLook(f: Fixture, code: "clean" | "skipped") {
   const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha: f.headSha } }), 0);

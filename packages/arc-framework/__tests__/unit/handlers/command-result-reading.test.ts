@@ -139,6 +139,14 @@ describe("a result's reading", () => {
       text: "settled\nNext: continue-review" });
   });
 
+  it("names the read handed off by a recorded launch", () => {
+    const launch = { mode: "review-launch", state: "recorded",
+      payload: { launch: { criteriaRead: { baseTipSha: "a".repeat(40), diffBaseSha: "b".repeat(40) } } } };
+    const reading = readCommandResult({ ...launch, nextAction: "none" });
+    expect.soft(reading).toMatchObject({ stream: "stdout", text: expect.stringContaining("criteria read") });
+    expect(reading.text).not.toMatch(/Nothing is left to run|Next: none/u);
+  });
+
   it("adds the facts only the command's own result carries", () => {
     expect(readCommandResult({ state: "merged", nextAction: "complete" }, result => [`Merged as ${String(result.state)}.`]))
       .toEqual({ stream: "stdout", text: "merged: Nothing is left to run.\nMerged as merged.\nNext: complete" });

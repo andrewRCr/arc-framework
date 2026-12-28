@@ -61,18 +61,25 @@ function namedCommand(result: Member): NamedCommand | undefined {
   return record(result.remedy);
 }
 
+function launchCriteriaHandoff(result: Member): string | undefined {
+  if (result.mode !== "review-launch" || result.state !== "recorded") return undefined;
+  const launch = record(record(result.payload)?.launch);
+  return record(launch?.criteriaRead) === undefined ? undefined
+    : "Hand off the criteria read using the launch details from --json.";
+}
+
 function terminalMeaning(nextAction: unknown): string | undefined {
   if (nextAction === "stop") return "Stopped; no command advances it.";
   return typeof nextAction === "string" && TERMINAL_NEXT_ACTIONS.has(nextAction) ? "Nothing is left to run." : undefined;
 }
 
-function headLine(result: Member, named: NamedCommand | undefined): string {
+function headLine(result: Member, named: NamedCommand | undefined, nextAction: unknown): string {
   const error = record(result.error);
   if (error !== undefined) return `refused ${String(error.code)}: ${text(error.message) ?? "The command refused."}`;
   const state = text(result.state) ?? text(result.status) ?? "result";
   const explained = record(result.continuation)?.kind === "terminal-explanation";
   const meaning = text(result.detail) ?? text(named?.invariant)
-    ?? (named === undefined && !explained ? terminalMeaning(result.nextAction) : undefined);
+    ?? (named === undefined && !explained ? terminalMeaning(nextAction) : undefined);
   return meaning === undefined ? state : `${state}: ${meaning}`;
 }
 
@@ -136,14 +143,17 @@ function refusedOrStopped(result: Member): boolean {
 export function readCommandResult(value: unknown, facts?: ReadingFacts): CommandResultReading {
   const result = record(value) ?? {};
   const named = namedCommand(result);
-  const head = headLine(result, named);
+  const handoff = launchCriteriaHandoff(result);
+  const nextAction = handoff !== undefined && result.nextAction === "none" ? undefined : result.nextAction;
+  const head = headLine(result, named, nextAction);
   const explanation = text(record(result.continuation)?.terminalExplanation);
   const retry = record(result.retry) as NamedCommand | undefined;
   const shown = [
     head,
     ...(facts?.(result) ?? []),
+    ...(handoff === undefined ? [] : [handoff]),
     ...diagnosticLines(result, head),
-    ...(typeof result.nextAction === "string" ? [`Next: ${result.nextAction}`] : []),
+    ...(typeof nextAction === "string" ? [`Next: ${nextAction}`] : []),
   ];
   const lines = [
     ...shown,
