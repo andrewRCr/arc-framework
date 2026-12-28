@@ -2002,7 +2002,7 @@ tree, and the reviewer's synthetic probe reproduced U1, S1, M1, G1 and G2.
       setups' bound (`finishedSetupBound`, through `prepareFirst`), so a later lower factor could take a hook default
       under it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8, under the
       600,000 ms the lifted setups finished within. The first derivation records the bound as a reviewed floor on the
-      hook defaults, which the floor rules then hold through later derivations' lowerings.
+      hook defaults, which the come-down list then holds (§ 8.4).
 - **On 6.3's task** as notes, within what its text already asks: a declaration listed only when every case it reaches
   has a qualifying pass and no hold (U1); every case over the ceiling listed, not only the deciding one (G1); every
   derivation command printing every category, empty ones included (I1); hand-enumerated expected lists and a replay
@@ -2052,9 +2052,10 @@ loaded, as A12's depth asks: four major findings and five minor ones, each verif
 ## Amendment A13: what could come down, 2026-12-28
 
 From Task 6.3's audit (S1, S2, M1, M2), at depth `medium`, a contained set of decisions to compose; `Class` stays
-`Heavy`. Superseded, § 8.4's first item: "declarations, project defaults and factors whose samples over the nights
-read would fit something lower with the margin". § 8.3's last rule and § 1.8's floor item gain the hook defaults'
-floor, and § 8.6 says what a run that changes nothing leaves for a replay.
+`Heavy`. Superseded, § 8.4's first item: "declarations, project defaults and factors whose samples over the nights read
+would fit something lower with the margin". § 8.3's last rule and § 1.8's floor item gain the hook defaults' floor,
+§ 8.6 says what a run that changes nothing leaves for a replay, and § 6's record of the runs read and § 12's store
+forecast follow.
 
 - **Every run read** (S1). A pass from a named run is as real as a night's, and a lowering the nights allow can be
   ruled out by one: a 400 ms night pass fits 500 ms at a margin of 1.2, where an 800 ms dispatch pass needs 960 ms.
@@ -2069,24 +2070,22 @@ floor, and § 8.6 says what a run that changes nothing leaves for a replay.
   passing sample of its own, which § 8.4 states rather than a task note.
 - **A factor at its fitted value** (M1). The candidate is the measured percentile itself, not any smaller value that
   still covers, so a listed factor is always a measured ratio; an empty fit, which `platformFactor` returns as 1 with no
-  ratio counted, offers nothing. Only cases that ran or were hidden on the platform count: the 132 store cases skipped
-  on Windows every night would otherwise keep the Windows factor off for good. A case at a limit a test checks (1.9) is
-  not a factor's either, since nothing scales it; the unscaled metadata cases, which run every night and which `reachOf`
-  lists rather than maps, would otherwise withhold every factor. Since some families never map, a factor will often be
-  withheld, with its reason. A lower factor shortens every helper limit and class call on the platform, none of which a
-  sample measures; they take no floor, which would keep every factor up for good, and the item says so for the session's
-  recheck. A stop the record recognizes at one afterwards is listed for an evidenced move (§ 6); one inside a worker
-  process or generated code reaches its test as an ordinary failure (§ Stated limits), or as none where its timer ends
-  what it guards, as `holdLock`'s watchdog in `git-ref-transaction.test.ts` does.
-- **Hidden cases** (pass 1's F3). § Stated limits keeps a case hidden behind a listed file or suite failure on every
-  counted night at its derived limit until the failure's fix lands and the nightlies run it, but its rows read as skips,
-  or are absent where its file did not load, so its passes elsewhere could lower its class and a factor would pass it
-  over as a case that never ran there. A case with no passing sample on a platform, under a file or enclosing suite that
-  a report with the shard record shows failing there with an error of its own, a file that did not load included, is
-  left out, holding its declaration and that platform's factor through the holds by file and full name that hook
-  timeouts already use (`stopHolds`, `heldCases`). A suite the record marks failed only because a case in it failed has
-  no error of its own, so its passing cases still count. Nothing is listed while a platform has no report among the runs
-  read, since a window without the failing reports cannot show that a case is hidden.
+  ratio counted, offers nothing. Only cases that ran on the platform count, with any the known-failures list hides
+  there: the 132 store cases skipped on Windows every night would otherwise keep the Windows factor off for good. A case
+  at a limit a test checks (1.9) is not a factor's either, since nothing scales it; the unscaled metadata cases, which
+  run every night and which `reachOf` lists rather than maps, would otherwise withhold every factor. Since some families
+  never map, a factor will often be withheld, with its reason. A lower factor shortens every helper limit and class call
+  on the platform, none of which a sample measures; they take no floor, which would keep every factor up for good, and
+  the item says so for the session's recheck. A stop the record recognizes at one afterwards is listed for an evidenced
+  move (§ 6); one inside a worker process or generated code reaches its test as an ordinary failure (§ Stated limits),
+  or as none where its timer ends what it guards, as `holdLock`'s watchdog in `git-ref-transaction.test.ts` does.
+- **Hidden cases** (pass 1's F3 and both fix-check rounds). § Stated limits keeps a case hidden behind a listed file or
+  suite failure at its derived limit until the failure's fix lands and the nightlies run it. The list reads that state
+  where it is kept, the checkout's known-failures list, which the derivation already reads to mark a stop listed
+  (`isListed`): a case under a file or suite failure listed on a platform, with no passing sample there from a night
+  read, is left out, holding its declaration and that platform's factor. A named run's pass still sizes the case but
+  does not release it, since only the nightlies prove the fix. Set aside: telling a hidden case from the reports read,
+  which three looks found unable to see a failure once its reports leave the window or its shard's report is missing.
 - **A run that changes nothing** (pass 1's F6). `prepareRaises` returns it with the prior record and writes none, as
   5.3's audit settled, so its lists fall outside the replay; it prints the runs and attempts it read beside its lists,
   and a session that lowers from them names those runs in its reviewed diff, which rechecks the lowering (1.8).
@@ -2095,10 +2094,9 @@ floor, and § 8.6 says what a run that changes nothing leaves for a replay.
   `prepareFirst`, reads `beforeAll` and `aroundAll` with a passing case in scope. A later lower factor could undercut
   it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8, under the 600,000 ms
   the lifted setups finished within. The session reads § 1.5's whole bound, teardowns included, from the lifted run's
-  outcomes and records it as a reviewed floor on each hook default with the first derivation's other reviewed inputs;
-  `resolveReview` resolves a hook default's binding to its site, and `protectedBreaches` then holds it under any factor
-  a later derivation lowers; a replay recomputes with the same floors, and a session's own lowering is checked by its
-  reviewed change (1.8). No code records it, so 6.3.R adds only the test.
+  outcomes and records it as a reviewed floor on each hook default with the first derivation's other reviewed inputs,
+  and the come-down list lists no factor lowering under it (§ 8.4); no code records it, and 6.3.R tests that the list
+  holds it.
 
 ---
 
