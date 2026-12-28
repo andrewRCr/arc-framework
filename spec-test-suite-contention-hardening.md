@@ -947,3 +947,5 @@ the Linux leg's shard count.
   the derivation. _Supersedes:_ § 8.6 ¶1. _Trigger:_ 5.3 door. _Work:_ 5.R3. _Revalidated:_ pending → 5.6.
 - **A11** — 2026-12-26 — design: the first derivation lowers no effective limit below today's on any platform.
   _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
+- **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
+  _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
