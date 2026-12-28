@@ -120,9 +120,10 @@ async function readDeliveryBinding(input: LaunchInput, source: LaunchSource, tar
 
 /** apply the same chunking policy the author can run before the criteria walk */
 export async function sizeReviewLaunch(input: LaunchInput, source: LaunchSource, target: ReviewTarget,
-  baseTipSha: string, scope: ReviewLaunchRequest["scope"]) {
+  baseTipSha: string, { scope, sizedAt }: Pick<ReviewLaunchRequest, "scope" | "sizedAt">) {
   const reviewDifference = await readCommittedReviewDifference(input, target, { headSha: target.headSha, baseTipSha });
-  const scopeSelection = scope === undefined ? undefined : { mode: scope, target, reviewDifference };
+  const scopeSelection = scope === undefined || sizedAt === undefined ? undefined
+    : { mode: scope, target, reviewDifference: sizedAt.reviewDifference };
   return resolveReviewChunkingCommand({ schemaVersion: 1, target, launchBasis: source.basis, reviewDifference, scopeSelection }, {
     readSettings: () => readConfigSettings(input.cwd),
     readDeliveryBinding: () => readDeliveryBinding(input, source, target),

@@ -132,7 +132,7 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const { request } = carried;
   if (source.taskList !== undefined) requireMetCriteriaMarks(request.marks);
   if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission, carried.approval);
-  const sizing = await sizeReviewLaunch(input, source, target, baseTipSha, request.scope);
+  const sizing = await sizeReviewLaunch(input, source, target, baseTipSha, request);
   const resume = await resumeFollowUp(source, request, input, target, admission);
   if (resume !== undefined) return async () => {
     await confirmHead();

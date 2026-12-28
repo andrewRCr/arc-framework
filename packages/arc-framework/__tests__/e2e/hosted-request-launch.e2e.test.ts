@@ -18,6 +18,7 @@ import { approveScenarioResponse, readResult, stopReason, stopWithFix } from "..
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { expectReading, withResultJson } from "../helpers/review-result-reading.js";
 import { runArcWithStdin } from "./helpers.js";
 
@@ -189,6 +190,47 @@ async function firstRequest(fixture: Checkout, mixed: boolean) {
   const launch = await fixture.launchInput();
   return requestResult(await fixture.request({ launch: { ...launch, ...unavailable(mixed), ...(mixed ? { scope: "whole-target" } : {}) } }));
 }
+
+it.each(["standalone", "hosted"] as const)("requires a fresh scope choice after the comparison changes for a %s launch", async kind => {
+  const row = { step: "scope choice", vehicle: "singleton", mixed: true } as const;
+  const fixture = await checkout(row, undefined, true);
+  await seedEarlierRead(fixture, row);
+  const choose = async () => {
+    const input = { schemaVersion: 1, forLaunch: true };
+    const initial = readResult(await fixture.sizeReview(input), 0);
+    expect(initial.payload.reviewDifference).toBeDefined();
+    return readResult(await fixture.sizeReview({ ...input, scopeSelection: {
+      mode: "whole-target", reviewDifference: initial.payload.reviewDifference,
+    } }), 0);
+  };
+  const old = await choose();
+  const launch = { ...await fixture.launchInput(), localCodeReaderUnavailable: true };
+  await fixture.git("switch", "--detach", fixture.baseTipSha);
+  await writeFile(join(fixture.cwd, "base-only.ts"), "export const baseOnly = true;\n");
+  await fixture.git("add", "base-only.ts");
+  await fixture.git("commit", "-m", "Extend the base on a separate path");
+  const nextTip = await fixture.git("rev-parse", "HEAD");
+  await fixture.git("push", "origin", "HEAD:main");
+  await fixture.git("fetch", "origin", "main");
+  await fixture.git("switch", branch);
+  await fixture.reportHead(fixture.headSha, nextTip);
+  const current = await choose();
+  expect(current.payload.target).toEqual(old.payload.target);
+  expect(current.payload.reviewDifference).not.toEqual(old.payload.reviewDifference);
+
+  const run = (sizing: unknown) => {
+    const input = { ...launch, ...launchSizing(sizing) };
+    return kind === "standalone" ? fixture.review(["launch"], input) : fixture.request({ launch: input });
+  };
+  const before = await fixture.launches();
+  const refused = await run(old);
+  expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
+  expect(refused.stdout + refused.stderr).toMatch(/changeset resolve again and select its current scope/iu);
+  expect(await fixture.launches()).toEqual(before);
+  expect(await fixture.dispatches()).toBe("");
+  expect(readResult(await run(current), 0)).toMatchObject({ state: kind === "standalone" ? "recorded" : "requested" });
+  expect(await fixture.dispatches()).toBe(kind === "standalone" ? "" : "request");
+}, testTimeout);
 
 async function requestAgain(row: Row) {
   const later = row.step === "refused later difference";
