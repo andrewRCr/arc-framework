@@ -144,3 +144,24 @@
   a plain `<base>` as the extra argument, so the fixed grammar is shown to refuse it before Git runs.
 
 - _Captured during:_ the change that made `arc release push` check where a push lands.
+
+### `[ ]` **Push exactly the destination that was checked, so Git's push settings no longer choose it**
+
+- _Shapes:_ `The streamlined commands: a push takes no arguments, and the command supplies the target`
+- _Created:_ `2026-12-28`
+- _Id:_ `f32ea3da`
+
+- _Observation:_ `arc release push` and `arc sync` read Git's settings to work out where `git push origin <branch>`
+  will go, check that branch against the protected base, then let Git decide again. The two can differ in rare setups.
+  Two are known and reproduced: an exact push mapping beside one that excludes the same branch (`^refs/heads/topic`)
+  with `push.default: upstream`, and a short destination such as `heads/nested`, which Git resolves against the
+  branches origin has. In each, the push reaches the protected base unseen. Four review looks in a row found a gap of
+  this kind.
+
+- _Approach:_ look up the destination once, check it, and push `refs/heads/<branch>:<destination in full>`. Git then
+  reads no setting to choose the target, so what was checked is what is pushed. Settle what happens to a mapping
+  outside `refs/heads/` (Gerrit's `refs/for/`) and to a mapping that starts with `+`, which forces the push today. The
+  push helper (`lib/git/push-worktree.ts`) is shared with `arc sync` and with delivery's review-fix push. A dry run is
+  no alternative: it starts the `pre-push` hook.
+
+- _Captured during:_ the change that made `arc release push` check where a push lands.
