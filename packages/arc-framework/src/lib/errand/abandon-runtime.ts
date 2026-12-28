@@ -85,9 +85,10 @@ export async function abandonOrdinaryErrandAtRuntime(
           ?? { repositoryRef: "", hostRef: "", baseRef: "" };
         return lifecyclePort.read(configured, record.changeRequest);
       },
-      // the retirement plans the return again, but by then the checkout is gone
+      // the retirement plans the return again, but by then the checkout is gone. an Errand named by its UID may share
+      // its name with another, so the check reads the record that was selected.
       refuseReturn: async () => {
-        const plan = await options.planCompanions?.(null);
+        const plan = await options.planCompanions?.(options.selectedRecord ?? null);
         return plan?.status === "refused" ? plan.refusal : null;
       },
       cleanupResidue: async (record) => {

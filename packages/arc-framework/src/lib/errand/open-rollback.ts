@@ -10,7 +10,7 @@ import { transformStoreErrand } from "./store-runtime.js";
 
 /** the origin captured by the landed claim and whether that same batch dropped its queue member */
 export interface CapturedOpenEntry { entry: string; leftQueue: boolean }
-/** read the current records for an early return check or for the exact identity being retired */
+/** plan the return of the entries that the exact identity being retired holds */
 export type OpenReturnPlanner = (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandReturn>>;
 /** evidence of a claim's rollback or a refusal to retire it and return its entries */
 export type OpenClaimRollback =
@@ -25,8 +25,6 @@ export async function rollbackOpenClaim(options: OpenOrdinaryErrandRuntimeOption
     return retired.kind === "retired" ? { kind: "rolled-back" } : { kind: "generation-mismatch" };
   }
 
-  const check = await options.planRollbackCompanions?.(null);
-  if (check?.status === "refused") return { kind: "return-refused", refusal: check.refusal };
   let returned: readonly string[] | undefined;
   const plan = options.planRollbackCompanions;
   const rolledBack = await transformStoreErrand({ ...options, store: options.store, companionWrites: [],

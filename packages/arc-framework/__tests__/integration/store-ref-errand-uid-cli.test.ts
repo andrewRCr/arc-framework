@@ -359,6 +359,34 @@ it("abandons only its UID owner and returns its own entries while retaining the 
   expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(other.reference);
 }, 60_000);
 
+it("returns a failed start's entry by its own Errand when another of that name arrives meanwhile", async () => {
+  const f = await fixture(), { store } = f;
+  const inbox = recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
+  success(await store.write({ action: "put", reference: inbox, content: `## Errand\n\n${entry("11111111", "Selected entry")}\n`, expected: null,
+    provenance: { verb: "seed", lifecycleAction: "create" } }));
+  await writeFile(join(f.root, ".git", "info", "exclude"), ".arc-fixture/\n");
+  let other: Awaited<ReturnType<typeof errand>> | undefined;
+  const batch = store.batch.bind(store);
+  const claim = vi.spyOn(store, "batch").mockImplementation(async request => {
+    const result = await batch(request);
+    const primary = request.writes.find(write => write.reference.kind === "work-item/record" && write.expected === null);
+    const branch = primary?.action === "put" ? primary.links?.branches?.[0]?.ref : undefined;
+    if (result.status === "ok" && branch !== undefined && other === undefined) {
+      const lock = join(f.root, ".git/refs/heads", `${branch}.lock`);
+      await mkdir(dirname(lock), { recursive: true });
+      await writeFile(lock, "Fixture lock\n");
+      other = await errand(f, uidB, "fix", false);
+    }
+    return result;
+  });
+  const failed = await invoke(f, f.root, ["errand", "open", "shared", "--from-inbox", "personal:11111111", "--json"]);
+  claim.mockRestore();
+  expect(failed, JSON.stringify(failed)).toMatchObject({ exitCode: 1, result: { outcome: "error",
+    entryRecovery: { entry: "personal:11111111", disposition: "returned" } } });
+  expect(success(await store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(other?.reference);
+  expect(await listInbox({ list: "personal" }, { store, identity: "test-user", now: () => new Date() })).toMatchObject({ entries: [{ id: "11111111" }] });
+}, 60_000);
+
 it.each(["close", "abandon"])("renders a partial UID's not-found repair as text for %s", async verb => {
   const f = await fixture("partial"), result = await invoke(f, f.root, ["errand", verb, uidA]);
   expect(result.exitCode).toBe(1);
