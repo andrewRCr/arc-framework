@@ -692,7 +692,27 @@ and each of the five measures has its file.
     - `[ ]` **4.6.e What a planning fix check found, and whether the repair had caused it**
         - One pass with three rounds and one finding gives three different rates, so the unit is chosen here.
 
-### `[ ]` **4.7 Check every scenario, key and measure together** — validate exit criterion at segment scope
+### `[ ]` **4.7 Review the harness before a trial counts**
+
+- _Goal:_ A fault in how a trial is contained, judged valid or scored is found before runs are paid for, and not in the
+  final review after them.
+
+- _Approach:_ Independent local review in chunks, by a reviewer who did not build the code. It does not replace the
+  final review, which reads the finished change.
+
+    - `[ ]` **4.7.a Review it in chunks**
+        - One chunk is a single trial: the tool set, builds, sandbox, launcher and runner. One is the batch: slips,
+          validity, caps, restarts and scoring. One is the scorers, each with its mark, its rule and its tests. A last
+          pass reads what crosses them.
+        - The three jobs rehearsed in 5.1 get their scorers after this. Each of those is reviewed with its mark there.
+
+    - `[ ]` **4.7.b Settle what it finds**
+        - Each finding is checked against the code, and the person approves what is done about all of them before
+          anything is changed.
+        - A fix lands with a test that fails without it. One that changes how trials are judged or scored is tried on
+          the kept trials again.
+
+### `[ ]` **4.8 Check every scenario, key and measure together** — validate exit criterion at segment scope
 
 - _Goal:_ Nothing the spec names is missing its files, and each scenario is known to run before a token is spent on it.
 
