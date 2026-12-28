@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { SlugSchema } from "../kernel/index.js";
 import { ERRAND_BRANCH_TYPES } from "./branch-type.js";
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import { InboxRowSchema } from "../inbox/types.js";
 
 /** options for the Errand opener */
@@ -28,10 +29,12 @@ export const ErrandOpenInputSchema = z.object({
 }).strict();
 
 /** explain inconsistent combinations of the entry and offer options */
-export function errandOfferInputRefusal(input: z.infer<typeof ErrandOpenInputSchema>): string | null {
+export function errandOfferInputRefusal(input: z.infer<typeof ErrandOpenInputSchema>): EntryRefusal | null {
   if (input.fromOffer && (input.fromInbox === undefined || input.expectedVersion === undefined)) {
-    return "Supply both --from-inbox and --expected-version with --from-offer. Read arc errand next --json for the current entry and version.";
+    return { code: "invalid-input", condition: "Supply both --from-inbox and --expected-version with --from-offer.",
+      remedy: { text: "Read arc errand next --json for the current entry and version." } };
   }
   return input.expectedVersion !== undefined && input.fromInbox === undefined
-    ? "Supply --from-inbox with --expected-version. Read arc inbox personal or arc inbox project for the entry and version." : null;
+    ? { code: "invalid-input", condition: "Supply --from-inbox with --expected-version.",
+      remedy: { text: "Read arc inbox personal or arc inbox project for the entry and version." } } : null;
 }

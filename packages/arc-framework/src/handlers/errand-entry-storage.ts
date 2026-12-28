@@ -12,34 +12,48 @@ import { prepareErrandAdoption } from "../lib/inbox/errand-adoption.js";
 import { prepareErrandReturn, type ErrandReturn } from "../lib/inbox/errand-return.js";
 import type { ErrandStoreOptions } from "../lib/errand/store-runtime.js";
 import type { ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
-import type { ErrandOperationResult } from "../lib/errand/operation-result.js";
+import { createErrandEntryRefusalResult, createErrandOperationResult, type ErrandOperationResult } from "../lib/errand/operation-result.js";
+import { errandErrorCode } from "../lib/errand/result-common.js";
 import type { PartialErrandInboxSettlement } from "../lib/errand/partial-settle-runtime.js";
+import type { EntryVerdict } from "../lib/inbox/left-entry.js";
 import type { InboxContext } from "../lib/inbox/types.js";
 import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
 export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"] }
-/** Select the legacy title adoption or qualified store plan before any lifecycle mutation.
- * @param input - Entry selector or free text concern.
- * @param context - Selected backend and identity.
- * @param legacy - Existing lock-based title reader.
- * @returns Origin and companions.
- */
-export async function prepareHandlerErrandAdoption(input: { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
-  expectedVersion?: string; fromOffer?: boolean }, context: InboxContext, legacy: () => Promise<ErrandInboxOrigin>): Promise<HandlerErrandAdoption> {
+/** a handler's selected entry or free-text concern */
+export interface HandlerErrandAdoptionInput { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
+  expectedVersion?: string; fromOffer?: boolean }
+
+/** pull state and select an exact adoption plan or entry refusal before lifecycle mutation */
+export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionInput, context: InboxContext,
+  legacy: () => Promise<ErrandInboxOrigin>): Promise<EntryVerdict<HandlerErrandAdoption>> {
   const selected = input.literal !== undefined;
-  if (!context.store.capabilities.stateOffBranch) return { origin: selected ? await legacy() : null, writes: [] };
+  if (!context.store.capabilities.stateOffBranch) return { status: "ok", result: { origin: selected ? await legacy() : null, writes: [] } };
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
   writePullNotices(pulled.notices, context.writeNotice);
   if (pulled.kind === "stop") throw new Error(pulled.reason);
-  const from = selected ? resolveInboxEntryOperand({ literal: input.literal, stateOffBranch: true }) : undefined;
-  const { slug, expectedVersion, fromOffer } = input;
-  const adopted = input.protection === "full" && from !== undefined
-    ? await prepareFullErrandStart({ slug, from, ownerUid: randomUUID(), expectedVersion, fromOffer }, context)
-    : await prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
-  if (adopted.status === "refused") throw new Error(`${adopted.refusal.code}: ${adopted.refusal.condition} ${adopted.refusal.remedy.text}`);
-  return adopted.result;
+  const { slug, expectedVersion, fromOffer, literal } = input;
+  if (input.protection === "full" && literal !== undefined) {
+    return prepareFullErrandStart({ slug, from: literal, ownerUid: randomUUID(), expectedVersion, fromOffer }, context);
+  }
+  const from = selected ? resolveInboxEntryOperand({ literal, stateOffBranch: true }) : undefined;
+  return prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
 }
+/** distinguish a completed entry refusal from an unexpected preparation failure at the handler boundary */
+export async function prepareErrandEntryOperation(operation: "errand-open" | "errand-link", input: HandlerErrandAdoptionInput, context: InboxContext,
+  legacy: () => Promise<ErrandInboxOrigin>): Promise<{ kind: "ready"; adoption: HandlerErrandAdoption } | { kind: "finished"; result: ErrandOperationResult }> {
+  try {
+    const prepared = await prepareHandlerErrandAdoption(input, context, legacy);
+    return prepared.status === "ok" ? { kind: "ready", adoption: prepared.result }
+      : { kind: "finished", result: createErrandEntryRefusalResult(operation, prepared.refusal) };
+  } catch (error) {
+    return { kind: "finished", result: createErrandOperationResult({ outcome: "error", operation,
+      error: { code: errandErrorCode(operation, "inbox"), message: error instanceof Error ? error.message : String(error) },
+      recommendedPromptText: "Resolve the reported input or configuration error before retrying." }) };
+  }
+}
+
 /** Drop partial-start queue references only after the identity-free provision succeeds.
  * @param result - Provision result.
  * @param partial - Protection posture.

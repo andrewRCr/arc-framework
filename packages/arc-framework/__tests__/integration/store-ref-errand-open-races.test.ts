@@ -60,7 +60,9 @@ it("leaves a capture edited at the write boundary and says which version is ther
     return { writes: race.writes, assertRefused: async () => {
       expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused" } });
       const row = await listedEntry(h.context, "project", one);
-      expect(opened.result).toMatchObject({ recommendedPromptText: expect.stringContaining(row.version) });
+      expect(opened.result).toMatchObject({ reason: "changed-entry", foundVersion: row.version,
+        condition: expect.stringContaining(row.version), remedy: { text: expect.stringContaining("arc inbox project") },
+        recommendedPromptText: expect.stringContaining(row.version) });
       expect(row.raw).toContain("Updated concern");
       expect(await h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) })).toMatchObject({
         status: "refused", refusal: { code: "not-found" },
@@ -96,8 +98,12 @@ it.each(["open", "closed"] as const)("refuses a capture taken by a rival Errand 
     } });
     const opened = await repairCli(f, openArgs, { store: race.store });
     return { writes: race.writes, assertRefused: async () => {
-      expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", recommendedPromptText:
-        expect.stringContaining(state === "open" ? `held by open Errand ${holder.reference.owner.name}` : "is no longer in that list") } });
+      const home = holder.reference.owner.type === "work-item" ? holder.reference.owner.uid : undefined;
+      const details = state === "open" ? { reason: "entry-held", errand: holder.reference.owner.name }
+        : { reason: "entry-gone", home: { list: home, section: "Description" } };
+      expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", ...details,
+        condition: expect.stringContaining(state === "open" ? `held by open Errand ${holder.reference.owner.name}` : "is no longer in that list"),
+        remedy: { text: expect.any(String) } } });
       expect(await listed(h.context, "project")).toEqual([]);
       expect((await listed(h.context, holder.reference.owner.name)).map(({ id }) => id)).toEqual([one]);
     } };
@@ -148,8 +154,10 @@ it.each(["project", "started-project", "another person's inbox", "open Errand"] 
     await saveLateEdit(h.other, before, content => content.replace("Prose", "Late edit"));
     const race = raceWrites(h.context.store, { rival: async () => {} });
     const opened = await repairCli(f, ["errand", "open", slug, "--from-inbox", `${from}:${one}`, "--json"], { store: race.store });
-    expect(opened.exitCode, JSON.stringify(opened)).toBe(1);
-    expect(JSON.stringify(opened.result)).toContain(place);
+    const details = destination === "open Errand" ? { reason: "entry-held", errand: holder.reference.owner.name }
+      : { reason: "entry-moved", home: destination.endsWith("project") ? { list: "project" } : { list: "personal", identity: "jane" } };
+    expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", ...details,
+      condition: expect.stringContaining(place), remedy: { text: expect.any(String) } } });
     expect(JSON.stringify(opened.result)).toContain("brought it back");
     expect(race.writes).toEqual([]);
     expect((await listedEntry(h.context, from, one)).raw).toContain("Late edit");
@@ -162,9 +170,8 @@ it("leaves the entry that this clone's partial Errand holds", async () => {
   await writeWorktreeMarker(f.cwd, partialErrandMarker("partial-holder", { originEntry: `project:${one}`, originEntryVersion: version }));
   const race = raceWrites(h.context.store, { rival: async () => {} });
   const opened = await repairCli(f, openArgs, { store: race.store });
-  expect(opened.exitCode, JSON.stringify(opened)).toBe(1);
-  expect(JSON.stringify(opened.result)).toContain("partial-holder");
-  expect(JSON.stringify(opened.result)).toContain("in flight");
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-in-flight",
+    errand: "partial-holder", condition: expect.stringContaining("in flight"), remedy: { text: expect.stringContaining("partial-holder") } } });
   expect(race.writes).toEqual([]);
 }, 30000);
 
@@ -216,7 +223,7 @@ it("stops after three stale batches and leaves the entry and the checkout where 
     rival: attempt => saveList(h.other, reference, text => text.replace(/Unrelated concern.*$/mu, `Unrelated concern ${attempt}`)),
   });
   const opened = await repairCli(f, openArgs, { store: race.store });
-  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "version-conflict",
     recommendedPromptText: expect.stringContaining("all 3 attempts") } });
   expect(race.writes.map(({ landed }) => landed)).toEqual([false, false, false]);
   expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one, two]);
@@ -270,4 +277,32 @@ it("rereads a queue created at its write boundary and removes the member that ju
   expect(race.writes[1]?.reads).toContain("personal/errand-queue");
   expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }] });
+}, 30000);
+
+it("prints and returns a capture's unresolved conflict with its remedy", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const original = await h.inbox("project", entry(one));
+  await saveList(h.context.store, original.reference, text => text.replace("Prose", "Local edit"));
+  await saveLateEdit(h.other, original, text => text.replace("Prose", "Rival edit"));
+  const race = raceWrites(h.context.store, { rival: async () => {} });
+  const opened = await repairCli(f, openArgs, { store: race.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-conflicted",
+    condition: expect.stringContaining("unresolved conflict"), remedy: { text: expect.stringContaining("Resolve") } } });
+  const human = await repairCli(f, openArgs.filter(arg => arg !== "--json"), { store: race.store });
+  expect(human.stdout + human.stderr).toContain("Refused [entry-conflicted]");
+  expect(human.stdout + human.stderr).toContain("Resolve the named conflicts");
+  expect(race.writes).toEqual([]);
+}, 30000);
+
+it("gives the entry's new home when it moved before the command began", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  await h.inbox("personal", entry(one));
+  expect(await routeEntry(await moveRequest(h.context, "personal", one, "project"), h.context)).toMatchObject({ state: "routed" });
+  const result = await repairCli(f, ["errand", "open", slug, "--from-inbox", `personal:${one}`, "--json"], { store: h.context.store });
+  expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-gone",
+    home: { list: "project", section: "Inbox" }, condition: expect.stringContaining("the project inbox"),
+    remedy: { text: expect.stringContaining("arc inbox project") } } });
+  const { version } = await listedEntry(h.context, "project", one);
+  expect(await repairCli(f, [...openArgs, "--expected-version", version], { store: h.context.store }))
+    .toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
 }, 30000);

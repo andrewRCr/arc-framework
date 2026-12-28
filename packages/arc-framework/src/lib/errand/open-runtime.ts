@@ -136,7 +136,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           return { kind: claimed.kind, record: claimed.value };
         }
         return claimed.kind === "refused"
-          ? { kind: "refused", reason: claimed.reason }
+          ? claimed
           : { kind: "error", message: claimed.message };
       },
       resume: async (record, authorization, updatedAt) => {

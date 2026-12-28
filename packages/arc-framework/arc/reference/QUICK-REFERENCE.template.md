@@ -342,8 +342,8 @@ arc entry removals --since <YYYY-MM-DD> [--json]
 
 # Errand lifecycle — no meta; `open` exactly resumes an existing eligible identity
 arc errand next [--json]
-# For a full start, pass the entry's listed version with --expected-version.
-# To start a queue offer, pass its key and version from errand next along with --from-offer.
+# A full start by name uses the entry's current version. Use --expected-version to require a version you saw.
+# For a versioned queue offer, pass its key and version from errand next along with --from-offer.
 arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] \
   [--expected-version <version>] [--from-offer] [--isolate] [--json]
 arc errand link <slug> --from-inbox <personal|project>:<id> [--json]

@@ -1,5 +1,6 @@
 /** complete-basis reconciliation and compare-and-swap identity transactions */
 
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import {
   isCasRejectionError,
   isNonFastForwardError,
@@ -58,7 +59,7 @@ export type IdentityTransactionStage = "fetch" | "basis" | "transform" | "write"
 export type IdentityTransactionOutcome<T> =
   | { kind: "applied"; value: T; tip: string }
   | { kind: "idempotent"; value: T; tip: string | null }
-  | { kind: "refused"; reason: string; divergentKeys?: string[]; divergentRecords?: ReadonlyMap<string, TransientIdentityRecord> }
+  | { kind: "refused"; reason: string; entryRefusal?: EntryRefusal; divergentKeys?: string[]; divergentRecords?: ReadonlyMap<string, TransientIdentityRecord> }
   | { kind: "error"; stage: IdentityTransactionStage; message: string; remoteFailure?: RemotePublicationFailure; invalidKeys?: string[]; retriesExhausted?: boolean; retryCount?: number; error?: unknown };
 
 interface CompleteBasis {

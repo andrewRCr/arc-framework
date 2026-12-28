@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { SlugSchema } from "../kernel/index.js";
 import {
@@ -13,7 +14,7 @@ import {
   LocusOpaqueTextSchema,
   LocusTokenSchema,
 } from "../locus/schema/limits.js";
-import { ErrandErrorCodeSchema, ErrandRefusalReasonSchema } from "./result-common.js";
+import { ErrandEntryRefusalSchema, ErrandErrorCodeSchema, ErrandRefusalReasonSchema, errandEntryRefusalFields } from "./result-common.js";
 
 export const ErrandOperationSchema = z.enum(["errand-open", "errand-materialize", "errand-link"]);
 
@@ -40,7 +41,7 @@ const success = {
   nextOffer: ErrandOfferSchema.nullable(),
 };
 
-export const ErrandOperationResultSchema = z.discriminatedUnion("outcome", [
+const ordinaryResult = z.discriminatedUnion("outcome", [
   z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...success }),
   z.strictObject({ outcome: z.literal("refused"), ...common, reason: ErrandRefusalReasonSchema }),
   z.strictObject({
@@ -48,6 +49,10 @@ export const ErrandOperationResultSchema = z.discriminatedUnion("outcome", [
     ...common,
     error: z.strictObject({ code: ErrandErrorCodeSchema, message: LocusOpaqueTextSchema }),
   }),
+]);
+export const ErrandOperationResultSchema = z.union([
+  ordinaryResult,
+  ErrandEntryRefusalSchema.extend({ ...common, outcome: z.literal("refused") }),
 ]).superRefine((value, context) => {
   if (value.outcome !== "applied" && value.outcome !== "idempotent") return;
   if (value.operation === "errand-link") {
@@ -76,4 +81,9 @@ export function createErrandOperationResult(
   value: z.input<typeof ErrandOperationResultSchema>,
 ): ErrandOperationResult {
   return ErrandOperationResultSchema.parse(value);
+}
+
+/** validate a start or link's entry refusal with its exact inbox evidence */
+export function createErrandEntryRefusalResult(operation: "errand-open" | "errand-link", refusal: EntryRefusal): ErrandOperationResult {
+  return createErrandOperationResult({ outcome: "refused", operation, ...errandEntryRefusalFields(refusal) });
 }

@@ -16,7 +16,8 @@ import { deserializeTransientIdentityRecord, serializeTransientIdentityRecord, t
 import { ordinaryErrandTransform, type OrdinaryErrandRecord, type OrdinaryErrandTransition, type OrdinaryErrandTransform } from "./identity-transitions.js";
 import { DECISION_ATTEMPTS, decisionWentStale, recordsKeptChanging } from "../inbox/decision.js";
 import type { ErrandEntryPlan } from "../inbox/errand-start-entry.js";
-import type { EntryVerdict } from "../inbox/left-entry.js";
+import { withProvenance } from "../inbox/refusals.js";
+import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
 import { fillingListWarnings } from "../store/filling-lists.js";
 import type { IdentityTransactionOutcome } from "./identity-transaction.js";
 
@@ -183,7 +184,7 @@ async function writeTransform(options: ErrandStoreOptions & { promotionPull?: Pr
     const reread = await rereadExpectedMutation(options.store, slug, prepared, value);
     if (reread !== null) return reread;
     if (!written.retryable) return changedIdentity(slug);
-    if (attempt === DECISION_ATTEMPTS) return { kind: "refused", reason: formatRefusal(recordsKeptChanging(written.refusal).refusal) };
+    if (attempt === DECISION_ATTEMPTS) return refuseEntryDecision(recordsKeptChanging(written.refusal).refusal);
   }
 }
 
@@ -191,7 +192,7 @@ async function writeTransformAttempt(options: ErrandStoreOptions & { promotionPu
   { reference, mutation }: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome
     | { kind: "stale"; refusal: Extract<StoreRefusal, { code: "version-conflict" }>; retryable: boolean }> {
   const plan = await options.planCompanions?.();
-  if (plan?.status === "refused") return { kind: "refused", reason: formatRefusal(plan.refusal) };
+  if (plan?.status === "refused") return refuseEntryDecision(plan.refusal);
   const companions = plan?.result.writes ?? options.companionWrites ?? [];
   const primaryGuard = companions.find(write => sameReference(write.reference, reference));
   if (primaryGuard !== undefined && primaryGuard.expected !== mutation.expected) return { kind: "refused", reason: "The Errand primary changed after entry preparation. Read its entries again, then retry; no writes were applied." };
@@ -205,10 +206,15 @@ async function writeTransformAttempt(options: ErrandStoreOptions & { promotionPu
     if (plan !== undefined) writePullNotices(fillingListWarnings(written.result).map(({ reason }) => reason), options.writeNotice);
     return { kind: "applied", value, tip: "store" };
   }
-  if (written.refusal.code !== "version-conflict") return { kind: "refused", reason: formatRefusal(written.refusal) };
+  if (written.refusal.code !== "version-conflict") return plan === undefined
+    ? { kind: "refused", reason: formatRefusal(written.refusal) } : refuseEntryDecision(withProvenance(written.refusal));
   const identityRecords = [reference, ...history.map(observed => observed.reference)];
   const changed = written.refusal.records.some(record => identityRecords.some(identity => sameReference(identity, record)));
   return { kind: "stale", refusal: written.refusal, retryable: plan !== undefined && !changed && decisionWentStale(written.refusal, batch) };
+}
+
+function refuseEntryDecision(entryRefusal: EntryRefusal): Extract<TransformOutcome, { kind: "refused" }> {
+  return { kind: "refused", reason: formatRefusal(entryRefusal), entryRefusal };
 }
 
 function changedIdentity(slug: string): Extract<TransformOutcome, { kind: "refused" }> {

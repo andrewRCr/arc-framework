@@ -1,5 +1,6 @@
 /** ordinary v3 Errand open composition */
 
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import { z } from "zod";
 
 import {
@@ -18,6 +19,7 @@ import { inFlightItemOfGroup } from "../layout/index.js";
 import { uidFormCondition } from "../store/uid-form-name.js";
 import { MAX_LOCUS_OPAQUE_CHARS } from "../locus/schema/limits.js";
 import {
+  createErrandEntryRefusalResult,
   createErrandOperationResult,
   type ErrandOperationResult,
 } from "./operation-result.js";
@@ -43,7 +45,7 @@ export const ERRAND_SLUG_INPUT_REMEDY = "Choose a valid, non-empty slug of lower
 
 type ClaimResult =
   | { kind: "applied" | "idempotent"; record: OrdinaryErrandRecord }
-  | { kind: "refused"; reason: string }
+  | { kind: "refused"; reason: string; entryRefusal?: EntryRefusal }
   | { kind: "error"; message: string };
 
 export type ResumeAuthorization = PauseHeadEvidence | ChangeRequestLifecycleEvidence;
@@ -254,7 +256,7 @@ export async function openOrdinaryErrand(
       } catch (error) {
         return openError("locus.errand-open.identity", error instanceof Error ? error.message : String(error));
       }
-      if (claimed.kind === "refused") return openRefusal("identity-conflict", claimed.reason);
+      if (claimed.kind === "refused") return refusedClaim(claimed);
       if (claimed.kind === "error") return openError("locus.errand-open.identity", claimed.message);
       record = claimed.record;
       claimKind = claimed.kind;
@@ -548,6 +550,10 @@ function durableResidue(evidence: ProvisioningEvidence | null, branch: string): 
 function provisioningReason(reason: ProvisioningRefusalReason): LocusAllocationPlanningRefusalReason {
   if (reason === "path-collision" || reason === "marker-conflict") return "topology-unknown";
   return reason;
+}
+
+function refusedClaim({ reason, entryRefusal }: Extract<ClaimResult, { kind: "refused" }>): ErrandOperationResult {
+  return entryRefusal === undefined ? openRefusal("identity-conflict", reason) : createErrandEntryRefusalResult("errand-open", entryRefusal);
 }
 
 function openRefusal(

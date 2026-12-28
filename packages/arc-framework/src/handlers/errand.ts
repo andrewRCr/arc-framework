@@ -19,9 +19,9 @@ import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { formatErrandQueueReport } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
-import { prepareHandlerErrandAdoption, completePartialQueueDrop, prepareHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
+import { prepareErrandEntryOperation, completePartialQueueDrop, prepareHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
 import { prepareErrandReturn } from "../lib/inbox/errand-return.js";
-import { restoreErrandInboxOrigin, type ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
+import { restoreErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 
 
 import { openDefaultStore } from "./lifecycle-shared.js";
@@ -100,6 +100,7 @@ import {
   type ErrandPromotionResult,
 } from "../lib/errand/promotion-result.js";
 import {
+  createErrandEntryRefusalResult,
   createErrandOperationResult,
   type ErrandOperationResult,
 } from "../lib/errand/operation-result.js";
@@ -475,8 +476,7 @@ export async function handleErrandOpen(
   const input = parsed.data;
   const refusal = errandOfferInputRefusal(input);
   if (refusal !== null) {
-    emitErrandOpenResult(createErrandOperationResult({ outcome: "refused", operation: "errand-open",
-      reason: "invalid-input", recommendedPromptText: refusal }), opts.json === true);
+    emitErrandOpenResult(createErrandEntryRefusalResult("errand-open", refusal), opts.json === true);
     return;
   }
 
@@ -561,12 +561,14 @@ async function runErrandOpenHandler(
 
   const store = openDefaultStore(cwd, io.exec);
   const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
-  let adoption: import("./errand-entry-storage.js").HandlerErrandAdoption;
-  try {
-    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, protection,
-      expectedVersion: input.expectedVersion, fromOffer: input.fromOffer }, inboxContext,
-      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
-  } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
+  const prepared = await prepareErrandEntryOperation("errand-open", { slug, literal: input.fromInbox, intent: opts.intent, protection,
+    expectedVersion: input.expectedVersion, fromOffer: input.fromOffer }, inboxContext,
+  () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
+  if (prepared.kind === "finished") {
+    emitErrandOpenResult(prepared.result, opts.json === true);
+    return;
+  }
+  const { adoption } = prepared;
   const { origin: inbox, writes: entryWrites, resumes: plannedResume } = adoption;
 
   const primaryPath = await resolvePrimaryWorktreePath(io.exec);
@@ -749,24 +751,15 @@ export async function handleErrandLink(
 
   const store = openDefaultStore(cwd, io.exec);
   const inboxContext = { store, identity, now: () => new Date() };
-  let entryWrites: import("../lib/store/write.js").Mutation[];
-  let inbox: ErrandInboxOrigin;
-  let closedHome: string | undefined;
-  let plannedGeneration: string | undefined;
-  try {
-    const adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox }, inboxContext,
-      () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
-    if (adoption.origin === null) throw new Error("An inbox origin is required.");
-    inbox = adoption.origin;
-    entryWrites = adoption.writes;
-    closedHome = adoption.closed;
-    plannedGeneration = adoption.resumes;
-  } catch (err) {
-    emitErrandLinkFailure(
-      "locus.errand-link.inbox",
-      err instanceof Error ? err.message : String(err),
-      opts.json === true,
-    );
+  const prepared = await prepareErrandEntryOperation("errand-link", { slug, literal: input.fromInbox }, inboxContext,
+    () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
+  if (prepared.kind === "finished") {
+    emitErrandLinkResult(prepared.result, opts.json === true);
+    return;
+  }
+  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration } = prepared.adoption;
+  if (inbox === null) {
+    emitErrandLinkFailure("locus.errand-link.inbox", "An inbox origin is required.", opts.json === true);
     return;
   }
 

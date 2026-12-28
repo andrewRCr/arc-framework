@@ -54,7 +54,8 @@ it("refuses when a queue change offers another entry at the write boundary", asy
       } });
     const started = await repairCli(f, open(version), { store: race.store });
     return { writes: race.writes, assertRefused: async () => {
-      expect(started, JSON.stringify(started)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
+      expect(started, JSON.stringify(started)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "offer-changed",
+        currentOffer: { key: `project:${two}`, version: current.version }, remedy: { text: expect.stringContaining("arc errand next") },
         recommendedPromptText: expect.stringContaining(`project:${two} (version ${current.version})`) } });
       expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }, { id: one }] });
       expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one, two, three]);
@@ -88,8 +89,8 @@ it("refuses an offered entry when the start's pull brings its queue conflict", a
   } });
   const race = raceWrites(store, { rival: async () => {} });
   const started = await repairCli(f, open(version), { store: race.store });
-  expect(started.exitCode, JSON.stringify(started)).toBe(1);
-  expect(JSON.stringify(started.result)).toContain(`project:${two}`);
+  expect(started, JSON.stringify(started)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "offer-changed",
+    currentOffer: { key: `project:${two}` }, remedy: { text: expect.stringContaining("arc errand next") } } });
   expect(race.writes).toEqual([]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", version: before.state === "listed" ? before.version : null,
     conflicts: [{ entry: one }] });
@@ -103,8 +104,8 @@ it("says when the queue no longer has any current offer", async () => {
   const { f, h, version } = await offered();
   expect(await setQueue(h.context, [])).toMatchObject({ state: "set" });
   const refused = await repairCli(f, open(version), { store: h.context.store });
-  expect(refused.exitCode, JSON.stringify(refused)).toBe(1);
-  expect(JSON.stringify(refused.result)).toContain("no current offer");
+  expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "offer-changed",
+    currentOffer: null, condition: expect.stringContaining("no current offer"), remedy: { text: expect.stringContaining("arc errand next") } } });
 }, 30000);
 
 it("starts a versioned entry by name even when the queue offers a different one", async () => {
@@ -121,8 +122,8 @@ it("leaves the changed capture when given a version from a listing and opens aft
   await saveList(h.other, inbox.reference, text => text.replace("Prose", "The concern changed"));
   const found = (await listedEntry(h.context, "project", one)).version;
   const refused = await repairCli(f, open(version, key, false), { store: h.context.store });
-  expect(refused.exitCode, JSON.stringify(refused)).toBe(1);
-  expect(JSON.stringify(refused.result)).toContain(found);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "changed-entry", foundVersion: found,
+    remedy: { text: expect.stringContaining("arc inbox project") } } });
   expect(await repairCli(f, open(found, key, false), { store: h.context.store })).toMatchObject({
     exitCode: 0, result: { outcome: "applied" },
   });
@@ -132,6 +133,6 @@ it.each([[[]], [["--from-inbox", key]], [["--expected-version", "v1:000000000000
   "requires both the entry and version with --from-offer (%j)", async flags => {
     const { f, h } = await offered();
     const refused = await repairCli(f, ["errand", "open", "selected", "--from-offer", ...flags, "--json"], { store: h.context.store });
-    expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
-      recommendedPromptText: expect.stringContaining("--from-inbox and --expected-version") } });
+    expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "invalid-input",
+      condition: expect.stringContaining("--from-inbox and --expected-version"), remedy: { text: expect.stringContaining("arc errand next") } } });
   }, 30000);
