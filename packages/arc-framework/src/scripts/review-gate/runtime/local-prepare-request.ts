@@ -68,8 +68,14 @@ export const LocalPrepareRequestSchema = z.strictObject({
       message: "delivery admission already carries the exact local review coverage",
     });
   }
-}).overwrite(request => request.launch?.scope === undefined ? request
-  : { ...request, policyJudgment: { ...request.policyJudgment, scopeMode: request.launch.scope } });
+}).overwrite(request => {
+  const scopeMode = request.launch?.scope;
+  return {
+    ...request,
+    ...(scopeMode === undefined ? {} : { policyJudgment: { ...request.policyJudgment, scopeMode } }),
+    ...(request.launch?.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}),
+  };
+});
 /** pending preparation can replay the delivery admission read from operation state */
 export type LocalPrepareRequest = Omit<z.infer<typeof LocalPrepareRequestSchema>, "deliveryAdmission"> & {
   deliveryAdmission?: DeliveryLocalReviewAdmission;

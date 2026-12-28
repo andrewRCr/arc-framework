@@ -71,7 +71,7 @@ export interface LocalLaunchReplay {
 
 /** launch authority backed by a single exact owner's history */
 export interface LocalLaunchAdmissionPort {
-  requiresLaunch(lineage: LaneSubjectLineage): Promise<boolean>;
+  requiresLaunch(lineage: LaneSubjectLineage, localCodeReaderUnavailable?: true): Promise<boolean>;
   readClaims(): Promise<readonly ReviewPassClaim[]>;
   read(id: string): Promise<LocalLaunchReplay>;
   findRead?(requestId: string): Promise<LocalCodeRead | undefined>;
@@ -115,9 +115,10 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
   const findLaunch = async (requestId: string) => findLocalRequestLaunch(await readLaunches(), requestId);
   return {
     readClaims,
-    requiresLaunch: async lineage => hasHeadBoundLaterReads(lineage, input.store.capabilities.stateOffBranch,
-      lineage.kind === "head-bound" && lineage.vehicleKind === "errand"
-        && (await readConfigSettings(input.cwd)).settings["branch.protection"] === "full") === true,
+    requiresLaunch: async (lineage, localCodeReaderUnavailable) => localCodeReaderUnavailable !== true
+      && hasHeadBoundLaterReads(lineage, input.store.capabilities.stateOffBranch,
+        lineage.kind === "head-bound" && lineage.vehicleKind === "errand"
+          && (await readConfigSettings(input.cwd)).settings["branch.protection"] === "full") === true,
     read: async id => {
       const launches = await readLaunches();
       if (launches.some(launch => launch.supersedes === id)) {
@@ -282,7 +283,7 @@ export async function localLaunchProgress(input: {
     && input.request.coverageAdmission?.requestedCoverage !== "incremental";
   const { launches, readBaseTip } = input.dependencies;
   if (request === undefined && launchReplay === undefined && !ordered && !heldComplete) {
-    if (await launches?.requiresLaunch(input.lineage)) {
+    if (await launches?.requiresLaunch(input.lineage, input.request.localCodeReaderUnavailable)) {
       throw new LocalPrepareInputError("A fresh local review requires a launch. Run arc review changeset resolve "
         + "with forLaunch set to true, then run arc review local prepare with that sizing in the launch.");
     }

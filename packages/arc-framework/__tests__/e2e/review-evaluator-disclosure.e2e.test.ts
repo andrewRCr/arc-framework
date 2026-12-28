@@ -214,6 +214,27 @@ it("refuses a launch scope that conflicts with the lane judgment", async () => {
   expect(parsed.success).toBe(false);
 });
 
+it("gives the same stop when either local prepare input reports the reader missing", async () => {
+  const root = await createTempRepo("arc-evaluator-unavailable-");
+  onTestFinished(() => cleanupTempDir(root));
+  await seedReviewWorkUnit(root, false, true);
+  const sized = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true });
+  const launch = { schemaVersion: 1, ...launchSizing(sized), purpose: "follow-up", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:reviewed.txt", deviation: null }] };
+  const request = { ...localPrepareRequest(), launch };
+  const args = ["review", "local", "prepare", "-", "--json"];
+  for (const unavailable of [
+    { ...localPrepareRequest(), localCodeReaderUnavailable: true },
+    { ...request, localCodeReaderUnavailable: true },
+    { ...request, launch: { ...launch, localCodeReaderUnavailable: true } },
+  ]) {
+    expect(await invoke(root, args, unavailable)).toMatchObject({
+      state: "unavailable", payload: { laterRead: { kind: "accepted-stop" } },
+    });
+  }
+  expect(await invoke(root, args, request)).toMatchObject({ state: "ready" });
+}, REVIEW_TIMEOUT_MS);
+
 describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the %s", (route) => {
   if (route === "in-repo store") useInRepoStoreForEach();
 
