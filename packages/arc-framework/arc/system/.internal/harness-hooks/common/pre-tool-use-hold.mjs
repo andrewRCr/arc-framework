@@ -38,7 +38,8 @@ function refuse(session, call) {
     + "File reads and searches still work.";
 }
 
-// quoted text is dropped first, so a search for the audit's name doesn't count as running it
+// quoted text is emptied first, so a search for the audit's name doesn't count as running
+// it. the quotes stay, so the words on either side of them don't join.
 function sendsAudit(command) {
-  return typeof command === "string" && /\brecover\s+audit\b/u.test(command.replaceAll(/'[^']*'|"[^"]*"/gu, ""));
+  return typeof command === "string" && /\brecover\s+audit\b/u.test(command.replaceAll(/'[^']*'|"(?:\\.|[^"\\])*"/gsu, "''"));
 }

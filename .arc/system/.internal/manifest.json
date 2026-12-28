@@ -234,7 +234,7 @@
     },
     "system/.internal/harness-hooks/common/pre-tool-use-hold.mjs": {
       "classification": "Framework",
-      "pristine_hash": "bfcdc9ce01676f636f1bab8275dd34849933cbd07e1e711714a62af48df2878c"
+      "pristine_hash": "e79d49cc01aecb2e65292c519af36a5eece1ed5955c2c40192b6bed7c6a4faf8"
     },
     "system/.internal/harness-hooks/common/session-start-compact.mjs": {
       "classification": "Framework",

@@ -103,6 +103,8 @@ describe("holding Claude Code's tools until the recovery audit is sent", () => {
     "rg -n 'arc recover audit' docs",
     "git log --grep=\"recover audit\"",
     "echo \"npx arc recover audit\"",
+    "rg -F \"Run \\\"arc recover audit\\\"\" docs",
+    "rg recover \"docs with spaces\" audit",
   ])("turns back `%s`, which only mentions the audit", (command) => {
     compact();
 
