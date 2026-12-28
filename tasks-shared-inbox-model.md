@@ -267,7 +267,7 @@ refusal fails without the observation wherever the store alone would merge the o
           conflict but no longer in the queue leaves its conflict too.
         - A landed start warns about a list that is nearly full, which 5.2.b asks for.
 
-    - `[ ]` **3.2.b Hand on the offer's version, and work the offer out again**
+    - `[x]` **3.2.b Hand on the offer's version, and work the offer out again**
         - `ErrandOfferSchema` in `offer-reference.ts` is the one shape of an offer. The version is left out for state kept
           in checkout files.
         - `readErrandStartRecords` works the offer out from the same readings that the attempt observes.
