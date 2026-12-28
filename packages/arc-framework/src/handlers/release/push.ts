@@ -138,7 +138,7 @@ export interface ReleasePushDeps {
   currentBranch: string;
   /**
    * the checked-out branch's own name and the remote branch its push would update, for the branch-protection gate.
-   * without it, the gate judges {@link currentBranch}.
+   * the gate checks both beside {@link currentBranch}.
    */
   pushTarget?: { branch: string; destination: string };
   /**
@@ -253,12 +253,10 @@ export async function runReleasePush(
   const wuAudit = wu.status === "resolved" ? toAuditWorkUnit(wu) : null;
 
   // Step 3 (config + git): branch-protection (13).
-  const branchDecision = checkBranchProtection({
-    operation: "push",
-    settings: deps.settings,
-    currentBranch: deps.pushTarget?.branch ?? deps.currentBranch,
-    pushDestination: deps.pushTarget?.destination,
-  });
+  const checkBranch = (currentBranch: string, pushDestination?: string) =>
+    checkBranchProtection({ operation: "push", settings: deps.settings, currentBranch, pushDestination });
+  const branchDecision = checkBranch(deps.currentBranch)
+    ?? (deps.pushTarget === undefined ? null : checkBranch(deps.pushTarget.branch, deps.pushTarget.destination));
   if (branchDecision !== null) {
     return refuse(branchDecision, { wu: wuAudit, deps, writeStderr, appendAudit });
   }

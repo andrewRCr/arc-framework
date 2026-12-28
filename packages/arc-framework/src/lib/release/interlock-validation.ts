@@ -83,9 +83,9 @@ export function isProtectedBranch(settings: ConfigSettings, branch: string): boo
 
 /**
  * branch-protection gate. returns the code 13 refusal when
- * `branch.protection: full` and the operation would change the configured
- * base: the current branch for a commit, the push's destination for a push.
- * null otherwise. exported so the push cascade can sequence branch
+ * `branch.protection: full` and the operation involves the configured base:
+ * the current branch, or for a push also the branch it would update. null
+ * otherwise. exported so the push cascade can sequence branch
  * protection (13) → pushability (14) → interlock (11) without re-deriving
  * the check inline. return type narrows to the code 13 arm so callers
  * forward the result without re-narrowing the discriminator.
@@ -93,8 +93,9 @@ export function isProtectedBranch(settings: ConfigSettings, branch: string): boo
 export function checkBranchProtection(
   opts: AuthorizeReleaseOptions,
 ): Extract<AuthorizationDecision, { code: 13 }> | null {
-  const branch = opts.pushDestination ?? opts.currentBranch;
-  if (!isProtectedBranch(opts.settings.settings, branch)) return null;
+  const branch = [opts.currentBranch, opts.pushDestination]
+    .find((name) => name !== undefined && isProtectedBranch(opts.settings.settings, name));
+  if (branch === undefined) return null;
   return {
     kind: "refuse",
     code: 13,
@@ -183,12 +184,12 @@ function composeBody(
         const own = decision.pushedFrom;
         return [
           `Git is set to push \`${own}\` to \`${decision.branch}\`, which is the protected base under \`branch.protection: full\`.`,
-          `Run \`git push -u origin ${own}:refs/heads/${own}\` to push it under its own name, then open a pull request.`,
+          `Run \`git push -u origin refs/heads/${own}:refs/heads/${own}\` to push it under its own name, then open a pull request.`,
         ];
       }
       return [
         `Operation targets \`${decision.branch}\`, which is the protected base under \`branch.protection: full\`.`,
-        "Switch to a feature branch.",
+        "Run `git switch -c <name>` to move the work to a branch of its own, then open a pull request.",
       ];
     case 14: {
       const kinds = decision.conditions.map((c) => `\`${c.kind}\``).join(", ");

@@ -420,6 +420,22 @@ describe("runReleasePush — code 13 (branch-protection-violation)", () => {
     });
   });
 
+  it.each([
+    { name: "the checked-out branch changed after it was named", currentBranch: "main", pushTarget: { branch: "topic", destination: "topic" } },
+    { name: "Git is set to send the base to another branch", currentBranch: "main", pushTarget: { branch: "main", destination: "next" } },
+    { name: "a tag lengthens the base's name", currentBranch: "heads/main", pushTarget: { branch: "main", destination: "next" } },
+  ])("refuses with code 13 to push the base when $name", async ({ currentBranch, pushTarget }) => {
+    await writeStatus(fixture.root, "sample");
+    const settings = buildSettings({ branchProtection: "full", branchBase: "main", pushInterlock: "on-workflow" });
+    const { deps, spawnPush, stderr } = buildDeps(fixture.root, { settings, currentBranch });
+
+    const result = await runReleasePush({ ...deps, pushTarget });
+
+    expect(result.exitCode).toBe(13);
+    expect(spawnPush).not.toHaveBeenCalled();
+    expect(stderr.join("")).toContain("Operation targets `main`");
+  });
+
   it("does not refuse under branch.protection: partial regardless of branch", async () => {
     await writeStatus(fixture.root, "sample");
     const settings = buildSettings({

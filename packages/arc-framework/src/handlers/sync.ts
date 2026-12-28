@@ -512,7 +512,7 @@ function skipProtectedBase(ctx: BranchLegContext, push: ProtectedPush): LegOutco
 function protectedPushGuidance(ctx: BranchLegContext, { branch, base }: ProtectedPush): string {
   if (branch !== base) {
     return `Git is set to push \`${branch}\` to \`${base}\`, which is protected, so sync did not push it. `
-      + `Run \`git push -u origin ${branch}:refs/heads/${branch}\` to push it under its own name, then open a pull request.`;
+      + `Run \`git push -u origin refs/heads/${branch}:refs/heads/${branch}\` to push it under its own name, then open a pull request.`;
   }
   if (ctx.worktreeState === "local-ahead") {
     return `\`${base}\` is protected, so sync did not push its ${ctx.worktreeAhead} unpushed commit(s). Run \`git switch -c <name>\` and `

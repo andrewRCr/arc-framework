@@ -68,6 +68,7 @@ it("refuses to push the base when a tag shares its name, and pushes the same wor
 
   expect(refused).toMatchObject({ exitCode: 13, text: expect.stringContaining(refusal) as string });
   expect(refused.text).toContain("Operation targets `main`");
+  expect(refused.text).toContain("Run `git switch -c <name>` to move the work to a branch of its own, then open a pull request.");
   expect(await remote("main")).toBe(published);
 
   await git(cwd, "switch", "-c", "topic");
@@ -90,6 +91,7 @@ it.each([
   expect(refused).toMatchObject({ exitCode: 13, text: expect.stringContaining(refusal) as string });
   expect(await remote("main")).toBe(published);
   const command = /Git is set to push `topic` to `main`, which is the protected base.*\nRun `git (push -u origin \S+)`/u.exec(refused.text)?.[1];
+  await git(cwd, "tag", "topic");
   await git(cwd, ...(command ?? "").split(" "));
   expect(await remote("topic")).toBe(await git(cwd, "rev-parse", "HEAD"));
   expect(await remote("main")).toBe(published);
