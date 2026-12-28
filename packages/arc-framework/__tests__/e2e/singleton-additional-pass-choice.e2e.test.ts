@@ -6,7 +6,8 @@ import { expect, it } from "vitest";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow } from "../helpers/landing-reads.js";
-import { changedPath, marks, mergeAtCheckpoint, passReviewed, publicationAsk, publishApproved, reads, readsAt, singleton, type Fixture }
+import { changedPath, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publish, publishApproved, reads, readsAt,
+  singleton, type Fixture }
   from "../helpers/landing-singleton.js";
 
 // each case took 5 to 7 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
@@ -81,6 +82,16 @@ it("refuses a choice that follows another producer, storing neither it nor the c
   expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input",
     message: expect.stringContaining("does not follow the latest standing producer") } });
   expect([await heldPasses(f), await f.criteriaPasses()]).toEqual([[], []]);
+}, testTimeout);
+
+it("stores the choice after publication, where a local read left no pull-request pass reserved", async () => {
+  const f = await singleton();
+  const { d } = await passReviewed(f);
+  const { pending } = await readsAt(f, d);
+  await openThrough(d, await publish(d, await publicationAsk(f, d, pending)));
+  const { producerId } = ((await d.enter(f.prePublication)).closure as { creditedLook: { producerId: string } }).creditedLook;
+  expect(await d.enter(await choiceArgs(f, producerId))).toMatchObject(owed);
+  expect(await heldPasses(f)).toHaveLength(1);
 }, testTimeout);
 
 it("runs a held pass on the pull request where the launch at the head found that the local reader beside it cannot run", async () => {

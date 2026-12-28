@@ -194,13 +194,13 @@ async function prepareCriteriaOffer(request: CriteriaRequest, look: CriteriaLook
     ? `owed on the pull request by ${codeRead.sources.join(", ")}` : "skipped"}`;
   const text = [`Reply to ask ${ask.reference}, revision ${ask.revision}.`, renderCriteriaDispositions(criteria, request.groups),
     ...renderEarlierCodeInput(offer), heading, ...(disclosureLine === null ? [] : [disclosureLine]),
-    ...criteriaConsequences(lane, fixIds, look.published),
+    ...criteriaConsequences(lane, fixIds, look.published && (codeRead.kind === "owed" || look.code?.hosted !== undefined)),
     ...questions.map(({ findingId }) => `Criteria ${findingId}: Does this fix change a shipped outcome or add a deferral? Give both answers.`),
     "Approve the criteria dispositions?"].join("\n\n");
   return { ...offer, ask, showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText: text };
 }
 
-function criteriaConsequences(lane: CriteriaLane, fixIds: readonly string[], published: boolean): string[] {
+function criteriaConsequences(lane: CriteriaLane, fixIds: readonly string[], reservedOnPullRequest: boolean): string[] {
   const { code, criteria } = lane.criteriaFixRead ?? {};
   const codeFixRead = lane.codeRead.kind === "owed" ? "the code read owed on the pull request"
     : code == null ? undefined : describeCodeFixRead(code);
@@ -210,7 +210,7 @@ function criteriaConsequences(lane: CriteriaLane, fixIds: readonly string[], pub
     `Complete code passes ${completePasses} of ${ceiling}.`,
     ...(criteria === undefined ? [] : ["Next look: a bounded criteria read after the fixes.",
       ...fixIds.map(id => `Criteria ${id}: a bounded criteria read${codeFixRead === undefined ? "" : ` and ${codeFixRead}`}.`)]),
-    ...(complete == null ? [] : [renderCompletePass(complete, false, published ? "published" : "design-unit-before-publication")]),
+    ...(complete == null ? [] : [renderCompletePass(complete, false, reservedOnPullRequest ? "published" : "design-unit-read-locally")]),
     ...(lane.refusedHostedCompletion === undefined ? [] : [
       `Hosted completion refused: ${lane.refusedHostedCompletion.detail} The pass was charged and establishes no coverage.`,
     ]),

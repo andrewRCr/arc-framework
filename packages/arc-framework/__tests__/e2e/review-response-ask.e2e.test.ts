@@ -253,8 +253,7 @@ it.each(["open", "none"] as const)("releases the criteria fix and names the comp
   const { reference, revision } = offered.payload.ask;
   const change = { findingId: finding.findingId, read: "code", disposition: "reject" };
   const revised = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
-  expect.soft(revised.payload.dispositionReportText).toContain(publication === "open"
-    ? "arc review status --additional-pass" : "arc review pre-publication with standard.additionalPassAuthorization");
+  expect.soft(revised.payload.dispositionReportText).toContain("arc review pre-publication with standard.additionalPassAuthorization");
   const approval = revised.continuation;
   const replies = publication === "open"
     ? [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] : [];

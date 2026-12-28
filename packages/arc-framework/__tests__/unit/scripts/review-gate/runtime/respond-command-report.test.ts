@@ -85,8 +85,8 @@ it.each(["singleton", "errand"] as const)("shows the code fix reader and runnabl
 
 it.each([
   { published: false, command: "arc review pre-publication with standard.additionalPassAuthorization" },
-  { published: true, command: "arc review status --additional-pass" },
-])("names $command when only the criteria read has fixes", async ({ published, command }) => {
+  { published: true, command: "arc review pre-publication with standard.additionalPassAuthorization" },
+])("names $command when only the criteria read has fixes (published: $published)", async ({ published, command }) => {
   const records = fixture(undefined, undefined, { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: "example", headSha: objectId("c") });
   const deps: RespondCommandDependencies = dependencies(records);
   const criteria = { launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", record: criteriaRecord,

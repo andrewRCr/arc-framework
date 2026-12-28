@@ -146,7 +146,7 @@ export function renderCompletePass(complete: { sources: readonly string[]; ceili
 }
 
 const additionalPassCommand = {
-  "design-unit-before-publication": "arc review pre-publication with standard.additionalPassAuthorization in the lane file",
+  "design-unit-read-locally": "arc review pre-publication with standard.additionalPassAuthorization in the lane file",
   "errand-before-opening": "arc review resolve with additionalPassAuthorization in the request",
   published: "arc review status --additional-pass once the pull request is open",
   other: "arc review status --ceiling-override",
@@ -158,8 +158,9 @@ function completePassStage(result: ReviewResult | undefined, published: boolean 
   const lineage = result?.admission.lineage;
   if (lineage?.kind !== "head-bound" || (lineage.vehicleKind !== "singleton" && lineage.vehicleKind !== "errand")
     || published === undefined) return "other";
-  if (published) return "published";
-  return lineage.vehicleKind === "singleton" ? "design-unit-before-publication" : "errand-before-opening";
+  // publication reserves a pull-request pass only for a unit read there, so one read locally keeps the publication command
+  if (lineage.vehicleKind === "singleton" && (!published || result?.kind === "attested-local")) return "design-unit-read-locally";
+  return published ? "published" : "errand-before-opening";
 }
 
 function renderFixReads({ assessment, proposal, criteria }: ProposedResponseReportInput): string[] {
