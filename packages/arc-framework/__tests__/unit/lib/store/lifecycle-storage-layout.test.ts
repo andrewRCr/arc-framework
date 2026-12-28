@@ -39,6 +39,15 @@ it.each([
   expect(await workItemArtifactPath(root, slug, "meta", { kind: "active" }, null)).toBe(expected);
 });
 
+it.each([
+  { kind: "errand", slug: "alpha", claimId: "a".repeat(32) }, { kind: "partial-errand", slug: "alpha", claimId: null },
+] as const)("leaves a design unit in flight in the checkout of a $kind with its slug", async createdFor => {
+  const root = await checkout("alpha");
+  await writeWorktreeMarker(root, { spawnedByArc: false, createdFor, provisioning: "ready", spawningIdentity: "andrew",
+    createdAt: "2026-11-05T00:00:00Z" } as WorktreeMarker);
+  expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/design-units/alpha/meta-alpha.md");
+});
+
 it("reads the checkout's effective flat layout from its project configuration", async () => {
   const root = await checkout("alpha");
   await writeFile(join(root, ".arc", "system", "arc-config.yml"), "layout.active: flat\n");
@@ -110,7 +119,7 @@ it.each(["ownership", "husk", "primary-release"] as const)("updates path answers
   const subject = { kind: "errand", slug: "alpha", claimId: "a".repeat(32) } as const;
   if (action === "primary-release") await writeWorktreeMarker(root, { spawnedByArc: false, createdFor: subject,
     provisioning: "ready", spawningIdentity: "andrew", createdAt: "2026-11-05T00:00:00Z" });
-  expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-alpha.md");
+  expect((await readCheckoutLayoutContext(root)).claim).toBe("alpha");
   if (action === "ownership") await writeWorktreeOwnershipMarker(root, {
     createdByArc: true, createdFor: { kind: "work-unit", name: "beta", uid: randomUUID() }, spawningIdentity: "andrew" });
   else if (action === "husk") expect((await stampWorktreeHusk(root, makeHuskStamp({
@@ -118,6 +127,7 @@ it.each(["ownership", "husk", "primary-release"] as const)("updates path answers
   }))).kind).toBe("stamped");
   else expect((await removePrimaryTransientOccupancy(root, subject)).kind).toBe("removed");
   const slug = action === "ownership" ? "beta" : "alpha";
+  expect((await readCheckoutLayoutContext(root)).claim).toBe(action === "ownership" ? "beta" : null);
   expect(await workItemArtifactPath(root, slug, "meta", { kind: "active" }, null))
     .toBe(action === "ownership" ? ".arc/active/current/meta-beta.md" : ".arc/active/in-flight/design-units/alpha/meta-alpha.md");
 });
