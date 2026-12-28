@@ -1,7 +1,10 @@
 /** a design unit's checkpoint, running the base merge it plans for a singleton */
 import type { z } from "zod";
+import { ReviewOwnerSelectionError } from "../../lib/store/kinds/review/errors.js";
 import { mergeExpectedBase, type BaseMergePort, type BaseMergeResult } from "../base/merge.js";
 import type { ReconcilePlan } from "../base/reconcile-measure.js";
+import { criteriaRecordRemedy } from "../review-gate/core/criteria-record-remedy.js";
+import type { ReviewClosure } from "../review-gate/review-closure-schema.js";
 import {
   checkpointIntegration,
   composeCheckpointMovementPlan,
@@ -11,6 +14,7 @@ import {
   type IntegrationCheckpointRequestSchema,
   type IntegrationCheckpointResult,
 } from "./checkpoint.js";
+import { owedHostedReadRemedy } from "./checkpoint-hosted-remedy.js";
 import { handMergeRemedy, reconciledCheckpointResult, replanCheckpointResult } from "./checkpoint-reconcile-result.js";
 import { checkpointResumeArgv, spineRemedy } from "./spine-refusal.js";
 import { stateReviewFacts } from "./checkpoint-review-facts.js";
@@ -61,6 +65,47 @@ function mergedOutcome(plan: SingletonPlan, pair: PlannedPair, merged: BaseMerge
     actualBase: "actualBase" in merged ? merged.actualBase : null, actualHead: "actualHead" in merged ? merged.actualHead : null });
 }
 
+/** a blocker whose remedy is the base merge this checkpoint is about to make */
+function waitsForBase(blocker: ReviewClosure["blockers"][number], comparison: ReviewClosure["comparison"]): boolean {
+  return blocker.kind === "base-reconcile-owed" || (blocker.kind === "code-fix-read-owed"
+    && comparison?.kind === "reconcile-first" && blocker.remedy === comparison.remedy);
+}
+
+async function reviewBeforeReconcile(plan: SingletonPlan, pair: PlannedPair, dependencies: IntegrationCheckpointDependencies):
+Promise<IntegrationCheckpointResult | undefined> {
+  const { workUnit, coordinates } = plan;
+  const retry = checkpointResumeArgv(workUnit);
+  try {
+    const closure = await dependencies.readClosure?.(workUnit, pair.expectedBase, pair.expectedHead);
+    if (closure === undefined) {
+      return checkpointOperationRefusal(workUnit, "Review closure is unavailable at the head planned for the base merge.", coordinates,
+        spineRemedy("The planned base merge requires settled review.", "Restore the review evidence, then re-run", retry));
+    }
+    const blockers = closure.blockers.filter(blocker => !waitsForBase(blocker, closure.comparison));
+    const [blocker] = blockers;
+    if (blocker !== undefined) {
+      const open = { ...closure, blockers };
+      const sources = blocker.kind === "code-read-owed" ? await dependencies.readHostedReviewSources?.() : undefined;
+      const remedy = owedHostedReadRemedy(open, plan.payload.observation.admission, pair.expectedHead, sources)
+        ?? (blocker.kind === "criteria-read-unfinished" ? criteriaRecordRemedy(workUnit, blocker)
+          : spineRemedy("Review closure remains open.", blocker.remedy, retry));
+      return IntegrationCheckpointResultSchema.parse({ schemaVersion: 1, mode: "integrate-checkpoint", workUnit,
+        state: "blocked", nextAction: "stop", reason: "review-closure-open", detail: blocker.remedy, coordinates, remedy,
+        payload: { closure: open } });
+    }
+    const singleton = await dependencies.readSingleton?.(workUnit);
+    if (await singleton?.readBoundary(pair.expectedHead)) return undefined;
+    return checkpointOperationRefusal(workUnit, "The publication record does not establish readiness at the planned head.", coordinates,
+      spineRemedy("The planned base merge requires current publication readiness.", "Resolve pre-publication, then retry the checkpoint",
+        ["arc", "review", "pre-publication", workUnit]));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const remedy = error instanceof ReviewOwnerSelectionError ? spineRemedy(error.condition, error.remedy.text, retry)
+      : spineRemedy("The planned base merge requires current review evidence.", "Resolve the reported condition, then re-run", retry);
+    return checkpointOperationRefusal(workUnit, detail, coordinates, remedy);
+  }
+}
+
 /** compose the checkpoint, running the singleton's planned base merge where it plans one */
 export async function runIntegrationCheckpoint(
   input: z.input<typeof IntegrationCheckpointRequestSchema>,
@@ -82,8 +127,10 @@ async function reconcileCheckpoint(
     const result = await checkpointIntegration(input, dependencies);
     const plan = singletonPlan(result);
     if (plan === null || dependencies.openBaseMerge === undefined) return result;
-    port ??= await dependencies.openBaseMerge(plan.workUnit);
     const pair = { expectedBase: plan.payload.observation.feasibility.base, expectedHead: plan.payload.approvedHead };
+    const refusal = await reviewBeforeReconcile(plan, pair, dependencies);
+    if (refusal !== undefined) return refusal;
+    port ??= await dependencies.openBaseMerge(plan.workUnit);
     const merged = await mergeExpectedBase(pair, port);
     if (!replans(merged) || attempt > 1) return mergedOutcome(plan, pair, merged);
   }
