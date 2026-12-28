@@ -49,6 +49,18 @@ def commands():
     return entries
 
 
+def descendants(root):
+    """give the commands of the processes that root started, and none of another run's on the machine"""
+    parents = {}
+    for path in Path("/proc").glob("[0-9]*/stat"):
+        with suppress(OSError):
+            parents[int(path.parent.name)] = int(path.read_text().rpartition(")")[2].split()[1])
+    found = {root}
+    while more := {pid for pid, parent in parents.items() if parent in found} - found:
+        found |= more
+    return {pid: command for pid, command in commands().items() if pid in found - {root}}
+
+
 class SandboxTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(dir="/tmp")))
@@ -311,9 +323,8 @@ with socket.create_connection(("127.0.0.1", 3128), timeout=2) as client:
     def test_proxy_gone(self):
         with support.serve({}) as server:
             endpoint = self.endpoint(server)
-            before = commands().keys()
             with self.box("input()\n" + HOSTS, endpoint.hosts[0], endpoint=endpoint) as process:
-                proxies = [pid for pid, cmd in commands().items() if pid not in before and
+                proxies = [pid for pid, cmd in descendants(os.getpid()).items() if
                            b"egress_proxy.py" in b" ".join(cmd) and Path(os.fsdecode(cmd[0])).name.startswith("python")]
                 self.assertEqual(len(proxies), 1)
                 os.kill(proxies[0], signal.SIGKILL)
@@ -349,7 +360,6 @@ with sandbox.filtered(["/usr/bin/sleep", "40"], timeout=45, log=sys.argv[1],
                       endpoint=codingtool.Endpoint(sys.argv[2], (sys.argv[3],))) as process:
     process.wait(timeout=45)
 """
-            before = commands().keys()
             with subprocess.Popen([sys.executable, "-c", source, self.log, server.url, endpoint.hosts[0]],
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE) as harness:
@@ -357,8 +367,8 @@ with sandbox.filtered(["/usr/bin/sleep", "40"], timeout=45, log=sys.argv[1],
                     deadline = time.monotonic() + 5
                     children = {}
                     while time.monotonic() < deadline and harness.poll() is None:
-                        for pid, cmd in commands().items():
-                            if pid in before or not cmd:
+                        for pid, cmd in descendants(harness.pid).items():
+                            if not cmd:
                                 continue
                             name = Path(os.fsdecode(cmd[0])).name
                             if name == "sleep" and cmd[1:] == [b"40", b""]:
