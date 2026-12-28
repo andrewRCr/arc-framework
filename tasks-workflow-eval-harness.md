@@ -157,12 +157,12 @@ _Exit criterion:_ Against the stand-in for the model's API, the two-task job run
 and every control in the spec's test table that this segment builds passes its test. One real ARC trial then completes
 under the boundary.
 
-### `[ ]` **2.1 Check the person's slips and endings as each trial ends — D2.2, D2.3**
+### `[x]` **2.1 Check the person's slips and endings as each trial ends — D2.2, D2.3**
 
 - _Goal:_ A trial in which the simulated person made a mistake, or ended on something the agent could have used, is set
   aside before anyone reads it as the agent's doing.
 
-    - `[ ]` **2.1.a Read a conversation for the three slips**
+    - `[x]` **2.1.a Read a conversation for the three slips**
         - `slipcheck.check` makes one call for the whole conversation, numbered by exchange, with the fixed opening
           marked as not judged and a last message the person was never asked about left out.
         - An answer that names no such fact or message is unusable. No usable answer is asked for once more in a fresh
@@ -170,7 +170,7 @@ under the boundary.
         - The coding tool asks again by itself after an empty reply. That reply doesn't count as the answer, and its use
           is counted.
 
-    - `[ ]` **2.1.b Judge the ending in the same answer**
+    - `[x]` **2.1.b Judge the ending in the same answer**
         - The same answer classes the ending as a fact, a correction, an approval or a close. An ending with only the
           stop marker has nothing to judge.
 
