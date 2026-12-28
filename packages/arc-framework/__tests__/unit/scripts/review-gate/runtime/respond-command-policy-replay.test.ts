@@ -99,7 +99,7 @@ it("keeps the predecessor policy when approving a successor", async () => {
   expect(after?.approvedDispositionLineage[0]).toEqual({ ...predecessor, successorDispositionSetId: after?.currentDispositionSetId });
 });
 
-it.each(["ordinary", "successor"] as const)("requires the taken pass when retrying a pending %s approval", async kind => {
+async function approvalWithPass(kind: "ordinary" | "successor") {
   const records = fixture();
   const deps = dependencies(records);
   const respond = (request: unknown) => respondToReviewCommand(withReviewReport(request), deps);
@@ -111,15 +111,45 @@ it.each(["ordinary", "successor"] as const)("requires the taken pass when retryi
     expectedFixPaths: ["src/index.ts"],
   } }) };
   const passes = { exhaustedPassCount: 1, nextPass: 2 };
-  const savedPasses: number[] = [];
-  const savePass = vi.fn(async () => { savedPasses.push(passes.nextPass); }).mockRejectedValueOnce(new Error("pass save failed"));
-  deps.readAnsweredPassHold = async () => savePass;
   const answer = { ...request,
     policyRequest: { ...request.policyRequest, ceilingOverride: {
       target: request.policyRequest.target, lane: request.policyRequest.lane, ...passes,
     } },
     conditionalNextPassAuthorization: { authorizedBy: records.authority.authorIdentity, ...passes },
   };
+  return { deps, respond, readRecord, request, answer, passes };
+}
+
+it.each(["ordinary", "successor"] as const)("refuses to add a pass to a pending %s approval", async kind => {
+  const { deps, respond, readRecord, request, answer } = await approvalWithPass(kind);
+  const append = vi.spyOn(deps.dispositionStore, "appendDispositionRecord");
+  const resolve = vi.spyOn(deps, "resolvePolicy").mockRejectedValueOnce(new Error("policy resolution failed"));
+  const savePass = vi.fn(async () => {}).mockRejectedValueOnce(new Error("pass save failed"));
+  deps.readAnsweredPassHold = async () => savePass;
+
+  await expect(respond(request)).rejects.toThrow("policy resolution failed");
+  const pending = await readRecord();
+  expect(pending?.approvedDispositionLineage.at(-1)).toMatchObject({ policyProjectionPending: true });
+  expect(pending?.approvedDispositionLineage.at(-1)).not.toHaveProperty("heldPassPending");
+  append.mockClear();
+  resolve.mockClear();
+
+  await expect(respond(answer)).rejects.toMatchObject({ code: "invalid-input",
+    message: expect.stringMatching(/Send the first answer again to finish the approval.*arc review status --ceiling-override/u) });
+  expect(append).not.toHaveBeenCalled();
+  expect(resolve).not.toHaveBeenCalled();
+  expect(savePass).not.toHaveBeenCalled();
+  expect(await readRecord()).toEqual(pending);
+  await expect(respond(request)).resolves.toMatchObject({ state: "ready-to-fix" });
+  expect((await readRecord())?.approvedDispositionLineage.at(-1)).not.toHaveProperty("policyProjectionPending");
+  expect(savePass).not.toHaveBeenCalled();
+});
+
+it.each(["ordinary", "successor"] as const)("requires the taken pass when retrying a pending %s approval", async kind => {
+  const { deps, respond, readRecord, request, answer, passes } = await approvalWithPass(kind);
+  const savedPasses: number[] = [];
+  const savePass = vi.fn(async () => { savedPasses.push(passes.nextPass); }).mockRejectedValueOnce(new Error("pass save failed"));
+  deps.readAnsweredPassHold = async () => savePass;
   await expect(respond(answer)).rejects.toThrow("pass save failed");
   const pending = await readRecord();
   if (pending === null) throw new Error("expected the pending approval");

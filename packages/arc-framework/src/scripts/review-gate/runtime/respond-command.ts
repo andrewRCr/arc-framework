@@ -137,7 +137,7 @@ import type { LanePolicyConfig } from "../policy/lane-policy-config.js";
 import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolved-settings.js";
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
 import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound } from "../core/review-fix-round.js";
-import { settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
+import { readLateHeldPassRemedy, settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
 import type { RespondCriteriaEnvelope } from "../review-respond-envelope.js";
 import { releaseCriteriaFixes, stampFixRound } from "../core/review-fix-round-release.js";
 import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
@@ -667,11 +667,9 @@ function validateApprovedResponsePolicyBinding(
 }
 
 /** Refuse a conditional next-pass authorization its capture would refuse, before the approval is recorded. */
-function validateConditionalNextPassAuthorization(
-  authorization: z.infer<typeof RespondConditionalNextPassAuthorizationSchema> | undefined,
-  dispositions: ApprovedDispositionSet,
-  source: ResolvedResponseSource,
-): void {
+async function validateConditionalNextPassAuthorization(request: z.infer<typeof StandardRespondApprovedRequestSchema>,
+  source: ResolvedResponseSource, dependencies: RespondCommandDependencies): Promise<void> {
+  const { conditionalNextPassAuthorization: authorization, dispositions } = request;
   if (authorization === undefined) return;
   if (!dispositions.dispositionSet.findings.some(({ disposition }) => disposition === "fix")) {
     throw new RespondCommandError(
@@ -694,6 +692,8 @@ function validateConditionalNextPassAuthorization(
         + "ceiling override, then retry the same approval",
     );
   }
+  const remedy = await readLateHeldPassRemedy(request, source.result, dependencies);
+  if (remedy !== undefined) throw new RespondCommandError("invalid-input", remedy);
 }
 
 interface PerformedResponseContinuation {
@@ -2150,7 +2150,7 @@ async function approveResponseOffer(input: {
   requireNativeReviewDecisionReferences(dependencies.stateOffBranch === true, approved.policyRequest);
   const bound = await withoutResponseDecisionReferences(approved, source, dependencies);
   validateApprovedResponsePolicyBinding(approved.policyRequest, source);
-  validateConditionalNextPassAuthorization(approved.conditionalNextPassAuthorization, dispositions, source);
+  await validateConditionalNextPassAuthorization(approved, source, dependencies);
   if (criteria !== undefined && dependencies.recordProposalCriteria === undefined) {
     throw new ReviewAskReplyError("The selected checkout cannot record this criteria read. Run the same response in the owning design unit's checkout.");
   }
@@ -2995,7 +2995,7 @@ async function respondToResolvedReviewCommand(
   }
   validateActors(dispositions, source.actors);
   validateFindings(dispositions, source);
-  validateConditionalNextPassAuthorization(request.conditionalNextPassAuthorization, dispositions, source);
+  if (approvalReply === undefined) await validateConditionalNextPassAuthorization(request, source, dependencies);
   const dispositionReportText = await readApprovedResponseReport({ dispositions, producerFindings: source.findings,
     producerId: source.operationId, incomingTags: request.tags, settlementReplay: false, launched,
     readRecord: dependencies.dispositionStore.readDispositionRecord.bind(dependencies.dispositionStore) });
