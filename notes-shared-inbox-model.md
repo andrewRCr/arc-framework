@@ -83,10 +83,10 @@ the session that owns the unit.
 
 - **Covers:** Phases 1 to 6. Each task is committed and closed by itself once its checks pass. It ends before Phase 7.
 - **Stops that stay:**
-    - 3.2 to 3.5: these wait until `review-orchestration-right-sizing` lands, because both units rewrite the Errand
-      open, close and abandon code. The tasks that do not overlap go first: 3.6, 4.1, 4.2, 4.3, 4.4.a, 5.1 and 5.2,
-      except the Errand commands' warnings in 5.2.b. Then merge `main`, and take 3.2 to 3.5, 3.7, 4.4.b, 4.4.c, 4.5
-      and the rest.
+    - Tasks that edit workflow, strategy or rule text wait until `review-orchestration-right-sizing` lands, because its
+      last phase rewrites the same files. Then merge `main`, and take 4.5, 4.6, 5.3 to 5.7 and Phase 6. The Errand code
+      does not wait: this branch holds that unit's pushed branch, so 3.2 to 3.5, 3.7, 4.4.b, 4.4.c and the rest of 5.2.b
+      build on it. This unit cannot land before that one.
     - 5.6.a: raising a row of today's commands in `store-cli-counts.e2e.test.ts`.
     - 6.4.b: the Owner reads the drafted opening sentences before they are saved.
     - 6.4.c: deleting working-memory entry `a84df9d5`, and queuing the two entries that wait for a date.
@@ -116,8 +116,9 @@ the session that owns the unit.
 
 ## Other units it touches
 
-- **`review-orchestration-right-sizing`** changes the Errand open, close and abandon code that D1.4 also changes. Check
-  its state before starting those tasks.
+- **`review-orchestration-right-sizing`** changes the Errand open, close and abandon code that D1.4 also changes. This
+  branch holds its pushed branch, so a later fix there to that code can mean changes here. Merging `main` once it lands
+  brings in the rest.
 - **`autonomy-levels`** agreed the stops in D2.8. State each by its condition, and keep the kind as a label, since the
   two units' terms are still being reconciled. The kinds are those in `spec-review-orchestration-right-sizing.md` §
   Ground rules. No level reaches housekeeping and none is planned. The records need no room for one: a sweep's
