@@ -135,11 +135,31 @@ it("preserves the exact stored Active prepublication boundary in full and sessio
 });
 
 it.each([
+  [" ", "x", "execution"],
+  ["x", " ", "prepublication"],
+] as const)("projects the reopened singleton with implementation [%s] and verification [%s] as %s",
+  async (implementation, verification, sessionType) => {
+    const h = createReviewHarness();
+    const currentWorkflow = implementation === " " ? "process-task-loop" : "verify-work-unit";
+    const primary = await h.seedMeta("example", { state: "Active", currentWorkflow, taskList: "tasks-example.md" });
+    await h.seed(recordReferences["work-item/task-list"](primary.reference.owner),
+      `# Task List\n\n## **Phase 1:** Build\n\n### \`[${implementation}]\` **1.1 Build the example**\n\n`
+      + `## **Phase 2:** Verification\n\n### \`[${verification}]\` **2.1 Verify the result**\n`);
+    const boundary = await seedSingletonBoundary(h, primary);
+    const status = await boundStatus(primary, h.store);
+    const integrationBoundary = sessionType === "execution" ? null : boundary;
+    expect.soft(await status.full()).toMatchObject({ candidates: [{ integrationBoundary }], warnings: [] });
+    expect(await status.session()).toMatchObject({ currentWorkflow, sessionType, integrationBoundary, warnings: [] });
+  });
+
+it.each([
   ["Integrating", "integrate-work-unit", "integration"],
   ["Active", "prepare-work-unit", "prepublication"],
-] as const)("retains %s status when only the boundary read is refused, and resumes after repair", async (state, workflow, sessionType) => {
+  ["Active", "verify-work-unit", "prepublication"],
+] as const)("retains %s status at %s when only the boundary read is refused, and resumes after repair", async (state, workflow, sessionType) => {
   const h = createReviewHarness();
-  const primary = state === "Integrating" ? await integratingWorkUnit(h) : await preparingWorkUnit(h);
+  const primary = workflow === "verify-work-unit" ? await h.seedMeta("example", { state, currentWorkflow: workflow })
+    : state === "Integrating" ? await integratingWorkUnit(h) : await preparingWorkUnit(h);
   const boundary = await seedSingletonBoundary(h, primary);
   const status = await boundStatus(primary, h.store);
   const condition = "The stored boundary's objects are missing.";
