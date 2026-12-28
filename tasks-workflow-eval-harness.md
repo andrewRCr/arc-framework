@@ -98,29 +98,29 @@ build will meet.
 - _Outcome:_ The coding tool itself completed a conversation with the stand-in through the whole boundary. The default
   hosts are untried until the first real trial.
 
-### `[ ]` **1.4 Give the agent and the person an inner box and a tool list each — D2.4, D3.6, D3.7**
+### `[x]` **1.4 Give the agent and the person an inner box and a tool list each — D2.4, D3.6, D3.7**
 
 - _Goal:_ Nothing the agent can open, list or run shows what the simulated person knows, and each role is offered only
   the tools it is meant to have.
 
-    - `[ ]` **1.4.a Start each role in a box of its own**
+    - `[x]` **1.4.a Start each role in a box of its own**
         - `launcher.Trial` mounts a launcher over the program inside the SDK. It takes the project's folder as the agent
           and any other as the person, and gives each its own home, temporary folder and view of processes.
         - The sandbox's start check covers a sandbox inside a sandbox.
 
-    - `[ ]` **1.4.b Show the agent its project and nothing of the runner's**
+    - `[x]` **1.4.b Show the agent its project and nothing of the runner's**
         - A real dialog of the runner's shows it: with the task file, a result file, the person's record and the
           person's command line in place, the agent's shell finds no fact. The result file is a made-up one, because the
           runner writes its own only after the dialog.
 
-    - `[ ]` **1.4.c Show the person none of the project, and offer it no tool**
+    - `[x]` **1.4.c Show the person none of the project, and offer it no tool**
         - The person starts in a temporary folder with no project and no tool.
 
-    - `[ ]` **1.4.d Sort every tool a session is offered**
+    - `[x]` **1.4.d Sort every tool a session is offered**
         - The groups are in `codingtool.py`. `unplaced_tools` asks the locked program once what it offers, against a
           stand-in now in `harness/standin.py`, and names any tool in no group. The batch has still to call it (2.3).
 
-    - `[ ]` **1.4.e Search a prepared repository for the person's facts**
+    - `[x]` **1.4.e Search a prepared repository for the person's facts**
         - `hidden.search_repository` reads every file and every Git object, those no commit reaches included. The batch
           has still to call it (2.3).
 
