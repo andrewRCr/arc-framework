@@ -393,7 +393,7 @@ export const ReviewPolicyRequestSchema = z.strictObject({
         message: "explicit selection must name a configured standard-review source",
         path: ["invocation", "sourceId"], params: { reviewPolicySourceSelection: "unconfigured" },
       });
-    } else if (selectedSourceIndex < previousSourceIndex
+    } else if (request.heldAdditionalPass !== true && selectedSourceIndex < previousSourceIndex
       && !request.attempts.some((attempt) => attempt.sourceId === selectedSourceId)) {
       context.addIssue({
         code: "custom",

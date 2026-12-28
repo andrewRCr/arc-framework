@@ -76,6 +76,17 @@ describe("complete-pass ceiling", () => {
   });
 });
 
+it("lets the extra review the Owner chose go back to a reader listed before the one that read last", () => {
+  const read = { ...base, sources: ["delegated-agent", "codex-pr"], invocation: { mode: "force", sourceId: "delegated-agent" },
+    attempts: [{ sourceId: "codex-pr", outcome: "clean", reviewOperationId: "hosted/first" }],
+    verifiedTerminalSignal: { reviewOperationId: "hosted/first", confirmedFindingCount: 0,
+      maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "complete", coverageAdequate: true },
+  };
+  expect(resolveReviewPolicy({ ...read, heldAdditionalPass: true })).toMatchObject({ state: "ready",
+    nextAction: "local-prepare", payload: { sourceId: "delegated-agent" } });
+  expect(() => resolveReviewPolicy(read)).toThrow("cannot precede recorded source progress");
+});
+
 const fixCheck = { ...base, maxPasses: 2, nextPassContext: {
   completePasses: 2, convergence: "unconverged", responseDue: false,
   incremental: { basis: "fix-check", scope: { schemaVersion: 1,
