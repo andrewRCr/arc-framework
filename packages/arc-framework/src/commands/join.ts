@@ -16,10 +16,14 @@ import {
   writeSkillOutputs,
   skillGitignoreEntries,
   removeArcSkills,
+  removeUnchangedSkillCopies,
+  writtenSkillDirs,
   detectExistingSkillDirs,
   resolveSkillTargets,
+  type SkillCopyCleanup,
 } from "../lib/skills/index.js";
-import { ARC_CONFIG_SUFFIX } from "../lib/constants.js";
+import { hashContent, readManifest } from "../lib/manifest/index.js";
+import { ARC_CONFIG_SUFFIX, INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME } from "../lib/constants.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
 import type { CoreIO } from "../lib/types.js";
 import { UserFacingError } from "../lib/errors.js";
@@ -65,6 +69,55 @@ export interface JoinResult {
   tools: string[];
   identity: string | null;
   stateOffBranch: boolean;
+  /** Skill directories removed from tools this checkout no longer uses. */
+  removedSkills: string[];
+  /** Edited skill directories left in place for those tools. */
+  keptSkills: string[];
+}
+
+// --- Earlier tools ---
+
+/** read the tools this checkout last selected, or none when its Git config records none */
+export async function readRecordedTools(exec: JoinIOContext["exec"]): Promise<string[]> {
+  try {
+    const { stdout } = await exec("git", ["config", "--get", "arc.tools"]);
+    return stdout.split(",").map((tool) => tool.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+interface LeftoverSkillOptions {
+  cwd: string;
+  io: JoinIOContext;
+  templateDir: string;
+  skillNames: readonly string[];
+  /** tools recorded for this checkout before the switch */
+  recordedTools: readonly string[];
+  existingSkillDirs: readonly string[];
+  /** directories the new selection writes to */
+  usedDirs: readonly string[];
+}
+
+/** remove the copies ARC made for the recorded and the installed tools outside the directories still in use */
+async function removeLeftoverSkillCopies(options: LeftoverSkillOptions): Promise<SkillCopyCleanup> {
+  const { cwd, io, templateDir, skillNames, recordedTools, existingSkillDirs, usedDirs } = options;
+  // with no tools selected, as when only the role changes, the installed tools stay in use
+  if (usedDirs.length === 0) return { removed: [], kept: [] };
+  const arcDir = materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" }));
+  // init records its tools only in the manifest, and a damaged one must not stop the switch
+  const manifest = await readManifest(join(arcDir, ...INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME), io.readFile).catch(() => null);
+  const skillDirs = writtenSkillDirs([...recordedTools, ...manifest?.install_config.tools ?? []], existingSkillDirs)
+    .filter((dir) => !usedDirs.includes(dir));
+  if (skillDirs.length === 0) return { removed: [], kept: [] };
+
+  const installedHashes = new Map<string, string[]>();
+  for (const name of skillNames) {
+    const current = hashContent(await io.readFile(join(templateDir, "system", ".internal", "skills", name, "SKILL.md")));
+    const installed = manifest?.files[`system/.internal/skills/${name}/SKILL.md`]?.pristine_hash;
+    installedHashes.set(name, installed === undefined ? [current] : [current, installed]);
+  }
+  return removeUnchangedSkillCopies({ cwd, skillDirs, installedHashes, readFile: io.readFile });
 }
 
 // --- Orchestrator ---
@@ -125,6 +178,9 @@ export async function runJoin(options: JoinOptions): Promise<JoinResult> {
     { readFile: io.readFile },
     skillNames,
   );
+  const leftover = await removeLeftoverSkillCopies({
+    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: await readRecordedTools(io.exec), usedDirs: skillResult.targetDirs,
+  });
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 
   await writeArcIgnoreBlocks(cwd, skillGitignoreEntries(skillResult.targetDirs), io.readFile, io.writeFile, io);
@@ -148,6 +204,8 @@ export async function runJoin(options: JoinOptions): Promise<JoinResult> {
     tools: prompts.tools,
     identity: identityResult,
     stateOffBranch,
+    removedSkills: leftover.removed,
+    keptSkills: leftover.kept,
   };
 }
 
@@ -174,6 +232,8 @@ export interface JoinReconfigureResult {
   tools: string[];
   /** Skill directories removed during cleanup. */
   removedSkills: string[];
+  /** Edited skill directories left in place for tools no longer selected. */
+  keptSkills: string[];
 }
 
 /**
@@ -181,7 +241,8 @@ export interface JoinReconfigureResult {
  *
  * Updates role and tools for an existing developer workspace. Safely removes
  * ARC-generated skill files from directories that are no longer targeted,
- * then regenerates skills for the new tool selection.
+ * then regenerates skills for the new tool selection. Outside the directories
+ * of the recorded tools, only copies that match what ARC installed are removed.
  *
  * @param options - Reconfigure options with all dependencies injected
  * @returns Reconfigure result
@@ -230,6 +291,9 @@ export async function runJoinReconfigure(
   // Clean up skill files from dirs that are no longer targets
   const dirsToClean = oldTargetDirs.filter((d) => !newTargetDirs.has(d));
   const removedSkills = await removeArcSkills(dirsToClean, cwd, removeIO, skillNames);
+  const leftover = await removeLeftoverSkillCopies({
+    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: previousTools, usedDirs: skillResult.targetDirs,
+  });
 
   // Write new skill files
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
@@ -252,7 +316,8 @@ export async function runJoinReconfigure(
   return {
     role: prompts.role,
     tools: prompts.tools,
-    removedSkills,
+    removedSkills: [...removedSkills, ...leftover.removed],
+    keptSkills: leftover.kept,
   };
 }
 

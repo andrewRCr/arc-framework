@@ -9,7 +9,7 @@ import * as p from "../lib/terminal.js";
 import { joinIdentityPromptSite, joinIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
 import { readFile, unlink, rmdir } from "node:fs/promises";
 
-import { runJoin, runJoinReconfigure, buildPostJoinMessage } from "../commands/join.js";
+import { runJoin, runJoinReconfigure, readRecordedTools, buildPostJoinMessage } from "../commands/join.js";
 import type { JoinPromptResult } from "../commands/join.js";
 import { resolveJoinCommandInput, type JoinCommandOptions } from "../commands/join-input.js";
 import { runJoinPrompts } from "../prompts/join-prompts.js";
@@ -147,6 +147,8 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
     });
 
     spinner.stop("Workspace setup complete.");
+    if (result.removedSkills.length > 0) p.log.info(`${result.removedSkills.length} old skill(s) removed`);
+    reportKeptSkills(result.keptSkills);
     p.note(buildPostJoinMessage(result), "What's next");
   } catch (err) {
     spinner.stop("Setup failed.");
@@ -161,6 +163,13 @@ async function loadJoinSkillNames(templateDir: string): Promise<readonly string[
   const table = await loadRecipeFile(getRecipePath(), (path) => readFile(path, "utf-8"));
   const listing = await listPackageFiles(templateDir);
   return claimedSkillNamesForCommand(table, listing);
+}
+
+/** name the edited copies a tool switch left, so the person can move them */
+function reportKeptSkills(kept: readonly string[]): void {
+  if (kept.length === 0) return;
+  p.log.warn(`Kept edited skill files from a tool you no longer use:\n${kept.map((dir) => `  ${dir}`).join("\n")}\n`
+    + "Move them aside to stop that tool loading them.");
 }
 
 function reportJoinInputFailure(input: Exclude<InputResolution<unknown>, { kind: "resolved" }>): void {
@@ -197,17 +206,7 @@ async function handleJoinReconfigure(opts: JoinOptions, context: InteractionCont
     // Not set — default to maintainer
   }
 
-  // Read current tools from git config
-  let currentTools: string[] = [];
-  try {
-    const result = await io.exec("git", ["config", "--get", "arc.tools"]);
-    const val = result.stdout.trim();
-    if (val) {
-      currentTools = val.split(",").map((t) => t.trim()).filter(Boolean);
-    }
-  } catch {
-    // Not set — default to empty
-  }
+  const currentTools = await readRecordedTools(io.exec);
 
   const input = await resolveJoinCommandInput({
     options: opts,
@@ -268,6 +267,7 @@ async function handleJoinReconfigure(opts: JoinOptions, context: InteractionCont
     if (parts.length > 0) {
       p.log.info(parts.join("\n"));
     }
+    reportKeptSkills(result.keptSkills);
 
     if (result.tools.length > 0) {
       p.note("Restart your AI tool so updated skills are available.", "What's next");

@@ -283,42 +283,70 @@ export async function removeRetiredSkillCopies(options: RetiredSkillCopiesOption
   const { cwd, tools, existingSkillDirs, retiredSkills, readFile } = options;
   if (retiredSkills.size === 0) return [];
 
-  const targets = new Set([
-    ...resolveSkillTargets(tools, existingSkillDirs).map(({ skillDir }) => skillDir),
-    ...resolveSkillTargets(tools, []).map(({ skillDir }) => skillDir),
-  ]);
+  const { kept } = await removeUnchangedSkillCopies({
+    cwd, skillDirs: writtenSkillDirs(tools, existingSkillDirs), readFile,
+    installedHashes: new Map([...retiredSkills].map(([name, hash]) => [name, [hash]])),
+  });
+  return kept.map((dir) =>
+    `Kept modified retired skill files in ${dir}. Move them aside to stop the harness loading the retired skill.`);
+}
+
+/** existing directories that can hold a tool's copies, written before or after its native directory appeared */
+export function writtenSkillDirs(tools: string[], existingSkillDirs: readonly string[]): string[] {
+  const targets = new Set([...resolveSkillTargets(tools, [...existingSkillDirs]), ...resolveSkillTargets(tools, [])]
+    .map(({ skillDir }) => skillDir));
+  return existingSkillDirs.filter((dir) => targets.has(dir));
+}
+
+interface UnchangedSkillCopiesOptions extends ReadIO {
+  cwd: string;
+  /** skill directories to clean, relative to the repository root */
+  skillDirs: readonly string[];
+  /** hashes of the content ARC installed, by skill name */
+  installedHashes: ReadonlyMap<string, readonly string[]>;
+}
+
+/** skill directories cleaned and kept, relative to the repository root with forward slashes */
+export interface SkillCopyCleanup {
+  removed: string[];
+  /** copies whose content ARC did not install */
+  kept: string[];
+}
+
+/** remove the skill copies that still match what ARC installed, keeping edited ones */
+export async function removeUnchangedSkillCopies(options: UnchangedSkillCopiesOptions): Promise<SkillCopyCleanup> {
+  const { cwd, skillDirs, installedHashes, readFile } = options;
+  const cleanup: SkillCopyCleanup = { removed: [], kept: [] };
+  if (skillDirs.length === 0) return cleanup;
+
   const root = await realpath(cwd);
-  const warnings: string[] = [];
-  for (const target of existingSkillDirs) {
-    if (!targets.has(target)) continue;
+  for (const target of skillDirs) {
     const targetPath = join(root, target);
     // a harness directory can link to a shared directory or the canonical skills
     if (await missingAsUndefined(() => realpath(targetPath)) !== targetPath) continue;
-    for (const [name, hash] of retiredSkills) {
-      const skillDir = join(targetPath, name);
-      if (await removeRetiredSkillCopy(skillDir, hash, readFile)) {
-        warnings.push(`Kept modified retired skill files in ${target}/${name}. Move them aside to stop the harness loading the retired skill.`);
-      }
+    for (const [name, hashes] of installedHashes) {
+      const outcome = await removeUnchangedSkillCopy(join(targetPath, name), hashes, readFile);
+      if (outcome !== "absent") cleanup[outcome].push(`${target}/${name}`);
     }
   }
-  return warnings;
+  return cleanup;
 }
 
-async function removeRetiredSkillCopy(
+async function removeUnchangedSkillCopy(
   dir: string,
-  installedHash: string,
+  installedHashes: readonly string[],
   readFile: ReadIO["readFile"],
-): Promise<boolean> {
-  if (!(await missingAsUndefined(() => lstat(dir)))?.isDirectory()) return false;
+): Promise<"absent" | "removed" | "kept"> {
+  if (!(await missingAsUndefined(() => lstat(dir)))?.isDirectory()) return "absent";
   const skillPath = join(dir, "SKILL.md");
   const skill = await readRegularFile(skillPath, readFile);
   if (skill === undefined) {
     await safeRemove(rmdir, dir);
-    return false;
+    return "absent";
   }
   const lfSkill = skill.replaceAll("\r\n", "\n");
-  if (hashContent(skill) !== installedHash && hashContent(lfSkill) !== installedHash
-    && hashContent(lfSkill.replaceAll("\n", "\r\n")) !== installedHash) return true;
+  const hashes = [skill, lfSkill, lfSkill.replaceAll("\n", "\r\n")].map(hashContent);
+  if (!hashes.some((hash) => installedHashes.includes(hash))) return "kept";
 
   const frontmatter = parseSkillFrontmatter(lfSkill);
   const agentsDir = join(dir, "agents");
@@ -332,7 +360,7 @@ async function removeRetiredSkillCopy(
   }
   await safeRemove(unlink, skillPath);
   await safeRemove(rmdir, dir);
-  return false;
+  return "removed";
 }
 
 async function readRegularFile(path: string, readFile: ReadIO["readFile"]): Promise<string | undefined> {
