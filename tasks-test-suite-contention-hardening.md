@@ -807,7 +807,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   It takes 058 since 046 to 057 are reserved or used by other branches. It states the near-limit list and the script's
   lists as the model's rules, and leaves out the interim classes and the first derivation's values. Commit `0c1d38c871`.
 
-### `[ ]` **6.5 Capture the success-run verification Errand — § Success Criteria**
+### `[x]` **6.5 Capture the success-run verification Errand — § Success Criteria**
 
 - _Goal:_ The Errand that reads the success run after landing exists before landing, held until this change merges, so
   closeout cannot lose it.
@@ -837,7 +837,7 @@ _Mode:_ `replication` — closes when every top family is profiled.
 _Exit criterion:_ The top store-suite families by summed Windows time each have their setup timed apart from the
 behavior under test and their Git process starts counted, and each fix found is captured as an Errand.
 
-### `[ ]` **7.1 Rank the store-suite families by summed Windows time — § 11**
+### `[x]` **7.1 Rank the store-suite families by summed Windows time — § 11**
 
 - _Goal:_ The store-suite families are ranked by summed Windows time, and the top ones to profile are named.
 
