@@ -169,3 +169,18 @@
   that unit lands: ARC shows the goals but suggests no next work from them.
 
 - _Captured during:_ the 2026-12-28 ordering of planned work.
+
+### `[ ]` **Drop the assumption that `VECTOR.USER` is unpublished**
+
+- _Shapes:_ `§ VECTOR.USER; § The recommender, Where it surfaces (narrated divergence rests on privacy)`
+- _Created:_ `2026-12-28`
+- _Id:_ `c4477e1d`
+
+- _Observation:_ the draft calls the personal document private and unpublished. Personal records are now part of the
+  state `arc sync` publishes, and anyone who can read the repository can fetch them (`strategy-state-storage.md` §
+  Where the Store Lives). Identity scope governs how ARC uses them, not who can read them.
+
+- _Approach:_ decide what a personal goals document may promise its author, and say it where they write it. Recheck
+  each choice that rested on privacy.
+
+- _Captured during:_ the 2026-12-28 reading of this draft against the store.
