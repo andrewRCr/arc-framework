@@ -5,6 +5,7 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
 import { prepareContinuation, reduceContinuation, LOCAL_PREPARE_ARGV, RESPOND_ARGV }
   from "./core/review-local-continuations.js";
 import { ReviewRespondCommandEnvelopeSchema } from "./review-respond-envelope.js";
+import { CRITERIA_FIX_MARKS_SUPPLY } from "./core/criteria-record-remedy.js";
 import { fixCheckCommand } from "./core/fix-not-performed-envelope.js";
 import { FIX_ROUND_LIFETIME, parseReviewFixRound } from "./core/review-fix-round.js";
 import type { ReviewFixQuestion } from "./core/review-report-inputs.js";
@@ -126,7 +127,7 @@ function fixRoundContinuation(fixRound: string, code: boolean, approvedHead: str
     stdin: { schemaVersion: 1, purpose: "follow-up", fixRound,
       localCodeReaderUnavailable: parseReviewFixRound(fixRound).localCodeReaderUnavailable }, reference,
     supply: [{ path: ["sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at the fix head." },
-      { path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
+      CRITERIA_FIX_MARKS_SUPPLY] });
 }
 
 function fixContinuation(request: Request, payload: Extract<Result, { state: "ready-to-fix" }>["payload"]): ReviewContinuation {
@@ -147,7 +148,7 @@ function fixContinuation(request: Request, payload: Extract<Result, { state: "re
     correction: "Commit the fixes, then launch the bounded criteria read", argv: LAUNCH_ARGV,
     stdin: { schemaVersion: 1, purpose: "follow-up", criteriaFixesOf: payload.criteriaRecord.key.number,
       criteriaFixWitness: { pass: payload.criteriaRecord.key.number, findingIds: payload.criteriaFixFindingIds } },
-    supply: [{ path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
+    supply: [CRITERIA_FIX_MARKS_SUPPLY] });
 }
 
 /** the Owner's choice to accept a read that failed separation or to rerun it, answering its ask */

@@ -454,7 +454,8 @@ it("launches the bounded criteria read and records the answers from a criteria r
   } }), 0);
   const { fixRound, commitMessage } = release.payload as { fixRound: string; commitMessage: string };
   expect(release).toMatchObject({ state: "ready-to-fix", continuation: { argv: ["arc", "review", "launch", "-"],
-    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound }, supply: [{ path: ["sizedAt"] }, { path: ["marks"] }],
+    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound }, supply: [{ path: ["sizedAt"] },
+      { path: ["marks"], detail: expect.stringContaining("Otherwise an empty list") }],
     reference: { value: fixRound } } });
   expect(commitMessage).toMatch(/^fix: apply 1 approved review fix\n\nCriteria pass 1:\n- coverage:F1: criteria \/ fix\n\nContext: tasks-shared-ask\.md \(code review\)$/u);
   await writeFile(join(f.cwd, "src", "report-check.ts"), "export const checked = true;\n");
@@ -466,7 +467,6 @@ it("launches the bounded criteria read and records the answers from a criteria r
   const headSha = await f.git("rev-parse", "HEAD");
   const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
     target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
-  const marks = [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/report-check.ts", deviation: null }];
   // respond records no criteria fix, so the round sent there names its launch as the remedy
   const respondRefused = readResult(await f.review(["respond"], { schemaVersion: 1, fixRound }), 1);
   expect(respondRefused, JSON.stringify(respondRefused)).toMatchObject({
@@ -474,8 +474,10 @@ it("launches the bounded criteria read and records the answers from a criteria r
     remedy: { argv: ["arc", "review", "launch", "-"], stdin: release.continuation.stdin },
   });
   const launched = readResult(await f.cli(withResultJson(respondRefused.remedy.argv.slice(1)),
-    { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks }), 0);
+    { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks: [] }), 0);
+  // the fix changed no criterion, so the launch keeps the earlier mark
   expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded", payload: { launch: {
+    criteriaMarking: "re-mark-after-read", criteria: [{ state: "[x]", evidence: reviewed }],
     binding: { singleton: { headSha } }, criteriaFixWitness: { pass: 1, findingIds: ["coverage:F1"] }, criteriaRead: { fixesOf: 1 },
     postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }],
   } } });

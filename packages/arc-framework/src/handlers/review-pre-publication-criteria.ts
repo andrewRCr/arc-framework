@@ -11,7 +11,7 @@ import { listLiveReviewLaunches } from "../lib/store/kinds/review/launch/access.
 import { listAdversarialPasses } from "../scripts/review-gate/runtime/adversarial-record-command.js";
 import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { reviewContinuation, type ReviewContinuation } from "../scripts/review-gate/core/review-continuation.js";
-import { CRITERIA_READ_SUPPLY, CRITERIA_RECORD_DETAIL } from "../scripts/review-gate/core/criteria-record-remedy.js";
+import { CRITERIA_FIX_MARKS_SUPPLY, CRITERIA_READ_SUPPLY, CRITERIA_RECORD_DETAIL } from "../scripts/review-gate/core/criteria-record-remedy.js";
 import { LOCAL_READER_JUDGMENT } from "../scripts/review-gate/core/review-local-continuations.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
@@ -91,7 +91,7 @@ export function criteriaFixReadRemedy(blocker: { pass: number; remedy: string })
   return reviewContinuation({ invariant: blocker.remedy, correction: "Launch the bounded criteria read of those fixes",
     argv: ["arc", "review", "launch", "-"], stdin: { schemaVersion: 1, purpose: "follow-up", criteriaFixesOf: blocker.pass },
     supply: [{ path: ["sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at this head." },
-      { path: ["marks"], detail: "The author's marks for the criteria the fixes touched." }] });
+      CRITERIA_FIX_MARKS_SUPPLY] });
 }
 
 /** the act the publication ask's approval runs: record the returned read, close verification and publish */

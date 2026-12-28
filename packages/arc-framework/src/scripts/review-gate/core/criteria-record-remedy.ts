@@ -13,6 +13,10 @@ export const CRITERIA_READ_SUPPLY = [
 export const CRITERIA_RECORD_DETAIL = "The criteria read's record: the rubric it ran under, as a version that names it and the SHA-256 digest "
   + "of the criteria it was given; its pass number and cap; its stopReason; and its report, as the evaluator returned it.";
 
+/** the marks a launch takes with approved criteria fixes, which it keeps from the earlier launch wherever they still stand */
+export const CRITERIA_FIX_MARKS_SUPPLY = { path: ["marks"], detail: "A mark for every criterion where the fixes changed a criterion's "
+  + "text or the design. Otherwise an empty list, since the launch keeps the earlier marks until the read ends." };
+
 /** record an unfinished criteria read's result once publication is claimed, with the Owner's approval of its look */
 export function criteriaRecordRemedy(workUnit: string, blocker: { launchId: string; remedy: string }): ReviewContinuation {
   return reviewContinuation({ invariant: blocker.remedy, correction: "Record the criteria evaluator's result with the Owner's approval",
