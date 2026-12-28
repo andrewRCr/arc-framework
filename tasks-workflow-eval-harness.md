@@ -264,27 +264,19 @@ under the boundary.
   the agent's project touch neither the machine nor what is kept.
 
     - `[ ]` **2.4.a Keep a trial so that scoring cannot change it**
-        - The runner's own copy leaves out files by name, and a project can hold its own full path, so the harness keeps
-          the project itself and scores a copy at the same path. No trial's records are deleted before its result is
-          published.
-        - Build `test-first` (one behavior at a time):
-            - a check that writes to the project and one that depends on its path each give the same outcome twice
-            - what is kept is unchanged afterward
+        - The attempt's own project folder is what is kept, complete with what the runner's copy leaves out. `Kept.run`
+          gives each command a fresh copy at the path the agent had, and `Kept.session` runs several on one copy.
+        - An existing score is never overwritten. A new one is written beside it.
 
     - `[ ]` **2.4.b Run the project's commands and its Git in a box of their own**
-        - The scorer and its key stay outside.
-        - Build `test-first` (one behavior at a time):
-            - the machine's files cannot be changed from it, no token is there, and nothing connects at all
-            - a program that the project's own Git settings name runs only inside it
+        - Commands run in `sandbox.offline`. A filter there also refuses every connection by system call, because a
+          namespace without a network still lets a program reach a socket file on a readable path. Its ARM branch has
+          not run.
 
     - `[ ]` **2.4.c Judge only what a script cannot**
-        - One call with no tools, given only the text to grade. It quotes the text for each item it credits, as `review`
-          in `harness/score.py` has it do.
-        - Build `test-first` (one behavior at a time):
-            - a quote the text does not hold is dropped
-            - three calls in a row with no answer stop the scoring
-            - a trial whose judge gave no answer twice stays valid, and a restart scores it without running a trial
-            - the judge and the slip check are each offered no tool
+        - `judge.grade` makes one call for all of a scorer's items, and `judge.Batch` counts answers in the order they
+          return. An item is credited only by a quote of 12 letters or digits or more that the text holds, and a dropped
+          quote stays in the score.
 
 ### `[ ]` **2.5 Write the two-task job as the first scenario — D1.2, D1.3, D1.6, D2.1**
 
