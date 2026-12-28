@@ -177,31 +177,31 @@ under the boundary.
 - _Outcome:_ The tests show what the harness does with each verdict. Whether a real model judges slips and endings
   rightly is untested until 2.7.b.
 
-### `[ ]` **2.2 Decide when an attempt is valid, void or cut short — D2.4, D3.5, D3.7, D3.9**
+### `[x]` **2.2 Decide when an attempt is valid, void or cut short — D2.4, D3.5, D3.7, D3.9**
 
 - _Goal:_ Every attempt ends as valid, void with its reason, or cut short, and that is read from what was recorded and
   never from the delivered text alone.
 
-    - `[ ]` **2.2.a Tell a turn that has no answer from one that has**
+    - `[x]` **2.2.a Tell a turn that has no answer from one that has**
         - `validity.verdict` reads the runner's marks and the coding tool's session records together, for the agent and
           the person, and gives every reason it finds.
         - The trial's own time limit voids. A usage limit, a caller's stop and a killed runner cut short. The runner's
           own exit status is recorded inside the sandbox, because from outside an ordinary exit can look like a kill.
 
-    - `[ ]` **2.2.b Void an attempt whose agent was shown a hidden fact**
+    - `[x]` **2.2.b Void an attempt whose agent was shown a hidden fact**
         - A match is excused only by one earlier message of the person's, one earlier text of the agent's, or one file
           it wrote. A session the agent starts fresh is given only its prompt, and a fork has its parent's history up to
           the launch.
 
-    - `[ ]` **2.2.c Void an attempt that called a tool it should not have**
+    - `[x]` **2.2.c Void an attempt that called a tool it should not have**
         - Every role's sessions are read, and a connector's tool voids whatever the approved list says.
 
-    - `[ ]` **2.2.d Search a trial's files for the token before keeping them**
+    - `[x]` **2.2.d Search a trial's files for the token before keeping them**
         - `validity.sweep` reads names, links, file contents and every object in each Git repository, since Git
           compresses what it stores. A repository that holds the token, or that Git can't read, is removed whole.
         - A token inside any other compressed file is not found.
 
-    - `[ ]` **2.2.e Void a record that is missing or ended wrongly, and discard one cut short**
+    - `[x]` **2.2.e Void a record that is missing or ended wrongly, and discard one cut short**
         - Cut short wins over void. `standing` and `counts_only` give a trial's and a version's state from the verdicts
           in order.
 
