@@ -165,8 +165,8 @@ Run each review increment (one for a typical errand; a few for an extended one):
    > status; await approval before committing. For the final increment, approval also releases into Integrate. Under
    > full protection, show the review terms with it: the sources in the order `review.standard_sources` gives them, or
    > that review is off; whether Ship's Step 1 makes the review required; a fresh read of each approved fix; and the
-   > ceiling on complete passes from `review.standard_max_passes`. Say that approval also publishes the Errand once its
-   > review is clean.
+   > ceiling on complete passes from `review.standard_max_passes`. Say that approval also publishes the Errand, and which
+   > applies: once its local review is clean, before its review where that runs on the pull request, or with review off.
 
 2. **Commit** on approval — load [commit-format][commit-format] for the message and
    [pull-request-format][pull-request-format] for its decision guide in both protection modes. The change carries a
@@ -366,12 +366,14 @@ pass for the same content counts. Save each result as it arrives, for [the landi
 > disclose that required checks are bound to the approved head unless the host supplies a stronger currency guarantee,
 > and that base movement during the provider's in-call merge window remains a residual race. The base OID qualifies the
 > evidence but is not merge authority. Say what review covered: a clean result, review off, or the risk the Owner
-> accepted, which is never a clean result. Surface each `hostReview` blocker separately with the Owner direction
-> obtained for it. State that approval applies remaining dispositions and channel settlement, releases the draft lock,
-> and authorizes the exact-head merge represented by this request. Approval authorizes that exact request and the
-> bounded exact-head wait below; it never satisfies required checks, and merge proceeds only after they report. A
-> redirect may instead select another complete review pass, or release-only for asynchronous host review or later
-> manual merge. Close with `Approve (or redirect)?`.
+> accepted, which is never a clean result; under an accepted stop, also say that later findings on the pull request stay
+> outside ARC's review. Surface each `hostReview` blocker separately with the Owner direction obtained for it. State that
+> approval applies remaining dispositions and channel settlement, releases the draft lock, and authorizes the exact-head
+> merge represented by this request. Approval authorizes that exact request and the bounded exact-head wait below; it
+> never satisfies required checks, and merge proceeds only after they report. Where status gives `requiredChecks` as
+> `unreported`, read out its `requiredChecksDetail` and say that the merge can go on without a report. A redirect may
+> instead select another complete review pass, or release-only for asynchronous host review or later manual merge. Close
+> with `Approve (or redirect)?`.
 
 **Another complete pass** is recorded with
 `arc review status --target <targetRef> --additional-pass '<authorization>' --json`, where the authorization holds

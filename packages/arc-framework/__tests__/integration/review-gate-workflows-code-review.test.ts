@@ -488,7 +488,7 @@ describe("shared code-review workflow contracts", () => {
     expect(compactLanding).toContain("neither settled review nor an accepted stop clears it");
     expect(landing).toMatch(softWrappedProse("the risk the Owner accepted, which is never a clean result"));
     expect(compactLanding).toContain("Inspect the PR's unresolved conversations as well");
-    expect(compactLanding).toContain("it never satisfies required checks");
+    expect(landing).toMatch(softWrappedProse("it never satisfies required checks"));
     expect(compactLanding).toContain("obtain separate Owner direction for any thread action");
     expect(compactLanding).toContain("pass the approved request unchanged exactly once");
     expect(compactLanding).toContain("arc errand merge <slug> - --json");
