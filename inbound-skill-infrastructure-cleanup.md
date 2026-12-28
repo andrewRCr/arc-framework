@@ -181,3 +181,17 @@
   first move the questions worth keeping into the completion report. A setup or recovery skill can be rare and still
   needed, so low use alone doesn't decide it. Settle any rename here, before people outside the project learn the names.
 - _Captured during:_ planning what a first-time user sees before launch
+
+### `[ ]` **Audit and tighten the text of every skill that stays**
+
+- _Shapes:_ `` the text of each `SKILL.md` and the skills README (with entries `ce0f6210`, `7f819f62` and `c38da38f`) ``
+- _Created:_ `2026-12-28`
+- _Id:_ `f499e72b`
+
+- _Observation:_ the descriptions were written at different times and differ in length and form, from 63 to 354
+  characters. A harness loads each one into every session unless the skill is for the person only, and a person reads
+  them in the skill menu. Some bodies repeat procedure that a method or workflow owns.
+- _Approach:_ one pass over descriptions, bodies and the README, after the inventory is settled so no removed skill is
+  polished. Each description says when to use the skill, plainly enough for someone new to ARC. Each body keeps the
+  entry judgment and points to the rest. Finish before `docs-content-sweep` rewrites the skills reference page.
+- _Captured during:_ planning what a first-time user sees before launch
