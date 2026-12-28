@@ -6,7 +6,7 @@ import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.j
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { follow, look } from "../helpers/store/rollback.js";
-import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, RecordReferenceSchema, type StateVersion, type Store } from "../../src/lib/store/index.js";
 import type { RecordReference } from "../../src/lib/store/identity.js";
 
@@ -250,6 +250,20 @@ it("refuses to compare across a permanent record's disappearance, unless the com
   const to = success(await store.version());
   for (const references of [undefined, [inbox]]) expect(await store.changes({ from, to, references })).toMatchObject({ status: "refused", refusal: { code: "record-rolled-back", refs: [ref] } });
   expect(success(await store.changes({ from, to, references: [note] }))).toEqual([]);
+  const peer = createRefStore({ ...h.a.ports, identity: async () => SlugSchema.parse("peer") });
+  success(await peer.write({ action: "put", reference: RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "peer" } }),
+    expected: null, content: "# User Inbox\n", provenance }));
+  const joined = success(await store.version());
+  expect(await store.changes({ from, to: joined })).toMatchObject({ status: "refused", refusal: { code: "record-rolled-back", refs: [ref] } });
+  expect(success(await peer.changes({ from, to: joined }))).toHaveLength(1);
+});
+
+it("refuses to compare across an archive quarter's disappearance", { timeout: CASE_TIMEOUT_MS }, async () => {
+  const h = await refSyncFixture("default"), { store } = h.a, ref = `refs/arc/archive/${quarter}`;
+  await place(store, (await item(h.a, "done")).meta, { kind: "completed", quarter });
+  const from = success(await store.version());
+  await h.a.git(["update-ref", "-d", ref]);
+  expect(await store.changes({ from, to: success(await store.version()) })).toMatchObject({ status: "refused", refusal: { code: "record-rolled-back", refs: [ref] } });
 });
 
 describe.each(["default", "separate"] as const)("the log of state moves (%s)", { timeout: CASE_TIMEOUT_MS }, (layout) => {

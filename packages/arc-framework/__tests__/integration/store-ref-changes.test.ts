@@ -197,7 +197,6 @@ describe("changes between ref manifests", () => {
     f.identity("other");
     const other = await seed(f, RecordReferenceSchema.parse({ ...own.reference, owner: { type: "person", name: "other" } }), "other first");
     success(await f.store.write(update(f, other, "other second")));
-    f.identity("test-user");
     const git = makeGitExec(f.root);
     const older = await plantRef(f.root, "refs/test/older", [{ path: "user/test-user/personal", mode: "160000",
       oid: (await git("git", ["rev-parse", "refs/arc/user/test-user/personal"])).stdout }]);

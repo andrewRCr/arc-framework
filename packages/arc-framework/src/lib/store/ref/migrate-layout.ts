@@ -155,6 +155,7 @@ async function finishSwitchedLayout(state: LayoutMoveState, recorded?: RecordedL
 async function deleteLayoutSource(state: LayoutMoveState, recorded: RecordedLayout): Promise<void> {
   const { context, code, record, paths } = state;
   await context.migrateStep?.("layout.delete");
+  await carryHeldSaves(state);
   if (record.source === "default") await requireLayoutTransaction(code, [...(await layoutRefs(code))].map(([ref, expected]) => ({ ref, delete: true, expected })));
   // An undo out of the code repository's refs can find the directory an interrupted move into them set aside.
   await context.fs.removeDirectory(paths.aside);
@@ -162,6 +163,22 @@ async function deleteLayoutSource(state: LayoutMoveState, recorded: RecordedLayo
   await context.migrateStep?.("layout.deleted");
   await clearLayoutGathering(code, state.configuration !== undefined);
   if (!state.configuration) { await clearRemoteGathering(code); await removeMoveRecord(code, recorded); }
+}
+
+/** A checkout can notice a loss while a move runs, which leaves the only copy of those saves in the store about to go. */
+async function carryHeldSaves({ context, code, record, paths }: LayoutMoveState): Promise<void> {
+  const target = bindRefRepository(context, paths.common, record.destination === "separate" ? paths.directory : null);
+  const leaving = [...record.source === "default" ? [null] : [], ...await directoryExists(code, paths.aside) ? [paths.aside] : []];
+  for (const directory of leaving) {
+    const source = bindRefRepository(context, paths.common, directory), pins = await readSyncRefs(source, LOST_SAVES_ROOT);
+    if (pins.size === 0) continue;
+    await fetchLayoutObjects(target, directory ?? paths.common, pins);
+    // a resumed move can find them carried already
+    const held = await readSyncRefs(target, LOST_SAVES_ROOT);
+    await requireLayoutTransaction(target, [...pins].filter(([ref, tip]) => held.get(ref) !== tip).map(([ref, next]) => ({ ref, next, expected: null })));
+    // a directory goes whole, but in the code repository a held loss stops the deletion of its record
+    if (directory === null) await requireLayoutTransaction(source, [...pins].map(([ref, expected]) => ({ ref, delete: true, expected })));
+  }
 }
 
 async function switchLayout(state: LayoutMoveState, prepared: LayoutBuild, recorded: RecordedLayout): Promise<void> {

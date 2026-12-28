@@ -1,7 +1,6 @@
 /** A move of the store waits while lost saves are unsettled, whichever command starts or resumes it, and loses none of them. */
 import { expect, it } from "vitest";
-import type { StoreMigrateResult } from "../../src/lib/store/index.js";
-import type { StateVersion, Store } from "../../src/lib/store/index.js";
+import { createRefStore, type StateVersion, type Store, type StoreMigrateResult } from "../../src/lib/store/index.js";
 import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
@@ -50,4 +49,19 @@ it("stops following a teammate's move, and follows it once the loss is settled",
   await follow(follower, remedy, "Restore");
   expect(await accept()).toMatchObject({ status: "ok", result: { layout: "separate" } });
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
+}, TIMEOUT_MS);
+
+it.each([["backing", "code"], ["code", "backing"]] as const)(
+  "carries a loss noticed during a move from %s to %s into the new store, where the next command reports it", async (source, destination) => {
+  const h = await switchFixture(source, destination), store = createRefStore(h.ports);
+  let remedy = "";
+  expect(await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async (step) => {
+    if (step === "layout.build") remedy = await lose(h.a, store);
+  } })).toMatchObject({ status: "ok" });
+  expect(remedy).not.toBe("");
+  const { refusal } = await look(store, null);
+  expect(refusal).toMatchObject({ code: "record-rolled-back", refs: [ref] });
+  await follow(h.a, refusal?.remedy.text ?? "", "Restore");
+  expect((await look(store, null)).refusal).toBeNull();
+  expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
 }, TIMEOUT_MS);

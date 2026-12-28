@@ -407,9 +407,10 @@ than the store also stops its saves, so a pending edit never lands on the older 
 saves, or sets them aside under `refs/arc-kept/` and goes on from the older version. When the other version is published,
 restoring and then pulling merges the two; ARC doesn't combine two versions that exist only on the machine.
 
-Four rollbacks go unreported: one in a closed item's retained history, one whose older state the checkout has already
-recorded, one that goes further back than a version a person accepted, and one whose earlier state Git has since
-collected. The log has entries for the first three, and in the third the version set aside still holds the saves. Git's
+Five rollbacks go unreported: one in a closed item's retained history, one whose older state the checkout has already
+recorded, one that goes further back than a version a person accepted, one whose earlier state Git has since collected,
+and one no checkout noticed before a move out of the separate repository, which deletes that repository and those saves
+with it. The log has entries for the first three, and in the third the version set aside still holds the saves. Git's
 automatic maintenance leaves these logs alone, so `maintainRefStore` in `lib/store/ref/maintain.ts` trims them at each
 handoff, a closed item's excepted, to Git's configured age, by default 90 days, and 30 for an entry whose saves were lost.
 

@@ -74,19 +74,16 @@ async function compareBoundWindows(context: RefBackendContext, input: ChangesInp
 
 /**
  * Resolve the compared records, and refuse when the later state lacks a permanent one the earlier held. ARC never removes
- * one, so it went outside ARC, and no window can say so without a later commit. Ended items and archive quarters are
- * compared their own way. A person's records count for the configured identity alone, and not once the later state brings
- * in someone the earlier lacked, which is a change of identity.
+ * one, so it went outside ARC, and no window can say so without a later commit. Ended items leave their live refs, so
+ * they are compared their own way. A person's records count for the configured identity alone.
  */
 async function admittedRestrictions(context: RefBackendContext, interval: Parameters<typeof resolveChangeRestrictions>[1],
   identity: string | null): ReturnType<typeof resolveChangeRestrictions> {
   const resolved = await resolveChangeRestrictions(context, interval);
   if (resolved.status === "refused") return resolved;
   const compared = resolved.result?.map((reference) => refKeyHome(reference, context.registry).ref);
-  const people = new Set([...interval.before.keys()].map(refPerson));
-  const own = [...interval.after.keys()].every((ref) => people.has(refPerson(ref)) || refPerson(ref) === undefined) ? identity : null;
-  const vanished = [...interval.before.keys()].filter((ref) => !interval.after.has(ref) && !isLifecycleRef(ref) && !isArchiveRef(ref)
-    && (refPerson(ref) ?? own) === own && (compared === undefined || compared.includes(ref)));
+  const vanished = [...interval.before.keys()].filter((ref) => !interval.after.has(ref) && !isLifecycleRef(ref)
+    && (refPerson(ref) ?? identity) === identity && (compared === undefined || compared.includes(ref)));
   return vanished.length === 0 ? resolved
     : { status: "refused", refusal: rolledBackWindow(vanished, `The compared state no longer holds ${vanished.join(", ")}.`) };
 }
