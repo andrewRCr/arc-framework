@@ -37,14 +37,19 @@ export async function seedCriteriaWalk(cwd: string, owner: OwnerIdentity, skippe
   const exec = makeGitExec(cwd);
   const { store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
   const { stdout } = await exec("git", ["rev-parse", "HEAD"], { cwd });
+  return seedCriteriaWalkAt(store, owner, { repositoryId: await projectId(), headSha: stdout.trim(), skippedReads });
+}
+
+/** record that walk at a named head, where the caller holds the store */
+export async function seedCriteriaWalkAt(store: Store, owner: OwnerIdentity,
+  { repositoryId, headSha, skippedReads }: { repositoryId: string; headSha: string; skippedReads: ReviewLaunchReadSkip[] }) {
   const versionOf = async (reference: RecordReference) => {
     const read = await store.read({ reference });
     return read.status === "ok" ? read.result.version : fixtureVersion;
   };
   const artifacts: ReviewLaunchArtifacts = { taskList: await versionOf(recordReferences["work-item/task-list"](owner)),
     design: [{ part: "spec", version: await versionOf(recordReferences["work-item/spec"](owner)) }] };
-  return seedReviewLaunch(store, owner, { repositoryId: await projectId(), headSha: stdout.trim(), recordedAt: new Date().toISOString(),
-    artifacts, errand: false, skippedReads });
+  return seedReviewLaunch(store, owner, { repositoryId, headSha, recordedAt: new Date().toISOString(), artifacts, errand: false, skippedReads });
 }
 
 /** bind a fixture admission to its observed base and launch request */
