@@ -59,16 +59,19 @@ build will meet.
           seconds each, and the `arc` they install runs.
 
     - `[ ]` **1.2.b Bring in the practice project**
-        - `evals/project/` holds `shelf`, its settled spec and its task list, from `fixtures/shelf` and `seed/` in the
-          unit's runs folder. Each document used as trial material ends in `.txt`.
-        - It is a finished installation: brief, rules and checks filled in and setup complete, so that session start
-          opens on the work.
+        - `evals/project/` holds `shelf`, its spec, its task list and the plain agent's plan, with every document as
+          `.txt`. `evals/project/prepare.py` makes three states from them: installed, planned and plain.
+        - A build whose installed templates differ from the ones setup was written against is refused by the file's
+          name. The build's own ARC command reference stays in the quick reference.
 
     - `[ ]` **1.2.c Prepare a starting repository from the build**
-        - A scenario's preparing script is given the build and an empty folder, and leaves a repository there. It
-          reaches ARC only through that build's own `arc` commands, as `seed/build.sh` does.
-        - What two scenarios share, such as the practice project's planned work, is prepared by a script in
-          `evals/project/`, so that a change to it counts as a change to both.
+        - `prepare.prepared` runs a scenario's script in the offline sandbox at the path the trial will have, and keeps
+          the result by build, state and the content of every input. An unfinished repository is never used again.
+        - Two fresh preparations differ in commit times and IDs, so all attempts of a run start from one kept
+          repository, each on its own copy.
+
+- _Outcome:_ A session started in the planned repository opens on its first task with setup complete, on a build of this
+  branch's own ARC source.
 
 ### `[x]` **1.3 Contain a trial with an empty configuration, a trial token and a network filter — D3.5**
 
