@@ -3371,6 +3371,10 @@
 - _Skill copies:_ edited ones are overwritten without a warning by init, join and both reconfigures, and Git ignores
   them, so nothing restores them. The warning that does exist fires on untouched copies.
 
+- _Skill copies a switch deletes:_ `arc join --reconfigure` clears the folder of a tool this clone recorded by name,
+  edited copies included, without saying so. ARC keeps no record of what join last wrote, so it can't tell an edit from
+  a copy another version installed. Reproduced on 2026-12-28.
+
 - _Ignored files:_ edits to an installed ARC file that Git ignores pass the update's check for uncommitted changes
   (`findUncommittedPaths` runs without `--ignored`) and are replaced or merged in place.
 
