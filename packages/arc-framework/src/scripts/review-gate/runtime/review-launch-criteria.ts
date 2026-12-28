@@ -52,13 +52,22 @@ export function identifyCriteria(content: string): ReviewLaunchCriterionIdentity
   const ast = fromMarkdown(content, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
   const headings: CriterionHeading[] = [];
   const result: ReviewLaunchCriterionIdentity[] = [];
+  const loci = new Set<string>();
   let found = false;
   for (const node of ast.children) {
     if (node.type === "heading") found = selectHeading(headings, node, found);
     const heading = headings.at(-1);
     if (heading === undefined || node.type !== "list") continue;
     const path = headings.map(entry => entry.title);
-    for (const item of node.children) result.push(identifyCriterion(item, path, ++heading.count));
+    for (const item of node.children) {
+      const identity = identifyCriterion(item, path, ++heading.count);
+      if (loci.has(identity.locus)) {
+        throw new ReviewOwnerSelectionError("invalid-input", "Two checklist entries have the same heading path and position.",
+          { text: "Rename one of the headings, size the change again, and provide a mark for each entry." });
+      }
+      loci.add(identity.locus);
+      result.push(identity);
+    }
   }
   if (!found) throw invalidCriteria("The task list has no Success Criteria heading.");
   return result;
