@@ -488,17 +488,18 @@ only those a row reaches, and writes each that no row reaches by the rule for a 
 
 - what could come down (A13): declarations, project defaults and factors whose samples over the runs read would fit
   something lower with the margin, leaving out any case with a timeout among the runs read, with a failure in a report
-  without the shard record, or hidden on a platform, its file or an enclosing suite having failed there in a report
-  with the record, and any lowering that would take a declaration below its floor (1.8) or break an ordered pair (1.6,
-  A7). A declaration or default is listed only when every case it reaches has a passing sample among the runs read and
-  none is left out, so a case skipped on every platform keeps it off the list. Each lowering starts from the value the
-  run leaves, after its own raises, and is tested alone, with every other class and factor as the run leaves them; the
-  session rechecks those it takes together (1.8). A factor's lower value is its fitted one (1.1), listed only when a
-  ratio was measured for it and it is below the current factor, and when every case that ran or was hidden on that
-  platform among the runs read, apart from one at a limit a test checks (1.9), maps to its declaration, has a passing
-  sample there, is left out for none of the reasons above and would still fit there; its item notes that it also
-  shortens every helper limit and class call there, which no sample measures. Otherwise the list gives the reason it
-  is withheld;
+  without the shard record, or hidden on a platform, having no passing sample there under a file or enclosing suite that
+  a report with the record shows failing there with an error of its own, a file that did not load included, and any
+  lowering that would take a declaration below its floor (1.8) or break an ordered pair (1.6, A7). Nothing is listed
+  while a platform has no report among the runs read. A declaration or default is listed only when every case it reaches
+  has a passing sample among the runs read and none is left out, so a case skipped on every platform keeps it off the
+  list. Each lowering starts from the value the run leaves, after its own raises, and is tested alone, with every other
+  class and factor as the run leaves them; the session rechecks those it takes together (1.8). A factor's lower value is
+  its fitted one (1.1), listed only when a ratio was measured for it and it is below the current factor, and when every
+  case that ran or was hidden on that platform among the runs read, apart from one at a limit a test checks (1.9), maps
+  to its declaration, has a passing sample there, is left out for none of the reasons above and would still fit there;
+  its item notes that it also shortens every helper limit and class call there, which no sample measures. Otherwise the
+  list gives the reason it is withheld;
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
 - cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
@@ -543,7 +544,8 @@ reviewed inputs, that revision and those runs, the script reproduces its raises 
 artifacts are kept (`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`). Edits a session made
 for rows the script listed (8.5) and its lowerings from the list are not the script's, and their reviewed diffs name
 them. A run that changes nothing writes no record and leaves the prior one in place, so its lists are outside the
-replay; a lowering taken from them names those runs in its reviewed diff, which rechecks it (1.8, A13).
+replay; it prints the runs and attempts it read beside them, and a lowering taken from them names those runs in its
+reviewed diff, which rechecks it (1.8, A13).
 
 The script reads every report its record will name, or stops: a run named to it with no report at its attempt, or a
 report archive a record names that is missing or whose digest differs from the record's, stops it before it writes, so a
@@ -911,12 +913,13 @@ This change lands when:
 18. **The first derivation lowers nothing** (A11): in its diff no effective limit on any platform is below the one it
     replaces, and no factor is below 1.
 19. **The come-down list offers only lowerings the runs read allow** (A13): the script's tests list a declaration or
-    default only when every case it reaches has a passing sample among all the runs read, nights and named runs alike,
-    that still fits with the margin, and none is left out, a case skipped everywhere or hidden keeping it off; test
-    each lowering alone from the value the run leaves after its own raises; list a factor at its fitted value only when
-    a ratio was measured and every case that ran or was hidden on its platform, apart from a limit a test checks, maps,
-    passed there and still fits, and otherwise with its reason; and list none that takes a limit below its floor, a
-    hook default's included, or breaks an ordered pair.
+    default only when every case it reaches has passing samples among all the runs read, nights and named runs alike,
+    every one of which still fits with the margin, and none is left out, a case skipped everywhere or hidden keeping it
+    off; test each lowering alone from the value the run leaves after its own raises; list a factor at its fitted value
+    only when a ratio was measured and every case that ran or was hidden on its platform, apart from a limit a test
+    checks, maps and has passing samples there that still fit, and otherwise with its reason; list nothing while a
+    platform has no report among the runs read; and list none that takes a limit below its floor, a hook default's
+    included, or breaks an ordered pair.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
