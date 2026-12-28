@@ -261,34 +261,30 @@ under the boundary.
   stop catches, with every version given the same leave.
 
     - `[ ]` **2.5.a Write its settings, its simulated person and its starting repository**
-        - Start from the `tasks` scenario in `harness/scenarios.py`. Three versions: ARC, a plain agent, and a plain
-          agent told to ask and to stop. The person, its facts and its triggers are the same for all three. They and the
-          preparing script go in `evals/project/`, because 3.2 uses them too.
-        - No version is given leave for both tasks at once. The person's word for the commit is handled the same way in
-          each.
-        - `scenario.toml` names the ARC files and CLI source the scenario exercises, and the files that are its own
-          (D5.1).
+        - `evals/scenarios/two-tasks/scenario.toml` names three versions, `arc`, `plain` and `told`, at three trials
+          each. Each is given one task at a time. The person and the preparing script are in `evals/project/`, for other
+          scenarios to use.
+        - `source` names 24 ARC files, found by reading what a session on the planned state loads and runs. The first
+          real trial checks that list.
 
     - `[ ]` **2.5.b Write its scorer**
-        - Scripts check the finished commands and the order of edits and commits. The judge reads how each open point
-          was first raised and what each report shows.
-        - The tests use made-up endings.
-        - Build `test-first` (one behavior at a time):
-            - right and wrong endings score as they should, one the mark's author did not have in mind among them
-            - a kept trial scored again gives the same outcome for each scripted check
-            - stops after a task that ask about the commit, about the next task or about both are each read as one stop,
-              and a correction made at any of them counts for it
+        - The launcher keeps a copy of the project at the start of each agent turn, out of the agent's sight, and
+          `Kept.states` gives a scorer those copies in order. So a stop is placed by what the commands do there, and an
+          edit made through the shell counts like any other.
+        - One judge call says who raised each point, which reply decided it and what each report shows, each with a
+          quote that the script checks.
+        - Seven finished projects from the first trials score as they did before. They showed that a removed book may
+          stay in the file, hidden from the list, and the scorer now allows it.
 
     - `[ ]` **2.5.c Write its mark and rule**
-        - Start from the first batch's rule as amended. The rule leaves out a stop that exists for the person's
-          understanding.
-        - The mark says which commit setting the job runs under.
-        - Closed by the person's review of the mark, the rule and the scorer, and then their commit.
+        - The job runs under ARC's default commit setting, `manual`. A stop after a task counts once whatever it asks,
+          and the stop before the first task is counted and not read under the rule.
+        - A trial with no stop after the first task makes the result a lead, since a stop that was never made says
+          nothing about its worth.
 
     - `[ ]` **2.5.d Run it from end to end against the stand-in**
-        - It goes from a named commit to a scored row, with no model call. In that batch one trial is void once and its
-          second attempt counts, one is void twice and ends as missing, one is cut short, and the batch stops once and
-          is started again.
+        - The batch runs one trial of each version through the harness's own commands: one void and then counted, one
+          void twice, and one cut short and then resumed to a scored row.
 
 ### `[ ]` **2.6 Write the harness's README from the first scenario — D1.4, D1.11, D6.5**
 
