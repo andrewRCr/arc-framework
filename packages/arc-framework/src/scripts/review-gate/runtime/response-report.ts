@@ -162,12 +162,6 @@ function completePassStage(result: ReviewResult | undefined, published: boolean 
   return lineage.vehicleKind === "singleton" ? "design-unit-before-publication" : "errand-before-opening";
 }
 
-/** name how to take the pass after finishing the original pending approval */
-export function lateHeldPassRemedy(result: ReviewResult, published: boolean, hosted: ResponseHostedFacts | undefined): string {
-  return "This approval is pending without an additional complete pass. Send the first answer again to finish the approval, "
-    + `then take the extra pass via ${additionalPassCommand[completePassStage(result, published, hosted?.refusedHostedCompletion)]}.`;
-}
-
 function renderFixReads({ assessment, proposal, criteria }: ProposedResponseReportInput): string[] {
   const { fixReader } = assessment;
   const codeRead = fixReader === undefined ? undefined : describeCodeFixRead(fixReader);

@@ -135,7 +135,7 @@ it.each(["ordinary", "successor"] as const)("refuses to add a pass to a pending 
   resolve.mockClear();
 
   await expect(respond(answer)).rejects.toMatchObject({ code: "invalid-input",
-    message: expect.stringMatching(/Send the first answer again to finish the approval.*arc review status --ceiling-override/u) });
+    message: expect.stringMatching(/Send the first answer again to finish the approval, then make its fixes.*next review or landing question/u) });
   expect(append).not.toHaveBeenCalled();
   expect(resolve).not.toHaveBeenCalled();
   expect(savePass).not.toHaveBeenCalled();

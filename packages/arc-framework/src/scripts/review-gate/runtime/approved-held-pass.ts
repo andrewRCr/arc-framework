@@ -13,7 +13,6 @@ import type { ReviewResult } from "../core/review-result.js";
 import type { ReviewPolicyCommandRequest } from "../policy/review-policy-driver.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { answeredPassHold, type NativeExtraPassInput } from "./native-extra-pass.js";
-import { lateHeldPassRemedy } from "./response-report.js";
 import type { RespondCommandDependencies, RespondRequest } from "./respond-command.js";
 
 type Approval = Extract<RespondRequest, { dispositions: unknown }>;
@@ -40,9 +39,12 @@ Promise<{ passHeld?: true }> {
   return basis === undefined || (basis.kind === "producer" && basis.producerId === result.producerId) ? {} : { passHeld: true };
 }
 
+const LATE_HELD_PASS_REMEDY = "This approval is pending without an additional complete pass. Send the first answer again to finish the "
+  + "approval, then make its fixes. Choose the extra pass at the next review or landing question.";
+
 /** read the refusal when a replay would add a held pass to a pending approval */
 export async function readLateHeldPassRemedy(request: Approval, result: ReviewResult,
-  dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "readAnsweredPassHold" | "readPublishedSingleton" | "readProposalHostedFacts">):
+  dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "readAnsweredPassHold">):
 Promise<string | undefined> {
   const pass = request.conditionalNextPassAuthorization;
   if (pass === undefined || dependencies.readAnsweredPassHold === undefined) return undefined;
@@ -50,10 +52,8 @@ Promise<string | undefined> {
   if (record === null || record.currentDispositionSetId !== request.dispositions.dispositionSet.dispositionSetId) return undefined;
   const node = currentApprovedDispositionNode(record);
   if (node.policyProjectionPending !== true || node.heldPassPending === true) return undefined;
-  if (await dependencies.readAnsweredPassHold(result, request.policyRequest.target, pass) === undefined) return undefined;
-  const published = request.policyRequest.target.pullRequest !== null || await dependencies.readPublishedSingleton?.(result) === true;
-  const hosted = result.kind === "hosted" ? await dependencies.readProposalHostedFacts?.(result) : undefined;
-  return lateHeldPassRemedy(result, published, hosted);
+  return await dependencies.readAnsweredPassHold(result, request.policyRequest.target, pass) === undefined
+    ? undefined : LATE_HELD_PASS_REMEDY;
 }
 
 /**
