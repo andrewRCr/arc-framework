@@ -416,4 +416,49 @@ and these five changes read by no independent reader.
 - **The rule that a reconcile needs the base's history explained** is gone from `main` (#1596), so the specification no
   longer lists it as pending.
 
+## The prerequisite, checked at `1d4c0cc257`
+
+Read in source on right-sizing's branch before it took in `main` or had its last full review. No test was run. All six
+items hold.
+
+| Item                                                     | Where                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| the merge act answers `act-ready` or `closure-open`      | `resolveErrandActClosure`                              |
+| a branch with no required check waits, then `unreported` | `observeRequiredChecks`, `evaluateReadyCheckpoint`     |
+| both merge commands read closure live                    | `runErrandMerge`, `runIntegrationMerge`                |
+| both observe again when the base moves during a refusal  | `reobserveErrandAfterBaseMove`, `runIntegrationMerge`  |
+| the checkpoint plans before it reads closure             | `checkpointIntegration`, `checkpointSingleton`         |
+| no base merge needs the base's history explained         | `composeCheckpointMovementPlan`, `manualBaseReconcile` |
+
+**To check again** once that branch contains `main`: only what changed after this commit in the files named above and
+below, `checks-await.ts`, `status.ts`, `merge-method.ts`, and the workflows, methods and rules that D8 names.
+
+### A1: review before an Errand's base merge
+
+Right-sizing's review ran its checkpoint with a review pending, and the branch gained a base merge. `677b35ec03` made
+`reviewBeforeReconcile` report the open review first, and let through only what waits for the merge (`waitsForBase`).
+This design moves an Errand's base merge ahead of its ask, so its merge act meets the same case. The specification left
+the order to the workflow, and no criterion covered it.
+
+### A2: the count of approvals asked again
+
+- `integrationApprovalAskedAgain` reads the result's reason even where the result is not an invalidation, and
+  `HEAD_MUST_CHANGE` holds `checks-failed`. D7 keeps the approval and gives that reason on a branch that names no
+  required check.
+- `reconcileMeasures` counts `head` for every base merge on an Errand. That was right while each one followed an
+  approval.
+- **For the build:** a method that is now forbidden reads as unknown in the count today, since `methodChanges` compares
+  only a validated method.
+
+### For the task list
+
+- `ErrandBaseReconcileInputSchema` is strict in all three of its forms, so the fact that no approval was given yet needs
+  an optional member there. The checkout's record of an unfinished conflict keeps the same input, so it carries the
+  member too. The `autonomy-levels` unit plans to add one of its own, for the generation of a grant, and reads the merge
+  act's result: it relies on the printed command, and stops on `reconcile-regenerable` as on a conflict.
+- That unit also renames `DEV-RULES.ARC.md` § Review-Increment Invariant and rewrites its first paragraph. Whichever
+  lands second keeps the other's text.
+- `reconcile-regenerable` now has a command that runs: on an Errand it is the by-hand merge, and the checkpoint reports
+  it as a conflict. Only a delivery's result still prints `--regenerate-roadmap`.
+
 ---
