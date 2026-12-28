@@ -162,3 +162,22 @@
   `agents/openai.yaml`; and how an installed project moves over without leaving old copies. Amend ADR-011. First-class
   support for further tools stays with `agent-platform-support`.
 - _Captured during:_ planning what a first-time user sees before launch
+
+### `[ ]` **Decide which skills earn a place, and keep only those**
+
+- _Shapes:_ `` the skill inventory (beside the draft's section on `arc-setup` and `arc-verify`, and entry `f4ac45f5` on `arc-plan`) ``
+- _Created:_ `2026-12-28`
+- _Id:_ `c4a22cb2`
+
+- _Observation:_ fourteen skills ship. Several repeat what a workflow already runs: `generate-tasks` runs the
+  `task-audit` method on each phase, and `planning-review` runs `design-audit` at draft readiness and spec
+  finalization. `arc-task-review` differs: its questions (where the work departed from the task, which reading of an
+  unclear task was chosen, what was noticed and left) are in no workflow, and the task loop's completion report asks
+  only for a summary of changes. In about five weeks of this project's Claude Code sessions, `arc-verify`, `arc-setup`,
+  `arc-task-review`, `arc-design-audit` and `arc-recover` never ran, and `arc-plan` ran twice.
+- _Approach:_ fewer is better: a skill stays only if a person or an agent has a use for it that no workflow covers.
+  For each of the fourteen, choose keep, keep for the person only (`disable-model-invocation: true` takes the
+  description out of the agent's context in Claude Code), fold into a workflow, or remove. If `arc-task-review` goes,
+  first move the questions worth keeping into the completion report. A setup or recovery skill can be rare and still
+  needed, so low use alone doesn't decide it. Settle any rename here, before people outside the project learn the names.
+- _Captured during:_ planning what a first-time user sees before launch
