@@ -351,8 +351,9 @@ rules' tests.
 
 - **Nights.** A night is one `schedule` run of `full-portability.yml` on `main`; a dispatch on `main` is never one. The
   derivation reads only completed runs, and attempt 1 of each night, whose report artifacts keep their attempt in their
-  names, so a rerun night still gives samples. A dispatch on any branch is read only when its run ID is named. The
-  table records every run ID and attempt read.
+  names, so a rerun night still gives samples. A dispatch on any branch is read only when its run ID is named. A
+  derivation that writes records every run ID and attempt it read in the table; one that changes nothing prints them
+  (§ 8.6).
 - **The window** is the last nights, as many as the nights-read setting, plus any runs named.
 - **Samples.** Every passing case row in a JSON report (`status` `passed`, with its `duration`), on any of the three
   platforms and every timing job's report included, is a sample of that case, and only samples size a class or a
@@ -487,19 +488,19 @@ only those a row reaches, and writes each that no row reaches by the rule for a 
 **8.4 Lists.** Each run prints:
 
 - what could come down (A13): declarations, project defaults and factors whose samples over the runs read would fit
-  something lower with the margin, leaving out any case with a timeout among the runs read, with a failure in a report
-  without the shard record, or hidden on a platform, having no passing sample there under a file or enclosing suite that
-  a report with the record shows failing there with an error of its own, a file that did not load included, and any
-  lowering that would take a declaration below its floor (1.8) or break an ordered pair (1.6, A7). Nothing is listed
-  while a platform has no report among the runs read. A declaration or default is listed only when every case it reaches
-  has a passing sample among the runs read and none is left out, so a case skipped on every platform keeps it off the
-  list. Each lowering starts from the value the run leaves, after its own raises, and is tested alone, with every other
-  class and factor as the run leaves them; the session rechecks those it takes together (1.8). A factor's lower value is
-  its fitted one (1.1), listed only when a ratio was measured for it and it is below the current factor, and when every
-  case that ran or was hidden on that platform among the runs read, apart from one at a limit a test checks (1.9), maps
-  to its declaration, has a passing sample there, is left out for none of the reasons above and would still fit there;
-  its item notes that it also shortens every helper limit and class call there, which no sample measures. Otherwise the
-  list gives the reason it is withheld;
+  something lower with the margin, leaving out any case with a timeout among the runs read or with a failure in a report
+  without the shard record, any case on a platform where the checkout's known-failures list holds a failure of its file
+  or an enclosing suite and no night read gives it a passing sample there, and any lowering that would take a
+  declaration below its floor (1.8) or break an ordered pair (1.6, A7). A declaration or default is listed only when
+  every case it reaches has a passing sample among the runs read and none is left out, so a case skipped on every
+  platform keeps it off the list. Each lowering starts from the value the run leaves, after its own raises, and is
+  tested alone, with every other class and factor as the run leaves them; the session rechecks those it takes together
+  (1.8). A factor's lower value is its fitted one (1.1), listed only when a ratio was measured for it and it is below
+  the current factor, no case is left out on that platform for the known-failures list, and every case that ran on that
+  platform among the runs read, apart from one at a limit a test checks (1.9), maps to its declaration, has a passing
+  sample there, is left out for none of the reasons above and would still fit there; its item notes that it also
+  shortens every helper limit and class call there, which no sample measures. Otherwise the list gives the reason it is
+  withheld;
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
 - cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
@@ -613,9 +614,9 @@ The new ADR (§ 14) is written with the build and delivered in this change.
 - **One pull request.** This change and the known-failures change (§ 13) both edit `full-portability.yml` and its
   contract tests; whichever lands second merges the other.
 - **`store-cross-call-sharing`** raises no existing limit. The cases it adds carry their own named limits, which join
-  the inventory if it lands first and take a class under the lint rule if it lands after. Once its retained
-  `update-ref --stdin` process per store call makes store cases cheaper, the next re-derivation lists their limits to
-  come down, for a session to lower.
+  the inventory if it lands first and take a class under the lint rule if it lands after. Once its retained `update-ref
+  --stdin` process per store call makes store cases cheaper, their limits can come down from the come-down list (§ 8.4),
+  for a session to lower.
 - **The review and candidate suites** are derived now with the rest, and re-derived when a later change rewrites them.
 - **Boundary:** one design unit (`assess-boundary-fit`: `stays one design unit`). It is one concern, hosted time limits,
   with one measurement. The forecast change set is about 6,000 to 7,000 lines across about 600 files, almost all
@@ -912,14 +913,9 @@ This change lands when:
     watchdog timer uses a bare value.
 18. **The first derivation lowers nothing** (A11): in its diff no effective limit on any platform is below the one it
     replaces, and no factor is below 1.
-19. **The come-down list offers only lowerings the runs read allow** (A13): the script's tests list a declaration or
-    default only when every case it reaches has passing samples among all the runs read, nights and named runs alike,
-    every one of which still fits with the margin, and none is left out, a case skipped everywhere or hidden keeping it
-    off; test each lowering alone from the value the run leaves after its own raises; list a factor at its fitted value
-    only when a ratio was measured and every case that ran or was hidden on its platform, apart from a limit a test
-    checks, maps and has passing samples there that still fit, and otherwise with its reason; list nothing while a
-    platform has no report among the runs read; and list none that takes a limit below its floor, a hook default's
-    included, or breaks an ordered pair.
+19. **The come-down list offers only what § 8.4 allows** (A13): the script's tests cover each condition of § 8.4's first
+    item for a declaration, a default and a factor, among them a case the known-failures list hides, each lowering
+    tested alone from the value the run leaves after its own raises, and the floors and ordered pairs.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -970,5 +966,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
 - **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
   _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
-- **A13** — 2026-12-28 — design: the come-down list counts every run read, one lowering at a time. _Supersedes:_
-  § 1.8 ¶4, § 8.3 ¶8, § 8.4 ¶2, § 8.6 ¶1. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
+- **A13** — 2026-12-28 — design: the come-down list counts every run read, one lowering at a time. _Supersedes:_ § 1.8
+  ¶4, § 6 ¶1, § 8.3 ¶8, § 8.4 ¶2, § 8.6 ¶1, § 12 ¶8. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
