@@ -16,7 +16,7 @@ export {
 
 export {
     generateSkills, writeSkillOutputs, skillGitignoreEntries,
-    removeArcSkills, removeUnchangedSkillCopies, writtenSkillDirs,
+    removeArcSkills, removeUnchangedSkillCopies, usedSkillCopies, writtenSkillDirs, skillSourceName,
     parseSkillFrontmatter, buildCodexYaml,
     type SkillOutput, type SkillGenerationIO, type SkillRemovalIO,
     type SkillGenerationResult, type SkillFrontmatter, type SkillCopyCleanup,

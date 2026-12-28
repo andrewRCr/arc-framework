@@ -17,7 +17,9 @@ import {
   skillGitignoreEntries,
   removeArcSkills,
   removeUnchangedSkillCopies,
+  usedSkillCopies,
   writtenSkillDirs,
+  skillSourceName,
   detectExistingSkillDirs,
   resolveSkillTargets,
   type SkillCopyCleanup,
@@ -71,7 +73,7 @@ export interface JoinResult {
   stateOffBranch: boolean;
   /** Skill directories removed from tools this checkout no longer uses. */
   removedSkills: string[];
-  /** Edited skill directories left in place for those tools. */
+  /** Skill directories left in place because they hold content ARC did not install. */
   keptSkills: string[];
 }
 
@@ -97,11 +99,13 @@ interface LeftoverSkillOptions {
   existingSkillDirs: readonly string[];
   /** directories the new selection writes to */
   usedDirs: readonly string[];
+  /** copies the new selection loads, from `usedSkillCopies` */
+  usedCopies: ReadonlySet<string>;
 }
 
 /** remove the copies ARC made for the recorded and the installed tools outside the directories still in use */
 async function removeLeftoverSkillCopies(options: LeftoverSkillOptions): Promise<SkillCopyCleanup> {
-  const { cwd, io, templateDir, skillNames, recordedTools, existingSkillDirs, usedDirs } = options;
+  const { cwd, io, templateDir, skillNames, recordedTools, existingSkillDirs, usedDirs, usedCopies } = options;
   // with no tools selected, as when only the role changes, the installed tools stay in use
   if (usedDirs.length === 0) return { removed: [], kept: [] };
   const arcDir = materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" }));
@@ -113,11 +117,14 @@ async function removeLeftoverSkillCopies(options: LeftoverSkillOptions): Promise
 
   const installedHashes = new Map<string, string[]>();
   for (const name of skillNames) {
-    const current = hashContent(await io.readFile(join(templateDir, "system", ".internal", "skills", name, "SKILL.md")));
-    const installed = manifest?.files[`system/.internal/skills/${name}/SKILL.md`]?.pristine_hash;
-    installedHashes.set(name, installed === undefined ? [current] : [current, installed]);
+    installedHashes.set(name, [hashContent(await io.readFile(join(templateDir, "system", ".internal", "skills", name, "SKILL.md")))]);
   }
-  return removeUnchangedSkillCopies({ cwd, skillDirs, installedHashes, readFile: io.readFile });
+  // the manifest also names skills this version no longer ships
+  for (const [path, { pristine_hash: installed }] of Object.entries(manifest?.files ?? {})) {
+    const name = skillSourceName(path);
+    if (name !== undefined && installed !== undefined) installedHashes.set(name, [...installedHashes.get(name) ?? [], installed]);
+  }
+  return removeUnchangedSkillCopies({ cwd, skillDirs, installedHashes, usedCopies, readFile: io.readFile });
 }
 
 // --- Orchestrator ---
@@ -178,9 +185,6 @@ export async function runJoin(options: JoinOptions): Promise<JoinResult> {
     { readFile: io.readFile },
     skillNames,
   );
-  const leftover = await removeLeftoverSkillCopies({
-    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: await readRecordedTools(io.exec), usedDirs: skillResult.targetDirs,
-  });
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 
   await writeArcIgnoreBlocks(cwd, skillGitignoreEntries(skillResult.targetDirs), io.readFile, io.writeFile, io);
@@ -191,6 +195,12 @@ export async function runJoin(options: JoinOptions): Promise<JoinResult> {
   });
 
   await writeEditorDocumentsOrThrow(cwd, io.exec, nodeEditorDocumentsFs, undefined, io.writeEditorDocuments);
+
+  // clean up just before recording the new tools, so a join that stops earlier leaves the old ones working
+  const leftover = await removeLeftoverSkillCopies({
+    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: await readRecordedTools(io.exec),
+    usedDirs: skillResult.targetDirs, usedCopies: await usedSkillCopies(cwd, skillResult.targetDirs, skillNames),
+  });
 
   // Persist tool selection for future reconfigure
   if (prompts.tools.length > 0) {
@@ -232,7 +242,7 @@ export interface JoinReconfigureResult {
   tools: string[];
   /** Skill directories removed during cleanup. */
   removedSkills: string[];
-  /** Edited skill directories left in place for tools no longer selected. */
+  /** Skill directories left in place because they hold content ARC did not install. */
   keptSkills: string[];
 }
 
@@ -288,18 +298,19 @@ export async function runJoinReconfigure(
   );
   const newTargetDirs = new Set(skillResult.targetDirs);
 
-  // Clean up skill files from dirs that are no longer targets
-  const dirsToClean = oldTargetDirs.filter((d) => !newTargetDirs.has(d));
-  const removedSkills = await removeArcSkills(dirsToClean, cwd, removeIO, skillNames);
-  const leftover = await removeLeftoverSkillCopies({
-    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: previousTools, usedDirs: skillResult.targetDirs,
-  });
-
   // Write new skill files
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 
   // Update the ignore blocks with the new skill directories
   await writeArcIgnoreBlocks(cwd, skillGitignoreEntries(skillResult.targetDirs), io.readFile, io.writeFile, io);
+
+  // clean up just before recording the new tools, so a switch that stops earlier leaves the old ones working
+  const dirsToClean = oldTargetDirs.filter((d) => !newTargetDirs.has(d));
+  const usedCopies = await usedSkillCopies(cwd, skillResult.targetDirs, skillNames);
+  const removedSkills = await removeArcSkills(dirsToClean, cwd, removeIO, skillNames, usedCopies);
+  const leftover = await removeLeftoverSkillCopies({
+    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: previousTools, usedDirs: skillResult.targetDirs, usedCopies,
+  });
 
   // Persist new tool selection
   if (prompts.tools.length > 0) {

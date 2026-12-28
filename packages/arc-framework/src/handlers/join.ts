@@ -165,10 +165,10 @@ async function loadJoinSkillNames(templateDir: string): Promise<readonly string[
   return claimedSkillNamesForCommand(table, listing);
 }
 
-/** name the edited copies a tool switch left, so the person can move them */
+/** name the copies a tool switch left, so the person can move them */
 function reportKeptSkills(kept: readonly string[]): void {
   if (kept.length === 0) return;
-  p.log.warn(`Kept edited skill files from a tool you no longer use:\n${kept.map((dir) => `  ${dir}`).join("\n")}\n`
+  p.log.warn(`Kept skill files that differ from the ones ARC installed for a tool you no longer use:\n${kept.map((dir) => `  ${dir}`).join("\n")}\n`
     + "Move them aside to stop that tool loading them.");
 }
 
