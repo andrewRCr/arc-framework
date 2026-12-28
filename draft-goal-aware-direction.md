@@ -13,7 +13,7 @@
 ## Continuity
 
 - **Readiness:** maturing. What a person writes, what ARC shows, how an entry leaves and the boundary with
-  `work-item-relations` are settled. What is open is four decisions for the Owner, then detail.
+  `work-item-relations` are settled. What is open is five decisions for the Owner, then detail.
 - **Scope in work:** the goals half of the purpose above, which is the two documents and the places ARC shows them. The
   recommender this unit was created for leaves for a unit of its own, which is decided (§ Scope boundary). § Carried for
   the split holds its design until the cut moves it. The purpose line changes only by the Owner's decision, which is
@@ -31,10 +31,12 @@
     1. the purpose line and done signal, and each cut beyond the split (§ Scope boundary lists them all);
     2. who may change the project document (§ Who may change it);
     3. whether ARC removes a delivered entry itself (§ How an entry leaves);
-    4. the documents' names (§ Unknowns and Assumptions).
+    4. the documents' names (§ Unknowns and Assumptions);
+    5. the guards against drift: flags in the block, a third housekeeping step, and one confirmation of the whole order
+       after 30 days (§ Keeping it true).
 - **Open, detail:** how much of the order the block prints, what the personal document's template says, and the grammar
   for outcome headings.
-- **Next:** settle the four decisions; run the inbound pass over this unit's eleven entries; extract the recommender
+- **Next:** settle the five decisions; run the inbound pass over this unit's eleven entries; extract the recommender
   with `arc decompose --extract`; assess readiness.
 
 ---
@@ -143,7 +145,12 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 - **What is added:** one record read to `arc status --project` and to session start, two with a personal document.
 - **What it grows with:** the entries in the document. Delivered entries leave (§ How an entry leaves), so that count
   follows what is ahead, not what is finished.
-- **Where state comes from:** the listing of open units that both commands already read.
+- **Where state comes from:** the lifecycle listing `readLifecycleView` returns, which `arc status --project` reads and
+  session start reads for paused work (`session-init/paused-work.ts`). The spec confirms that every between-units path
+  already makes that read. If one does not, the lines add a read that grows with open units, not finished ones.
+- **What a landing does not remove:** outcomes, entries that name no unit, and work in Later that never starts. Those
+  leave by a person's act. Their number follows what people write, not what finishes, and the record's size cap
+  (`PROJECTED_RECORD_MAX_BYTES`, 1 MiB) is the hard bound.
 - **Names that listing lacks,** in `arc status --project` only: one lookup each. A name the store no longer has takes
   the lineage read that `resolveStoreProjectDependencies` already makes for a dependency in that condition, once per
   render.
@@ -182,7 +189,6 @@ Three guards, the first two of which need nobody to do anything:
    that fixes it:
     - listed work that is all over, which reaches the block only when the removal at landing could not run or the entry
       was added afterwards;
-    - a unit that was renamed, shown under its current name;
     - a unit that was split or abandoned, shown with what replaced it;
     - a `By` date that has passed;
     - work running that no entry names.
@@ -191,10 +197,10 @@ Three guards, the first two of which need nobody to do anything:
    changed or confirmed the order in 30 days, it shows the whole order once and asks whether it still holds. The 30 is
    fixed, with no setting until there is a case for one.
 
-**Renames and splits.** `arc rename` rewrites the name in the document, as `planRenameReferences` does for `Depends On`
-today. A split rewrites nothing in another record today: each dependent applies it from its own checkout with `arc
-design-unit reconcile`. The project document has no owning checkout, so its flag carries the replacement and anyone
-applies it.
+**Renames and splits.** `arc rename` rewrites the name in the document, as `planRenameReferences` rewrites `Depends On`
+today, so a rename needs no flag. A split is different. `projectDecomposeDependencies` rewrites `Depends On` on a
+dependent still in the backlog, and a started dependent applies the change from its own checkout with `arc design-unit
+reconcile`. A cut's map has no slot for an entry, so the document's flag carries the replacement and anyone applies it.
 
 **Not caught.** An order that changed in someone's head before anything started. No record contradicts the document, so
 it stays wrong until the confirmation comes round. The nearer guard is the session-start line: a session that starts a
@@ -268,6 +274,9 @@ The lean for open item 2 is the project inbox's rule: anyone who can push ARC's 
 - **Outcome headings need a grammar change.** `ENTRY_CONFIGS` gives each entry list fixed section names. A heading a
   person names, with fields of its own, is new to the parser and to entry merge. If that proves costly, the spec may
   keep one flat list and mark which entries are outcomes. The decision here is how the file reads to a person.
+- **Order under merge is unchecked.** The order is the one fact these documents author. What entry merge does when two
+  clones reorder the same list has not been read on `shared-inbox-model`'s branch. If it cannot keep an order, the
+  Errand queue's fractional ranks are the existing answer (`strategy-storage-evolution.md`, Principle 7).
 - **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
   today. `history-policy` decides what may be rewritten, and the reader has to survive that or say what it lost
   (`strategy-storage-evolution.md`, Principle 11).
@@ -345,7 +354,10 @@ Also for that unit, from the hand-kept plan:
 - a stance on what to favor, which there is finishing verified open work before starting new heavy work;
 - a limit on how many units run at once, and lanes for Errands, as inputs to its capacity mode;
 - the two questions it has to answer: what should start beside what is in motion, and whether anything could be moving
-  that is not.
+  that is not;
+- offering paused work that can resume, and pauses open to takers (inbound entry `f121cc42`);
+- a recheck of what rested on privacy (inbound entry `c4477e1d`): the text below calls the personal document
+  unpublished, and it narrates where a person's order and the project's differ on that footing.
 
 ### The gap when the work in motion is occupied
 
@@ -499,10 +511,8 @@ whether `Priority` weakens to a tiebreaker. Watch, don't pre-solve.
 
 - The two file names, the list name the commands take, and where each file is projected.
 - Placement on the entry commands (before, after, under an outcome), and adding an entry through `arc route --to`.
-- Order under concurrent edits: file position with line merge, or the Errand queue's fractional ranks
-  (`strategy-storage-evolution.md`, Principle 7).
-- Whether the stored record keeps a unit's UID behind the name a person types (the same strategy, Principle 12). Names
-  resolve by current or former name, as `spec-shared-inbox-model.md` § D2.4 resolves a wait.
+- Whether the stored record keeps a unit's UID behind the name a person types (`strategy-storage-evolution.md`,
+  Principle 12). Names resolve by current or former name, as `spec-shared-inbox-model.md` § D2.4 resolves a wait.
 - That lookup also resolves an open Errand's name, which would let an entry name one.
 - How many entries an outcome prints before "N more", and the block's JSON form.
 - Where the Direction line sits in `ORIENTATION_SURFACE_ORDER`.
