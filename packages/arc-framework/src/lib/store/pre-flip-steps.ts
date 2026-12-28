@@ -99,14 +99,14 @@ export function entryRemovalsStep(): string {
     + " no reason for a removal.";
 }
 
-/** Name where the Errand queue is read, or the command that writes it.
+/** Name how the Errand queue is read or changed in a checkout.
  * @param operation - Read the queue or set it.
  * @returns The pre-flip step.
  */
 export function errandQueueStep(operation: "read" | "set"): string {
-  return operation === "set" ? "Mark and order the queue with arc user inbox-mark-execute-bound."
-    : `The queue is the execute-bound entries in the Errand section of ${personalInbox()}, in file order; arc errand next`
-      + " offers its head.";
+  return operation === "set" ? `Edit the queue marks and order in the Errand section of ${personalInbox()}.`
+    : `Queued entries are the marked entries in the Errand section of ${personalInbox()}, in file order. arc errand next`
+      + " offers the first queued entry.";
 }
 
 /** Name the archive sweep that closes a cohort's tracked file.

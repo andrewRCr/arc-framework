@@ -75,7 +75,7 @@ describe("Errand signal entry", () => {
     const agenda = await compile(input);
     expect(agenda.orientation).toEqual({ shape: "subject", subject: { kind: "errand", key: "personal:11111111" } });
     expect(agenda.steps).toEqual(expect.arrayContaining([{
-      type: "render", surface: "errand-next", text: expect.stringMatching(/^Next execute-bound Errand: personal:11111111 \(version v1:[0-9a-f]{16}\)\.$/u),
+      type: "render", surface: "errand-next", text: expect.stringMatching(/^Next queued Errand: personal:11111111 \(version v1:[0-9a-f]{16}\)\.$/u),
     }]));
     expect(agenda.steps.at(-1)).toEqual({ type: "fragment", target: {
       kind: "workflow", path: ".arc/system/workflows/arc/supplemental/run-errand.md",
@@ -92,7 +92,7 @@ describe("Errand signal entry", () => {
     const passedOver = [expect.stringMatching(/^Left out personal:11111111: The entry needs a decision/u), expect.stringMatching(/^Left out personal:22222222: The entry waits/u)];
     input.signals = { errand: true, next: true };
     expect(await setQueue(inbox.context, personal("11111111", "22222222", "33333333"))).toMatchObject({ state: "set" });
-    expect(await surface()).toMatchObject({ text: [expect.stringMatching(/^Next execute-bound Errand: personal:33333333 \(version v1:[0-9a-f]{16}\)\.$/u), ...passedOver], last: { type: "fragment", args: { fromInbox: "personal:33333333" } } });
+    expect(await surface()).toMatchObject({ text: [expect.stringMatching(/^Next queued Errand: personal:33333333 \(version v1:[0-9a-f]{16}\)\.$/u), ...passedOver], last: { type: "fragment", args: { fromInbox: "personal:33333333" } } });
     expect(await setQueue(inbox.context, personal("11111111", "22222222"))).toMatchObject({ state: "set" });
     expect(await surface()).toMatchObject({ text: ["No queued Errand is ready to start.", ...passedOver], last: { type: "gate", kind: "stop" } });
   });
@@ -102,7 +102,7 @@ describe("Errand signal entry", () => {
     input.signals = { errand: true, next: true };
     const agenda = await compile(input);
     expect(agenda.steps.find(step => step.type === "render" && step.surface === "errand-next"))
-      .toMatchObject({ type: "render", surface: "errand-next", text: "No execute-bound Errand is queued." });
+      .toMatchObject({ type: "render", surface: "errand-next", text: "No Errand is queued." });
     expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "stop", autoProceed: false });
     expect(agenda.steps.filter(step => step.type === "offer" || step.type === "fragment")).toEqual([]);
   });
@@ -113,7 +113,7 @@ describe("Errand signal entry", () => {
     input.signals = { errand: true, next: true };
     const agenda = await compile(input);
     const step = agenda.steps.find(step => step.type === "render" && step.surface === "errand-next");
-    expect(step).toMatchObject({ text: expect.stringContaining("queue unavailable") });
+    expect(step).toMatchObject({ text: expect.stringContaining("The Errand queue could not be read safely. queue unavailable") });
     expect(step).toMatchObject({ text: expect.stringContaining("Resolve the reported identity, inbox read, or lock failure.") });
     expect(step).toMatchObject({ text: expect.stringContaining("arc errand next --json") });
     expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "stop", autoProceed: false });

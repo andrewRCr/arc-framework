@@ -38,10 +38,10 @@ export type InboxSurvivor = z.infer<typeof InboxSurvivorSchema>;
 export const InboxStateResultSchema = z
   .object({
     routableCount: z.number().int().nonnegative().describe(
-      "Counts routable (well-formed, non-held) personal inbox entries, excluding entries already execute-bound or queued.",
+      "Counts routable (well-formed, non-held) personal inbox entries, excluding queued entries.",
     ),
     executeBoundCount: z.number().int().nonnegative().describe(
-      "Counts execution-bound personal inbox entries identified by disposition or queue membership, excluded from routableCount.",
+      "Counts queued personal inbox entries identified by disposition or queue membership, excluded from routableCount.",
     ),
     housekeepNeeded: z.boolean(),
     survivors: z.array(InboxSurvivorSchema).optional(),

@@ -70,7 +70,7 @@ export function buildErrandNextResult(
       reason: resolution.reason,
       remedy,
       retryCommand: "arc errand next --json",
-      recommendedPromptText: "The execute-bound Errand queue could not be read safely: "
+      recommendedPromptText: "The Errand queue could not be read safely. "
         + `${resolution.reason} ${remedy} Retry with \`arc errand next --json\`.`,
     });
   }
@@ -83,7 +83,7 @@ export function buildErrandNextResult(
       nextAction: "none",
       nextOffer: null,
       recommendedPromptText: (resolution.leftOut ?? []).length + (resolution.skipped ?? []).length === 0
-        ? "No execute-bound Errand is queued." : "No queued Errand is ready to start.",
+        ? "No Errand is queued." : "No queued Errand is ready to start.",
     });
   }
   return ErrandNextResultSchema.parse({
@@ -93,7 +93,7 @@ export function buildErrandNextResult(
     state: "available",
     nextAction: "open-errand",
     nextOffer: { ...resolution.nextOffer, parentCheckoutPath: null },
-    recommendedPromptText: `Next execute-bound Errand: ${formatErrandOffer(resolution.nextOffer)}.`,
+    recommendedPromptText: `Next queued Errand: ${formatErrandOffer(resolution.nextOffer)}.`,
   });
 }
 

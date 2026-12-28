@@ -26,7 +26,7 @@ export function resolveExecutionStartupOffer(options: {
   if (listing.diagnostics.length > 0) {
     return {
       kind: "refused",
-      reason: `Malformed execute-bound Errand queue. ${listing.diagnostics.join(" ")}`,
+      reason: `Malformed Errand queue. ${listing.diagnostics.join(" ")}`,
     };
   }
   const next = listing.entries[0];
@@ -63,7 +63,7 @@ export function resolveExecutionNextOffer(options: {
   const entries = listing.entries;
   const completedTitle = options.completedTitle?.trim() ?? null;
   if (completedTitle !== null && entries.some((entry) => entry.title === completedTitle)) {
-    return { kind: "refused", reason: `Completed capture '${completedTitle}' remains execute-bound.` };
+    return { kind: "refused", reason: `Completed capture '${completedTitle}' is still queued.` };
   }
   const next = entries[0];
   return {

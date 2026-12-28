@@ -64,8 +64,8 @@ describe("pre-flip steps", () => {
   });
 
   it("errand queue names its read separately from its write", () => {
-    expect(errandQueueStep("read")).toMatch(/execute-bound entries in the Errand section of INBOX\.USER\.md.*arc errand next/u);
-    expect(errandQueueStep("set")).toBe("Mark and order the queue with arc user inbox-mark-execute-bound.");
+    expect(errandQueueStep("read")).toMatch(/Queued entries are the marked entries in the Errand section of INBOX\.USER\.md.*arc errand next/u);
+    expect(errandQueueStep("set")).toBe("Edit the queue marks and order in the Errand section of INBOX.USER.md.");
   });
 
   it("cohort close and remove name the tracked file's archive sweep and deletion", () => {

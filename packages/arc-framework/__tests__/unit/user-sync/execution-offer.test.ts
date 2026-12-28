@@ -33,7 +33,7 @@ describe("execute-bound next offer", () => {
       parentCheckoutPath: null,
     })).toMatchObject({
       kind: "refused",
-      reason: expect.stringContaining("Malformed INBOX.USER entry heading"),
+      reason: expect.stringMatching(/^Malformed Errand queue\. .*Malformed INBOX\.USER entry heading/u),
     });
   });
 
@@ -57,7 +57,7 @@ describe("execute-bound next offer", () => {
   it("refuses a completed subject that remains marked and malformed queue state", () => {
     expect(resolveExecutionNextOffer({
       content: MARKED_INBOX, completedTitle: "First", parentCheckoutPath: null,
-    })).toMatchObject({ kind: "refused", reason: expect.stringContaining("remains") });
+    })).toMatchObject({ kind: "refused", reason: "Completed capture 'First' is still queued." });
     expect(resolveExecutionNextOffer({
       content: MARKED_INBOX.replace("- _Disposition:_ `execute-bound`", "- _Disposition:_ broken"),
       completedTitle: null, parentCheckoutPath: null,
