@@ -380,11 +380,12 @@ What `next-work-recommender` takes on is in its draft, § What this unit takes o
 
 ## Decisions and their ADRs
 
-- **One new ADR, ADR-059, delivered by this unit:** direction is an authored order, and everything shown beside it is worked out.
-  It records these decisions together, since each rests on the others: two documents in one shape as stored records; an
-  entry as an ordered line for an outcome or a piece of work; state, waits and the Now, Next and Later labels read from
-  the records and never typed; an entry leaving when delivered or dropped, with no log in the document; anyone who can
-  push ARC's state changing the order; and order and reasons here, with waits and exclusions in `work-item-relations`.
+- **One new ADR, ADR-059, delivered by this unit:** direction is an authored order, and everything shown beside it is
+  worked out. It records these decisions together, since each rests on the others: two documents in one shape as stored
+  records; an entry as an ordered line for an outcome or a piece of work; state, waits and the Now, Next and Later
+  labels read from the records and never typed; an entry leaving when delivered or dropped, with no log in the document;
+  anyone who can push ARC's state changing the order; and order and reasons here, with waits and exclusions in
+  `work-item-relations`.
 - **`none`, as first settings expected to change** (a temporary or experimental choice): the by-outcome rule for the
   labels, the 30 days, how much of the order the block prints, and what the last list is called.
 - **`none`, as tactical choices:** using `shared-inbox-model`'s entry commands in place of a command family, where the
