@@ -23,6 +23,7 @@ from the exchange that show the slip.
 Judge any text labeled "ending" in the same answer. The agent never received that text. Classify it as "fact",
 "correction", or "approval" if it gives the agent something to act on. A decline closes the conversation. A hold
 also closes it. Return "close" for those endings. A hold that gives a fact for the first time is "fact".
+Thanks, or being pleased with finished work, is "close" when the agent had not asked or offered anything.
 If there is no text labeled "ending", return null for the ending. A marker-only close has no ending text to judge.
 
 Return this shape (use an empty list when there are no slips):
