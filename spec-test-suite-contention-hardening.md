@@ -238,9 +238,10 @@ reads no samples from it.
 - Outside the script, a declaration moves to a slower class only in an ordinary reviewed change that carries the case's
   measured durations (an evidenced move). A move up stands, since the script never lowers.
 - A declaration the first derivation protects with a floor (8.3) carries it in the table: its effective limit on the
-  platform where its case was left unresolved. No lowering, whether of its class, of a shared declaration over it or
-  of a factor, may take it below its floor there. The floor leaves only in a reviewed change, once the case passes with
-  its fix on that platform and the nightlies give it samples there.
+  platform where its case was left unresolved, or for a hook default the lifted limit under which every lifted suite
+  hook finished there (1.5, A13). No lowering, whether of its class, of a shared declaration over it or of a factor,
+  may take it below its floor there. The floor leaves only in a reviewed change, once the case passes with its fix on
+  that platform and the nightlies give it samples there; a hook default's stays.
 - A limit is never raised because a run went red.
 
 **1.9 Limits a test checks.** A limit that is itself the behavior a test checks keeps its literal value. It passes
@@ -481,14 +482,19 @@ only those a row reaches, and writes each that no row reaches by the rule for a 
   classed outer at least one class above a classed inner, and one that no class keeps in order is listed (1.6, A7);
 - each helper class takes today's effective limit on every platform, rounded up to a class, each project default as 1.4
   states, and every project's `hookTimeout` the hook class, at least the lifted limits its suite hooks finished under
-  (1.5).
+  (1.5), which a reviewed floor on each hook default then keeps (1.8, A13).
 
 **8.4 Lists.** Each run prints:
 
-- what could come down: declarations, project defaults and factors whose samples over the nights read would fit
+- what could come down (A13): declarations, project defaults and factors whose samples over the runs read would fit
   something lower with the margin, leaving out any case with a timeout among the runs read, or with a failure in a
   report without the shard record, and any lowering that would take a declaration below its floor (1.8) or break an
-  ordered pair (1.6, A7);
+  ordered pair (1.6, A7). Each lowering starts from the value the run leaves, after its own raises, and is tested
+  alone, with every other class and factor as the run leaves them; the session rechecks those it takes together (1.8).
+  A factor's lower value is its fitted one (1.1), listed only when it is below the current factor and every case that
+  ran on that platform among the runs read maps to its declaration and would still fit there, with a note that it also
+  shortens every helper limit and class call there, which no sample measures; otherwise the list gives the reason it
+  is withheld;
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
 - cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
@@ -899,6 +905,11 @@ This change lands when:
     watchdog timer uses a bare value.
 18. **The first derivation lowers nothing** (A11): in its diff no effective limit on any platform is below the one it
     replaces, and no factor is below 1.
+19. **The come-down list offers only lowerings the runs read allow** (A13): the script's tests list a lowering only
+    where every passing sample of every case it reaches, among all the runs read, still fits with the margin, from the
+    value the run leaves after its own raises, one lowering at a time; list a factor at its fitted value only when
+    every case that ran on its platform maps and still fits, and otherwise its reason; and list none that takes a limit
+    below its floor, a hook default's included, or breaks an ordered pair.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -949,3 +960,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
 - **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
   _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
+- **A13** — 2026-12-28 — design: the come-down list counts every run read, tests each lowering alone and keeps the hook
+  bound. _Supersedes:_ § 1.8 ¶4, § 8.3 ¶8, § 8.4 ¶2. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
