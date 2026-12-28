@@ -31,8 +31,6 @@ import type { Store } from "../../../src/lib/store/contract.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { SlugSchema, canonicalDigest } from "../../../src/lib/kernel/index.js";
-import { seedLocalReviewLaunch } from "../../helpers/store/review-launch.js";
-import { createReviewOutcomePort } from "../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
 import { performedEvidenceFixture } from "../../fixtures/review-evidence.js";
@@ -42,6 +40,7 @@ import { publishNativeReviewPerformance } from "../../../src/scripts/review-gate
 import { readLaneProgressOwner } from "../../../src/scripts/review-gate/lane-progress.js";
 import { livePredecessorReviewAttempt } from "../../../src/scripts/review-gate/lane-progress-supersession.js";
 import { createLocalPrepareDependencies } from "../../../src/scripts/review-gate/runtime/local-prepare-composition.js";
+import { readReviewLaunchSource } from "../../../src/scripts/review-gate/runtime/review-launch-source.js";
 import { resolveLocalReviewInvocation } from "../../../src/scripts/review-gate/runtime/local-review-invocation.js";
 import { LocalPrepareRequestSchema } from "../../../src/scripts/review-gate/runtime/local-prepare.js";
 import { inRepoStore } from "../../helpers/store/in-repo-ports.js";
@@ -60,10 +59,13 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     if (errand.kind !== "errand") throw new Error("Expected Errand");
     await h.seedErrand(errand);
   } else {
-    const primary = await h.seedMeta("example", { owner: "test-user", branch: null }, { kind: "active" }, {
+    const primary = await h.seedMeta("example", { owner: "test-user", branch: null,
+      design: ["spec-example.md"], taskList: "tasks-example.md" }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
     const owner = primary.reference.owner;
+    await h.seed(recordReferences["work-item/spec"](owner), "# Example\n");
+    await h.seed(recordReferences["work-item/task-list"](owner), "# Tasks\n\n## Success Criteria\n\n- [x] The example changes.\n");
     await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify(singletonPendingBoundary(owner)));
   }
   const head = "a".repeat(40), base = "b".repeat(40);
@@ -122,6 +124,8 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     { match: ["for-each-ref", "--format=%(refname)", "refs/arc/review/local/"], responses: [() => ({ stdout: [...pins.keys()].join("\n") })] },
     { match: ["rev-parse", "HEAD"], responses: [() => ({ stdout: currentHead })] },
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
+    { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [() => ({ stdout: currentHead })] },
+    ...[base, head, advancedHead].map(oid => ({ match: ["rev-parse", "--verify", oid], responses: [{ stdout: oid }] })),
     { match: ["rev-parse", "--verify", "HEAD"], responses: [() => ({ stdout: currentHead })] },
     { match: ["cat-file", "-t", advancedHead], responses: [{ stdout: "commit" }] },
     { match: ["merge-base", "--all", base, advancedHead], responses: [{ stdout: base }] },
@@ -209,10 +213,22 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     undefined, { ...checkout, store: override?.store ?? checkout.store, workItem: override?.workItem, projectId: createProjectIdentityReader(checkout.store) });
     return JSON.parse(output) as unknown;
   }, run: async (input: unknown = request, workItem?: OwnerIdentity) => {
-    let output = "";
-    await handleReviewLocalPrepare("-", { resolveRoot: () => checkout.cwd,
-      readText: async () => JSON.stringify(input), write: text => { output += text; }, setExitCode: () => {} },
-    undefined, { ...checkout, rawGit, workItem, projectId: createProjectIdentityReader(checkout.store) });
+    const run = async (submitted: unknown) => {
+      let output = "";
+      await handleReviewLocalPrepare("-", { resolveRoot: () => checkout.cwd,
+        readText: async () => JSON.stringify(submitted), write: text => { output += text; }, setExitCode: () => {} },
+      undefined, { ...checkout, rawGit, workItem, projectId: createProjectIdentityReader(checkout.store) });
+      return output;
+    };
+    let output = await run(input);
+    if (output.includes("A fresh local review requires a launch.")) {
+      const { basis } = await readReviewLaunchSource(checkout, branch);
+      output = await run({ ...LocalPrepareRequestSchema.parse(input), launch: {
+        schemaVersion: 1, purpose: "follow-up", criteriaReaderUnavailable: true,
+        sizedAt: { repositoryId: projectId, headSha: currentHead, basis },
+        marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:src/example.ts", deviation: null }],
+      } });
+    }
     const result = JSON.parse(output) as unknown;
     const prepared = LocalPrepareCommandEnvelopeSchema.safeParse(result);
     if (prepared.success && prepared.data.state === "ready" && prepared.data.payload.operationRef !== undefined) {
@@ -642,13 +658,6 @@ it.each(["work-unit", "errand"] as const)("binds a %s response proposal from the
       evidenceUrlOrId: "source:src/example.ts:7" }],
   }));
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
-  if (vehicle === "work-unit") {
-    const reference = parseReviewSourceReference(attested.payload.receiptRef, "attested-local", true);
-    if (!("workItem" in reference)) throw new Error("Expected the native singleton source");
-    const outcome = await createReviewOutcomePort(h.store, reference.workItem).read(prepared.payload.operationId);
-    if (outcome === null) throw new Error("Expected the attested singleton look");
-    await seedLocalReviewLaunch(h.store, reference.workItem, outcome.value);
-  }
   const resumed = LocalResumeCommandEnvelopeSchema.parse(await h.resume(prepared.payload.operationId));
   if (resumed.state !== "respond-to-findings") throw new Error(JSON.stringify(resumed));
   expect(resumed.payload.responsePlan.source).toEqual({ kind: "attested-local", receiptRef: attested.payload.receiptRef });

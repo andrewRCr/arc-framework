@@ -16,6 +16,11 @@ import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
+import { makeGitExec } from "../helpers/integration.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
@@ -454,8 +459,19 @@ it("does not meet the publication bar with a local result from before launches",
     changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
   await writeFile(join(root, ".git", "prepublication-change-set.json"), JSON.stringify(routingFacts));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target" } }));
-  const historical = await prepareLocal(root, undefined, env);
-  await finishClean(root, historical, "historical-local-pass");
+  // an older build stored the result with no launch beside it
+  const store = selectStore(createDefaultStorePorts({ checkoutRoot: root }));
+  const listing = await store.list({ family: "work-item", kind: "work-item/meta" });
+  if (listing.status !== "ok" || listing.result.status !== "complete") throw new Error("Expected the design unit's listing");
+  const owner = listing.result.records[0]?.reference.owner;
+  if (owner?.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the design unit's generation");
+  const exec = makeGitExec(root);
+  const { family, projectId } = createReviewCompositionContext({ cwd: root, exec, workItem: owner });
+  if (family.mode !== "stored") throw new Error("Expected native review records");
+  const target = await deriveLocalReviewTarget({ cwd: root, exec, baseRef: "main", repositoryId: await projectId() });
+  await family.ports.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({ target, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
+    vehicle: { kind: "work-unit", identity: "example" },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: target.headSha } })));
   const result = await prePublication(root, env);
   expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({
     policy: { state: "ready", nextAction: "local-prepare" },

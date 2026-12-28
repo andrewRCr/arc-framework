@@ -43,6 +43,12 @@ export async function listLiveReviewLaunches(store: Store, owner: OwnerIdentity)
   return history.filter(({ value }) => isLiveReviewVehicle(current, value.binding.kind));
 }
 
+/** list the live vehicle's launches in the selected repository */
+export async function listRepositoryReviewLaunches(store: Store, owner: OwnerIdentity, repositoryId: string): Promise<ReviewLaunch[]> {
+  return (await listLiveReviewLaunches(store, owner)).map(({ value }) => value)
+    .filter(launch => launch.repositoryId === repositoryId);
+}
+
 /** publish a new launch atomically with the versions inspected for it */
 export async function createReviewLaunch(store: Store, owner: OwnerIdentity, value: ReviewLaunch,
   observed: readonly StoreRecord[]): Promise<StoredReviewFact<ReviewLaunch>> {
@@ -56,11 +62,15 @@ export async function createReviewLaunch(store: Store, owner: OwnerIdentity, val
   return { reference, version: RecordVersionSchema.parse(result.writes[0]?.version), value: launch };
 }
 
+/** keep the launches whose intents have not been replaced */
+export function activeReviewLaunches(launches: readonly ReviewLaunch[]): ReviewLaunch[] {
+  const superseded = new Set(launches.map(launch => launch.supersedes));
+  return launches.filter(launch => !superseded.has(launch.id));
+}
+
 /** return the admitted request IDs of current intents in an owner's complete launch history */
 export function reviewLaunchRequestIds(launches: readonly ReviewLaunch[]): ReadonlySet<string> {
-  const superseded = new Set(launches.map(launch => launch.supersedes));
-  return new Set(launches.flatMap(launch => launch.codeRead === undefined || superseded.has(launch.id)
-    ? [] : [launch.codeRead.requestId]));
+  return new Set(activeReviewLaunches(launches).flatMap(launch => launch.codeRead === undefined ? [] : [launch.codeRead.requestId]));
 }
 
 /** count launched standard producers through the selected producer's own logical pass */

@@ -1,6 +1,6 @@
 /** Native local review defaults publish portable results from their authenticated checkout owner. */
 import { mkdir, writeFile } from "node:fs/promises";
-import { launchSizing } from "../helpers/review-protocol.js";
+import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { join } from "node:path";
 import { writeFakeProgram } from "../helpers/fake-program.js";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -246,6 +246,18 @@ async function fixtureLocalLaunch({ h, git, base, primary, invoke }:
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:example.ts", deviation: null }] };
 }
 
+it("requires sizing and a launch for the first local review of a design unit", async () => {
+  const fixture = await localReviewCheckout(true);
+  const { h, primary, invoke } = fixture;
+  const request = localPrepareRequest();
+  const launch = await fixtureLocalLaunch(fixture, true);
+  expect(await invoke(handleReviewLocalPrepare, request, h.native, [1])).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringMatching(/changeset resolve.*local prepare/u) },
+  });
+  expect(await listReviewLaunches(h.reference.store, primary.reference.owner)).toEqual([]);
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launch })).toMatchObject({ state: "ready" });
+}, 60_000);
+
 it("admits and attests a launched redo at logical pass two after an older failed pass", async () => {
   const { h, owner, base, outcomes, invoke, launch, request } = await launchableLocalReview();
   const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
@@ -405,12 +417,15 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
   const original = (await listReviewLaunches(store, owner)).at(-1)?.value;
   const heldPass = original?.codeRead?.heldPass;
   if (original === undefined || heldPass === undefined) throw new Error("Expected the launch to name the hold");
+  const effective = { ...original, id: randomUUID(), supersedes: original.id,
+    recordedAt: new Date(Date.parse(original.recordedAt) + 1).toISOString() };
+  await createReviewLaunch(store, owner, effective, []);
   const { operationId, operationRef, target: { headSha } } = prepared;
   const cancel = { schemaVersion: 1, operationId, operationRef };
   const cancelled = LocalCancelCommandEnvelopeSchema.parse(await invoke(handleReviewLocalCancel, cancel));
   if (cancelled.state !== "cancelled" || !("continuation" in cancelled)) throw new Error(JSON.stringify(cancelled));
   expect(cancelled.continuation).toMatchObject({ argv: ["arc", "review", "local", "prepare", "-"],
-    stdin: { schemaVersion: 1, retryOfLaunchId: original.id } });
+    stdin: { schemaVersion: 1, retryOfLaunchId: effective.id } });
   expect(await invoke(handleReviewLocalCancel, cancel)).toMatchObject({ state: "cancelled", continuation: cancelled.continuation });
   const lookup = responsePolicyRequestFixture({ headSha });
   expect(await invoke(handleReviewResolve, { ...lookup, completedPasses: 0, attempts: [] }, h.native, null)).toMatchObject({
@@ -575,20 +590,43 @@ it("requires the exact launch ID when fresh preparation would duplicate unadmitt
 
 it("supersedes unadmitted intent when only the observed base tip changed", async () => {
   const fixture = await launchableLocalReview();
-  const { h, owner, git, base, invoke, request, launch } = fixture;
+  const { h, owner, git, base, invoke, request, launch, outcomes } = fixture;
   const first = await interruptAfterLaunch(fixture);
   const tree = await git("rev-parse", `${base}^{tree}`);
   const tip = await git("commit-tree", tree, "-p", base, "-m", "Advance the observed base");
   await git("update-ref", "refs/remotes/origin/main", tip);
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: first.id }, h.native, [1]))
     .toMatchObject({ error: { message: expect.stringContaining("head or base tip changed") } });
-  expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: first.id, launch })).toMatchObject({ state: "ready" });
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare,
+    { ...request, launchId: first.id, launch }));
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const history = await listReviewLaunches(h.reference.store, owner);
   expect(history).toHaveLength(2);
   expect(history[1]?.value).toMatchObject({ supersedes: first.id,
     codeRead: { requestId: first.codeRead?.requestId, baseTipSha: tip } });
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: first.id }, h.native, [1]))
     .toMatchObject({ error: { message: expect.stringContaining("superseded") } });
+  const effective = history[1]?.value;
+  if (effective?.codeRead?.kind !== "local" || !("artifacts" in effective)) throw new Error("Expected the replacement launch");
+  const { codeRead } = effective;
+  const store = h.reference.store;
+  const { supersedes: _supersedes, ...foreign } = effective;
+  void _supersedes;
+  await createReviewLaunch(store, owner, { ...foreign, id: randomUUID(), repositoryId: randomUUID(),
+    recordedAt: new Date(Date.parse(effective.recordedAt) + 1).toISOString(),
+    artifacts: { ...foreign.artifacts, design: [{ part: "spec", version: foreign.artifacts.taskList }] } }, []);
+  const dependencies = createLocalPrepareDependencies(await resolveLocalReviewInvocation(h.native));
+  expect.soft(await dependencies.launches?.findRead?.(codeRead.requestId)).toEqual(codeRead);
+  expect(await invoke(handleReviewLocalPrepare, request)).toMatchObject({ state: "ready", payload: {
+    operationId: prepared.payload.operationId, reviewerPayload: { design: prepared.payload.reviewerPayload.design },
+  } });
+  await invoke(handleReviewLocalAttest, { ...localReviewResult(prepared.payload, "replacement-review", []),
+    operationRef: prepared.payload.operationRef });
+  const beforeMergeBase = vi.fn(async () => {});
+  const { repositoryId, headSha, diffBaseSha } = prepared.payload.target;
+  expect(await readLatestReviewStartingPoint({ ...h.native, store, owner, outcomes, repositoryId, beforeMergeBase }))
+    .toEqual({ kind: "read", startingPoint: { headSha, diffBaseSha } });
+  expect(beforeMergeBase).toHaveBeenCalledTimes(1);
 }, 60_000);
 
 async function launchedFindingsProposal() {

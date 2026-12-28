@@ -10,6 +10,7 @@ import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-
 import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readLocalReviewReceipts } from "../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
+import { LocalPrepareRequestSchema } from "../../src/scripts/review-gate/runtime/local-prepare-request.js";
 import { resolveLocalReviewInvocation } from "../../src/scripts/review-gate/runtime/local-review-invocation.js";
 import { answeredStatements, evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
@@ -18,7 +19,8 @@ import {
   approvedRejection,
   continuation,
   invoke,
-  nameFixtureReviewInLaunch,
+  launchSizing,
+  localPrepareRequest,
   prepareLocal,
   seedReviewWorkUnit,
   type LocalPreparePayload,
@@ -175,6 +177,43 @@ async function startReview(withIntermediateCommit = false, scopeMode?: ReviewSco
   return pendingReview(root, await prepareLocal(root, undefined, undefined, scopeMode), scopeMode);
 }
 
+it("requires contributor disclosures for a launch that selects chunks", async () => {
+  const root = await createTempRepo("arc-evaluator-launch-scope-");
+  onTestFinished(() => cleanupTempDir(root));
+  await seedReviewWorkUnit(root, false, true);
+  const sizing = await invoke(root, ["review", "changeset", "resolve", "-"],
+    { schemaVersion: 1, forLaunch: true, scopeSelection: { mode: "chunked" } });
+  const request = { ...localPrepareRequest(), launch: {
+    schemaVersion: 1, ...launchSizing(sizing), scope: "chunked", purpose: "follow-up", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:reviewed.txt", deviation: null }],
+  } };
+  const args = ["review", "local", "prepare", "-", "--json"];
+  const prepared = await invoke(root, args, request);
+  expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
+  const replay = await prepareLocal(root);
+  expect(replay).toEqual(prepared.payload);
+  const review = await pendingReview(root, replay);
+  const stopped = await invoke(root, ATTEST, { ...operation(replay), result: report(replay, "aggregate", evaluatorDisclosure()) });
+  expect(stopped).toMatchObject({
+    state: "disclosure-missing", nextAction: "complete-disclosure",
+    payload: { condition: expect.stringContaining("the aggregate names no report of its own pass as assigned") },
+  });
+  await review.expectUnchanged();
+  await pendingReview(root, replay, "chunked");
+  await expectRecording(root, replay, report(replay, "aggregate", {
+    statements: answeredStatements({ otherReviews: [{ name: "chunk-report.md", origins: ["assigned"], samePassRunId: "chunk" }] }),
+    contributors: [{ reviewRunId: "chunk", statements: answeredStatements() }],
+  }), null);
+}, REVIEW_TIMEOUT_MS);
+
+it("refuses a launch scope that conflicts with the lane judgment", async () => {
+  const parsed = LocalPrepareRequestSchema.safeParse({ ...localPrepareRequest(),
+    launch: { schemaVersion: 1, purpose: "follow-up", marks: [], scope: "chunked" },
+    policyJudgment: { scopeMode: "whole-target" },
+  });
+  expect(parsed.success).toBe(false);
+});
+
 describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the %s", (route) => {
   if (route === "in-repo store") useInRepoStoreForEach();
 
@@ -266,7 +305,6 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       payload: { responseSource: { kind: "attested-local", receiptRef: attested.receiptRef } },
     });
     const { responseSource } = reduced.payload as ReductionFindingsPayload;
-    await nameFixtureReviewInLaunch(root, prepared.operationId);
     const proposed = await approvedRejection(root, responseSource);
     expect(proposed.dispositionSet.findings).toEqual([expect.objectContaining({ findingId: FINDING.findingId })]);
   }, REVIEW_TIMEOUT_MS);
