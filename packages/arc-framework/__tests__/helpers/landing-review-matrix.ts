@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { namedCommand, type Printed } from "./landing-driver.js";
 import { acceptStop, applyReviewers, earlierHistory, firstRest, matrixSession, matrixWork, openPull, reviewCases, setReviewHistory,
-  waitsForMerge, type MatrixSession, type MatrixWork, type OpenReview, type Place, type Rest, type ReviewCase, type Work } from "./landing-review-matrix-cases.js";
+  waitsForMerge, type MatrixSession, type MatrixWork, type OpenReview, type Place, type Rest, type DecisionGroup, type ReviewCase, type Work } from "./landing-review-matrix-cases.js";
 import { object, omittedOwnerValues, printedSteps, runStep, snapshot, statusAction, stepKey, stepValues, storedState }
   from "./landing-review-matrix-steps.js";
 import { suppliedInput, type Continuation } from "./review-continuation-walk.js";
@@ -403,7 +403,7 @@ async function continueAfterMissingStatusStep(f: MatrixWork, session: MatrixSess
   return first;
 }
 
-export function reviewLandingMatrix(work: Work, place: Place) {
+export function reviewLandingMatrix(work: Work, place: Place, group: DecisionGroup) {
   let fixture: MatrixWork;
   let base: Awaited<ReturnType<typeof snapshot>>;
   const cleanups: (() => unknown)[] = [];
@@ -420,8 +420,7 @@ export function reviewLandingMatrix(work: Work, place: Place) {
     }
     for (const cleanup of cleanups) await cleanup();
   });
-  const cases = reviewCases(work, place);
-  for (const row of cases.filter(entry => !unreachable(entry))) {
+  for (const row of reviewCases(work, place).filter(entry => entry.group === group && !unreachable(entry))) {
     it(row.name, async () => {
       const failures: string[] = [];
       const failure: Failure = (surface, step, result) => failures.push(`${row.name} · ${surface} · ${step}\n${JSON.stringify(result)}`);

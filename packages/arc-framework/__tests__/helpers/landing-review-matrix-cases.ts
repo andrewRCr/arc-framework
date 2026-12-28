@@ -23,17 +23,19 @@ const reviewers = [
   { name: "two pull-request reviewers", sources: [hosted, "coderabbit-pr"], unavailable: false },
   { name: "an unavailable local reviewer and a pull-request reviewer", sources: [local, hosted], unavailable: true },
 ] as const;
+/** each decision's group picks the test file that walks it, so the runners share the cases */
 const decisions = [
-  ["unread", "no read or decision"],
-  ["another", "a clean complete review and another chosen"],
-  ["stop", "a stop before the first review"],
-  ["fixed-stop", "a stop on findings with the approved fix made"],
-  ["ceiling", "a major finding fixed at the complete review limit"],
+  ["unread", "no read or decision", "reads"],
+  ["another", "a clean complete review and another chosen", "reads"],
+  ["stop", "a stop before the first review", "limits"],
+  ["fixed-stop", "a stop on findings with the approved fix made", "reads"],
+  ["ceiling", "a major finding fixed at the complete review limit", "limits"],
 ] as const;
+export type DecisionGroup = typeof decisions[number][2];
 type Decision = typeof decisions[number][0];
 
-export const reviewCases = (work: Work, place: Place) => reviewers.flatMap(reviewer => decisions.map(([decision, history]) => ({
-  work, place, reviewer, decision, name: `${work} ${place}, ${reviewer.name}, ${history}`,
+export const reviewCases = (work: Work, place: Place) => reviewers.flatMap(reviewer => decisions.map(([decision, history, group]) => ({
+  work, place, reviewer, decision, group, name: `${work} ${place}, ${reviewer.name}, ${history}`,
 })));
 export type ReviewCase = ReturnType<typeof reviewCases>[number];
 

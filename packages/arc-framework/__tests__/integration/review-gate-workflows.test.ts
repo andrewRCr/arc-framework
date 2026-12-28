@@ -177,11 +177,11 @@ describe("trusted review-gate workflows", () => {
     expect(steps.at(-1)?.name).toBe("Report test budget");
   });
 
-  it("runs four E2E shards from the declaration forecast", async () => {
+  it("runs eight E2E shards from the declaration forecast", async () => {
     const workflow = await read("ci.yml");
     const e2e = jobValue(workflow, "e2e");
     expect(e2e.name).toBe("E2E Tests (${{ matrix.shard }})");
-    expect(e2e.strategy).toEqual({ "fail-fast": false, matrix: { shard: [1, 2, 3, 4] } });
+    expect(e2e.strategy).toEqual({ "fail-fast": false, matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] } });
     const steps = e2e.steps as Array<Record<string, unknown>>;
     const runs = steps.map((step) => step.run)
       .filter((run): run is string => typeof run === "string" && run.includes("run-ci-checks.mjs run e2e test"));
