@@ -491,7 +491,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
       every entry stays, with a warning.
     - The result also gives each entry's place in the order, `not-due` included, and the list's size beside its cap.
 
-### `[ ]` **5.2 The reports and the size warning — D3.3, D3.4**
+### `[x]` **5.2 The reports and the size warning — D3.3, D3.4**
 
 - _Goal:_ Housekeeping can say how the pool is moving, and a list says that it is filling up before a write is refused.
 
@@ -502,7 +502,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - An entry that moved elsewhere counts as having left. A parked unit, and one being planned, count as started.
         - The dates are those of the clones that saved, so a wrong clock shifts what counts as 30 days ago.
 
-    - `[ ]` **5.2.b A list nearing its cap says so**
+    - `[x]` **5.2.b A list nearing its cap says so**
         - `fillingListWarnings` in `lib/store/filling-lists.ts` reads the sizes from the write's own result, so it adds
           no read. Every command that writes a list passes it that result, a start, an abandon and a partial close
           included.
