@@ -256,10 +256,6 @@ refusal fails without the observation wherever the store alone would merge the o
 
 - _Goal:_ A start takes the entry that the person or the queue's offer was looking at, or says what changed.
 
-- _Note:_ `review-orchestration-right-sizing` also changes `handlers/errand.ts`, `open.ts`, `open-runtime.ts`,
-  `store-runtime.ts` and the partial close. Read those files as they are on `main` before starting this task or the next
-  three.
-
     - `[x]` **3.2.a Plan the entry's part again when a start goes again**
         - `errand-start-entry.ts` checks the entry and plans its writes, and `writeTransform` in `store-runtime.ts` runs
           that plan again inside the claim. An ID drawn before the claim goes into every attempt.
@@ -274,15 +270,9 @@ refusal fails without the observation wherever the store alone would merge the o
         - `run-errand.md` still passes only the offer's key, until 5.5.
 
     - `[ ]` **3.2.c Say why a start was refused, in the command's result**
-        - `prepareHandlerErrandAdoption` throws a refusal as text, and the handler reports every one as the same general
-          error. Give the code, the remedy and any version found in the result of `arc errand open`, printed and as
-          JSON, for a refusal before the claim and for one from its transaction. The result's schemas are in
-          `errand/operation-result.ts` and `errand/result-common.ts`.
-        - Tasks 3.3 and 3.4 give theirs the same way.
-        - Build `test-first` (one behavior at a time):
-            - each refusal of a start, run through the command, gives its code: `changed-entry` with the version found,
-              `entry-gone` with any new home, `entry-held` and `entry-in-flight` with the Errand, `entry-moved` with the
-              place, `entry-conflicted`, and `offer-changed` with the current offer
+        - `errandEntryRefusalFields` in `result-common.ts` makes the fields for any Errand command. A link already returns
+          them, so its refusals are no longer errors.
+        - Refusals about the checkout or the Errand's name keep the shape they had.
 
 ### `[ ]` **3.3 A partial start checks before it takes the checkout — D1.4, D1.10**
 
