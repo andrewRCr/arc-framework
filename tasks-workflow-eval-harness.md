@@ -124,23 +124,23 @@ build will meet.
         - `hidden.search_repository` reads every file and every Git object, those no commit reaches included. The batch
           has still to call it (2.3).
 
-### `[ ]` **1.5 Run one trial an invocation and read its record — D3.3, D3.8, D3.13**
+### `[x]` **1.5 Run one trial an invocation and read its record — D3.3, D3.8, D3.13**
 
 - _Goal:_ One command runs exactly one trial and leaves a row that says what ran, on which ARC, with which models and
   tools, and at what cost.
 
-    - `[ ]` **1.5.a Hand the runner exactly one trial**
+    - `[x]` **1.5.a Hand the runner exactly one trial**
         - `runner.py` writes the task and an experiment of one version, and refuses anything that resolves to more than
           one trial before a model call, for each of the four multipliers. The runner's own refusal behind it is tested
           too.
         - It starts the runner through its Python interface and not its command line, which takes a dialog only with
           grading and no ungraded run with a dialog. Grading is off.
 
-    - `[ ]` **1.5.b Keep what differs by coding tool in one file**
+    - `[x]` **1.5.b Keep what differs by coding tool in one file**
         - `codingtool.py` reads every session under a role's home, counts each model answer once by its message ID, and
           names the models. A test reads the source to hold that nothing outside the harness reads the runner's formats.
 
-    - `[ ]` **1.5.c Write the trial's row**
+    - `[x]` **1.5.c Write the trial's row**
         - `trial.attempt` runs one attempt in the boundary and writes `attempt.json` last. When the runner is killed
           before it writes its record, the turns that had ended are still read from its events.
         - `ended_early` says what ended an attempt before its dialog did. Whether that voids it is decided in 2.2.
