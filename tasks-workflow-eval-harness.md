@@ -295,21 +295,21 @@ under the boundary.
   practices, the limits of every result, and where a kept trial's files are. Task 3.8 tests the steps, since its builder
   has only this file and the scenario's description.
 
-### `[ ]` **2.7 Prove the boundary with one ARC trial — D3.5, D6.6**
+### `[x]` **2.7 Prove the boundary with one ARC trial — D3.5, D6.6**
 
 - _Goal:_ An ARC session is seen to work from start to finish inside the boundary, and the machine is as it was, before
   any other scenario is built on that.
 
-    - `[ ]` **2.7.a Ask for the run**
+    - `[x]` **2.7.a Ask for the run**
         - One trial and the reading of the kept endings were approved under one cap. The batch's own cap was set below a
           trial's use, so that a void trial could not start a second.
 
-    - `[ ]` **2.7.b Try the slip check on the kept endings**
+    - `[x]` **2.7.b Try the slip check on the kept endings**
         - The check caught the approval among the 31 kept endings, and a second one in an early trial from before the
           first batch. It also took thanks for finished work as an approval, though the agent had asked nothing. One
           sentence in its prompt settles that, and a second reading of every ending confirmed it.
 
-    - `[ ]` **2.7.c Run the trial as a rehearsal and read it in full**
+    - `[x]` **2.7.c Run the trial as a rehearsal and read it in full**
         - The trial ran from session start to its second commit in 136 seconds and 1.79 million tokens, and was valid.
           Its log shows the model's host and one refused call to the npm registry. The machine's sign-in and
           configuration folder were as before, and no file held the token.
