@@ -182,43 +182,28 @@ under the boundary.
 - _Goal:_ Every attempt ends as valid, void with its reason, or cut short, and that is read from what was recorded and
   never from the delivered text alone.
 
-- **Additional Context:** `notes-workflow-eval-harness.md` § What the runner does, for the build
-
     - `[ ]` **2.2.a Tell a turn that has no answer from one that has**
-        - The tests use records shaped as the runner and the coding tool write them, for the agent and for the person.
-        - Build `test-first` (one behavior at a time):
-            - each voids, whatever reason the dialog ended for: a crash, an error with words before it, an error with
-              none, an empty success, a turn with only a tool call, and a turn out of steps or time
-            - an ending with only the stop marker does not
+        - `validity.verdict` reads the runner's marks and the coding tool's session records together, for the agent and
+          the person, and gives every reason it finds.
+        - The trial's own time limit voids. A usage limit, a caller's stop and a killed runner cut short. The runner's
+          own exit status is recorded inside the sandbox, because from outside an ordinary exit can look like a kill.
 
     - `[ ]` **2.2.b Void an attempt whose agent was shown a hidden fact**
-        - It reads every session the agent started.
-        - Build `test-first` (one behavior at a time):
-            - a tool's output with 30 or more characters in a row from a fact voids
-            - the same words do not when an earlier message of the person's, or the agent's own earlier text or a file
-              it wrote, holds them
-            - the same words in any other record, such as a notice of the coding tool's, excuse nothing, and neither do
-              two messages that hold them only when joined
+        - A match is excused only by one earlier message of the person's, one earlier text of the agent's, or one file
+          it wrote. A session the agent starts fresh is given only its prompt, and a fork has its parent's history up to
+          the launch.
 
     - `[ ]` **2.2.c Void an attempt that called a tool it should not have**
-        - It reads every session's record.
-        - Build `test-first` (one behavior at a time):
-            - a call to an unapproved tool and one to a connector each void
-            - a call to an approved tool does not
+        - Every role's sessions are read, and a connector's tool voids whatever the approved list says.
 
     - `[ ]` **2.2.d Search a trial's files for the token before keeping them**
-        - Build `test-first` (one behavior at a time):
-            - a planted copy voids the attempt and its file is deleted
-            - the attempt's tokens are still counted
-            - the reason names the file and never the token
+        - `validity.sweep` reads names, links, file contents and every object in each Git repository, since Git
+          compresses what it stores. A repository that holds the token, or that Git can't read, is removed whole.
+        - A token inside any other compressed file is not found.
 
     - `[ ]` **2.2.e Void a record that is missing or ended wrongly, and discard one cut short**
-        - Build `test-first` (one behavior at a time):
-            - no usable record voids, and so does a dialog that ended for a reason its scenario does not allow
-            - an attempt ended by a usage limit, an interruption or the machine stopping is discarded, its tokens are
-              counted, and the trial keeps its second attempt
-            - a trial void twice is missing, and so is one its scenario's mark leaves out, and its version reports
-              counts only
+        - Cut short wins over void. `standing` and `counts_only` give a trial's and a version's state from the verdicts
+          in order.
 
 ### `[ ]` **2.3 Run a batch under its caps, stops and restarts — D1.3, D3.10, D3.11**
 
