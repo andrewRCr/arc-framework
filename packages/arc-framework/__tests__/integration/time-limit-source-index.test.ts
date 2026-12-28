@@ -112,6 +112,15 @@ it("selects each registration, and it alone, at the location the runner records 
   }).map(({ id }) => id)).toEqual([]);
 });
 
+it("leaves the named project defaults without assertion uses in the package's own tests", () => {
+  const defaults = index.bindings.filter(({ binding }) => binding.file === "__tests__/helpers/project-time-limits.ts");
+  expect(defaults.map(({ binding }) => binding.name)).toEqual([
+    "INTEGRATION_HOOK_TIMEOUT", "UNIT_HOOK_TIMEOUT", "E2E_HOOK_TIMEOUT",
+    "INTEGRATION_CASE_TIMEOUT", "UNIT_CASE_TIMEOUT", "E2E_CASE_TIMEOUT",
+  ]);
+  expect(defaults.filter(({ mixed, uses }) => mixed || uses.length > 0)).toEqual([]);
+});
+
 it("reads the config's projects and finds no file that two of them collect", () => {
   const membership = projectMembership(index.projects);
   expect(index.projects?.length).toBeGreaterThan(0);

@@ -7,6 +7,7 @@ import type { DeclarationKind, FitClass, LimitDeclaration } from "../../../../sr
 import type { RaiseInput, RaisePlan } from "../../../../src/lib/time-limit-derivation/plan.js";
 import { planRaises } from "../../../../src/lib/time-limit-derivation/raise.js";
 import type { CaseSamples, DurationSample } from "../../../../src/lib/time-limit-derivation/samples.js";
+import { defaultCaseNeeds, projectDefaultFixture } from "../../../fixtures/time-limit-project-defaults.js";
 
 const file = "__tests__/integration/sample.test.ts";
 const archives: Record<DerivationPlatform, string> = {
@@ -43,6 +44,18 @@ function plan(cases: readonly CaseSamples[], declarations: readonly LimitDeclara
   return planRaises({ cases, table, settings, declarations, pairs: [], nameClass: linuxMs => `derived${linuxMs}ms`,
     ...changes });
 }
+
+it("sizes every inheriting case under its mapped project default in a later derivation", () => {
+  const { input, mapping, settings: fit } = projectDefaultFixture();
+  const result = plan(input.reading.cases, mapping.declarations, { table: input.table, settings: fit });
+  const cases = result.listed.filter(({ kind }) => kind === "default-case");
+
+  expect(cases).toHaveLength(6);
+  expect(cases).toEqual(expect.arrayContaining(defaultCaseNeeds(mapping, "laterMs").map(item => expect.objectContaining({
+    ...item, needs: expect.objectContaining(item.needs),
+  }))));
+  expect(result.raises).toEqual([]);
+});
 
 describe("factors", () => {
   it("writes a platform's fitted factor where it rose and keeps the current one where it fell", () => {

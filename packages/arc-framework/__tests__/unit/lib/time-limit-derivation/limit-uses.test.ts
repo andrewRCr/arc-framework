@@ -33,8 +33,8 @@ const files: Readonly<Record<string, string>> = {
     "runChild({ limit: NESTED_MS });"].join("\n"),
 };
 
-function port(): TestSourcePort {
-  const all = { ...Object.fromEntries(helpers.map(path => [path, disk.read(path) ?? ""])), ...files };
+function port(sources = files): TestSourcePort {
+  const all = { ...Object.fromEntries(helpers.map(path => [path, disk.read(path) ?? ""])), ...sources };
   return { list: directory => Object.keys(all).filter(path => path.startsWith(`${directory}/`)), read: path => all[path] };
 }
 
@@ -60,4 +60,66 @@ it("indexes each binding's uses as a case's, suite's or hook's limit or any othe
     ["__tests__/unit/nested.test.ts#NESTED_MS", true, ["case nested.test.ts:6:24", "other nested.test.ts:8:19"]],
     ["__tests__/unit/same-spelling.test.ts#LIFECYCLE_MS", false, ["case same-spelling.test.ts:4:29"]],
   ]);
+});
+
+function assertionBindings(...lines: readonly string[]) {
+  const file = "__tests__/unit/assertion.test.ts";
+  const source = ['import { expect, expect as check, it } from "vitest";', classFunction,
+    'const U = timeLimit("interim30s");', ...lines].join("\n");
+  return indexTestSources({ port: port({ [file]: source }), table, defaultExclude: [] })
+    .bindings.filter(({ binding }) => binding.file === file);
+}
+
+it.each([
+  "expect(actual).toBe(U);",
+  'check(actual).toHaveProperty("timeout", U);',
+])("leaves out the expected value in %s", assertion => {
+  expect(assertionBindings(assertion)).toMatchObject([{ binding: { name: "U" }, mixed: false, uses: [] }]);
+});
+
+it("keeps the actual, property name and poll timeout reads of a genuinely mixed binding", () => {
+  expect(assertionBindings(
+    'it("timed", () => {}, U);',
+    "expect(U).toBe(actual);",
+    "expect(actual).toHaveProperty(U, value);",
+    "expect.poll(fn, { timeout: U }).toBe(U);",
+  )).toMatchObject([{ binding: { name: "U" }, mixed: true, uses: [
+    { kind: "case", line: 4 }, { kind: "other", line: 5 }, { kind: "other", line: 6 },
+    { kind: "other", line: 7, column: 28 },
+  ] }]);
+});
+
+it("leaves out an inline nested expected object without crediting a second binding of the same value", () => {
+  expect(assertionBindings(
+    'const V = timeLimit("interim30s");',
+    'it("timed", () => {}, V);',
+    "expect(actual).toEqual({ project: { hookTimeout: U, U } });",
+  )).toMatchObject([
+    { binding: { name: "U" }, mixed: false, uses: [] },
+    { binding: { name: "V" }, mixed: false, uses: [{ kind: "case", line: 5 }] },
+  ]);
+});
+
+it("leaves out a local expected object through shorthand, aliases and repeated assertions", () => {
+  expect(assertionBindings(
+    "const unit = { testTimeout: U, hookTimeout: U };",
+    "const expected = { unit };",
+    "function useOtherUnit(unit) { startTimer(unit); }",
+    "expect(actual).toEqual(expected);",
+    "expect(actual).not.toEqual({ unit });",
+  )).toMatchObject([{ binding: { name: "U" }, mixed: false, uses: [] }]);
+});
+
+it("keeps the read into a local object that also escapes its expected uses", () => {
+  expect(assertionBindings(
+    "const expected = { timeout: U };",
+    "expect(actual).toEqual(expected);",
+    "startTimer(expected);",
+  )).toMatchObject([{ binding: { name: "U" }, mixed: true, uses: [{ kind: "other", line: 4 }] }]);
+});
+
+it("keeps the expected-looking read when a function parameter shadows Vitest's expect", () => {
+  expect(assertionBindings(
+    "function compare(expect) { expect(actual).toBe(U); }",
+  )).toMatchObject([{ binding: { name: "U" }, mixed: true, uses: [{ kind: "other", line: 4 }] }]);
 });

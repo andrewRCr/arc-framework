@@ -3,6 +3,7 @@
 import ts from "typescript";
 import { isSyntaxValueReference } from "../syntax-bindings.js";
 import { compareText } from "./arithmetic.js";
+import { AssertionReads } from "./assertion-reads.js";
 import { isBranching, type BindingRef, type LimitResolver, type LimitSource } from "./limit-sources.js";
 import { spotOf, type SourceModule, type SourceModules, type SourceSpot } from "./source-modules.js";
 
@@ -104,12 +105,13 @@ export class LimitUses {
 
   private collectUses(module: SourceModule, byId: ReadonlyMap<string, Entry>): void {
     const names = this.candidateNames(module);
+    const assertions = new AssertionReads(this.modules, module);
     for (const identifier of names.size === 0 ? [] : identifiers(module.source, names, [])) {
       if (!isSyntaxValueReference(identifier) || ts.isExportSpecifier(identifier.parent)) continue;
       const declared = this.modules.declared(module, identifier);
       const origin = declared.kind === "declaration" && ts.isVariableDeclaration(declared.node)
         ? this.entries.get(declared.node) : undefined;
-      const use = origin === undefined ? undefined : this.useAt(module, identifier);
+      const use = origin === undefined ? undefined : this.useAt(module, identifier, assertions);
       if (origin === undefined || use === undefined) continue;
       for (const { id } of origin.source.through) byId.get(id)?.uses.push({ ...use, via: origin.binding.id });
     }
@@ -131,7 +133,8 @@ export class LimitUses {
   }
 
   // what a reference limits, once it passes through wrappers, branches and `nestedRunLimit`; none when it binds another
-  private useAt(module: SourceModule, identifier: ts.Identifier): Omit<LimitUse, "via"> | undefined {
+  private useAt(module: SourceModule, identifier: ts.Identifier,
+    assertions: AssertionReads): Omit<LimitUse, "via"> | undefined {
     let current: ts.Node = identifier;
     for (let parent = current.parent; this.carries(module, parent, current); parent = current.parent) current = parent;
     const spot = spotOf(module, identifier.getStart());
@@ -139,6 +142,7 @@ export class LimitUses {
     if (registration !== undefined) return { ...spot, kind: registration.kind, registration: registration.id };
     const { parent } = current;
     if (ts.isVariableDeclaration(parent) && parent.initializer === current && this.entries.has(parent)) return undefined;
+    if (assertions.expected(identifier)) return undefined;
     return { ...spot, kind: "other" };
   }
 

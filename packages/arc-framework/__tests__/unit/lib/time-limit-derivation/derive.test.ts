@@ -5,6 +5,7 @@ import { readDerivation } from "../../../../src/lib/time-limit-derivation/readin
 import { outputDigest } from "../../../../src/lib/time-limit-derivation/record.js";
 import { readTableFile, writeTableFile, type DerivationTableFile } from "../../../../src/lib/time-limit-derivation/table-file.js";
 import { runTimeLimitDerivation } from "../../../../src/scripts/time-limit-derivation.js";
+import { defaultCases, projectDefaultFixture } from "../../../fixtures/time-limit-project-defaults.js";
 import { LINUX_REPORT, runReport } from "../../../helpers/time-limit-runs.js";
 
 const tablePath = "__tests__/helpers/time-limits.json";
@@ -562,4 +563,18 @@ it("places the explicit class exposed when a project's default edit is refused",
   ]) });
   expect(files.get(testPath)).toContain('it("inherited", () => {}, timeLimit("derived2000ms"));');
   expect(readTableFile(files.get(tablePath) ?? "").classes["kept"]).toBe(1200);
+});
+
+it.each(["firstMs", "laterMs"] as const)("places all six explicit classes from the project default samples (%s)", phase => {
+  const { input, ports } = projectDefaultFixture();
+  const table = phase === "firstMs" ? input.table : { ...input.table, derivation: prior.derivation };
+  const result = computeDerivation({ ...input, table }, ports);
+
+  expect(result.status).toBe("ready");
+  if (result.status !== "ready") return;
+  for (const { file, [phase]: ms } of defaultCases) {
+    const className = phase === "firstMs" ? `derived${ms}ms` : `interim${ms / 1000}s`;
+    expect.soft(result.edits.edits.filter(edit => edit.file === file).map(edit => edit.newText).join("\n"))
+      .toContain(`timeLimit("${className}")`);
+  }
 });

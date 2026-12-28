@@ -4,8 +4,9 @@ import type { TimeLimitFitSettings } from "../../../../src/lib/time-limit-deriva
 import type { DerivationPlatform } from "../../../../src/lib/time-limit-derivation/artifacts.js";
 import { planFirstDerivation, type FirstDerivationInput,
   type FirstDerivationSite } from "../../../../src/lib/time-limit-derivation/first-derivation.js";
-import type { PlatformLimits } from "../../../../src/lib/time-limit-derivation/limits.js";
+import { limitsOf, type PlatformLimits } from "../../../../src/lib/time-limit-derivation/limits.js";
 import type { CaseSamples } from "../../../../src/lib/time-limit-derivation/samples.js";
+import { defaultCaseNeeds, projectDefaultFixture } from "../../../fixtures/time-limit-project-defaults.js";
 
 const file = "__tests__/integration/example.test.ts";
 const settings: TimeLimitFitSettings = {
@@ -37,6 +38,22 @@ function plan(sites: readonly FirstDerivationSite[], overrides: Partial<FirstDer
 }
 
 const windowsTwice = [passed("Linux", "ratio", 100), passed("Windows", "ratio", 200)];
+
+it("sizes every inheriting case against its mapped default on the fresh ladder", () => {
+  const { input, mapping, settings: fit } = projectDefaultFixture();
+  const sites = mapping.declarations.map((declaration): FirstDerivationSite => ({
+    ...declaration, today: limitsOf(input.table, declaration.className), kind: "default",
+    option: declaration.binding?.name.endsWith("_HOOK_TIMEOUT") === true ? "hookTimeout" : "testTimeout",
+  }));
+  const result = plan(sites, { table: input.table, settings: fit, cases: input.reading.cases });
+  const cases = result.listed.filter(({ kind }) => kind === "default-case");
+
+  expect(result.status).toBe("ready");
+  expect(cases).toHaveLength(6);
+  expect(cases).toEqual(expect.arrayContaining(defaultCaseNeeds(mapping, "firstMs").map(item => expect.objectContaining({
+    ...item, needs: expect.objectContaining(item.needs),
+  }))));
+});
 
 describe("the fresh ladder", () => {
   it("starts from the smallest class named at a site and writes each rung through the highest one taken", () => {

@@ -10,6 +10,7 @@ import { readDerivation, type DerivationReading } from "../../../../src/lib/time
 import { mapRows, type MappedDeclaration, type MappingListing,
   type RowMapping } from "../../../../src/lib/time-limit-derivation/row-mapping.js";
 import type { SourceChanges } from "../../../../src/lib/time-limit-derivation/source-changes.js";
+import { defaultCases, projectDefaultFixture } from "../../../fixtures/time-limit-project-defaults.js";
 import { indexTestSources, type SourceIndexInput,
   type TestSourceIndex } from "../../../../src/lib/time-limit-derivation/source-index.js";
 import { readStops } from "../../../../src/lib/time-limit-derivation/stops.js";
@@ -225,6 +226,22 @@ function listedRows(listings: readonly MappingListing[], file?: string): string[
 }
 
 const cases = fixture("cases.test.ts");
+
+it("credits the inheriting rows once to each project's named case default", () => {
+  const { index, mapping } = projectDefaultFixture();
+
+  for (const { project, binding, file, fullName } of defaultCases) {
+    expect.soft(index.registrations.find(registration => registration.file === file)?.inherits)
+      .toMatchObject({ from: "default", project });
+    expect.soft(mapping.declarations.filter(site =>
+      site.cases.some(key => key.file === file && key.fullName === fullName))).toMatchObject([
+      { kind: "default", binding: { name: binding }, projects: expect.arrayContaining([project]), held: false },
+    ]);
+  }
+  expect(mapping.declarations.flatMap(({ cases: keys }) => keys)).toHaveLength(defaultCases.length);
+  expect(mapping.listings).toEqual([]);
+});
+
 const configDefault = spot("vitest.config.ts", "timeLimit(\"interim5s\")");
 
 describe("the locating run", () => {
