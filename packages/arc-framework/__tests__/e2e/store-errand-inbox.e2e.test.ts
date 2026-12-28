@@ -92,7 +92,7 @@ it("mints a text description and appends a listed capture when link evidence bec
   expect(initial.content).toMatch(/- _Id:_ `[a-f0-9]{8}`/u);
   expect(initial.content).toMatch(/- _Created:_ `\d{4}-\d{2}-\d{2}`/u);
   const args = ["errand", "link", slug, "--from-inbox", "project:12345678", "--json"];
-  expect(resultJson(await repo.arc(args), 1)).toMatchObject({ outcome: "error", error: { code: "locus.errand-link.inbox" } });
+  expect(resultJson(await repo.arc(args), 1)).toMatchObject({ outcome: "refused", reason: "entry-gone" });
   expect(await repo.read(primary.reference)).toEqual(primary);
   expect(await repo.read(reference)).toEqual(initial);
   expect(await readFile(markerPath(repo.root), "utf8")).toBe(marker);

@@ -354,13 +354,10 @@ it("refuses a full abandon collision, carries the survivor by its named repair, 
   const f = await repairCliFixture();
   const source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
-  const saved = source.result.saved, racing = Object.create(f.h.context.store) as Store;
-  let raced = false;
-  racing.batch = async input => {
-    if (!raced && input.provenance.verb === "errand-open") { raced = true; await editRecord(f, saved, saved.content.replace("Concern", "Survivor concern")); }
-    return f.h.context.store.batch(input);
-  };
-  expect(await repairCli(f, ["errand", "open", "collision", "--from-inbox", "project:12345678", "--json"], { store: racing })).toMatchObject({ result: { outcome: "applied" } });
+  const saved = source.result.saved;
+  expect(await repairCli(f, ["errand", "open", "collision", "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
+  // an edit saved from a copy older than the start brings the entry back
+  await editRecord(f, saved, saved.content.replace("Concern", "Survivor concern"));
   const beforeRefusal = success(await f.h.context.store.version());
   const refused = await repairCli(f, ["errand", "abandon", "collision", "--json"]);
   expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1 });

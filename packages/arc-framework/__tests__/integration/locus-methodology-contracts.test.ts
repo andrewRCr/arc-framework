@@ -40,7 +40,8 @@ describe("locus methodology contracts", () => {
     for (const reference of references) {
       expect(reference).toContain("arc errand next [--json]");
       expect(reference).toContain(
-        "arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] [--isolate] [--json]",
+        "arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] \\\n"
+          + "  [--expected-version <version>] [--from-offer] [--isolate] [--json]",
       );
       expect(reference).toContain("arc errand link <slug> --from-inbox <personal|project>:<id> [--json]");
       expect(reference).toContain("arc errand queue set <file|->");
