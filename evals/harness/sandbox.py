@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import math
 import os
@@ -14,9 +16,14 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Event, Thread
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from . import codingtool, toolset
 from .refusal import Refusal
+
+if TYPE_CHECKING:
+    from .launcher import Trial
 
 type Arg = str | Path
 type Bind = tuple[Arg, Arg, bool]  # source, destination, writable
@@ -27,6 +34,7 @@ _TOKEN_SETUP = ("claude setup-token\nSave the token in a private file outside th
 _FIXED = {"HOME": str(HOME), "USER": "user", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
           "TZ": "UTC", "TERM": "dumb", "SHELL": "/bin/sh", "npm_config_offline": "true"}
 _PROXY_URL = "http://127.0.0.1:3128"
+_SYSTEM = tuple(map(Path, ("/usr", "/bin", "/sbin", "/lib", "/lib64", "/lib32", "/etc")))
 
 _PAYLOAD = """
 import ctypes, errno, json, os, resource, sys
@@ -122,7 +130,7 @@ def _aliases(paths: set[Path]) -> set[Path]:
     return aliases
 
 
-def _hidden() -> list[Path]:
+def _hidden(private: Sequence[Path] = ()) -> list[Path]:
     home_dirs = {Path("/home"), Path("/root"), Path("/var/home"), Path.home()}
     with suppress(KeyError):
         home_dirs.add(Path(pwd.getpwuid(os.geteuid()).pw_dir))
@@ -131,7 +139,7 @@ def _hidden() -> list[Path]:
     for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "GNUPGHOME"):
         if (path := Path(os.environ.get(key, ""))).is_absolute():
             home_dirs.add(path)
-    homes = {p.resolve() for p in home_dirs if p.is_dir()}
+    homes = {p.resolve() for p in (*home_dirs, *private) if p.is_dir()}
     hidden = homes | _aliases(homes)
     hidden.update(Path(p).resolve() for p in
                   ("/run", "/var/run", "/tmp", "/var/tmp", "/mnt", "/media", "/sys", "/etc/claude-code")
@@ -196,7 +204,27 @@ def _base(bwrap: str, hidden: list[Path], binds: Sequence[Bind], cwd: Arg, *, ne
 
 
 def _nested(bwrap: str) -> list[str]:
-    return [bwrap, "--unshare-user", "--unshare-pid", "--die-with-parent", "--bind", "/", "/", "--proc", "/proc"]
+    return [bwrap, "--unshare-user", "--unshare-pid", "--die-with-parent", "--bind", "/", "/",
+            "--dev", "/dev", "--proc", "/proc"]
+
+
+def role_box(bwrap: str, binds: Sequence[Bind], cwd: Path, *, runtime: bool) -> list[str]:
+    """make a fresh mount and process view within the trial's filtered network"""
+    args = [bwrap, "--unshare-user", "--unshare-ipc", "--unshare-pid", "--die-with-parent",
+            "--new-session", "--dev", "/dev", "--proc", "/proc"]
+    for path in _SYSTEM:
+        args += ["--ro-bind-try", str(path), str(path)]
+    mounts, links = _tools(None, [Path("/")]) if runtime else ([], [])
+    if runtime:
+        mounts += _python_pins(Path(sys.executable).absolute(), [Path("/")])
+    for source, target, writable in [*binds, *mounts]:
+        if not any(Path(target).is_relative_to(path) for path in _SYSTEM):
+            args += ["--bind" if writable else "--ro-bind", str(source), str(target)]
+    for index in range(0, len(links), 3):
+        flag, source, target = links[index:index + 3]
+        if not any(Path(target).is_relative_to(path) for path in _SYSTEM):
+            args += [flag, str(source), str(target)]
+    return args + ["--chdir", str(cwd), "--"]
 
 
 def check() -> tuple[str, str]:
@@ -319,12 +347,12 @@ def _start(args: Sequence[Arg], timeout: float, ready: int, fds: tuple[int, ...]
 @contextmanager
 def _run(argv: Sequence[Arg], *, bwrap: str, binds: Sequence[Bind], cwd: Arg, env: Mapping[str, str],
          tools: toolset.Toolset | None, timeout: float, token: bytes = b"", socat: str = "",
-         proxy: subprocess.Popen[bytes] | None = None) -> Iterator[subprocess.Popen[bytes]]:
+         proxy: subprocess.Popen[bytes] | None = None, trial: Trial | None = None) -> Iterator[subprocess.Popen[bytes]]:
     if not (0 < timeout < math.inf):
         raise ValueError("A sandbox requires a finite positive timeout")
-    hidden = _hidden()
+    hidden = _hidden() if trial is None else _hidden([*trial.private, tools.folder])
     python = Path(sys.executable).absolute()
-    pins, links = _tools(tools, hidden)
+    pins, links = _tools(tools if trial is None else None, hidden)
     pins += _python_pins(python, hidden)
     if socat:
         pins += _pin(Path(socat), hidden) + _pin(Path(bwrap), hidden)
@@ -333,6 +361,9 @@ def _run(argv: Sequence[Arg], *, bwrap: str, binds: Sequence[Bind], cwd: Arg, en
         path.insert(1, str(Path(node).absolute().parent))
     env = {"PATH": ":".join(path), **env, **_FIXED}
     env.pop(codingtool.SIGN_IN, None)
+    if trial is not None:
+        pins += _python_pins(tools.python, hidden, tools.folder)
+        binds = [*binds, *trial.mounts(tools, bwrap, ":".join(path))]
     mounts = sorted([*pins, *binds], key=lambda bind: len(Path(bind[1]).parts))
     with _pipe() as (ready, ready_out), _pipe(token) as (token_in, _):
         base = [*_base(bwrap, hidden, [*mounts, *_token_masks(hidden, mounts)], cwd), *links]
@@ -341,7 +372,8 @@ def _run(argv: Sequence[Arg], *, bwrap: str, binds: Sequence[Bind], cwd: Arg, en
         if socat:
             # its own process namespace keeps the workload away from the forwarder
             base += ["--", python, "-Ic", _FORWARD, socat, *_nested(bwrap)]
-        with _start([*base, *payload], timeout, ready, (ready_out, token_in) if token else (ready_out,), proxy) as process:
+        fds = (ready_out, token_in) if token else (ready_out,)
+        with _start([*base, *payload], timeout, ready, fds, proxy) as process:
             yield process
 
 
@@ -397,10 +429,16 @@ def _proxy(bwrap: str, tools: toolset.Toolset, endpoint: codingtool.Endpoint, lo
 def filtered(argv: Sequence[Arg], *, binds: Sequence[Bind] = (), cwd: Arg = HOME,
              endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT, log: Arg,
              env: Mapping[str, str] | None = None, tools: toolset.Toolset | None = None,
-             timeout: float = 60) -> Iterator[subprocess.Popen[bytes]]:
+             timeout: float = 60, probe: bool = False, trial: Trial | None = None) -> Iterator[subprocess.Popen[bytes]]:
     """start a process with the trial token and access to the endpoint through the proxy"""
     bwrap, socat = check()
-    token = _token()
+    if probe:
+        address = urlsplit(endpoint.base_url or "")
+        if address.scheme != "http" or address.hostname != "127.0.0.2" or endpoint.hosts != (address.netloc,):
+            raise ValueError("A tool probe requires the loopback stand-in")
+        token = b"made-up-tool-inventory-token"
+    else:
+        token = _token()
     tools = tools or toolset.check()
     trial_env = {**(env or {}), **codingtool.environment(endpoint)}
     trial_env.update({key: _PROXY_URL for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")})
@@ -409,7 +447,8 @@ def filtered(argv: Sequence[Arg], *, binds: Sequence[Bind] = (), cwd: Arg = HOME
         bridge = Path(folder) / "proxy.sock"
         with _proxy(bwrap, tools, endpoint, Path(log), bridge, token) as proxy:
             with _run(argv, bwrap=bwrap, binds=[*binds, (bridge, "/run/egress.sock", False)], cwd=cwd,
-                      env=trial_env, tools=tools, timeout=timeout, token=token, socat=socat, proxy=proxy) as process:
+                      env=trial_env, tools=tools, timeout=timeout, token=token, socat=socat,
+                      proxy=proxy, trial=trial) as process:
                 bridge.unlink()
                 bridge.parent.rmdir()
                 yield process
