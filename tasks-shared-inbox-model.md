@@ -274,7 +274,7 @@ refusal fails without the observation wherever the store alone would merge the o
           them, so its refusals are no longer errors.
         - Refusals about the checkout or the Errand's name keep the shape they had.
 
-### `[ ]` **3.3 A partial start checks before it takes the checkout — D1.4, D1.10**
+### `[x]` **3.3 A partial start checks before it takes the checkout — D1.4, D1.10**
 
 - _Goal:_ Under partial protection a start that has to refuse does so before it takes the checkout, and an Errand that
   has opened stays open.
