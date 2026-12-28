@@ -299,13 +299,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - Both cases of inbound entry `d12a933d` are tested, with real pulls between two clones.
 
     - `[ ]` **3.4.c Close a partial Errand**
-        - The close observes its entry's inbox and goes again when only that inbox changed. It keeps an entry that
-          changed, and still refuses first when the queue cannot be read (`settleStorePartialCapture`).
-        - Build `test-first` (one behavior at a time):
-            - the entry is edited after the close checked it: the entry stays, the Errand ends and frees the checkout,
-              and no removal is recorded
-            - an unrelated capture lands after the check: the close goes again, removes the entry and records `done`
-              once
+        - `removePartialOrigin` already observed its inbox. Tests now hold that, and a refusal gives its code.
 
 ### `[ ]` **3.5 What a failed start undoes, keeps and says — D1.4, D1.10**
 
