@@ -815,9 +815,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Tests cover each of that item's conditions, among them a fast night pass beside a slow named-run pass of one
           case, a pass with no duration, an empty fit, a case at a limit a test checks leaving a factor listable, a case
           with no night pass under a listed file or suite failure holding its declaration and its platform's factor
-          while one with a night pass there does not, a named scheduled run outside the window leaving that hold in
-          place, and a factor lowering under a hook default's floor; and the runs and attempts beside an unchanged run's
-          lists.
+          while one with a night pass there does not, the same scheduled run, named, leaving that hold in place outside
+          the nights the setting selects and releasing it among them, in a derivation and its replay, and a factor
+          lowering under a hook default's floor; and the runs and attempts beside an unchanged run's lists.
 
 ### `[x]` **6.4 Write the limit-model ADR — § 14**
 
