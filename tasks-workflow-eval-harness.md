@@ -320,7 +320,7 @@ under the boundary.
   own total. As a rehearsal, the trial joins no result: each of ARC's two stops after a task caught something, and the
   lent book was asked about only after it was built.
 
-### `[ ]` **2.8 Close the first scenario's path** — validate exit criterion at segment scope
+### `[x]` **2.8 Close the first scenario's path** — validate exit criterion at segment scope
 
 - _Goal:_ The path from a commit to a scored row is shown to hold as a whole, so that Phase 3 adds only scenarios.
 
