@@ -268,19 +268,10 @@ refusal fails without the observation wherever the store alone would merge the o
         - A landed start warns about a list that is nearly full, which 5.2.b asks for.
 
     - `[ ]` **3.2.b Hand on the offer's version, and work the offer out again**
-        - `arc errand next`, the session agenda and the next offer a close prints give the entry's version beside its
-          key. `arc errand open` takes it as `--expected-version`, with `--from-offer`, which needs both the version and
-          the entry. The offer's schemas are in `errand/terminal-result.ts`, `errand/operation-result.ts` and
-          `commands/errand-next.ts`; an offer from state kept in checkout files has no version.
-        - After its pull, and on every attempt, a start from an offer works the offer out again. It goes ahead only
-          while the offer names the same entry, and otherwise refuses with `offer-changed` and names the current one.
-        - `--expected-version` alone serves a caller that has a listing. With neither, the start reads the entry then
-          and holds it to that version.
-        - Build `test-first` (one behavior at a time):
-            - the queue changed and the offer is the same: the start opens
-            - the queue changed and the offer is another: the start refuses and names the current offer
-            - the pull brings a conflict about that entry: the start refuses and names the current offer
-            - an entry started by name opens when it is not the queue's offer
+        - `ErrandOfferSchema` in `offer-reference.ts` is the one shape of an offer. The version is left out for state kept
+          in checkout files.
+        - `readErrandStartRecords` works the offer out from the same readings that the attempt observes.
+        - `run-errand.md` still passes only the offer's key, until 5.5.
 
     - `[ ]` **3.2.c Say why a start was refused, in the command's result**
         - `prepareHandlerErrandAdoption` throws a refusal as text, and the handler reports every one as the same general
