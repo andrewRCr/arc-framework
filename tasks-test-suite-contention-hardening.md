@@ -657,11 +657,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           inheriting row in all six projects crediting its default once, and both planners sizing it.
 
     - `[ ]` **5.R4.b List time limits that ended no test**
-        - Each Windows or macOS run error at a case's, hook's or helper's limit (`runErrorLimits`) is listed as its own
-          item in both planners' lists and the recorded output, with its run, archive, platform, source, timer and its
-          message's first line (`firstLine`), and for a helper's limit inside another error that error's
-          (`outerLine`); it is attributed to no declaration, case or file. Linux ones are left out, as § 6 lists from
-          Windows and macOS only (G2).
+        - `readStops` returns each Windows or macOS run error at a time limit as a `run-error-limit` item in
+          `listedRunErrors`, with its run, archive, platform, source, timer, `firstLine` and any `outerLine`, attributed
+          to no declaration, case or file. Both planners add the list to every output that carries the stop reading's
+          lists, so the recorded output, its digest and the replay carry it; Linux ones are left out (G2).
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
