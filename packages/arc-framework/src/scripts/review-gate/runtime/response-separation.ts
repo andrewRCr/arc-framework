@@ -52,7 +52,8 @@ Promise<z.infer<typeof RespondSeparationEnvelopeSchema>> {
   const ask = { reference, revision };
   const header = { schemaVersion: 1, mode: "review-respond", diagnostics: [] };
   if (separationReply === undefined) {
-    const dispositionReportText = [`Reply to ask ${reference}, revision ${revision}.`, disclosureLine, condition, ...continuations].join("\n\n");
+    const dispositionReportText = [disclosureLine, condition,
+      "**Decisions**\n- Accept this result or rerun the review with an independent evaluator."].join("\n\n");
     return RespondSeparationEnvelopeSchema.parse({ ...header, state: "separation-failure", nextAction: "accept-or-rerun",
       payload: { ask, stop, showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText } });
   }

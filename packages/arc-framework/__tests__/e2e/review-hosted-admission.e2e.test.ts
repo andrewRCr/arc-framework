@@ -1097,7 +1097,7 @@ it("reports the hosted response at pass two with one complete pass charged", asy
 it.each([
   { vehicle: "singleton", ceiling: 1 }, { vehicle: "errand", ceiling: 1 },
   { vehicle: "singleton", ceiling: 2 }, { vehicle: "errand", ceiling: 2 },
-] as const)("runs the command in the refused hosted ask for $vehicle at ceiling $ceiling", async ({ vehicle, ceiling }) => {
+] as const)("runs the command from the refused hosted result for $vehicle at ceiling $ceiling", async ({ vehicle, ceiling }) => {
   const standing = ceiling === 2;
   const fixture = await hostedCheckout(standing ? "base-advances-cleanly" : undefined, ceiling, vehicle,
     standing ? "codex-pr, delegated-agent" : "codex-pr");
@@ -1121,7 +1121,8 @@ it.each([
   const first = readResult(await fixture.respond(request), 0);
   expect(first).toMatchObject({ state: "awaiting-approval", payload: {
     refusedHostedCompletion: { kind: "refused-completion", reason: "pull-request-base-changed", countsPass: true },
-    dispositionReportText: expect.stringContaining("Hosted completion refused"),
+    dispositionReportText: expect.stringContaining(
+      "A pull-request review was refused after it finished. It used one of the allowed reviews and covers nothing."),
     provisionalPassAssessment: { ceilingPassCount: ceiling, configuredMaxPasses: ceiling,
       laneOffer: { completePass: { sources: expect.arrayContaining(["codex-pr"]), ceilingOverrideRequired: true }, acceptedStop: true } },
   } });
@@ -1131,7 +1132,10 @@ it.each([
   expect(point).toMatchObject({ kind: "read", startingPoint: standing ? {
     headSha: fixture.readTarget.headSha, diffBaseSha: fixture.readTarget.diffBaseSha,
   } : null });
-  expect(first.payload.dispositionReportText).toContain("arc review status --ceiling-override");
+  expect(first.payload.provisionalPassAssessment.laneOffer.completePass.authorizationCommand)
+    .toBe("arc review status --ceiling-override");
+  expect(first.payload.dispositionReportText).toContain("Run another complete review past the limit.");
+  expect(first.payload.dispositionReportText).not.toContain("arc review status --ceiling-override");
   const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source,
     dispositions: approveDispositionState({ proposed: first.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
     policyRequest: first.continuation.stdin.reply.policyRequest }));

@@ -8,10 +8,10 @@ import { LocalPrepareRequestSchema } from "./runtime/local-prepare-request.js";
 
 import { CriteriaResponseProposalSchema, EarlierCodePassSchema, ReviewAdversarialRecordPayloadSchema } from "./core/adversarial-record-schema.js";
 import { ReviewResponseAskSchema } from "./core/review-response-ask.js";
-import { OfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./core/review-stop-command-schema.js";
+import { OfferedReviewStopSchema, ResponseOfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./core/review-stop-command-schema.js";
 import { ReviewFixAnswerSchema, ReviewFixQuestionSchema } from "./core/review-report-inputs.js";
 import { ReviewPassBudgetSchema } from "./core/review-pass.js";
-import { ReviewLaneOfferSchema } from "./core/review-convergence.js";
+import { ReviewResponseLaneOfferSchema } from "./core/provisional-pass-assessment.js";
 import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 import { ReviewProposalClosureSchema } from "./review-closure-schema.js";
 import { RemedySchema } from "../../lib/store/refusal.js";
@@ -52,11 +52,11 @@ export const RespondCriteriaEnvelopeSchema = z.union([
     ]),
     criteriaFixRead: z.strictObject({ criteria: z.literal("bounded"), code: LaterReviewSourceSchema.nullable() }).optional(),
     passBudget: ReviewPassBudgetSchema,
-    laneOffer: ReviewLaneOfferSchema.optional(),
+    laneOffer: ReviewResponseLaneOfferSchema.optional(),
     closure: ReviewProposalClosureSchema.optional(),
     earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
     refusedHostedCompletion: RefusedHostedCompletionSchema.optional(),
-    stopOffer: OfferedReviewStopSchema.optional(),
+    stopOffer: ResponseOfferedReviewStopSchema.optional(),
     stopPreview: ResponseStopPreviewSchema.optional(),
     stopUnconfirmedCriteria: StopUnconfirmedCriteriaSchema.optional(),
     stopUnavailable: z.strictObject({ condition: z.string().min(1), remedy: RemedySchema }).optional(),

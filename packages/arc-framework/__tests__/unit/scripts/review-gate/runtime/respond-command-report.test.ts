@@ -12,6 +12,8 @@ import type { LaneProgressState } from "../../../../../src/scripts/review-gate/c
 import { deriveNextPassFacts } from "../../../../../src/scripts/review-gate/policy/next-pass-facts.js";
 import { continueAfterRespond } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
 
+import { reviewReportIdentity } from "../../../../helpers/review-result-reading.js";
+
 function proposalRequest(records: ReturnType<typeof fixture>) {
   return {
     schemaVersion: 1,
@@ -53,6 +55,7 @@ it("shows one report with separate criteria and code dispositions", async () => 
   const response = await respondToReviewCommand({ ...proposalRequest(records), criteria }, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(response.payload).toMatchObject({ criteria });
+  expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   expect(response.payload.dispositionReportText).toContain("**Criteria read** · 1 finding\n\n");
   expect(response.payload.dispositionReportText).toContain("Cover the missing criterion.");
   expect(response.payload.dispositionReportText).toContain("🟠 1 major");
@@ -80,8 +83,9 @@ it.each(["singleton", "errand"] as const)("shows the code fix reader and runnabl
     fixReader: { kind: "hosted", sources: ["codex-pr"] },
     laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } },
   });
-  expect(response.payload.dispositionReportText).toContain("finding-1: complete hosted read (codex-pr)");
-  expect(response.payload.dispositionReportText).toContain("Complete pass (codex-pr): requires a ceiling override");
+  expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
+  expect(response.payload.dispositionReportText).not.toContain("if admitted at the fixed head");
+  expect(response.payload.dispositionReportText).toContain("Run another complete review past the limit.");
 });
 
 it.each([
@@ -108,8 +112,9 @@ it.each([
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(response.payload.provisionalPassAssessment).toMatchObject({
     laneOffer: { critical: 0, major: 0, acceptedStop: true, completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } } });
-  expect(response.payload.dispositionReportText).toContain("and complete hosted read (codex-pr) if admitted at the fixed head.");
-  expect(response.payload.dispositionReportText).toContain(command);
+  expect(response.payload.provisionalPassAssessment.laneOffer?.completePass).toMatchObject({ authorizationCommand: expect.stringContaining(command) });
+  expect(response.payload.dispositionReportText).not.toContain(command);
+  expect(response.payload.dispositionReportText).toContain("Run another complete review past the limit.");
 });
 
 it("names the local resolver when the Errand has no pull request", async () => {
@@ -130,7 +135,10 @@ it("names the local resolver when the Errand has no pull request", async () => {
     report: { ...request.report, tags: [] },
   }, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload.dispositionReportText).toContain("arc review resolve with additionalPassAuthorization");
+  expect(response.payload.provisionalPassAssessment.laneOffer?.completePass).toMatchObject({
+    authorizationCommand: "arc review resolve with additionalPassAuthorization in the request",
+  });
+  expect(response.payload.dispositionReportText).not.toContain("arc review resolve");
 });
 
 it.each(["singleton", "errand"] as const)("reports the cancelled dispatch beside the %s's findings", async vehicleKind => {
@@ -143,11 +151,17 @@ it.each(["singleton", "errand"] as const)("reports the cancelled dispatch beside
   deps.resolveActiveErrand = async () => vehicleKind === "errand" ? activeErrandBinding() : null;
   const cancelled = [{ launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", headSha: records.target.headSha,
     operationId: "cancelled-operation" }];
-  Object.assign(deps, { readProposalClosure: async () => ({ cancelled }) });
+  const codeBar = { completeProducerId: "complete-look", throughProducerId: "credited-look", critical: 0, major: 1, localFixReads: true };
+  const disclosure = "The reviewer read working-notes.md, which may hold the author's notes.";
+  Object.assign(deps, { readProposalClosure: async () => ({ cancelled, codeBar }), readProposalDisclosure: async () => disclosure });
   const response = await respondToReviewCommand(launchedProposalRequest(records), deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload).toMatchObject({ closure: { cancelled } });
-  expect(response.payload.dispositionReportText).toContain("Local review cancelled before a result was recorded: cancelled-operation");
+  expect(response.payload).toMatchObject({ closure: { cancelled, codeBar } });
+  const text = response.payload.dispositionReportText;
+  expect(text).toContain(`${disclosure}\n\n1 local review was cancelled before it returned a result.`);
+  expect(text).not.toMatch(reviewReportIdentity);
+  expect(text).not.toContain("cancelled-operation");
+  expect(text).not.toContain("credited-look");
 });
 
 it.each(["singleton", "errand"] as const)("shows the stop's independent base and waived fix read for a %s", async vehicleKind => {
@@ -163,7 +177,7 @@ it.each(["singleton", "errand"] as const)("shows the stop's independent base and
     owner: { type: "work-item", uid, name: "example" }, pair, vehicle: vehicleKind, branch: "feat/example",
     baseRef: records.target.baseRef, baseTipSha: objectId("e"), repositoryId: records.target.repositoryId,
     fixes: [{ kind: "code", dispositionSetId: digest("approved dispositions"), findingIds: [records.finding.findingId] }],
-    withdrawals: [], passCount: 1,
+    withdrawals: [], passCount: 1, ...(vehicleKind === "errand" ? { heldPass: digest("extra review") } : {}),
   };
   const stopOffer = { schemaVersion: 1, mode: "review-stop", state: "offered", nextAction: "obtain-owner-acceptance",
     disclosure: { laterHostedFindings: "excluded", anotherCompletePass: "available" }, diagnostics: [],
@@ -177,14 +191,15 @@ it.each(["singleton", "errand"] as const)("shows the stop's independent base and
   const request = launchedProposalRequest(records);
   const response = await respondToReviewCommand(request, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload).toMatchObject({ stopOffer });
+  expect(response.payload).toMatchObject({ stopOffer: { ...stopOffer,
+    disclosure: { ...stopOffer.disclosure, fixTerms: expect.stringContaining("Required gates still run.") },
+  } });
   expect(continueAfterRespond(request, response)).toMatchObject({
     continuation: { stdin: { reply: { stopOfferReference: stopOffer.payload.offerReference } } },
   });
-  expect(response.payload.dispositionReportText).toContain(`Accepted stop at ${pair.headSha}, using base ${pair.diffBaseSha}`);
-  expect(response.payload.dispositionReportText).toContain(offer.baseTipSha);
-  expect(response.payload.dispositionReportText).toContain("Waives the reads shown above for the fixes it covers");
-  expect(response.payload.dispositionReportText).toContain("Later hosted findings stay on the pull request");
+  expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
+  expect(response.payload.dispositionReportText).toContain(
+    `Or stop here: accept the change with its fixes unread.${vehicleKind === "errand" ? " It also ends the extra review chosen earlier." : ""}`);
 });
 
 it.each([
@@ -212,7 +227,7 @@ it.each([
   }
   expect(after.payload).toMatchObject({ postPublicationFixQuestions: [{ read: "code", findingId: records.finding.findingId }] });
   expect(after.payload.dispositionReportText).toContain(
-    "Code finding-1: Does this fix change a shipped outcome or add a deferral? Give both answers.");
+    "Code F1: Does this fix change a shipped outcome or add a deferral? Give both answers.");
 });
 
 it.each(["singleton", "errand"] as const)("shows the %s local result's disclosure line only when present", async vehicleKind => {
@@ -265,10 +280,11 @@ it("ties an amended criteria read to the earlier code input without claiming del
   const response = await respondToReviewCommand({ ...proposalRequest(records),
     criteria: { launchId, record: criteriaRecord, dispositions: [] } }, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload).toMatchObject({ earlierCodePasses });
-  expect(response.payload.dispositionReportText).toContain(
-    `The earlier local code read was given Git coordinates ${records.target.diffBaseSha} to ${records.target.headSha}.`);
-  expect(response.payload.dispositionReportText).toContain("Its launch bound spec version before-amendment.");
+  expect(response.payload).toMatchObject({ earlierCodePasses: [{ ...earlierCodePasses[0],
+    comparison: { diffBaseSha: records.target.diffBaseSha, headSha: records.target.headSha },
+  }] });
+  expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
+  expect(response.payload.dispositionReportText).toContain("The earlier local code read was given Git coordinates.");
 });
 
 it("shows the three cited looks at a recurrence stop", async () => {
@@ -285,8 +301,10 @@ it("shows the three cited looks at a recurrence stop", async () => {
   };
   const response = await respondToReviewCommand(proposalRequest(records), deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload.dispositionReportText).toContain("Recurring cause boundary-rule");
-  expect(response.payload.dispositionReportText).toContain("look-one (old-finding), look-two (second-finding)");
+  expect(response.payload.dispositionReportText).toContain(
+    "Recurring cause boundary-rule (F1) appeared in 3 looks. Decide whether to restart it.");
+  expect(response.payload.dispositionReportText).not.toContain("look-one");
+  expect(response.payload.provisionalPassAssessment.recurrenceStops?.[0]?.looks).toHaveLength(3);
 });
 
 it("names the earlier producer of a cited finding and refuses a citation that producer cannot resolve", async () => {
@@ -303,7 +321,8 @@ it("names the earlier producer of a cited finding and refuses a citation that pr
   await expect(respondToReviewCommand(citing("missing"), deps)).rejects.toThrow(/earlier-look.*missing.*Retry/isu);
   const response = await respondToReviewCommand(citing("earlier:F1"), deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload.dispositionReportText).toContain("finding-1 cites earlier:F1 from look earlier-look");
+  expect(response.payload.dispositionReportText).toContain(" · repeats an earlier finding\n");
+  expect(response.payload.dispositionReportText).not.toContain("earlier-look");
   expect(response.payload).toMatchObject({ earlierFindings: citing("earlier:F1").report.earlierFindings });
 });
 

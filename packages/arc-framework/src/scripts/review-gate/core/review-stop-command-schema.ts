@@ -31,9 +31,16 @@ export const ReviewStopEnvelopeSchema = z.discriminatedUnion("state", [
 ]);
 export type ReviewStopEnvelope = z.infer<typeof ReviewStopEnvelopeSchema>;
 
+const ResponseStopDisclosureSchema = AcceptedStopDisclosureSchema.extend({
+  fixTerms: z.string().min(1).optional(),
+});
+export const ResponseOfferedReviewStopSchema = OfferedReviewStopSchema.extend({ disclosure: ResponseStopDisclosureSchema });
+export type ResponseOfferedReviewStop = z.infer<typeof ResponseOfferedReviewStopSchema>;
+
 export const ResponseStopPreviewSchema = z.strictObject({
   offer: AcceptedStopOfferSchema,
   criteriaFixFindingIds: z.array(z.string().min(1)).min(1),
+  disclosure: ResponseStopDisclosureSchema.optional(),
 });
 export type ResponseStopPreview = z.infer<typeof ResponseStopPreviewSchema>;
 export const StopUnconfirmedCriteriaSchema = z.array(ReviewLaunchCriterionIdentitySchema).min(1);

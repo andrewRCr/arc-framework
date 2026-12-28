@@ -330,7 +330,7 @@ Run [review-triage][review-triage] to verify source and compose the complete pro
 `proposal.severityGatingPolicy` and separate advisory `report` inputs. With a delivery plan, also recommend
 `proposal.proposedVerification`. Submit it through the first `arc review respond -` call. Emit
 `payload.dispositionReportText` verbatim unless the effective triage override changes presentation; it carries the
-assessment, the recommendation, and what approval releases. Obtain complete-set approval over the exact report and
+choices, the recommendation, and what approval releases. Obtain complete-set approval over the exact report and
 canonical set before any mutation or commitment. A complete no-action record-only set also needs approval for its exact
 target.
 
@@ -487,10 +487,10 @@ included. Where no reader can run a routed review, it is the only way on.
    declines a read. With nothing printed, run `arc review stop - --json` with `{"schemaVersion": 1, "action": "offer"}`,
    plus `terms` where the stop settles anything: the approved `fixes` that get no read, the `withdrawals`, and the
    `heldPass` it ends. A code withdrawal names its whole approved set.
-2. **Show it** from `payload.offer` and `disclosure`: the head and base it accepts, the reads its fixes would otherwise
-   get, the criteria it leaves unconfirmed, and any held pass it ends. Say that later hosted findings stay outside this
-   review, and that another complete pass stays available. Recommend by [review-model's successor
-   passes][successor-passes].
+2. **Show it** as the look does. Read the terms in `payload.stopOffer` or `payload.stopPreview` and
+   `payload.stopUnconfirmedCriteria`. For a standalone stop use `payload.offer` and `disclosure` to explain the head,
+   base, waived reads, unconfirmed criteria, held pass and later review options. Recommend by
+   [review-model's successor passes][successor-passes].
 
    > [!IMPORTANT]
    > `workflow-interlock`: Stop at the offer. Await the Owner's explicit acceptance of it before recording anything; an

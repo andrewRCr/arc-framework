@@ -7,6 +7,7 @@ import { ReviewAdversarialActivitySchema, ReviewAdversarialPassHeaderShape, vali
 import { ReviewLaunchCriterionIdentitySchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { ReviewLaunchArtifactsSchema } from "../../../lib/store/kinds/review/launch/artifacts.js";
 import { ReviewCommandHeaderShape, reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
+import { GitObjectIdSchema } from "./gate-contract-v2-schema.js";
 import { ReviewCopyInDiffSchema } from "./review-primitives.js";
 
 export const ReviewAdversarialRecordRequestSchema = z.strictObject({
@@ -50,7 +51,8 @@ export const PublicationCriteriaActSchema = ReturnedCriteriaResultSchema.extend(
 export type PublicationCriteriaAct = z.infer<typeof PublicationCriteriaActSchema>;
 const passIdentity = { launchId: z.uuid(), attemptId: z.string().min(1) };
 export const EarlierCodePassSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...passIdentity, kind: z.literal("local"), design: ReviewLaunchArtifactsSchema.shape.design }),
+  z.strictObject({ ...passIdentity, kind: z.literal("local"), design: ReviewLaunchArtifactsSchema.shape.design,
+    comparison: z.strictObject({ diffBaseSha: GitObjectIdSchema, headSha: GitObjectIdSchema }).optional() }),
   z.strictObject({ ...passIdentity, kind: z.literal("hosted"), reviewCopyInDiff: ReviewCopyInDiffSchema }),
 ]);
 export type EarlierCodePass = z.infer<typeof EarlierCodePassSchema>;

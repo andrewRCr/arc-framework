@@ -22,6 +22,8 @@ import {
   readApprovedResponseReport,
   readResponsePassAssessment,
   readProposedResponseReport,
+  responseAssessmentWithAuthorization,
+  withResponseStopDisclosure,
   readProposalCriteria,
   requireConcludedProposalCriteria,
   verifyEarlierFindingReferences,
@@ -2087,7 +2089,8 @@ async function prepareResponseProposal(
   const disclosure = source.result.kind === "attested-local" ? await dependencies.readProposalDisclosure?.(source.result) : undefined;
   const hosted = source.result.kind === "hosted" ? await dependencies.readProposalHostedFacts?.(source.result) : undefined;
   const stop = provisionalPassAssessment.laneOffer?.acceptedStop === true
-    ? await dependencies.readProposalStop?.(source.result, proposal, criteriaFacts.criteria, request.reply?.stopOfferReference) : undefined;
+    ? withResponseStopDisclosure(await dependencies.readProposalStop?.(
+      source.result, proposal, criteriaFacts.criteria, request.reply?.stopOfferReference)) : undefined;
   const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
     assessment: provisionalPassAssessment, report: request.report, standardFacts, closure, disclosure,
     result: source.result, ...hosted, ...criteriaFacts, ...stop });
@@ -2099,7 +2102,8 @@ async function prepareResponseProposal(
     ...stop,
     ...hosted,
     ...(supersession === undefined ? {} : { supersession }),
-    ...report, provisionalPassAssessment, approvalPolicyBinding: approvalPolicyBinding(source),
+    ...report, provisionalPassAssessment: responseAssessmentWithAuthorization(provisionalPassAssessment, proposal,
+      source.result, standardFacts.published, hosted?.refusedHostedCompletion), approvalPolicyBinding: approvalPolicyBinding(source),
   };
   const ask = launched || request.criteria !== undefined || request.report.groups !== undefined
     ? reviewResponseAsk(source.result, criteriaFacts.criteria,
@@ -2111,8 +2115,7 @@ async function prepareResponseProposal(
     diagnostics: [],
     state: "awaiting-approval",
     nextAction: "obtain-approval",
-    payload: ask === undefined ? payload : { ...payload, ask,
-      dispositionReportText: `Reply to ask ${ask.reference}, revision ${ask.revision}.\n\n${payload.dispositionReportText}` },
+    payload: ask === undefined ? payload : { ...payload, ask },
   });
 }
 

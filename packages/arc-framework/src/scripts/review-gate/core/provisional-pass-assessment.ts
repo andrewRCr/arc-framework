@@ -32,6 +32,14 @@ export const ProvisionalFixConsequenceSchema = z.discriminatedUnion("kind", [
 ]);
 export type ProvisionalFixConsequence = z.infer<typeof ProvisionalFixConsequenceSchema>;
 
+/** the response's complete-review choice can name the command that takes it past the limit */
+export const ReviewResponseLaneOfferSchema = ReviewLaneOfferSchema.extend({
+  completePass: ReviewLaneOfferSchema.shape.completePass.unwrap().extend({
+    authorizationCommand: z.string().min(1).optional(),
+  }).nullable(),
+});
+export type ReviewResponseLaneOffer = z.infer<typeof ReviewResponseLaneOfferSchema>;
+
 export const ProvisionalPassAssessmentSchema = z.strictObject({
   status: z.literal("provisional"),
   lane: z.literal("standard"),
@@ -49,7 +57,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   capPosition: z.enum(["below-ceiling", "at-ceiling", "above-ceiling"]),
   fixConsequence: ProvisionalFixConsequenceSchema,
   fixReader: LaterReviewSourceSchema.optional(),
-  laneOffer: ReviewLaneOfferSchema.optional(),
+  laneOffer: ReviewResponseLaneOfferSchema.optional(),
   potentialStopReason: z.literal("cap-exhausted").nullable(),
   nextPassAuthority: z.literal("none"),
   summaryText: z.string().trim().min(1),

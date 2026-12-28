@@ -20,7 +20,7 @@ import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
 import { printedRespond } from "../helpers/printed-respond.js";
 import { bindReviewFixRound, parseReviewFixRound } from "../../src/scripts/review-gate/core/review-fix-round.js";
-import { withResultJson } from "../helpers/review-result-reading.js";
+import { reviewReportIdentity, withResultJson } from "../helpers/review-result-reading.js";
 
 const slug = "shared-ask";
 const branch = `feat/${slug}`;
@@ -199,6 +199,7 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   expect(printed).toMatchObject({ continuation: { awaits: "owner-decision", reference: { value: firstCall.payload.ask.reference } } });
   expect(firstCall.payload.dispositionReportText).toContain(`**Criteria read** · ${criteria.dispositions.length}`);
   expect(firstCall.payload.dispositionReportText).toContain("1 minor");
+  expect(firstCall.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   const { reference, revision, groups } = firstCall.payload.ask;
   const policyRequest = await responsePolicyRequest(f.cwd, source);
   const approved = { ...request, reply: { action: "approve", reference, revision, groupIds: groups.map(group => group.groupId),
@@ -265,7 +266,9 @@ it.each(["open", "none"] as const)("releases the criteria fix and names the comp
   const { reference, revision } = offered.payload.ask;
   const change = { findingId: finding.findingId, read: "code", disposition: "reject" };
   const revised = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
-  expect.soft(revised.payload.dispositionReportText).toContain("arc review pre-publication with standard.additionalPassAuthorization");
+  expect.soft(revised.payload.provisionalPassAssessment.laneOffer.completePass.authorizationCommand)
+    .toContain("arc review pre-publication with standard.additionalPassAuthorization");
+  expect.soft(revised.payload.dispositionReportText).toContain("Run another complete review past the limit.");
   const approval = revised.continuation;
   const replies = publication === "open"
     ? [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }] : [];
@@ -415,7 +418,9 @@ it("shows the local code read and release steps when only the criteria findings 
     proposedSignal: { confirmedFindingCount: 1, maxConfirmedSeverity: "major", materialFix: false },
     laneOffer: { major: 1, critical: 0, closeOnLocalFixReads: true } });
   const report = ask.payload.dispositionReportText;
-  expect.soft(report).toMatch(/Criteria .*: a bounded criteria read .*local code read \(delegated-agent\)/);
+  expect.soft(ask.payload.provisionalPassAssessment.fixReader).toMatchObject({ kind: "local", source: "delegated-agent" });
+  expect.soft(report).not.toContain("where the fixed-head comparison calls for a read");
+  expect.soft(report).toContain("Close the lane if the local fix reads are clean.");
   expect.soft(report).toMatch(/Approve: .*commit → push\?$/);
 }, caseLimitMs);
 
@@ -432,8 +437,9 @@ it("keeps the offered base tip for a mixed stop after the base advances and the 
   expect(unconfirmed).toHaveLength(1);
   expect(first).toMatchObject({ state: "awaiting-approval", payload: {
     stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.diffBaseSha } },
-      criteriaFixFindingIds: ["coverage:F1"] }, stopUnconfirmedCriteria: unconfirmed,
-    dispositionReportText: expect.stringContaining("Criteria left unconfirmed: Success Criteria &gt; 1"),
+      criteriaFixFindingIds: ["coverage:F1"], disclosure: { laterHostedFindings: "excluded", anotherCompletePass: "available",
+        fixTerms: expect.stringContaining("Required gates still run.") } }, stopUnconfirmedCriteria: unconfirmed,
+    dispositionReportText: expect.stringContaining("Or stop here: accept the change with its fixes unread and 1 success criterion unconfirmed."),
   } });
   const { revision, groups } = first.payload.ask;
   const policyRequest = await responsePolicyRequest(f.cwd, source);
@@ -581,7 +587,8 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
     passBudget: { completePasses: code === "clean" ? 1 : 0, ceiling: 4 },
   } });
   expect(ask.payload.dispositionReportText).toContain(code === "clean" ? "**Code read** · 0 findings" : "**Code read** · skipped");
-  expect(ask.payload.dispositionReportText).toContain("Next look:");
+  expect(ask.payload.dispositionReportText).toContain("**Decisions**\n- After the fix: a bounded criteria read.");
+  expect(ask.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   const { reference, revision } = ask.payload.ask;
   const change = { read: "criteria", findingId: "coverage:F1", disposition: "fix", account: "Add the direct coverage check." };
   const edit = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
@@ -629,9 +636,10 @@ it("keeps the offered base tip for a criteria stop when the fix needs a complete
     passBudget: { completePasses: 1, ceiling: 1 },
     criteriaFixRead: { criteria: "bounded", code: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" } },
     laneOffer: { critical: 0, major: 0, acceptedStop: true,
-      completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true } },
+      completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true,
+        authorizationCommand: "arc review status --additional-pass once the pull request is open" } },
     stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.mergeBase } }, criteriaFixFindingIds: ["coverage:F1"] },
-    dispositionReportText: expect.stringContaining("arc review status --additional-pass"),
+    dispositionReportText: expect.stringContaining("Run another complete review past the limit."),
   } });
   const originalStop = ask.payload.stopPreview.offer;
   await f.advanceBase();
@@ -685,7 +693,9 @@ it("joins hosted and criteria findings from the same launch in one question", as
   expect(ask).toMatchObject({ state: "awaiting-approval", payload: { ask: { groups: [
     { read: "code", findings: [{ findingId: codeFinding.findingId }] },
     { read: "criteria", readId: launch.id, findings: [{ findingId: "missing-coverage" }] },
-  ] } } });
+  ] }, postPublicationFixQuestions: expect.arrayContaining([{ read: "code", findingId: codeFinding.findingId }]) } });
+  expect(ask.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
+  expect(ask.payload.dispositionReportText).toContain("Code F1: Does this fix change a shipped outcome or add a deferral?");
   const release = readResult(await f.respond({ ...ask.continuation.stdin, reply: {
     ...ask.continuation.stdin.reply, groupIds: ["code", "criteria"],
     approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },
@@ -754,6 +764,8 @@ it.each(["accept", "rerun"] as const)("can %s an exact separation failure in the
   expect(first).toMatchObject({ state: "separation-failure", nextAction: "accept-or-rerun",
     payload: { stop, dispositionReportText: expect.stringContaining(stopped.payload.disclosureLine) },
     continuation: { awaits: "owner-decision", reference: { value: first.payload.ask.reference } } });
+  expect(first.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
+  expect(first.payload.dispositionReportText).toContain("Accept this result or rerun the review with an independent evaluator.");
   expect(publicResult.parse(first)).toEqual(first);
   const resumed = readResult(await f.review(["respond"], request), 0);
   expect(resumed).toEqual(first);

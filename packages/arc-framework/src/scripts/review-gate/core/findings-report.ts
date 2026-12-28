@@ -44,6 +44,7 @@ export interface ReportEntry {
   fails?: string;
   tag?: FixTag;
   trigger?: TriggerClass;
+  repeatsEarlierFinding?: boolean;
 }
 
 /** how one caller's reports treat their text and name a finding's first grade */
@@ -236,12 +237,13 @@ function renderField(label: string, value: string, style: ReportStyle): string {
 }
 
 /** one paragraph per descriptor field, so each scans on its own line once rendered */
-function renderSection({ label, item, fails, tag, trigger }: ReportEntry, style: ReportStyle): string {
+function renderSection({ label, item, fails, tag, trigger, repeatsEarlierFinding }: ReportEntry, style: ReportStyle): string {
   const title = item.title === undefined ? "" : ` — ${style.text(item.title)}`;
   const cause = item.sourceVerification === "verified" && item.cause !== undefined ? `cause \`${item.cause}\`` : undefined;
   const status = [renderGrade(item), renderException(item, style), trigger === undefined ? undefined : TRIGGER_STATUS[trigger],
     renderAction(item, tag), cause,
-    fails === undefined ? undefined : renderAnchor(fails, style)].filter(part => part !== undefined);
+    fails === undefined ? undefined : renderAnchor(fails, style),
+    repeatsEarlierFinding ? "repeats an earlier finding" : undefined].filter(part => part !== undefined);
   const paragraphs = [`### ${label}${title}`, status.join(" · ")];
   if (item.issue !== undefined) paragraphs.push(renderField("Finding", item.issue, style));
   paragraphs.push(renderField("Action", item.recommendation, style), renderField("Detail", item.rationale, style));

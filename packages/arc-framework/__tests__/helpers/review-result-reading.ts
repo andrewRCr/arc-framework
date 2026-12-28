@@ -69,3 +69,6 @@ export function expectReading(reading: Result, printed: Printed, exit: number, l
   }
   return lines;
 }
+
+/** check for the identity formats used by review commands in a report shown for a decision */
+export const reviewReportIdentity = /\b(?:[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\b/iu;

@@ -33,7 +33,8 @@ import { isDesignUnitPublished } from "./design-unit-publication.js";
 import { resolveRespondLocalPolicyTarget } from "./respond-composition.js";
 import { editCriteriaDisposition } from "./response-ask-edit.js";
 import { bindResponseStopPreview, proposedCriteriaFixIds, readResponseStopOffer } from "./response-look-facts.js";
-import { describeCodeFixRead, renderCompletePass, renderCriteriaDispositions, renderEarlierCodeInput, renderResponseClosure, renderResponseStop, SHOW_REPORT_WHOLE } from "./response-report.js";
+import { renderCriteriaDispositions, renderEarlierCodeInput, renderResponseChoices, renderResponseReviewNotes,
+  SHOW_REPORT_WHOLE, withCompletePassAuthorization, withResponseStopDisclosure } from "./response-report.js";
 import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
@@ -146,13 +147,15 @@ async function readCriteriaLane(look: CriteriaLook, findingIds: string[], stopOf
   const fixes = findingIds.length > 0;
   const completion = code?.hosted?.sealedResult?.completion;
   const refused = completion?.kind === "refused-completion" ? completion : undefined;
-  const laneOffer = projectReviewLaneOffer({ critical: look.closure.codeBar?.critical ?? 0, major: look.closure.codeBar?.major ?? 0,
+  const projected = projectReviewLaneOffer({ critical: look.closure.codeBar?.critical ?? 0, major: look.closure.codeBar?.major ?? 0,
     sources: completeSources, localFixRead: fixes && codeReader?.kind === "local",
     retrigger: code?.requirement?.retrigger ?? "full-final", atCeiling: passBudget.completePasses >= passBudget.ceiling,
     requiredHostedRead: fixes && codeReader?.kind === "hosted", ...(refused === undefined ? {} : { refusedCompletion: true }) });
+  const reservedOnPullRequest = look.published && (codeRead.kind === "owed" || code?.hosted !== undefined);
+  const laneOffer = withCompletePassAuthorization(projected, false, reservedOnPullRequest ? "published" : "design-unit-read-locally");
   const stop = laneOffer?.acceptedStop === true || codeReader?.kind === "accepted-stop"
-    ? await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds, launches: fixes ? [launch] : [],
-      stopOfferReference }) : undefined;
+    ? withResponseStopDisclosure(await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds,
+      launches: fixes ? [launch] : [], stopOfferReference })) : undefined;
   const criteriaFixRead = fixes ? { criteria: "bounded" as const, code: codeReader } : undefined;
   return { codeRead, passBudget, ...stop, ...criteriaClosureFacts(look.closure),
     ...(laneOffer === undefined ? {} : { laneOffer }),
@@ -194,30 +197,23 @@ async function prepareCriteriaOffer(request: CriteriaRequest, look: CriteriaLook
   const { codeRead } = lane;
   const heading = `**Code read** · ${codeRead.kind === "clean" ? "0 findings" : codeRead.kind === "owed"
     ? `owed on the pull request by ${codeRead.sources.join(", ")}` : "skipped"}`;
-  const text = [`Reply to ask ${ask.reference}, revision ${ask.revision}.`, renderCriteriaDispositions(criteria, request.groups),
+  const text = [renderCriteriaDispositions(criteria, request.groups),
     ...renderEarlierCodeInput(offer), heading, ...(disclosureLine === null ? [] : [disclosureLine]),
-    ...criteriaConsequences(lane, fixIds, look.published && (codeRead.kind === "owed" || look.code?.hosted !== undefined)),
+    ...renderResponseReviewNotes(lane), ...criteriaConsequences(lane),
     ...questions.map(({ findingId }) => `Criteria ${findingId}: Does this fix change a shipped outcome or add a deferral? Give both answers.`),
     "Approve the criteria dispositions?"].join("\n\n");
   return { ...offer, ask, showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText: text };
 }
 
-function criteriaConsequences(lane: CriteriaLane, fixIds: readonly string[], reservedOnPullRequest: boolean): string[] {
-  const { code, criteria } = lane.criteriaFixRead ?? {};
-  const codeFixRead = lane.codeRead.kind === "owed" ? "the code read owed on the pull request"
-    : code == null ? undefined : describeCodeFixRead(code);
+function criteriaConsequences(lane: CriteriaLane): string[] {
   const { completePasses, ceiling } = lane.passBudget;
-  const complete = lane.laneOffer?.completePass;
-  return [
-    `Complete code passes ${completePasses} of ${ceiling}.`,
-    ...(criteria === undefined ? [] : ["Next look: a bounded criteria read after the fixes.",
-      ...fixIds.map(id => `Criteria ${id}: a bounded criteria read${codeFixRead === undefined ? "" : ` and ${codeFixRead}`}.`)]),
-    ...(complete == null ? [] : [renderCompletePass(complete, false, reservedOnPullRequest ? "published" : "design-unit-read-locally")]),
-    ...(lane.refusedHostedCompletion === undefined ? [] : [
-      `Hosted completion refused: ${lane.refusedHostedCompletion.detail} The pass was charged and establishes no coverage.`,
-    ]),
-    ...renderResponseClosure(lane.closure), ...renderResponseStop(lane),
-  ].map(escapeReviewFindingDisplayText);
+  const budget = `Complete code passes ${completePasses} of ${ceiling}.`;
+  const decisions = [
+    ...(lane.criteriaFixRead === undefined ? [] : ["After the fix: a bounded criteria read. Recommended: read the fixes."]),
+    ...renderResponseChoices(lane.laneOffer, lane),
+  ];
+  return decisions.length === 0 ? [budget] : [budget,
+    ["**Decisions**", ...decisions.map(line => `- ${escapeReviewFindingDisplayText(line)}`)].join("\n")];
 }
 
 async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, authorIdentity: string,
