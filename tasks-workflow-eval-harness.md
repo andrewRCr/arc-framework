@@ -291,11 +291,9 @@ under the boundary.
 - _Goal:_ Someone who did not build the harness can run it, add a scenario, and say what a result can and cannot show,
   from `evals/README.md` alone.
 
-    - What a run needs: Linux, bubblewrap and the other sandbox tools, Python, a trial token, and a memory limit.
-    - The steps to add a scenario, written from what 2.5 did. They end in a rehearsal, whose first trial is read in
-      full.
-    - The practices for making a scenario, and the limits that hold for every result, each with its reason.
-    - What the harness never does: run on its own, run in CI, or use an API key.
+- _Outcome:_ `evals/README.md` covers what a run needs, how to run, stop and resume, the steps to add a scenario, the
+  practices, the limits of every result, and where a kept trial's files are. Task 3.8 tests the steps, since its builder
+  has only this file and the scenario's description.
 
 ### `[ ]` **2.7 Prove the boundary with one ARC trial — D3.5, D6.6**
 
