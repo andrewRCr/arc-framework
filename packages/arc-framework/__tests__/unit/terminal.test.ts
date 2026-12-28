@@ -43,13 +43,53 @@ describe("terminal presentation", () => {
       p.log.error("refused here");
       p.log.warn("warned here");
       p.note("note body", "Note title");
+      const progress = p.spinner();
+      progress.start("Starting");
+      progress.stop("progress done");
       p.outro("done here");
     });
 
     expect(streams.stdout).toEqual([]);
     const written = streams.stderr.join("");
-    for (const text of ["arc command", "refused here", "warned here", "note body", "Note title", "done here"]) {
+    for (const text of ["arc command", "refused here", "warned here", "note body", "Note title", "progress done", "done here"]) {
       expect(written).toContain(text);
+    }
+  });
+
+  it.each([true, false])("redraws progress on an output with isTTY=%s", (isTTY) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const writes: string[] = [];
+    const output = Object.assign(new Writable({
+      write(chunk, _encoding, done) {
+        writes.push(String(chunk));
+        done();
+      },
+    }), { isTTY, columns: 20 });
+    const progress = p.spinner({ output, delay: 10, withGuide: false });
+
+    try {
+      progress.start("Starting");
+      vi.advanceTimersByTime(10);
+      progress.message("Working across a wrapped line");
+      vi.advanceTimersByTime(10);
+      progress.message("Last frame");
+      vi.advanceTimersByTime(10);
+      progress.clear();
+
+      const erases = writes.filter((chunk) => chunk.includes("\u001b[J"));
+      expect(erases).toHaveLength(3);
+      if (isTTY) {
+        expect(erases[0]).toContain("\u001b[1G\u001b[J");
+        expect(erases[0]).toContain("Working");
+        expect(erases[1]).toContain("\u001b[1A\u001b[1G\u001b[J");
+        expect(erases[1]).toContain("Last frame");
+        expect(erases[2]).toBe("\u001b[1G\u001b[J\u001b[?25h");
+      } else {
+        expect(erases).toEqual(["\u001b[J", "\u001b[J", "\u001b[J"]);
+      }
+    } finally {
+      progress.clear();
+      vi.useRealTimers();
     }
   });
 
