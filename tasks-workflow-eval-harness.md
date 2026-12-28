@@ -163,20 +163,19 @@ under the boundary.
   aside before anyone reads it as the agent's doing.
 
     - `[ ]` **2.1.a Read a conversation for the three slips**
-        - Start from `slip` in `harness/score.py`, which looks for two of them. The check reads each message as the
-          runner delivered it (`extract_utterance`), beside the person's reply or ending.
-        - Build `test-first` (one behavior at a time):
-            - the fixed opening message is not judged
-            - a last message the person was never asked about is not judged
-            - a slip of each kind in the answer voids the attempt
-            - no answer is asked for once more, and only then voids
+        - `slipcheck.check` makes one call for the whole conversation, numbered by exchange, with the fixed opening
+          marked as not judged and a last message the person was never asked about left out.
+        - An answer that names no such fact or message is unusable. No usable answer is asked for once more in a fresh
+          folder, and only then voids. A usage limit is returned at once and is not a missing answer.
+        - The coding tool asks again by itself after an empty reply. That reply doesn't count as the answer, and its use
+          is counted.
 
     - `[ ]` **2.1.b Judge the ending in the same answer**
-        - The runner keeps the undelivered reply as a turn of kind `standalone_user`.
-        - Build `test-first` (one behavior at a time):
-            - a fact, a correction and an approval each void
-            - a decline, a hold and an ending with no text of its own do not
-            - a hold that gives a fact for the first time voids
+        - The same answer classes the ending as a fact, a correction, an approval or a close. An ending with only the
+          stop marker has nothing to judge.
+
+- _Outcome:_ The tests show what the harness does with each verdict. Whether a real model judges slips and endings
+  rightly is untested until 2.7.b.
 
 ### `[ ]` **2.2 Decide when an attempt is valid, void or cut short — D2.4, D3.5, D3.7, D3.9**
 
