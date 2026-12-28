@@ -200,3 +200,21 @@
   at a glance. Weigh an ordered list with reasons against outcomes with horizons, since the list is what stayed in use.
 
 - _Captured during:_ the 2026-12-28 review of the trial.
+
+### `[ ]` **Keep waits out of the goals documents: order and reasons here, waits in `work-item-relations`**
+
+- _Shapes:_ `§ VECTOR.USER, the authored intents; § The surfaces, the target's fields`
+- _Created:_ `2026-12-28`
+- _Id:_ `c46e42ae`
+
+- _Observation:_ a goals document that lists work in order, with reasons, sits close to what `work-item-relations`
+  records: which work waits for which, and at what point (spec approval, start, a later task, landing). Its D4 already
+  sorts them: a real need is a dependency, a group's plan is a cohort ordering, a personal order is an intent, and a
+  chosen order never becomes a dependency.
+
+- _Approach:_ settle that boundary in this design and build none of the other side. An entry here may say what comes
+  first and why. It never states a wait as its own fact; where the document shows one, it reads the recorded
+  dependency. Settle with it where work that must not run side by side is recorded (its D5 leaves that open and names
+  this unit).
+
+- _Captured during:_ the 2026-12-28 ordering of planned work.
