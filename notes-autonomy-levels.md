@@ -30,7 +30,7 @@ the spec cites still exists there. Decisions not listed hold as written. Nothing
 | D3.2, D3.10         | Only the merge command learns that a base merge is needed, after the person has approved                     | `host-policy-evidence` moves that merge ahead of the ask. Cited as a prerequisite, not designed here            |
 | D2.5, D3.12         | A confirmed merge closes the Errand (`closeMergedGeneration`)                                                | The close entry and the grant's end are written by whichever command closes                                     |
 | D3.5                | After a merge the next entry comes from `arc errand next`, since the merge's result carries no offer         | The matching grant is reported there as well as by `arc errand close`                                           |
-| D2.7, D3.7          | `arc review resolve` answers `act-ready` or `closure-open` for a push and for a merge                        | The boundary is asked after `act-ready`, takes the merge request from it, and makes no host read of its own     |
+| D2.7, D3.7          | `arc review resolve` answers `act-ready` or `closure-open` for a push and for a merge                        | How the `merge` boundary uses those results is set out below the table                                          |
 | D3.9                | A comparison that cannot run is its own result, with a remedy (`could-not-run`)                              | That is a retry. It breaks out only where the remedy fails                                                      |
 | D3.9                | A fix that grows past its approval stops at every level                                                      | It joins the break-outs the agent raises                                                                        |
 | D2.11, first limit  | A push also needs a concluded read (`comparisonBlocker`)                                                     | The loss is a read run again. Publishing without it looks closed for a local read, which the amendment confirms |
@@ -47,13 +47,29 @@ the spec cites still exists there. Decisions not listed hold as written. Nothing
     - the confirmation says the same in words when the grant is given, since an empty list of sources is easy to miss;
     - a granted run has a change read even where the session would have called it exempt. It does not stop for an
       accepted stop, which only a person can give.
+- **The `merge` boundary and the merge act's results,** agreed with `host-policy-evidence`, whose text for the printed
+  command is planned and not yet in its spec:
+    - `act-ready` leaves `mergeMethod` to be filled in from `arc review merge-method resolve`, and the approval covers the
+      method. So the boundary is asked after both, and takes the completed request.
+    - `merge-not-ready` carries the whole base-merge command (`errandBaseReconcileRemedy`), so the grant's generation can
+      travel in it. Each of the three strict forms of `ErrandBaseReconcileInputSchema` that has to carry it needs a
+      member for it, named apart from `request.identity.generation`, which is the claim's.
+    - Only `reconcile-base` goes on without a stop. `reconcile-regenerable` is a merge by hand and stops as a conflict
+      does, so D3.2's typed base reconcile means the clean one.
+    - After a clean base merge the new head passes `arc check new-head`, is published and gets any read it owes, before
+      the merge act is asked again.
+    - `closure-open` is the third answer. The run makes the read it names and asks again, where today's flow asks the
+      person nothing for that read.
+    - A `retry`, or an `await` at its limit, halts the run and keeps its command, as today. It is logged as a stall
+      (D1.3), and this design adds no loop.
 - **A merge given ahead and a merge that is not ready.** D3.11 says that any failed condition brings the merge ask.
   `host-policy-evidence` asks only from an `act-ready` result, so a red check, a conflict or a missing host review holds
   the run before any ask. The amendment says which conditions still bring the ask: those `act-ready` does not cover.
   `draft-errand-merge-release.md` has the same sentence and needs the same correction.
 - **Two units edit one rule.** `host-policy-evidence` extends the terms for a clean base reconcile in `DEV-RULES.ARC` §
   Review-Increment Invariant to an Errand, and D1.6 renames and rewrites that section. Whichever lands second keeps the
-  other's text. The overlap that a base merge met is named in the merge ask, which D3.10 gains.
+  other's text. The overlap that a base merge met is named in the merge ask, which D3.10 gains. D1.6 is worked from the
+  section as it reads at `1d4c0cc257`, whose paragraph on a merge resolved by hand is new.
 - **The other stop names agree.** That unit sorts its stops into progress, design, gate and break-out, as D1.2 does.
 - **The inbound entry `3b08a78b`** asks for the kind of stop on every result that waits for a person. Its part about an
   Errand's publication and merge fits D1.2 and D2.7. Its placement is settled at the entry check.
