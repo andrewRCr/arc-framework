@@ -441,7 +441,7 @@ describe("handleSync orchestrator matrix dispatch", () => {
     setConfig("on-sync");
     setWorktree("local-ahead", 3);
     mockGitExec.mockImplementation(async (_command: unknown, args: unknown) => (
-      { stdout: Array.isArray(args) && args[0] === "symbolic-ref" ? "refs/heads/main" : "", stderr: "" }));
+      { stdout: Array.isArray(args) && args.join(" ") === "rev-parse --symbolic-full-name main" ? "refs/heads/main" : "", stderr: "" }));
 
     const outcome = await captureSyncJson();
 

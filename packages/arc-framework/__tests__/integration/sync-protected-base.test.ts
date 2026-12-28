@@ -85,6 +85,7 @@ it.each([
   expect(synced.exitCode, synced.text).toBe(0);
   expect(await remote("refs/heads/main")).toBe(published);
   const command = /Git is set to push `topic` to `main`, which is protected.*Run `git (push -u origin \S+)`/u.exec(synced.text)?.[1];
+  await git(cwd, "tag", "topic");
   await git(cwd, ...(command ?? "").split(" "));
   expect(await remote("refs/heads/topic")).toBe(await git(cwd, "rev-parse", "HEAD"));
   expect(await remote("refs/heads/main")).toBe(published);

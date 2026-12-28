@@ -65,7 +65,7 @@ vi.mock("../../src/lib/git/worktree-sync.js", async (importOriginal) => ({
 
 let branchPushFails = false;
 const gitExec = vi.fn(async (_command: string, args: readonly string[]) => {
-  if (args[0] === "symbolic-ref") return { stdout: headRef.value, stderr: "" };
+  if (args[0] === "rev-parse" && args[1] === "--symbolic-full-name") return { stdout: headRef.value, stderr: "" };
   if (args[0] === "push") {
     events.push("branch-push");
     if (branchPushFails) throw new Error("remote rejected the branch");

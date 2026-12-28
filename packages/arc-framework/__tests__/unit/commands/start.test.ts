@@ -654,7 +654,7 @@ describe("runCreateNew — create-new worktree spawn", () => {
     });
     const postCreateCommand =
       process.platform === "win32"
-        ? ["cmd.exe", "/d", "/s", "/c", "npm run setup:worktree"]
+        ? ["cmd.exe", "/d", "/s", "/c", '"npm run setup:worktree"']
         : ["sh", "-c", "npm run setup:worktree"];
     expect(rec.calls).toEqual(
       expect.arrayContaining([

@@ -127,7 +127,9 @@ matching_lines() { # <extended pattern> [<sed argument>...]
 # Behavior determined by branch_protection setting in arc-config.yml:
 #   partial - warning (planned work should use branches)
 #   full    - error (all changes require branches and PR review)
-current_branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "detached")
+# read the full name: git's short name for a branch changes when a tag shares it
+current_branch=$(git symbolic-ref HEAD 2>/dev/null || echo "detached")
+current_branch="${current_branch#refs/heads/}"
 
 if [ "$current_branch" = "detached" ]; then
     echo -e "${YELLOW}Warning: Committing in detached HEAD state${NC}"

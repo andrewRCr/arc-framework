@@ -279,7 +279,7 @@ describe("reconcileWorkUnitWorktree — spawn", () => {
     });
     const postCreateCommand =
       process.platform === "win32"
-        ? ["cmd.exe", "/d", "/s", "/c", "npm run wt:post-create"]
+        ? ["cmd.exe", "/d", "/s", "/c", '"npm run wt:post-create"']
         : ["sh", "-c", "npm run wt:post-create"];
 
     await reconcileWorkUnitWorktree(ctx, {
@@ -314,7 +314,7 @@ describe("reconcileWorkUnitWorktree — spawn", () => {
     });
     const postCreateCommand =
       process.platform === "win32"
-        ? ["cmd.exe", "/d", "/s", "/c", "npm run wt:post-create"]
+        ? ["cmd.exe", "/d", "/s", "/c", '"npm run wt:post-create"']
         : ["sh", "-c", "npm run wt:post-create"];
 
     await expect(
@@ -354,7 +354,7 @@ describe("reconcileWorkUnitWorktree — spawn", () => {
     });
     const postCreateCommand =
       process.platform === "win32"
-        ? ["cmd.exe", "/d", "/s", "/c", "npm run wt:post-create"]
+        ? ["cmd.exe", "/d", "/s", "/c", '"npm run wt:post-create"']
         : ["sh", "-c", "npm run wt:post-create"];
 
     await reconcileWorkUnitWorktree(ctx, {
