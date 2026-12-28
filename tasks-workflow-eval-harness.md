@@ -431,26 +431,26 @@ written after it, in 5.1.
             - an answer the document does not support earns nothing, even when it is right
             - each point is reported by itself, and decisions apart from points filled
 
-### `[ ]` **3.5 Run a version of loaded text, and read a screen and a comparison — D4.2, D4.4, D4.5, D4.6**
+### `[x]` **3.5 Run a version of loaded text, and read a screen and a comparison — D4.2, D4.4, D4.5, D4.6**
 
 - _Goal:_ Any passage ARC loads can be tried with and without its text, and what the trials then say follows from tables
   fixed beforehand.
 
-    - `[ ]` **3.5.a Apply a version of the text to a prepared repository**
+    - `[x]` **3.5.a Apply a version of the text to a prepared repository**
         - `passages.apply` finds every passage of a list in `evals/texts/` by its first and last words before it changes
           any file. The cut is made before the commit that installs ARC, with fixed dates, so two versions show the same
           history.
         - A cut line of 70 characters or more that another Markdown file of the project still holds is kept in the run's
           record, and `show` prints it.
 
-    - `[ ]` **3.5.b Check that each version's text reached the session**
+    - `[x]` **3.5.b Check that each version's text reached the session**
         - The check reads only what the session's records show the agent was given, subagents included, with a file read
           in parts put back together. It joins the other validity reasons, so the retry is the existing one.
         - On the kept ARC trial, the full session met both passages of the first list. With them taken out, the first
           version of the check still voided it, because short stretches such as link names stand in other loaded files.
           Those no longer count as evidence.
 
-    - `[ ]` **3.5.c Read a screen, a gate and a comparison**
+    - `[x]` **3.5.c Read a screen, a gate and a comparison**
         - `reading.py` holds the three tables as plain functions, and `read` prints what follows for each finished run.
           A comparison compares its gate's commit, passage list, scorer, inputs, models and locked versions with its
           own.
