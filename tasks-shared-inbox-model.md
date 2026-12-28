@@ -283,7 +283,7 @@ refusal fails without the observation wherever the store alone would merge the o
   in `errand-queue-drop.ts` runs on the runner. When the queue cannot be written, the start still succeeds, and its text
   names the entry to take off.
 
-### `[ ]` **3.4 Link, abandon and close follow the same rule — D1.1, D1.3, D1.5, D1.10**
+### `[x]` **3.4 Link, abandon and close follow the same rule — D1.1, D1.3, D1.5, D1.10**
 
 - _Goal:_ Linking, abandoning and closing an Errand each check what they read, and none loses an entry or a late edit.
 
@@ -298,7 +298,7 @@ refusal fails without the observation wherever the store alone would merge the o
           entry with no `Created` gets none.
         - Both cases of inbound entry `d12a933d` are tested, with real pulls between two clones.
 
-    - `[ ]` **3.4.c Close a partial Errand**
+    - `[x]` **3.4.c Close a partial Errand**
         - `removePartialOrigin` already observed its inbox. Tests now hold that, and a refusal gives its code.
 
 ### `[ ]` **3.5 What a failed start undoes, keeps and says — D1.4, D1.10**
