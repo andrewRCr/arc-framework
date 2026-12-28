@@ -17,6 +17,9 @@ import { readWorkUnitTaskList, usesOffBranchState, readWorkUnit, recordPut, batc
 import { prepareTaskTargets, refuseTask, type PreparedTaskTargets, type TaskRefusal } from "../task-targets.js";
 import { planTaskCaptures, type TaskAttribution } from "../task-attribution.js";
 import { taskMarkStep } from "../../store/pre-flip-steps.js";
+import { resolveTaskListCursor } from "../../task-list/cursor.js";
+import { scanTaskListStructure } from "../../task-list/scanner.js";
+import { writeMetaNextAction } from "../../store/kinds/meta/writers.js";
 
 /** Store, clone identity, and bounded Git boundaries for the work unit holding this checkout. */
 export interface TaskVerbContext { store?: Store; projectId?: () => Promise<string>; cwd: string; slug: string; exec: GitExec; execRaw?: RawGitExec; baseBranch: string }
@@ -87,7 +90,10 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
   const earlier = await earlierCaptures(ctx, params.refreshed, commits, plan.attributions);
   const changed = prepared.targets.content !== prepared.tasks.content || JSON.stringify(links) !== JSON.stringify(prepared.meta.links);
   if (changed) {
-    const result = await batchLifecycleWrites(prepared.store, [recordPut(prepared.tasks, { content: prepared.targets.content }), recordPut(prepared.meta, { links })],
+    const result = await batchLifecycleWrites(prepared.store, [
+      recordPut(prepared.tasks, { content: prepared.targets.content }),
+      recordPut(prepared.meta, { content: metaAfterTaskClose(prepared), links }),
+    ],
       { verb: "task-close", lifecycleAction: "close" });
     if (result.status === "refused") return taskStoreRefusal(result.refusal);
   }
@@ -99,6 +105,30 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
       const holders = holdersOf(prepared.meta.links, prepared.repository, sha).filter((task) => !prepared.targets.ids.includes(task));
       return holders.length === 0 ? [] : [{ sha, holders }];
     }) };
+}
+
+function metaAfterTaskClose({ meta, tasks, targets }: PreparedTaskClose): string {
+  if (targets.content === tasks.content) return meta.content;
+  const fields = ParsedMetaRecordSchema.safeParse(meta.fields);
+  const action = fields.data?.nextAction?.replace(/\r?\n/gu, " ");
+  if (action === undefined || !action.startsWith("Start Task ")) return meta.content;
+  const scan = scanTaskListStructure(targets.content);
+  if (scan.status !== "scanned") return meta.content;
+
+  // the whole action must be the task title, so similar authored prose stays intact
+  const closed = scan.events.find((event) => (event.type === "parent" || event.type === "subtask") && event.marker === "x"
+    && action === taskAction(event.item));
+  if (closed?.type !== "parent" && closed?.type !== "subtask") return meta.content;
+  const prior = targets.tasks.filter((task) => task.id === closed.item.id);
+  if (prior.length !== 1 || prior[0]?.marker === "x") return meta.content;
+
+  const cursor = resolveTaskListCursor(targets.content);
+  if (cursor.status === "malformed") return meta.content;
+  return writeMetaNextAction(meta.content, cursor.status === "found" ? taskAction(cursor.cursor.leaf) : "Task list complete");
+}
+
+function taskAction(task: { id: string; title: string }): string {
+  return "Start Task " + task.id + " — " + task.title;
 }
 
 /** remove capture links from named tasks; a commit no task holds afterwards joins the branch's exclusions

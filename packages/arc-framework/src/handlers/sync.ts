@@ -31,7 +31,9 @@ import {
 import { executeInboundPull } from "../lib/git/inbound-pull.js";
 import { StoreImportedError, storeImportedRefusal } from "../lib/store/store-imported.js";
 import { preCutoverBuildSealed } from "./pre-cutover-seal.js";
-import { pushWorktreeBranch } from "../lib/git/push-worktree.js";
+import { pushWorktreeBranch, readPushTarget } from "../lib/git/push-worktree.js";
+import type { ConfigSettings } from "../lib/config/schema.js";
+import { isProtectedBranch } from "../lib/release/interlock-validation.js";
 import { renderPullNotice } from "../lib/store/pull-consumption.js";
 import { createPushGateId, readCheckoutPushGateRefusal, type PushGateRefusal } from "../lib/checks/push-gate-record.js";
 import {
@@ -91,8 +93,13 @@ export interface InterlockState {
   syncInterlock: ResolvedConfigOverride<SyncInterlock>;
 }
 
+/** the checked-out branch, and the protected base that pushing it would update */
+interface ProtectedPush { branch: string; base: string }
+
 type WorktreeAction =
   | { kind: "skip-not-configured" }
+  /** push nothing to a protected base: its changes reach origin through a pull request */
+  | { kind: "skip-protected-base" } & ProtectedPush
   | {
     kind: "skip-blocked-worktree";
     reason: WorktreeSyncState;
@@ -137,6 +144,8 @@ interface MatrixInput {
   isTty: boolean;
   /** `sync.auto_pull` — opts a non-TTY into the inbound fast-forward. */
   autoPull: boolean;
+  /** null when a push would leave the protected base alone, or nothing is protected */
+  protectedPush: ProtectedPush | null;
 }
 
 const WORKTREE_PUSH_BLOCK_STATES: ReadonlySet<WorktreeSyncState> = new Set([
@@ -185,6 +194,7 @@ function decideWorktree(input: MatrixInput): WorktreeAction {
       upstreamBranch: input.upstreamBranch,
     };
   }
+  if (input.protectedPush !== null) return { kind: "skip-protected-base", ...input.protectedPush };
   if (input.worktreeState === "no-upstream") {
     return { kind: "push-with-upstream-init", branch: input.branch };
   }
@@ -197,7 +207,7 @@ function cellNameFor(worktree: WorktreeAction): string {
     case "push-with-upstream-init": return "worktree-only-with-upstream-init";
     case "inbound-ff-pull": return "inbound-pull";
     case "skip-blocked-worktree": return `blocked-${worktree.reason}`;
-    case "skip-not-configured": return "noop";
+    case "skip-not-configured": case "skip-protected-base": return "noop";
   }
 }
 
@@ -307,6 +317,8 @@ export async function handleSync(
     upstreamBranch: worktree.upstreamBranch,
     isTty,
     autoPull,
+    protectedPush: branch === null || pushInterlock === "manual" ? null
+      : await readProtectedPush(io.exec, resolvedSettings.settings),
   };
 
   const recommendedSummaryLine = inferRecommendedSummaryLine({
@@ -464,6 +476,8 @@ async function executeBranchLeg(ctx: BranchLegContext, worktree: StoreWorktreeAc
       return { record: { action: "skip", result: "blocked", detail: worktree.reason }, failed: true };
     case "skip-not-configured":
       return { record: skipUnconfiguredPush(ctx), failed: false };
+    case "skip-protected-base":
+      return { record: skipProtectedBase(ctx, worktree), failed: false };
   }
 }
 
@@ -478,6 +492,41 @@ function skipUnconfiguredPush(ctx: BranchLegContext): LegOutcomeRecord {
   return { ...record, reason };
 }
 
+/** the protected base a push of the checked-out branch would update, whatever the branch is called; null for any other push */
+async function readProtectedPush(exec: UserIOContext["exec"], settings: ConfigSettings): Promise<ProtectedPush | null> {
+  const base = settings["branch.base"];
+  if (!isProtectedBranch(settings, base)) return null;
+  const { branch, destination } = await readPushTarget(exec);
+  return isProtectedBranch(settings, destination) ? { branch, base } : null;
+}
+
+/** leave the protected base alone, and when the branch holds something origin may lack, say how that gets there */
+function skipProtectedBase(ctx: BranchLegContext, push: ProtectedPush): LegOutcomeRecord {
+  const record: LegOutcomeRecord = { action: "skip", result: "skipped", detail: "protected-base" };
+  if (ctx.worktreeState !== "local-ahead" && ctx.worktreeState !== "no-upstream") return record;
+  const reason = protectedPushGuidance(ctx, push);
+  ctx.output.log.warn(`Worktree: ${reason}`);
+  return { ...record, reason };
+}
+
+function protectedPushGuidance(ctx: BranchLegContext, { branch, base }: ProtectedPush): string {
+  if (branch !== base) {
+    return `Git is set to push \`${branch}\` to \`${base}\`, which is protected, so sync did not push it. `
+      + `Run \`git push -u origin ${branch}:refs/heads/${branch}\` to push it under its own name, then open a pull request.`;
+  }
+  if (ctx.worktreeState === "local-ahead") {
+    return `\`${base}\` is protected, so sync did not push its ${ctx.worktreeAhead} unpushed commit(s). Run \`git switch -c <name>\` and `
+      + "`arc sync` to push them on a branch of their own, then open a pull request.";
+  }
+  // Git lengthens the branch's name when another ref shares it, and then no upstream can be read
+  if (ctx.branch !== branch) {
+    return `\`${base}\` is protected, so sync did not push it. A tag or another ref is also named \`${base}\`, which hides the `
+      + "branch's upstream. Rename that ref, then run `arc sync` again.";
+  }
+  return `\`${base}\` is protected, so sync did not publish it. If origin has no \`${base}\` yet, run \`git push -u origin ${base}\` once. `
+    + `If it does, run \`git fetch origin\` and \`git branch -u origin/${base}\`, then \`arc sync\` again.`;
+}
+
 /** The cell a store sync reports: the state leg beside the worktree's own decision. */
 function storeCellName(worktree: StoreWorktreeAction): string {
   switch (worktree.kind) {
@@ -485,7 +534,7 @@ function storeCellName(worktree: StoreWorktreeAction): string {
     case "push-with-upstream-init": return "state+worktree-with-upstream-init";
     case "inbound-ff-pull": return "state+inbound-pull";
     case "skip-blocked-worktree": return `state+blocked-${worktree.reason}`;
-    case "skip-not-configured": case "skip-planning-base": return "state-only";
+    case "skip-not-configured": case "skip-protected-base": case "skip-planning-base": return "state-only";
   }
 }
 
@@ -654,6 +703,8 @@ async function executeSingleLeg(ctx: ExecuteContext): Promise<ExecutedOutcome> {
     const pushed = await pushBranch(ctx, decision.worktree);
     worktreeRecord = pushed.record;
     worktreeFailed = pushed.failed;
+  } else if (decision.worktree.kind === "skip-protected-base") {
+    worktreeRecord = skipProtectedBase(ctx, decision.worktree);
   } else {
     worktreeRecord = skipUnconfiguredPush(ctx);
   }
@@ -846,6 +897,8 @@ function describeWorktreeAction(action: StoreWorktreeAction): string {
       return `push -u origin ${action.branch}`;
     case "skip-not-configured":
       return "skip (push_interlock: manual)";
+    case "skip-protected-base":
+      return `skip (${action.base} is protected)`;
     case "skip-planning-base":
       return "skip (clean detached Planning checkout at base)";
     case "skip-blocked-worktree":

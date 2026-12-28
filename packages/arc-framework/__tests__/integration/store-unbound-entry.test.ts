@@ -148,7 +148,7 @@ it("handoff write refuses an unbound checkout and writes after materialize binds
   expect(written.exitCode ?? 0, written.stdout + written.stderr).toBe(0);
   expect(written.result).toMatchObject({ status: "written", reference: h.live.reference });
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference })).fields).toMatchObject({
-    sessionContext: request.sessionContext, nextAction: request.nextAction, stateAtHandoff: before,
+    sessionContext: expect.stringContaining("\n\n" + request.sessionContext), nextAction: request.nextAction, stateAtHandoff: before,
   });
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
 }, 30_000);

@@ -31,6 +31,7 @@ it.each([
 ])("preserves unresolved $name rows and repair guidance, then resumes from one healthy holder", async scenario => {
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
+    if (args[0] === "ls-files") return { stdout: "" };
     if (args[0] === "status") return { stdout: "" };
     if (args[0] === "rev-list" && args[1] === "--min-parents=2") return { stdout: "" };
     if (args[0] === "cherry") return { stdout: scenario.merged ? "" : `+ ${"d".repeat(40)}\n` };
@@ -64,7 +65,7 @@ it.each([
 it.each([undefined, "11111111-1111-4111-8111-111111111111"])("offers the derived holder's teardown operand (%s)", async uid => {
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
-    if (args[0] === "status" || args[0] === "cherry" || args[0] === "rev-list") return { stdout: "" };
+    if (["status", "ls-files", "cherry", "rev-list"].includes(args[0] ?? "")) return { stdout: "" };
     throw new Error(`Unexpected Git: ${args.join(" ")}`);
   };
   const derived = row("/wt/one", false, false);
@@ -92,6 +93,7 @@ it.each([
   const subject = boundWorkUnitSubject(meta);
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ("worktree /primary\nHEAD 1111111111111111111111111111111111111111\nbranch refs/heads/main\n") };
+    if (args[0] === "ls-files") return { stdout: "" };
     if (args[0] === "status") return { stdout: "" };
     if (args[0] === "cherry") return { stdout: `+ ${"d".repeat(40)}\n` };
     const landingCheck = answerLandingCheck(args, landing === "whole");
