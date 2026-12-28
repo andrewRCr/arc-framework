@@ -492,9 +492,9 @@ only those a row reaches, and writes each that no row reaches by the rule for a 
   ordered pair (1.6, A7). Each lowering starts from the value the run leaves, after its own raises, and is tested
   alone, with every other class and factor as the run leaves them; the session rechecks those it takes together (1.8).
   A factor's lower value is its fitted one (1.1), listed only when it is below the current factor and every case that
-  ran on that platform among the runs read maps to its declaration and would still fit there, with a note that it also
-  shortens every helper limit and class call there, which no sample measures; otherwise the list gives the reason it
-  is withheld;
+  ran on that platform among the runs read maps to its declaration, is left out for none of the reasons above and would
+  still fit there, with a note that it also shortens every helper limit and class call there, which no sample
+  measures; otherwise the list gives the reason it is withheld;
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
 - cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
