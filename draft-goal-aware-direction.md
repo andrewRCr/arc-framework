@@ -1,48 +1,353 @@
-# Draft: Goal-Aware Direction — the `VECTOR` layer
+# Draft: Goal-Aware Direction
 
 - **Cohort:** [none]
-- **Origin:** [internal] — routed from `USER-INBOX § Backlog` at the housekeep drain (2026-06-14); graduated to a
-  `planned` stub (committed at drain). Surfaced live during `lifecycle-state-machine` draft-design (2026-06).
+- **Origin:** [internal] — a capture from 2026-06, groomed 2026-07-02 and 2026-10-11, and rewritten 2026-12-28 after the
+  storage cutover and a hand-kept trial of the earlier shape.
 - **Purpose:** Give ARC a **direction layer**: one new authored primitive — the **target** — held on a scope-paired
   managed surface (`VECTOR.PROJECT` / `VECTOR.USER`), plus the graph derivations and the advisory recommender that
   answer "what should I do next, and _why_" at session-init discovery.
-- **State:** Draft — groomed 2026-07-02 (holistic rewrite of the 2026-06-14 capture; research-grounded); regroomed
-  2026-10-11 (boundary, timing, the recommender's scope, configurability, the steering map's retirement). Readiness:
-  **maturing** — § Continuity.
+- **State:** Draft. Readiness: **maturing** (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** maturing. The model, vocabulary, scope pair, authority shape, and recommender posture are settled.
-  Each surface's record shape, write path, and authority check, and the recommender's inputs, re-derive against the
-  storage contract after the cutover.
-- **Timing:** `Depends On: storage-cutover` (2026-10-11). The design is done whole once the store's record kinds,
-  typed listings, and Errand queue exist, rather than against prose and scraped fields now and redone later
-  (§ Scope and decomposition seams).
-- **Settled at the 2026-10-11 grooming:**
-    - the boundary read and its predicted cut (§ Scope and decomposition seams);
-    - the recommender over work items, its capacity mode, its Errand-queue arm, and the goal source
-      (§ The recommender);
-    - a fixed design that adds no settings (§ Configurability);
-    - this work unit retires the personal steering map (§ Retires the steering map).
-- **Open:**
-    - each surface's record shape, write path, and authority check against the contract (§ The surfaces);
-    - the two held inbound entries below;
-    - entry-grammar detail and verb naming, carried from 2026-07-02.
-- **Next:** after `storage-cutover` lands, re-enter draft-design: re-run the boundary read against the predicted cut,
-  re-derive the surfaces against the contract, re-run the steering-map mapping, and integrate the held entries.
+- **Readiness:** maturing. What a person writes, what ARC shows, how an entry leaves and the boundary with
+  `work-item-relations` are settled. What is open is four decisions for the Owner, then detail.
+- **Scope in work:** the goals half of the purpose above, which is the two documents and the places ARC shows them. The
+  recommender this unit was created for leaves for a unit of its own, which is decided (§ Scope boundary). § Carried for
+  the split holds its design until the cut moves it. The purpose line changes only by the Owner's decision, which is
+  open item 1.
+- **Resolved:**
+    - two documents in one shape, the project one built and shown first (§ What a person writes);
+    - an entry is an ordered line for an outcome or a piece of work, with the reason for its place;
+    - outcomes are headings with their work in order beneath, and a plain list holds what comes later;
+    - a delivered or dropped entry leaves, and the document keeps no log (§ How an entry leaves);
+    - before the first entry nothing changes but one line (§ What ARC shows);
+    - order and reasons live here, waits and exclusions in `work-item-relations` (§ Boundary with
+      `work-item-relations`);
+    - `Priority` stays as it is, and an entry names whole units and cohorts.
+- **Open, for the Owner:**
+    1. the purpose line and done signal, and each cut beyond the split (§ Scope boundary lists them all);
+    2. who may change the project document (§ Who may change it);
+    3. whether ARC removes a delivered entry itself (§ How an entry leaves);
+    4. the documents' names (§ Unknowns and Assumptions).
+- **Open, detail:** how much of the order the block prints, what the personal document's template says, and the grammar
+  for outcome headings.
+- **Next:** settle the four decisions; run the inbound pass over this unit's eleven entries; extract the recommender
+  with `arc decompose --extract`; assess readiness.
 
 ---
 
 ## Problem / Motivation
 
-ARC's planning model is **flat and local**: `Priority` + `Depends On` edges, nothing more. Between WUs,
-session-init's discovery arm can only surface "N unblocked P1s" with no reason to prefer one. The
-actually-correct next pick is often a _lower-priority_ WU that is right for reasons ARC never captures —
-`single-owner-wu-model` (a P2) was the correct pick only because it closed the `concurrent-work-conventions`
-cohort and because the near-term goal was `finalize-parallelism`. None of that reasoning lives in any rendered
-view, probe, or workflow — only in developer memory.
+ARC records what each unit depends on and how urgent its owner called it, and from those it can say which units are
+ready. It cannot say what the project is steering toward, so it cannot say why one ready unit matters more than another.
+On 2026-12-28 `arc status --project` listed 8 units in flight, 81 ready, 19 blocked and 6 paused. `Priority` and
+`Depends On` do not choose among 81.
+
+The choice exists, outside ARC. This project keeps its order of work, and the reason for each place, in a hand-kept file
+that sessions read and edit at every decision. In one week three questions were answered from it by hand: what should
+start beside what is in motion, whether anything could be moving that is not, and where the project stands on concerns
+that had dropped out of view. The third is this unit's. The first two are mostly the recommender's, and they need the
+order in a form it can read.
+
+That file also tested this draft's earlier shape, which was outcomes ("targets") in Now, Next and Later bands:
+
+- **It grew from 42 KB to 176 KB in eleven weeks,** mostly dated history and reasons under each target. The shape had no
+  place for a decision's past and no point at which an entry leaves.
+- **Daily use moved to a one-screen list** of what runs, what is next, in what order and why.
+- **What gets asked for is order with a reason.** Outcomes with bands rarely came up by name.
+- **It drifted.** State was typed in by hand, so it listed shipped units as active.
+
+A mock that put the whole current plan into the shape below came to 3 headings and 33 entries in 212 lines, 6.2 KB.
+
+## What a person writes
+
+One document for the project, and one for each person who wants one, in the same shape. The purpose calls them
+`VECTOR.PROJECT` and `VECTOR.USER`; the names are open (§ Unknowns and Assumptions).
+
+- **An entry is one thing the project wants:** an outcome, or a named piece of work. It has a title, the reason for its
+  place (`Why here`), and optionally the design units or cohorts that deliver it (`Work`).
+- **The order of the document is the order of the project.** Nothing else ranks entries. There are no bands, and no rank
+  a person types.
+- **An outcome is a heading** with its own reason, an optional date (`By`) and an optional test (`Done when`). The work
+  toward it is listed beneath it, in order.
+- **A last list, "Later",** holds work that belongs to no outcome yet. It is a place to put things, and ARC does not
+  present it as something the project wants.
+- **An entry never states** a unit's state, what it waits on, or what may not run beside it. ARC reads the first two
+  from the records each time it shows the entry (§ Keeping it true). The third is `work-item-relations`'s.
+- **A reason is a sentence or two about now.** When it changes, the new one replaces it.
+
+The grammar below is a placeholder for the spec to settle:
+
+```markdown
+## Ready for outside eyes by the end of February
+
+- _Why here:_ The working deadline: it orders everything until then.
+- _By:_ `2027-02-28`
+- _Done when:_ the repository, its docs and the roadmap page are presentable, and CI on `main` is green
+
+### A shared project inbox, in use
+
+- _Work:_ `shared-inbox-model`
+- _Why here:_ A must-have. Captures worth doing sit where everyone can see them.
+```
+
+Both documents are stored records with projected files. They are edited as the project inbox is: in the file and saved,
+or by command. The project document sits in the store's project family beside the project inbox, and the personal one
+with a person's other personal records.
+
+The mock showed what this entry gives up against the current plan:
+
+- **A part of a unit.** An entry that means part of a unit names the part in its title, and ARC shows the whole unit's
+  state. Six of the plan's 33 entries are such.
+- **Work built as Errands** has no unit to name, so ARC shows nothing beside it.
+- **Ties.** The plan's order is partly a tie. The document makes every tie a choice.
+- **A planned start.** A date that is a planned start, not a deadline, has no field. It goes in the reason as words.
+
+## What ARC shows
+
+- **Before any entry exists,** nothing changes but one line in `arc status --project`, which says that no direction is
+  written and how to add a first entry.
+- **`arc status --project` opens with a Direction block,** above the tiers that `composeProjectReadinessViewResult`
+  prints today. For each outcome it prints a count line, then its entries in order. Each entry shows its title, where
+  its work stands, its `Priority`, and its reason. Where the work stands is one of: not planned yet, in design, building
+  with the task in hand, paused, waiting on a recorded dependency and on what, or ready and not started.
+- **A long outcome** prints its first entries and how many more follow. An option prints all of them.
+- **The block closes with what no entry names:** the units running, and how many ready units, that are in none. In the
+  mock that was none running and 59 of 81 ready.
+- **Session start gets one line in a unit's checkout:** the entry that names the unit, its place, and its reason, or
+  that no entry names it.
+- **Between units, session start lists the first three entries** whose work is planned, not started and held by no
+  recorded dependency, and says how many it passed over. With a personal document, the person's own first entries come
+  before the project's.
+- **ARC ranks nothing and suggests nothing.** Each line is the written order, filtered by recorded facts. Choosing among
+  them is the recommender's (§ Scope boundary).
+- **`Priority` is printed, not reconciled.** In the mock the first entry is a P3 and the fifth a P1. The block makes
+  that visible and settles nothing.
+
+From the mock, an entry in the block and the two session-start lines:
+
+```text
+4. Teammates see a start at once
+   `errand-queue-lists` waits on `review-orchestration-right-sizing`, `shared-inbox-model` · P2
+   So two people don't start the same entry. Takes the shared inbox's slot when that lands.
+
+Direction · #9 of 33 · ARC says what the project is steering toward · So an order has a reason.
+Direction · `docs-site-refresh` is in no entry of the project's order.
+```
+
+**Cost** (`DEV-RULES.PROJECT`, cost at scale):
+
+- **What is added:** one record read to `arc status --project` and to session start, two with a personal document.
+- **What it grows with:** the entries in the document. Delivered entries leave (§ How an entry leaves), so that count
+  follows what is ahead, not what is finished.
+- **Where state comes from:** the listing of open units that both commands already read.
+- **Names that listing lacks,** in `arc status --project` only: one lookup each. A name the store no longer has takes
+  the lineage read that `resolveStoreProjectDependencies` already makes for a dependency in that condition, once per
+  render.
+- **Session start resolves no such name.** It shows only open work.
+- **The count test.** If the added read moves a row of the test that counts store reads for these commands, the raise
+  goes to the Owner at build, with both counts.
+
+## How an entry leaves, and where its past goes
+
+- **Delivered.** When the last unit an entry names lands, ARC removes the entry in the same act and records it as done,
+  with the unit's name as the reason. Nobody is asked. `shared-inbox-model` does the same for the entry a partial Errand
+  closes (`spec-shared-inbox-model.md` § D1.7). This is the lean for open item 3.
+- **An outcome is never removed that way.** When no work is left beneath it, the block asks whether it is done, and a
+  person answers.
+- **Dropped or merged.** A person removes the entry with a kind and a one-line reason, through the removal that
+  `shared-inbox-model` adds for entry lists: declined, folded into another entry, a duplicate, or done.
+- **No log in the document.** It holds what is ahead, each entry with its current reason.
+- **The past stays in the store.** `shared-inbox-model`'s removal search finds a removed entry's text and reason. This
+  unit adds one small reader that lists what happened to an entry: when it was added, moved, reworded and removed, and
+  by whom. It runs only on request. Its cost grows with the document's history and falls on none of the commands the
+  cost rule names.
+
+**Why removal is ARC's act and not a prompt.** It is the bound on the cost above. A document that waits for a person to
+clear delivered entries grows with finished work wherever people stop tidying.
+
+**What is lost.** An entry titled for more than its units deliver, such as "in use", leaves when they land. Its text and
+reason can still be found, and a person who wants the larger thing kept in view writes it as an outcome.
+
+## Keeping it true
+
+Three guards, the first two of which need nobody to do anything:
+
+1. **Nothing ARC knows is typed.** State, waits and whether work has landed are read from the records every time an
+   entry is shown. This is what failed in the hand-kept file.
+2. **ARC flags what it can detect, where it shows the document.** Each flag in the Direction block names the command
+   that fixes it:
+    - listed work that is all over, which reaches the block only when the removal at landing could not run or the entry
+      was added afterwards;
+    - a unit that was renamed, shown under its current name;
+    - a unit that was split or abandoned, shown with what replaced it;
+    - a `By` date that has passed;
+    - work running that no entry names.
+3. **Housekeeping asks about what only a person knows.** After the project-inbox review that `shared-inbox-model` adds,
+   a third step puts the flagged entries to the person in one ask, each with a recommendation. Then, when no person has
+   changed or confirmed the order in 30 days, it shows the whole order once and asks whether it still holds. The 30 is
+   fixed, with no setting until there is a case for one.
+
+**Renames and splits.** `arc rename` rewrites the name in the document, as `planRenameReferences` does for `Depends On`
+today. A split rewrites nothing in another record today: each dependent applies it from its own checkout with `arc
+design-unit reconcile`. The project document has no owning checkout, so its flag carries the replacement and anyone
+applies it.
+
+**Not caught.** An order that changed in someone's head before anything started. No record contradicts the document, so
+it stays wrong until the confirmation comes round. The nearer guard is the session-start line: a session that starts a
+unit sees its place, or that no entry names it, and offers the edit then.
+
+**Kept out of session start:**
+
+- **Any reminder that the document is stale.** It adds work and noise to every start, which is why `shared-inbox-model`
+  keeps its due check out of session start too.
+- **Any check that work runs out of order.** It would fire on plans that are fine, because a wait nobody recorded looks
+  like work skipped. In the mock, five of the plan's eleven waits are unrecorded.
+
+## Who may change it
+
+The lean for open item 2 is the project inbox's rule: anyone who can push ARC's state can change the order.
+
+- **What exists.** `readProjectionEditRights` lets anyone edit the project inbox and a cohort document, and reads no
+  role. `arc.role` changes where a contributor's work is projected and adds one advisory to a commit-message check
+  (`validateFooter`). It gates no stored record.
+- **Who changed what** is on record: every change is a store write with its author, and the reader in § How an entry
+  leaves shows it.
+- **The personal document** is its owner's alone, as every personal record is.
+- **Not built:** a write gated by role, a named owner on each entry, and a recorded approval of each change.
+- **What is lost.** On a team, anyone who can push ARC's state can reorder the project's direction, and the remedy comes
+  after the fact.
+- **Where enforced permission returns.** `arc-coordination-service` (provisional) holds authorization for each record.
+  Building a role model here, for this one record, would settle it for the others by accident.
+
+## The personal document
+
+- **Same shape, one person's own order.** It exists only once used, and a solo user never needs one.
+- **ARC shows it only to its owner,** at their session start.
+- **It makes no promise of privacy.** It is stored with the person's other personal records and published only as they
+  are, by the one path they all use. Its template opens with: "Once ARC publishes this, anyone who can read the place it
+  publishes to can read it, earlier versions included."
+- **A commitment others rely on** belongs in the project document.
+- **It does not restate the Errand queue,** which stays the one ordered list of a person's Errands.
+
+## Boundary with `work-item-relations`
+
+- **The split.** This unit's documents hold a chosen order and its reasons. That unit records what waits on what.
+- **An entry never states a wait.** A wait ARC shows beside an entry is read from the recorded dependency.
+- **Exclusions,** work that must not run side by side, are recorded there (its D5). This unit adds no field for them.
+- **A correction it needs.** Its draft says the project document holds outcomes and keeps no orderings (D4). An inbound
+  entry corrects that line, since the chosen order now lives here.
+- **Until it lands,** a wait nobody recorded is invisible to ARC, which calls the work ready.
+
+## Alternatives
+
+- **Outcome-only targets in Now, Next and Later bands,** the earlier draft. Tried by hand for eleven weeks and set aside
+  for the reasons in § Problem.
+- **One flat ordered list with no outcome headings.** Simpler, and it fits today's entry grammar. Set aside after a
+  side-by-side mock: 33 lines with no grouping hide which work serves the deadline.
+- **Derive direction from `State`, `Depends On` and `Priority`** with no authored document, `roadmap-tooling`'s earlier
+  lean. Eighty-one ready units show the derivation does not choose, and the reason for an order is in no field.
+- **A rank field on each unit's meta.** No new document. But an entry is not always a unit, a reason needs a home, and
+  reordering would write other owners' metas.
+- **Prompt for a delivered entry's removal** instead of removing it. It keeps a person in every removal. Set aside as
+  the default for its cost (§ How an entry leaves), and kept for outcomes.
+- **A staleness reminder at session start,** as `runErrandStalenessSweep` gives stale captures. Set aside (§ Keeping it
+  true).
+- **Role-gated writes with a named owner and ratification,** the earlier draft. Not built (§ Who may change it).
+- **A command family of its own.** The entry commands that `shared-inbox-model` adds cover edit, remove and search for
+  any entry list, and this unit adds placement to them. A second family would be the same writes under other names.
+
+## Unknowns and Assumptions
+
+- **This design builds on `shared-inbox-model`.** It uses that unit's checked writes, entry commands, removal records
+  and housekeeping review step. All but the last are built on its branch. So this unit's housekeeping step is its last
+  phase, and its entry-list code, where outcome headings go, is that branch's.
+- **Outcome headings need a grammar change.** `ENTRY_CONFIGS` gives each entry list fixed section names. A heading a
+  person names, with fields of its own, is new to the parser and to entry merge. If that proves costly, the spec may
+  keep one flat list and mark which entries are outcomes. The decision here is how the file reads to a person.
+- **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
+  today. `history-policy` decides what may be rewritten, and the reader has to survive that or say what it lost
+  (`strategy-storage-evolution.md`, Principle 11).
+- **Names** (open item 4). `VECTOR.PROJECT` and `VECTOR.USER` are in the purpose. With the bands gone, "vector" no
+  longer describes an entry, and ARC titles the block "Direction".
+- **The 30 days** is a guess, to be corrected by use.
+- **One screen.** This project's whole plan is 33 entries. A larger project's may not fit one screen, and nothing here
+  pages it.
+
+## Scope boundary (Won't Do)
+
+**This unit was created to give ARC a goal-aware next-work recommender,** a direction layer that says what to do next
+and why. The recommender is what leaves, and that split is decided: the goals half comes first. Each other row is a cut
+or a change put to the Owner as open item 1, and none is settled by this draft.
+
+| No longer here                                                                                                                                                                                                  | Action                          | Where it goes                                                                                                                   | What the project loses, and until when                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The recommender this unit was created for, with the critical path, cohort-completion pull and unblock leverage it reads, its capacity mode, the Errand-queue arm, the on-demand command and session-start picks | SPLIT, decided                  | `next-work-recommender`, created from § Carried for the split: planned, after `work-item-relations` and this unit, in no cohort | ARC shows the order and suggests nothing. The first two questions in § Problem stay answered by hand until that unit lands |
+| Offering paused work that can resume, and pauses open to takers                                                                                                                                                 | SPLIT, with it                  | `next-work-recommender`                                                                                                         | As the row above                                                                                                           |
+| A stance on what to favor, a limit on units at once, lanes for Errands                                                                                                                                          | Not held                        | `next-work-recommender`'s capacity mode                                                                                         | They stay in the hand-kept plan until that unit lands                                                                      |
+| Targets as outcomes only, in Now, Next and Later bands, with more detail required nearer and a cap on Now                                                                                                       | CUT, changing the purpose       | Nowhere: order replaces the bands                                                                                               | A distance label apart from order. Back only by a new decision                                                             |
+| An outcome inside an outcome, and must-have bands inside one                                                                                                                                                    | CUT                             | Nowhere: one level of headings, with order and words beneath                                                                    | A plan that nests says so in titles and reasons                                                                            |
+| A done test on every entry                                                                                                                                                                                      | CUT for work, kept for outcomes | Nowhere                                                                                                                         | A piece of work counts as delivered when its units land                                                                    |
+| Retiring the hand-kept plan as the done signal                                                                                                                                                                  | CHANGE                          | Narrowed to: the plan's order and reasons live in ARC                                                                           | A hand-kept list of waits and capacity stays beside ARC until `work-item-relations` and `next-work-recommender` land       |
+| A reminder at session start when the document goes stale                                                                                                                                                        | CHANGE                          | The block's flags and housekeeping's confirmation (§ Keeping it true)                                                           | A project that never housekeeps is never asked whether its order holds                                                     |
+| Waits not recorded as dependencies                                                                                                                                                                              | Not held                        | `work-item-relations`, whose D4 sorts each                                                                                      | ARC calls such work ready until that unit lands                                                                            |
+| Exclusions                                                                                                                                                                                                      | Not held                        | `work-item-relations`, handed the whole question by an inbound entry: its D5 defers it and names nobody to watch                | Nothing new: they are prose today                                                                                          |
+| A hold nobody recorded as a pause                                                                                                                                                                               | Not held as a fact              | The entry's place and reason, in words                                                                                          | ARC shows the unit as in design or ready. A started unit's owner can pause it; a unit not started is held by its place     |
+| Open decisions                                                                                                                                                                                                  | Not held                        | With no unit: the project inbox's `Decide` kind (`shared-inbox-model`). Shaping a unit: nowhere                                 | A decision that shapes a unit sits on that unit's inbound list, which has no kind, so nothing lists it as open             |
+| A planned start date                                                                                                                                                                                            | CUT                             | Nowhere                                                                                                                         | It is words in a reason, and nothing checks it                                                                             |
+| An entry for part of a unit                                                                                                                                                                                     | CUT                             | Nowhere                                                                                                                         | ARC shows the whole unit's state                                                                                           |
+| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT, the lean                   | `arc-coordination-service` (provisional) for enforced permission; an inbound entry corrects the model its draft expects         | § Who may change it, until that unit is built                                                                              |
+| Goals read from a tracker                                                                                                                                                                                       | Non-goal                        | `external-pm-composition` decides the mapping; its entry `25c02900` is replaced. No unit builds the reading yet                 | A project whose tracker holds its goals keeps them in two places, or uses one                                              |
+| How the order is drawn on the roadmap view                                                                                                                                                                      | Non-goal                        | `roadmap-tooling`                                                                                                               | `arc status --project` is the one place the order appears                                                                  |
+| Any change to `Priority`                                                                                                                                                                                        | Non-goal                        | Nowhere                                                                                                                         | The block prints both and reconciles neither                                                                               |
+
+**Dependencies.** `shared-inbox-model` (§ Unknowns and Assumptions). `work-item-relations` and `history-policy` are
+neighbors, not prerequisites.
+
+**Entries this unit sends at readiness:**
+
+- to `work-item-relations`, the D4 correction and the whole exclusion question;
+- to `roadmap-tooling`, the document's shape and that no cohort is planned, replacing the two entries it holds from this
+  unit;
+- to `external-pm-composition`, a replacement for `25c02900`;
+- to `arc-coordination-service`, the rule in § Who may change it;
+- to `next-work-recommender`, once it exists, what § Carried for the split lists for it.
+
+## Boundary fit
+
+The read returns a cut, then one unit.
+
+- **The cut.** The goals half and the recommender meet at one seam, which is the document as the recommender reads it.
+  The recommender's better inputs arrive with `work-item-relations`, and the goals half is useful alone because the
+  Direction block shows it. So the recommender is extracted, and this unit continues as the goals half.
+- **After it, this stays one design unit.** By estimate it is about five phases: the records and their grammar; the
+  block and the session-start line; writes, placement and the removal at landing; the housekeeping step and the reader;
+  the shipped text. That is under each size mark, and no part is useful to a user without the first two.
+
+## Class
+
+**Heavy.** A real design had to be written before work could start, and it is composed from what ARC has: entry lists,
+the project view, session orientation and housekeeping. Nothing in it is invented.
+
+---
+
+## Carried for the split: the recommender
+
+This section is the earlier draft's design for the half that leaves, unchanged, so that the cut moves it whole.
+`next-work-recommender` re-derives it against the store and `work-item-relations`. Where it says "goal source" or
+"target", read the project document: entries in order, each with a reason and the units that deliver it.
+
+Also for that unit, from the hand-kept plan:
+
+- a stance on what to favor, which there is finishing verified open work before starting new heavy work;
+- a limit on how many units run at once, and lanes for Errands, as inputs to its capacity mode;
+- the two questions it has to answer: what should start beside what is in motion, and whether anything could be moving
+  that is not.
+
+### The gap when the work in motion is occupied
 
 The same gap opens when the work in motion is occupied or blocked. On 2026-10-11 `seam-record-kinds` was the only
 work unit in motion, with `storage-ref-backend` and `storage-projection` blocked on it, and `arc status --project`
@@ -51,130 +356,7 @@ and 34 with no priority shown. The facts that would narrow that set — a progra
 each draft's maturity, overlap with in-flight work, the kind of capacity on offer — are prose or judgment, so
 finding a good use of spare capacity is an unguided hunt.
 
-## Resolves the settled lean (rather than reopening it)
-
-`roadmap-tooling` § Unknowns "Direction's home" leaned "now/next/later is derivable from `State × Depends-On ×
-Priority` — a pure render mode, no separate directional doc." The counter-evidence above shows the derivation is
-insufficient — but not because the render-mode decision was wrong. It fails because **the goal itself is not
-data**. Once "what we are steering toward" exists as one small authored datum, everything this WU wants becomes
-derivable again: critical-path-to-goal, cohort-completion pull, unblock leverage, and the recommendation are all
-pure computation over the dependency graph + roster + the target. The render mode is repaired, not reopened:
-"Next = Ready, priority-ordered" becomes goal-aware. (Resolution routed to `roadmap-tooling`'s buffer at this
-grooming.)
-
-## The model — one authored primitive; everything ranked is derived
-
-Three-term vocabulary, each word doing distinct work:
-
-- **`VECTOR`** — the surface (one managed doc per scope). Direction plus magnitude: each entry points at an
-  outcome and carries a coarse distance.
-- **target** — the entry: an _outcome_ ("parallelism fully operational"), never an output (a WU). Realized by
-  WUs/cohorts via reference; survives their renames and decompositions; the degenerate one-WU case stays cheap.
-  Deliberately not "milestone" (industry reads that as date/version-anchored release vocabulary).
-- **horizon** — the band: **Now / Next / Later** as coarse distance with a confidence/detail gradient (Now is
-  spec'd and few; Later is legitimately hazy boulders).
-
-This keeps ADR-020's derived-vs-mutated split intact across the whole surface map: authored inputs (meta fields,
-drafts/specs, PROJECT-PRD, the vectors) → derived views (`STATUS.*`, horizon render, recommendation) → transient
-buffers (the inboxes). The vector is an **input** like meta files — hand-editable at will, CLI-parsed — never a
-derived render. Direction is input; status is output.
-
-Not a sequencing doc, on four axes: entries are destinations, not steps; the order is banded and partial, not
-total; it bends the derived sequence and never enumerates it; destinations move on week/month scale while
-sequences churn per-merge.
-
-## The surfaces — `VECTOR.PROJECT` / `VECTOR.USER`
-
-A scope pair under the `TYPE.QUALIFIER` convention, completing the third layer's symmetry with `STATUS.*`
-(derived) and `INBOX.*` (buffers). Explorer sort order is a deliberate design input (routed to
-`naming-conventions` as a general criterion): `INBOX` → `STATUS` → `VECTOR` in both scopes, status/vector
-adjacent — where you are, then where you're heading.
-
-**Re-derived against the storage contract after the cutover.** This section, § Authority, and § Write model and
-drift were written in July for tracked files and notes. ADR-035 moves operational and planning state into the store,
-and the storage register's row for this work unit (`cohort-state-storage.md`) rewrites both surfaces as store
-surfaces. What each surface holds, who may change it, and what is derived rather than stored are settled; the
-mechanisms are open:
-
-- **Where each surface lives:** records in the store, with the projection's files as the working copy, in place of
-  `backlog/` and notes. `VECTOR.USER` joins the personal surfaces the contract keeps per identity — the inboxes,
-  working memory, personal documents, and the Errand queue.
-- **Document or projection:** whether a surface is an authored document at all, or the projection of target and
-  intent records, and with it the entry grammar (July assumed `operational-state-docs`' managed-entry grammar). The
-  `TYPE.QUALIFIER` name and the explorer-sort argument hold for the projected files either way.
-- **The authority check:** a commit-time role check and review-on-base ratification assume base-branch writes; the
-  register row calls for a store-side write check or the backing-repository backend.
-
-**Naming departure, owned:** research (2026-07-02) found no mainstream tool using a navigation metaphor as a
-literal surface name (entry nouns are Initiative/Objective/Goal). `VECTOR` is chosen knowingly: ARC's managed-doc
-names are already their own system (`WORKING-MEMORY` is no industry noun either), the sort constraint is real,
-and the name is grounded in the design — magnitude is the horizon distance, and vectors _compose_, which is
-precisely the recommender's two-scope fusion. The entry noun stays plain ("target") so prose keeps
-idiom-legibility where it matters. The freed modern-idiom name ("roadmap" — which by current PM doctrine means
-exactly this outcome-ordered doc) is deliberately not claimed: `ROADMAP.USER` is idiomatically broken, and
-reusing a name whose meaning just flipped in-project is a transition hazard. It retires.
-
-### `VECTOR.PROJECT`
-
-Project-scoped and team-visible. A sketch of each target's fields (the record shape settles against the contract):
-
-- **slug** + one-line **outcome statement** (always required)
-- **horizon** — Now / Next / Later
-- **`Owner`** — the one name accountable for the outcome, who ratifies changes to the target. Reuses the
-  existing field name deliberately (same concept, different record type): a WU's `Owner` _executes_; a target's
-  `Owner` _answers for the outcome_ and need not own any realizing WU. Follows `naming-conventions`' pending
-  `Owner → DRI` evaluation if that lands.
-- **realized-by** — WU/cohort slug refs (never errands — below the spec-worthiness floor)
-- **done-signal** — optional falsifiable completion statement
-- **Band gradient (from NNL practice):** Now requires realized-by + done-signal; Later requires only slug +
-  outcome. Detail is added as a target migrates Later → Next → Now, never demanded up front.
-- **Now soft cap:** ~3–5 targets (practitioner consensus WIP limit). Template guidance plus a soft nudge when
-  Now bloats — "if everything is a priority, nothing is." Never gates.
-
-### Authority (team-ready, degrading gracefully to solo)
-
-The research-confirmed three-part shape; each part's mechanism re-derives against the contract (§ The surfaces):
-
-1. **Role-gated write** — maintainer-writable, contributor-read (`arc.role`), enforced by a consistency check
-   rather than keystroke prevention. July's form was a pre-commit check on base-branch writes.
-2. **Per-target `Owner`** — accountability distinct from write access (the OKR one-name-per-goal convention).
-3. **Ratification** — a direction change leaves a record of who approved it. July's form was review-as-ratification
-   on base: merged review is canon and git history the audit trail, with no bespoke ledger.
-
-Solo degradation is automatic: roles collapse onto one identity, gates become no-ops, and a solo change still
-records who made it. At the backend tier this becomes server-side auth + version-checked writes with no model
-change. **Cadence** (the drift-preventer per both OKR and OSS practice): a session-init staleness nudge on the
-project vector — once-per-calendar-day advisory, same shape as `errandSweep` — prompting a re-groom when targets
-age untouched. Deferred: permission tiers beyond maintainer/contributor (an ARC-wide role-model question, not this
-WU's).
-
-### `VECTOR.USER`
-
-Private and identity-scoped, a personal surface (§ The surfaces); lazy — exists only once used; **zero authority
-machinery ever** (single-writer by construction). Holds personal sequencing intent: "after this WU — the queued
-errands, then `foo`, asked-for this week."
-
-The authored-vs-derived boundary is the load-bearing rule (per the personal-layer research: the strongest
-precedents make the personal layer a _view over shared state_, and staleness kills authored copies):
-
-- **Derived, never restated:** the developer's in-flight work (the roster) and their Errand queue — the contract's
-  ordered list of references to entries in either inbox (`spec-storage-contract.md` D11), read in its order. The
-  contract makes the queue the one ordered list of a person's Errands: a view that sequences them reads it rather
-  than keeping an order of its own. Membership is resolved at render time — resolve-don't-store — so a started or
-  dropped Errand vanishes from the view with zero vector maintenance.
-- **Authored — the only new data:** sequencing intents: ordering + a reason line over slug refs to things that
-  already exist. Intents _position_ derived members; they never restate them. They place the queue as a block —
-  "after this work unit, the queued Errands, then `foo`" — and never reorder Errands among themselves: that order is
-  the queue's, changed by a queue write (§ The recommender, The Errand-queue arm).
-- **Graduation boundary:** a personal commitment that needs to be team-visible graduates to existing mechanisms —
-  claim/start the WU, or take `Owner` of a project target. The personal vector is never a channel for
-  team-facing promises. This keeps the privacy line crisp and blocks the two-sources-of-truth failure mode
-  structurally.
-
-Reconciliation ceremony (the GTD weekly-review analog): the housekeep drain sweeps `VECTOR.USER` — stale intents
-flagged for repositioning or dropping — and handoff review touches it opportunistically.
-
-## The recommender
+### The recommender
 
 Fuses the goal source × personal view (authored intents ⊕ the Errand queue ⊕ in-flight work) × dependency graph ×
 `State` × `Priority` into **1–3 reasoned candidates — reasons, not scores**: "X next: on the critical path to
@@ -182,13 +364,13 @@ Fuses the goal source × personal view (authored intents ⊕ the Errand queue �
 (that re-imports the false precision the prioritization-framework critique warns against), never gates, never
 reorders any surface by itself.
 
-### Over work items
+#### Over work items
 
 It ranks **work items** — the storage contract's term for a work unit or an Errand. Work units come from the
 project's readiness composition and Errands from the person's queue, and the same reasons apply to both: on the path
 to a target, feeds the occupied path, touches files an in-flight work unit is about to rewrite, unblocks a held item.
 
-### The goal source
+#### The goal source
 
 The recommender reads goals through one source boundary: a goal is a label plus the work units and cohorts that
 realize it.
@@ -203,7 +385,7 @@ realize it.
 
 The same boundary is the predicted cut's seam (§ Scope and decomposition seams).
 
-### Capacity mode
+#### Capacity mode
 
 Invoked on demand when the work on the path is occupied or blocked. It takes the kind of capacity on offer —
 planning attention, a parallel execution session, or Errand time — and returns one to three candidates across three
@@ -219,7 +401,7 @@ lanes, in this order:
 "Start nothing new" is a legitimate answer. The grounding is the Theory of Constraints: spare capacity serves the
 constraint before it starts unrelated work in progress.
 
-### The Errand-queue arm
+#### The Errand-queue arm
 
 Housekeep may offer a reordering of the person's Errand queue with a reason for each move; on approval it is written
 through `arc errand queue set` (`spec-storage-contract.md` D11, from the flip). The recommender itself still writes
@@ -228,7 +410,7 @@ person agree on the queue and set it whole. Today's equivalent is reordering exe
 (`arc user inbox-mark-execute-bound`; `listExecuteBoundInboxEntries` reads them in file order). Too thin to stand as
 its own work unit, it is the recommender's reasons applied to the queue at one fire-point.
 
-### Inputs
+#### Inputs
 
 The recommender reads typed data only, never scraped Markdown: through `resolveProjectReadinessComposition`
 (`lib/status/project-view.ts`) — the composition `seam-status-roadmap` reroutes through the store — or through the
@@ -255,7 +437,7 @@ Derivations the recommender (and the goal-aware render) share: critical-path-to-
 a goal), cohort-completion pull, unblock leverage (downstream fan-out). All pure computation — consumes the shipped
 `arc status <slug>` state resolver, the roster, and the dependency graph; builds no new stored state.
 
-### Where it surfaces
+#### Where it surfaces
 
 First as its own command, invoked on demand (a candidate `arc next --why`). Then session-init's discovery arm (the
 "N unblocked P1s" gap), once `seam-locus` and the session-init agenda (`composable-workflows`) settle what
@@ -266,142 +448,44 @@ the Errand-queue arm's approved queue write; project state is never shadowed. (T
 flagged — narrated personal/project divergence — is contained here: `VECTOR.USER` is unpublished, so no
 team-legible contradiction surface exists.)
 
-### Naming
+#### Naming
 
 Nothing named for direction ships without goals: with no goal source the recommender is the readiness derivation
 plus graph reasons, which § Resolves the settled lean calls insufficient for direction (and § Research grounding's
 vocabulary hygiene forbids overclaiming). The predicted cut's member is `next-work-recommender` for that reason.
 
-## Configurability
+### Configurability
 
-A fixed design driven by data, adding no settings (`strategy-storage-evolution.md` Principle 9, avoid axis
-explosion):
-
-- **Presence is the switch.** No goals: graph-only reasons. No `VECTOR.USER`: no personal layer, since it exists only
-  once used.
-- **Tuning values** — the Now cap, the candidate count, the staleness nudge's cadence — are fixed defaults and
-  template guidance.
 - **Judgment is customized by method override,** the mechanism every method already carries, not by settings: the
   recommender's prose judgment lands as a method.
-- **Write permission** reuses `arc.role`.
 - **Tracker composition is the one real variation,** and it is not a new setting: where goals come from follows the
   project's tracker binding (§ The recommender, The goal source).
 - **User level:** `VECTOR.USER` is the personalization, held as data. A preference such as session-init offering
   picks unprompted waits on the session-init agenda.
 
-## Retires the steering map
+### Research grounding
 
-`RELEASE-GATES.md` — the Owner's personal, gitignored steering map — fills this layer's gap by hand: it orders the
-storage program, names the release gates, and records what is held and why. This work unit retires it, a
-done-signal, and its sections are the design's best usage evidence (the July research was external). Mapping as of
-2026-10-11, to re-run at design time since the map keeps changing:
-
-| Section                                                 | Goes to                                                                                |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Gates A and B                                           | project targets with done-signals                                                      |
-| The sequence; Resumption                                | horizons, and each target's realizing work                                             |
-| How this map decides                                    | the recommender's stance — favor completing verified open work over starting new Heavy |
-| Held and paused                                         | the readiness record's `scheduling: "parked"`                                          |
-| Refresh rule                                            | the staleness nudge                                                                    |
-| Where things live                                       | neither: a pointer table, not direction                                                |
-| Landing rules; Decomposition until the cutover          | neither: operational workarounds that retire with the cutover                          |
-| Gate A queue (must-have / strong-prefer / nice-to-have) | open: priority bands inside one target have no field                                   |
-| Decisions pending before Gate A                         | open: no home in the design                                                            |
-
-It also argues for the scope pair: a personal file holds project-level content — the gates — because nothing
-project-scoped can.
-
-## Write model and drift
-
-- **Writes:** deterministic CLI verbs for mechanical mutations (add / re-band / retire; names at spec time),
-  hand-editing legal, and a conformance check validating the grammar — OSD's codified
-  CLI-mutate-plus-consistency-hook pattern. Malformation is caught loud, not prevented. Where hand edits land and when
-  the check runs re-derive with § The surfaces.
-- **Drift resolves in three layers, no tied re-render:** (1) derived membership makes the big class structurally
-  impossible — nothing stored to drift; (2) dangling slug refs in authored content (a consumed inbox entry, a
-  renamed WU in realized-by) fail the corpus conformance gate — same treatment as `Depends On` edges; (3) the
-  judgment tail rides the re-groom fire-points. A started Errand leaves the queue in the same write (D11), so an
-  intent naming it dangles and layer (2) catches it.
-- **Storage-evolution self-check (re-run 2026-10-11).** The July run found the design composed with the then-planned
-  contract while holding `VECTOR.USER` on notes and `VECTOR.PROJECT` on base-branch writes. ADR-035 retired both: state
-  moves to the store, notes retire at the cutover, and the register's row rewrites both surfaces as store surfaces.
-  The records are entry-granular and slug-keyed and the derived members store nothing, so the model composes; the
-  mechanisms in § The surfaces, § Authority, and this section re-derive against the contract.
-
-## Research grounding (2026-07-02, three-facet external pass)
-
-- **Outcome-vs-output split is doctrine** (Cagan / Perri / Bastow / Torres): roadmaps order outcomes; delivery
-  plans order outputs — distinct artifact types. Validates the vector/`STATUS.*` split from both sides, and
-  `STATUS.PROJECT` as the industry-correct name for a readiness view.
-- **Authority three-part shape confirmed near-verbatim** (role-gated write + named owner + recorded review
-  event; git-native form: "merged RFC = canon" — Rust/Python govern direction this way). Solo = roles collapse,
-  record persists. Recurrence of review, not the gate, prevents drift.
 - **Reasons-not-scores is the mature school** (Kanban pull, Shape Up betting table, RICE/WSJF false-precision
   critique, explainable next-best-action trend). Sharpened: surface 1–3 candidates, never an ordered backlog.
-- **Personal layer is precedented with named guardrails** (Linear My Issues = view-over-shared-state; GTD
-  weekly review = reconciliation ceremony; Gothelf: personal layer read only by the individual). Our privacy +
-  reference-don't-restate + housekeep sweep match all three.
-- **Vocabulary hygiene:** a mechanical now/next/later banding over _WUs_ is a readiness view, not an outcome
-  NNL roadmap — naming must not overclaim (routed to `roadmap-tooling`).
 
-## Priority interaction (watch item)
+### Priority interaction (watch item)
 
 `Priority` stays authored local urgency; goal-distance is the global lens; the recommender composes both
 narratively. Two ranking signals must not fight — if goal-distance in practice subsumes `Priority`, revisit
 whether `Priority` weakens to a tiebreaker. Watch, don't pre-solve.
 
-## Scope and decomposition seams
+### Dependencies / Coordination
 
-**Boundary read, 2026-10-11: stays one work unit.** The July read held it whole while the design matured. Two things
-have changed since: the storage register made the vector surfaces store records, so the primitive waits on the store,
-and the capacity case gave the derivations and recommender a use that needs no goals. The pieces are orthogonal — the
-primitive is records, authority, and writes; the recommender is computation over the readiness composition — and they
-meet at one narrow seam, the goal source. But most of the recommender's inputs (§ The recommender, Inputs) become
-typed only with the storage program, so cutting now would design it against prose and scraped fields and redo it.
-Held whole, and designed together after the cutover, when the cut is real.
-
-**Predicted cut,** to re-check at that design:
-
-- **The vector primitive** — the surfaces, the target grammar and horizons, authority, the write verbs, the
-  conformance check, `VECTOR.USER`, and the goal source's standalone arm.
-- **`next-work-recommender`** — the derivations, the recommender over work items, the capacity mode, the
-  Errand-queue arm, and its surfaces. It works without goals and reads them through the goal source once they exist.
-- **Placement:** a cohort, with a strong lean for `roadmap-tooling` to join it: its horizon render consumes targets
-  and its readiness view is the recommender's base, so the three design together.
-- **Shape:** retire this work unit into new members, or extract the recommender and keep this one as the primitive;
-  decided at the cut, with the cohort's name.
-
-## Dependencies / Coordination
-
-- **`storage-cutover`** — a `Depends On` edge (2026-10-11), not an operating order: the surfaces become store records
-  (the storage register's row), and the recommender's inputs become typed with the program's record kinds, typed
-  listings, and Errand queue. Until it ships, the readiness view shows this work unit blocked rather than ready;
-  grooming continues.
-- **`roadmap-tooling`** — the tightest seam and the predicted cohort sibling (§ Scope and decomposition seams): owns
-  the render engine, the `STATUS.PROJECT` rename, and the horizon render mode, which post-vector consumes the target
-  (goal-aware "Next") or keeps readiness vocabulary. Routed to its buffer at the July grooming: Direction's-home
-  resolution, NNL vocabulary hygiene, and the multi-dep-cell recommendation (short names + `+N` overflow collapse;
-  lossy-scan / lossless-source framing). The cohort lean is routed to it as a capture (2026-10-11).
 - **`seam-status-roadmap`** — reroutes `resolveProjectReadinessComposition` through the store and has derived views
   read typed listings; the recommender reads its inputs the same way.
 - **`external-pm-composition`** — owns how a tracker's goals map onto the goal source; this work unit keeps the seam
   (§ The recommender, The goal source).
-- **`operational-state-docs`** — `VECTOR.*` join its managed records (held entry above). The records engine moved
-  into the parsers `storage-seam` builds for each family it reroutes, and its user-surface residue is deferred past
-  the cutover (`cohort-state-storage.md`).
-- **`naming-conventions`** — the `VECTOR.{PROJECT,USER}` names join the `TYPE.QUALIFIER` family; explorer-sort
-  as a codified naming criterion; the standardized WU short-name field (`Short:`, with a collision guard at
-  `arc stub` and a resolver) whose render consumption is roadmap-tooling's; the `Owner → DRI` coupling. Buffer
-  entry routed at the July grooming.
-- **`shared-inbox-model`** — keeps the inbox model and waits on the cutover. Queued Errands now derive from the Errand
-  queue (§ `VECTOR.USER`), so its retention-line semantics no longer reach this work unit.
 - **`inbound-routing-method`** (shipped) — the horizon test lives there as an advisory, never a gate: when a coupled
   entry targets a provisional, P3, or parked work unit, routing tells the Owner the entry will wait there.
   `projectHorizonAdvisory` composes it on each `arc status --project --json` row from the target's lifecycle state,
   priority, and scheduling, and the routing method only shows it. Now/Next targets are its refined input.
 - **`seam-locus` and the session-init agenda (`composable-workflows`)** — settle what session-init reads and how its
   result reaches the agent; the discovery-arm surface waits on them.
-- **arc-backend / `strategy-storage-evolution`** — self-check re-run (§ Write model and drift).
 - **Boundary — `cross-wu-coordination`:** distinct concern, kept distinct: design-time _relatedness_ (pull
   related work in, push refinements back) vs. this WU's pick-time _direction_. Both add reads at planning
   fire-points; neither absorbs the other.
@@ -409,10 +493,20 @@ Held whole, and designed together after the cutover, when the cut is real.
   their satisfaction as the readiness composition classifies them; `resolveProjectReadinessComposition`;
   `projectHorizonAdvisory`.
 
-## Class
+---
 
-**Heavy.** High derivation — a real design authored before work can start — but composition, not invention: the
-research shows nearly every element adapts established practice (NNL horizons, OKR ownership, review-as-
-ratification, pull-system recommendation). The one genuinely novel seam (narrated private divergence) is
-deliberately contained. Confirmed 2026-10-11: the July design is realized authoring, which floors it at Heavy, and
-the regroom composes existing substrate rather than inventing.
+## For the spec
+
+- The two file names, the list name the commands take, and where each file is projected.
+- Placement on the entry commands (before, after, under an outcome), and adding an entry through `arc route --to`.
+- Order under concurrent edits: file position with line merge, or the Errand queue's fractional ranks
+  (`strategy-storage-evolution.md`, Principle 7).
+- Whether the stored record keeps a unit's UID behind the name a person types (the same strategy, Principle 12). Names
+  resolve by current or former name, as `spec-shared-inbox-model.md` § D2.4 resolves a wait.
+- That lookup also resolves an open Errand's name, which would let an entry name one.
+- How many entries an outcome prints before "N more", and the block's JSON form.
+- Where the Direction line sits in `ORIENTATION_SURFACE_ORDER`.
+- Where the confirmation date is kept: one date on the document, or `Reviewed` on each entry.
+- The removal at landing when its write is refused as changed, and that a landing never fails on it.
+- A cohort's state beside an entry, counted from its open members only.
+- The text of the day-one line, and of both templates, including the personal one's note on who can read it.
