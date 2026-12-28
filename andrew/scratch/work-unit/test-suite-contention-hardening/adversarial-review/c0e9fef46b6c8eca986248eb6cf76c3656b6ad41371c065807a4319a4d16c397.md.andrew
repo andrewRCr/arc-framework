@@ -1,0 +1,113 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. Do the work yourself; don't delegate. Advisor: none.
+
+This checkout is a disposable read-only clone at commit `8919f91b26`, with no node_modules installed. Write only under
+`review-probes/` and to the report path below. Paths are relative to the clone's root. You may run Node probes under
+`review-probes/` and focused tests through arc-offload from the clone's root
+(`arc-offload npm run -s test:file -- <repository-relative file>`). You have no network access to GitHub.
+
+Rubric:
+
+This is a fix check of the repairs made to design amendment A13 of the spec `spec-test-suite-contention-hardening.md`
+after its second review pass and that pass's first fix-check round. Check the change on four axes:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed: every claim the
+  changed text makes about what the code does holds at source.
+- **propagation and completeness** — `source-grounding`'s sweep: every other statement in the spec, task list and notes
+  that the change affects agrees with it, and nothing the findings required is missing.
+- **new failure** — did a fix introduce a defect?
+
+The project's review bar binds your grading. (a) A wrong or incomplete claim about today's code is material only where
+a task or a spec statement would change if it were corrected; otherwise report it as `minor` and say so. (b) Name each
+finding's underlying cause. (c) Where a rule would have to hold across races or histories the code cannot witness, the
+design should stop and re-read rather than carry an exact rule.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of each planning artifact the change touched. Earlier, as the first fix-check round after the
+  second pass reviewed them: `review-probes/kept/spec.p2fc1.md`, `review-probes/kept/tasks.p2fc1.md`,
+  `review-probes/kept/notes.p2fc1.md`. Settled,
+  as they now stand (copied in because Git does not track them): `.arc/active/current/spec-test-suite-contention-hardening.md`,
+  `.arc/active/current/tasks-test-suite-contention-hardening.md` and
+  `.arc/active/current/notes-test-suite-contention-hardening.md`.
+- The upstream chain: the rest of the settled spec, above all § 1.1, § 1.3 to § 1.9, § 6, § 8.2 to § 8.7, § Stated
+  limits, Success Criteria 12 to 19 and § Amendments; Tasks 5.5, 6.3 and 6.6 in the settled task list; and
+  `.arc/reference/adr/adr-058-derive-test-time-limits-from-hosted-runs.md`.
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/time-limit-derivation/` (above all `factors.ts`,
+  `timeouts.ts`, `stops.ts`, `samples.ts`, `classes.ts`, `declarations.ts`, `derive.ts`, `finished-setups.ts`,
+  `reviewed-limits.ts`) and `packages/arc-framework/src/lib/portability-record.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The first fix-check round's findings, as its reviewer reported them, are in `review-probes/kept/p2fc1.report.md` (F1 to
+F4 in its order). Their approved actions, all `fix`, by locus and what changed:
+
+- F1: § 8.4's first item, § Stated limits' early-release bullet and the notes' hidden-case bullet say "the nights the
+  nights-read setting selects" for the passes that release a held case; 6.3.R tests the same scheduled run, named,
+  outside and among those nights, in a derivation and its replay.
+- F2: § Stated limits' early-release bullet ends at "meanwhile."; its clause on what the case's next timeout does is
+  cut.
+- F3: § Stated limits' watchdog bullet is replaced with one on `holdLock`'s watchdog alone.
+- F4: § 8.4's first item and the notes' M1 bullet say "every classed limit there that no sample measures, such as a
+  helper's".
+
+Author corrections: the notes' hidden-case bullet says "a pass from a run that is only named" where it said "a named
+run's pass". Other changes: none beyond rewrapping the changed paragraphs.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Write `review-probes/a13-p2fc2.report.md` early and keep it current, so a stopped run still leaves findings. Return exactly
+this report shape, in that file and as your final answer:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner by source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
