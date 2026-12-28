@@ -70,6 +70,7 @@ const emptySuiteRuntimeOptions = { passWithNoTests: true } as const;
 const timingTests = ["__tests__/integration/store-ref-timing.test.ts", "__tests__/integration/store-ref-projection-timing.test.ts"];
 const burstTests = ["__tests__/integration/store-ref-bursts.test.ts", "__tests__/integration/store-ref-projection-bursts-default.test.ts",
   "__tests__/integration/store-ref-projection-bursts-separate.test.ts"];
+const storeProfileSetup = process.env.ARC_TEST_STORE_PROFILE === "1" ? ["__tests__/helpers/store/profile-setup.ts"] : [];
 const integrationTest = {
   root: packageRoot,
   ...(integrationRunRoot === undefined ? {} : { env: { TMPDIR: integrationRunRoot } }),
@@ -118,6 +119,7 @@ export default defineConfig({
           ...integrationTest,
           name: "integration",
           setupFiles: [
+            ...storeProfileSetup,
             "__tests__/helpers/test-timeout-metadata.ts",
             "__tests__/helpers/store/projection/index-schema-guard.ts",
             "__tests__/helpers/removal-sweep.ts",
@@ -131,7 +133,7 @@ export default defineConfig({
         test: {
           ...integrationTest,
           name: "integration-timing",
-          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts"],
+          setupFiles: [...storeProfileSetup, "__tests__/helpers/test-timeout-metadata.ts"],
           include: timingTests,
           // Finish the parallel group before collecting uncontended operation medians.
           sequence: { groupOrder: 1 },
@@ -142,7 +144,7 @@ export default defineConfig({
         test: {
           ...integrationTest,
           name: "integration-bursts",
-          setupFiles: ["__tests__/helpers/test-timeout-metadata.ts"],
+          setupFiles: [...storeProfileSetup, "__tests__/helpers/test-timeout-metadata.ts"],
           include: burstTests,
           // Keep unrelated selected tests outside the twenty-writer workload.
           sequence: { groupOrder: 2 },

@@ -1,4 +1,5 @@
 /** Historical follow observations cannot replace or clear a later source's comparison evidence. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { followFixture, lateFollowFixture } from "../helpers/store/follow.js";
@@ -33,9 +34,11 @@ async function replacementForwarding(side: GitSide, existing: string, actor = "L
 }
 
 async function staleFixture() {
-  const h = await followFixture(undefined, "backing"), side = h.follower;
-  const tracking = "refs/arc-remotes/backing/project/moved", original = await tip(side, tracking);
-  return { h, side, tracking, original };
+  return timeStoreSetup(async () => {
+    const h = await followFixture(undefined, "backing"), side = h.follower;
+    const tracking = "refs/arc-remotes/backing/project/moved", original = await tip(side, tracking);
+    return { h, side, tracking, original };
+  });
 }
 
 /** Run the real no-target command, pausing only after its isolated old-source absence observation. */

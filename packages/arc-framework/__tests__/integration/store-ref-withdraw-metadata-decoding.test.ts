@@ -1,4 +1,5 @@
 /** Malformed withdrawal metadata holds its original snapshot without replacing immutable evidence. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, createKindRegistry, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
@@ -18,9 +19,11 @@ type Source = "ancestor" | "before" | "after" | "current" | "published";
 type Consumer = "structural" | "entry" | "record";
 
 async function start(h: RefSyncFixture, name: string) {
-  return success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
-    content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+  return timeStoreSetup(async () => {
+    return success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
+      content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+  });
 }
 
 /** Clone a genuine tree/receipt, optionally changing one blob or its explicit ancestry. */

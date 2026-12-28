@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { createDefaultRefStorePorts, createRefStore, type ListInput } from "../../src/lib/store/index.js";
 import { parseLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
 import { createProjectionTimingTemplates, copyProjectionTimingRepository } from "../helpers/store/ref-projection-timing.js";
@@ -22,11 +23,11 @@ async function withFixture(check: (small: ReturnType<typeof createRefStore>, lar
   const fixture = await createProjectionTimingTemplates(reducedCounts);
   const roots: string[] = [];
   try {
-    const copy = async (template: typeof fixture.baseline) => {
+    const copy = (template: typeof fixture.baseline) => timeStoreSetup(async () => {
       const root = await copyProjectionTimingRepository(template);
       roots.push(root);
       return createRefStore(createDefaultRefStorePorts({ checkoutRoot: root, backingRepository: async () => null }));
-    };
+    });
     await check(await copy(fixture.baseline), await copy(fixture.archive));
   } finally {
     await removeGitBackedDirs(roots);

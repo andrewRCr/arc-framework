@@ -1,5 +1,6 @@
 /** Two independently configured ref stores sharing one real bare origin; a starting state built on them is copied per test. */
 
+import { timeStoreSetup } from "./profile-timing.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,9 +36,11 @@ type RestoreRefSync<T> = () => Promise<RefSyncFixture & T>;
 
 /** A fresh two-clone topology, which costs what a copy of it would. */
 export async function refSyncFixture(layout: RefSyncLayout = "default"): Promise<RefSyncFixture> {
-  const fixture = await buildRefSync(layout);
-  onTestFinished(fixture.cleanup);
-  return fixture;
+  return timeStoreSetup(async () => {
+    const fixture = await buildRefSync(layout);
+    onTestFinished(fixture.cleanup);
+    return fixture;
+  });
 }
 
 async function buildRefSync(layout: RefSyncLayout): Promise<RefSyncFixture> {
@@ -59,10 +62,12 @@ async function buildRefSync(layout: RefSyncLayout): Promise<RefSyncFixture> {
  */
 export async function preparedRefSync<T extends object>(key: string, layout: RefSyncLayout,
   build: (h: RefSyncFixture) => Promise<T>): Promise<RefSyncFixture & T> {
-  const restore = await prepareRefSync(key, layout, build);
-  const copy = await restore();
-  onTestFinished(copy.cleanup);
-  return copy;
+  return timeStoreSetup(async () => {
+    const restore = await prepareRefSync(key, layout, build);
+    const copy = await restore();
+    onTestFinished(copy.cleanup);
+    return copy;
+  });
 }
 
 /** Prepare a reusable two-clone template. The restorer's caller owns each copy's cleanup. */
@@ -86,8 +91,10 @@ export async function prepareRefSyncFrom<F extends RefSyncFixture, T extends obj
 
 /** Bind a further independently configured clone to the fixture's actual state repository. */
 export async function createRefSyncCheckout(root: string, layout: RefSyncLayout, origin: string) {
-  await initRefSyncStore(root, layout, origin);
-  return attachRefSyncCheckout(root, layout);
+  return timeStoreSetup(async () => {
+    await initRefSyncStore(root, layout, origin);
+    return attachRefSyncCheckout(root, layout);
+  });
 }
 
 async function buildSyncTemplate<F extends RefSyncFixture, T extends object>(key: string, setup: () => Promise<F>,

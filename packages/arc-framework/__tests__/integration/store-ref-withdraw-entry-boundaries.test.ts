@@ -1,4 +1,5 @@
 /** Presence and externally malformed entry documents at the withdrawal boundary. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createKindRegistry, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
@@ -16,9 +17,11 @@ const provenance = { verb: "archive", lifecycleAction: "archive" };
 const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
 
 async function start(h: RefSyncFixture, name: string) {
-  return success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
-    content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+  return timeStoreSetup(async () => {
+    return success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
+      content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+  });
 }
 
 function document(kind: EntryKind, text: string, id: string | null = "11111111"): string {

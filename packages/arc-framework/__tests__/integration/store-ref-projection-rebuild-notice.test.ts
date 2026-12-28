@@ -1,4 +1,5 @@
 /** `arc save`, whatever its outcome, reports only the rebuild marks it leaves selectable after a rebuild with no usable index. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { readFile, rename, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -42,11 +43,13 @@ async function run(argv: string[], store: Store, checkout: string, hooks?: SwapH
 }
 
 async function rebuiltFixture() {
-  const { f, projected } = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
-  const path = Object.keys(projected.index.entries)[0];
-  if (path === undefined) throw new Error("No projected metadata");
-  await unlink(join(projected.location.stateDir, "index"));
-  return { f, projected, path };
+  return timeStoreSetup(async () => {
+    const { f, projected } = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
+    const path = Object.keys(projected.index.entries)[0];
+    if (path === undefined) throw new Error("No projected metadata");
+    await unlink(join(projected.location.stateDir, "index"));
+    return { f, projected, path };
+  });
 }
 
 it("gives no rebuild notice when arc save clears every rebuild mark itself", async () => {

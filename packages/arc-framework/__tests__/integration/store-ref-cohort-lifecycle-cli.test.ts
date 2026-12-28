@@ -1,4 +1,5 @@
 /** Registered cohort lifecycle commands preview and retire exact owners on both backends. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createKindRegistry, RecordReferenceSchema, StoreRefusalSchema, type StoreRecord, type Store } from "../../src/lib/store/index.js";
@@ -22,20 +23,22 @@ const overrides = { "work-item/meta": production["work-item/meta"], "cohort/docu
 const content = (name: string, parent?: string) => `# Cohort: \`${name}\`\n\n**Purpose:** Coordinate the group.\n${parent === undefined ? "" : `\n**Parent:** \`${parent}\`\n`}`;
 
 async function fixture(backend: "reference" | "ref") {
-  const cli = await repairCliFixture();
-  const ref = backend === "ref" ? await createRefFixture(overrides) : undefined;
-  const f = ref ?? createReferenceFixture({}, overrides);
-  const open = async (): Promise<Store> => {
-    if (ref === undefined) return f.store;
-    const { createRefStore } = await import("../../src/lib/store/create.js");
-    const { createDefaultRefStorePorts } = await import("../../src/lib/store/default-ports.js");
-    const fresh = createDefaultRefStorePorts({ checkoutRoot: ref.root, backingRepository: async () => null });
-    return createRefStore({ ...fresh, registry: ref.ports.registry, identity: ref.ports.identity,
-      actor: ref.ports.actor, clock: ref.ports.clock, random: ref.ports.random });
-  };
-  return { ...f, ref, invoke: (args: readonly string[], decorate?: (store: Store) => Store) => repairCli(cli, args, {
-    storeFactory: async () => { const store = await open(); return decorate?.(store) ?? store; },
-  }) };
+  return timeStoreSetup(async () => {
+    const cli = await repairCliFixture();
+    const ref = backend === "ref" ? await createRefFixture(overrides) : undefined;
+    const f = ref ?? createReferenceFixture({}, overrides);
+    const open = async (): Promise<Store> => {
+      if (ref === undefined) return f.store;
+      const { createRefStore } = await import("../../src/lib/store/create.js");
+      const { createDefaultRefStorePorts } = await import("../../src/lib/store/default-ports.js");
+      const fresh = createDefaultRefStorePorts({ checkoutRoot: ref.root, backingRepository: async () => null });
+      return createRefStore({ ...fresh, registry: ref.ports.registry, identity: ref.ports.identity,
+        actor: ref.ports.actor, clock: ref.ports.clock, random: ref.ports.random });
+    };
+    return { ...f, ref, invoke: (args: readonly string[], decorate?: (store: Store) => Store) => repairCli(cli, args, {
+      storeFactory: async () => { const store = await open(); return decorate?.(store) ?? store; },
+    }) };
+  });
 }
 
 describe.each(["reference", "ref"] as const)("cohort input refusal over %s", backend => {

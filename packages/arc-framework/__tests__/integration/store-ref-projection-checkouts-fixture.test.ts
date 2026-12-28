@@ -1,4 +1,5 @@
 import { channel } from "node:diagnostics_channel";
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -41,9 +42,12 @@ async function withCopies(check: (root: string) => Promise<void>) {
   const roots: string[] = [];
   try {
     for (const template of [fixture.baseline, fixture.archive]) {
-      const root = await copyProjectionTimingRepository(template);
-      roots.push(root);
-      await check(await realpath(root));
+      const checkout = await timeStoreSetup(async () => {
+        const root = await copyProjectionTimingRepository(template);
+        roots.push(root);
+        return realpath(root);
+      });
+      await check(checkout);
     }
   } finally {
     await removeGitBackedDirs(roots);

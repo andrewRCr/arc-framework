@@ -1,4 +1,5 @@
 /** Withdrawal lineage reads hold confirmed object loss while preserving other Git failures. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
@@ -14,23 +15,25 @@ const registry = "refs/arc/project/registry";
 const archive = { verb: "archive", lifecycleAction: "archive" };
 
 async function competingEnds(layout: "default" | "separate") {
-  const h = await refSyncFixture(layout);
-  success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } }),
-    content: '{"projectId":"34567890-1234-4234-8234-123456789abc"}', provenance: { verb: "save", lifecycleAction: "save" } }));
-  const subject = success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "subject" } }),
-    content: makeMetaFixture("subject", { owner: "andrew" }), placement: { kind: "active" },
-    provenance: { verb: "start", lifecycleAction: "activate" } }));
-  success(await h.a.store.push()); success(await h.b.store.pull());
-  for (const [side, quarter] of [[h.a, "2027-q1"], [h.b, "2026-q4"]] as const) {
-    const current = success(await side.store.read({ reference: subject.reference }));
-    success(await side.store.write({ action: "put", reference: current.reference, expected: current.version,
-      content: current.content, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse(quarter) }, provenance: archive }));
-  }
-  success(await h.b.store.push());
-  if (subject.reference.owner.type !== "work-item" || !subject.reference.owner.uid) throw new Error("Expected subject generation");
-  return { ...h, subject, path: `:(literal)lineage/${subject.reference.owner.uid}.json` };
+  return timeStoreSetup(async () => {
+    const h = await refSyncFixture(layout);
+    success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } }),
+      content: '{"projectId":"34567890-1234-4234-8234-123456789abc"}', provenance: { verb: "save", lifecycleAction: "save" } }));
+    const subject = success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "subject" } }),
+      content: makeMetaFixture("subject", { owner: "andrew" }), placement: { kind: "active" },
+      provenance: { verb: "start", lifecycleAction: "activate" } }));
+    success(await h.a.store.push()); success(await h.b.store.pull());
+    for (const [side, quarter] of [[h.a, "2027-q1"], [h.b, "2026-q4"]] as const) {
+      const current = success(await side.store.read({ reference: subject.reference }));
+      success(await side.store.write({ action: "put", reference: current.reference, expected: current.version,
+        content: current.content, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse(quarter) }, provenance: archive }));
+    }
+    success(await h.b.store.push());
+    if (subject.reference.owner.type !== "work-item" || !subject.reference.owner.uid) throw new Error("Expected subject generation");
+    return { ...h, subject, path: `:(literal)lineage/${subject.reference.owner.uid}.json` };
+  });
 }
 
 it.each(["default", "separate"] as const)("restores an object lost at the lineage log boundary before retrying in %s", async layout => {

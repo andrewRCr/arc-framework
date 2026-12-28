@@ -1,4 +1,5 @@
 /** Native competing migrations settle through receiver leases without stranding their copies. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -51,16 +52,18 @@ it("accounts an unconfirmed accepted re-copy when the destination moves onward b
 }, timeLimit("interim60s"));
 
 async function competingFixture() {
-  const h = await switchFixture();
-  success(await h.b.store.pull());
-  await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
-  const config = join(h.b.root, ".arc", "system", "arc-config.yml");
-  await writeFile(config, "# The losing clone's pointer stays untouched.\n");
-  const production = createStoreCommandPorts(h.b.root);
-  const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
-  const loserDestination = join(h.b.root, "loser.git");
-  await h.b.exec("git", ["init", "--bare", loserDestination]);
-  return { ...h, peerPorts: ports, peerConfig: config, loserDestination };
+  return timeStoreSetup(async () => {
+    const h = await switchFixture();
+    success(await h.b.store.pull());
+    await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
+    const config = join(h.b.root, ".arc", "system", "arc-config.yml");
+    await writeFile(config, "# The losing clone's pointer stays untouched.\n");
+    const production = createStoreCommandPorts(h.b.root);
+    const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
+    const loserDestination = join(h.b.root, "loser.git");
+    await h.b.exec("git", ["init", "--bare", loserDestination]);
+    return { ...h, peerPorts: ports, peerConfig: config, loserDestination };
+  });
 }
 
 it("ends the second move before switching and forwards the copy it leaves to the winner", async () => {

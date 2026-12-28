@@ -1,4 +1,5 @@
 /** Remote copies gather the publisher's complete state without adopting it locally. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -22,15 +23,17 @@ const identity = RecordReferenceSchema.parse({ kind: "project-registry/identity"
 const projectId = "34567890-1234-4234-8234-123456789abc";
 
 async function copyFixture(layout: "default" | "separate" = "default") {
-  const h = await refSyncFixture(layout), destination = join(h.a.root, "destination.git");
-  await h.a.exec("git", ["init", "--bare", destination]);
-  await h.a.exec("git", ["remote", "add", "destination", destination]);
-  await h.a.exec("git", ["config", "remote.destination.arc-state", "off"]);
-  success(await h.b.store.write({ action: "put", reference: identity, expected: null, content: JSON.stringify({ projectId }), provenance }));
-  success(await h.b.store.push()); success(await h.a.store.pull());
-  return { ...h, destination, argv: ["--to", "destination"], pause: { ...h.a.ports, migrateStep: async (step: string) => {
-    if (step === "remote.copied") throw new Error("Paused after remote copy");
-  } } };
+  return timeStoreSetup(async () => {
+    const h = await refSyncFixture(layout), destination = join(h.a.root, "destination.git");
+    await h.a.exec("git", ["init", "--bare", destination]);
+    await h.a.exec("git", ["remote", "add", "destination", destination]);
+    await h.a.exec("git", ["config", "remote.destination.arc-state", "off"]);
+    success(await h.b.store.write({ action: "put", reference: identity, expected: null, content: JSON.stringify({ projectId }), provenance }));
+    success(await h.b.store.push()); success(await h.a.store.pull());
+    return { ...h, destination, argv: ["--to", "destination"], pause: { ...h.a.ports, migrateStep: async (step: string) => {
+      if (step === "remote.copied") throw new Error("Paused after remote copy");
+    } } };
+  });
 }
 
 it.each(["default", "separate"] as const)("copies unseen personal and history refs without local adoption in the %s layout", async layout => {

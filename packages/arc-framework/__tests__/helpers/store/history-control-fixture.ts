@@ -1,4 +1,5 @@
 /** Genuine completed owners and live cohort conflicts, with explicit external history boundaries. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { dirname, join } from "node:path";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import { HistoryRefSchema, RecordReferenceSchema } from "../../../src/lib/store/index.js";
@@ -53,30 +54,32 @@ export async function publishHistory(h: RefSyncFixture, history: string) {
 }
 
 export async function cohortLiveConflictFixture(layout: Layout) {
-  return preparedRefSync(`cohort-live-control-authority-${layout}`, layout, async h => {
-    const reference = RecordReferenceSchema.parse({ kind: "cohort/document", owner: { type: "cohort", name: "cohort-control" } });
-    const content = "# Cohort control\n\n**Purpose:** Common original.\n";
-    const made = success(await h.a.store.write({ action: "put", reference, content, expected: null, provenance: save }));
-    const original = success(await h.a.store.read({ reference: made.reference }));
-    success(await h.a.store.push()); success(await h.b.store.pull());
-    const root = join(dirname(h.cloneA), "cloneC");
-    await h.a.exec("git", ["clone", h.origin, root]);
-    for (const [key, value] of [["arc.identity", "andrew"], ["user.name", "Fixture Writer"], ["user.email", "fixture@example.test"],
-      ...layout === "default" ? [["remote.origin.arc-state", "push"]] : []]) await h.a.exec("git", ["-C", root, "config", key!, value!]);
-    const c = await createRefSyncCheckout(root, layout, h.origin);
-    success(await c.store.pull());
-    for (const [side, word] of [[h.b, "Local competing."], [c, "Published competing."]] as const) {
-      const prior = success(await side.store.read({ reference: original.reference }));
-      success(await side.store.write({ action: "put", reference: prior.reference, expected: prior.version,
-        content: content.replace("Common original.", word), provenance: save }));
-    }
-    success(await c.store.push()); success(await h.b.store.pull());
-    const conflicted = success(await h.b.store.read({ reference: original.reference }));
-    if (conflicted.conflicts.length !== 1) throw new Error("A genuine public cohort merge must produce one conflict");
-    const conflict = success(await h.b.store.read({ reference: conflicted.conflicts[0]! }));
-    success(await h.b.store.write({ action: "put", reference: original.reference, expected: conflicted.version, content, provenance: save }));
-    const restored = success(await h.b.store.read({ reference: original.reference }));
-    const live = expandStoredPath(original.reference), history = HistoryRefSchema.parse(live.ref.replace("refs/arc/", "refs/arc/history/"));
-    return { original, restored, conflict, live, history, liveEntries: await capturedEntries(h.b, live.ref) };
+  return timeStoreSetup(async () => {
+    return preparedRefSync(`cohort-live-control-authority-${layout}`, layout, async h => {
+      const reference = RecordReferenceSchema.parse({ kind: "cohort/document", owner: { type: "cohort", name: "cohort-control" } });
+      const content = "# Cohort control\n\n**Purpose:** Common original.\n";
+      const made = success(await h.a.store.write({ action: "put", reference, content, expected: null, provenance: save }));
+      const original = success(await h.a.store.read({ reference: made.reference }));
+      success(await h.a.store.push()); success(await h.b.store.pull());
+      const root = join(dirname(h.cloneA), "cloneC");
+      await h.a.exec("git", ["clone", h.origin, root]);
+      for (const [key, value] of [["arc.identity", "andrew"], ["user.name", "Fixture Writer"], ["user.email", "fixture@example.test"],
+        ...layout === "default" ? [["remote.origin.arc-state", "push"]] : []]) await h.a.exec("git", ["-C", root, "config", key!, value!]);
+      const c = await createRefSyncCheckout(root, layout, h.origin);
+      success(await c.store.pull());
+      for (const [side, word] of [[h.b, "Local competing."], [c, "Published competing."]] as const) {
+        const prior = success(await side.store.read({ reference: original.reference }));
+        success(await side.store.write({ action: "put", reference: prior.reference, expected: prior.version,
+          content: content.replace("Common original.", word), provenance: save }));
+      }
+      success(await c.store.push()); success(await h.b.store.pull());
+      const conflicted = success(await h.b.store.read({ reference: original.reference }));
+      if (conflicted.conflicts.length !== 1) throw new Error("A genuine public cohort merge must produce one conflict");
+      const conflict = success(await h.b.store.read({ reference: conflicted.conflicts[0]! }));
+      success(await h.b.store.write({ action: "put", reference: original.reference, expected: conflicted.version, content, provenance: save }));
+      const restored = success(await h.b.store.read({ reference: original.reference }));
+      const live = expandStoredPath(original.reference), history = HistoryRefSchema.parse(live.ref.replace("refs/arc/", "refs/arc/history/"));
+      return { original, restored, conflict, live, history, liveEntries: await capturedEntries(h.b, live.ref) };
+    });
   });
 }

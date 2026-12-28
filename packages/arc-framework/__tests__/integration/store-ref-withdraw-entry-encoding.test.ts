@@ -1,4 +1,5 @@
 /** Malformed stored UTF-8 holds the withdrawal without replacing immutable evidence. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, createKindRegistry, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
@@ -17,9 +18,11 @@ const badBytes = Uint8Array.from([0xc3, 0x28]);
 type Source = "ancestor" | "before" | "after" | "current" | "published";
 
 async function start(h: RefSyncFixture, name: string) {
-  return success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
-    content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+  return timeStoreSetup(async () => {
+    return success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
+      content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+  });
 }
 
 function document(memory: boolean, text: string): string {

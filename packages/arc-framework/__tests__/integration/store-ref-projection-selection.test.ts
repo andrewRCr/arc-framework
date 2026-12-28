@@ -1,4 +1,5 @@
 /** Selection runs through the registered command and the native reference-backed start. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { expect, it, vi } from "vitest";
 import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -40,9 +41,11 @@ vi.mock("../../src/lib/store/projection/engine-ports.js", async importOriginal =
 });
 
 async function fixture() {
-  const directories: string[] = [], h = await createEngineFixture(directories, { kind: "work-item/notes" });
-  onTestFinished(async () => { binding.ports = null; await removeGitBackedDirs(directories); });
-  return h;
+  return timeStoreSetup(async () => {
+    const directories: string[] = [], h = await createEngineFixture(directories, { kind: "work-item/notes" });
+    onTestFinished(async () => { binding.ports = null; await removeGitBackedDirs(directories); });
+    return h;
+  });
 }
 function refusal(output: string, condition: string, remedy: string) {
   expect(JSON.parse(output)).toMatchObject({ status: "refused", refusal: {

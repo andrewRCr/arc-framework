@@ -1,4 +1,5 @@
 /** Withdrawal conflict values retain captured placements while the live quarter moves. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createKindRegistry, createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
@@ -16,10 +17,12 @@ const provenance = { verb: "archive", lifecycleAction: "archive" };
 const after = "# Inbound\n\n## Inbound\n\n### **Concern**\n\n- _Id:_ `11111111`\n\nEnd contribution.\n";
 
 async function start(h: RefSyncFixture, name: string) {
-  const made = success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
-    content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
-  return success(await h.a.store.read({ reference: made.reference }));
+  return timeStoreSetup(async () => {
+    const made = success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: "work-item/meta" }),
+      content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+    return success(await h.a.store.read({ reference: made.reference }));
+  });
 }
 
 describe.each(["default", "separate"] as const)("captured withdrawal placement in %s", layout => {

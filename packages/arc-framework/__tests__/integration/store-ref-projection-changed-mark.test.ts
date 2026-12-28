@@ -1,4 +1,5 @@
 /** Observed hand edits retain a checkout-local mark across persistence outcomes. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { readFile, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -53,20 +54,22 @@ async function changed(location: Parameters<typeof readProjectionIndex>[0], path
 }
 
 async function interruptedUnstamped(advance = true) {
-  const h = await createWriteBackFixture({ kind: "work-item/companion", path: ".arc/active/current/diagram.txt" });
-  onTestFinished(h.dispose);
-  const original = success(await h.store.read({ reference: h.entry.reference })).content;
-  const stored = advance ? `${original}A stored footer.\n` : original;
-  if (advance) success(await h.store.write({ action: "put", reference: h.entry.reference, content: stored,
-    expected: h.entry.base.version, provenance: { verb: "save", lifecycleAction: "edit" } }));
-  await expect(refreshWriteBackFixture(h, h.index, { afterRecheck: async () => { throw new Error("Interrupted before installation"); } }))
-    .rejects.toThrow("Interrupted before installation");
-  const disk = await readProjectionIndex(h.location, true, { groups: "all" });
-  if (disk.kind !== "index") throw new Error("The interrupted replacement lost its index");
-  const entry = disk.index.entries[h.path];
-  if (entry?.kind !== "record") throw new Error("The interrupted replacement lost its entry");
-  expect(entry).toMatchObject({ changed: false, pending: true, inProgress: expect.any(Object) });
-  return { h, entry, stored };
+  return timeStoreSetup(async () => {
+    const h = await createWriteBackFixture({ kind: "work-item/companion", path: ".arc/active/current/diagram.txt" });
+    onTestFinished(h.dispose);
+    const original = success(await h.store.read({ reference: h.entry.reference })).content;
+    const stored = advance ? `${original}A stored footer.\n` : original;
+    if (advance) success(await h.store.write({ action: "put", reference: h.entry.reference, content: stored,
+      expected: h.entry.base.version, provenance: { verb: "save", lifecycleAction: "edit" } }));
+    await expect(refreshWriteBackFixture(h, h.index, { afterRecheck: async () => { throw new Error("Interrupted before installation"); } }))
+      .rejects.toThrow("Interrupted before installation");
+    const disk = await readProjectionIndex(h.location, true, { groups: "all" });
+    if (disk.kind !== "index") throw new Error("The interrupted replacement lost its index");
+    const entry = disk.index.entries[h.path];
+    if (entry?.kind !== "record") throw new Error("The interrupted replacement lost its entry");
+    expect(entry).toMatchObject({ changed: false, pending: true, inProgress: expect.any(Object) });
+    return { h, entry, stored };
+  });
 }
 
 it.each(["landed", "refused", "unparseable", "pending"])("marks a genuinely observed %s edit and retains it after repair", async outcome => {

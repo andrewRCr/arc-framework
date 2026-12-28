@@ -1,4 +1,5 @@
 /** Twenty independently bound native worktrees and an oracle over recoverable current bytes. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,37 +31,39 @@ export const BURST_ORIGINAL = "# User Inbox\n\n## Errand\n\n" + burstEntry(1, "R
 export const burstContent = (entry: string): string => BURST_ORIGINAL.replace("## Work Unit", entry + "## Work Unit");
 
 export async function projectionBurstFixture(layout: "default" | "separate") {
-  const h = await preparedRefSync(`projection-bursts-${layout}`, layout, async h => {
-    success(await h.a.store.write({ action: "put", reference: BURST_REFERENCE, expected: null,
-      content: BURST_ORIGINAL, provenance: BURST_PROVENANCE }));
-    return {};
+  return timeStoreSetup(async () => {
+    const h = await preparedRefSync(`projection-bursts-${layout}`, layout, async h => {
+      success(await h.a.store.write({ action: "put", reference: BURST_REFERENCE, expected: null,
+        content: BURST_ORIGINAL, provenance: BURST_PROVENANCE }));
+      return {};
+    });
+    const parent = await mkdtemp(join(tmpdir(), "arc-projection-bursts-"));
+    onTestFinished(() => removeGitBackedDir(parent));
+    const roots = [h.cloneA];
+    for (let i = 1; i < PROJECTION_BURST_WRITERS; i++) {
+      const root = join(parent, `writer-${i}`);
+      await h.a.exec("git", ["worktree", "add", "--detach", root, "HEAD"]);
+      roots.push(root);
+    }
+    for (const root of roots) {
+      await configureEngineCheckout(root);
+      await seedProjection({ store: h.a.store, checkout: root, files: [{ path: BURST_PATH, reference: BURST_REFERENCE }] });
+    }
+    const base = success(await h.a.store.read({ reference: BURST_REFERENCE }));
+    const writers: ReturnType<typeof startProjectionWriter>[] = [], pids: number[] = [];
+    for (const [i, root] of roots.entries()) {
+      const writer = startProjectionWriter({ root, editorRoot: roots[(i + 1) % roots.length]!,
+        path: BURST_PATH, reference: BURST_REFERENCE }, PROJECTION_WRITER_TIMEOUT_MS);
+      writers.push(writer); pids.push(await writer.ready);
+    }
+    if (new Set(pids).size !== roots.length) throw new Error("Each worktree must run in an independent process");
+    await Promise.all(writers.map(writer => writer.send({ action: "run", operation: "refresh", hook: null })));
+    return { h, roots, writers, base,
+      saved: (entry: string) => renderStampedFile({ content: burstContent(entry), stamp: gitBlobId(base.content, "sha1") }),
+      edit: async (content: string) => success(await h.a.store.write({ action: "put", reference: base.reference,
+        expected: base.version, content, provenance: BURST_PROVENANCE })),
+    };
   });
-  const parent = await mkdtemp(join(tmpdir(), "arc-projection-bursts-"));
-  onTestFinished(() => removeGitBackedDir(parent));
-  const roots = [h.cloneA];
-  for (let i = 1; i < PROJECTION_BURST_WRITERS; i++) {
-    const root = join(parent, `writer-${i}`);
-    await h.a.exec("git", ["worktree", "add", "--detach", root, "HEAD"]);
-    roots.push(root);
-  }
-  for (const root of roots) {
-    await configureEngineCheckout(root);
-    await seedProjection({ store: h.a.store, checkout: root, files: [{ path: BURST_PATH, reference: BURST_REFERENCE }] });
-  }
-  const base = success(await h.a.store.read({ reference: BURST_REFERENCE }));
-  const writers: ReturnType<typeof startProjectionWriter>[] = [], pids: number[] = [];
-  for (const [i, root] of roots.entries()) {
-    const writer = startProjectionWriter({ root, editorRoot: roots[(i + 1) % roots.length]!,
-      path: BURST_PATH, reference: BURST_REFERENCE }, PROJECTION_WRITER_TIMEOUT_MS);
-    writers.push(writer); pids.push(await writer.ready);
-  }
-  if (new Set(pids).size !== roots.length) throw new Error("Each worktree must run in an independent process");
-  await Promise.all(writers.map(writer => writer.send({ action: "run", operation: "refresh", hook: null })));
-  return { h, roots, writers, base,
-    saved: (entry: string) => renderStampedFile({ content: burstContent(entry), stamp: gitBlobId(base.content, "sha1") }),
-    edit: async (content: string) => success(await h.a.store.write({ action: "put", reference: base.reference,
-      expected: base.version, content, provenance: BURST_PROVENANCE })),
-  };
 }
 
 /** Evidence names only current store content, original files, and aside files named by a current index. */

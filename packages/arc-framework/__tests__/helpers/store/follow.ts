@@ -1,4 +1,5 @@
 /** Native followers retain unpublished state while a different clone moves the shared project. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, onTestFinished } from "vitest";
@@ -63,7 +64,9 @@ async function moveFollower(prepared: FollowBase, beforeMove?: BeforeMove) {
 
 /** A follower holding unpublished state, whose state another clone moves in each test. */
 export async function followFixture(beforeMove?: BeforeMove, source: FollowSource = "code") {
-  return moveFollower(await restoreFollowSource(source), beforeMove);
+  return timeStoreSetup(async () => {
+    return moveFollower(await restoreFollowSource(source), beforeMove);
+  });
 }
 
 async function buildLateFollow(prepared: FollowBase, land: boolean) {
@@ -87,8 +90,10 @@ type LateFollowFixture = ReturnType<typeof attachLateFollow>;
 
 /** Prepare a new identity's push before the move, then land it after its final source listing. */
 export async function lateFollowFixture(land = true, source: FollowSource = "code"): Promise<LateFollowFixture> {
-  const { h, tips } = await buildLateFollow(await restoreFollowSource(source), land);
-  return attachLateFollow(h, tips);
+  return timeStoreSetup(async () => {
+    const { h, tips } = await buildLateFollow(await restoreFollowSource(source), land);
+    return attachLateFollow(h, tips);
+  });
 }
 
 /** Build the default late-follow state once per file. Each call to the returned restorer belongs to a test case. */
@@ -98,11 +103,11 @@ export async function prepareLateFollowFixture(): Promise<() => Promise<LateFoll
     const { tips } = await buildLateFollow(copy, true);
     return { follow: copy.follow, tips };
   });
-  return async () => {
+  return () => timeStoreSetup(async () => {
     const { tips, ...copy } = await restore();
     onTestFinished(copy.cleanup);
     return attachLateFollow(await withFollowerPointer(attachFollower(copy)), tips);
-  };
+  });
 }
 
 /** Bring each checkout's pointer current, follow with explicit publication authority, and converge its writes. */

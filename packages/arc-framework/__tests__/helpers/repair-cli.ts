@@ -1,4 +1,5 @@
 /** Real Git and actual Commander dispatch shared by the bounded repair matrix. */
+import { timeStoreSetup } from "./store/profile-timing.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -24,26 +25,28 @@ vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
   return { ...original, createStore, createStoreHandle: () => ({ store: createStore(), close: async () => {} }) };
 });
 export async function repairCliFixture(protection: "full" | "partial" = "full") {
-  const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
-  expect((await runArc(["init", "--yes", "--name", "test-project"], cwd)).exitCode).toBe(0);
-  const configPath = join(cwd, ".arc/system/arc-config.yml");
-  let config = await readFile(configPath, "utf8");
-  for (const [key, value] of [["branch.protection", protection], ["branch.base", "main"], ["session.remote_sync", "disabled"]]) {
-    const pattern = new RegExp(`^${key?.replaceAll(".", "\\.")}:.*$`, "mu");
-    config = pattern.test(config) ? config.replace(pattern, `${key}: ${value}`) : `${config}\n${key}: ${value}\n`;
-  }
-  await writeFile(configPath, config);
-  const exec = makeGitExec(cwd);
-  await mkdir(join(cwd, ".git/repair-hooks"));
-  await exec("git", ["config", "core.hooksPath", join(cwd, ".git/repair-hooks")]);
-  await exec("git", ["branch", "-M", "main"]);
-  await exec("git", ["add", "."]); await exec("git", ["commit", "-m", "Initialized project"]);
-  await exec("git", ["config", "arc.identity", "test-user"]);
-  const h = createInboxHarness(); await h.inbox("project"); await h.inbox("personal", "");
-  await seed(h.fixture, recordReferences["project-registry/identity"](OwnerIdentitySchema.parse({ type: "project", name: "test-project", uid: randomUUID() })), "{}");
-  await seedImportedUserProjection(cwd, h.context.store);
-  const fixture = { cwd, exec, h, head: (await exec("git", ["rev-parse", "HEAD"])).stdout };
-  return fixture;
+  return timeStoreSetup(async () => {
+    const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
+    expect((await runArc(["init", "--yes", "--name", "test-project"], cwd)).exitCode).toBe(0);
+    const configPath = join(cwd, ".arc/system/arc-config.yml");
+    let config = await readFile(configPath, "utf8");
+    for (const [key, value] of [["branch.protection", protection], ["branch.base", "main"], ["session.remote_sync", "disabled"]]) {
+      const pattern = new RegExp(`^${key?.replaceAll(".", "\\.")}:.*$`, "mu");
+      config = pattern.test(config) ? config.replace(pattern, `${key}: ${value}`) : `${config}\n${key}: ${value}\n`;
+    }
+    await writeFile(configPath, config);
+    const exec = makeGitExec(cwd);
+    await mkdir(join(cwd, ".git/repair-hooks"));
+    await exec("git", ["config", "core.hooksPath", join(cwd, ".git/repair-hooks")]);
+    await exec("git", ["branch", "-M", "main"]);
+    await exec("git", ["add", "."]); await exec("git", ["commit", "-m", "Initialized project"]);
+    await exec("git", ["config", "arc.identity", "test-user"]);
+    const h = createInboxHarness(); await h.inbox("project"); await h.inbox("personal", "");
+    await seed(h.fixture, recordReferences["project-registry/identity"](OwnerIdentitySchema.parse({ type: "project", name: "test-project", uid: randomUUID() })), "{}");
+    await seedImportedUserProjection(cwd, h.context.store);
+    const fixture = { cwd, exec, h, head: (await exec("git", ["rev-parse", "HEAD"])).stdout };
+    return fixture;
+  });
 }
 export type RepairCliFixture = Awaited<ReturnType<typeof repairCliFixture>>;
 /** Exercise a reader against the same operational Store boundary used by CLI dispatch. */

@@ -2,6 +2,7 @@
  * renamed cohort that is itself nested or whose own Parent the rename re-points: each refusal writes nothing, names exactly
  * the expected exits, and every exit it names lets the rename land once taken. States that ordinary writes cannot form are
  * planted as a pull would deliver them. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { createKindRegistry, RecordReferenceSchema } from "../../src/lib/store/index.js";
@@ -41,37 +42,39 @@ type Exit = { kind: "rename"; name: string; uid: string } | { kind: "set"; path:
 interface Named { name: string; uid: string; exits: Exit[] }
 
 async function build(state: State): Promise<Fixture> {
-  const f = await createRefFixture(production);
-  const plant = (kind: "cohort/document" | "work-item/meta", name: string, id: string, content: string) =>
-    plantRefPrimary(f, { kind, name, uid: id, content, ...(kind === "work-item/meta" ? { placement: { kind: "backlog", commitment: "planned" } as const } : {}) });
-  const first = state.tie === "first segment";
-  await plant("cohort/document", first ? "cohort-old-parent" : "cohort-p", UID.parent, document(first ? "cohort-old-parent" : "cohort-p"));
-  const leafParent = state.leafParent === undefined ? (first ? "cohort-old-parent" : "cohort-p")
-    : state.leafParent === "none" ? null : state.leafParent === "unresolved" ? "cohort-ghost" : "cohort-alpha";
-  await plant("cohort/document", "cohort-child", UID.child, document("cohort-child", leafParent));
-  if (state.leafParent === "tied") {
-    await plant("cohort/document", "cohort-alpha", UID.alpha, document("cohort-alpha"));
-    await plant("cohort/document", "cohort-alpha", UID.alphaTwin, document("cohort-alpha"));
-  }
-  if (state.child === "closed") await close(f, UID.child);
-  if (first) {
-    await renameByFixture(f, UID.parent, "cohort-shared");
-    await plant("cohort/document", "cohort-shared", UID.other, document("cohort-shared"));
-  }
-  if (state.tie === "twin closed leaf") {
-    await plant("cohort/document", "cohort-child", UID.twin, document("cohort-child"));
-    await close(f, UID.twin);
-  }
-  if (state.tie === "leaf" || state.tie === "leaf with subcohort") await plant("cohort/document", "cohort-child", UID.namesake, document("cohort-child"));
-  if (state.tie === "leaf with subcohort") {
-    await plant("cohort/document", "cohort-x", UID.x, document("cohort-x", "cohort-child"));
-    await plant("work-item/meta", "work-item-x-member", UID.xMember, meta("work-item-x-member", "cohort-child/cohort-x"));
-  }
-  if (state.path === "disagrees") await plant("cohort/document", "cohort-elsewhere", UID.elsewhere, document("cohort-elsewhere"));
-  const path = { agrees: `${first ? "cohort-shared" : "cohort-p"}/cohort-child`, disagrees: "cohort-elsewhere/cohort-child",
-    "namesake's": "cohort-child", none: undefined }[state.path];
-  if (path !== undefined) await plant("work-item/meta", "work-item-member", UID.member, meta("work-item-member", path));
-  return f;
+  return timeStoreSetup(async () => {
+    const f = await createRefFixture(production);
+    const plant = (kind: "cohort/document" | "work-item/meta", name: string, id: string, content: string) =>
+      plantRefPrimary(f, { kind, name, uid: id, content, ...(kind === "work-item/meta" ? { placement: { kind: "backlog", commitment: "planned" } as const } : {}) });
+    const first = state.tie === "first segment";
+    await plant("cohort/document", first ? "cohort-old-parent" : "cohort-p", UID.parent, document(first ? "cohort-old-parent" : "cohort-p"));
+    const leafParent = state.leafParent === undefined ? (first ? "cohort-old-parent" : "cohort-p")
+      : state.leafParent === "none" ? null : state.leafParent === "unresolved" ? "cohort-ghost" : "cohort-alpha";
+    await plant("cohort/document", "cohort-child", UID.child, document("cohort-child", leafParent));
+    if (state.leafParent === "tied") {
+      await plant("cohort/document", "cohort-alpha", UID.alpha, document("cohort-alpha"));
+      await plant("cohort/document", "cohort-alpha", UID.alphaTwin, document("cohort-alpha"));
+    }
+    if (state.child === "closed") await close(f, UID.child);
+    if (first) {
+      await renameByFixture(f, UID.parent, "cohort-shared");
+      await plant("cohort/document", "cohort-shared", UID.other, document("cohort-shared"));
+    }
+    if (state.tie === "twin closed leaf") {
+      await plant("cohort/document", "cohort-child", UID.twin, document("cohort-child"));
+      await close(f, UID.twin);
+    }
+    if (state.tie === "leaf" || state.tie === "leaf with subcohort") await plant("cohort/document", "cohort-child", UID.namesake, document("cohort-child"));
+    if (state.tie === "leaf with subcohort") {
+      await plant("cohort/document", "cohort-x", UID.x, document("cohort-x", "cohort-child"));
+      await plant("work-item/meta", "work-item-x-member", UID.xMember, meta("work-item-x-member", "cohort-child/cohort-x"));
+    }
+    if (state.path === "disagrees") await plant("cohort/document", "cohort-elsewhere", UID.elsewhere, document("cohort-elsewhere"));
+    const path = { agrees: `${first ? "cohort-shared" : "cohort-p"}/cohort-child`, disagrees: "cohort-elsewhere/cohort-child",
+      "namesake's": "cohort-child", none: undefined }[state.path];
+    if (path !== undefined) await plant("work-item/meta", "work-item-member", UID.member, meta("work-item-member", path));
+    return f;
+  });
 }
 
 function meta(name: string, cohort: string): string {
@@ -287,28 +290,30 @@ type NestedState = "closed subcohort" | "closed subcohort, disagreeing member" |
  * nested cohort over a closed subcohort is formed by a checked write, since the nesting rule counts open subcohorts; the
  * others are planted as a pull would deliver them. */
 async function buildNested(state: NestedState): Promise<Fixture> {
-  const f = await createRefFixture(production);
-  const plant = (kind: "cohort/document" | "work-item/meta", name: string, id: string, content: string) =>
-    plantRefPrimary(f, { kind, name, uid: id, content, ...(kind === "work-item/meta" ? { placement: { kind: "backlog", commitment: "planned" } as const } : {}) });
-  if (state === "own Parent on a completed cohort" || state === "own Parent on a nested cohort") {
-    const above = state === "own Parent on a nested cohort" ? "cohort-h" : null;
-    if (above !== null) await plant("cohort/document", above, UID.h, document(above));
-    await plant("cohort/document", "cohort-g", UID.g, document("cohort-g", above));
-    await renameByFixture(f, UID.g, "cohort-g-new", above);
-    if (above === null) await close(f, UID.g);
-    await plant("cohort/document", "cohort-p", UID.parent, document("cohort-p", "cohort-g"));
+  return timeStoreSetup(async () => {
+    const f = await createRefFixture(production);
+    const plant = (kind: "cohort/document" | "work-item/meta", name: string, id: string, content: string) =>
+      plantRefPrimary(f, { kind, name, uid: id, content, ...(kind === "work-item/meta" ? { placement: { kind: "backlog", commitment: "planned" } as const } : {}) });
+    if (state === "own Parent on a completed cohort" || state === "own Parent on a nested cohort") {
+      const above = state === "own Parent on a nested cohort" ? "cohort-h" : null;
+      if (above !== null) await plant("cohort/document", above, UID.h, document(above));
+      await plant("cohort/document", "cohort-g", UID.g, document("cohort-g", above));
+      await renameByFixture(f, UID.g, "cohort-g-new", above);
+      if (above === null) await close(f, UID.g);
+      await plant("cohort/document", "cohort-p", UID.parent, document("cohort-p", "cohort-g"));
+      return f;
+    }
+    await plant("cohort/document", "cohort-g", UID.g, document("cohort-g"));
+    await plant("cohort/document", "cohort-p", UID.parent, document("cohort-p", state === "open subcohort" ? "cohort-g" : null));
+    if (state !== "no subcohort") await plant("cohort/document", "cohort-child", UID.child, document("cohort-child", "cohort-p"));
+    if (state.startsWith("closed subcohort")) await close(f, UID.child);
+    if (state === "closed subcohort, disagreeing member") {
+      await plant("cohort/document", "cohort-elsewhere", UID.elsewhere, document("cohort-elsewhere"));
+      await plant("work-item/meta", "work-item-member", UID.member, meta("work-item-member", "cohort-elsewhere/cohort-child"));
+    }
+    if (state !== "open subcohort") success(await f.store.write({ ...recordPut(await read(f, UID.parent), { content: document("cohort-p", "cohort-g") }), provenance: edit }));
     return f;
-  }
-  await plant("cohort/document", "cohort-g", UID.g, document("cohort-g"));
-  await plant("cohort/document", "cohort-p", UID.parent, document("cohort-p", state === "open subcohort" ? "cohort-g" : null));
-  if (state !== "no subcohort") await plant("cohort/document", "cohort-child", UID.child, document("cohort-child", "cohort-p"));
-  if (state.startsWith("closed subcohort")) await close(f, UID.child);
-  if (state === "closed subcohort, disagreeing member") {
-    await plant("cohort/document", "cohort-elsewhere", UID.elsewhere, document("cohort-elsewhere"));
-    await plant("work-item/meta", "work-item-member", UID.member, meta("work-item-member", "cohort-elsewhere/cohort-child"));
-  }
-  if (state !== "open subcohort") success(await f.store.write({ ...recordPut(await read(f, UID.parent), { content: document("cohort-p", "cohort-g") }), provenance: edit }));
-  return f;
+  });
 }
 
 describe("renaming a nested cohort, or one whose own Parent the rename re-points", () => {

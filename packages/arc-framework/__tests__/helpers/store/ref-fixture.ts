@@ -1,4 +1,5 @@
 /** Real-Git conformance fixture over an independent prepared repository copy. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -80,57 +81,59 @@ export interface RefConformanceFixture extends ConformanceFixture {
 }
 
 export async function createRefFixture(registryOverrides: Partial<Record<KindId, Partial<KindDefinition>>> = {}, layout: RefFixtureLayout = "default"): Promise<RefConformanceFixture> {
-  const shape = templateShape(layout);
-  let template = templates.get(layout);
-  if (!template) { template = prepareRepositoryTemplate(shape, () => buildTemplate(layout)); templates.set(layout, template); }
-  const root = await copyPreparedRepository(await template, shape);
-  const held = new Map<string, () => Promise<void>>();
-  onTestFinished(async () => { for (const release of held.values()) await release(); await removeGitBackedDir(root); });
-  const registry = createConformanceTestRegistry(refDeclarations.entryShapes, registryOverrides);
-  const defaults = createDefaultStorePorts({ checkoutRoot: root });
-  const native = createRefLockFactory(defaults);
-  const { commonDir } = await readGitDirectories(root, defaults.fs);
-  const gitDir = layout === "separate" ? join(commonDir, "arc", "store") : undefined;
-  let identity: string | undefined = "test-user";
-  const clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
-  const ports: RefStorePorts = { ...defaults, backingRepository: async () => null, ...clock, rawExec: createExecaRawGitExec(root),
-    registry, random: () => 0, identity: async () => identity === undefined ? null : SlugSchema.parse(identity),
-    actor: async (identity) => `${identity}@00000000-0000-4000-8000-000000000001`, lock: (ref, wait) => native(ref, held.has(ref) ? 20 : wait) };
-  const projectId = randomUUID();
-  const remote = createRefRemote(root, ports, clock.advance, gitDir);
-  const store = remote.guard(createRefStore(ports));
-  const fixture: RefConformanceFixture = { root, ports, store, gitDir, declarations: refDeclarations,
-    reference(kind, suffix = "one") {
-      const shape = KIND_SHAPES[kind];
-      const owner = { type: shape.owner, name: shape.owner === "person" ? "test-user" : shape.owner === "project" ? "project" : `${shape.owner}-${suffix}` };
-      const key = kind === "work-item/companion" ? suffix : shape.key === "pass" ? { activity: "review", number: suffix === "two" ? 2 : 1 }
-        : shape.key === "path" ? `scratch/${suffix}.md` : suffix;
-      return RecordReferenceSchema.parse({ owner, kind, ...(shape.key === null ? {} : { key }) });
-    },
-    content(reference, variant = "valid") {
-      if (variant !== "invalid" && reference.kind === "project-registry/identity") return canonicalize({ projectId });
-      const content = referenceContent(reference, registry, variant);
-      return variant !== "invalid" && registry[reference.kind].projection === "never" ? canonicalize(JSON.parse(content)) : content;
-    },
-    async settle() {
-      const result = await store.version();
-      if (result.status !== "ok") throw new Error("The fixture could not capture its state version");
-      return result.result;
-    },
-    reopen: () => remote.guard(createRefStore(ports)),
-    race: (left, right) => Promise.all([store.write(left), remote.guard(createRefStore(ports)).write(right)]),
-    identity: (name) => { identity = name; },
-    plant: (reference, kind) => plantRefFixtureFault({ root, ports, store, gitDir }, reference, kind),
-    ...remote,
-    async hold(reference, holding) {
-      const ref = expandStoredPath(reference, { registry }).ref;
-      if (holding) { if (!held.has(ref)) held.set(ref, await native(ref)); }
-      else { const release = held.get(ref); if (release) { await release(); held.delete(ref); } }
-    },
-    produce: (id) => recovery.produce(id), repair: (id) => recovery.repair(id),
-  };
-  const recovery = createRefRecovery(fixture);
-  return fixture;
+  return timeStoreSetup(async () => {
+    const shape = templateShape(layout);
+    let template = templates.get(layout);
+    if (!template) { template = prepareRepositoryTemplate(shape, () => buildTemplate(layout)); templates.set(layout, template); }
+    const root = await copyPreparedRepository(await template, shape);
+    const held = new Map<string, () => Promise<void>>();
+    onTestFinished(async () => { for (const release of held.values()) await release(); await removeGitBackedDir(root); });
+    const registry = createConformanceTestRegistry(refDeclarations.entryShapes, registryOverrides);
+    const defaults = createDefaultStorePorts({ checkoutRoot: root });
+    const native = createRefLockFactory(defaults);
+    const { commonDir } = await readGitDirectories(root, defaults.fs);
+    const gitDir = layout === "separate" ? join(commonDir, "arc", "store") : undefined;
+    let identity: string | undefined = "test-user";
+    const clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
+    const ports: RefStorePorts = { ...defaults, backingRepository: async () => null, ...clock, rawExec: createExecaRawGitExec(root),
+      registry, random: () => 0, identity: async () => identity === undefined ? null : SlugSchema.parse(identity),
+      actor: async (identity) => `${identity}@00000000-0000-4000-8000-000000000001`, lock: (ref, wait) => native(ref, held.has(ref) ? 20 : wait) };
+    const projectId = randomUUID();
+    const remote = createRefRemote(root, ports, clock.advance, gitDir);
+    const store = remote.guard(createRefStore(ports));
+    const fixture: RefConformanceFixture = { root, ports, store, gitDir, declarations: refDeclarations,
+      reference(kind, suffix = "one") {
+        const shape = KIND_SHAPES[kind];
+        const owner = { type: shape.owner, name: shape.owner === "person" ? "test-user" : shape.owner === "project" ? "project" : `${shape.owner}-${suffix}` };
+        const key = kind === "work-item/companion" ? suffix : shape.key === "pass" ? { activity: "review", number: suffix === "two" ? 2 : 1 }
+          : shape.key === "path" ? `scratch/${suffix}.md` : suffix;
+        return RecordReferenceSchema.parse({ owner, kind, ...(shape.key === null ? {} : { key }) });
+      },
+      content(reference, variant = "valid") {
+        if (variant !== "invalid" && reference.kind === "project-registry/identity") return canonicalize({ projectId });
+        const content = referenceContent(reference, registry, variant);
+        return variant !== "invalid" && registry[reference.kind].projection === "never" ? canonicalize(JSON.parse(content)) : content;
+      },
+      async settle() {
+        const result = await store.version();
+        if (result.status !== "ok") throw new Error("The fixture could not capture its state version");
+        return result.result;
+      },
+      reopen: () => remote.guard(createRefStore(ports)),
+      race: (left, right) => Promise.all([store.write(left), remote.guard(createRefStore(ports)).write(right)]),
+      identity: (name) => { identity = name; },
+      plant: (reference, kind) => plantRefFixtureFault({ root, ports, store, gitDir }, reference, kind),
+      ...remote,
+      async hold(reference, holding) {
+        const ref = expandStoredPath(reference, { registry }).ref;
+        if (holding) { if (!held.has(ref)) held.set(ref, await native(ref)); }
+        else { const release = held.get(ref); if (release) { await release(); held.delete(ref); } }
+      },
+      produce: (id) => recovery.produce(id), repair: (id) => recovery.repair(id),
+    };
+    const recovery = createRefRecovery(fixture);
+    return fixture;
+  });
 }
 
 /** The item range each file of the default layout's whole run takes. */

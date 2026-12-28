@@ -1,4 +1,5 @@
 /** Withdrawal restores completed primary roles with readable original coordinates and independent end identity. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
@@ -18,10 +19,12 @@ const remoteQuarter = ArchiveQuarterSchema.parse("2026-q4"), provenance = { verb
 const content = (role: Role, name: string) => role === "work-item/meta" ? makeMetaFixture(name) : JSON.stringify({ body: name });
 
 async function start(h: RefSyncFixture, name: string, role: Role = "work-item/meta") {
-  const made = success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: role }), content: content(role, name),
-    placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
-  return success(await h.a.store.read({ reference: made.reference }));
+  return timeStoreSetup(async () => {
+    const made = success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: { type: "work-item", name }, kind: role }), content: content(role, name),
+      placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+    return success(await h.a.store.read({ reference: made.reference }));
+  });
 }
 
 it.each((["default", "separate"] as const).flatMap(layout => (["work-item/meta", "work-item/record"] as const)
@@ -52,33 +55,35 @@ it.each((["default", "separate"] as const).flatMap(layout => (["work-item/meta",
   }, timeLimit("interim60s"));
 
 async function roleScenario(layout: "default" | "separate", previous: Role, replaceRole = true) {
-    const h = await refSyncFixture(layout), ended = await start(h, "withdraw-ended"), item = await start(h, "withdraw-role", previous);
-    success(await h.a.store.write({ action: "put", reference: item.reference, expected: item.version, content: item.content,
-      placement: { kind: "completed", quarter }, provenance }));
-    const original = success(await h.a.store.read({ reference: item.reference }));
-    const home = expandStoredPath(original.reference, { placement: original.placement });
-    const originalEntries = await entriesAt(h, home.ref);
-    const controls = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { endBatch: string; primary: { role: Role } };
-    // Keep a later occupied sequence so allocating afresh cannot pass as restoring the original root.
-    const peer = await start(h, "withdraw-numbered-peer");
-    success(await h.a.store.write({ action: "put", reference: peer.reference, expected: peer.version, content: peer.content,
-      placement: { kind: "completed", quarter }, provenance }));
-    const retainedPeer = success(await h.a.store.read({ reference: peer.reference }));
-    success(await h.a.store.push()); success(await h.b.store.pull());
-    const primary = success(await h.a.store.read({ reference: ended.reference }));
-    const next = replaceRole ? previous === "work-item/meta" ? "work-item/record" : "work-item/meta" : previous;
-    const replacement = RecordReferenceSchema.parse({ ...item.reference, kind: next });
-    success(await h.a.store.batch({ writes: [
-      { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
-        placement: { kind: "completed", quarter: ownQuarter } },
-      { action: "put", reference: replacement, expected: original.version, content: replaceRole ? content(next, "withdraw-role") : `${makeMetaFixture("withdraw-role")}\nUndone contribution.\n`,
-        placement: { kind: "completed", quarter } },
-    ], provenance }));
-    const remote = success(await h.b.store.read({ reference: ended.reference }));
-    success(await h.b.store.write({ action: "put", reference: remote.reference, expected: remote.version, content: remote.content,
-      placement: { kind: "completed", quarter: remoteQuarter }, provenance }));
-    success(await h.b.store.push());
-    return { h, original, home, controls, peer, retainedPeer, ended, replacement, originalEntries };
+  return timeStoreSetup(async () => {
+      const h = await refSyncFixture(layout), ended = await start(h, "withdraw-ended"), item = await start(h, "withdraw-role", previous);
+      success(await h.a.store.write({ action: "put", reference: item.reference, expected: item.version, content: item.content,
+        placement: { kind: "completed", quarter }, provenance }));
+      const original = success(await h.a.store.read({ reference: item.reference }));
+      const home = expandStoredPath(original.reference, { placement: original.placement });
+      const originalEntries = await entriesAt(h, home.ref);
+      const controls = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { endBatch: string; primary: { role: Role } };
+      // Keep a later occupied sequence so allocating afresh cannot pass as restoring the original root.
+      const peer = await start(h, "withdraw-numbered-peer");
+      success(await h.a.store.write({ action: "put", reference: peer.reference, expected: peer.version, content: peer.content,
+        placement: { kind: "completed", quarter }, provenance }));
+      const retainedPeer = success(await h.a.store.read({ reference: peer.reference }));
+      success(await h.a.store.push()); success(await h.b.store.pull());
+      const primary = success(await h.a.store.read({ reference: ended.reference }));
+      const next = replaceRole ? previous === "work-item/meta" ? "work-item/record" : "work-item/meta" : previous;
+      const replacement = RecordReferenceSchema.parse({ ...item.reference, kind: next });
+      success(await h.a.store.batch({ writes: [
+        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
+          placement: { kind: "completed", quarter: ownQuarter } },
+        { action: "put", reference: replacement, expected: original.version, content: replaceRole ? content(next, "withdraw-role") : `${makeMetaFixture("withdraw-role")}\nUndone contribution.\n`,
+          placement: { kind: "completed", quarter } },
+      ], provenance }));
+      const remote = success(await h.b.store.read({ reference: ended.reference }));
+      success(await h.b.store.write({ action: "put", reference: remote.reference, expected: remote.version, content: remote.content,
+        placement: { kind: "completed", quarter: remoteQuarter }, provenance }));
+      success(await h.b.store.push());
+      return { h, original, home, controls, peer, retainedPeer, ended, replacement, originalEntries };
+  });
 }
 
 async function entriesAt(h: RefSyncFixture, ref: string): Promise<PlantTreeEntry[]> {

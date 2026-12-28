@@ -1,4 +1,5 @@
 /** Prepared native projection datasets cloned from producer-created state trees and creation receipts. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -279,9 +280,11 @@ interface ProjectionTimingTemplate {
 export async function createProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts> = {}): Promise<
   ProjectionTimingTemplate & { archive: PreparedRepositoryTemplate }
 > {
-  const { archive, ...small } = await buildProjectionTimingTemplates(overrides, true);
-  if (archive === undefined) throw new Error("The larger timing template was not built");
-  return { ...small, archive };
+  return timeStoreSetup(async () => {
+    const { archive, ...small } = await buildProjectionTimingTemplates(overrides, true);
+    if (archive === undefined) throw new Error("The larger timing template was not built");
+    return { ...small, archive };
+  });
 }
 
 /** build only the smaller template, for a suite that measures that size alone. owners still describes the larger store. */
@@ -361,16 +364,18 @@ async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimin
 
 /** copy and relocate the fixture, optionally leaving the current unit's projection at its handoff state */
 export async function copyProjectionTimingRepository(template: PreparedRepositoryTemplate, options: { longIdle?: boolean } = {}): Promise<string> {
-  if (template.shape.kind !== "plain" && template.shape.kind !== "multi-clone") {
-    throw new Error("Unexpected prepared projection timing repository shape");
-  }
-  if (options.longIdle && template.shape.kind !== "multi-clone") throw new Error("A long-idle copy needs linked checkouts");
-  const root = await copyPreparedRepository(template, template.shape);
-  try {
-    if (template.shape.kind === "multi-clone") await settleTimingCheckouts(root, options.longIdle);
-    return root;
-  } catch (error) {
-    await removeGitBackedDir(root);
-    throw error;
-  }
+  return timeStoreSetup(async () => {
+    if (template.shape.kind !== "plain" && template.shape.kind !== "multi-clone") {
+      throw new Error("Unexpected prepared projection timing repository shape");
+    }
+    if (options.longIdle && template.shape.kind !== "multi-clone") throw new Error("A long-idle copy needs linked checkouts");
+    const root = await copyPreparedRepository(template, template.shape);
+    try {
+      if (template.shape.kind === "multi-clone") await settleTimingCheckouts(root, options.longIdle);
+      return root;
+    } catch (error) {
+      await removeGitBackedDir(root);
+      throw error;
+    }
+  });
 }

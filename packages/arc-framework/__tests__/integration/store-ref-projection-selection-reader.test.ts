@@ -1,4 +1,5 @@
 /** Declared selection checks consume the command's native ref-backed projection start. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { expect, it, vi } from "vitest";
 import { mkdir, readFile, rename, symlink, writeFile, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -39,15 +40,17 @@ async function command(store: Store, root: string, argv: readonly string[], conf
 }
 
 async function fixture() {
-  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
-  const path = Object.keys(h.projected.index.entries)[0];
-  if (path === undefined) throw new Error("No metadata projection");
-  await mkdir(join(h.f.root, ".arc/system"), { recursive: true });
-  await writeFile(join(h.f.root, ".arc/system/arc-checks.yml"), JSON.stringify({ checks: {
-    selected: { mode: "selection", inputs: ["**/*.md"], command: [process.execPath, "inspect.cjs"] },
-  } }));
-  await writeFile(join(h.f.root, "inspect.cjs"), "console.log(JSON.stringify({ paths: process.argv.slice(2) }));\n");
-  return { ...h, path };
+  return timeStoreSetup(async () => {
+    const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
+    const path = Object.keys(h.projected.index.entries)[0];
+    if (path === undefined) throw new Error("No metadata projection");
+    await mkdir(join(h.f.root, ".arc/system"), { recursive: true });
+    await writeFile(join(h.f.root, ".arc/system/arc-checks.yml"), JSON.stringify({ checks: {
+      selected: { mode: "selection", inputs: ["**/*.md"], command: [process.execPath, "inspect.cjs"] },
+    } }));
+    await writeFile(join(h.f.root, "inspect.cjs"), "console.log(JSON.stringify({ paths: process.argv.slice(2) }));\n");
+    return { ...h, path };
+  });
 }
 
 it("checks a changed file through the connected production reader", async () => {

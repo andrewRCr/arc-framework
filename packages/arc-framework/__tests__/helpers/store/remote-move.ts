@@ -1,4 +1,5 @@
 /** Native remote-move endpoints with production pointer binding and local unpublished state. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "vitest";
@@ -22,9 +23,11 @@ export const directions: { source: Endpoint; destination: Endpoint }[] = [
 
 /** The state a move from `source` to `destination` starts from, built once per file and copied per test. */
 export async function switchFixture(source: Endpoint = "code", destination: Endpoint = "backing") {
-  const h = await preparedRefSync(`switch from ${source} to ${destination}`, source === "code" ? "default" : "separate",
-    (fixture) => switchState(fixture, source, destination));
-  return { ...h, ...productionStore(h.a) };
+  return timeStoreSetup(async () => {
+    const h = await preparedRefSync(`switch from ${source} to ${destination}`, source === "code" ? "default" : "separate",
+      (fixture) => switchState(fixture, source, destination));
+    return { ...h, ...productionStore(h.a) };
+  });
 }
 
 /** A checkout's test ports with production pointer binding. */
@@ -82,17 +85,19 @@ export async function landPreparedOldPush(h: Awaited<ReturnType<typeof switchFix
 
 /** Start independent clones on two receivers containing the same project. */
 export async function oppositeMoveFixture() {
-  const h = await preparedRefSync("opposite move", "default", async (fixture) => {
-    const state = await switchState(fixture, "code", "backing");
-    const refs = (await fixture.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
-    await fixture.remote("git", ["push", "--atomic", state.destinationDirectory, ...refs.map(ref => `${ref}:${ref}`)]);
-    await fixture.b.exec("git", ["remote", "set-url", "origin", state.destinationDirectory]);
-    success(await fixture.b.store.pull());
-    await mkdir(join(fixture.b.root, ".arc", "system"), { recursive: true });
-    await writeFile(join(fixture.b.root, ".arc", "system", "arc-config.yml"), "# Opposite mover.\n");
-    return state;
+  return timeStoreSetup(async () => {
+    const h = await preparedRefSync("opposite move", "default", async (fixture) => {
+      const state = await switchState(fixture, "code", "backing");
+      const refs = (await fixture.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
+      await fixture.remote("git", ["push", "--atomic", state.destinationDirectory, ...refs.map(ref => `${ref}:${ref}`)]);
+      await fixture.b.exec("git", ["remote", "set-url", "origin", state.destinationDirectory]);
+      success(await fixture.b.store.pull());
+      await mkdir(join(fixture.b.root, ".arc", "system"), { recursive: true });
+      await writeFile(join(fixture.b.root, ".arc", "system", "arc-config.yml"), "# Opposite mover.\n");
+      return state;
+    });
+    return { ...h, ...productionStore(h.a), peerPorts: productionStore(h.b).ports };
   });
-  return { ...h, ...productionStore(h.a), peerPorts: productionStore(h.b).ports };
 }
 
 /** Start independent clones on two receivers the other way round: the first moves its backing repository's state into its
@@ -100,33 +105,37 @@ export async function oppositeMoveFixture() {
  * back to origin as its code remote.
  */
 export async function oppositeMoveIntoCodeFixture() {
-  const h = await preparedRefSync("opposite move into code", "separate", async (fixture) => {
-    const state = await switchState(fixture, "backing", "code");
-    const refs = (await fixture.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
-    await fixture.remote("git", ["push", "--atomic", state.destinationDirectory, ...refs.map(ref => `${ref}:${ref}`)]);
-    await fixture.b.git(["remote", "set-url", "backing", state.destinationDirectory]);
-    await mkdir(join(fixture.b.root, ".arc", "system"), { recursive: true });
-    await writeFile(join(fixture.b.root, ".arc", "system", "arc-config.yml"),
-      `# Opposite mover.\nstorage.backing_repository: '${state.destinationDirectory}'\n`);
-    success(await productionStore(fixture.b).store.pull());
-    return state;
+  return timeStoreSetup(async () => {
+    const h = await preparedRefSync("opposite move into code", "separate", async (fixture) => {
+      const state = await switchState(fixture, "backing", "code");
+      const refs = (await fixture.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
+      await fixture.remote("git", ["push", "--atomic", state.destinationDirectory, ...refs.map(ref => `${ref}:${ref}`)]);
+      await fixture.b.git(["remote", "set-url", "backing", state.destinationDirectory]);
+      await mkdir(join(fixture.b.root, ".arc", "system"), { recursive: true });
+      await writeFile(join(fixture.b.root, ".arc", "system", "arc-config.yml"),
+        `# Opposite mover.\nstorage.backing_repository: '${state.destinationDirectory}'\n`);
+      success(await productionStore(fixture.b).store.pull());
+      return state;
+    });
+    return { ...h, ...productionStore(h.a), peerPorts: productionStore(h.b).ports };
   });
-  return { ...h, ...productionStore(h.a), peerPorts: productionStore(h.b).ports };
 }
 
 /** Add a further independently locked clone with production pointer binding at a chosen receiver. */
 export async function createRemoteMover(h: Awaited<ReturnType<typeof switchFixture>>, remote: string, label: string) {
-  const root = join(h.a.root, label);
-  await h.a.exec("git", ["clone", remote, root]);
-  const side = await createRefSyncCheckout(root, "default", remote);
-  for (const [key, value] of [["user.name", "Native mover"], ["user.email", "mover@example.com"], ["arc.identity", "andrew"], ["remote.origin.arc-state", "push"]] as const) await side.exec("git", ["config", key, value]);
-  await mkdir(join(root, ".arc", "system"), { recursive: true });
-  const config = join(root, ".arc", "system", "arc-config.yml");
-  await writeFile(config, "# Independently moving clone.\n");
-  const production = createStoreCommandPorts(root);
-  const ports = { ...production, ...side.ports, backingRepository: production.backingRepository };
-  const store = createRefStore(ports);
-  success(await store.pull());
-  return { ...side, ports, store, config };
+  return timeStoreSetup(async () => {
+    const root = join(h.a.root, label);
+    await h.a.exec("git", ["clone", remote, root]);
+    const side = await createRefSyncCheckout(root, "default", remote);
+    for (const [key, value] of [["user.name", "Native mover"], ["user.email", "mover@example.com"], ["arc.identity", "andrew"], ["remote.origin.arc-state", "push"]] as const) await side.exec("git", ["config", key, value]);
+    await mkdir(join(root, ".arc", "system"), { recursive: true });
+    const config = join(root, ".arc", "system", "arc-config.yml");
+    await writeFile(config, "# Independently moving clone.\n");
+    const production = createStoreCommandPorts(root);
+    const ports = { ...production, ...side.ports, backingRepository: production.backingRepository };
+    const store = createRefStore(ports);
+    success(await store.pull());
+    return { ...side, ports, store, config };
+  });
 }
 

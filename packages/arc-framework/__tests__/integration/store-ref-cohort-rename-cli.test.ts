@@ -1,4 +1,5 @@
 /** Registered cohort renames preserve identity and compose version-bound content changes. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { createKindRegistry, RecordReferenceSchema } from "../../src/lib/store/index.js";
@@ -38,23 +39,25 @@ const filenameReport = z.object({ report: z.object({ references: z.array(z.objec
 })) }) });
 
 async function fixture(backend: "reference" | "ref") {
-  const cli = await repairCliFixture();
-  const native = backend === "ref" ? await createRefFixture(production) : undefined;
-  const f = native ?? createReferenceFixture({}, production);
-  const open = async (checkoutRoot = native?.root): Promise<Store> => {
-    if (native === undefined) return f.store;
-    if (checkoutRoot === undefined) throw new Error("Expected native checkout");
-    const { createRefStore } = await import("../../src/lib/store/create.js");
-    const { createDefaultRefStorePorts } = await import("../../src/lib/store/default-ports.js");
-    const fresh = createDefaultRefStorePorts({ checkoutRoot, backingRepository: async () => null });
-    return createRefStore({ ...fresh, registry: native.ports.registry, identity: native.ports.identity,
-      actor: native.ports.actor, clock: native.ports.clock, random: native.ports.random });
-  };
-  const invoke = (args: readonly string[], decorate?: (store: Store) => Store) => repairCli(cli, args, { storeFactory: async () => {
-    const store = await open();
-    return decorate?.(store) ?? store;
-  } });
-  return { ...f, native, cli, invoke, open };
+  return timeStoreSetup(async () => {
+    const cli = await repairCliFixture();
+    const native = backend === "ref" ? await createRefFixture(production) : undefined;
+    const f = native ?? createReferenceFixture({}, production);
+    const open = async (checkoutRoot = native?.root): Promise<Store> => {
+      if (native === undefined) return f.store;
+      if (checkoutRoot === undefined) throw new Error("Expected native checkout");
+      const { createRefStore } = await import("../../src/lib/store/create.js");
+      const { createDefaultRefStorePorts } = await import("../../src/lib/store/default-ports.js");
+      const fresh = createDefaultRefStorePorts({ checkoutRoot, backingRepository: async () => null });
+      return createRefStore({ ...fresh, registry: native.ports.registry, identity: native.ports.identity,
+        actor: native.ports.actor, clock: native.ports.clock, random: native.ports.random });
+    };
+    const invoke = (args: readonly string[], decorate?: (store: Store) => Store) => repairCli(cli, args, { storeFactory: async () => {
+      const store = await open();
+      return decorate?.(store) ?? store;
+    } });
+    return { ...f, native, cli, invoke, open };
+  });
 }
 
 async function seedFormerName(store: Store, record: StoreRecord, name: string, content: string): Promise<void> {
@@ -1120,26 +1123,28 @@ describe("cohort rename over a closed subcohort's open member", () => {
   };
   const edit = { verb: "write-back", lifecycleAction: "edit" } as const;
   async function stragglerFixture(variant: "first segment" | "leaf" | "disagreeing path" | "open child") {
-    const f = await fixture("ref");
-    if (f.native === undefined) throw new Error("Expected native store");
-    const parentRef = f.reference("cohort/document", "old-parent"), childRef = f.reference("cohort/document", "child");
-    const elsewhereRef = f.reference("cohort/document", "elsewhere"), shared = f.reference("cohort/document", "shared").owner.name;
-    const parent = await seed(f, parentRef, document(parentRef.owner.name));
-    const child = await seed(f, childRef, document(childRef.owner.name, parentRef.owner.name));
-    if (variant !== "open child") success(await f.store.write({ ...recordPut(child, { placement: arrivalCompleted }),
-      provenance: { verb: "cohort-close", lifecycleAction: "close" } }));
-    await seedFormerName(f.store, parent, shared, document(shared));
-    const disagrees = variant === "disagreeing path" || variant === "open child";
-    if (disagrees) await seed(f, elsewhereRef, document(elsewhereRef.owner.name));
-    const path = `${disagrees ? elsewhereRef.owner.name : shared}/${childRef.owner.name}`;
-    const tie = variant === "first segment" || variant === "leaf" ? await plantRefPrimary(f.native, { kind: "cohort/document",
-      name: variant === "leaf" ? childRef.owner.name : shared, uid: "00000000-0000-4000-8000-000000000066",
-      content: document(variant === "leaf" ? childRef.owner.name : shared) }) : undefined;
-    const memberRef = await plantRefPrimary(f.native, { kind: "work-item/meta", name: "work-item-late-member",
-      uid: "00000000-0000-4000-8000-000000000071", placement: { kind: "backlog", commitment: "planned" },
-      content: makeMetaFixture("work-item-late-member", { state: "Planning", currentWorkflow: null, cohort: path }) });
-    return { f, parent: success(await f.store.read({ reference: parent.reference })), child: success(await f.store.read({ reference: child.reference })),
-      member: success(await f.store.read({ reference: memberRef })), path, tie };
+    return timeStoreSetup(async () => {
+      const f = await fixture("ref");
+      if (f.native === undefined) throw new Error("Expected native store");
+      const parentRef = f.reference("cohort/document", "old-parent"), childRef = f.reference("cohort/document", "child");
+      const elsewhereRef = f.reference("cohort/document", "elsewhere"), shared = f.reference("cohort/document", "shared").owner.name;
+      const parent = await seed(f, parentRef, document(parentRef.owner.name));
+      const child = await seed(f, childRef, document(childRef.owner.name, parentRef.owner.name));
+      if (variant !== "open child") success(await f.store.write({ ...recordPut(child, { placement: arrivalCompleted }),
+        provenance: { verb: "cohort-close", lifecycleAction: "close" } }));
+      await seedFormerName(f.store, parent, shared, document(shared));
+      const disagrees = variant === "disagreeing path" || variant === "open child";
+      if (disagrees) await seed(f, elsewhereRef, document(elsewhereRef.owner.name));
+      const path = `${disagrees ? elsewhereRef.owner.name : shared}/${childRef.owner.name}`;
+      const tie = variant === "first segment" || variant === "leaf" ? await plantRefPrimary(f.native, { kind: "cohort/document",
+        name: variant === "leaf" ? childRef.owner.name : shared, uid: "00000000-0000-4000-8000-000000000066",
+        content: document(variant === "leaf" ? childRef.owner.name : shared) }) : undefined;
+      const memberRef = await plantRefPrimary(f.native, { kind: "work-item/meta", name: "work-item-late-member",
+        uid: "00000000-0000-4000-8000-000000000071", placement: { kind: "backlog", commitment: "planned" },
+        content: makeMetaFixture("work-item-late-member", { state: "Planning", currentWorkflow: null, cohort: path }) });
+      return { f, parent: success(await f.store.read({ reference: parent.reference })), child: success(await f.store.read({ reference: child.reference })),
+        member: success(await f.store.read({ reference: memberRef })), path, tie };
+    });
   }
 
   it.each(["first segment", "leaf", "disagreeing path"] as const)("refuses with nothing written when its %s leaves the member unsettled, then lands after an exit", async variant => {

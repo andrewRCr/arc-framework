@@ -1,4 +1,5 @@
 /** isolated native projection medians and wall-clock timings for the built CLI */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { openArchivedProjectionFile } from "../helpers/store/projection/open-file.js";
 import { projectionSaveResult } from "../../src/lib/store/projection/save.js";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -77,8 +78,11 @@ async function withCommandCopy<T>(fixture: Templates, size: CommandSize, run: (c
   const template = size === "small" ? fixture.baseline : fixture.archive;
   const root = await copyProjectionTimingRepository(template);
   try {
-    const pullRefs = await publishedTimingRefs(template.root);
-    return await run({ fixture, size, root, cwd: timingUnitCheckout(root, TIMING_CURRENT_UNIT), pullRefs });
+    const copy = await timeStoreSetup(async () => {
+      const pullRefs = await publishedTimingRefs(template.root);
+      return { fixture, size, root, cwd: timingUnitCheckout(root, TIMING_CURRENT_UNIT), pullRefs };
+    });
+    return await run(copy);
   } finally {
     await removeGitBackedDir(root);
   }
@@ -95,16 +99,18 @@ function rewrittenInPlace(path: string): boolean {
 }
 
 async function prepareSharedCopy(fixture: Templates, size: CommandSize): Promise<SharedCommandCopy> {
-  const template = size === "small" ? fixture.baseline : fixture.archive;
-  const root = await copyProjectionTimingRepository(template);
-  try {
-    const pullRefs = await publishedTimingRefs(template.root);
-    const record = await recordPreparedCopy(root, { copied: rewrittenInPlace });
-    return { copy: { fixture, size, root, cwd: timingUnitCheckout(root, TIMING_CURRENT_UNIT), pullRefs }, record };
-  } catch (error) {
-    await removeGitBackedDir(root);
-    throw error;
-  }
+  return timeStoreSetup(async () => {
+    const template = size === "small" ? fixture.baseline : fixture.archive;
+    const root = await copyProjectionTimingRepository(template);
+    try {
+      const pullRefs = await publishedTimingRefs(template.root);
+      const record = await recordPreparedCopy(root, { copied: rewrittenInPlace });
+      return { copy: { fixture, size, root, cwd: timingUnitCheckout(root, TIMING_CURRENT_UNIT), pullRefs }, record };
+    } catch (error) {
+      await removeGitBackedDir(root);
+      throw error;
+    }
+  });
 }
 
 async function measureCommandSample(invocation: Invocation, copy: CommandCopy, sample: number): Promise<number> {
@@ -152,59 +158,61 @@ async function indexAt(checkout: string, client: Client, all = false) {
 }
 
 async function startCases(checkout: string, observer: ProjectionTimingObserver, expected: number) {
-  const client = observer.client(checkout);
-  await command(checkout, client); await command(checkout, client);
-  expect(Object.keys((await indexAt(checkout, client, true)).entries)).toHaveLength(expected);
-  const input = { checkout, store: client.store, ports: () => client.enginePorts };
-  const configuration = await readProjectionConfiguration(client.enginePorts.exec, checkout);
-  if (configuration.identity.status !== "identified") throw new Error("Missing native timing identity");
-  const location = await locateProjection(checkout, client.enginePorts);
-  const roots = projectedRootPaths(configuration.identity.identity).filter(path => path !== ".arc/completed");
-  const namespace = new TextDecoder().decode((await client.ports.rawExec(["for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"])).stdout);
-  return {
-    files: expected,
-    archiveOpenings: async () => Object.entries((await indexAt(checkout, client)).entries)
-      .filter(([path, entry]) => path.startsWith(".arc/completed/") && entry.opened === true).length,
-    openArchive: async () => {
-      const index = await indexAt(checkout, client, true);
-      const path = Object.keys(index.entries).find(path => path.startsWith(".arc/completed/"));
-      if (path === undefined) throw new Error("No archived timing record");
-      await openArchivedProjectionFile(input, path);
-      await command(checkout, client); await command(checkout, client);
-    },
-    noChangeSave: async () => {
-      const measured = await observer.measure(async () => {
-        expect(await startProjection({ ...input, mode: "save" })).toMatchObject({ kind: "ready" });
-        expect(await projectionSaveResult(client.store)).toMatchObject({ status: "ok" });
-        await endProjection(input);
-      });
-      expect(projectionProcessState().diagnostics).toEqual([]);
-      return measured.sample;
-    },
-    noChange: async () => {
-      const measured = await observer.measure(() => startProjection(input));
-      expect(measured.value.kind).toBe("ready"); await endProjection(input);
-      expect(projectionProcessState().diagnostics).toEqual([]); expect(measured.sample.gitCalls).toBe(2);
-      return measured.sample;
-    },
-    beneathGit: async () => {
-      const measured = await observer.measure(async () => {
-        const [index, walked] = await Promise.all([readProjectionIndex(location, true, { groups: "walked" }), walkProjectionRoots(checkout, roots)]);
-        return { index, walked, stats: await readProjectionStats(checkout, walked.files) };
-      });
-      const { index, walked, stats } = measured.value;
-      expect(index.kind).toBe("index"); expect(stats.size).toBe(walked.files.length); expect(stats.size).toBe(320);
-      expect(measured.sample.gitCalls).toBe(0); return measured.sample;
-    },
-    gitPair: async () => {
-      const measured = await observer.measure(() => Promise.all([client.store.version(), readProjectionConfiguration(client.enginePorts.exec, checkout)]));
-      success(measured.value[0]); expect(measured.value[1].identity.status).toBe("identified"); return measured.sample;
-    },
-    gitSingle: async () => {
-      const measured = await observer.measure(() => client.ports.rawExec(["for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"]));
-      expect(new TextDecoder().decode(measured.value.stdout)).toBe(namespace); return measured.sample;
-    },
-  };
+  return timeStoreSetup(async () => {
+    const client = observer.client(checkout);
+    await command(checkout, client); await command(checkout, client);
+    expect(Object.keys((await indexAt(checkout, client, true)).entries)).toHaveLength(expected);
+    const input = { checkout, store: client.store, ports: () => client.enginePorts };
+    const configuration = await readProjectionConfiguration(client.enginePorts.exec, checkout);
+    if (configuration.identity.status !== "identified") throw new Error("Missing native timing identity");
+    const location = await locateProjection(checkout, client.enginePorts);
+    const roots = projectedRootPaths(configuration.identity.identity).filter(path => path !== ".arc/completed");
+    const namespace = new TextDecoder().decode((await client.ports.rawExec(["for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"])).stdout);
+    return {
+      files: expected,
+      archiveOpenings: async () => Object.entries((await indexAt(checkout, client)).entries)
+        .filter(([path, entry]) => path.startsWith(".arc/completed/") && entry.opened === true).length,
+      openArchive: async () => {
+        const index = await indexAt(checkout, client, true);
+        const path = Object.keys(index.entries).find(path => path.startsWith(".arc/completed/"));
+        if (path === undefined) throw new Error("No archived timing record");
+        await openArchivedProjectionFile(input, path);
+        await command(checkout, client); await command(checkout, client);
+      },
+      noChangeSave: async () => {
+        const measured = await observer.measure(async () => {
+          expect(await startProjection({ ...input, mode: "save" })).toMatchObject({ kind: "ready" });
+          expect(await projectionSaveResult(client.store)).toMatchObject({ status: "ok" });
+          await endProjection(input);
+        });
+        expect(projectionProcessState().diagnostics).toEqual([]);
+        return measured.sample;
+      },
+      noChange: async () => {
+        const measured = await observer.measure(() => startProjection(input));
+        expect(measured.value.kind).toBe("ready"); await endProjection(input);
+        expect(projectionProcessState().diagnostics).toEqual([]); expect(measured.sample.gitCalls).toBe(2);
+        return measured.sample;
+      },
+      beneathGit: async () => {
+        const measured = await observer.measure(async () => {
+          const [index, walked] = await Promise.all([readProjectionIndex(location, true, { groups: "walked" }), walkProjectionRoots(checkout, roots)]);
+          return { index, walked, stats: await readProjectionStats(checkout, walked.files) };
+        });
+        const { index, walked, stats } = measured.value;
+        expect(index.kind).toBe("index"); expect(stats.size).toBe(walked.files.length); expect(stats.size).toBe(320);
+        expect(measured.sample.gitCalls).toBe(0); return measured.sample;
+      },
+      gitPair: async () => {
+        const measured = await observer.measure(() => Promise.all([client.store.version(), readProjectionConfiguration(client.enginePorts.exec, checkout)]));
+        success(measured.value[0]); expect(measured.value[1].identity.status).toBe("identified"); return measured.sample;
+      },
+      gitSingle: async () => {
+        const measured = await observer.measure(() => client.ports.rawExec(["for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"]));
+        expect(new TextDecoder().decode(measured.value.stdout)).toBe(namespace); return measured.sample;
+      },
+    };
+  });
 }
 
 async function pairedStartMedians(baselineRoot: string, archiveRoot: string, observer: ProjectionTimingObserver) {
@@ -259,13 +267,15 @@ async function openedStartMedians(fixture: Templates, observer: ProjectionTiming
 }
 
 async function addLinked(checkout: string, client: Client, owner: Templates["owners"][number], parent: string, name: string) {
-  const target = join(parent, name);
-  await client.ports.exec("git", ["worktree", "add", "-b", `feat/${owner.reference.owner.name}`, target], { cwd: checkout });
-  await configureEngineCheckout(target);
-  const primary = success(await client.store.read({ reference: owner.reference }));
-  await writeWorktreeMarker(target, { spawnedByArc: true, spawningIdentity: "andrew", createdAt: new Date(0).toISOString(),
-    createdFor: boundWorkUnitSubject(primary) });
-  return target;
+  return timeStoreSetup(async () => {
+    const target = join(parent, name);
+    await client.ports.exec("git", ["worktree", "add", "-b", `feat/${owner.reference.owner.name}`, target], { cwd: checkout });
+    await configureEngineCheckout(target);
+    const primary = success(await client.store.read({ reference: owner.reference }));
+    await writeWorktreeMarker(target, { spawnedByArc: true, spawningIdentity: "andrew", createdAt: new Date(0).toISOString(),
+      createdFor: boundWorkUnitSubject(primary) });
+    return target;
+  });
 }
 
 async function materializationMedians(template: Templates["baseline"], owners: Templates["owners"], observer: ProjectionTimingObserver, directories: string[]) {

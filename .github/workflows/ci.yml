@@ -1095,6 +1095,7 @@ jobs:
           --reporter=default --reporter=github-actions --reporter=./src/lib/running-json-reporter.ts \
           --outputFile=.test-cost-runs/portability-files-report.json
       env:
+        ARC_TEST_STORE_PROFILE: '1'
         PORTABILITY_FILES: ${{ inputs.portability_files }}
         SHARD: ${{ matrix.shard }}/${{ runner.os == 'Windows' && needs.setup.outputs.portability_files_windows || needs.setup.outputs.portability_files_macos }}
         ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}

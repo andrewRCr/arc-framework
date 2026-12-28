@@ -1,4 +1,5 @@
 /** An earlier batch's withdrawal preserves later sibling lifetimes and their exact registry authority. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
@@ -26,64 +27,66 @@ const scenarios = (["archive", "retirement"] as const).flatMap<Scenario>(origina
     { original: "archive", later: "archive", late: false, fault: null, cleared: true }]);
 
 async function siblingFixture(layout: "default" | "separate", original: End, cleared: boolean) {
-  const h = await refSyncFixture(layout);
-  const branches = [{ repository: "origin", ref: "refs/heads/sibling-work", linkedAs: "created" as const, excluded: [] }];
-  for (const checkout of [h.a, h.b]) await checkout.exec("git", ["branch", "sibling-work", "HEAD"]);
-  success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } }),
-    content: '{"projectId":"34567890-1234-4234-8234-123456789abc"}', provenance: start }));
-  const make = async (name: string) => success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }),
-    content: makeMetaFixture(name, { owner: "andrew", ...name === "former-sibling" ? { branch: "sibling-work" } : {} }),
-    ...name === "former-sibling" ? { links: { branches } } : {}, placement: { kind: "active" }, provenance: start }));
-  const a = await make("subject"), before = await make("former-sibling"), c = await make("ordinary-sibling");
-  const renameSource = success(await h.a.store.read({ reference: before.reference }));
-  const renamed = RecordReferenceSchema.parse({ ...before.reference, owner: { ...before.reference.owner, name: "current-sibling" } });
-  success(await h.a.store.write({ action: "put", reference: renamed, expected: renameSource.version,
-    content: makeMetaFixture("current-sibling", { owner: "andrew", branch: "sibling-work" }), placement: { kind: "active" },
-    provenance: { verb: "rename", lifecycleAction: "rename" } }));
-  const b = success(await h.a.store.read({ reference: renamed }));
-  const owner = b.reference.owner;
-  if (owner.type !== "work-item" || !owner.uid) throw new Error("Expected sibling generation");
-  const live = `refs/arc/work/${owner.uid}`, history = `refs/arc/history/work/${owner.uid}`;
-  const lineage = RecordReferenceSchema.parse({ owner, kind: "lineage/transition" });
-  const content = JSON.stringify(LineageRecordSchema.parse({ schemaVersion: 2,
-    origin: { name: owner.name, uid: owner.uid }, kind: "abandon", successors: [], incoming: [], retiredBranches: branches }));
-  const cOwner = c.reference.owner;
-  if (cOwner.type !== "work-item" || !cOwner.uid) throw new Error("Expected ordinary sibling generation");
-  const cLineage = RecordReferenceSchema.parse({ owner: cOwner, kind: "lineage/transition" });
-  const cContent = JSON.stringify(LineageRecordSchema.parse({ schemaVersion: 2,
-    origin: { name: cOwner.name, uid: cOwner.uid }, kind: "abandon", successors: [], incoming: [] }));
-  if (cleared) success(await h.a.store.write({ action: "put", reference: lineage, expected: null, content,
-    provenance: { verb: "save", lifecycleAction: "save" } }));
-  const priorLineage = cleared ? success(await h.a.store.read({ reference: lineage })) : null;
-  success(await h.a.store.push()); success(await h.b.store.pull());
-  const tree = (await h.a.git(["rev-parse", `${live}^{tree}`])).stdout.trim();
-  const currentA = success(await h.a.store.read({ reference: a.reference }));
-  const currentC = success(await h.a.store.read({ reference: c.reference }));
-  success(await h.a.store.batch({ writes: [
-    { action: "put", reference: currentA.reference, expected: currentA.version, content: currentA.content,
-      placement: { kind: "completed", quarter: ownQuarter } },
-    ...original === "archive" ? [{ action: "put" as const, reference: b.reference, expected: b.version,
-      content: b.content, placement: { kind: "completed" as const, quarter: ownQuarter } }]
-      : [{ action: "put" as const, reference: lineage, expected: null, content },
-        { action: "remove" as const, reference: b.reference, expected: b.version }],
-    ...priorLineage ? [{ action: "remove" as const, reference: lineage, expected: priorLineage.version }] : [],
-    { action: "put", reference: cLineage, expected: null, content: cContent },
-    { action: "remove", reference: currentC.reference, expected: currentC.version },
-  ], provenance: archive }));
-  if (original === "archive") {
-    const closed = success(await h.a.store.read({ reference: b.reference }));
-    success(await h.a.store.write({ action: "put", reference: closed.reference, expected: closed.version,
-      content: closed.content, placement: { kind: "active" }, provenance: { verb: "reopen", lifecycleAction: "reopen" } }));
-  } else {
-    const parent = (await h.a.git(["rev-parse", history])).stdout.trim();
-    const restored = (await h.a.git(["-c", "user.name=Repair", "-c", "user.email=repair@example.test", "commit-tree", tree,
-      "-p", parent, "-m", "Restore authentic sibling tree"])).stdout.trim();
-    await h.a.ports.exec("git", [...h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [], "update-ref", "--stdin"],
-      { input: `start\ncreate ${live} ${restored}\ndelete ${history} ${parent}\nprepare\ncommit\n` });
-  }
-  return { ...h, subject: a, sibling: b, ordinary: c, owner, uid: owner.uid, lineage, content, cLineage, live, history };
+  return timeStoreSetup(async () => {
+    const h = await refSyncFixture(layout);
+    const branches = [{ repository: "origin", ref: "refs/heads/sibling-work", linkedAs: "created" as const, excluded: [] }];
+    for (const checkout of [h.a, h.b]) await checkout.exec("git", ["branch", "sibling-work", "HEAD"]);
+    success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } }),
+      content: '{"projectId":"34567890-1234-4234-8234-123456789abc"}', provenance: start }));
+    const make = async (name: string) => success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }),
+      content: makeMetaFixture(name, { owner: "andrew", ...name === "former-sibling" ? { branch: "sibling-work" } : {} }),
+      ...name === "former-sibling" ? { links: { branches } } : {}, placement: { kind: "active" }, provenance: start }));
+    const a = await make("subject"), before = await make("former-sibling"), c = await make("ordinary-sibling");
+    const renameSource = success(await h.a.store.read({ reference: before.reference }));
+    const renamed = RecordReferenceSchema.parse({ ...before.reference, owner: { ...before.reference.owner, name: "current-sibling" } });
+    success(await h.a.store.write({ action: "put", reference: renamed, expected: renameSource.version,
+      content: makeMetaFixture("current-sibling", { owner: "andrew", branch: "sibling-work" }), placement: { kind: "active" },
+      provenance: { verb: "rename", lifecycleAction: "rename" } }));
+    const b = success(await h.a.store.read({ reference: renamed }));
+    const owner = b.reference.owner;
+    if (owner.type !== "work-item" || !owner.uid) throw new Error("Expected sibling generation");
+    const live = `refs/arc/work/${owner.uid}`, history = `refs/arc/history/work/${owner.uid}`;
+    const lineage = RecordReferenceSchema.parse({ owner, kind: "lineage/transition" });
+    const content = JSON.stringify(LineageRecordSchema.parse({ schemaVersion: 2,
+      origin: { name: owner.name, uid: owner.uid }, kind: "abandon", successors: [], incoming: [], retiredBranches: branches }));
+    const cOwner = c.reference.owner;
+    if (cOwner.type !== "work-item" || !cOwner.uid) throw new Error("Expected ordinary sibling generation");
+    const cLineage = RecordReferenceSchema.parse({ owner: cOwner, kind: "lineage/transition" });
+    const cContent = JSON.stringify(LineageRecordSchema.parse({ schemaVersion: 2,
+      origin: { name: cOwner.name, uid: cOwner.uid }, kind: "abandon", successors: [], incoming: [] }));
+    if (cleared) success(await h.a.store.write({ action: "put", reference: lineage, expected: null, content,
+      provenance: { verb: "save", lifecycleAction: "save" } }));
+    const priorLineage = cleared ? success(await h.a.store.read({ reference: lineage })) : null;
+    success(await h.a.store.push()); success(await h.b.store.pull());
+    const tree = (await h.a.git(["rev-parse", `${live}^{tree}`])).stdout.trim();
+    const currentA = success(await h.a.store.read({ reference: a.reference }));
+    const currentC = success(await h.a.store.read({ reference: c.reference }));
+    success(await h.a.store.batch({ writes: [
+      { action: "put", reference: currentA.reference, expected: currentA.version, content: currentA.content,
+        placement: { kind: "completed", quarter: ownQuarter } },
+      ...original === "archive" ? [{ action: "put" as const, reference: b.reference, expected: b.version,
+        content: b.content, placement: { kind: "completed" as const, quarter: ownQuarter } }]
+        : [{ action: "put" as const, reference: lineage, expected: null, content },
+          { action: "remove" as const, reference: b.reference, expected: b.version }],
+      ...priorLineage ? [{ action: "remove" as const, reference: lineage, expected: priorLineage.version }] : [],
+      { action: "put", reference: cLineage, expected: null, content: cContent },
+      { action: "remove", reference: currentC.reference, expected: currentC.version },
+    ], provenance: archive }));
+    if (original === "archive") {
+      const closed = success(await h.a.store.read({ reference: b.reference }));
+      success(await h.a.store.write({ action: "put", reference: closed.reference, expected: closed.version,
+        content: closed.content, placement: { kind: "active" }, provenance: { verb: "reopen", lifecycleAction: "reopen" } }));
+    } else {
+      const parent = (await h.a.git(["rev-parse", history])).stdout.trim();
+      const restored = (await h.a.git(["-c", "user.name=Repair", "-c", "user.email=repair@example.test", "commit-tree", tree,
+        "-p", parent, "-m", "Restore authentic sibling tree"])).stdout.trim();
+      await h.a.ports.exec("git", [...h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [], "update-ref", "--stdin"],
+        { input: `start\ncreate ${live} ${restored}\ndelete ${history} ${parent}\nprepare\ncommit\n` });
+    }
+    return { ...h, subject: a, sibling: b, ordinary: c, owner, uid: owner.uid, lineage, content, cLineage, live, history };
+  });
 }
 
 it.each((["default", "separate"] as const).flatMap(layout => scenarios.map(scenario => ({ layout, ...scenario }))))(

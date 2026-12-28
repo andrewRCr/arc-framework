@@ -1,4 +1,5 @@
 /** Completed cohort membership distinguishes existing holdings from new joins. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
@@ -21,8 +22,10 @@ const cohortContent = (name: string, parent: string | null = null) => `# Cohort:
 const memberContent = (name: string, cohort: string | null = null, ended = false) => makeMetaFixture(name,
   { cohort, owner: "test-user", workClass: "Light", state: ended ? "Shipped" : "Active", currentWorkflow: ended ? null : "process-task-loop" });
 async function fixture(backend: "reference" | "ref") {
-  return backend === "ref" ? { backend: "ref" as const, f: await createRefFixture(overrides) }
-    : { backend: "reference" as const, f: createReferenceFixture({}, overrides) };
+  return timeStoreSetup(async () => {
+    return backend === "ref" ? { backend: "ref" as const, f: await createRefFixture(overrides) }
+      : { backend: "reference" as const, f: createReferenceFixture({}, overrides) };
+  });
 }
 async function plantHolding(h: Awaited<ReturnType<typeof fixture>>, member: StoreRecord, path: string) {
   const content = memberContent(member.reference.owner.name, path);

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { listInbox } from "../../src/lib/inbox/index.js";
 import { projectUserReferenceSessionResult } from "../../src/lib/user-reference-reconcile.js";
 import { createStoreUserReferencePrepareContext } from "../../src/lib/user-reference-reconcile-store.js";
@@ -30,7 +31,7 @@ type RefStore = ReturnType<typeof createRefStore>;
 async function withStores<T>(check: (root: string, store: RefStore) => Promise<T>): Promise<[T, T]> {
   const fixture = await createProjectionTimingTemplates(reducedCounts);
   const read = ({ root }: typeof fixture.baseline) =>
-    check(root, createRefStore(createDefaultRefStorePorts({ checkoutRoot: root, backingRepository: async () => null })));
+    check(root, timeStoreSetup(() => createRefStore(createDefaultRefStorePorts({ checkoutRoot: root, backingRepository: async () => null }))));
   try {
     return [await read(fixture.baseline), await read(fixture.archive)];
   } finally {

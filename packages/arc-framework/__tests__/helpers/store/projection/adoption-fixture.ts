@@ -1,4 +1,5 @@
 /** A native checked primary and its real projected metadata, ready for discovering a new file. */
+import { timeStoreSetup } from "../profile-timing.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createRefFixture, type RefFixtureLayout } from "../ref-fixture.js";
@@ -21,27 +22,29 @@ import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identi
 export async function createAdoptionFixture(input: {
   placement?: WritePlacement; owner?: string; ownLayout?: "nested" | "flat"; layout?: RefFixtureLayout;
 } = {}) {
-  const registry = createKindRegistry(PRODUCTION_REGISTRATIONS), f = await createRefFixture(registry, input.layout);
-  f.identity("andrew");
-  const placement: WritePlacement = input.placement ?? { kind: "backlog", commitment: "planned" };
-  const primary = await seed(f, RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "alpha" } }),
-    makeMetaFixture("alpha", { state: placement.kind === "completed" ? "Shipped" : placement.kind === "active" ? "Active" : "Planning",
-      currentWorkflow: placement.kind === "completed" ? null : placement.kind === "active" ? "process-task-loop" : "draft-design",
-      workClass: "Light", priority: "P1", owner: input.owner ?? "andrew" }), placement);
-  await configureEngineCheckout(f.root);
-  if (input.ownLayout !== undefined) {
-    await writeWorktreeMarker(f.root, { spawnedByArc: false, createdFor: boundWorkUnitSubject(primary),
-      spawningIdentity: "andrew", createdAt: new Date(0).toISOString() });
-    await mkdir(join(f.root, ".arc/system"), { recursive: true });
-    await writeFile(join(f.root, ".arc/system/arc-config.yml"), `layout.active: ${input.ownLayout}\n`);
-  }
-  const physical: WorkUnitPlacement = placement.kind === "active" ? { kind: "active", scope: { kind: "project",
-    location: input.ownLayout === undefined ? { kind: "another", item: "design-unit" } : { kind: "own", claim: SlugSchema.parse("alpha"), layoutActive: input.ownLayout } } }
-    : await workItemLayoutPlacement(f.root, "alpha", WorkUnitReadPlacementSchema.parse(primary.placement), null);
-  const container = { kind: "work-unit-container", slug: SlugSchema.parse("alpha"), placement: physical } as const;
-  const folder = resolveArcPath(container), metaPath = resolveArcPath({ kind: "work-unit-artifact", slug: container.slug, placement: physical, artifact: "meta" });
-  const projected = await seedProjection({ store: f.store, checkout: f.root, files: [{ reference: primary.reference, path: metaPath }] });
-  return { f, registry, primary, folder, projected };
+  return timeStoreSetup(async () => {
+    const registry = createKindRegistry(PRODUCTION_REGISTRATIONS), f = await createRefFixture(registry, input.layout);
+    f.identity("andrew");
+    const placement: WritePlacement = input.placement ?? { kind: "backlog", commitment: "planned" };
+    const primary = await seed(f, RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "alpha" } }),
+      makeMetaFixture("alpha", { state: placement.kind === "completed" ? "Shipped" : placement.kind === "active" ? "Active" : "Planning",
+        currentWorkflow: placement.kind === "completed" ? null : placement.kind === "active" ? "process-task-loop" : "draft-design",
+        workClass: "Light", priority: "P1", owner: input.owner ?? "andrew" }), placement);
+    await configureEngineCheckout(f.root);
+    if (input.ownLayout !== undefined) {
+      await writeWorktreeMarker(f.root, { spawnedByArc: false, createdFor: boundWorkUnitSubject(primary),
+        spawningIdentity: "andrew", createdAt: new Date(0).toISOString() });
+      await mkdir(join(f.root, ".arc/system"), { recursive: true });
+      await writeFile(join(f.root, ".arc/system/arc-config.yml"), `layout.active: ${input.ownLayout}\n`);
+    }
+    const physical: WorkUnitPlacement = placement.kind === "active" ? { kind: "active", scope: { kind: "project",
+      location: input.ownLayout === undefined ? { kind: "another", item: "design-unit" } : { kind: "own", claim: SlugSchema.parse("alpha"), layoutActive: input.ownLayout } } }
+      : await workItemLayoutPlacement(f.root, "alpha", WorkUnitReadPlacementSchema.parse(primary.placement), null);
+    const container = { kind: "work-unit-container", slug: SlugSchema.parse("alpha"), placement: physical } as const;
+    const folder = resolveArcPath(container), metaPath = resolveArcPath({ kind: "work-unit-artifact", slug: container.slug, placement: physical, artifact: "meta" });
+    const projected = await seedProjection({ store: f.store, checkout: f.root, files: [{ reference: primary.reference, path: metaPath }] });
+    return { f, registry, primary, folder, projected };
+  });
 }
 
 /** Project an active Errand through its exact ready claim and its description's real address. */

@@ -1,5 +1,6 @@
 /** return a prepared timing copy to its prepared state between timed commands */
 
+import { timeStoreSetup } from "../profile-timing.js";
 import { cp, link, lstat, mkdir, mkdtemp, readFile, readdir, readlink, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
@@ -104,24 +105,26 @@ export async function recordPreparedCopy(root: string, options: PreparedCopyOpti
 
 /** return the copy to its recorded state, restoring changed and removed files from the snapshot and deleting added entries */
 export async function resetPreparedCopy(record: PreparedCopyRecord): Promise<PreparedCopyReset> {
-  const current = await readEntries(record.root);
-  const added = new Set([...current.keys()].filter(path => !record.entries.has(path)));
-  // an added directory goes with everything in it, so only the outermost added entry is deleted
-  const deleted = [...added].filter(path => !added.has(posix.dirname(path))).sort();
-  for (const path of deleted) await rm(join(record.root, path), { recursive: true, force: true });
+  return timeStoreSetup(async () => {
+    const current = await readEntries(record.root);
+    const added = new Set([...current.keys()].filter(path => !record.entries.has(path)));
+    // an added directory goes with everything in it, so only the outermost added entry is deleted
+    const deleted = [...added].filter(path => !added.has(posix.dirname(path))).sort();
+    for (const path of deleted) await rm(join(record.root, path), { recursive: true, force: true });
 
-  const restored: string[] = [];
-  for (const path of [...record.entries.keys()].sort()) {
-    const state = record.entries.get(path);
-    const now = current.get(path);
-    if (state === undefined || now === state) continue;
-    if (state === DIRECTORY) {
-      if (now !== undefined) await rm(join(record.root, path), { force: true });
-      await mkdir(join(record.root, path), { recursive: true });
-      continue;
+    const restored: string[] = [];
+    for (const path of [...record.entries.keys()].sort()) {
+      const state = record.entries.get(path);
+      const now = current.get(path);
+      if (state === undefined || now === state) continue;
+      if (state === DIRECTORY) {
+        if (now !== undefined) await rm(join(record.root, path), { force: true });
+        await mkdir(join(record.root, path), { recursive: true });
+        continue;
+      }
+      await restoreEntry(record, path, state, now);
+      restored.push(path);
     }
-    await restoreEntry(record, path, state, now);
-    restored.push(path);
-  }
-  return { restored, deleted };
+    return { restored, deleted };
+  });
 }

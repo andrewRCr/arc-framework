@@ -1,4 +1,5 @@
 /** Follow copies apply lifecycle merging with the destination as the local side and preserve reopen intent. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -14,12 +15,14 @@ import { success } from "../helpers/store/suite-tools.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 async function bindFollower(h: Awaited<ReturnType<typeof switchFixture>>) {
-  await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
-  const config = join(h.b.root, ".arc", "system", "arc-config.yml");
-  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
-  const production = createStoreCommandPorts(h.b.root);
-  const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
-  return { ports, store: createRefStore(ports) };
+  return timeStoreSetup(async () => {
+    await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
+    const config = join(h.b.root, ".arc", "system", "arc-config.yml");
+    await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
+    const production = createStoreCommandPorts(h.b.root);
+    const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
+    return { ports, store: createRefStore(ports) };
+  });
 }
 
 it.each(["write", "archive", "abandon"] as const)("follows over the mover's abandonment and a late source %s", async mode => {

@@ -1,4 +1,5 @@
 /** Recorded follow direction and copy ownership survive interruptions at every switch boundary. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { rename, writeFile } from "node:fs/promises";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { describe, expect, it } from "vitest";
@@ -80,13 +81,15 @@ it("resumes a push follow interrupted after a copy that left nothing to push", a
 }, timeLimit("interim60s"));
 
 async function followBackFixture() {
-  const h = await followFixture(), follower = h.follower;
-  expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
-  success(await follower.store.push());
-  expect((await invokeStoreMigrate(["--to", "origin"], h.ports)).status).toBe("ok");
-  expect(success(await follower.store.pull()).states).toContainEqual(expect.objectContaining({ status: "moved", remote: "backing" }));
-  await writeFile(follower.config, "# The checkout contains the move back.\n");
-  return h;
+  return timeStoreSetup(async () => {
+    const h = await followFixture(), follower = h.follower;
+    expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
+    success(await follower.store.push());
+    expect((await invokeStoreMigrate(["--to", "origin"], h.ports)).status).toBe("ok");
+    expect(success(await follower.store.pull()).states).toContainEqual(expect.objectContaining({ status: "moved", remote: "backing" }));
+    await writeFile(follower.config, "# The checkout contains the move back.\n");
+    return h;
+  });
 }
 
 describe.each([

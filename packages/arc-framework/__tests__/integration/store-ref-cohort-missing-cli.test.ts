@@ -1,4 +1,5 @@
 /** A stale writer's pulled membership names its field repair after the cohort is removed. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { RecordReferenceSchema, type Store, type StoreRecord } from "../../src/lib/store/index.js";
 import { writeMetaCohort } from "../../src/lib/store/kinds/meta/writers.js";
@@ -37,19 +38,21 @@ async function seedCohort(store: Store, name: string, parent?: string): Promise<
 }
 
 async function fixture(backend: "reference" | "ref", nested: boolean) {
-  const cli = await repairCliFixture(), h = await topology(backend), group = await seedCohort(h.store, "removed");
-  success(await h.store.push()); success(await h.peer.pull());
-  success(await h.store.batch({ writes: [{ action: "remove", reference: group.reference, expected: group.version }],
-    provenance: { verb: "cohort-remove", lifecycleAction: "remove" } }));
-  if (nested) await seedCohort(h.peer, "child", "removed");
-  const path = nested ? "removed/child" : "removed";
-  const made = success(await h.peer.write({ action: "put", expected: null, provenance, placement: { kind: "active" },
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "arrived" } }),
-    content: makeMetaFixture("arrived", { cohort: path }) }));
-  success(await h.peer.push()); success(await h.store.pull());
-  expect(await h.store.read({ reference: group.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  const member = success(await h.store.read({ reference: made.reference }));
-  return { ...h, member, path, invoke: (args: readonly string[]) => repairCli(cli, args, { storeFactory: h.storeFactory }) };
+  return timeStoreSetup(async () => {
+    const cli = await repairCliFixture(), h = await topology(backend), group = await seedCohort(h.store, "removed");
+    success(await h.store.push()); success(await h.peer.pull());
+    success(await h.store.batch({ writes: [{ action: "remove", reference: group.reference, expected: group.version }],
+      provenance: { verb: "cohort-remove", lifecycleAction: "remove" } }));
+    if (nested) await seedCohort(h.peer, "child", "removed");
+    const path = nested ? "removed/child" : "removed";
+    const made = success(await h.peer.write({ action: "put", expected: null, provenance, placement: { kind: "active" },
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "arrived" } }),
+      content: makeMetaFixture("arrived", { cohort: path }) }));
+    success(await h.peer.push()); success(await h.store.pull());
+    expect(await h.store.read({ reference: group.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    const member = success(await h.store.read({ reference: made.reference }));
+    return { ...h, member, path, invoke: (args: readonly string[]) => repairCli(cli, args, { storeFactory: h.storeFactory }) };
+  });
 }
 
 describe.each(["reference", "ref"] as const)("missing cohort CLI repair over %s", backend => {

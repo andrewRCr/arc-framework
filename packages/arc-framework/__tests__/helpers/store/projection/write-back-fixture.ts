@@ -1,4 +1,5 @@
 /** A file-backed projection over the memory store, without a Git process. */
+import { timeStoreSetup } from "../profile-timing.js";
 import { projectionLayMode } from "../../../../src/lib/store/projection/lay-mode.js";
 import { PROJECTION_INDEX_FORMAT } from "../../../../src/lib/store/projection/index-schema.js";
 import { createRecordRenderer } from "../../../../src/lib/store/projection/record-render.js";
@@ -38,48 +39,50 @@ import { companionStoredName } from "../../../../src/lib/store/companion-name.js
 
 /** Seed a store record and its projected copy; callers dispose of the checkout when finished. */
 export async function createWriteBackFixture(input: { kind?: KindId; path?: string; content?: string; fixture?: ConformanceFixture; identity?: string } = {}) {
-  const checkout = await mkdtemp(join(tmpdir(), "arc-read-back-"));
-  const gitDir = join(checkout, ".git");
-  const location: ProjectionLocation = { gitDir, commonDir: gitDir, primary: true, stateDir: join(gitDir, "arc-projection") };
-  await mkdir(location.stateDir, { recursive: true });
-  const needsMeta = input.kind?.startsWith("work-item/") && input.kind !== "work-item/description";
-  const fixture = input.fixture ?? createReferenceFixture(ENTRY_CONFIGS, needsMeta ? { "work-item/meta": { parser: META_REGISTRATION.parser } } : {});
-  const selected = fixture.reference(input.kind ?? "personal/document");
-  const identity = SlugSchema.parse(input.identity ?? "test-user");
-  const suppliedKey = input.path && !input.path.endsWith(".md") ? basename(input.path) : null;
-  const scratchPrefix = `.arc/user/${identity}/`;
-  const scratchKey = selected.kind === "personal/document" && input.path?.startsWith(`${scratchPrefix}scratch/`)
-    ? input.path.slice(scratchPrefix.length) : suppliedKey ? `scratch/${suppliedKey}` : null;
-  const reference = RecordReferenceSchema.parse({ ...selected,
-    ...(selected.owner.type === "person" ? { owner: { ...selected.owner, name: identity } } : {}),
-    ...(scratchKey && selected.kind === "personal/document" ? { key: scratchKey } : {}),
-    ...(suppliedKey && selected.kind === "work-item/companion" ? { key: suppliedKey } : {}) });
-  fixture.identity(identity);
-  const meta = makeMetaFixture(reference.owner.name, { owner: identity, state: "Active", workClass: "Light",
-    priority: "P1", currentWorkflow: "process-task-loop" });
-  let primaryRecord: Pick<StoreRecord, "reference"> | null = null;
-  if (reference.owner.type === "work-item" && reference.kind !== "work-item/meta") {
-    const errand = reference.kind === "work-item/description";
-    const primary = fixture.reference(errand ? "work-item/record" : "work-item/meta");
-    const content = errand ? JSON.stringify(TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand",
-      slug: primary.owner.name, claimId: "a".repeat(32), owner: identity, state: "open", branch: `chore/${primary.owner.name}`,
-      createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", intent: "A bounded correction",
-      origin: "description", originEntry: null, savedHead: null, changeRequest: null })) : meta;
-    const result = await fixture.store.write({ action: "put", reference: primary, expected: null,
-      content, placement: { kind: "active" }, provenance: { verb: "seed", lifecycleAction: "seed" } });
-    if (result.status !== "ok") throw new Error(`primary seed refused: ${result.refusal.condition}`);
-    primaryRecord = result.result;
-  }
-  const seeded = await fixture.store.write({ action: "put", reference, expected: null,
-    ...(reference.kind === "work-item/meta" ? { placement: { kind: "active" as const } } : {}),
-    content: input.content ?? (reference.kind === "work-item/meta" ? meta : "opening\nbase\nclosing\n"), provenance: { verb: "seed", lifecycleAction: "seed" } });
-  if (seeded.status !== "ok") throw new Error(`seed refused: ${seeded.refusal.condition}`);
-  const read = await fixture.store.read({ reference: seeded.result.reference });
-  if (read.status !== "ok") throw new Error("seed read refused");
-  if (reference.kind === "work-item/meta") primaryRecord = read.result;
-  const projected = await projectRecordForWriteBack({ store: fixture.store, record: read.result, identity, checkout, location,
-    primary: primaryRecord, ...(input.path?.startsWith(".arc/user/") || input.path?.startsWith(".arc/active/") ? { path: input.path } : {}) });
-  return { ...fixture, ...projected };
+  return timeStoreSetup(async () => {
+    const checkout = await mkdtemp(join(tmpdir(), "arc-read-back-"));
+    const gitDir = join(checkout, ".git");
+    const location: ProjectionLocation = { gitDir, commonDir: gitDir, primary: true, stateDir: join(gitDir, "arc-projection") };
+    await mkdir(location.stateDir, { recursive: true });
+    const needsMeta = input.kind?.startsWith("work-item/") && input.kind !== "work-item/description";
+    const fixture = input.fixture ?? createReferenceFixture(ENTRY_CONFIGS, needsMeta ? { "work-item/meta": { parser: META_REGISTRATION.parser } } : {});
+    const selected = fixture.reference(input.kind ?? "personal/document");
+    const identity = SlugSchema.parse(input.identity ?? "test-user");
+    const suppliedKey = input.path && !input.path.endsWith(".md") ? basename(input.path) : null;
+    const scratchPrefix = `.arc/user/${identity}/`;
+    const scratchKey = selected.kind === "personal/document" && input.path?.startsWith(`${scratchPrefix}scratch/`)
+      ? input.path.slice(scratchPrefix.length) : suppliedKey ? `scratch/${suppliedKey}` : null;
+    const reference = RecordReferenceSchema.parse({ ...selected,
+      ...(selected.owner.type === "person" ? { owner: { ...selected.owner, name: identity } } : {}),
+      ...(scratchKey && selected.kind === "personal/document" ? { key: scratchKey } : {}),
+      ...(suppliedKey && selected.kind === "work-item/companion" ? { key: suppliedKey } : {}) });
+    fixture.identity(identity);
+    const meta = makeMetaFixture(reference.owner.name, { owner: identity, state: "Active", workClass: "Light",
+      priority: "P1", currentWorkflow: "process-task-loop" });
+    let primaryRecord: Pick<StoreRecord, "reference"> | null = null;
+    if (reference.owner.type === "work-item" && reference.kind !== "work-item/meta") {
+      const errand = reference.kind === "work-item/description";
+      const primary = fixture.reference(errand ? "work-item/record" : "work-item/meta");
+      const content = errand ? JSON.stringify(TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand",
+        slug: primary.owner.name, claimId: "a".repeat(32), owner: identity, state: "open", branch: `chore/${primary.owner.name}`,
+        createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", intent: "A bounded correction",
+        origin: "description", originEntry: null, savedHead: null, changeRequest: null })) : meta;
+      const result = await fixture.store.write({ action: "put", reference: primary, expected: null,
+        content, placement: { kind: "active" }, provenance: { verb: "seed", lifecycleAction: "seed" } });
+      if (result.status !== "ok") throw new Error(`primary seed refused: ${result.refusal.condition}`);
+      primaryRecord = result.result;
+    }
+    const seeded = await fixture.store.write({ action: "put", reference, expected: null,
+      ...(reference.kind === "work-item/meta" ? { placement: { kind: "active" as const } } : {}),
+      content: input.content ?? (reference.kind === "work-item/meta" ? meta : "opening\nbase\nclosing\n"), provenance: { verb: "seed", lifecycleAction: "seed" } });
+    if (seeded.status !== "ok") throw new Error(`seed refused: ${seeded.refusal.condition}`);
+    const read = await fixture.store.read({ reference: seeded.result.reference });
+    if (read.status !== "ok") throw new Error("seed read refused");
+    if (reference.kind === "work-item/meta") primaryRecord = read.result;
+    const projected = await projectRecordForWriteBack({ store: fixture.store, record: read.result, identity, checkout, location,
+      primary: primaryRecord, ...(input.path?.startsWith(".arc/user/") || input.path?.startsWith(".arc/active/") ? { path: input.path } : {}) });
+    return { ...fixture, ...projected };
+  });
 }
 
 interface ProjectedWriteBackFixture {

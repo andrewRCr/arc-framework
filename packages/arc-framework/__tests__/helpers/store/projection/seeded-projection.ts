@@ -1,4 +1,5 @@
 /** A real projection seeded from a store: stamped files at the paths a test gives, and the index that matches them. */
+import { timeStoreSetup } from "../profile-timing.js";
 import { projectionLayMode } from "../../../../src/lib/store/projection/lay-mode.js";
 
 import { PROJECTION_INDEX_FORMAT } from "../../../../src/lib/store/projection/index-schema.js";
@@ -44,37 +45,39 @@ export async function seedProjection(input: {
   store: Store; files: readonly SeededFile[]; identity?: Slug; format?: ObjectFormat; checkout?: string;
   renderer?: (checkout: string) => ReturnType<typeof createRecordRenderer>;
 }): Promise<SeededProjection> {
-  const format = input.format ?? "sha1";
-  const checkout = input.checkout ?? await createTempRepoCore({ prefix: "arc-projection-seeded-", objectFormat: format });
-  const location = await locateProjection(checkout, { fs, exec: noGit });
-  if (await ensureProjectionStateFolder(location) !== "ready") throw new Error("The seeded repository has no Git directory");
-  const entries: Record<string, RecordEntry> = {};
-  const staged: { path: string; location: string }[] = [];
-  const renderer = input.renderer?.(checkout) ?? createRecordRenderer({ store: input.store });
-  for (const file of input.files) {
-    const prepared = await stageFile(input.store, checkout, file, format, renderer);
-    entries[file.path] = prepared.entry;
-    staged.push({ path: file.path, location: prepared.location });
-  }
-  const state = await input.store.version();
-  if (state.status !== "ok") throw new Error(`The store refused version(): ${state.refusal.code}`);
-  const index = await commitProjectionIndex({
-    location, checkout,
-    index: {
-      format: PROJECTION_INDEX_FORMAT, state: state.result, withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null, entries,
-      projectedUnder: {
-        view: { mode: "mine", pins: [] }, identity: input.identity ?? SlugSchema.parse("andrew"), claim: null,
-        layoutActive: "nested", layoutInFlight: "by-kind",
+  return timeStoreSetup(async () => {
+    const format = input.format ?? "sha1";
+    const checkout = input.checkout ?? await createTempRepoCore({ prefix: "arc-projection-seeded-", objectFormat: format });
+    const location = await locateProjection(checkout, { fs, exec: noGit });
+    if (await ensureProjectionStateFolder(location) !== "ready") throw new Error("The seeded repository has no Git directory");
+    const entries: Record<string, RecordEntry> = {};
+    const staged: { path: string; location: string }[] = [];
+    const renderer = input.renderer?.(checkout) ?? createRecordRenderer({ store: input.store });
+    for (const file of input.files) {
+      const prepared = await stageFile(input.store, checkout, file, format, renderer);
+      entries[file.path] = prepared.entry;
+      staged.push({ path: file.path, location: prepared.location });
+    }
+    const state = await input.store.version();
+    if (state.status !== "ok") throw new Error(`The store refused version(): ${state.refusal.code}`);
+    const index = await commitProjectionIndex({
+      location, checkout,
+      index: {
+        format: PROJECTION_INDEX_FORMAT, state: state.result, withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null, entries,
+        projectedUnder: {
+          view: { mode: "mine", pins: [] }, identity: input.identity ?? SlugSchema.parse("andrew"), claim: null,
+          layoutActive: "nested", layoutInFlight: "by-kind",
+        },
       },
-    },
+    });
+    for (const file of staged) {
+      const target = join(checkout, file.path);
+      await mkdir(dirname(target), { recursive: true });
+      await link(join(checkout, file.location), target);
+      await rm(join(checkout, file.location));
+    }
+    return { checkout, location, index };
   });
-  for (const file of staged) {
-    const target = join(checkout, file.path);
-    await mkdir(dirname(target), { recursive: true });
-    await link(join(checkout, file.location), target);
-    await rm(join(checkout, file.location));
-  }
-  return { checkout, location, index };
 }
 
 async function stageFile(store: Store, checkout: string, file: SeededFile, format: ObjectFormat,

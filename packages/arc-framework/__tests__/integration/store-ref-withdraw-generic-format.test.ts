@@ -1,4 +1,5 @@
 /** Withdrawal selects generic registered records together with their own format coordinates. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
@@ -41,20 +42,22 @@ async function plantBefore(side: RefSyncFixture["a"], reference: RecordReference
 }
 
 async function setup(layout: "default" | "separate") {
-  const h = await refSyncFixture(layout);
-  const a = createRefStore({ ...h.a.ports, registry }), b = createRefStore({ ...h.b.ports, registry });
-  const start = async (name: string) => {
-    const written = success(await a.write({ action: "put", expected: null,
-      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }),
-      content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
-    return success(await a.read({ reference: written.reference }));
-  };
-  const primary = await start("generic-ended"), auxiliary = await start("generic-retained");
-  const reference = RecordReferenceSchema.parse({ kind: "work-item/companion", owner: auxiliary.reference.owner, key: "extra" });
-  const untouched = RecordReferenceSchema.parse({ ...reference, key: "untouched" });
-  success(await a.write({ action: "put", reference: untouched, expected: null, content: "Untouched.\n", provenance: capture }));
-  const home = expandStoredPath(reference, { registry });
-  return { h, a, b, primary, reference, untouched, home };
+  return timeStoreSetup(async () => {
+    const h = await refSyncFixture(layout);
+    const a = createRefStore({ ...h.a.ports, registry }), b = createRefStore({ ...h.b.ports, registry });
+    const start = async (name: string) => {
+      const written = success(await a.write({ action: "put", expected: null,
+        reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }),
+        content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
+      return success(await a.read({ reference: written.reference }));
+    };
+    const primary = await start("generic-ended"), auxiliary = await start("generic-retained");
+    const reference = RecordReferenceSchema.parse({ kind: "work-item/companion", owner: auxiliary.reference.owner, key: "extra" });
+    const untouched = RecordReferenceSchema.parse({ ...reference, key: "untouched" });
+    success(await a.write({ action: "put", reference: untouched, expected: null, content: "Untouched.\n", provenance: capture }));
+    const home = expandStoredPath(reference, { registry });
+    return { h, a, b, primary, reference, untouched, home };
+  });
 }
 
 async function publishedEnd(f: Awaited<ReturnType<typeof setup>>, content?: string, companion?: RecordReference) {

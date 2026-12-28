@@ -1,5 +1,6 @@
 /** Faithful fixture hooks for the in-memory whole-contract reference backend. */
 
+import { timeStoreSetup } from "./profile-timing.js";
 import { randomUUID } from "node:crypto";
 import {
   FAMILY_IDS, FAMILY_REGISTRY, KIND_SHAPES, KIND_REGISTRY, OwnerIdentitySchema, RecordReferenceSchema,
@@ -59,69 +60,71 @@ export const referenceDeclarations: FixtureDeclarations = {
  */
 export function createReferenceFixture(entryShapes: FixtureDeclarations["entryShapes"] = {},
   registryOverrides: Partial<Record<KindId, Partial<KindDefinition>>> = {}): ConformanceFixture {
-  const declarations = { ...referenceDeclarations, entryShapes: { ...referenceDeclarations.entryShapes, ...entryShapes } };
-  const registry = createConformanceTestRegistry(declarations.entryShapes, registryOverrides);
-  let clock = 0;
-  const store = new ReferenceBackend({ registry, environment: { identity: "test-user", actor: "local", now: () => clock, wait: (milliseconds) => { clock += milliseconds; } } });
-  const remote = createMemoryRemote();
-  const remoteWriter = new ReferenceBackend({ state: remote.state, registry,
-    environment: { identity: "test-user", actor: "remote", now: () => clock, wait: (milliseconds) => { clock += milliseconds; } } });
-  let contentionWrites = 0;
-  const recovery: ReferenceRecoveryState = { repairs: new Map() };
-  const fixture: ConformanceFixture = {
-    store, declarations,
-    reference(kind, suffix = "one") {
-      const shape = KIND_SHAPES[kind];
-      const name = shape.owner === "person" ? "test-user" : `${shape.owner}-${suffix}`;
-      const owner = OwnerIdentitySchema.parse({ type: shape.owner, name });
-      const key = kind === "work-item/companion" ? suffix : shape.key === "pass" ? { activity: "review", number: suffix === "two" ? 2 : 1 }
-        : shape.key === "path" ? `scratch/${suffix}.md` : suffix;
-      return RecordReferenceSchema.parse({ owner, kind, ...(shape.key === null ? {} : { key }) });
-    },
-    content: (reference, variant) => referenceContent(reference, registry, variant),
-    async settle() { return currentStateVersion(store.state); },
-    reopen() { return new ReferenceBackend({ state: store.state, environment: store.environment, registry, publication: store.context.publication }); },
-    async race(left, right) { return Promise.all([store.write(left), store.write(right)]); },
-    remote(enabled) {
-      store.context.publication.remote = enabled ? remote : undefined;
-      return enabled ? remoteWriter : undefined;
-    },
-    identity(name) { store.environment.identity = name; },
-    plant(reference, kind) {
-      if (kind === "family-unreadable") { store.state.unreadable.add(familyOf(reference.kind)); return; }
-      const canonical = canonicalReference(store.state, reference);
-      const record = store.state.records.get(recordKey(canonical));
-      if (record === undefined) throw new Error("Plant requires an existing stored entry");
-      if (kind === "unknown-format-version") { record.formatVersion = registry[reference.kind].formatVersion + 1; return; }
-      if (kind === "oversized") record.content = "x".repeat(1024 * 1024 + 1);
-      if (kind === "malformed") record.content = "invalid machine JSON";
-      const faultKind = kind === "key-mismatch" ? "identity-mismatch" : kind;
-      store.state.faults.set(recordKey(canonical), { reference: canonical, kind: faultKind,
-        ...(kind === "key-mismatch" ? { actual: RecordReferenceSchema.parse({ ...canonical, owner: canonical.owner.type === "person" ? { ...canonical.owner, name: "wrong-owner" } : { ...canonical.owner, uid: randomUUID() } }) } : {}) });
-    },
-    hold(reference, held) {
-      if (held) store.state.locks.add(surfaceLock(reference)); else store.state.locks.delete(surfaceLock(reference));
-    },
-    remoteState(state, message) {
-      remote.condition = state;
-      if (message !== undefined) remote.message = message;
-      remote.beforePublish = state === "contended" ? async () => {
-        const reference = fixture.reference("project-registry/counter", "contention");
-        const prior = remote.state.records.get(recordKey(canonicalReference(remote.state, reference)));
-        const result = await writeReference(remoteWriter.context, { action: "put", reference,
-          content: JSON.stringify({ value: ++contentionWrites }), expected: prior?.version ?? null,
-          provenance: { verb: "reserve", lifecycleAction: "reserve" } });
-        if (result.status !== "ok") throw new Error("The contending remote writer could not advance its record");
-      } : undefined;
-    },
-    async produce(caseId) { return produceReferenceRecovery(fixture, store, recovery, caseId); },
-    async repair(caseId) {
-      const repair = recovery.repairs.get(caseId);
-      if (repair === undefined) throw new Error(`No produced refusal to repair: ${caseId}`);
-      await repair();
-    },
-  };
-  return fixture;
+  return timeStoreSetup(() => {
+    const declarations = { ...referenceDeclarations, entryShapes: { ...referenceDeclarations.entryShapes, ...entryShapes } };
+    const registry = createConformanceTestRegistry(declarations.entryShapes, registryOverrides);
+    let clock = 0;
+    const store = new ReferenceBackend({ registry, environment: { identity: "test-user", actor: "local", now: () => clock, wait: (milliseconds) => { clock += milliseconds; } } });
+    const remote = createMemoryRemote();
+    const remoteWriter = new ReferenceBackend({ state: remote.state, registry,
+      environment: { identity: "test-user", actor: "remote", now: () => clock, wait: (milliseconds) => { clock += milliseconds; } } });
+    let contentionWrites = 0;
+    const recovery: ReferenceRecoveryState = { repairs: new Map() };
+    const fixture: ConformanceFixture = {
+      store, declarations,
+      reference(kind, suffix = "one") {
+        const shape = KIND_SHAPES[kind];
+        const name = shape.owner === "person" ? "test-user" : `${shape.owner}-${suffix}`;
+        const owner = OwnerIdentitySchema.parse({ type: shape.owner, name });
+        const key = kind === "work-item/companion" ? suffix : shape.key === "pass" ? { activity: "review", number: suffix === "two" ? 2 : 1 }
+          : shape.key === "path" ? `scratch/${suffix}.md` : suffix;
+        return RecordReferenceSchema.parse({ owner, kind, ...(shape.key === null ? {} : { key }) });
+      },
+      content: (reference, variant) => referenceContent(reference, registry, variant),
+      async settle() { return currentStateVersion(store.state); },
+      reopen() { return new ReferenceBackend({ state: store.state, environment: store.environment, registry, publication: store.context.publication }); },
+      async race(left, right) { return Promise.all([store.write(left), store.write(right)]); },
+      remote(enabled) {
+        store.context.publication.remote = enabled ? remote : undefined;
+        return enabled ? remoteWriter : undefined;
+      },
+      identity(name) { store.environment.identity = name; },
+      plant(reference, kind) {
+        if (kind === "family-unreadable") { store.state.unreadable.add(familyOf(reference.kind)); return; }
+        const canonical = canonicalReference(store.state, reference);
+        const record = store.state.records.get(recordKey(canonical));
+        if (record === undefined) throw new Error("Plant requires an existing stored entry");
+        if (kind === "unknown-format-version") { record.formatVersion = registry[reference.kind].formatVersion + 1; return; }
+        if (kind === "oversized") record.content = "x".repeat(1024 * 1024 + 1);
+        if (kind === "malformed") record.content = "invalid machine JSON";
+        const faultKind = kind === "key-mismatch" ? "identity-mismatch" : kind;
+        store.state.faults.set(recordKey(canonical), { reference: canonical, kind: faultKind,
+          ...(kind === "key-mismatch" ? { actual: RecordReferenceSchema.parse({ ...canonical, owner: canonical.owner.type === "person" ? { ...canonical.owner, name: "wrong-owner" } : { ...canonical.owner, uid: randomUUID() } }) } : {}) });
+      },
+      hold(reference, held) {
+        if (held) store.state.locks.add(surfaceLock(reference)); else store.state.locks.delete(surfaceLock(reference));
+      },
+      remoteState(state, message) {
+        remote.condition = state;
+        if (message !== undefined) remote.message = message;
+        remote.beforePublish = state === "contended" ? async () => {
+          const reference = fixture.reference("project-registry/counter", "contention");
+          const prior = remote.state.records.get(recordKey(canonicalReference(remote.state, reference)));
+          const result = await writeReference(remoteWriter.context, { action: "put", reference,
+            content: JSON.stringify({ value: ++contentionWrites }), expected: prior?.version ?? null,
+            provenance: { verb: "reserve", lifecycleAction: "reserve" } });
+          if (result.status !== "ok") throw new Error("The contending remote writer could not advance its record");
+        } : undefined;
+      },
+      async produce(caseId) { return produceReferenceRecovery(fixture, store, recovery, caseId); },
+      async repair(caseId) {
+        const repair = recovery.repairs.get(caseId);
+        if (repair === undefined) throw new Error(`No produced refusal to repair: ${caseId}`);
+        await repair();
+      },
+    };
+    return fixture;
+  });
 }
 
 /** Static fixture registration consumed by the shared conformance suite. */
