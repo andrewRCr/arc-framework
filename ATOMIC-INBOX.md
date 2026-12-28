@@ -4167,3 +4167,31 @@
   only a slug and keep today's answer. Test both units' paths in one checkout.
 
 - _Captured during:_ `checkout-own-item-kind`, which made the same function compare the item's kind.
+
+### `[ ]` **Name the input a planning fix check takes, so the author's report isn't handed to the reviewer**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `c3c763f9`
+
+- _Kind:_ Fix
+- _Area:_ Review
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `adversarial-review.md`
+
+- _Observation:_ `adversarial-review` § Fold verification says a fix check's `prior-findings` takes the checked
+  findings as reported and their approved actions, without the author's reasoning. The only text a command prints for
+  such a set is `arc review report -`'s `dispositionReportText`, which carries the author's grades and reasons. In
+  `test-suite-contention-hardening`'s A13 amendment review a session supplied that text. The reviewer labeled its round
+  `separation-failure`, and the round had to be accepted with a note. The rounds after it used a hand-written account.
+
+- _Seen before:_ `318413b9` is the same gap from a pass-two account that said each finding was fixed. Do both in one
+  change.
+
+- _Approach:_ in § Fold verification and under `prior-findings`, name the input: the reviewer's report as returned,
+  then a list of what changed and where. Say that the disposition report is never the input. The method is at its
+  recorded size, so make room by trimming what this replaces.
+
+- _Not here:_ a command that prints this account is `planning-review-records`', which keeps each look's findings.
+
+- _Files:_ `methods/adversarial-review.md`, in both copies
+
+- _Captured during:_ `test-suite-contention-hardening`'s A13 amendment review, 2026-12-28.
