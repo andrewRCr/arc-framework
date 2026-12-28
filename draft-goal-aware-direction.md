@@ -374,7 +374,26 @@ neighbors, not prerequisites.
 
 What `next-work-recommender` takes on is in its draft, § What this unit takes on.
 
----------- | ------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+## Decisions and their ADRs
+
+- **One new ADR, delivered by this unit:** direction is an authored order, and everything shown beside it is worked out.
+  It records these decisions together, since each rests on the others: two documents in one shape as stored records; an
+  entry as an ordered line for an outcome or a piece of work; state, waits and the Now, Next and Later labels read from
+  the records and never typed; an entry leaving when delivered or dropped, with no log in the document; anyone who can
+  push ARC's state changing the order; and order and reasons here, with waits and exclusions in `work-item-relations`.
+- **`none`, as first settings expected to change** (a temporary or experimental choice): the by-outcome rule for the
+  labels, the 30 days, how much of the order the block prints, and what the last list is called.
+- **`none`, as tactical choices:** using `shared-inbox-model`'s entry commands in place of a command family, where the
+  confirmation date is kept, and how order survives a merge.
+- **`none`, meeting none of the criteria:** the personal document is stored and published as a person's other records
+  are, which adds no rule; the cost statement is an analysis, not a decision.
+
+## Inbound dispositions
+
+The pass that made this draft ready settled the unit's eleven inbound entries:
+
+| Entry      | Outcome                  | Fold location                                                                                             | Reason for a rejection or dismissal                                                                                                                                                          |
+| ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ee8b8df8` | Fold                     | `draft-next-work-recommender.md`, § What this unit takes on                                               |                                                                                                                                                                                              |
 | `2c035270` | Fold                     | `draft-next-work-recommender.md`, § What this unit takes on                                               |                                                                                                                                                                                              |
 | `f121cc42` | Fold                     | § Scope boundary and § Distance for holds; `draft-next-work-recommender.md` for offering resumable pauses |                                                                                                                                                                                              |
@@ -393,7 +412,8 @@ The read returns a cut, then one unit.
 
 - **The cut.** The goals half and the recommender meet at one seam, which is the document as the recommender reads it.
   The recommender's better inputs arrive with `work-item-relations`, and the goals half is useful alone because the
-  Direction block shows it. So the recommender was extracted into `next-work-recommender`, and this unit continues as the goals half.
+  Direction block shows it. So the recommender was extracted into `next-work-recommender`, and this unit continues as
+  the goals half.
 - **After it, this stays one design unit.** By estimate it is about five phases: the records and their grammar; the
   block and the session-start line; writes, placement and the removal at landing; the housekeeping step and the reader;
   the shipped text. That is under each size mark, and no part is useful to a user without the first two.
