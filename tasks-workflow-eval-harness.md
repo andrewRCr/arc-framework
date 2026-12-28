@@ -286,7 +286,7 @@ under the boundary.
         - The batch runs one trial of each version through the harness's own commands: one void and then counted, one
           void twice, and one cut short and then resumed to a scored row.
 
-### `[ ]` **2.6 Write the harness's README from the first scenario — D1.4, D1.11, D6.5**
+### `[x]` **2.6 Write the harness's README from the first scenario — D1.4, D1.11, D6.5**
 
 - _Goal:_ Someone who did not build the harness can run it, add a scenario, and say what a result can and cannot show,
   from `evals/README.md` alone.
