@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { reviewContinuation, ReviewContinuationSchema, type ReviewContinuation } from "./core/review-continuation.js";
 import { FIX_ROUND_LIFETIME, fixHeadEntry, parseReviewFixRound } from "./core/review-fix-round.js";
+import { FIX_MARKS_SUPPLY } from "./core/criteria-record-remedy.js";
 import { LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 import { ReviewClosureSchema, type ReviewClosure } from "./review-closure-schema.js";
@@ -66,7 +67,7 @@ function carryRound(next: ReviewContinuation, fixRound: string, fixHead: string,
   return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}. ${next.invariant}`,
     correction: "Run it with the fix round, which its launch records", argv: next.argv,
     stdin: { ...next.stdin as object, launch: { schemaVersion: 1, purpose: "follow-up", ...carried, fixRound, ...readerMember(unavailable) } },
-    supply: [...supply, { path: ["launch", "marks"], detail: MARKS }, { path: ["launch", "sizedAt"], detail: SIZING }],
+    supply: [...supply, { ...FIX_MARKS_SUPPLY, path: ["launch", ...FIX_MARKS_SUPPLY.path] }, { path: ["launch", "sizedAt"], detail: SIZING }],
     reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } });
 }
 
@@ -78,7 +79,7 @@ function launchAtFixHead(fixRound: string | undefined, fixHead: string, unavaila
   return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and its read runs on the pull request.`,
     correction: "Launch at the fix head, which owes that read", argv: LAUNCH_ARGV,
     stdin: { schemaVersion: 1, purpose: "follow-up", ...(fixRound === undefined ? {} : { fixRound }), ...readerMember(unavailable) },
-    supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }],
+    supply: [{ path: ["sizedAt"], detail: SIZING }, FIX_MARKS_SUPPLY],
     ...(fixRound === undefined ? {} : { reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } }) });
 }
 

@@ -109,7 +109,8 @@ describe("a fix whose read has no reader left before a pull request opens", () =
   it("leaves a design unit's Owner the launch that owes the read on the pull request, beside the stop", async () => {
     const { result } = await nextLook("singleton-advanced", round(), lost, { local: true, hosted: true }, resolvedStop);
     expect(result).toMatchObject({ continuation: offered, retry: { argv: ["arc", "review", "launch", "-"],
-      stdin: { purpose: "follow-up", localCodeReaderUnavailable: true } } });
+      stdin: { purpose: "follow-up", localCodeReaderUnavailable: true },
+      supply: [{ path: ["sizedAt"] }, { path: ["marks"], detail: expect.stringContaining("Otherwise an empty list") }] } });
   });
 
   it("prints the stop and the hosted launch as choices with their own input", async () => {

@@ -240,9 +240,10 @@ it("carries a published fix round from its approval through the fix to the next 
   const fixedHead = await commitFix(f, release.payload.commitMessage);
   const { performed, checkResult } = await verifiedFix(f, release, fixedHead);
   expect(performed.continuation).toMatchObject({ argv: ["arc", "review", "local", "prepare", "-"],
-    stdin: { launch: { schemaVersion: 1, purpose: "follow-up", fixRound } } });
+    stdin: { launch: { schemaVersion: 1, purpose: "follow-up", fixRound } },
+    supply: expect.arrayContaining([{ path: ["launch", "marks"], detail: expect.stringContaining("Otherwise an empty list") }]) });
 
-  const values = { evaluatorIdentity: "reviewer-1", routingFacts, "launch.marks": marks, "launch.sizedAt": await sizedAt(f, fixedHead) };
+  const values = { evaluatorIdentity: "reviewer-1", routingFacts, "launch.marks": [], "launch.sizedAt": await sizedAt(f, fixedHead) };
   const interrupted = await follow(f, performed.continuation, values, await interruptedReviewWrite(f.cwd, "review/launch"));
   expect(interrupted.exitCode, interrupted.stdout + interrupted.stderr).not.toBe(0);
   let entry = readResult(await follow(f, performed.continuation, values), 0);
@@ -254,7 +255,9 @@ it("carries a published fix round from its approval through the fix to the next 
   expect(entry, JSON.stringify(entry)).toMatchObject({ state: "ready", nextAction: "launch-review" });
   const prepared = entry.payload;
   const atFix = (await f.launches()).filter(launch => launch.binding.kind === "singleton" && launch.binding.singleton.headSha === fixedHead);
-  expect(atFix).toMatchObject([{ postPublicationFixes: storedAnswers }]);
+  // the fix changed no criterion, so the launch keeps the marks the published head was launched with
+  expect(atFix).toMatchObject([{ postPublicationFixes: storedAnswers, criteriaMarking: "re-mark-after-read",
+    criteria: marks.map(({ state, evidence }) => ({ state, evidence })) }]);
   // the preparation run again after its launch was written counts from the stored looks, the base unmoved between them
   expect(prepared.baseMergesBetweenFixRounds, JSON.stringify(prepared.baseMergesBetweenFixRounds)).toMatchObject({
     measure: "overlapping-base-merges-between-fix-rounds", producer: "arc review local prepare", status: "observed", value: 0,
