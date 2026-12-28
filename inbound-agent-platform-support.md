@@ -35,22 +35,6 @@
   LSP-parseable), which removes the lint-specific need to copy `.zed/` at all and leaves editor-copy for genuinely
   un-trackable prefs. Reconcile with the harness-registry composition entry above.
 
-### `[ ]` **Gate `arc-recover` skill installation per-harness / opt-in**
-- _Created:_ `2026-06-28`
-- _Id:_ `f0708746`
-
-- _Routed from:_ `compaction-recovery` create-spec coordination (2026-06-28).
-- _Concern:_ `compaction-recovery` ships an `arc-recover` skill (the manual recovery fallback). Installed
-  unconditionally, it lands in every harness's skill registry — including CC/Codex users who recover via the hook
-  path and never invoke it manually. Unwanted registry clutter for the majority hook-path case.
-- _Proposed:_ gate `arc-recover` generation on harness / opt-in at `arc init` / `arc join` — the per-harness
-  skill-generation surface this WU owns (`detectExistingSkillDirs` + the tools/harness prompt reframe above).
-  Compose with that reframe rather than treating it separately. `compaction-recovery`'s MVP ships it by default;
-  this WU decides the gate.
-- _Home note:_ routed here (owns per-harness skill generation + init/join harness selection).
-  `skill-infrastructure-cleanup` (skill-inventory placement) is the adjacent home.
-- _Scope:_ small (one generation gate, composes with the prompt reframe).
-
 ### `[ ]` **Evaluate CLI-managed installers for harness recovery hooks and git-hook setup**
 - _Created:_ `2026-06-30`
 - _Id:_ `d376b97e`
