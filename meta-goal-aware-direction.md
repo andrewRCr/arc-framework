@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
-- **Depends On:** `cutover-flip`
+- **Depends On:** [none]
 
 - **Origin:** [internal]
 - **Design:** `draft-goal-aware-direction.md`
