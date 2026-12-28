@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../../src/scripts/review-gate/policy/standard-review.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { HostedRequestCommandInputSchema } from "../../../../src/scripts/review-gate/runtime/hosted-request-input.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import { closureStepWithReturn, withHostedRequest } from "../../../../src/scripts/review-gate/review-resolve-continuations.js";
 
@@ -36,6 +37,16 @@ describe("an open closure's step", () => {
       launch: { purpose: "follow-up", marks: [], localCodeReaderUnavailable: true } } });
     expect(step?.continuation).not.toHaveProperty("supply");
     expect(step?.continuation.stdin).not.toHaveProperty("invocation");
+  });
+
+  it.each([
+    [undefined, "coderabbit-pr", undefined], ["codex-pr", "codex-pr", "codex-pr"], ["delegated-agent", "coderabbit-pr", undefined],
+  ])("requests a held pass from the configured order's first reviewer unless another is chosen (chosen: %s)", (chosen, provider, forced) => {
+    const invocation = chosen === undefined ? {} : { invocation: { mode: "force", sourceId: chosen } };
+    const step = closureStepWithReturn(closure(held({ ...hosted, sources: ["codex-pr", "coderabbit-pr"] })), request(42, invocation),
+      { sources: ["delegated-agent", "coderabbit-pr", "codex-pr"], errand: false, launches: true });
+    const stdin = HostedRequestCommandInputSchema.parse(step?.continuation.stdin);
+    expect([stdin.provider, stdin.invocation?.sourceId]).toEqual([provider, forced]);
   });
 
   it("asks the design unit for the local reader judgment", () => {

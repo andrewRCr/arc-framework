@@ -66,7 +66,8 @@ function requestCompletePass(invariant: string, request: Request & { target: Hos
   const { target, standardReview, ceilingOverride, additionalPassAuthorization, localCodeReaderUnavailable } = request;
   const vehicle = action?.vehicle;
   const errandReview = lane.errand ? standardReview : undefined;
-  const invocation = lane.errand || vehicle?.kind === "errand" ? undefined : action?.invocation ?? request.invocation;
+  const chosen = lane.errand || vehicle?.kind === "errand" ? undefined : action?.invocation ?? request.invocation;
+  const invocation = chosen?.sourceId === provider ? chosen : undefined;
   return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV,
     ...composeHostedRequest({ target, provider, vehicle, errandReview, invocation, ceilingOverride, additionalPassAuthorization },
       { launch: lane.launches, sources: lane.sources, wholeTarget: lane.wholeTarget, localCodeReaderUnavailable }) });
@@ -115,7 +116,8 @@ export function closureStep(closure: ReviewClosure, request: Request,
   const { remedy, laterRead } = held;
   if (laterRead.kind === "local") return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } });
   if (laterRead.kind !== "hosted" || request.target.pullRequest === null) return undefined;
-  const provider = laterRead.sources.find(source => lane.sources.includes(source));
+  const hosted = lane.sources.flatMap(source => laterRead.sources.filter(reader => reader === source));
+  const provider = hosted.find(source => source === request.invocation?.sourceId) ?? hosted[0];
   const target = { ...request.target, pullRequest: request.target.pullRequest };
   return provider === undefined ? undefined : requestCompletePass(remedy, { ...request, target }, provider, lane);
 }
