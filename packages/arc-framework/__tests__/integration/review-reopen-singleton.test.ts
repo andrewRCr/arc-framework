@@ -1,5 +1,4 @@
 /** a singleton's reopen: the workflow it stores, the review history it keeps, and a replay that finishes its withdrawal */
-import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
@@ -8,12 +7,12 @@ import { createReviewRepositoryHarness } from "../helpers/store/review-different
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { RecordVersionSchema, recordReferences } from "../../src/lib/store/identity.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaNextAction } from "../../src/lib/store/kinds/meta/writers.js";
 import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { prepareNativePublicationClaim } from "../../src/lib/store/kinds/review/integration-boundary/publication.js";
-import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { seedCriteriaWalkAt } from "../helpers/store/review-launch.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readSingletonPublicationReadiness } from "../../src/scripts/review-gate/runtime/readiness-binding.js";
 import { buildExecutorContext } from "../../src/lib/work-unit/executor-context.js";
@@ -29,7 +28,7 @@ const caseLimit = 30_000;
 /** a task list whose implementation task is open or closed beside a closed verification task */
 function tasks(open: boolean): string {
   return `# Task List: Example\n\n## **Phase 1:** Build\n\n### \`[${open ? " " : "x"}]\` **1.1 Build the example**\n\n`
-    + "## **Phase 2:** Verification\n\n### `[x]` **2.1 Complete verification**\n";
+    + "## **Phase 2:** Verification\n\n### `[x]` **2.1 Complete verification**\n\n## Success Criteria\n\n- [x] The example is built.\n";
 }
 
 /** how the host fails a withdrawal: before it acts, after it acts, or on every call */
@@ -85,20 +84,17 @@ async function publishedSingleton() {
   await git("commit", "-m", "Implement example");
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "test-user", createdAt: "2026-10-20T12:00:00Z",
     createdFor: { kind: "work-unit", name } });
-  const primary = await h.reference.seedMeta(name, { taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
+  const primary = await h.reference.seedMeta(name, { design: ["spec-example.md"], taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
   const taskReference = recordReferences["work-item/task-list"](primary.reference.owner);
   await h.reference.seed(taskReference, tasks(false));
+  await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example\n");
   const owner = primary.reference.owner;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
   const invocation = { ...h.native, exec, workItem: owner };
   const headSha = await git("rev-parse", "HEAD");
-  const artifact = RecordVersionSchema.parse("fixture-review-artifact");
-  await createReviewLaunch(store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
-    recordedAt: "2026-10-20T12:00:00Z", binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
-    criteria: [], artifacts: { design: [{ part: "spec", version: artifact }], taskList: artifact },
-    owedCodeRead: { sources: ["codex-pr"] } }, []);
+  await seedCriteriaWalkAt(store, owner, { repositoryId: projectId, headSha, owedCodeRead: { sources: ["codex-pr"] } });
   const forbidden = (): Promise<never> => Promise.reject(new Error("tracked lifecycle access"));
   const ctx = buildExecutorContext({ cwd, store, projectId: async () => projectId, identity: "test-user", teamMode: false,
     internalTemplateDir: "/absent", io: { exec, readFile: forbidden, writeFile: forbidden, mkdir: forbidden, readDir: forbidden } });

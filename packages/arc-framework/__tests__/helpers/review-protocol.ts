@@ -236,3 +236,9 @@ export function launchSizing(result: unknown) {
   if (sizedAt === undefined) throw new Error("Expected the sizing result to carry sizedAt");
   return { sizedAt, ...(selectedScope === undefined ? {} : { scope: selectedScope }) };
 }
+
+/** the launch a design unit's first code read carries: its one criterion walked, with no reader for the criteria */
+export function criteriaWalkLaunch(sizing: unknown, evidence = "source:example.ts") {
+  return { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence, deviation: null }] };
+}

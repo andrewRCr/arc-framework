@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { inProcessReview, localReviewResult } from "../helpers/in-process-review.js";
+import { criteriaWalkLaunch } from "../helpers/review-protocol.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
@@ -52,13 +53,14 @@ async function singletonCheckout(workflow?: "prepare-work-unit" | "integrate-wor
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
   const primary = await h.reference.seedMeta(name, { owner: "andrew", branch: null, workClass: "Light",
-    taskList: "tasks-example.md",
+    design: ["spec-example.md"], taskList: "tasks-example.md",
     ...(workflow === "integrate-work-unit" && { state: "Integrating", currentWorkflow: workflow }),
   }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
+  await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example\n");
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n");
+    "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n\n## Success Criteria\n\n- [x] The example is built.\n");
   if (workflow === "prepare-work-unit") {
     const meta = lifecycleSuccess(await h.reference.store.read({ reference: primary.reference }));
     lifecycleSuccess(await h.reference.store.write({ action: "put", reference: meta.reference, expected: meta.version,
@@ -169,7 +171,8 @@ it("recovers a stored pending fix after execution pruning and keeps its source o
     = await singletonCheckout();
   await writeSubmissionBoundary(cwd, boundary, null, { store: h.reference.store, owner: primary.reference.owner });
   const invocation = { ...h.native, workItem: primary.reference.owner };
-  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1,
+  const launch = criteriaWalkLaunch(await inProcessReview.size(cwd, { schemaVersion: 1, forLaunch: true }, invocation));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1, launch,
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }, invocation));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));

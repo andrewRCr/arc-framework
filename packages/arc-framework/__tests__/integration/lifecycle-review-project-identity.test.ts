@@ -15,13 +15,15 @@ import { PublishCommandInputSchema } from "../../src/handlers/lifecycle.js";
 import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewPrePublication } from "../../src/handlers/review.js";
-import { localReviewResult } from "../helpers/in-process-review.js";
+import { inProcessReview, localReviewResult } from "../helpers/in-process-review.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/index.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { singletonPendingBoundary } from "../fixtures/review-boundary.js";
 import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { singletonReadinessFixture } from "../helpers/store/publication-fixture.js";
+import { seedCriteriaWalkAt } from "../helpers/store/review-launch.js";
+import { criteriaWalkLaunch } from "../helpers/review-protocol.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import { writeMetaState } from "../../src/lib/store/kinds/meta/writers.js";
 import { testProvenance } from "../helpers/store/suite-tools.js";
@@ -52,10 +54,11 @@ async function checkout(lifecycle: "Active" | "Integrating" = "Active") {
   await exec("git", ["add", "example.ts"], { cwd });
   await exec("git", ["commit", "-m", "Implement example"], { cwd });
   const primary = await h.reference.seedMeta("example", { branch: null, state: lifecycle,
-    taskList: "tasks-example.md", currentWorkflow: lifecycle === "Active" ? "process-task-loop" : "integrate-work-unit" },
+    design: ["spec-example.md"], taskList: "tasks-example.md", currentWorkflow: lifecycle === "Active" ? "process-task-loop" : "integrate-work-unit" },
   { kind: "active" }, { branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }] });
+  await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example\n");
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    verificationTaskList("x"));
+    verificationTaskList("x") + "\n## Success Criteria\n\n- [x] The example is built.\n");
   const io = createUserIOContext(); io.exec = exec;
   const base = { cwd, identity: "test-user", io, store: h.reference.store };
   const output: string[] = [];
@@ -106,6 +109,8 @@ async function seedHostedBoundary(h: Awaited<ReturnType<typeof checkout>>) {
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = handle.admission.requirement;
   const reservation = createSingletonStandardReviewReservation({ ownerUid: pending.ownerUid, sourceId: "codex-pr", sources: ["codex-pr"],
     repository: "owner/repo", headSha: head, obligation: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } });
+  await seedCriteriaWalkAt(store, owner, { repositoryId: projectId, headSha: head,
+    skippedReads: [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "review-off" }] });
   const readinessBinding = await singletonReadinessFixture({ ...h.native, store, owner, repositoryId: projectId });
   const boundary = SingletonPublicationBoundarySchema.parse({ ...pending, locus: "publication-claimed", reservation,
     readinessBinding, nextAction: { kind: "continue-publication", command: "arc review pre-publication example",
@@ -237,7 +242,8 @@ it("runs pre-publication and prepares a fresh review for a Shipped singleton", a
   invocation);
   expect(JSON.parse(publication), publication).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
   let output = "";
-  const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing",
+  const launch = criteriaWalkLaunch(await inProcessReview.size(h.cwd, { schemaVersion: 1, forLaunch: true }, h.native));
+  const request = { schemaVersion: 1, launch, evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing",
     reviewRisk: "routine", changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" },
   policyJudgment: { scopeMode: "whole-target", invocation: { mode: "force", sourceId: "delegated-agent" } } };
   try {

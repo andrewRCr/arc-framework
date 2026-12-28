@@ -4,10 +4,13 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
-import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalCancel } from "../../src/handlers/review.js";
+import {
+  handleReviewChunkingResolve, handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalCancel, handleReviewLocalResume,
+} from "../../src/handlers/review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
-import type { OwnerIdentity } from "../../src/lib/store/identity.js";
+import { recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
+import { criteriaWalkLaunch } from "../helpers/review-protocol.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
@@ -30,12 +33,17 @@ async function fixture(shared = true) {
   await git("switch", "-c", "topic/opaque");
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
-  const primary = await h.reference.seedMeta("example", { owner: "andrew", branch: null, workClass: "Light" }, { kind: "active" }, {
+  const primary = await h.reference.seedMeta("example", { owner: "andrew", branch: null, workClass: "Light",
+    design: ["spec-example.md"], taskList: "tasks-example.md" }, { kind: "active" }, {
     branches: [{ repository: repositoryId, ref: "topic/opaque", linkedAs: "adopted", excluded: [] }],
   });
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-11-01T12:00:00Z",
     createdFor: { kind: "work-unit", name: "example" } });
-  const invoke = async (handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest | typeof handleReviewLocalCancel,
+  await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example\n");
+  await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
+    "# Task List\n\n## Success Criteria\n\n- [x] The value changes.\n");
+  const invoke = async (handler: typeof handleReviewChunkingResolve | typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest | typeof handleReviewLocalCancel
+    | typeof handleReviewLocalResume,
     request: unknown, workItem: OwnerIdentity = primary.reference.owner) => {
     let output = "";
     const exits: number[] = [];
@@ -44,7 +52,9 @@ async function fixture(shared = true) {
     expect(exits, output).toEqual([]);
     return JSON.parse(output) as { state: string };
   };
-  const prepareRequest = { schemaVersion: 1,
+  const sized = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true, target: { kind: "change-set",
+    headSha: await git("rev-parse", "HEAD"), diffBaseSha: await git("rev-parse", "main"), baseRef: "main" } });
+  const prepareRequest = { schemaVersion: 1, launch: criteriaWalkLaunch(sized),
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } };
   const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, prepareRequest));
@@ -64,7 +74,7 @@ async function fixture(shared = true) {
   const pins = () => git("for-each-ref", "--format=%(refname)", `refs/arc/review/local/${prepared.payload.operationId}`,
     `refs/arc/review/local-scope/${prepared.payload.operationId}/`);
   return { ...h, git, invoke, prepared: prepared.payload, primary, sibling, original, second, request, pins,
-    prepareAgain: () => invoke(handleReviewLocalPrepare, prepareRequest) };
+    resume: () => invoke(handleReviewLocalResume, request(primary.reference.owner)) };
 }
 
 it.each([false, true])("releases unavailable execution only when its source has no other unfinished owner, shared=%s", async shared => {
@@ -84,7 +94,7 @@ it.each([false, true])("releases unavailable execution only when its source has 
   } else {
     expect(await h.pins()).toBe("");
     await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(LocalPrepareCommandEnvelopeSchema.parse(await h.prepareAgain())).toMatchObject({ state: "ready" });
+    expect(await h.resume()).toMatchObject({ state: "suspended" });
     await expect(access(root)).resolves.toBeUndefined();
     await h.invoke(handleReviewLocalCancel, h.request(h.primary.reference.owner));
   }

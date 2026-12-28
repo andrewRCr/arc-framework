@@ -7,15 +7,14 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { RecordVersionSchema, recordReferences } from "../../src/lib/store/identity.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { prepareNativePublicationClaim } from "../../src/lib/store/kinds/review/integration-boundary/publication.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readSingletonPublicationReadiness } from "../../src/scripts/review-gate/runtime/readiness-binding.js";
 import { runSingletonStorePublish } from "../../src/lib/work-unit/verbs/publish-store.js";
-import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
-import { randomUUID } from "node:crypto";
+import { seedCriteriaWalkAt } from "../helpers/store/review-launch.js";
 import type { SingletonPublicationBoundary } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { runReopen } from "../../src/lib/work-unit/verbs/reopen.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
@@ -53,22 +52,23 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
   await git("commit", "-m", "Implement example");
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "test-user", createdAt: "2026-10-20T12:00:00Z",
     createdFor: { kind: "work-unit", name: "example" } });
-  const primary = await h.reference.seedMeta("example", { taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
+  const primary = await h.reference.seedMeta("example", { design: ["spec-example.md"], taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
+  await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example\n");
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verify feature**\n");
+    "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verify feature**\n\n## Success Criteria\n\n- [x] The example is built.\n");
   const owner = primary.reference.owner;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
   const invocation = { ...h.native, exec, workItem: owner };
   const headSha = await git("rev-parse", "HEAD");
-  if (accepted) await acceptReviewStop(cwd, invocation);
+  if (accepted) {
+    await seedCriteriaWalkAt(h.reference.store, owner, { repositoryId: projectId, headSha, skippedReads: [
+      { read: "criteria", reason: "no-reader" }, { read: "code", reason: "owner-accepted" }] });
+    await acceptReviewStop(cwd, invocation);
+  }
   else {
-    const artifact = RecordVersionSchema.parse("fixture-review-artifact");
-    await createReviewLaunch(h.reference.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
-      recordedAt: "2026-10-20T12:00:00Z", binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
-      criteria: [], artifacts: { design: [{ part: "spec", version: artifact }], taskList: artifact },
-      owedCodeRead: { sources: ["codex-pr"] } }, []);
+    await seedCriteriaWalkAt(h.reference.store, owner, { repositoryId: projectId, headSha, owedCodeRead: { sources: ["codex-pr"] } });
   }
   const review = async (judgments: unknown = {}) => {
     let output = "";

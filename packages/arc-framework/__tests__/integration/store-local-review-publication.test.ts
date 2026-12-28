@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import {
-  handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewPrePublication, handleReviewRespond,
+  handleReviewChunkingResolve, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewPrePublication, handleReviewRespond,
 } from "../../src/handlers/review.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
@@ -12,7 +12,7 @@ import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
 import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
-import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { criteriaWalkLaunch } from "../helpers/review-protocol.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
@@ -69,8 +69,9 @@ async function localReviewCheckout() {
 
   await seedStore(cwd, identity, [projectIdentityRecord(projectId)]);
   const { meta } = await seedWorkUnit(cwd, workUnit, {
-    identity, branch, bind: cwd, meta: { owner: identity, workClass: "Light", taskList: "tasks-example.md" },
-    taskList: verificationTaskList("x"),
+    identity, branch, bind: cwd, meta: { owner: identity, workClass: "Light", design: ["spec-example.md"], taskList: "tasks-example.md" },
+    taskList: verificationTaskList("x") + "\n## Success Criteria\n\n- [x] The value is exported.\n",
+    records: [{ kind: "work-item/spec", content: "# Example\n" }],
   });
   const owner = meta.reference.owner;
   const capture = await beginReviewRecordCapture(cwd, "local-review-publication", `refs/arc/work/${seededWorkUnitSubject(meta).uid}`);
@@ -84,7 +85,7 @@ async function localReviewCheckout() {
   return { cwd, exec, git, owner, store, capture, ownerUid: seededWorkUnitSubject(meta).uid, invocation: { cwd, exec, store, workItem: owner } };
 }
 
-type ReviewHandler = typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest | typeof handleReviewRespond;
+type ReviewHandler = typeof handleReviewChunkingResolve | typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest | typeof handleReviewRespond;
 
 it("replays a stored local review approval and makes its singleton head ready to publish", async () => {
   const { cwd, owner, store, git, capture, ownerUid, invocation } = await localReviewCheckout();
@@ -98,8 +99,10 @@ it("replays a stored local review approval and makes its singleton head ready to
     expect(exits, output).toEqual([]);
     return JSON.parse(output) as unknown;
   };
+  const launch = criteriaWalkLaunch(await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true }),
+    "source:implementation.ts");
   const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
-    schemaVersion: 1, evaluatorIdentity: "evaluator-1", routingFacts,
+    schemaVersion: 1, evaluatorIdentity: "evaluator-1", routingFacts, launch,
   }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const { operationId, operationRef, target } = prepared.payload;
@@ -114,7 +117,6 @@ it("replays a stored local review approval and makes its singleton head ready to
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
   const outcome = await createReviewOutcomePort(store, owner).read(operationId);
   if (outcome === null) throw new Error("Expected the stored producer outcome.");
-  await seedLocalReviewLaunch(store, owner, outcome.value);
   expect(outcome.value).toMatchObject({
     lane: "standard", source: { sourceId: "delegated-agent" }, outcome: "findings", target,
     lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: ownerUid, headSha: target.headSha },

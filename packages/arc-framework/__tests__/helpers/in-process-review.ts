@@ -4,6 +4,7 @@ import type { EvaluatorDisclosure } from "../../src/scripts/review-gate/core/eva
 import { withReviewReport } from "../fixtures/review-report-input.js";
 
 import {
+  handleReviewChunkingResolve,
   handleReviewLocalAttest,
   handleReviewLocalPrepare,
   handleReviewReduce,
@@ -55,6 +56,8 @@ async function invoke(
  * the built CLI's process start, the dominant cost of a review command, is skipped.
  */
 export const inProcessReview = {
+  size: (root: string, request: unknown, invocation: ReviewInvocationOptions = {}): Promise<InProcessReviewEnvelope> => invoke(root, request,
+    (boundary) => handleReviewChunkingResolve("-", boundary, undefined, invocation)),
   prepare: (root: string, request: unknown, invocation: ReviewInvocationOptions = {}): Promise<InProcessReviewEnvelope> => invoke(root, request, (boundary) =>
     handleReviewLocalPrepare("-", { ...boundary, prepare: (input) =>
       prepareLocalReview(input, createLocalPrepareDependencies({ ...invocation, cwd: root, exec: makeGitExec(root) })) })),
