@@ -121,3 +121,20 @@
   earlier findings without the notes or a local report.
 
 - _Captured during:_ the notes rule's landing, 2026-12-24.
+
+### `[ ]` **Print the account a planning fix check's reviewer is given, from the stored look**
+
+- _Shapes:_ `what a stored planning look can give back: the neutral account its fix check needs`
+- _Created:_ `2026-12-28`
+- _Id:_ `df13b954`
+
+- _Observation:_ a fix check's reviewer needs the checked findings as reported, each approved action, and what changed
+  where, without the author's reasoning. No command prints that. The one rendering of the set, `arc review report -`'s
+  `dispositionReportText`, carries the author's grades and reasons. In `test-suite-contention-hardening`'s A13
+  amendment review it was handed over, and the round was labeled `separation-failure`. Sessions now write the account
+  by hand.
+
+- _Approach:_ once a look's findings and actions are stored in typed fields, print the account from them, with each
+  change's locus supplied by the session. A project entry has the method name the right input until then.
+
+- _Captured during:_ `test-suite-contention-hardening`'s A13 amendment review, 2026-12-28.
