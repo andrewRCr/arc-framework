@@ -63,3 +63,12 @@ def attempt(
     pending.write_text(payload)
     pending.replace(folder / "attempt.json")
     return json.loads(payload)
+
+
+def dialog(row: dict) -> runner.Record:
+    """read the translated dialog from the kept attempt row"""
+    data = row["dialog"]
+    return runner.Record(**(data | {
+        "turns": tuple(runner.Turn(**(turn | {"user": runner.User(**turn["user"])})) for turn in data["turns"]),
+        "ending": runner.User(**data["ending"]) if data["ending"] is not None else None,
+    }))

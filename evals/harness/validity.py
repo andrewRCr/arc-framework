@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Literal
@@ -173,7 +173,7 @@ def _repository_holds(git_dir: Path, token: bytes) -> bool:
         return True
 
 
-def sweep(folder: Path, token: bytes) -> tuple[str, ...]:
+def sweep(folder: Path, token: bytes, *, found: Callable[[str], None] = lambda _: None) -> tuple[str, ...]:
     """delete token-bearing entries and return their redacted relative names
 
     Git compresses what it stores, so each repository's objects are read too, and one that holds the token is deleted.
@@ -193,16 +193,20 @@ def sweep(folder: Path, token: bytes) -> tuple[str, ...]:
             mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
             if token not in relative and not _holds_token(fd, name, mode, token):
                 continue
+            redacted = os.fsdecode(relative.replace(token, b"[redacted]"))
+            found(redacted)
             if stat.S_ISDIR(mode):
                 os.rmdir(name, dir_fd=fd)
             else:
                 os.unlink(name, dir_fd=fd)
-            removed.append(os.fsdecode(relative.replace(token, b"[redacted]")))
+            removed.append(redacted)
     repositories = [path for path, _, _ in folder.walk() if (path / "HEAD").is_file() and (path / "objects").is_dir()]
     for path in repositories:
         if path.exists() and _repository_holds(path, token):
+            name = str(path.relative_to(folder))
+            found(name)
             shutil.rmtree(path)
-            removed.append(str(path.relative_to(folder)))
+            removed.append(name)
     return tuple(sorted(removed))
 
 

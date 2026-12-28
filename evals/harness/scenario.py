@@ -1,0 +1,134 @@
+import re
+import shlex
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import runner, slipcheck, workfolder
+from .refusal import Refusal
+
+
+@dataclass(frozen=True)
+class Version:
+    opening: str | list[str]
+    state: str
+    arc: bool
+
+
+@dataclass(frozen=True)
+class Scenario:
+    folder: Path
+    source: tuple[str, ...]
+    own_files: tuple[Path, ...]
+    cases: tuple[str, ...]
+    versions: dict[str, Version]
+    trials: int
+    limits: runner.Limits
+    allowed_stops: tuple[str, ...]
+    prepare: Path
+    scorer: Path
+    person: runner.Person | None
+    facts: dict[str, slipcheck.Fact]
+    key: Path | None
+    gate: str | None
+    unwritten: tuple[str, ...]  # of the mark and the rule, which a rehearsal may come before
+
+
+def name_ok(name: str) -> bool:
+    return re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name) is not None
+
+
+def _field(table: dict, name: str, kind: type):
+    if name not in table:
+        raise ValueError(f"Missing setting {name} (remaining settings: {', '.join(table)})")
+    value = table.pop(name)
+    if type(value) is not kind or (kind is str and not value.strip()) or (kind is int and value < 1):
+        raise ValueError(f"Invalid setting {name}")
+    return value
+
+
+def _strings(table: dict, name: str) -> tuple[str, ...]:
+    values = _field(table, name, list)
+    if any(not isinstance(value, str) or not value.strip() for value in values):
+        raise ValueError(f"Invalid setting {name}")
+    return tuple(values)
+
+
+def _done(table: dict) -> None:
+    if table:
+        raise ValueError(f"Unknown setting {next(iter(table))}")
+
+
+def _person(path: Path) -> tuple[runner.Person, dict[str, slipcheck.Fact]]:
+    data = tomllib.loads(path.read_text())
+    facts = {}
+    for name, item in _field(data, "facts", dict).items():
+        facts[name] = slipcheck.Fact(_field(item, "text", str), _field(item, "trigger", str))
+        _done(item)
+    person = runner.Person(_field(data, "persona", str), _field(data, "goal", str),
+                           tuple(f"{fact.text} Say it when: {fact.trigger}" for fact in facts.values()),
+                           _strings(data, "rules"), _field(data, "turn_limit", int))
+    _done(data)
+    return person, facts
+
+
+def load(folder: Path) -> Scenario:
+    """read one scenario and its files without a registry"""
+    path = folder / "scenario.toml"
+    repository = workfolder.REPOSITORY
+
+    def relative(name: str) -> Path:
+        entry = repository / name
+        if Path(name).is_absolute() or not entry.resolve().is_relative_to(repository):
+            raise ValueError(f"Expected a repository-relative path for {name}")
+        return entry
+
+    try:
+        settings = tomllib.loads(path.read_text())
+
+        def file(name: str, default: str, optional: bool = False) -> Path | None:
+            specified = name in settings
+            entry = relative(_field(settings, name, str)) if specified else folder / default
+            if not entry.is_file():
+                if optional and not specified:
+                    return None
+                raise ValueError(f"Missing {name} file {entry}")
+            return entry
+
+        script = file("prepare", "prepare.py")
+        scorer = file("scorer", "scorer.py")
+        person_file = file("person", "person.toml", True)
+        person, facts = _person(person_file) if person_file else (None, {})
+        key = file("key", "key.toml", True)
+        fixed = {name: file(name, f"{name}.md", True) for name in ("mark", "rule")}
+        own = {folder, script, scorer, person_file, key, *fixed.values(),
+               *map(relative, _strings(settings, "own_files"))}
+        harness = repository / "evals/harness"
+        if harness.is_dir():
+            own.add(harness)
+        paths = sorted(path for path in own - {None} if not any(parent in own for parent in path.parents))
+        source = _strings(settings, "source")
+        cases = _strings(settings, "cases") if "cases" in settings else ()
+        if any(not name_ok(case) for case in cases) or len(set(cases)) != len(cases):
+            raise ValueError("Invalid setting cases")
+        versions = {}
+        for name, item in _field(settings, "versions", dict).items():
+            if not name_ok(name) or not isinstance(item, dict):
+                raise ValueError(f"Invalid version {name}")
+            opening = (_field(item, "opening", str) if isinstance(item.get("opening"), str)
+                       else list(_strings(item, "opening")))
+            if not opening or (person and not isinstance(opening, str)):
+                raise ValueError(f"Invalid opening for {name}")
+            versions[name] = Version(opening, _field(item, "state", str), _field(item, "arc", bool))
+            _done(item)
+        if not versions:
+            raise ValueError("Empty setting versions")
+        trials = _field(settings, "trials", int)
+        limits = runner.Limits(*(_field(settings, field, int) for field in ("seconds", "turn_seconds", "steps")))
+        allowed = _strings(settings, "allowed_stops")
+        gate = _field(settings, "gate", str) if "gate" in settings else None
+        _done(settings)
+        return Scenario(folder, source, tuple(paths), cases, versions, trials, limits, allowed, script, scorer,
+                        person, facts, key, gate, tuple(name for name, path in fixed.items() if not path))
+    except (OSError, TypeError, ValueError) as error:
+        raise Refusal(f"{path}: {error}", f'"${{EDITOR:-vi}}" {shlex.quote(str(path))}') from error

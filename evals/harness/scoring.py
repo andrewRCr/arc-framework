@@ -26,6 +26,7 @@ class Result:
 class Score:
     checks: dict[str, object] = field(default_factory=dict)
     judged: dict[str, judge.Judgment] = field(default_factory=dict)
+    left_out: str | None = None  # why the mark leaves this trial out, which makes it missing
 
 
 class ScorerFault(RuntimeError):

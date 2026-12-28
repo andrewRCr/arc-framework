@@ -1,0 +1,553 @@
+import fcntl
+import hashlib
+import json
+import math
+import shlex
+import subprocess
+from collections import Counter, deque
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, suppress
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import RLock
+from uuid import uuid4
+
+from . import arcbuild, codingtool, hidden, judge, prepare, runner, sandbox, scenario, scoring, slipcheck, toolset
+from . import trial, validity, workfolder
+from .refusal import Refusal
+
+_COMMAND = "python3 -m evals.harness"
+_CGROUP = Path("/sys/fs/cgroup")
+_USAGE = "Usage limit"
+_CAP = "Token cap reached"
+_FIRST = "First trial of each run has ended"
+_VOIDS = "Three void attempts in a row"
+
+
+@dataclass(frozen=True)
+class Actions:
+    attempt: Callable = trial.attempt
+    slip: Callable = slipcheck.check
+    score: Callable = scoring.score
+
+
+def _read(path: Path, default=None):
+    try:
+        return json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return default
+
+
+def _write(path: Path, value: dict) -> None:
+    pending = path.with_suffix(".tmp")
+    pending.write_text(json.dumps(value, indent=2) + "\n")
+    pending.replace(path)
+
+
+def _memory_limited() -> bool:
+    relative = next((line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()
+                     if line.startswith("0::")), "/")
+    group = _CGROUP / relative.lstrip("/")
+    for parent in (group, *group.parents):
+        with suppress(OSError, ValueError):
+            if int((parent / "memory.max").read_text()) >= 0:
+                return True
+        if parent == _CGROUP:
+            break
+    return False
+
+
+def _memory(command: str) -> None:
+    if not _memory_limited():
+        scope = "systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 --"
+        raise Refusal("No cgroup memory limit", f"{scope} {command}")
+
+
+def _path(name: str) -> Path:
+    if not scenario.name_ok(name):
+        raise Refusal(f"Invalid batch name {name!r}", f"{_COMMAND} show <batch-name>")
+    return workfolder.sub("batches") / name
+
+
+@contextmanager
+def _locked(name: str) -> Iterator[Path]:
+    path = _path(name)
+    locks = path.parent / ".locks"
+    locks.mkdir(exist_ok=True)
+    with (locks / name).open("a") as guard:
+        try:
+            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise Refusal(f"Batch {name} is already active", f"{_COMMAND} show {name}") from error
+        yield path
+
+
+def _git(*args: str) -> str:
+    result = subprocess.run(["git", "--literal-pathspecs", *args], cwd=workfolder.REPOSITORY,
+                            capture_output=True, text=True, timeout=30)
+    if result.returncode:
+        raise ValueError(result.stderr.strip())
+    return result.stdout.rstrip("\n")
+
+
+def _digest(path: Path) -> str | None:
+    if path.is_symlink():
+        return f"link:{path.readlink()}"
+    if not path.is_file():
+        return None
+    with path.open("rb") as stream:
+        return f"{path.stat().st_mode:o}:{hashlib.file_digest(stream, 'sha256').hexdigest()}"
+
+
+def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool) -> dict:
+    repo = workfolder.REPOSITORY
+    paths = [str(path.relative_to(repo)) for path in spec.own_files]
+    lock = str(toolset.LOCK.relative_to(repo))
+    dirty = _git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", *paths, lock)
+    if spec.unwritten and not rehearsal:
+        raise Refusal(f"A run that counts needs its {' and '.join(spec.unwritten)} first",
+                      f"{_COMMAND} run {spec.folder.name} --commit {shlex.quote(ref)} --cap <tokens>"
+                      " --time-limit <seconds> --rehearsal")
+    if dirty and not rehearsal:
+        names = ", ".join(row[3:] for row in dirty.split("\0") if row)
+        raise Refusal(f"Uncommitted changes in {names}", f"git status -- {shlex.join([*paths, lock])}")
+    tracked = _git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths)
+    return {"commit": _git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"),
+            "scenario files": {path: _digest(repo / path) for path in tracked.split("\0") if path},
+            "lock file": _digest(toolset.LOCK), "models": codingtool.MODELS.copy()}
+
+
+def _versions() -> list[str]:
+    tools = toolset.check()
+    return [tools.runner_version, tools.program_version]
+
+
+def _select(selector: str) -> tuple[str, scenario.Scenario, list[str | None]]:
+    name, slash, case = selector.partition("/")
+    if not scenario.name_ok(name) or (slash and not scenario.name_ok(case)):
+        raise Refusal(f"Invalid scenario or case {selector}", f"{_COMMAND} run <scenario> --help")
+    spec = scenario.load(workfolder.REPOSITORY / "evals/scenarios" / name)
+    if slash and case not in spec.cases:
+        raise Refusal(f"Unknown case {selector}", f"{_COMMAND} run {name} --help")
+    return name, spec, [case] if slash else list(spec.cases) or [None]
+
+
+def _load(root: Path) -> dict:
+    if (data := _read(root / "batch.json")) is None:
+        raise Refusal(f"No batch named {root.name}", f"{_COMMAND} run --help")
+    return data
+
+
+def _slip_places(path: Path) -> Iterator[Path]:
+    for folder in path.glob("slip-pass-*"):
+        yield folder
+        yield from folder.glob("slip-retry-*")
+
+
+def _sum(calls) -> dict[str, int]:
+    total = Counter(asdict(codingtool.Usage()))
+    for call in calls:
+        total.update(asdict(call.usage))
+    return dict(total)
+
+
+def _sessions(path: Path) -> dict[str, codingtool.Session]:
+    return {role: codingtool.read_session(path / role / "home") for role in ("agent", "person")}
+
+
+def _use(path: Path, saved: dict | None = None) -> dict:
+    return {
+        **(saved if saved is not None else {role: _sum(s.calls) for role, s in _sessions(path).items()}),
+        "slip": _sum(call for place in _slip_places(path)
+                     for call in codingtool.read_session(place / "slip/home").calls),
+        "judge": _sum(judge.calls(path)),
+    }
+
+
+@dataclass
+class Planned:
+    run: str
+    version: str
+    repeat: int
+    path: Path
+
+    def attempts(self) -> list[Path]:
+        return sorted(path for path in self.path.glob("try-*") if path.is_dir())
+
+    def last(self) -> Path | None:
+        attempts = self.attempts()
+        return attempts[-1] if attempts else None
+
+    def standing(self) -> str:
+        rows = (_read(p / "attempt.json", {}) for p in self.attempts())
+        verdicts = (validity.Verdict(row["verdict"]) for row in rows if row.get("verdict"))
+        score = _read(self.last() / "score.json", {}) if self.last() else {}
+        return validity.standing(verdicts, left_out=bool(score.get("left_out")))
+
+
+def _plans(root: Path, data: dict) -> list[Planned]:
+    return sorted((Planned(key, version, repeat, root / "trials" / key / f"{index:04d}")
+                   for key, run in data["runs"].items()
+                   for index, (version, repeat) in enumerate(run["trials"])), key=lambda plan: plan.repeat)
+
+
+def _complete(run: dict, plans: list[Planned]) -> bool:
+    return all(plan.standing() == "missing" or (plan.standing() == "counted"
+               and (plan.last() / "score.json").is_file()) for plan in plans if plan.run == run["selector"])
+
+
+def _spent(plans: list[Planned]) -> int:
+    return sum(sum(tokens.values()) for plan in plans for path in plan.attempts()
+               for tokens in _use(path, _read(path.with_suffix(".json"), {}).get("use")).values())
+
+
+class _Batch:
+    def __init__(self, root: Path, data: dict, actions: Actions, endpoint: codingtool.Endpoint):
+        self.root, self.data, self.actions, self.endpoint = root, data, actions, endpoint
+        self.plans = _plans(root, data)
+        self.specs = {}
+        self.prepared = {}
+        self.lock = RLock()
+        self.live = {}
+        self.limited = set()
+        self.voids = 0
+        self.held = False
+        self.judge = judge.Batch()
+
+    def save(self) -> None:
+        _write(self.root / "batch.json", self.data)
+
+    def stop(self, cause: str, *, hold: bool = False) -> None:
+        record = not self.data["stop"] or hold and not self.held
+        self.held |= hold
+        if record:
+            self.data["stop"] = cause
+            self.save()
+
+    def watch(self) -> None:
+        for path, slip in self.live.items():
+            homes = (home / "slip/home" for home in (slip, *slip.glob("slip-retry-*"))) if slip else (
+                path / role / "home" for role in ("agent", "person"))
+            if any(codingtool.usage_limited(home) for home in homes):
+                self.limited.add(path)
+                self.stop(_USAGE, hold=True)
+
+    def poll(self, path: Path, *, slip: bool = False) -> str | None:
+        if self.lock.acquire(blocking=False):
+            try:
+                self.watch()
+            finally:
+                self.lock.release()
+        if path in self.limited:
+            return runner.USAGE_LIMIT
+        return self.data["stop"] if slip and self.held else None
+
+    def changed(self, run: dict, cause: str) -> bool:
+        key = run["selector"]
+        run["difference"] = (f"{key} terms differ ({cause}).\n"
+                             f"{_COMMAND} drop {self.root.name} {key} --reason 'Terms changed'\n"
+                             f"{_COMMAND} run {key} --commit {shlex.quote(self.data['commit_ref'])}"
+                             f" --cap {self.data['cap']} --time-limit {self.data['time_limit']}")
+        self.save()
+        return False
+
+    def terms(self, run: dict, spec: scenario.Scenario) -> bool:
+        try:
+            terms = _terms(spec, self.data["commit_ref"], rehearsal=self.data["rehearsal"])
+            different = [key for key, value in terms.items() if run["terms"][key] != value]
+            if not different and run["terms"]["locked versions"] != _versions():
+                different.append("locked versions")
+            return not different or self.changed(run, ", ".join(different))
+        except (Refusal, OSError, ValueError, subprocess.SubprocessError) as error:
+            return self.changed(run, str(error))
+
+    def prepare(self, selected: dict) -> None:
+        if not selected:
+            for key, run in self.data["runs"].items():
+                if run["status"] != "open":
+                    continue
+                run.pop("difference", None)
+                try:
+                    spec = _select(key)[1]
+                except Refusal as error:
+                    self.changed(run, str(error))
+                    continue
+                if self.terms(run, spec):
+                    selected[key] = spec
+        if selected and (names := codingtool.unplaced_tools()):
+            raise Refusal(f"Unplaced tools: {', '.join(sorted(names))}", "${EDITOR:-vi} evals/harness/codingtool.py")
+        checked = set()
+        for key, spec in selected.items():
+            run = self.data["runs"][key]
+            build = arcbuild.build(run["terms"]["commit"])
+            self.specs[key] = (spec, build)
+            for name, version in spec.versions.items():
+                state = version.state.replace("{case}", run["case"] or "")
+                path = prepare.prepared(build, spec.prepare, state, spec.own_files)
+                facts = tuple(fact.text for fact in spec.facts.values())
+                if (path, facts) not in checked:
+                    hidden.search_repository(path, facts)
+                    checked.add((path, facts))
+                self.prepared[key, name] = path
+
+    def decide(self, path: Path, row: dict, verdict: validity.Verdict) -> None:
+        _write(path / "attempt.json", row | {"verdict": verdict.kind, "reasons": verdict.reasons})
+        if verdict.kind == "valid":
+            self.voids = 0
+        elif verdict.kind == "void":
+            self.voids += 1
+            if self.voids == 3:
+                self.stop(_VOIDS)
+
+    def review(self, plan: Planned, path: Path) -> None:
+        location = path / "attempt.json"
+        spec, _ = self.specs[plan.run]
+        ledger_path = path.with_suffix(".json")
+        ledger = _read(ledger_path, {})
+        row = _read(location) or ledger.get("row")
+        token = sandbox._token()
+        sessions = _sessions(path)
+        with self.lock:
+            self.watch()
+            limited = path in self.limited or (row and row.get("ended_early") == runner.USAGE_LIMIT)
+            if limited:
+                self.stop(_USAGE, hold=True)
+            if "use" not in ledger:
+                ledger["use"] = {role: _sum(session.calls) for role, session in sessions.items()}
+            ledger.setdefault("removed", [])
+            encoded = json.dumps(row)
+            secret = json.dumps(token.decode(errors="replace"))[1:-1]
+            safe = encoded.replace(secret, "[redacted]")
+            if safe != encoded:
+                ledger["row"] = json.loads(safe)
+            _write(ledger_path, ledger)
+
+        def found(name: str) -> None:
+            ledger["removed"].append(name)
+            _write(ledger_path, ledger)
+
+        record = trial.dialog(row) if row else None
+        validity.sweep(path, token, found=found)
+        with self.lock:
+            evidence = (row or {}) | {"ended_early": runner.USAGE_LIMIT} if limited else row
+            verdict = validity.verdict(
+                evidence, record, sessions=sessions, token_files=dict.fromkeys(ledger["removed"]),
+                allowed_stops=spec.allowed_stops, approved_tools=codingtool.APPROVED,
+                facts=(fact.text for fact in spec.facts.values()))
+            row = json.loads(safe) or self.identity(plan)
+            row.update(rehearsal=self.data["rehearsal"], tokens=_use(path, ledger["use"]), verdict=None)
+            if verdict.kind != "valid":
+                self.decide(path, row, verdict)
+                return
+            _write(location, row)
+            self.watch()
+            if self.held or self.data["runs"][plan.run].get("difference"):
+                return
+            slip = path / f"slip-pass-{uuid4().hex}"
+            slip.mkdir()
+            self.live[path] = slip
+        result = self.actions.slip(record, spec.facts, folder=slip, endpoint=self.endpoint,
+                                   stop=lambda: self.poll(path, slip=True))
+        with self.lock:
+            self.watch()
+            self.live.pop(path, None)
+            row["tokens"] = _use(path, ledger["use"])
+            if result.usage_limit or path in self.limited:
+                self.stop(_USAGE, hold=True)
+                self.decide(path, row, validity.Verdict("cut short", (_USAGE,)))
+            elif not result.stopped:
+                self.decide(path, row, verdict.with_reasons(*result.reasons))
+
+    def identity(self, plan: Planned) -> dict:
+        run = self.data["runs"][plan.run]
+        return dict(scenario=run["scenario"], case=run["case"], version=plan.version,
+                    repeat=plan.repeat, run=run["name"], scenario_commit=run["scenario_commit"])
+
+    def play(self, plan: Planned, path: Path) -> None:
+        spec, build = self.specs[plan.run]
+        version = spec.versions[plan.version]
+        limits = replace(spec.limits, seconds=min(spec.limits.seconds, self.data["time_limit"]))
+        case = self.data["runs"][plan.run]["case"] or ""
+        opening = (version.opening.replace("{case}", case) if isinstance(version.opening, str)
+                   else [line.replace("{case}", case) for line in version.opening])
+        self.actions.attempt(
+            path, **self.identity(plan), prepared=self.prepared[plan.run, plan.version], opening=opening,
+            person=spec.person, limits=limits, build=build if version.arc else None,
+            endpoint=self.endpoint, stop=lambda: self.poll(path))
+        with self.lock:
+            self.watch()
+            self.live.pop(path)
+        self.review(plan, path)
+
+    def worker(self, queue: deque) -> None:
+        while True:
+            try:
+                with self.lock:
+                    self.watch()
+                    if self.data["stop"] or not queue:
+                        return
+                    plan = queue.popleft()
+                    run = self.data["runs"][plan.run]
+                    if run.get("difference") or not self.terms(run, self.specs[plan.run][0]):
+                        continue
+                    if _spent(self.plans) >= self.data["cap"]:
+                        self.stop(_CAP)
+                        return
+                    self.watch()
+                    if self.data["stop"]:
+                        return
+                    path = plan.path / f"try-{len(plan.attempts()) + 1:04d}"
+                    self.live[path] = None
+                self.play(plan, path)
+                with self.lock:
+                    last = _read(path / "attempt.json", {})
+                    if last.get("verdict") == "cut short":
+                        self.stop("Attempt was cut short", hold=True)
+                    if last.get("verdict") == "void" and plan.standing() == "owed":
+                        queue.appendleft(plan)
+            except Exception as error:
+                with self.lock:
+                    self.stop(str(error), hold=True)
+                return
+
+    def execute(self) -> None:
+        plans = [p for p in self.plans if p.run in self.specs]
+        first = [p for p in plans if p.path.name == "0000"]
+        selected = first if self.data["first_trial"] else plans
+        try:
+            for plan in selected:
+                path = plan.last()
+                if self.held or not path or _read(path / "attempt.json", {}).get("verdict"):
+                    continue
+                self.review(plan, path)
+            queue = deque(p for p in selected if p.standing() == "owed"
+                          and (p.last() is None or _read(p.last() / "attempt.json", {}).get("verdict")))
+            with ThreadPoolExecutor(max_workers=self.data["parallel"]) as threads:
+                list(threads.map(self.worker, [queue] * self.data["parallel"]))
+            if self.data["first_trial"] and first and all(p.standing() != "owed" for p in first):
+                self.data["first_trial"] = False
+                self.stop(_FIRST)
+            for plan in plans:
+                if self.held:
+                    break
+                path = plan.last()
+                if plan.standing() != "counted" or (path / "score.json").exists():
+                    continue
+                run = self.data["runs"][plan.run]
+                if run.get("difference") or not self.terms(run, self.specs[plan.run][0]):
+                    continue
+                try:
+                    self.actions.score(path, self.specs[plan.run][0], batch=self.judge, endpoint=self.endpoint)
+                finally:
+                    location = path / "attempt.json"
+                    _write(location, _read(location) | {"tokens": _use(path, _read(path.with_suffix(".json"))["use"])})
+                    if self.judge.stopped:
+                        cause = (_USAGE if self.judge.stopped == runner.USAGE_LIMIT
+                                 else "Three judge calls without an answer")
+                        self.stop(cause, hold=True)
+        except Exception as error:
+            self.stop(str(error), hold=True)
+        for run in self.data["runs"].values():
+            if run["status"] == "open" and _complete(run, self.plans):
+                run["status"] = "complete"
+        self.save()
+
+
+def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: float | None,
+        rehearsal: bool = False, first_trial: bool = False, parallel: int = 1, name: str | None = None,
+        actions: Actions = Actions(), endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT) -> str:
+    name = name if name is not None else f"batch-{uuid4().hex[:12]}"
+    command = shlex.join(["python3", "-m", "evals.harness", "run", *selectors, "--commit", commit,
+                          "--cap", str(cap or 1000000), "--time-limit", str(time_limit or 1500),
+                          "--parallel", str(parallel), "--name", name,
+                          *(["--rehearsal"] if rehearsal else []), *(["--first-trial"] if first_trial else [])])
+    if not cap or cap < 0:
+        raise Refusal("A positive --cap is required", command)
+    if not time_limit or time_limit < 0 or not math.isfinite(time_limit):
+        raise Refusal("A positive --time-limit is required", command)
+    if parallel < 1:
+        raise Refusal("--parallel must be positive", f"{_COMMAND} run --help")
+    _memory(command)
+    with _locked(name) as root:
+        if (root / "batch.json").exists():
+            raise Refusal(f"Batch {name} already exists", f"{_COMMAND} resume {name}")
+        data = dict(cap=cap, time_limit=time_limit, parallel=parallel, rehearsal=rehearsal, first_trial=first_trial,
+                    commit_ref=commit, stop=None, cap_changes=[], runs={})
+        batch = _Batch(root, data, actions, endpoint)
+        selected = {}
+        try:
+            for selector in selectors:
+                label, spec, cases = _select(selector)
+                terms = _terms(spec, commit, rehearsal=rehearsal)
+                terms["locked versions"] = _versions()
+                versions = sorted(spec.versions, key=lambda item: not spec.versions[item].arc)
+                for case in cases:
+                    key = f"{label}/{case}" if case else label
+                    selected[key] = spec
+                    data["runs"][key] = dict(name=f"{name}:{key}", selector=key, scenario=label, case=case,
+                                             scenario_commit=_git("rev-parse", "HEAD"), terms=terms, source=spec.source,
+                                             status="open", started=datetime.now(timezone.utc).isoformat(),
+                                             gate=spec.gate, trials=[(v, i) for i in range(1, spec.trials + 1)
+                                                                     for v in versions])
+            batch.prepare(selected)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            raise Refusal(str(error), command) from error
+        root.mkdir(exist_ok=True)
+        batch.save()
+        batch.plans = _plans(root, data)
+        batch.execute()
+        return name
+
+
+def resume(name: str, *, cap: int | None = None, actions: Actions = Actions(),
+           endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT) -> None:
+    command = f"{_COMMAND} resume {name}" + (f" --cap {cap}" if cap is not None else "")
+    _memory(command)
+    with _locked(name) as root:
+        data = _load(root)
+        if cap is not None:
+            if cap < data["cap"]:
+                raise Refusal("A restart cap must be at least the recorded cap", f"{_COMMAND} resume {name}")
+            if cap > data["cap"]:
+                data["cap_changes"].append([data["cap"], cap])
+                data["cap"] = cap
+        batch = _Batch(root, data, actions, endpoint)
+        data["stop"] = None
+        batch.prepare({})
+        batch.save()
+        batch.execute()
+
+
+def drop(name: str, run: str, *, reason: str) -> None:
+    with _locked(name) as root:
+        data = _load(root)
+        row = data["runs"].get(run)
+        if row is None or not reason.strip():
+            raise Refusal("A recorded run and a reason are required", f"{_COMMAND} show {name}")
+        if row["status"] == "complete" or _complete(row, _plans(root, data)):
+            raise Refusal(f"Run {run} is complete", f"{_COMMAND} show {name}")
+        row.update(status="dropped", reason=reason)
+        _write(root / "batch.json", data)
+
+
+def show(name: str) -> str:
+    root = _path(name)
+    data = _load(root)
+    plans = _plans(root, data)
+    lines = [f"{name}: {_spent(plans)} tokens / {data['cap']}"]
+    if data["stop"]:
+        lines.append(f"Stopped: {data['stop']}")
+    if data["stop"] or any(row["status"] == "open" and not _complete(row, plans) for row in data["runs"].values()):
+        lines.append(f"{_COMMAND} resume {name}")
+    for key, row in data["runs"].items():
+        status = row["status"]
+        if status == "dropped":
+            status = f"dropped, counts only ({row['reason']})"
+        elif _complete(row, plans):
+            status = "complete"
+        lines.append(f"{key}: {status}")
+        if status == "open" and row.get("difference"):
+            lines.append(row["difference"])
+    return "\n".join(lines)
