@@ -267,7 +267,13 @@ it.each(vehicles)("asks the Owner before a later difference takes the %s past th
   expect(status).not.toHaveProperty("action");
   const approved = readResult(await fixture.status("--ceiling-override", JSON.stringify(status.routedObligation.consequence)), 0);
   expect(approved).toMatchObject({ nextAction: "review-hosted-request", action: { ceilingOverride: consequence } });
-  await completePrintedRequest(fixture, fromAction(approved.action), 2);
+  if (vehicle === "singleton") {
+    const resumed = readResult(await fixture.status(), 0);
+    expect(resumed).toMatchObject({ nextAction: "review-hosted-request", action: { ceilingOverride: consequence } });
+    await completePrintedRequest(fixture, fromAction(resumed.action), 2);
+  } else {
+    await completePrintedRequest(fixture, fromAction(approved.action), 2);
+  }
 }, testTimeout);
 
 it("asks again once a refused completion has used the Errand's override", async () => {
@@ -331,4 +337,26 @@ it("uses the recorded scope when a sized hosted request arrives with no launch",
   const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "codex-pr", 1);
   await seedDesignMarks(fixture, fixture.headSha, true);
   await completePrintedRequest(fixture, fromAction(fixture.action));
+}, testTimeout);
+
+it("keeps a published design unit's additional pass owed until the printed request completes", async () => {
+  const fixture = await hostedCheckout(undefined, 1, "singleton", "codex-pr", undefined, true, true);
+  const predecessor = await seedSingletonPredecessor(fixture);
+  await seedDesignMarks(fixture);
+  const run = await commandsAt(fixture);
+  expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "ready" });
+  const authorization = { target: fixture.action.target, lane: "standard", precedingProducerId: predecessor.attemptId,
+    completedPasses: 1, nextPass: 2 };
+  const status = readResult(await fixture.status("--additional-pass", JSON.stringify(authorization)), 0);
+  expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "blocked", reason: "review-closure-open",
+    payload: { closure: { blockers: [{ kind: "additional-pass-owed" }] } } });
+  expect(status).toMatchObject({ nextAction: "review-hosted-request", action: {
+    additionalPassAuthorization: { completedPasses: 1, nextPass: 2, decisionKey: expect.any(String),
+      basis: { kind: "producer", producerId: authorization.precedingProducerId } },
+    launch: { scope: "whole-target" },
+  } });
+  const resumed = readResult(await fixture.status(), 0);
+  expect(resumed.action).toEqual(status.action);
+  await completePrintedRequest(fixture, fromAction(resumed.action), 2);
+  expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "ready" });
 }, testTimeout);

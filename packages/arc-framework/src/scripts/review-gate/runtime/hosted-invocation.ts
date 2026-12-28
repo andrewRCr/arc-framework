@@ -17,7 +17,8 @@ import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-sh
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { readReviewCopyInDiff } from "./review-launch-earlier-code.js";
 import { laterCodeReadBasis, readReviewClosure } from "./review-closure.js";
-import { readOwedCompletePass } from "./owed-complete-pass.js";
+import { producerReviewTerms, readOwedCompletePass, type OwedCompletePass } from "./owed-complete-pass.js";
+import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import { completePassContext } from "../policy/review-next-pass-schema.js";
 import type { ReviewInvocationContext } from "./invocation.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
@@ -81,15 +82,33 @@ export async function readSingletonHostedTerms(input: ReviewInvocationInput & Re
   const closure = input.admitCapacity ? await readHostedLaterClosure({ ...input, headSha: target.headSha, fullErrand: false }) : undefined;
   const later = laterCodeReadBasis(closure) !== undefined;
   if (boundary.reservation !== null) return { reservation: boundary.reservation, laterRead: later };
-  const owedPass = later || closure === undefined ? undefined : await readOwedCompletePass({ ...input, owner, closure, headSha: target.headSha });
-  if (!later && input.replayRequirement === undefined && owedPass === undefined) return carried;
-  const terms = input.replayRequirement ?? owedPass?.terms ?? await readHostedPredecessorTerms({ ...input, owner });
+  const coordinates = closure === undefined ? undefined : { ...input, owner, closure, headSha: target.headSha };
+  const held = coordinates === undefined ? undefined : await readHeldSingletonPass(coordinates);
+  const owedPass = later || coordinates === undefined ? undefined : await readOwedCompletePass(coordinates);
+  if (!later && input.replayRequirement === undefined && owedPass === undefined && held === undefined) return carried;
+  const terms = input.replayRequirement ?? held?.terms ?? owedPass?.terms ?? await readHostedPredecessorTerms({ ...input, owner });
   if (terms === undefined) return carried;
   const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = terms;
-  return { laterRead: later, reservation: createSingletonStandardReviewReservation({
-    ownerUid: boundary.ownerUid, repository: target.repository, headSha: target.headSha, sourceId: provider, sources: [provider],
+  // capacity still verifies the held pass's predecessor when its source differs from the requested reader
+  const sources = held === undefined || held.producerSource === provider ? [provider] : [provider, held.producerSource];
+  return { laterRead: later || held !== undefined, reservation: createSingletonStandardReviewReservation({
+    ownerUid: boundary.ownerUid, repository: target.repository, headSha: target.headSha, sourceId: provider, sources,
     obligation: { obligation, reasons, count, retrigger, rubricVersion, rubricDigest },
   }) };
+}
+
+/** recover the held pass's producer terms and the reader named by closure */
+export async function readHeldSingletonPass(input: Parameters<typeof readOwedCompletePass>[0]):
+Promise<(OwedCompletePass & { producerSource: string }) | undefined> {
+  const blocker = input.closure.blockers[0];
+  if (blocker?.kind !== "additional-pass-owed" || blocker.producerId === undefined) return undefined;
+  const reader = blocker.laterRead;
+  if (reader === undefined || reader.kind === "accepted-stop") return undefined;
+  const producer = await createReviewOutcomePort(input.store, input.owner).read(blocker.producerId);
+  if (producer === null) return undefined;
+  const terms = producerReviewTerms(producer.value);
+  return terms === undefined ? undefined : { terms, producerSource: producer.value.source.sourceId,
+    sources: reader.kind === "local" ? [reader.source] : reader.sources };
 }
 
 async function readHostedPredecessorTerms(input: ReviewInvocationInput & ReviewInvocationContext & {
