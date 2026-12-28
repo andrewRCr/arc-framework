@@ -252,7 +252,7 @@ refusal fails without the observation wherever the store alone would merge the o
     - `[x]` **3.1.c Repair a damaged queue**
         - The listing's refusal carries the conflicts, and its remedy says to name them.
 
-### `[ ]` **3.2 A full start is held to the entry it was given — D1.1, D1.4, D1.5, D1.10**
+### `[x]` **3.2 A full start is held to the entry it was given — D1.1, D1.4, D1.5, D1.10**
 
 - _Goal:_ A start takes the entry that the person or the queue's offer was looking at, or says what changed.
 
@@ -269,7 +269,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - `readErrandStartRecords` works the offer out from the same readings that the attempt observes.
         - `run-errand.md` still passes only the offer's key, until 5.5.
 
-    - `[ ]` **3.2.c Say why a start was refused, in the command's result**
+    - `[x]` **3.2.c Say why a start was refused, in the command's result**
         - `errandEntryRefusalFields` in `result-common.ts` makes the fields for any Errand command. A link already returns
           them, so its refusals are no longer errors.
         - Refusals about the checkout or the Errand's name keep the shape they had.
