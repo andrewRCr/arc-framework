@@ -7,15 +7,14 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **maturing** (§ Continuity).
+- **State:** Draft. Readiness: **formalization-ready** (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
-  dispositions), and the recommender has left for `next-work-recommender`. What remains is the readiness assessment and
-  the planning review.
+- **Readiness:** formalization-ready. The direction is settled with the Owner, this unit's inbound entries are settled
+  (§ Inbound dispositions), and the recommender has left for `next-work-recommender`.
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
@@ -35,9 +34,8 @@
     - order and reasons live here, waits and exclusions in `work-item-relations` (§ Boundary with
       `work-item-relations`);
     - `Priority` stays as it is, and an entry names whole units and cohorts.
-- **Open, detail:** how much of the order the block prints, what the personal document's template says, and the grammar
-  for outcome headings.
-- **Next:** assess readiness, then the planning review.
+- **Open:** nothing that would change a decision here. What the spec settles is under § For the spec.
+- **Next:** the planning review, then `create-spec`.
 
 ---
 
@@ -157,12 +155,14 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 
 **Cost** (`DEV-RULES.PROJECT`, cost at scale):
 
-- **What is added:** one record read to `arc status --project` and to session start, two with a personal document.
+- **What is added:** one record read to `arc status --project` and to session start, two with a personal document, and
+  the same one or two records in each checkout's projection.
 - **What it grows with:** the entries in the document. Delivered entries leave (§ How an entry leaves), so that count
   follows what is ahead, not what is finished.
 - **Where state comes from:** the lifecycle listing `readLifecycleView` returns, which `arc status --project` reads and
-  session start reads for paused work (`session-init/paused-work.ts`). The spec confirms that every between-units path
-  already makes that read. If one does not, the lines add a read that grows with open units, not finished ones.
+  session start reads for paused work (`readPausedWork`, which `probeDormantSessionState` runs for every checkout with
+  an identity). The spec confirms that this listing covers what the between-units list needs. If it does not, the lines
+  add a read that grows with open units, not finished ones.
 - **What a landing does not remove:** outcomes, entries that name no unit, and work in Later that never starts. Those
   leave by a person's act. Their number follows what people write, not what finishes, and the record's size cap
   (`PROJECTED_RECORD_MAX_BYTES`, 1 MiB) is the hard bound.
@@ -170,6 +170,9 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
   the lineage read that `resolveStoreProjectDependencies` already makes for a dependency in that condition, once per
   render.
 - **Session start resolves no such name.** It shows only open work.
+- **At a landing:** one read of the project document, a state lookup for each other unit the entry names, and one write
+  when the entry is removed. None of it grows with finished work.
+- **No one-time step.** The first entry's write creates the record, and nothing is migrated.
 - **The count test.** If the added read moves a row of the test that counts store reads for these commands, the raise
   goes to the Owner at build, with both counts.
 
@@ -318,14 +321,15 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
   housekeeping step as its last phase. It takes in whatever that unit's review changes in a command used here, and it
   merges only after that unit does.
 - **Outcome headings need a grammar change.** `ENTRY_CONFIGS` gives each entry list fixed section names. A heading a
-  person names, with fields of its own, is new to the parser and to entry merge. If that proves costly, the spec may
-  keep one flat list and mark which entries are outcomes. The decision here is how the file reads to a person.
-- **Two reorders can cancel each other.** The order is the one fact these documents author. When two sides of a merge
-  each moved a different entry, `orderEntries` keeps the order from before both, and records no conflict. A reorder made
-  by command is checked against the list first and goes again, so this reaches only edits saved from a stale copy and
-  reorders made in two clones. The design needs both moves to survive, or the merge to say which it dropped. The lean is
-  the Errand queue's fractional ranks (`strategy-storage-evolution.md`, Principle 7), kept by ARC so that a person still
-  reorders by moving an entry in the file.
+  person names, with fields of its own, is new to the parser and to entry merge. The decision here is the grouping a
+  person reads: each outcome's work sits beneath it, in order. If a named heading proves costly, the spec may mark
+  outcomes another way that keeps that grouping in the file.
+- **Two reorders must not cancel each other.** The order is the one fact these documents author. When two sides of a
+  merge each moved a different entry, `orderEntries` keeps the order from before both, and records no conflict. A
+  reorder made by command is checked against the list first and goes again, so this reaches only edits saved from a
+  stale copy and reorders made in two clones. The design requires that both moves survive, or that the merge says which
+  it dropped. It uses the Errand queue's fractional ranks (`strategy-storage-evolution.md`, Principle 7), kept by ARC so
+  that a person still reorders by moving an entry in the file.
 - **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
   today (`strategy-storage-evolution.md`, Principle 11). `history-policy` lets code branches be rewritten and plans to
   keep the store's own history as it is (its inbound entry `560411d8`), so this unit sends it nothing.
@@ -355,10 +359,10 @@ to the Owner as a cut or a change, and agreed.
 | Open decisions                                                                                                                                                                                                  | Not held                        | With no unit: the project inbox's `Decide` kind (`shared-inbox-model`). Shaping a unit: nowhere                                     | A decision that shapes a unit sits on that unit's inbound list, which has no kind, so nothing lists it as open             |
 | A planned start date                                                                                                                                                                                            | CUT                             | Nowhere; an optional not-before date if its lack proves a problem                                                                   | Counted with the bands: it is words in a reason, and nothing checks it                                                     |
 | An entry for part of a unit                                                                                                                                                                                     | CUT                             | Nowhere                                                                                                                             | ARC shows the whole unit's state                                                                                           |
-| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT                             | `arc-coordination-service` (provisional) for enforced permission; its inbound entry `53840ab9` corrects the model its draft expects | § Who may change it, until that unit is built                                                                              |
+| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT                             | `arc-coordination-service` (provisional) for enforced permission; its inbound entry `53840ab9` corrects the model its draft expects | § Who may change it. No date: that unit is provisional, and nothing schedules it                                           |
 | Goals read from a tracker                                                                                                                                                                                       | Non-goal                        | `external-pm-composition` decides the mapping (its inbound entry `6f2232d4`). No unit builds the reading yet                        | A project whose tracker holds its goals keeps them in two places, or uses one                                              |
 | How the order is drawn on the roadmap view                                                                                                                                                                      | Non-goal                        | `roadmap-tooling` (its inbound entry `25680869`)                                                                                    | `arc status --project` is the one place the order appears                                                                  |
-| Any change to `Priority`                                                                                                                                                                                        | Non-goal                        | Nowhere                                                                                                                             | The block prints both and reconciles neither                                                                               |
+| Any change to `Priority`                                                                                                                                                                                        | Non-goal                        | Nowhere here. Whether a direction signal should weaken `Priority` is `next-work-recommender`'s (its draft, § Priority interaction)  | The block prints both and reconciles neither                                                                               |
 
 **Dependencies.** `shared-inbox-model` (§ Unknowns and Assumptions). `work-item-relations` and `history-policy` are
 neighbors, not prerequisites.
@@ -376,7 +380,7 @@ What `next-work-recommender` takes on is in its draft, § What this unit takes o
 
 ## Decisions and their ADRs
 
-- **One new ADR, delivered by this unit:** direction is an authored order, and everything shown beside it is worked out.
+- **One new ADR, ADR-059, delivered by this unit:** direction is an authored order, and everything shown beside it is worked out.
   It records these decisions together, since each rests on the others: two documents in one shape as stored records; an
   entry as an ordered line for an outcome or a piece of work; state, waits and the Now, Next and Later labels read from
   the records and never typed; an entry leaving when delivered or dropped, with no log in the document; anyone who can
