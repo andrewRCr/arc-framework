@@ -27,7 +27,7 @@ async function approvedFix(vehicle: typeof vehicles[number], sources: string) {
   await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
   await fixture.git("commit", "-am", "Perform the approved default fix");
   const checkResult = readResult(await fixture.run(["check", "new-head", "--from", fixture.headSha, "--json"]), 0);
-  expect(readResult(await fixture.respond({ ...approval.request, verifiedFix: { checkResult } }), 0))
+  expect(readResult(await fixture.respond({ ...approval.response.continuation.stdin, verifiedFix: { checkResult } }), 0))
     .toMatchObject({ state: `${vehicle}-advanced` });
   const headSha = await fixture.git("rev-parse", "HEAD");
   await fixture.git("push", "origin", branch);
