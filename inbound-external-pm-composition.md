@@ -111,3 +111,20 @@
 - _Captured during:_ `cutover-documentation`'s verification review (finding F17, deferred by the Owner, 1:44 pm CT
   2026-12-01); the passage predates the store and is outside that unit's scope.
 
+### `[ ]` **Put direction goals in the external-PM authority map**
+
+- _Shapes:_ `§ Evaluation Design, 1. ARC fact-and-operation authority map.`
+- _Created:_ `2026-12-28`
+- _Id:_ `6f2232d4`
+
+- _Observation:_ `goal-aware-direction` keeps a project's direction in `DIRECTION.PROJECT`: outcomes in order, each with
+  an optional date and done test, and the work toward each in order, every entry with the reason for its place and the
+  design units or cohorts that deliver it. It has no bands and no owner on an entry. A project whose tracker already
+  holds its goals (initiatives, milestones) should read them from there, with no second mutable copy. That unit builds
+  no such reading and leaves the mapping here.
+
+- _Approach:_ add direction goals to the authority map beside milestones, as an outcome with its order, date, done test
+  and delivering work, and decide how a tracker's goal items map onto them. This unit decides the mapping and builds no
+  adapter, so name the later unit that would build the reading.
+
+- _Captured during:_ `goal-aware-direction` draft-design, the readiness pass.
