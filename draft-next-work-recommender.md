@@ -181,16 +181,16 @@ whether `Priority` weakens to a tiebreaker. Watch, don't pre-solve.
 - **`work-item-relations`** (depends on) — supplies typed dependency edges with the point at which each holds. The
   question of work that must not run side by side is open there, and the capacity mode's exclusion read waits on its
   answer.
-- **`seam-status-roadmap`** (shipped) — reroutes `resolveProjectReadinessComposition` through the store and has derived views
-  read typed listings; the recommender reads its inputs the same way.
+- **`seam-status-roadmap`** (shipped) — reroutes `resolveProjectReadinessComposition` through the store and has derived
+  views read typed listings; the recommender reads its inputs the same way.
 - **`external-pm-composition`** — owns how a tracker's goals map onto the goal source; this work unit keeps the seam
   (§ The recommender, The goal source).
 - **`inbound-routing-method`** (shipped) — the horizon test lives there as an advisory, never a gate: when a coupled
   entry targets a provisional, P3, or parked work unit, routing tells the Owner the entry will wait there.
   `projectHorizonAdvisory` composes it on each `arc status --project --json` row from the target's lifecycle state,
   priority, and scheduling, and the routing method only shows it. Now/Next targets are its refined input.
-- **`seam-locus` (shipped) and the session-init agenda (`composable-workflows`)** — settle what session-init reads and how its
-  result reaches the agent; the discovery-arm surface waits on them.
+- **`seam-locus` (shipped) and the session-init agenda (`composable-workflows`)** — settle what session-init reads and
+  how its result reaches the agent; the discovery-arm surface waits on them.
 - **Boundary — `cross-wu-coordination`:** distinct concern, kept distinct: design-time _relatedness_ (pull
   related work in, push refinements back) vs. this WU's pick-time _direction_. Both add reads at planning
   fire-points; neither absorbs the other.
