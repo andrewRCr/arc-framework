@@ -189,9 +189,9 @@ process or a limit in code a test generates for its child, is a named class time
 - A helper's class is a reviewed input. The first derivation's diff sets it from today's effective limit on every
   platform, rounded up to a class (A11), and only an evidenced move (1.8) changes it. The script never sizes it, and
   lists it for review when a stop at that limit appears (§ 8.4).
-- A helper that stops at its own limit hands back `TestTimeLimitError` (§ 13). A limit inside a worker process or
-  generated child code, or a watchdog that rejects with a plain error, reaches the test as an ordinary failure instead
-  (§ Stated limits).
+-A helper that stops at its own limit hands back `TestTimeLimitError` (§ 13). A limit inside a worker process or
+  generated child code, or a watchdog that rejects with a plain error, never hands back `TestTimeLimitError`: the test
+  sees only what that code reports (§ Stated limits).
 - A watchdog built from a timer, which rejects or fails a wait when the timer fires, is a helper limit too, as in
   `__tests__/helpers/store/read-only-git-remote.ts`, which gives its Git daemon 5 s to become ready.
 - A wait that gives up at a deadline, `vi.waitFor`, `vi.waitUntil` or `expect.poll`, takes that deadline from a class,
@@ -363,10 +363,10 @@ rules' tests.
   error names: a case limit (`Test timed out in <n>ms.`), a hook limit (`Hook timed out in <n>ms.` or the around-hook
   message), or a helper's limit (`TestTimeLimitError` anywhere along its cause chain). A timeout never raises a class:
     - a stop at a helper's or a hook's own limit lists that limit for an evidenced move;
-    - a stop at the case's limit, while the case's passing runs on that platform fit the limit it stopped at, which its
+    -a stop at the case's limit, while the case's passing runs on that platform fit the limit it stopped at, which its
       message names, with the margin, flags the case as a suspected intermittent hang (§ 10); when they do not fit, the
-      samples enter the fit, which raises the class or, at the highest class the ceiling allows, lists the case as too
-      slow (1.7, A5, A6);
+      samples enter the fit (§ 8.2), which raises a factor or the class or, at the highest class the ceiling allows,
+      lists the case as too slow (1.7, A5, A6);
     - a stop at the case's limit with no passing sample on that platform among the runs read flags the case as a
       suspected hang, and raises nothing;
     - a case the known-failures list holds with an entry its time-limit error matches (§ 13) is never flagged;
@@ -633,11 +633,11 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
   the platform and shard `i` of `n`; every collected test with its file, full name and state; each suite's and file's
   state; and every error from `TestCase.result().errors`, `TestSuite.errors()`, `TestModule.errors()` and the run
   itself, each with its `name`, `message` and `cause` chain. A shard ended by the job limit writes none.
-- **`TestTimeLimitError`**, a class in `__tests__/helpers/`, which helpers hand back when they stop at their own limit:
+-**`TestTimeLimitError`**, a class in `__tests__/helpers/`, which helpers hand back when they stop at their own limit:
   `runCli`, `runScript`, the ref and projection writers, the E2E helpers in `__tests__/e2e/helpers.ts`, `runShell` and
   `runVitestControllerFixture` among them. This change changes those sites' limit values, never what they hand back. A
   stop inside a worker process or generated child code, or at a watchdog that rejects with a plain error, is not
-  covered: it reaches the test as an ordinary failure.
+  covered.
 - **The time-limit rule.** A case is a time-limit case when its first error is `Test timed out in <n>ms.`,
   `Hook timed out in <n>ms.` or the around-hook message, or when `TestTimeLimitError` appears anywhere along its cause
   chain.
@@ -833,8 +833,9 @@ deriving each case's first class and in requiring evidence to move it.
   test passes on it. That is the probes' behavior today at their 5 s literals. How often it happens is unknown, since a
   passing test records nothing that shows it; the loss is a false passing sample and an unverified rejection. Personal
   Errand `a4a47d03` closes it by making the probes tell a cancellation from the rejection.
-- A stop inside a worker process or generated child code, or at a watchdog that rejects with a plain error, reaches the
-  test as an ordinary failure: it is never flagged as a hang, and the known-failures check's reader sees it red.
+-A stop inside a worker process or generated child code, or at a watchdog that rejects with a plain error, is never
+  flagged as a hang. The test fails only if that code reports an error to it, and the known-failures check counts that
+  failure like any other.
 - `holdLock`'s watchdog in `git-ref-transaction.test.ts` releases its lock and exits 0 when it fires, and the test does
   not check which release came first, so a lowering that brings that timer under the test's own release leaves the test
   passing whether or not Git met the lock.
@@ -845,10 +846,10 @@ deriving each case's first class and in requiring evidence to move it.
 - The success run proves only the cases that ran. A case hidden behind a listed file or suite failure on every counted
   night is not proven; it is proven once that failure's fix lands and the nightlies run it, and until then its time
   limit stays as derived.
-- The come-down list holds a hidden case only while the known-failures list holds its file or suite failure and none of
-  the nights the nights-read setting selects has passed it there (§ 8.4). A pass from a night before the failure began,
-  or the entry's removal with its fix before a nightly runs the case, releases it, so a lowering can shorten its limit
-  on evidence from before the fix. That needs a listed file or suite failure and a lowering that reaches its case
+- The come-down list holds a hidden case only while the known-failures list holds its file or suite failure and the
+  nights the nights-read setting selects give it no passing sample there (§ 8.4). A pass from a night before the failure
+  began, or the entry's removal with its fix before a nightly runs the case, releases it, so a lowering can shorten its
+  limit on evidence from before the fix. That needs a listed file or suite failure and a lowering that reaches its case
   meanwhile.
 - The success run reads each night once. A rerun of a night it already counted, started after the read, goes unseen. A
   green night is rarely rerun, so this is expected seldom; the loss is one night counted on an attempt that a later one
@@ -974,5 +975,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
 - **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
   _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
-- **A13** — 2026-12-28 — design: what could come down counts every run read, one at a time. _Supersedes:_ § 1.8 ¶4,
-  § 6 ¶1, § 8.3 ¶8, § 8.4 ¶2, § 8.6 ¶1, § 12 ¶8. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
+- **A13** — 2026-12-28 — design: what could come down. _Supersedes:_ § 1.6 ¶3, § 1.8 ¶4, § 6 ¶1, ¶4, § 8.3 ¶8, § 8.4 ¶2,
+  § 8.6 ¶1, § 12 ¶8, § 13 ¶3, § Stated limits ¶4. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
