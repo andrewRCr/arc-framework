@@ -421,6 +421,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   them, never breaks the ceiling, a floor or an ordered helper pair, and lists what it cannot make consistent; a timeout
   raises nothing and is flagged or listed by the timer that ended it.
 
+    - _Amended in:_ 5.R4 (A12)
+
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.1's audit, 2026-12-24, and § Amendments A5
   to A7
 
@@ -471,6 +473,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   listed for the session, and each declaration's class is rewritten to the highest any of its rows needs.
 
     - _Amended in:_ 5.4.R (A11)
+    - _Amended in:_ 5.R4 (A12)
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.2's audit, 2026-12-24, and § Amendment A8
 
@@ -635,6 +638,28 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           which every reviewed input still lists as unresolved. The live index resolves each new binding to one
           declaration and `CONTROLLER_DEADLINE` to 10,000 ms. Commit `dc94990d54`.
 
+### `[ ]` **5.R4 Credit the project defaults and list time limits outside tests — § 1.4, § 6, § 8.4, § 8.5 (A12)**
+
+- _Goal:_ Before the dispatch that locates every case, the tests that check a limit's value no longer keep the project
+  defaults from being sized by the cases that inherit them, and each Windows or macOS time limit that ended no test is
+  listed for the session (A12).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
+
+    - `[ ]` **5.R4.a Leave an asserted value out of a limit's uses**
+        - A read of a binding's value as an expected value in an assertion, as the tests of the project defaults make,
+          is not a use of the limit. `LimitUses.useAt` decides it where it classes each use, so a check added in any
+          project is covered, and a use that sets another timer still makes its binding mixed (D1).
+        - Tested through indexing, mapping and both planners on the named defaults as they stand: each inheriting row
+          credits its project's default once, in both unit projects, the three integration projects and E2E; two
+          bindings of one value stay apart; and a genuinely mixed use still holds.
+
+    - `[ ]` **5.R4.b List time limits that ended no test**
+        - Each Windows or macOS run error at a case's, hook's or helper's limit (`runErrorLimits`) is listed as its own
+          item in both planners' lists and the recorded output, with its run, archive, platform, source, timer and
+          message, a helper's with its own message, and is attributed to no declaration, case or file. Linux ones are
+          left out, as § 6 lists from Windows and macOS only (G2).
+
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
@@ -738,6 +763,29 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each run of the script prints what could come down and every list a session acts on, so lowering stays a
   reviewed change and nothing the script could not settle goes unseen.
 
+- _Note:_ The build starts once the amendment of § 8.4 its audit raised (S1, S2, M1, M2) lands, and still lands before
+  5.5, whose recorded source revision must hold the lists its replay reproduces.
+
+- _Note:_ A declaration, default or factor is listed only when every case it reaches has a qualifying pass and no
+  mapping or stop hold; a skipped or unmeasured case keeps it off the list (U1).
+
+- _Note:_ Every case over the ceiling is listed with its platforms, its samples' runs, the effective top and the margin,
+  not only the case that decided its declaration's class (G1).
+
+- _Note:_ `--write`, `--write --first` and `--replay` each print every category, an empty one included, on a changed,
+  unchanged or matched run, and the lists are computed before the output is hashed (I1).
+
+- _Note:_ Tests compare hand-enumerated expected lists through the script's output and a record-only replay, and a
+  replay with the archives in reverse order reproduces them (T1).
+
+- _Note:_ A run that stops keeps the diagnostics it reached, marks each category it could not compute as unavailable
+  rather than empty, and offers no lowering (A1).
+
+- _Note:_ An unresolved use of a shared limit holds every declaration it could reach; no registration in the tests at
+  `dc5414848e` makes one, so a fail-closed test covers it (G4).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
+
     - Build `test-first` (one behavior at a time):
         - § 8.4's come-down list, with § 1.3 and § 1.4: a declaration, default or factor listed only when every case it
           reaches would fit lower and none of them is excluded
@@ -795,8 +843,8 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - _Outcome:_ Ranked over the seven scheduled nightlies `50606616566` to `51927156129`, with the lifted run `51613506052`
   filling the 9 cases that never passed there: `follow` and `withdraw` lead at 11.2% each of 1,004.8 Windows minutes.
-  The ranking, its method, what it leaves out and the proposed cut, the top seven families holding 49.6%, are in
-  `notes-test-suite-contention-hardening.md` § Store-suite profile.
+  The ranking, its method, what it leaves out and the cut, settled at review as the top seven families holding 49.6%,
+  are in `notes-test-suite-contention-hardening.md` § Store-suite profile.
 
 ### `[ ]` **7.2 Profile the top families and capture each fix — § 11**
 
@@ -807,6 +855,26 @@ behavior under test and their Git process starts counted, and each fix found is 
       instrumentation never lands, since this change speeds up no product code, Git process use or fixture.
     - Each fix keeps fresh mutable repositories, real Git and every assertion, and is captured as an Errand through
       `arc-inbox`; each profile goes into `notes-test-suite-contention-hardening.md` § Store-suite profile.
+
+    - `[ ]` **7.2.a Profile `follow`**
+        - 113.0 Windows minutes, 39.5 of them in `follow-restart`, `follow-transport-failures` and `follow-copy-layout`.
+
+    - `[ ]` **7.2.b Profile `withdraw`**
+        - 112.6 Windows minutes, 50.7 of them in `withdraw-entry-inverse` and `withdraw-later-siblings`.
+
+    - `[ ]` **7.2.c Profile `projection`**
+        - 67.9 Windows minutes: 33.3 in the two burst suites, whose time is the workload they measure, and 15.5 in
+          `projection-checkouts-fixture`'s 3 cases.
+
+    - `[ ]` **7.2.d Profile the conformance suite body for `separate` and `conformance`**
+        - One suite body run against the separate and default stores, 102.1 Windows minutes together in cases under 3 s
+          on average, profiled once against both.
+
+    - `[ ]` **7.2.e Profile `remote`**
+        - 52.2 Windows minutes.
+
+    - `[ ]` **7.2.f Profile `cohort`**
+        - 50.7 Windows minutes.
 
 ### `[ ]` **7.3 Read every top family's profile** — validate exit criterion at segment scope
 
