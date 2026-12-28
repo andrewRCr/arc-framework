@@ -11,7 +11,7 @@ import { parseRefMetadata } from "./metadata.js";
 import { decodeStoredReference, fixedStoredPathKind } from "./path-decode.js";
 import { refOwner } from "./codec.js";
 import { refRecordVersion } from "./record-version.js";
-import { archivedFolders, isArchiveRef } from "./archive-read.js";
+import { archivedFolders, archiveMetadataObjects, isArchiveRef } from "./archive-read.js";
 import { refFormatKey } from "./format-key.js";
 import { viewRefFamily } from "./view-state.js";
 
@@ -94,7 +94,7 @@ export function successfulStatePublishes(families: readonly FamilyId[], reconcil
 async function archiveMovementFamilies(context: RefBackendContext, ref: string, before: string | null, after: string | null): Promise<FamilyId[]> {
   const tips = new Map([...before ? [["before", before] as const] : [], ...after ? [["after", after] as const] : []]);
   const trees = await readRefTrees(context, tips);
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flat().map(({ oid }) => oid))]);
+  const objects = await readBatchObjects(context, archiveMetadataObjects(trees.values()));
   const current = archiveFamilyVersions(context, ref, trees.get("before") ?? [], objects);
   const next = archiveFamilyVersions(context, ref, trees.get("after") ?? [], objects);
   return (["work-item", "cohort", "review"] as const).filter((family) => !sameVersions(current.get(family), next.get(family)));
