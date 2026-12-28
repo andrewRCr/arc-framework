@@ -2090,9 +2090,9 @@ floor, and § 8.6 says what a run that changes nothing leaves for a replay.
   `prepareFirst`, reads `beforeAll` and `aroundAll` with a passing case in scope. A later lower factor could undercut
   it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8, under the 600,000 ms
   the lifted setups finished within. The session reads § 1.5's whole bound, teardowns included, from the lifted run's
-  outcomes and records it as a reviewed floor on each hook default with the first derivation's other reviewed inputs; `resolveReview` resolves a hook default's binding to
-  its site, and `protectedBreaches` then holds it under any lowered factor, in later derivations and in replay. No code
-  records it, so 6.3.R adds only the test.
+  outcomes and records it as a reviewed floor on each hook default with the first derivation's other reviewed inputs;
+  `resolveReview` resolves a hook default's binding to its site, and `protectedBreaches` then holds it under any
+  lowered factor, in later derivations and in replay. No code records it, so 6.3.R adds only the test.
 
 ---
 
