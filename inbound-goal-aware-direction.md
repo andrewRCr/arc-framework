@@ -184,3 +184,19 @@
   each choice that rested on privacy.
 
 - _Captured during:_ the 2026-12-28 reading of this draft against the store.
+
+### `[ ]` **Say how an entry and its history leave the goals document**
+
+- _Shapes:_ `§ The surfaces, the target's fields; the inbound entry "Fit the vector design to what the RELEASE-GATES trial could not hold"`
+- _Created:_ `2026-12-28`
+- _Id:_ `510af344`
+
+- _Observation:_ the trial map, kept in this draft's shape since 2026-10-11, went from 42 KB to 176 KB. Nearly all of
+  the growth is dated decisions and reasons under each target, which the shape gave no other home and no point to
+  leave. Daily reading moved to a separate one-screen list of what runs, what is next and what waits, in order, with a
+  reason for each.
+
+- _Approach:_ settle when an entry leaves and where its reasons go, and set a size at which the document stays readable
+  at a glance. Weigh an ordered list with reasons against outcomes with horizons, since the list is what stayed in use.
+
+- _Captured during:_ the 2026-12-28 review of the trial.
