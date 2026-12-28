@@ -4104,3 +4104,21 @@
   `b4eac55cfe`, with the same result.
 
 - _Captured during:_ the second full review of #1648, its finding F2.
+
+### `[ ]` **Share one search for the worktrees registered inside a folder**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `3f294f7d`
+
+- _Kind:_ Improve
+- _Area:_ Review
+- _Waits on:_ `review-orchestration-right-sizing`, which changes `source-sweep.ts`
+
+- _Observation:_ two places work out which registered worktrees lie inside a folder, deepest first: `findCheckoutsInside`
+  in `lib/git/checkout-work.ts`, which guards a checkout's removal, and the private `worktreesBelow` in
+  `scripts/review-gate/hosts/local/source-sweep.ts`, which clears a review's folder. They compare paths differently:
+  the first by relative path, keeping a name it can't read, and the second with `localPathContains`. A fix to one
+  won't reach the other.
+- _Approach:_ once that unit lands, have the review sweep call the shared helper, keeping its path comparison where the
+  two differ, and test both callers on nested worktrees.
+- _Captured during:_ the `checkout-hidden-work` Errand (#1647)
