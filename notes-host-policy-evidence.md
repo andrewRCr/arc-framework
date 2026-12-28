@@ -455,7 +455,7 @@ the order to the workflow, and no criterion covered it.
 - `ErrandBaseReconcileInputSchema` is strict in all three of its forms, so the fact that no approval was given yet needs
   an optional member there. The checkout's record of an unfinished conflict keeps the same input, so it carries the
   member too. The `autonomy-levels` unit plans to add one of its own, for the generation of a grant, and reads the merge
-  act's result: it relies on the printed command, and stops on `reconcile-regenerable` as on a conflict.
+  act's result: it relies on the printed command, and has to stop on `reconcile-regenerable` as on a conflict.
 - That unit also renames `DEV-RULES.ARC.md` § Review-Increment Invariant and rewrites its first paragraph. Whichever
   lands second keeps the other's text.
 - `reconcile-regenerable` now has a command that runs: on an Errand it is the by-hand merge, and the checkpoint reports
