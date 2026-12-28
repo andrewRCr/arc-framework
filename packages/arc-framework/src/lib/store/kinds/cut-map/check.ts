@@ -8,7 +8,7 @@ import type { DecomposeReadStore } from "../../../decompose/read-store.js";
 import type { DecomposeTerminalMember } from "../../../decompose/acquire-terminal.js";
 import type { DecomposeRefusal } from "../../../decompose/refusal.js";
 import { decodeCutMapContent } from "./parser.js";
-import { cutMapBindingFailure, checkCutMapObservedGroup, checkCutMapRemovedGroups } from "./observed-groups.js";
+import { cutMapBindingFailure, checkCutMapDestinationGroups, checkCutMapObservedGroup, checkCutMapRemovedGroups } from "./observed-groups.js";
 import { decomposeReadCache } from "../../../decompose/read-cache.js";
 import { acquireDecomposeMembers } from "../../../decompose/member-identity.js";
 import { acquireDecomposeOriginRecords } from "../../../decompose/acquire-origin.js";
@@ -110,7 +110,7 @@ async function checkSourceBinding(state: CutAdmission): Promise<readonly BrokenR
   const placement = checkDecomposeMemberPlacement({ ...source, members, cohorts: cohorts.result });
   if (placement !== undefined) return domainFailure(placement);
   const bound = checkDecomposeSourceBinding(context, source);
-  return bound.status === "refused" ? domainFailure(bound) : [];
+  return bound.status === "refused" ? domainFailure(bound) : checkCutMapDestinationGroups(input, store, map, members);
 }
 
 function cutAction(action: string | undefined): DecomposeBatchAction | undefined {
