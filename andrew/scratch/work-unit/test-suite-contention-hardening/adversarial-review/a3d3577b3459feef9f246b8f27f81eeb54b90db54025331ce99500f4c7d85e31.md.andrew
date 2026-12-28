@@ -1,0 +1,75 @@
+findings:
+  - title: "A named schedule is still inside § 6's window even when 6.3.R requires it to leave the hold in place"
+    severity: major
+    locus: "F2 — Spec §§ 6 and 8.4, lines 353–358 and 493–494, Stated limits 849–850, Task 6.3.R 818–820, notes 2085–2087"
+    evidence: >-
+      § 6 defines a night by event and branch and includes every named run in the window. In
+      packages/arc-framework/src/lib/time-limit-derivation/runs.ts:47–70, `selectRuns` takes the last N
+      nights first and drops duplicate IDs. In review-probes/a13-fold.mjs, run 101 was a main schedule and
+      the only Windows pass. With three newer nights, naming 101 recorded it as `dispatch`. With four nights,
+      naming it gave exactly the same reading as omitting its name, including kind `night`. Both readings had
+      identical samples. `recordRuns` in record.ts and `readRecordedRunReports` in runs.ts preserved each kind.
+    rationale: >-
+      The repair still conflates a scheduled event with selection among the last N nights. Counting every
+      schedule in § 6's window releases the case on 101 in both readings. Excluding every explicitly named
+      run loses a qualifying night in the second reading and cannot be reproduced from the record. Bind
+      release to IDs selected by `selectNights` (recorded kind `night`) and test the same named schedule
+      inside and outside the last N, including replay.
+    fails: "Closure and propagation. The spec and test give different answers for the declaration and factor holds."
+
+  - title: "The next timeout after an early release need not flag the case or raise its class"
+    severity: major
+    locus: "F1 — Spec Stated limits 846–853 against §§ 6 and 8.2, notes 2081–2089"
+    evidence: >-
+      In review-probes/a13-fold.mjs, removing the suite entry left a 500 ms fit from 400 ms passes elsewhere.
+      A subsequent Windows case stop at 500 ms matching a separate test entry produced only a hold. Even
+      without a matching entry, a 475 ms Windows pass and 400 ms Linux pass at margin 1.2 gave no flag
+      and no class raise. Only the Windows factor rose to 1.19. Under packages/arc-framework/src/lib/time-limit-derivation/,
+      stops.ts:138–153 `readCaseStop` skips matched stops and leaves passes needing more room to the fit.
+      In raise.ts:254–260 `planRaises` decides factors before sizing classes.
+    rationale: >-
+      The new bullet identifies the early releases but treats two possible responses as exhaustive. A
+      reviewer cannot count on either after a decrease based on pre-fix evidence. Qualify the preceding
+      promise that the limit stays as derived and describe subsequent handling conditionally, including
+      § 6's exceptions and the factor fit in § 8.2.
+    fails: "Behavioral grounding and new failure. The stated protection after early release exceeds what the stop reader and fit provide."
+
+  - title: "A generated watchdog can end its child and still fail the parent test"
+    severity: major
+    locus: "F4 — Spec Stated limits 837–841, §§ 1.6 and 13 at 193–195 and 640–641, notes M1 at 2080"
+    evidence: >-
+      In packages/arc-framework/__tests__/e2e/check-gates.e2e.test.ts:103–139 the slow check's watchdog
+      exits 3. The build already fails and the parent requires one failed check and one passed check.
+      review-probes/a13-watchdog.mjs ran the generated child with a shortened timer and no finish marker.
+      src/lib/checks/result.ts `normalizeCheckInvocationOutcome` returned failure. The probe also ran
+      `holdLock` from __tests__/integration/git-ref-transaction.test.ts:35–52,132–148. Its timer exited 0
+      and `updateRefTransaction` committed both when Git started with the lock held and when it started
+      after release.
+    rationale: >-
+      The repair infers visibility from what the timer ends. The exit status and what the parent checks
+      determine visibility. Even a successful timer release does not establish that Git missed contention.
+      Distinguish propagated errors from an unobserved successful release throughout the spec and describe
+      lost contention as a possible outcome of `holdLock`.
+    fails: "Closure, behavioral grounding and propagation. The new blanket exception conflicts with a real generated child and leaves the general failure statements intact."
+
+  - title: "The factor warning still groups measured declarations and protected hook defaults with unmeasured calls"
+    severity: minor
+    locus: "F5 — Spec § 8.4 lines 502–503 and notes M1 lines 2078–2080 against §§ 1.8 and 8.3 and notes M2"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/, limit-sources.ts defines `ClassCall` for
+      any class function call. In declarations.ts `SiteTable.addProject` includes hook defaults. The three
+      defaults in __tests__/helpers/project-time-limits.ts:4,7,10 use `timeLimit`. With those bindings in a
+      synthetic index, review-probes/a13-fold.mjs found that `protectedBreaches` rejected 576,000 ms under
+      all three 600,000 ms floors. A mapped case call also received a deciding 400 ms sample in `fitClasses`.
+    rationale: >-
+      Qualifying helpers correctly excludes unscaled timers. Calling every class call unmeasured and
+      floorless still conflates the extra calls found by `scanClassCalls` with the declarations its scan
+      skips. Limit the warning about missing measurements and floors to the applicable sites. The explicit
+      floor rule and 6.3.R already cover hook defaults, so this changes no eligibility requirement.
+    fails: "Behavioral grounding and propagation of the warning. The imprecision is confined to the explanation."
+
+withstood:
+  - "The revised S1 rationale distinguishes a named-only measurement. At margin 1.2 a named 400 ms pass alone fit 500 ms. An 800 ms named pass alongside a 400 ms night required 1,000 ms."
+  - "Both `deriveAndWrite` and `replayDerivation` read the checkout list via `readCheckoutKnownFailures`. A synthetic write and replay matched. The separate `isListed` check matches a stop to an entry."
+
+verdict: "Andrew, at 8919f91b26 the A13 repairs leave night selection and the stated consequences of early release and watchdog expiry unresolved. Scope fold, runner independent, no session files loaded. Node probes used synthetic inputs, shortened timers and stubs for Zod, indexing and editing."
