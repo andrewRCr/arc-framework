@@ -3,6 +3,7 @@ import { computeDerivation, deriveAndWrite, type DerivationPorts } from "../../.
 import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/github.js";
 import { readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
 import { outputDigest } from "../../../../src/lib/time-limit-derivation/record.js";
+import { replayDerivation } from "../../../../src/lib/time-limit-derivation/replay.js";
 import { readTableFile, writeTableFile, type DerivationTableFile } from "../../../../src/lib/time-limit-derivation/table-file.js";
 import { runTimeLimitDerivation } from "../../../../src/scripts/time-limit-derivation.js";
 import { defaultCases, projectDefaultFixture } from "../../../fixtures/time-limit-project-defaults.js";
@@ -12,6 +13,7 @@ const tablePath = "__tests__/helpers/time-limits.json";
 const testPath = "__tests__/unit/derivation-fixture.test.ts";
 const failuresPath = "portability-known-failures.json";
 const windowsReport = "full-portability-report-Windows-1-1";
+const runErrorArchive = "full-portability-report-Windows-2-1";
 const linuxDigest = `sha256:${"a".repeat(64)}`;
 const windowsDigest = `sha256:${"b".repeat(64)}`;
 const revision = "c".repeat(40);
@@ -86,6 +88,24 @@ function fixture(table = prior, source = testSource, duration = 400, innerDurati
     files: { read: path => files.get(path), write: (path, text) => { writes.push(path); files.set(path, text); } },
   };
   return { ports, files, writes, head };
+}
+
+const runErrorItem = { kind: "run-error-limit", runId: "90", artifactName: runErrorArchive, platform: "Windows",
+  source: "unhandled", timer: "case", firstLine: "Test timed out in 5000ms." };
+
+function withRunError({ runs, ...ports }: DerivationPorts, firstLine = runErrorItem.firstLine): DerivationPorts {
+  const record = JSON.stringify({ schemaVersion: 1, platform: "win32", shard: { index: 2, count: 2 }, tasks: [],
+    runErrors: [{ source: "unhandled", error: { name: "Error", message: `${firstLine}\nRetry details`, causes: [] } }],
+  });
+  return { ...ports, runs: { ...runs,
+    artifacts: id => id === "90"
+      ? [...runs.artifacts(id), { name: runErrorArchive, expired: false, digest: windowsDigest }]
+      : runs.artifacts(id),
+    download: (id, archives) => new Map([
+      ...runs.download(id, archives.filter(({ name }) => name !== runErrorArchive)),
+      ...archives.filter(({ name }) => name === runErrorArchive).map(({ name }) => [name, { report: runReport({}), record }] as const),
+    ]),
+  } };
 }
 
 it("names every missing setting before reading runs or source", () => {
@@ -373,6 +393,18 @@ it("writes just the table and a new record for a factor-only raise", () => {
   expect(readTableFile(files.get(tablePath) ?? "")).toMatchObject({ factors: { linux: 1, win32: 2, darwin: 1 } });
 });
 
+it.each([
+  { status: "written", make: () => fixture(prior, testSource, 3000) },
+  { status: "unchanged", make: () => fixture() },
+  { status: "stopped", make: () => fixture({ ...prior, classes: { small: 1000, medium: 2000, large: 4000 },
+    settings: { ...prior.settings, ceilingShare: 0.0004 } }, testSource.replace('timeLimit("large")', 'timeLimit("small")'), 1200) },
+])("includes a run error limit in the later derivation's $status output", ({ status, make }) => {
+  const result = deriveAndWrite({}, withRunError(make().ports));
+
+  expect(result.status).toBe(status);
+  expect(result.lists).toContainEqual(runErrorItem);
+});
+
 it("writes a case's explicit raise even when its project default and every factor stay put", () => {
   const source = testSource.replace('it("outer", () => {}, OUTER);', 'it("outer", () => {});');
   const { ports, files } = fixture(prior, source, 1200, 200, 1);
@@ -439,6 +471,37 @@ function firstFixture(table = firstTable, source = firstSource): Fixture {
 }
 
 const firstOptions = { first: true, namedRuns: [{ id: "110", kind: "lifted" }], liftCapMs: cap } as const;
+
+it.each([
+  { status: "written", table: firstTable },
+  { status: "stopped", table: { ...firstTable, settings: { ...firstTable.settings, ceilingShare: 0.0005 } } },
+])("includes a run error limit in the first derivation's $status output", ({ status, table }) => {
+  const { ports } = firstFixture(table);
+
+  const result = deriveAndWrite(firstOptions, withRunError(ports));
+
+  expect(result.status).toBe(status);
+  expect(result.lists).toContainEqual(runErrorItem);
+});
+
+it.each([
+  { mode: "later", options: {}, make: () => fixture(prior, testSource, 3000) },
+  { mode: "first", options: firstOptions, make: () => firstFixture() },
+])("includes a run error limit in the recorded digest of a $mode derivation and reproduces it on replay", ({ options, make }) => {
+  const { ports, files } = make();
+  const original = new Map(files);
+  const recordedPorts = withRunError(ports);
+  const written = deriveAndWrite(options, recordedPorts);
+  if (written.status !== "written") throw new Error(JSON.stringify(written));
+  const table = readTableFile(files.get(tablePath) ?? "");
+  for (const [path, text] of original) files.set(path, text);
+
+  expect(replayDerivation(table, recordedPorts)).toEqual({ status: "matched", digest: written.record.outputDigest });
+  expect(replayDerivation(table, withRunError(ports, "Test timed out in 5001ms."))).toEqual({
+    status: "different", expected: written.record.outputDigest, actual: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+  });
+  expect(files).toEqual(original);
+});
 
 it("writes the complete ladder, every site's class and the cap with the first record", () => {
   const table: DerivationTableFile = { ...firstTable, reviewedInputs: [

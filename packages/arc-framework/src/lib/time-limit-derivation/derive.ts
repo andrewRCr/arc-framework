@@ -146,7 +146,8 @@ function prepareRaises(context: DerivationContext): PreparedDerivation | Unchang
     nameClass: linuxMs => `derived${linuxMs}ms` });
   const stops = readStops({ ...reading, margin: settings.margin, declarations, plan });
   const edits = planSourceEdits({ plan, mapping, index, port: source, table: prior, readAt });
-  const lists = [...mapping.listings, ...plan.listed, ...stops.flagged, ...stops.listed, ...stops.held, ...edits.listed];
+  const lists = [...mapping.listings, ...plan.listed, ...stops.flagged, ...stops.listed, ...stops.listedRunErrors, ...stops.held,
+    ...edits.listed];
   if (edits.edits.length === 0 && FIT_PLATFORMS.every(platform => plan.factors[platform] === table.factors[platform])) {
     return { status: "unchanged", written: [], record: table.derivation, lists };
   }
@@ -295,7 +296,8 @@ function prepareFirst(context: DerivationContext): PreparedDerivation | Derivati
     const sizing = listed.filter((item): item is Extract<Listed, { kind: "too-slow" | "default-case" }> =>
       item.kind === "too-slow" || item.kind === "default-case");
     const stops = readStops({ ...reading, margin: settings.margin, declarations: reviewed.declarations, plan: { listed: sizing } });
-    return [...mapping.listings, ...scanned.listed, ...setups.listed, ...listed, ...stops.flagged, ...stops.listed, ...stops.held];
+    return [...mapping.listings, ...scanned.listed, ...setups.listed, ...listed, ...stops.flagged, ...stops.listed,
+      ...stops.listedRunErrors, ...stops.held];
   };
   const reason = "The proposed first derivation breaks a floor, pair or ceiling. Repair the listed limits and retry.";
   if (plan.status === "stopped") return stopped(reason, [...listings(plan.listed), ...plan.causes]);

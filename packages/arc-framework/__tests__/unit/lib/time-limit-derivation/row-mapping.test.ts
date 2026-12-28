@@ -445,8 +445,8 @@ describe("the fit's input", () => {
     expect(plan.raises.map(({ id, from, to }) => [short(id), from, to.name])).toEqual([
       [short(spot("__tests__/helpers/lifecycle.ts", "timeLimit(")), "interim90s", "derived160000ms"],
     ]);
-    expect(readStops({ timeLimits: reading.timeLimits, cases: reading.cases, margin: settings.margin,
-      declarations: mapping.declarations, plan })).toEqual({ flagged: [], listed: [], held: [] });
+    expect(readStops({ ...reading, margin: settings.margin, declarations: mapping.declarations, plan }))
+      .toEqual({ flagged: [], listed: [], listedRunErrors: [], held: [] });
   });
 
   it("gives every row of the reading one declaration or one listing, the same whatever order the input comes in", () => {

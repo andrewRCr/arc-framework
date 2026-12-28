@@ -8,12 +8,10 @@ import { wholeLimit } from "./limits.js";
 import type { RaisePlan } from "./plan.js";
 import type { CaseSamples, DurationSample } from "./samples.js";
 import { caseKey, slowestPasses, type CaseKey, type SlowestPasses } from "./slowest.js";
-import type { CaseTimeLimits, RowOrigin, TimeLimitStop, UnclassifiedReason } from "./timeouts.js";
+import type { RowOrigin, RunErrorLimit, TimeLimitReading, TimeLimitStop, UnclassifiedReason } from "./timeouts.js";
 
 /** what the stops are read against */
-export interface StopReadingInput {
-  /** the reading's stops and unclassified rows by case */
-  readonly timeLimits: readonly CaseTimeLimits[];
+export interface StopReadingInput extends TimeLimitReading {
   /** the cases' passing samples among the runs read */
   readonly cases: readonly CaseSamples[];
   /** the multiplier above 1 a limit must reach over a sample to cover it */
@@ -52,6 +50,9 @@ export type ListedStop = PlacedStop & (
   | { readonly kind: "too-slow"; readonly id: string; readonly limitMs?: number }
 );
 
+/** a limit among the run errors, with no task to attribute it to */
+export type ListedRunError = RunErrorLimit & { readonly kind: "run-error-limit" };
+
 /** why a case is held off the come-down list, with the platform, run and archive that showed it */
 export type HoldReason = RowOrigin & { readonly platform: DerivationPlatform } & (
   /** a time-limit stop of its own */
@@ -75,6 +76,8 @@ export interface StopReading {
   readonly flagged: readonly SuspectedHang[];
   /** by kind as declared, then platform, file, name, run and archive */
   readonly listed: readonly ListedStop[];
+  /** by platform, run, archive, source, timer and message lines */
+  readonly listedRunErrors: readonly ListedRunError[];
   /** by file and name, each case's reasons by platform, run, archive and cause */
   readonly held: readonly HeldCase[];
 }
@@ -182,6 +185,13 @@ function stopsInOrder<T extends PlacedStop & { readonly kind: string }>(items: r
     [String(kinds.indexOf(kind)), platformRank(platform), file, fullName, stop.runId, stop.artifactName]);
 }
 
+function listRunErrors(limits: readonly RunErrorLimit[]): ListedRunError[] {
+  const listed = limits.filter(({ platform }) => readPlatforms.has(platform))
+    .map((limit): ListedRunError => ({ kind: "run-error-limit", ...limit }));
+  return inOrder(listed, ({ platform, runId, artifactName, source, timer, firstLine, outerLine }) =>
+    [platformRank(platform), runId, artifactName, source, timer, firstLine, outerLine ?? ""]);
+}
+
 // every case the reading or the samples know, by file; a suite's or file's own name is no case
 function casesByFile({ timeLimits, cases }: StopReadingInput): Map<string, CaseKey[]> {
   const known = new Map<string, CaseKey>();
@@ -243,6 +253,7 @@ export function readStops(input: StopReadingInput): StopReading {
   return {
     flagged: stopsInOrder(outcomes.flatMap(({ flagged }) => flagged ?? []), flagOrder),
     listed: stopsInOrder(outcomes.flatMap(({ listed }) => listed ?? []), listOrder),
+    listedRunErrors: listRunErrors(input.runErrorLimits),
     held: heldCases(input),
   };
 }

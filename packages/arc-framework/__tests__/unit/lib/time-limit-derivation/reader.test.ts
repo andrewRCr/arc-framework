@@ -5,6 +5,7 @@ import { collectCaseSamples } from "../../../../src/lib/time-limit-derivation/sa
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../../../src/lib/test-cost/metrics.js";
 import { readRunReports, type NamedDerivationRun } from "../../../../src/lib/time-limit-derivation/runs.js";
 import { describeReading, readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
+import { readStops } from "../../../../src/lib/time-limit-derivation/stops.js";
 import type { CaseTimeLimits, TimeLimitStop, UnclassifiedRow } from "../../../../src/lib/time-limit-derivation/timeouts.js";
 import type { PortabilityError, PortabilityRunError, PortabilityTask } from "../../../../src/lib/portability-record.js";
 import type { KnownFailureEntry } from "../../../../src/lib/portability-known-failures.js";
@@ -809,6 +810,35 @@ it("returns each time limit among a record's run errors with its run, archive, p
       firstLine: "Command failed: git fetch origin" },
     { runId: "104", artifactName: macOS, platform: "macOS", source: "thrown", timer: "helper", ...helperLines },
   ]);
+});
+
+it("lists each Windows and macOS run time limit separately with its origin and message lines", () => {
+  const firstLine = "Command timed out after 2000 milliseconds: git status";
+  const outerLine = "git status did not complete";
+  const helper = error(`${firstLine}\n\nstderr: (none)`, "TestTimeLimitError");
+  const wrapped = error(`${outerLine}\ncommand details`, "GitProcessError", [{ name: helper.name, message: helper.message }]);
+  const errors = [
+    { source: "unhandled", error: hookLimit }, { source: "unhandled", error: wrapped },
+    { source: "unhandled", error: helper }, { source: "unhandled", error: caseLimit },
+    { source: "unhandled", error: caseLimit }, { source: "close", error: ordinary },
+  ] satisfies readonly PortabilityRunError[];
+  const port = fakePort([night("104")], {}, { "104": {
+    [macOS]: { files: recorded("darwin", [fileTask], undefined, errors) },
+    [windows]: { files: recorded("win32", [fileTask], undefined, errors) },
+  } });
+
+  const reading = readDerivation({ nights: 1 }, [], port);
+  const stops = readStops({ ...reading, margin: 1.25, declarations: [], plan: { listed: [] } });
+  const expected = (platform: string, artifactName: string) => {
+    const origin = { kind: "run-error-limit", runId: "104", artifactName, platform, source: "unhandled" };
+    const testLimit = { ...origin, timer: "case", firstLine: "Test timed out in 5000ms." };
+    return [testLimit, testLimit,
+      { ...origin, timer: "helper", firstLine }, { ...origin, timer: "helper", firstLine, outerLine },
+      { ...origin, timer: "hook", firstLine: "Hook timed out in 10000ms." }];
+  };
+
+  expect(stops).toEqual({ flagged: [], listed: [], held: [],
+    listedRunErrors: [...expected("Windows", windows), ...expected("macOS", macOS)] });
 });
 
 it("names a helper's stop and run error by its TestTimeLimitError's own first line, beside the error that carries it", () => {

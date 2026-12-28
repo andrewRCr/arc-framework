@@ -64,7 +64,7 @@ function defaultCase(id: string, fullName: string, outcome: "fits" | "too-slow")
 
 function read(timeLimits: readonly CaseTimeLimits[], cases: readonly CaseSamples[] = [],
   changes: Partial<StopReadingInput> = {}): StopReading {
-  return readStops({ timeLimits, cases, margin: 1.25, declarations: [], plan: { listed: [] }, ...changes });
+  return readStops({ timeLimits, runErrorLimits: [], cases, margin: 1.25, declarations: [], plan: { listed: [] }, ...changes });
 }
 
 describe("helper and hook stops", () => {
@@ -205,6 +205,22 @@ describe("case stops", () => {
 });
 
 describe("cases held off the come-down list", () => {
+  it("leaves every other stop result intact and omits the Linux run limit", () => {
+    const timeLimits = [group("Windows", "cut", [caseStop("Windows", 5000)]),
+      group("macOS", "fails in a hook", [stop("macOS", { timer: "hook", firstLine: hookLine })])];
+    const baseline = read(timeLimits);
+    const { listedRunErrors, ...remaining } = read(timeLimits, [], { runErrorLimits: [
+      { runId: "104", artifactName: archives.Linux, platform: "Linux", source: "unhandled", timer: "case",
+        firstLine: "Test timed out in 5000ms." },
+      { runId: "104", artifactName: archives.Windows, platform: "Windows", source: "thrown", timer: "hook",
+        firstLine: hookLine },
+    ] });
+
+    expect(listedRunErrors).toEqual([{ kind: "run-error-limit", runId: "104", artifactName: archives.Windows,
+      platform: "Windows", source: "thrown", timer: "hook", firstLine: hookLine }]);
+    expect({ ...remaining, listedRunErrors: [] }).toEqual(baseline);
+  });
+
   it("flags and lists nothing for a Linux stop", () => {
     const timeLimits = [
       group("Linux", "cut on Linux", [caseStop("Linux", 5000)]),
@@ -279,6 +295,7 @@ describe("cases held off the come-down list", () => {
 
 it("reads the same flags, lists and held cases in a fixed order whatever the order of its input", () => {
   const input: StopReadingInput = {
+    runErrorLimits: [],
     timeLimits: [
       group("Windows", "a slow case", [caseStop("Windows", 60_000), caseStop("Windows", 60_000, {}, "103")]),
       group("Windows", "b flaky", [caseStop("Windows", 5000), caseStop("Windows", 5000, {}, "103")]),
