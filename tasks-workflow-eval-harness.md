@@ -50,16 +50,13 @@ build will meet.
   and a build of another commit can never stand in for it.
 
     - `[ ]` **1.2.a Pack and install the CLI of a named commit**
-        - The commit is built in a clone of its own in the work folder, never in a worktree, which ARC would count as
-          one of the project's checkouts. The pack is then installed as a user would install it.
-        - The clone is kept with its dependencies, because 4.1.c runs that commit's own code.
-        - This step has the network and no trial does, so it runs only for a commit the person names.
-        - The tests use a made-up repository that packs in seconds.
-        - Build `test-first` (one behavior at a time):
-            - a build is reused for its own commit and for no other
-            - a build that failed or stopped halfway is not reused
-            - a commit the repository does not have is refused by name
-        - Then build one real commit other than the checkout's own, and run the `arc` it installs.
+        - `arcbuild.build` resolves a name to a full commit, checks it out in a clone that stands by itself, installs
+          its locked dependencies, packs its CLI and installs the pack in an empty folder. A commit on no branch builds
+          too. The clone and its dependencies are kept.
+        - A build is marked finished last, with its commit, and only that commit's marked build is used again. npm reads
+          neither the user's settings nor any credential in the environment.
+        - `python3 -m evals.harness build <commit>` built two real commits other than the checkout's own in about 35
+          seconds each, and the `arc` they install runs.
 
     - `[ ]` **1.2.b Bring in the practice project**
         - `evals/project/` holds `shelf`, its settled spec and its task list, from `fixtures/shelf` and `seed/` in the
