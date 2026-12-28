@@ -354,3 +354,20 @@
 - _Placement:_ split from `naming-conventions`' inbound entry `25b8e4e7`. That unit's sweep renames decided visible
   terms and adds no mechanism, so the convention, field and guard move here with their only consumer; entry
   `640e3cc1`'s note that `naming-conventions` owns the convention no longer holds.
+
+### `[ ]` **Draw direction from `DIRECTION.PROJECT`'s order, with one rule for Now, Next and Later**
+
+- _Shapes:_ `§ Unknowns "Direction's home"; the horizon render mode; § Dependencies and Sequencing.`
+- _Created:_ `2026-12-28`
+- _Id:_ `25680869`
+
+- _Observation:_ direction's home is `goal-aware-direction`'s `DIRECTION.PROJECT`: outcomes as headings, in order, each
+  with its work in order beneath and a reason for each place. Nobody types a band. ARC works out Now, Next and Later
+  where it prints the order: an entry is Now while its work is running; one that is not running is Next when it sits
+  under an outcome that has running work, and Later otherwise. That rule is a first setting and may change with use. No
+  cohort with that unit is planned: `next-work-recommender` is a unit of its own, after `work-item-relations`.
+
+- _Approach:_ where this unit's view prints Now, Next and Later, use that one rule, with the written order in priority's
+  place. How the order is drawn on this view is this unit's to design; `arc status --project` prints it first.
+
+- _Captured during:_ `goal-aware-direction` draft-design, the readiness pass.
