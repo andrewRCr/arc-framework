@@ -42,7 +42,7 @@ import { requireCurrentReviewPublication, singletonPublicationLineage } from "./
 
 const CriteriaEditReplySchema = z.strictObject({ ...ReviewAskReplyShape, action: z.literal("revise"), change: CriteriaAskEditSchema });
 const CriteriaApprovalReplySchema = ReviewAskApprovalReplySchema.extend({
-  approval: ReviewAskApprovalReplySchema.shape.approval.omit({ restartCause: true }),
+  approval: ReviewAskApprovalReplySchema.shape.approval.omit({ restartCauses: true }),
 });
 export const RespondCriteriaRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),

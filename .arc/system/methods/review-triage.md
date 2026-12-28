@@ -242,8 +242,7 @@ fixes.
 - **A design unit's fix made after publication** adds two questions to the ask: does it change a shipped outcome, and
   does it add a deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
 - **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
-  stop][recurrence], and add `reply.approval.restartCause` only where the Owner decides on that cause; approving a
-  repair does not.
+  stop][recurrence]. List the causes the Owner chooses to restart in `reply.approval.restartCauses`.
 - **An accepted stop or a ceiling choice** in the report is the Owner's to take in the same reply: record the stop by
   [code-review's stop line][stop-line], and carry another complete pass as [review-response][review-response] says.
 

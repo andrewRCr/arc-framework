@@ -15,7 +15,7 @@ import { CandidateVerificationApplicabilitySchema } from
 import { HostedTargetSchema } from "../hosted/request.js";
 import { ReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
 import { ReviewFixTagsSchema, validateReviewFixTags, type ReviewFixTags } from "./review-report-inputs.js";
-import { ApprovedDispositionSetSchema } from "./disposition-records.js";
+import { StoredApprovedDispositionSetSchema } from "./disposition-records.js";
 import {
   FixAuthorizationConsumptionSchema,
   FixAuthorizationSchema,
@@ -81,7 +81,7 @@ export const DeliveryMemberReviewFixResponseSchema = z.strictObject({
 export type DeliveryMemberReviewFixResponse = z.infer<typeof DeliveryMemberReviewFixResponseSchema>;
 
 export const ApprovedDispositionLineageNodeSchema = z.strictObject({
-  approvedDisposition: ApprovedDispositionSetSchema,
+  approvedDisposition: StoredApprovedDispositionSetSchema,
   advisoryFixTags: ReviewFixTagsSchema.optional(),
   responsePolicyRequest: ReviewPolicyCommandRequestSchema,
   // Approval is durable before policy projection. An interrupted projection may be

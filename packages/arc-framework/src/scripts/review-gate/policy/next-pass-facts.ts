@@ -68,8 +68,7 @@ function reviewCauseFacts(looks: readonly NextPassFacts["fixChecksSinceLastCompl
     const set = proposed?.dispositionSet.producerId === producerId ? proposed.dispositionSet : approved;
     // the answer's own restart belongs to later looks, while predecessor approvals still apply
     const restarts = record?.approvedDispositionLineage.flatMap(({ approvedDisposition: { approval, dispositionSet } }) =>
-      approval.restartCause === undefined || dispositionSet.dispositionSetId === proposed?.dispositionSet.dispositionSetId
-        ? [] : [approval.restartCause]) ?? [];
+      dispositionSet.dispositionSetId === proposed?.dispositionSet.dispositionSetId ? [] : approval.restartCauses ?? []) ?? [];
     return { producerId, findings: set?.findings ?? [], restarts, completePass: coverage === "complete" };
   }));
 }

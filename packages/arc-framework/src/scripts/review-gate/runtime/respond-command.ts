@@ -7,7 +7,7 @@ import { ReviewFixTagsSchema, ReviewReportInputSchema } from "../core/review-rep
 import { CriteriaResponseProposalSchema, type CriteriaResponseProposal, type EarlierCodePass,
   type ReviewAdversarialRecordEnvelope } from "../core/adversarial-record-schema.js";
 import type { ReviewProposalClosure } from "../review-closure-schema.js";
-import { requireCompleteReviewReply, requireCurrentReviewAsk, ReviewAskApprovalReplySchema, ReviewAskEditSchema,
+import { requireCauseRestarts, requireCompleteReviewReply, requireCurrentReviewAsk, ReviewAskApprovalReplySchema, ReviewAskEditSchema,
   ReviewAskReplyError, ReviewAskRevisionReplySchema, requirePostPublicationFixAnswers,
   reviewResponseAsk, reviewResponseGroups } from "../core/review-response-ask.js";
 import { approveDispositionState } from "../core/dispositions.js";
@@ -2153,6 +2153,7 @@ async function approveResponseOffer(input: {
   if (reply.approval.approvedBy !== source.actors.approverIdentity) {
     throw new ReviewAskReplyError(`The reply names approver ${reply.approval.approvedBy}. Reissue it with the active Owner's approval.`);
   }
+  requireCauseRestarts(proposal, offer.payload.provisionalPassAssessment.recurrenceStops, reply.approval.restartCauses);
   const answers = fixRoundAnswers(reply.postPublicationFixAnswers);
   const dispositions = approveDispositionState({ proposed: proposal, ...reply.approval });
   const approved = StandardRespondApprovedRequestSchema.parse({ schemaVersion: 1, source: request.source,

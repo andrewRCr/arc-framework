@@ -3,7 +3,7 @@ import { z } from "zod";
 import { validateReviewEvidenceContent } from "./validation.js";
 import { ApprovedDispositionRecordSchema, ErrandReviewBindingSchema, ErrandReviewFixResponseSchema,
   DeliveryMemberReviewFixResponseSchema } from "../../../../../scripts/review-gate/core/advisory-records.js";
-import { DispositionSetSchema, StandardDispositionSetSchema, DispositionApprovalSchema } from "../../../../../scripts/review-gate/core/disposition-records.js";
+import { DispositionSetSchema, StandardDispositionSetSchema, StoredDispositionApprovalSchema } from "../../../../../scripts/review-gate/core/disposition-records.js";
 import { ReviewCanonicalDigestSchema } from "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { LaneResponsePerformanceSchema, HostedSettlementEvidenceSchema, HostedDispositionFindingActionSchema } from
   "../../../../../scripts/review-gate/core/operation-state-schema.js";
@@ -29,7 +29,7 @@ const ReviewEvidenceObjectSchema = z.strictObject({
   result: z.strictObject({ outcomeKey: z.string().min(1).refine((key) => !key.includes("/"), "outcome key is one path segment"),
     resultDigest: ReviewCanonicalDigestSchema }),
   binding: ReviewEvidenceBindingSchema,
-  dispositionSet: DispositionSetSchema, approval: DispositionApprovalSchema,
+  dispositionSet: DispositionSetSchema, approval: StoredDispositionApprovalSchema,
   advisoryFixTags: ReviewFixTagsSchema.optional(),
   predecessorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),
   successorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),

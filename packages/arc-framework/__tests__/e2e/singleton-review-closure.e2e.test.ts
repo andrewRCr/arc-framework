@@ -828,7 +828,7 @@ it("closes at the ceiling after a major criteria gap and its code difference are
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
 }, testTimeout);
 
-async function seedCauseLook(f: Fixture, logicalPass: number, restartCause?: string): Promise<string> {
+async function seedCauseLook(f: Fixture, logicalPass: number, restartCauses?: string[]): Promise<string> {
   const { family } = createReviewCompositionContext({ ...f, workItem: f.owner });
   if (family.mode !== "stored" || f.owner.type !== "work-item" || f.owner.uid === undefined) {
     throw new Error("Expected a native singleton");
@@ -849,14 +849,14 @@ async function seedCauseLook(f: Fixture, logicalPass: number, restartCause?: str
   const proposal = proposeDispositionSet(createDispositionSet({ ...fields, findings: fields.findings.map(finding =>
     ({ ...finding, cause: finding.findingId })) }));
   const { approval, dispositionSet } = approveDispositionState({
-    proposed: proposal, approvedAt: outcome.endedAt, approvedBy: "test-user", restartCause,
+    proposed: proposal, approvedAt: outcome.endedAt, approvedBy: "test-user", restartCauses,
   });
   const approved = composeReviewDispositionRecord(outcome, [{ ...evidence, dispositionSet, approval,
     binding: { kind: "singleton", singleton: { workUnit: SlugSchema.parse(slug), uid: f.owner.uid, headSha: f.head } },
   }], f.owner);
   const approvalPort = { ...family.ports, now: () => outcome.endedAt, readProjectId: async () => f.repositoryId };
   const written = await publishNativeReviewApproval({ ...approvalPort, record: approved });
-  if (restartCause !== undefined) {
+  if (restartCauses !== undefined) {
     const stored = await family.ports.dispositions.readDispositionRecord(outcome.attemptId);
     if (stored === null) throw new Error("Expected the approved restart");
     expect(await publishNativeReviewApproval({ ...approvalPort, record: stored })).toEqual(written);
@@ -870,7 +870,7 @@ it("reads a saved cause restart in a later process and counts only the launched 
   if (family.mode !== "stored") throw new Error("Expected native review records");
   await family.ports.outcomes.create(f.prior);
   const first = await seedCauseLook(f, 3);
-  const second = await seedCauseLook(f, 5, "lookup");
+  const second = await seedCauseLook(f, 5, ["lookup"]);
   const third = await seedCauseLook(f, 7);
   const later = readResult(await f.review(["lane", "read"], { schemaVersion: 1 }), 0);
   expect(later).toMatchObject({ state: "ready", payload: { facts: {

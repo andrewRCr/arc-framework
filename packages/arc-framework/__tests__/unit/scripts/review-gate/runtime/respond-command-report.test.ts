@@ -406,12 +406,17 @@ it("refuses a reply when the ceiling choice changes and approves the reissued as
     .toMatchObject({ state: "ready-to-fix" });
 });
 
-it.each(["interrupted", "completed"] as const)("accepts the same restart answer after the pass save is %s", async initialSave => {
-  const records = fixture(undefined, undefined, undefined, "whole-target", 3);
-  const earlier = [fixture(), fixture(undefined, undefined, undefined, "whole-target", 2)];
-  const cause = "lookup";
-  const dispositions = earlier.map(look => approvedRecord(localResult(look),
-    [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "defer", cause }]));
+it.each(["interrupted", "completed", "revised"] as const)("releases stopped repairs only with the Owner's restart or a revised reply (%s)", async initialSave => {
+  const causes = ["lookup", "ordering"];
+  const look = (pass: number) => {
+    const records = fixture(undefined, undefined, undefined, "whole-target", pass);
+    const second = { ...records.finding, findingId: "order-boundary", sourceOrdinal: 2 };
+    return { ...records, receipt: { ...records.receipt, findings: [records.finding, second] } };
+  };
+  const records = look(3);
+  const earlier = [look(1), look(2)];
+  const dispositions = earlier.map(prior => approvedRecord(localResult(prior),
+    causes.map(cause => ({ sourceVerification: "verified", verifiedSeverity: "major", disposition: "defer", cause }))));
   const progress: LaneProgressState = { schemaVersion: 1, semanticsVersion: "review-operation/v1", kind: "lane-progress",
     lane: "standard", operationId: "standard-lane", updatedAt: records.operation.updatedAt,
     repositoryId: records.operation.repositoryId, lineage: records.operation.lineage, completedPasses: 3,
@@ -436,24 +441,47 @@ it.each(["interrupted", "completed"] as const)("accepts the same restart answer 
   if (initialSave === "interrupted") savePass.mockRejectedValueOnce(new Error("pass save failed"));
   deps.readAnsweredPassHold = async () => savePass;
   const base = proposalRequest(records);
-  const request = { ...base, proposal: { ...base.proposal, findings: base.proposal.findings.map(finding => ({ ...finding, cause })) },
-    report: { ...base.report, groups: [{ groupId: "code", read: "code", title: "Repair", findingIds: [records.finding.findingId] }] } };
+  const findings = records.receipt.findings.map(({ findingId }, index) => ({
+    ...base.proposal.findings[0], findingId, cause: causes[index],
+  }));
+  const findingIds = findings.map(({ findingId }) => findingId);
+  const forEachFinding = <T extends { findingId: string }>(row: T) => findingIds.map(findingId => ({ ...row, findingId }));
+  const request = { ...base, proposal: { ...base.proposal, findings },
+    report: { ...base.report, tags: forEachFinding(base.report.tags[0]), fails: forEachFinding(base.report.fails[0]),
+      triggers: forEachFinding(base.report.triggers[0]), groups: [{ groupId: "code", read: "code", title: "Repair", findingIds }] } };
   const first = await respondToReviewCommand(request, deps);
   if (first.state !== "awaiting-approval" || first.payload.ask === undefined) throw new Error("expected a bound ask");
-  expect(first.payload.provisionalPassAssessment.recurrenceStops).toMatchObject([{ cause }]);
+  expect(first.payload.provisionalPassAssessment.recurrenceStops).toMatchObject(causes.map(cause => ({ cause })));
   const { reference, revision, groups } = first.payload.ask;
   const policy = policyRequest(records);
   const passes = { exhaustedPassCount: 3, nextPass: 4 };
   const answer = { ...request, reply: { action: "approve", reference, revision, groupIds: groups.map(group => group.groupId),
-    approval: { approvedBy: records.authority.authorIdentity, approvedAt: "2026-07-23T20:00:00Z", restartCause: cause },
+    approval: { approvedBy: records.authority.authorIdentity, approvedAt: "2026-07-23T20:00:00Z" },
     policyRequest: { ...policy, completedPasses: 3, ceilingOverride: { lane: policy.lane, target: policy.target, ...passes } },
     conditionalNextPassAuthorization: { authorizedBy: records.authority.authorIdentity, ...passes } } };
-  if (initialSave === "interrupted") {
-    await expect(respondToReviewCommand(answer, deps)).rejects.toThrow("pass save failed");
-  } else {
-    await expect(respondToReviewCommand(answer, deps)).resolves.toMatchObject({ state: "ready-to-fix" });
+  await expect(respondToReviewCommand(answer, deps)).rejects.toThrow(/lookup.*ordering.*restart.*revise/isu);
+  const partial = { ...answer, reply: { ...answer.reply, approval: { ...answer.reply.approval, restartCauses: ["lookup"] } } };
+  await expect(respondToReviewCommand(partial, deps)).rejects.toThrow(/causes: ordering\./iu);
+  expect(savePass).not.toHaveBeenCalled();
+  expect(await deps.dispositionStore.readDispositionRecord(records.operation.operationId)).toBeNull();
+  if (initialSave === "revised") {
+    const revised = await respondToReviewCommand({ ...request, reply: { action: "revise", reference, revision,
+      change: { read: "code", findingId: "order-boundary", disposition: "defer" } } }, deps);
+    if (revised.state !== "awaiting-approval" || revised.payload.ask === undefined) throw new Error("expected the revised ask");
+    await expect(respondToReviewCommand({ ...partial, edits: revised.payload.ask.edits,
+      reply: { ...partial.reply, revision: revised.payload.ask.revision } }, deps)).resolves.toMatchObject({
+      state: "ready-to-fix", payload: { fixAuthorization: { authorizedFindingIds: [records.finding.findingId] } },
+    });
+    return;
   }
-  await expect(respondToReviewCommand(answer, deps)).resolves.toMatchObject({ state: "ready-to-fix" });
+  const restarted = { ...answer, reply: { ...answer.reply, approval: { ...answer.reply.approval, restartCauses: causes } } };
+  if (initialSave === "interrupted") {
+    await expect(respondToReviewCommand(restarted, deps)).rejects.toThrow("pass save failed");
+  } else {
+    await expect(respondToReviewCommand(restarted, deps)).resolves.toMatchObject({ state: "ready-to-fix" });
+  }
+  await expect(respondToReviewCommand(restarted, deps)).resolves.toMatchObject({ state: "ready-to-fix",
+    payload: { dispositions: { approval: { restartCauses: causes } } } });
 });
 
 it("requires a complete group reply and recovers both approval writes before releasing fixes", async () => {

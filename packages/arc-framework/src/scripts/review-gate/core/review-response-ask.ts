@@ -5,7 +5,8 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import type { CriteriaResponseProposal } from "./adversarial-record-schema.js";
 import { findingLabels } from "./findings-report.js";
-import { DispositionApprovalSchema } from "./disposition-records.js";
+import { DispositionApprovalSchema, type ProposedDispositionSet } from "./disposition-records.js";
+import type { ReviewCauseRecurrence } from "./review-cause-facts.js";
 import type { ReviewResult } from "./review-result.js";
 import { requireExactIdentities, ReviewFixAnswerSchema, ReviewReportInputError, type ReviewFindingGroup,
   type ReviewFixAnswer, type ReviewFixQuestion } from "./review-report-inputs.js";
@@ -40,7 +41,7 @@ export const ReviewAskRevisionReplySchema = z.strictObject({
 });
 export const ReviewAskApprovalReplySchema = z.strictObject({
   ...ReviewAskReplyShape, action: z.literal("approve"), groupIds: z.array(z.string().trim().min(1)).min(1),
-  approval: DispositionApprovalSchema.pick({ approvedBy: true, approvedAt: true, restartCause: true }),
+  approval: DispositionApprovalSchema.pick({ approvedBy: true, approvedAt: true, restartCauses: true }),
   postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
 });
 export const ReviewResponseAskSchema = z.strictObject({
@@ -69,6 +70,18 @@ export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined,
 export function requireCompleteReviewReply(ask: ReviewResponseAsk | undefined, groupIds: readonly string[]): void {
   requireExactIdentities("reply.groupIds", ask?.groups.map(group => group.groupId) ?? [],
     groupIds.map(findingId => ({ findingId })));
+}
+
+/** require an explicit restart for each stopped cause whose repairs the reply would release */
+export function requireCauseRestarts(proposal: ProposedDispositionSet, stops: readonly ReviewCauseRecurrence[] = [],
+  restarts: readonly string[] = []): void {
+  if (stops.length === 0) return;
+  const repairs = new Set(proposal.dispositionSet.findings.flatMap(finding =>
+    finding.disposition === "fix" && finding.cause !== undefined ? [finding.cause] : []));
+  const missing = stops.map(({ cause }) => cause).filter(cause => repairs.has(cause) && !restarts.includes(cause));
+  if (missing.length === 0) return;
+  throw new ReviewAskReplyError(`Repairs are stopped for these recurring causes: ${missing.join(", ")}. `
+    + "Include each cause the Owner restarts in reply.approval.restartCauses and retry, or revise its proposed repairs to defer or reject.");
 }
 
 /** require one answer pair per published fix, qualified by its read */

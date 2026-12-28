@@ -251,7 +251,7 @@ agent's own reading. Neither a falling count nor a tag alone settles the trend r
 in between. This sits beside the trend, which counts every look with a material instance of a cause, consecutive or not.
 
 - Approving a repair does not restart the count. Only the Owner's explicit decision on the cause does; in a code review
-  it is recorded with the approval that takes it, as `restartCause`.
+  the approval records each restarted cause in `restartCauses`.
 - The commands count a code review's causes by `cause` key and list one that reaches three in the look's ask. A fix's
   read that does not draw the cause leaves its count standing, and a complete pass without it ends it.
 - Count for yourself what has no key: a planning review, a criteria read, and the earlier instances of a cause you
