@@ -809,14 +809,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       drain (§ 10).
 
     - `[ ]` **6.3.R Build A13's come-down rules (A13)**
-        - Build § 8.4's first item as A13 amends it, reading the known-failures list from the checkout as the derivation
-          already does to mark a stop listed, and have a run that changes nothing print the runs and attempts it read
-          beside its lists (§ 8.6).
+        - Build § 8.4's first item as A13 amends it, reading the known-failures list from the checkout through
+          `readCheckoutKnownFailures`, as `deriveAndWrite` and `replayDerivation` already do, and have a run that
+          changes nothing print the runs and attempts it read beside its lists (§ 8.6).
         - Tests cover each of that item's conditions, among them a fast night pass beside a slow named-run pass of one
           case, a pass with no duration, an empty fit, a case at a limit a test checks leaving a factor listable, a case
           with no night pass under a listed file or suite failure holding its declaration and its platform's factor
-          while one with a night pass there does not, and a factor lowering under a hook default's floor; and the runs
-          and attempts beside an unchanged run's lists.
+          while one with a night pass there does not, a named scheduled run outside the window leaving that hold in
+          place, and a factor lowering under a hook default's floor; and the runs and attempts beside an unchanged run's
+          lists.
 
 ### `[x]` **6.4 Write the limit-model ADR — § 14**
 
