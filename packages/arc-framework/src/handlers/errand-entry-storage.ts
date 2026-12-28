@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import { legacyInboxEntryDigest } from "../lib/store/legacy-inbox-origin.js";
 import { removePartialOrigin, type EntryRemoval } from "../lib/inbox/partial-origin.js";
 import { selectQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
+import { dropPartialErrandQueueMember } from "../lib/inbox/errand-queue-drop.js";
 import { readQueueState } from "../lib/inbox/queue-storage.js";
 import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { bindStoreSyncPort } from "../lib/store/operational-sync.js";
 import { consumePull, writePullNotices } from "../lib/store/pull-consumption.js";
-import { prepareFullErrandStart } from "../lib/inbox/errand-start-entry.js";
+import { parseStartEntry, prepareFullErrandStart, preparePartialErrandStart } from "../lib/inbox/errand-start-entry.js";
 import { prepareErrandAdoption } from "../lib/inbox/errand-adoption.js";
 import { prepareErrandReturn, type ErrandReturn } from "../lib/inbox/errand-return.js";
 import type { ErrandStoreOptions } from "../lib/errand/store-runtime.js";
@@ -37,6 +38,10 @@ export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionI
   if (input.protection === "full" && literal !== undefined) {
     return prepareFullErrandStart({ slug, from: literal, ownerUid: randomUUID(), expectedVersion, fromOffer }, context);
   }
+  if (input.protection === "partial" && literal !== undefined) {
+    const named = parseStartEntry(literal, expectedVersion, fromOffer);
+    return named.status === "refused" ? named : preparePartialErrandStart(literal, named.result, context);
+  }
   const from = selected ? resolveInboxEntryOperand({ literal, stateOffBranch: true }) : undefined;
   return prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
 }
@@ -54,18 +59,22 @@ export async function prepareErrandEntryOperation(operation: "errand-open" | "er
   }
 }
 
-/** Drop partial-start queue references only after the identity-free provision succeeds.
- * @param result - Provision result.
- * @param partial - Protection posture.
- * @param writes - Queue mutation, when a captured entry was queued.
- * @param context - Invocation store.
- * @returns Runtime result, refusing a failed queue write without losing occupancy evidence.
- */
-export async function completePartialQueueDrop(result: ErrandOperationResult, partial: boolean, writes: readonly Mutation[], context: InboxContext): Promise<ErrandOperationResult> {
-  if (!context.store.capabilities.stateOffBranch || !partial || !writes.length || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
-  const written = await context.store.batch({ writes: [...writes], provenance: { verb: "errand-open", lifecycleAction: "open" } });
-  if (written.status === "refused") return { outcome: "error", operation: "errand-open", error: { code: "locus.errand-open.inbox", message: written.refusal.condition }, recommendedPromptText: written.refusal.remedy.text };
-  return result;
+/** finish post-open queue cleanup while preserving the successful opening result */
+export async function completePartialQueueDrop(result: ErrandOperationResult, partial: boolean, context: InboxContext): Promise<ErrandOperationResult> {
+  if (!context.store.capabilities.stateOffBranch || !partial || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
+  const named = parseStartEntry(result.originEntry ?? "");
+  if (named.status === "refused") return result;
+  let problem: string;
+  try {
+    const written = await dropPartialErrandQueueMember(named.result, context);
+    if (written.status === "ok") return result;
+    const { condition, remedy } = written.refusal;
+    problem = `${condition} ${remedy.text}`;
+  } catch (error) {
+    problem = error instanceof Error ? error.message : String(error);
+  }
+  return { ...result, recommendedPromptText: `${result.recommendedPromptText} The Errand remains open. `
+    + `Queue cleanup failed. ${problem} Remove ${result.originEntry} from the queue with arc errand queue set.` };
 }
 /** Read a full-protection return plan before destructive cleanup.
  * @param slug - Errand to abandon.

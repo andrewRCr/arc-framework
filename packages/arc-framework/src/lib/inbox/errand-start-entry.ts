@@ -11,8 +11,8 @@ import type { ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { formatErrandOffer } from "./offer-reference.js";
 import { selectQueueExecutionOffer, type QueueExecutionOffer } from "./offer.js";
-import { readQueueConflicts } from "./queue-conflicts.js";
-import { readQueueState, renderQueueSet, type QueueState } from "./queue-storage.js";
+import { dropStartedQueueMember } from "./errand-queue-drop.js";
+import { readQueueState, type QueueState } from "./queue-storage.js";
 import type { QueueReference } from "./queue-ranks.js";
 import { leavingReceipt, listCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
@@ -33,10 +33,9 @@ type StartRecords = { source: ResolvedEntryList; queue: QueueState; readings: En
 
 /** bind a full start to its capture's version before claim, and carry the same identity and version into each attempt */
 export async function prepareFullErrandStart(input: FullErrandEntryRequest, context: InboxContext): Promise<EntryVerdict<FullErrandEntryAdmission>> {
-  const match = /^(personal|project):([0-9a-f]{8})$/u.exec(input.from);
-  if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.",
-    "Read arc inbox personal or arc inbox project and use its qualified ID.");
-  const entry: StartEntry = { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion: input.expectedVersion, fromOffer: input.fromOffer };
+  const named = parseStartEntry(input.from, input.expectedVersion, input.fromOffer);
+  if (named.status === "refused") return named;
+  const entry = named.result;
   const notices = new Set<string>();
   const bound = { ...context, writeNotice: (line: string) => {
     if (!notices.has(line)) writePullNotices([line], context.writeNotice);
@@ -61,6 +60,26 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
     writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
     ...(resumed.resumes === undefined ? { planCompanions: () => planFullErrandEntry({ ...entry, expectedVersion: version }, destination.result, bound) } : {}) } };
+}
+
+/** read a qualified capture name with the version and offer the caller expects */
+export function parseStartEntry(from: string, expectedVersion?: string, fromOffer?: boolean): EntryVerdict<StartEntry> {
+  const match = /^(personal|project):([0-9a-f]{8})$/u.exec(from);
+  if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.",
+    "Read arc inbox personal or arc inbox project and use its qualified ID.");
+  return { status: "ok", result: { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion: expectedVersion, fromOffer: fromOffer } };
+}
+
+/** decide which version a partial Errand will hold before it occupies the checkout */
+export async function preparePartialErrandStart(from: string, entry: StartEntry, context: InboxContext): Promise<EntryVerdict<ErrandAdoption>> {
+  const read = await readErrandStartRecords(entry, context);
+  if (read.status === "refused") return read;
+  const checked = await judgeErrandStartEntry(entry, read.result, context);
+  if (checked.status === "refused") return checked;
+  const prior = await priorEndedErrand(entry, read.result, context);
+  if (prior.status === "refused") return prior;
+  return { status: "ok", result: { origin: { title: from, sourceDigest: null, executeBound: false, version: checked.result.version },
+    writes: [], ...prior.result } };
 }
 
 /** read a start's inbox and queue, and confirm an offered entry is still the queue's selection */
@@ -127,15 +146,4 @@ async function planFullErrandEntry(entry: StartEntry, destination: ResolvedEntry
   if (left !== undefined) return { status: "refused", refusal: left.refusal };
   if (planned === null) throw new Error("Expected full start entry writes");
   return { status: "ok", result: { writes: planned.writes, observations: planned.observations } };
-}
-
-async function dropStartedQueueMember(queue: QueueState, entry: QueueReference, context: InboxContext): Promise<Mutation[]> {
-  const keep = queue.members.filter(({ id, inbox }) => id !== entry.id || inbox !== entry.inbox);
-  if (keep.length === queue.members.length) return [];
-  const settled = new Set((await readQueueConflicts(queue.saved, context))
-    .flatMap(conflict => "entry" in conflict && conflict.entry === entry.id ? [conflict.id] : []));
-  const resolves = (queue.saved?.conflicts ?? []).filter(({ key }) => typeof key === "string" && settled.has(key));
-  const { content } = renderQueueSet(queue, keep, new Map());
-  return [{ action: "put", reference: queue.reference, expected: queue.saved?.version ?? null, content,
-    ...(resolves.length === 0 ? {} : { resolves }) }];
 }

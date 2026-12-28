@@ -625,7 +625,7 @@ async function runErrandOpenHandler(
       recommendedPromptText: "Inspect the retained identity or session locus evidence before retrying.",
     });
   }
-  result = await completePartialQueueDrop(result, protection === "partial", entryWrites, inboxContext);
+  result = await completePartialQueueDrop(result, protection === "partial", inboxContext);
   emitErrandOpenResult(reportPriorErrand(result, adoption.closed), opts.json === true);
 }
 
