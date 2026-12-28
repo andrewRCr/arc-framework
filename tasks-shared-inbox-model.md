@@ -301,7 +301,7 @@ refusal fails without the observation wherever the store alone would merge the o
     - `[x]` **3.4.c Close a partial Errand**
         - `removePartialOrigin` already observed its inbox. Tests now hold that, and a refusal gives its code.
 
-### `[ ]` **3.5 What a failed start undoes, keeps and says — D1.4, D1.10**
+### `[x]` **3.5 What a failed start undoes, keeps and says — D1.4, D1.10**
 
 - _Goal:_ After a failed start a person knows where the entry is and what to do next, and doing it works.
 
