@@ -104,3 +104,22 @@
   easy thing to do at the moment it was decided.
 
 - _Captured during:_ the 2026-12-28 review of what could start while that landing was awaited.
+
+### `[ ]` **Correct D4: the project direction document holds a chosen order**
+
+- _Shapes:_ `D4, the line on personal sequencing and VECTOR.PROJECT; § Dependencies / Coordination, the goal-aware-direction bullet.`
+- _Created:_ `2026-12-28`
+- _Id:_ `43e7700f`
+
+- _Observation:_ D4 says a personal order is an intent in `VECTOR.USER`, and that `VECTOR.PROJECT` holds outcomes, not
+  sequences, and keeps no orderings. `goal-aware-direction`'s design changed. Its documents are `DIRECTION.PROJECT` and
+  `DIRECTION.USER`, and each is an ordered list of what is wanted, an outcome or a piece of work, with the reason for
+  its place. So the project's chosen order now lives in the project document. It still never becomes an edge, and an
+  entry never states a wait: a wait shown beside an entry is read from the recorded dependency. The recommender, with
+  its capacity mode, moved to `next-work-recommender`.
+
+- _Approach:_ reword D4's line and the coordination bullet. A chosen order, the project's or a person's, is the order of
+  entries in `goal-aware-direction`'s documents, and this unit records what waits on what and at which point. Name
+  `next-work-recommender` as what reads typed edges for the critical path and the capacity mode.
+
+- _Captured during:_ `goal-aware-direction` draft-design, the readiness pass.
