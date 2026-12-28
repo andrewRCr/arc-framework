@@ -503,14 +503,9 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - The dates are those of the clones that saved, so a wrong clock shifts what counts as 30 days ago.
 
     - `[ ]` **5.2.b A list nearing its cap says so**
-        - A write that leaves any inbox or inbound list over 80% of the cap says so and names the list. That covers
-          every command that writes one, `arc save` included. Measure the list as stored after the write, because two
-          edits can pass 80% only once they are merged.
-        - Build `test-first` (one behavior at a time):
-            - a capture, a move that fills one of its two lists, an edit, a split, an abandon and an `arc save` each
-              warn and name the list
-            - a save merges with another session's capture, and only the merged list is over 80%: the save warns
-            - a refused write warns about nothing
+        - `fillingListWarnings` in `lib/store/filling-lists.ts` reads the sizes from the write's own result, so it adds
+          no read. Every command that writes a list passes it that result, a start, an abandon and a partial close
+          included.
 
 ### `[ ]` **5.3 Housekeeping asks only for decisions — D2.8, D3.2**
 
