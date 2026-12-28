@@ -12,32 +12,34 @@
 
 ## Continuity
 
-- **Readiness:** maturing. What a person writes, what ARC shows, how an entry leaves and the boundary with
-  `work-item-relations` are settled. What is open is five decisions for the Owner, then detail.
+- **Readiness:** maturing. What a person writes, what ARC shows, how an entry leaves, who may change it, the guards
+  against drift and the boundary with `work-item-relations` are settled. What is open is how distance is shown, and with
+  it the last rows of the purpose change.
 - **Scope in work:** the goals half of the purpose above, which is the two documents and the places ARC shows them. The
   recommender this unit was created for leaves for a unit of its own, which is decided (§ Scope boundary). § Carried for
-  the split holds its design until the cut moves it. The purpose line changes only by the Owner's decision, which is
-  open item 1.
+  the split holds its design until the cut moves it. The purpose line is rewritten once open item 1 closes.
 - **Resolved:**
-    - two documents in one shape, the project one built and shown first (§ What a person writes);
+    - two documents in one shape, `DIRECTION.PROJECT` and `DIRECTION.USER`, the project one built and shown first (§
+      What a person writes);
     - an entry is an ordered line for an outcome or a piece of work, with the reason for its place;
-    - outcomes are headings with their work in order beneath, and a plain list holds what comes later;
-    - a delivered or dropped entry leaves, and the document keeps no log (§ How an entry leaves);
+    - outcomes are headings with their work in order beneath, and a last list holds what serves no outcome yet;
+    - a delivered entry is removed by ARC when its last unit lands, a dropped one by a person, and the document keeps no
+      log (§ How an entry leaves);
     - before the first entry nothing changes but one line (§ What ARC shows);
+    - anyone who can push ARC's state can change the order (§ Who may change it);
+    - three guards against drift, the last a housekeeping step with one confirmation of the whole order after 30 days (§
+      Keeping it true);
     - order and reasons live here, waits and exclusions in `work-item-relations` (§ Boundary with
       `work-item-relations`);
     - `Priority` stays as it is, and an entry names whole units and cohorts.
 - **Open, for the Owner:**
-    1. the purpose line and done signal, and each cut beyond the split (§ Scope boundary lists them all);
-    2. who may change the project document (§ Who may change it);
-    3. whether ARC removes a delivered entry itself (§ How an entry leaves);
-    4. the documents' names (§ Unknowns and Assumptions);
-    5. the guards against drift: flags in the block, a third housekeeping step, and one confirmation of the whole order
-       after 30 days (§ Keeping it true).
+    1. whether ARC prints Now, Next and Later, worked out from the order and the records, and by which rule (§
+       Distance);
+    2. whether an entry gets an optional not-before date now, or only if its lack proves a problem (§ Distance).
 - **Open, detail:** how much of the order the block prints, what the personal document's template says, and the grammar
   for outcome headings.
-- **Next:** settle the five decisions; run the inbound pass over this unit's eleven entries; extract the recommender
-  with `arc decompose --extract`; assess readiness.
+- **Next:** settle the two decisions and rewrite the purpose line; run the inbound pass over this unit's eleven entries;
+  extract the recommender with `arc decompose --extract`; assess readiness.
 
 ---
 
@@ -54,20 +56,24 @@ start beside what is in motion, whether anything could be moving that is not, an
 that had dropped out of view. The third is this unit's. The first two are mostly the recommender's, and they need the
 order in a form it can read.
 
-That file also tested this draft's earlier shape, which was outcomes ("targets") in Now, Next and Later bands:
+That file also tested this draft's earlier shape, which was outcomes ("targets") in typed Now, Next and Later bands.
+What the trial showed, and what each finding argues for:
 
-- **It grew from 42 KB to 176 KB in eleven weeks,** mostly dated history and reasons under each target. The shape had no
-  place for a decision's past and no point at which an entry leaves.
-- **Daily use moved to a one-screen list** of what runs, what is next, in what order and why.
-- **What gets asked for is order with a reason.** Outcomes with bands rarely came up by name.
-- **It drifted.** State was typed in by hand, so it listed shipped units as active.
+- **It grew from 42 KB to 176 KB in eleven weeks,** mostly dated history and reasons under each target. An entry needs a
+  point at which it leaves, and the document must keep no log.
+- **It drifted.** State was typed in by hand, so it listed shipped units as active. Nothing ARC knows should be typed.
+- **Daily use moved to a one-screen list** of what runs, what opens next and what comes after the deadline, in order,
+  each with its reason. Order with a reason is what gets read, and that grouping is Now, Next and Later worked out from
+  state.
+- **The typed bands said little.** Seven of the trial's ten targets sat in Next, so the band did not say which came
+  first.
 
-A mock that put the whole current plan into the shape below came to 3 headings and 33 entries in 212 lines, 6.2 KB.
+A mock that put the whole current plan into the shape below came to 4 headings and 33 entries in 223 lines, 6.8 KB.
 
 ## What a person writes
 
-One document for the project, and one for each person who wants one, in the same shape. The purpose calls them
-`VECTOR.PROJECT` and `VECTOR.USER`; the names are open (§ Unknowns and Assumptions).
+One document for the project, `DIRECTION.PROJECT`, and one for each person who wants one, `DIRECTION.USER`, in the same
+shape.
 
 - **An entry is one thing the project wants:** an outcome, or a named piece of work. It has a title, the reason for its
   place (`Why here`), and optionally the design units or cohorts that deliver it (`Work`).
@@ -75,8 +81,8 @@ One document for the project, and one for each person who wants one, in the same
   a person types.
 - **An outcome is a heading** with its own reason, an optional date (`By`) and an optional test (`Done when`). The work
   toward it is listed beneath it, in order.
-- **A last list, "Later",** holds work that belongs to no outcome yet. It is a place to put things, and ARC does not
-  present it as something the project wants.
+- **A last list holds work that serves no outcome yet.** It is a place to put things, and ARC does not present it as
+  something the project wants. A goal that comes later is written as an outcome, not left in this list.
 - **An entry never states** a unit's state, what it waits on, or what may not run beside it. ARC reads the first two
   from the records each time it shows the entry (§ Keeping it true). The third is `work-item-relations`'s.
 - **A reason is a sentence or two about now.** When it changes, the new one replaces it.
@@ -106,7 +112,8 @@ The mock showed what this entry gives up against the current plan:
   state. Six of the plan's 33 entries are such.
 - **Work built as Errands** has no unit to name, so ARC shows nothing beside it.
 - **Ties.** The plan's order is partly a tie. The document makes every tie a choice.
-- **A planned start.** A date that is a planned start, not a deadline, has no field. It goes in the reason as words.
+- **Ready, but not yet.** With typed bands gone, and no field for a planned start, nothing a person types says that work
+  inside an outcome should wait. It goes in the reason as words (§ Distance).
 
 ## What ARC shows
 
@@ -158,11 +165,39 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 - **The count test.** If the added read moves a row of the test that counts store reads for these commands, the raise
   goes to the Owner at build, with both counts.
 
+## Distance
+
+**What shows distance is the outcomes in order, each with its date.** That holds only when later goals are outcomes too.
+The first mock put 17 of the plan's 33 entries after the first deadline with no outcome. The plan names one for most of
+them, a private beta. With it as the third outcome, 11 of the 17 sit under it and 6 serve none.
+
+**Open item 1: ARC also prints Now, Next and Later, and nobody types them.** The labels come from the order and the
+records each time the block is printed, so they cost no upkeep and cannot go stale by themselves.
+
+- **The lean, by outcome:** an entry is Now while its work is running. One that is not running is Next when it sits
+  under an outcome that has running work, and Later otherwise. Each outcome prints the count of each.
+- **On the mock's plan** that gives 8 Now, 8 Next and 17 Later, which is how the hand-kept list groups the same work.
+- **The other rule, first three:** the first three entries not running are Next, wherever they sit. It keeps Next short
+  in a long outcome and works in a document with no outcomes. On the mock's plan it gives 8, 3 and 22, and differs from
+  the lean on five entries.
+- **Labels on outcomes instead** say less: two outcomes are in work at once here, so both read Now.
+- **What it gets wrong:** a unit that is held by choice and that nobody paused reads Now, because its record says it is
+  in design. Two entries in the mock are such. A label is as true as the records.
+- **What it changes:** the last list cannot be called "Later"; the three entries session start lists between units and
+  Next become one rule or take two names; `roadmap-tooling`, which plans the same three labels from state, dependencies
+  and priority, takes this rule with the written order in priority's place.
+- **Typed bands stay cut either way.**
+
+**Open item 2: a not-before date.** Typed bands and a planned start date were the two ways to say "ready, but not yet"
+for work inside an outcome, and both are gone. The lean is to leave it as words in the reason, and to add an optional
+not-before date on an entry only if that proves a problem. The mock has one clear case, a docs pass that starts
+mid-January.
+
 ## How an entry leaves, and where its past goes
 
 - **Delivered.** When the last unit an entry names lands, ARC removes the entry in the same act and records it as done,
   with the unit's name as the reason. Nobody is asked. `shared-inbox-model` does the same for the entry a partial Errand
-  closes (`spec-shared-inbox-model.md` § D1.7). This is the lean for open item 3.
+  closes (`spec-shared-inbox-model.md` § D1.7).
 - **An outcome is never removed that way.** When no work is left beneath it, the block asks whether it is done, and a
   person answers.
 - **Dropped or merged.** A person removes the entry with a kind and a one-line reason, through the removal that
@@ -215,7 +250,7 @@ unit sees its place, or that no entry names it, and offers the edit then.
 
 ## Who may change it
 
-The lean for open item 2 is the project inbox's rule: anyone who can push ARC's state can change the order.
+The project inbox's rule applies: anyone who can push ARC's state can change the order.
 
 - **What exists.** `readProjectionEditRights` lets anyone edit the project inbox and a cohort document, and reads no
   role. `arc.role` changes where a contributor's work is projected and adds one advisory to a commit-message check
@@ -250,8 +285,9 @@ The lean for open item 2 is the project inbox's rule: anyone who can push ARC's 
 
 ## Alternatives
 
-- **Outcome-only targets in Now, Next and Later bands,** the earlier draft. Tried by hand for eleven weeks and set aside
-  for the reasons in § Problem.
+- **Typed Now, Next and Later bands on outcome-only targets,** the earlier draft. Tried by hand for eleven weeks. Seven
+  of ten targets sat in one band, and a typed band is one more fact to keep true by hand. Set aside for outcomes in
+  order with dates (§ Distance).
 - **One flat ordered list with no outcome headings.** Simpler, and it fits today's entry grammar. Set aside after a
   side-by-side mock: 33 lines with no grouping hide which work serves the deadline.
 - **Derive direction from `State`, `Depends On` and `Priority`** with no authored document, `roadmap-tooling`'s earlier
@@ -284,8 +320,6 @@ The lean for open item 2 is the project inbox's rule: anyone who can push ARC's 
 - **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
   today. `history-policy` decides what may be rewritten, and the reader has to survive that or say what it lost
   (`strategy-storage-evolution.md`, Principle 11).
-- **Names** (open item 4). `VECTOR.PROJECT` and `VECTOR.USER` are in the purpose. With the bands gone, "vector" no
-  longer describes an entry, and ARC titles the block "Direction".
 - **The 30 days** is a guess, to be corrected by use.
 - **One screen.** This project's whole plan is 33 entries. A larger project's may not fit one screen, and nothing here
   pages it.
@@ -293,15 +327,15 @@ The lean for open item 2 is the project inbox's rule: anyone who can push ARC's 
 ## Scope boundary (Won't Do)
 
 **This unit was created to give ARC a goal-aware next-work recommender,** a direction layer that says what to do next
-and why. The recommender is what leaves, and that split is decided: the goals half comes first. Each other row is a cut
-or a change put to the Owner as open item 1, and none is settled by this draft.
+and why. The recommender is what leaves, and that split is decided: the goals half comes first. The other rows were put
+to the Owner as cuts or changes and agreed, except the two on bands and a planned start date, which wait on § Distance.
 
 | No longer here                                                                                                                                                                                                  | Action                          | Where it goes                                                                                                                   | What the project loses, and until when                                                                                     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | The recommender this unit was created for, with the critical path, cohort-completion pull and unblock leverage it reads, its capacity mode, the Errand-queue arm, the on-demand command and session-start picks | SPLIT, decided                  | `next-work-recommender`, created from § Carried for the split: planned, after `work-item-relations` and this unit, in no cohort | ARC shows the order and suggests nothing. The first two questions in § Problem stay answered by hand until that unit lands |
 | Offering paused work that can resume, and pauses open to takers                                                                                                                                                 | SPLIT, with it                  | `next-work-recommender`                                                                                                         | As the row above                                                                                                           |
 | A stance on what to favor, a limit on units at once, lanes for Errands                                                                                                                                          | Not held                        | `next-work-recommender`'s capacity mode                                                                                         | They stay in the hand-kept plan until that unit lands                                                                      |
-| Targets as outcomes only, in Now, Next and Later bands, with more detail required nearer and a cap on Now                                                                                                       | CUT, changing the purpose       | Nowhere: order replaces the bands                                                                                               | A distance label apart from order. Back only by a new decision                                                             |
+| Typed Now, Next and Later bands on outcome-only targets, with more detail required nearer and a cap on Now                                                                                                      | CUT, changing the purpose       | Nowhere as typed: the outcomes in order, each with its date, show distance (§ Distance)                                         | With the row for a planned start date: nothing typed says ready, but not yet                                               |
 | An outcome inside an outcome, and must-have bands inside one                                                                                                                                                    | CUT                             | Nowhere: one level of headings, with order and words beneath                                                                    | A plan that nests says so in titles and reasons                                                                            |
 | A done test on every entry                                                                                                                                                                                      | CUT for work, kept for outcomes | Nowhere                                                                                                                         | A piece of work counts as delivered when its units land                                                                    |
 | Retiring the hand-kept plan as the done signal                                                                                                                                                                  | CHANGE                          | Narrowed to: the plan's order and reasons live in ARC                                                                           | A hand-kept list of waits and capacity stays beside ARC until `work-item-relations` and `next-work-recommender` land       |
@@ -310,9 +344,9 @@ or a change put to the Owner as open item 1, and none is settled by this draft.
 | Exclusions                                                                                                                                                                                                      | Not held                        | `work-item-relations`, handed the whole question by an inbound entry: its D5 defers it and names nobody to watch                | Nothing new: they are prose today                                                                                          |
 | A hold nobody recorded as a pause                                                                                                                                                                               | Not held as a fact              | The entry's place and reason, in words                                                                                          | ARC shows the unit as in design or ready. A started unit's owner can pause it; a unit not started is held by its place     |
 | Open decisions                                                                                                                                                                                                  | Not held                        | With no unit: the project inbox's `Decide` kind (`shared-inbox-model`). Shaping a unit: nowhere                                 | A decision that shapes a unit sits on that unit's inbound list, which has no kind, so nothing lists it as open             |
-| A planned start date                                                                                                                                                                                            | CUT                             | Nowhere                                                                                                                         | It is words in a reason, and nothing checks it                                                                             |
+| A planned start date                                                                                                                                                                                            | CUT                             | Nowhere; an optional not-before date if its lack proves a problem                                                               | Counted with the bands: it is words in a reason, and nothing checks it                                                     |
 | An entry for part of a unit                                                                                                                                                                                     | CUT                             | Nowhere                                                                                                                         | ARC shows the whole unit's state                                                                                           |
-| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT, the lean                   | `arc-coordination-service` (provisional) for enforced permission; an inbound entry corrects the model its draft expects         | § Who may change it, until that unit is built                                                                              |
+| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT                             | `arc-coordination-service` (provisional) for enforced permission; an inbound entry corrects the model its draft expects         | § Who may change it, until that unit is built                                                                              |
 | Goals read from a tracker                                                                                                                                                                                       | Non-goal                        | `external-pm-composition` decides the mapping; its entry `25c02900` is replaced. No unit builds the reading yet                 | A project whose tracker holds its goals keeps them in two places, or uses one                                              |
 | How the order is drawn on the roadmap view                                                                                                                                                                      | Non-goal                        | `roadmap-tooling`                                                                                                               | `arc status --project` is the one place the order appears                                                                  |
 | Any change to `Priority`                                                                                                                                                                                        | Non-goal                        | Nowhere                                                                                                                         | The block prints both and reconciles neither                                                                               |
@@ -325,8 +359,8 @@ neighbors, not prerequisites.
 - to `work-item-relations`, the D4 correction and the whole exclusion question, with a proposal for a small version:
   record only what a person decided (not beside X until Y, with the reason and what ends it), work out overlapping files
   on request and store none, and drop the trigger that waits for two owners to contend;
-- to `roadmap-tooling`, the document's shape and that no cohort is planned, replacing the two entries it holds from this
-  unit;
+- to `roadmap-tooling`, the document's shape, the rule for Now, Next and Later if one is adopted, and that no cohort is
+  planned, replacing the two entries it holds from this unit;
 - to `external-pm-composition`, a replacement for `25c02900`;
 - to `arc-coordination-service`, the rule in § Who may change it;
 - to `next-work-recommender`, once it exists, what § Carried for the split lists for it.
@@ -515,7 +549,7 @@ whether `Priority` weakens to a tiebreaker. Watch, don't pre-solve.
 
 ## For the spec
 
-- The two file names, the list name the commands take, and where each file is projected.
+- The list name the commands take, and where each file is projected.
 - Placement on the entry commands (before, after, under an outcome), and adding an entry through `arc route --to`.
 - Whether the stored record keeps a unit's UID behind the name a person types (`strategy-storage-evolution.md`,
   Principle 12). Names resolve by current or former name, as `spec-shared-inbox-model.md` § D2.4 resolves a wait.
