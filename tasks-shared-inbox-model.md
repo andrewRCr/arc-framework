@@ -294,12 +294,9 @@ refusal fails without the observation wherever the store alone would merge the o
           damaged queue refuses a link, because the link takes the entry off it.
 
     - `[ ]` **3.4.b Return the entries of an abandoned Errand**
-        - A full abandon observes the description, the inbox each entry returns to and the Errand's record. It dates
-          nothing.
-        - Build `test-first` (one behavior at a time):
-            - a late edit is carried into the Errand that holds the entry, and the abandon then returns the edited text
-            - an unrelated capture lands after the check: the abandon goes again and lands
-            - a partial abandon whose entry has left the inbox ends and frees the checkout
+        - `prepareErrandReturn` runs before the checkout is freed, and again inside the write that ends the Errand. An
+          entry with no `Created` gets none.
+        - Both cases of inbound entry `d12a933d` are tested, with real pulls between two clones.
 
     - `[ ]` **3.4.c Close a partial Errand**
         - The close observes its entry's inbox and goes again when only that inbox changed. It keeps an entry that
