@@ -842,6 +842,54 @@ Publication and landing:
   commit again and refuses another.
 - Two landing counts can differ on a check that failed at the merge, and two runs of one check on one tree count once.
 
+The complete code review on December 28 added the limits below. Each needs an unusual or contrived event, and something
+else already covers it.
+
+Four of them leave the build different from the design:
+
+- A failed pull-request request doesn't hold its commit: a new launch there, local or hosted, is admitted, while status
+  still reports the commit as blocked. What gets past is a real review of the same commit (D2.8).
+- When a reviewed commit no longer exists in any clone, the comparison keeps saying to fetch it. No command offers the
+  new review or the stop that the design gives there (D1.3).
+- A commit made between a criteria read's findings and their question blocks the question. Going back to the reviewed
+  commit, or reading again, goes on (D1.2).
+- When the base takes one of the branch's own commits between merge approval and merge, and an earlier finding was
+  rejected or deferred, the approval is refused. A fresh checkpoint and one more approval go on (D1.7).
+
+Reviews and their answers:
+
+- An Errand approval recorded by an older build can allow one more review past the limit, where the count and the commit
+  are the same.
+- Repeating a pull-request request that failed under an older build returns the old failure. A new launch goes on.
+- A criteria fix taken by a stop can't be recorded after the design is edited. A new decision on that fix settles it.
+- Repeating an approval after a stop withdrew one of its criteria fixes offers that fix again. Recording it is refused.
+- With review turned off after a review, the findings question names a stop nobody needs. With no reader left and only
+  minor findings, it leaves out the stop's exact terms.
+- The printed reply to a reviewer that saw the author's notes marks one of the fields it needs. Its text names the rest.
+- When a returned result shows the reviewer worked on the change, the printed step is a new launch, which is refused
+  while the first is open. Repeating the first command goes on.
+- After two branches merge each other's work in opposite order, the comparison suggests a base merge that changes
+  nothing. A local review or a stop goes on.
+- The count of base changes between two reviews misreads file names that hold control characters.
+- `git replace -d`, which the refusal over replacement refs suggests, can't delete a nested or dangling one.
+  `git update-ref -d` can.
+- Status prints a later review of a published design unit without its level. The level is still enforced.
+
+Landing and Errands:
+
+- The merge prints itself again when the base removes reviewed content after approval. Its message names the read.
+- Equal timeout and polling settings keep a pull request with no checks from reaching the merge question.
+- The merge question can call a retired review unfinished, and the landing report can count one second approval too many
+  when the base can't be read.
+- The merge compares a repository name exactly, so one typed in another case is refused.
+- Promotion leaves an Errand's pull request open where its branch has no tracking ref, and a resumed promotion can
+  report a request as closed after someone merged it.
+- A remote changed while an Errand's conflict is being resolved takes the printed push.
+- An Errand's close keeps the old base where the project's base changed while its merge waited.
+- Reopening looks up a pull request by branch name and base, so a fork's closed request with both can be reopened. ARC
+  then refuses to go on.
+- An automatic close doesn't say how to restore a branch another checkout switched to as it was deleted.
+
 ## Landing and follow-up work
 
 - Before merging, give units already in review the upgrade terms. They need to finish or cancel pending looks, settle
