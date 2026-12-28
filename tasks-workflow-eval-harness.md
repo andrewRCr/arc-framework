@@ -75,33 +75,25 @@ build will meet.
 - _Goal:_ A trial can change nothing outside its own folders, reach no host but the model's and hold no credential but
   the trial token, and it does not start where one of these cannot be kept.
 
-- _Context:_ `rehearsal/box-net.sh` in the unit's runs folder kept this boundary for one plain conversation, and is
-  where this starts. `rehearsal/box-token.sh`, used for the one before it, has the empty configuration and the token but
-  no network filter.
-
     - `[ ]` **1.3.a Give each trial an outer sandbox with an empty configuration folder**
-        - Every home is hidden but for the pinned tools. The environment is cleared, any API key with it. Calls to the
-          slip check and the judge run in the same sandbox.
-        - Build `test-first` (one behavior at a time):
-            - from inside, nothing in the machine's configuration folder can be created or changed
-            - an API key set outside is not there inside
-            - where bubblewrap is missing, nothing starts, and the refusal names it
+        - `sandbox.offline` and `sandbox.filtered` share one base: the machine read-only, every home hidden but for the
+          pinned tools, the environment cleared, and namespaces of its own for processes, IPC and the network.
+        - Each sandbox joins an empty session keyring, because the login's own is inherited with every key in it. The
+          names of keys stay visible in `/proc/keys`; their contents don't.
+        - Socket files outside the hidden folders stay visible, and no system call filter blocks them.
 
     - `[ ]` **1.3.b Pass the trial token without exposing it**
-        - It comes from a private file whose path is configured, and reaches the sandbox through a file descriptor. The
-          tests use a made-up token and never read the real file.
-        - Build `test-first` (one behavior at a time):
-            - the token is on no command line
-            - a file that others can read is refused
-            - a missing file is refused, with the command that makes a token
+        - `$ARC_EVALS_TOKEN_FILE` alone names the file. One that is unset, missing, empty, not a regular file, someone
+          else's or readable by others is refused with its repair. The token goes in through a pipe, and the proxy's log
+          redacts it.
 
     - `[ ]` **1.3.c Let through only the model's hosts**
-        - The runner's own proxy script (`egress_proxy.py`) runs outside, and a forwarder inside reaches it over a
-          socket. Its log is kept with the trial.
-        - Build `test-first` (one behavior at a time):
-            - a listed host is reached
-            - any other host is refused and logged
-            - with the proxy gone, nothing connects
+        - The runner's `egress_proxy.py` runs in a sandbox of its own outside the trial's, and the trial reaches it only
+          through a forwarder in a process namespace the trial can't see. Proxy and forwarder end with the trial, also
+          when the harness is killed.
+
+- _Outcome:_ The coding tool itself completed a conversation with the stand-in through the whole boundary. The default
+  hosts are untried until the first real trial.
 
 ### `[ ]` **1.4 Give the agent and the person an inner box and a tool list each — D2.4, D3.6, D3.7**
 
