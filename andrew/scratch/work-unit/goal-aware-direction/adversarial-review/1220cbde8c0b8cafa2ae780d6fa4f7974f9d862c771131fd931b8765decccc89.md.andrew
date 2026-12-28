@@ -1,0 +1,179 @@
+findings:
+  - id: F1
+    title: A single unresolved Work name puts an unbounded lineage scan on project status
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:157–175,234–251"
+    evidence: "../packages/arc-framework/src/lib/status/store-project-dependencies.ts calls store.lookup and memoizes storeLineageEnumeration. ../packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:167–187 lists and validates every lineage transition and builds the alias map. ../packages/arc-framework/src/lib/store/ref/lookup-trees.ts:49–51,92–114,147–159 includes archives on a cold lookup."
+    rationale: "Let one entry name an abandoned unit, with no missing dependency elsewhere. The added arc status --project path now scales with past retirements even if the document stays one line. Once per render bounds frequency only. Settle a bounded lookup or an explicit unknown result with deeper investigation on demand."
+    fails: "Readiness criterion 5, needs-design. Engineering Standards Cost at scale and source-grounding of the claimed cost bound."
+  - id: F2
+    title: Linked checkouts skip the paused-work read that the session cost model assumes
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:135–139,159–166,173"
+    evidence: "../packages/arc-framework/src/commands/status/run.ts:171–176,767–781 skips pausedWork outside a confirmed primary. On origin/feat/shared-inbox-model, ../packages/arc-framework/src/lib/store/ref/open-work.ts:19–30 omits completed and missing work alike. ../packages/arc-framework/src/lib/status/project-view.ts:844–864 distinguishes shipped from missing dependencies."
+    rationale: "In a linked unit checkout the claimed read is absent. Between units, X waiting on shipped Y can start, while X waiting on unknown Y cannot. An open-only listing cannot distinguish them. Define the bounded source in each context and how unresolved waits affect the list."
+    fails: "Source-grounding behavior and readiness criterion 5. The fallback needs a real coverage boundary."
+  - id: F3
+    title: Saving a stale projected order can read every past version of the document
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:111–113,157–178,328–333"
+    evidence: "../packages/arc-framework/src/lib/store/projection/base-content.ts:32–51 reads history for a stale stored base. ../packages/arc-framework/src/lib/store/ref/write-current.ts:49–57 calls mergeRefMutation in ../packages/arc-framework/src/lib/store/ref/write-merge.ts:20–28. Its base search uses rev-list --full-history and snapshots in ../packages/arc-framework/src/lib/store/ref/history.ts:70–83, also on the shared-inbox branch."
+    rationale: "Leave a projected reorder unsaved while another checkout removes a delivered entry. The next arc save or projection refresh can process every past version, including writes caused by finished units. The 1 MiB per-version cap does not bound that work. Choose bounded base recovery or preserve the edit and give a fresh retry."
+    fails: "Readiness criterion 5, needs-design. Engineering Standards Cost at scale covers save and every projection refresh."
+  - id: F4
+    title: Leaving Work identity to the spec can retarget an entry to a different generation
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:84–85,211–213,238–251,438–440"
+    evidence: "../.arc/reference/strategies/project/strategy-storage-evolution.md principle 12 requires UIDs for durable links. ../packages/arc-framework/src/lib/store/ref/lookup-primary.ts:27–44 prefers live names over completed holders. ../packages/arc-framework/__tests__/unit/lib/decompose/slug-settlement.test.ts:11–39 exercises reuse after shipping. ../packages/arc-framework/src/lib/store/creation-slug-settlement.ts:19–45 settles stub dependencies only."
+    rationale: "An entry names A and B. A ships, its slug is reused, then B lands. Resolving the text again keeps the entry for unrelated work. Binding the original A counts it delivered. Decide what a link denotes, what can be named and how ambiguous, unknown or reused names are corrected before automatic removal."
+    fails: "Readiness criterion 1 and design-audit efficacy. This decision changes delivery, attribution and rename behavior."
+  - id: F5
+    title: Personal entries have no defined lifecycle when somebody else lands or renames their work
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:76–85,167–175,211–225,248–251,273,280–288"
+    evidence: "The draft promises automatic removal and name rewrites, budgets only a project document at landing and shows personal direction only at its owner's session start. ../packages/arc-framework/src/lib/store/ref/read.ts:159–171 excludes another identity's personal records. ../packages/arc-framework/src/lib/store/projection/rights.ts:40–48 restricts personal edits to the owner."
+    rationale: "Alex lists Sam's unit personally. Sam lands it while Alex is away. Sam cannot clear Alex's entry through this store, and Alex's next session filters out ended work. Owner-side reconciliation, visible cleanup and indefinite retention have different write, cost and drift consequences. Settle the personal rule and when missed changes become visible."
+    fails: "Readiness criteria 1 and 5 and design-audit efficacy. The stated lifecycle cannot run for both documents as written."
+  - id: F6
+    title: Mixed work has no determinate state, priority, distance or session eligibility
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:84–91,128–144,189–190,211–215,445"
+    evidence: "../packages/arc-framework/src/lib/status/project-view.ts:1051–1075 classifies units separately and lists unpaused active units independently of dependency satisfaction. ../packages/arc-framework/src/lib/work-unit/lifecycle-resolver.ts:27–55 also distinguishes provisional, parked and integrating. The draft allows multiple units or cohorts but assigns one state, Priority and label to an entry."
+    rationale: "Put a building P3, a ready P1 and a waiting unit under one entry. One implementation shows Now and skips it between units. Another includes the ready part, prints P1 and lists the wait. An active unit with an unsatisfied dependency also meets two listed states. Define what rolls up and which facts govern filtering and counts."
+    fails: "Readiness criterion 1 and design-audit efficacy. The main status answer and between-units list diverge on ordinary inputs."
+  - id: F7
+    title: Naming a cohort does not define membership credit or the event that completes an entry
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:84–85,133–136,167–175,211–215,445"
+    evidence: "../packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:39–75,100–141 separately prepares member and cohort closeout, including on retry. ../packages/arc-framework/src/commands/cohort.ts:35–72,111–132 also closes or removes empty cohorts. ../.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md permits nested cohorts."
+    rationale: "List only a parent cohort. A member in a subcohort starts, then its last sibling is abandoned or moved out. Counting open members does not establish whether the unit is covered or whether an empty, closed or removed cohort means delivery. Settle changing and nested membership, including cohorts mixed with direct links."
+    fails: "Readiness criterion 1 and design-audit failure modes. Implementations could retain, flag or automatically delete the same work."
+  - id: F8
+    title: The promised replacement flag cannot be derived for every split or abandonment
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:170–173,236–251,408"
+    evidence: "../packages/arc-framework/src/lib/work-unit/verbs/abandon-store.ts:28 records no successors. ../packages/arc-framework/src/lib/decompose/extraction.ts:29–47 retains the origin. ../packages/arc-framework/src/lib/decompose/landed-extraction.ts:11–29 consults cut-map history. ../packages/arc-framework/src/lib/decompose/lineage-plan.ts:76–91 distinguishes new successors from existing homes."
+    rationale: "Extract work while retaining the named unit. A missing-name lookup never fires and the origin can land before the extracted work. An abandoned unit has no replacement to print. Define observable cuts, uncertain replacements, dangling names and who selects new links. The inbound disposition promises a dangling-name flag absent from the flag list."
+    fails: "Design-audit failure modes and source-grounding propagation. Searching cut history on every status would also need a cost bound."
+  - id: F9
+    title: A successful landing removal can be undone silently by the next save or sync
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:211–225,238–239,328–333,444"
+    evidence: "../packages/arc-framework/src/lib/store/ref/sync-records.ts:148–156 and ../packages/arc-framework/src/lib/store/ref/write-merge.ts:39 use mergeEntryText. In ../packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–47 chooseEntries preserves an edit against deletion without conflict. order-probe.mjs reproduced it. The shared-inbox spec D1.5 and D1.7 explicitly address returned entries."
+    rationale: "One clone lands the final unit while another edits Why here. Sync restores the entry despite successful removal. Or two clones each land one of two remaining units and neither sees a final landing. Decide when to recheck, how a changed Work list affects removal and how to recover without blocking landing."
+    fails: "Source-grounding of the exclusive claim at lines 238–239, readiness criterion 1 and design-audit failure behavior."
+  - id: F10
+    title: Fractional ranks can silently lose a requested placement even when different entries moved
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:328–333,392–393,437"
+    evidence: "order-probe.mjs exercised origin/feat/shared-inbox-model's ../packages/arc-framework/src/lib/inbox/queue-ranks.ts queueRankAssignments and ../packages/arc-framework/src/lib/store/concurrency/entry-merge.ts chooseEntries. From ABCDEF one side moves D before B, producing ADBCEF. The other moves F before D, producing ABCFDE. Both ranks survive, sorting gives ADBCFE and no conflict is recorded."
+    rationale: "F ends up after D. A file sequence cannot establish whether F had to precede D or occupy its old slot. Define survival and the loss when intent is unknowable. A credible alternative is to show both orders and request a fresh placement only for coupled moves."
+    fails: "Readiness criterion 1, design-audit mechanism validity and proportionality on unobservable intent. Rank arithmetic alone cannot establish preservation or warning."
+  - id: F11
+    title: The inherited removal search cannot supply the promised text and reason for both editing routes
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:111–113,216–228,271–272,315–322"
+    evidence: "On origin/feat/shared-inbox-model, ../packages/arc-framework/src/lib/store/removal-record.ts LIST_KINDS admits four existing kinds. RemovalRecordSchema and ../packages/arc-framework/src/lib/inbox/past-removals.ts PastRemovalSchema include title and reason but no body. ../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md:400–415 puts the text in the parent and says file deletion records no reason."
+    rationale: "A person deletes a dropped entry in the projected file and saves. No searchable removal is created. Even a command removal does not return Why here or Work. Decide whether hand deletion without a reason is allowed, how to recover an incomplete removal and which reader retrieves the prior body. Extend the selectors and search coverage accordingly."
+    fails: "Source-grounding behavior and propagation, readiness criterion 1. The choice changes the promised remedy for a shared edit."
+  - id: F12
+    title: The first direction write has no mixed-build recovery decision
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:111–113,176,320–327,423–425"
+    evidence: "../.arc/reference/adr/adr-047-keep-stored-records-readable-across-builds.md:90–100 requires older-build costs and a way back before the first new-kind write. ../packages/arc-framework/src/lib/store/registry.ts:165–177 reserves vector families without refs. ../packages/arc-framework/src/lib/store/ref/read.ts:321–340 diagnoses unknown paths before kind filtering. ../packages/arc-framework/src/lib/store/projection/inventory.ts:11–33 lists the shared families."
+    rationale: "An in-flight build writes direction alongside the project inbox and is abandoned while other checkouts still use the prior registry. Those readers can reject the new path even while listing the inbox. Decide which readers are exposed, the rollout condition and how a stranded checkout recovers."
+    fails: "Design-audit fit, readiness criterion 1 and Engineering Standards pre-public-release compatibility under ADR-047."
+  - id: F13
+    title: Merge and archive give different delivery dates and retry behavior
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:76,174–175,211–215,238–239,444"
+    evidence: "../.arc/reference/strategies/arc/strategy-work-organization.md:485–496 keeps merged units Integrating until a possibly manual archive. ../packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:51–74,100–113 retries settlement after Shipped. ../packages/arc-framework/src/lib/store/ref/sync-end-withdrawal.ts:12–29 can withdraw an unpublished end when another wins."
+    rationale: "Merge Monday and archive Friday. Removal at merge hides work whose dependencies stay open. Removal at archive keeps it visible for days. A refused cleanup, a retry after a fresh addition or withdrawal of a competing end also changes what should survive. Settle the event and a safe nonblocking recovery rule."
+    fails: "Readiness criterion 1, design-audit failure behavior and Engineering Standards on recovery-complete refusals."
+  - id: F14
+    title: The project view has no authoritative task in its stated read budget
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:128–131,159–166"
+    evidence: "../packages/arc-framework/src/lib/store/lifecycle-index.ts:49–53 reads metas. ../packages/arc-framework/src/lib/status/store-project-records.ts:20–53 adds designs. ../.arc/system/methods/read-load-set.md:20–21 rejects substituting Next Task for the cursor. In ../packages/arc-framework/src/lib/locus/subject-meta.ts:486–501 readStoreTaskCursor reads a separate task list and can return unresolved."
+    rationale: "Close a task after handoff or leave a conflicted list. The promised task beside each building unit may be stale or unavailable. Budget the arc status --project reads by distinct named building units and define the unavailable result, or narrow what is displayed."
+    fails: "Readiness criterion 5, needs-detail. Source-grounding and design-audit fit on task authority."
+  - id: F15
+    title: One unit can have several places and competing reasons at session start
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:76–91,117–119,133–139,282–288"
+    evidence: "The draft permits a title for part of a unit, whole-unit and cohort references, and two separately ordered documents. It promises one place and reason in a checkout. Personal precedence is stated only for the between-units list. The example at lines 153–154 refers to the project order."
+    rationale: "Two outcomes need different parts of the same unit and its owner also lists it personally. One implementation gives the first project reason, another the personal one, another all three. The same work can fill three between-unit slots. Decide whether repetition is allowed, which matches are shown and how duplicates count."
+    fails: "Readiness criterion 1 and design-audit efficacy for the session success signal."
+  - id: F16
+    title: Dropping a nonempty outcome leaves the fate of its work undecided
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:84–91,211–218,324–327"
+    evidence: "Outcomes are removable entries with their own fields. Only the empty case is described. ../packages/arc-framework/src/lib/store/concurrency/entry-sections.ts:30–48 restores a missing section heading and spacing for surviving entries. It has no rule for the outcome's fields or the intent to remove a group."
+    rationale: "Cancel a deadline while its work remains useful, or let another clone add a child while the heading is removed. Refusing until the work moves, moving it to the last list and cascading removal change both the plan and recorded decisions. Settle the child and concurrent-add policy independently of heading syntax."
+    fails: "Readiness criterion 1 and design-audit failure modes for loss of authored work."
+  - id: F17
+    title: The review and session selection policies lack ADR dispositions
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:135–141,243–246,257–262,382–395"
+    evidence: "ADR-059's stated coverage omits personal-first filtered selection and whole-order confirmation only at housekeeping. The none entries cover the interval and date storage. ../.arc/system/methods/assess-draft-readiness.md:45–67 requires a disposition for each decision. ../.arc/reference/strategies/arc/strategy-adr-methodology.md:46–84 covers choices between alternatives."
+    rationale: "A project that skips housekeeping gets no prompt, and a personal plan can displace project work on every start. A future change to either behavior needs to know which policy was deliberate. State ADR coverage or a qualifying reason for none for the policies themselves."
+    fails: "Readiness criterion 4, needs-detail."
+  - id: F18
+    title: The history reader has no rule for attributing a change across branches
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:219–222,268–276,334–336"
+    evidence: "../packages/arc-framework/src/lib/store/contract.ts HistoryEntrySchema has no time, actor or parent links. ../packages/arc-framework/src/lib/store/ref/history.ts:58–99 orders commits and drops revision IDs from public history. ../packages/arc-framework/src/lib/store/ref/side-labels.ts:19–28 finds an actor or fallback from a specific commit. The same distinction holds on origin/feat/shared-inbox-model."
+    rationale: "Two clones edit different entries and a third user syncs. Diffing successive history rows can attribute an apparent reversal to the other writer or the merge. A file swap also cannot reveal which adjacent item someone moved. Define evidence for a move and its author, including merges and unavailable attribution. Parent-relative changes can be reported without inferring intent."
+    fails: "Design-audit mechanism validity and readiness criterion 1. This is the stated remedy for broad write access."
+  - id: F19
+    title: The draft gives no behavior for an unreadable or conflicted order
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:126–142,211–215,234–246,328–333"
+    evidence: "../packages/arc-framework/src/lib/status/store-project-input.ts:25–43 distinguishes unreadable inventory from warnings. ../packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–47 can select one side and also report a conflict. ../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md D1.2–D1.3 treats entry and order conflicts differently."
+    rationale: "Two clones change the same Work field or move the same entry differently. One implementation displays the selected side as settled, another suppresses the order, another stops session entry. A landing might act on disputed links. Decide what remains usable, which automatic actions are withheld and how to repair and resume."
+    fails: "Readiness criterion 1, design-audit failure modes and Engineering Standards on stop routing and recovery."
+  - id: F20
+    title: The contributor account conflates the active reader, projection and permission to manage a plan
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:266–278"
+    evidence: "../packages/arc-framework/src/commands/active/status.ts:264–285 selects a contributor read root. ../packages/arc-framework/src/lib/store/projection/desired-paths.ts:121–130,197–210 selects project placement by ownership. ../packages/arc-framework/src/commands/agenda/reads.ts:76–80 loads ../.arc/reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md:6–14, which leaves upstream planning to maintainers."
+    rationale: "A contributor can push state and sees an uncovered unit. The store permits project-inbox edits, yet the contributor's instructions steer them away from managing the plan. Clarify whether the new document is an exception and align session guidance with that choice. Correct which reader uses the role."
+    fails: "Source-grounding behavior and propagation, design-audit fit at the authority boundary."
+  - id: F21
+    title: The fixed thirty-day review interval has no override rationale
+    severity: minor
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:243–246,337"
+    evidence: "The draft calls the interval a guess and fixes it until demand appears. ../.arc/reference/PROJECT-PRD.md:95–100,120–125 prefers adaptable defaults. ../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md:782–787 makes the neighboring review interval a default."
+    rationale: "A team that reassesses direction fortnightly can miss its next review prompt. Identify a supported way to vary the cadence or explain why an override is unworkable. This need not add a configuration key."
+    fails: "Standing design rule on strong defaults and explicit overrides."
+  - id: F22
+    title: The boundary says D5 records exclusions even though D5 defers them
+    severity: minor
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:292–297,358,388–389"
+    evidence: "../.arc/backlog/planned/work-item-relations/draft-work-item-relations.md:135–139 defers recording exclusions. ../.arc/backlog/planned/work-item-relations/inbound-work-item-relations.md:128–144 labels the proposed replacement undecided. The scope table correctly acknowledges this."
+    rationale: "Two units must avoid overlapping work. Someone following the boundary or writing ADR-059 could expect a typed exclusion after the neighboring unit ships. Distinguish the question sent there from a capability it has agreed to build."
+    fails: "Source-grounding at artifact scope and design-audit forward fit. No present behavior depends on D5."
+  - id: F23
+    title: The personal publication claim omits the code that selects what is pushed
+    severity: minor
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:282–286,394–395"
+    evidence: "../packages/arc-framework/src/lib/store/ref/push.ts:125 calls capturePushListing. In ../packages/arc-framework/src/lib/store/ref/push-listing.ts:54–60,78–82 publishableRef admits the configured identity's personal ref. The draft names no actor for this behavior."
+    rationale: "When someone publishes a personal plan, the relevant boundary is selection of the whole personal ref. Name the selector so the privacy warning can be checked as the storage layout evolves."
+    fails: "Source-grounding, Name the actor. The claim holds in substance."
+  - id: F24
+    title: Five phases support only one of the four size comparisons
+    severity: minor
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:423–425"
+    evidence: "../.arc/system/methods/assess-boundary-fit.md:28–47 separately considers spec lines, task-list lines, phase count and changed lines. The draft gives only a phase estimate before claiming all marks clear."
+    rationale: "A five-phase plan can still need a large spec or a large change across projection, merge and lifecycle code. If planning relies on this read to skip a boundary discussion, the other estimates are missing. Give their basis or qualify the claim. No threshold crossing is established here."
+    fails: "Design-audit fit, unsupported scope rationale."
+
+withstood:
+  - "Readiness criterion 2 has observable signals at ../.arc/active/current/draft-goal-aware-direction.md:70–77. The absent store, hand-kept plan and mock prevent remeasuring the counts or checking criterion 3. The copied inbound list contains no entries."
+  - "The recommender split is coherent. ../.arc/backlog/planned/next-work-recommender/meta-next-work-recommender.md:9 and ../.arc/backlog/planned/next-work-recommender/draft-next-work-recommender.md:14–43 reserve scoring and capacity for the downstream unit. Direction can retain authored order and display Priority without a second ranking system."
+  - "The proportionality comparison supports reusing checked entry commands with explicit extensions and keeping historical reporting on demand. A flat list would lose the outcome grouping that drives the labels."
+  - "order-probe.mjs reproduced silent cancellation in the existing unranked merge and successful preservation for independent ranks. F10 concerns placements whose anchors also move."
+
+verdict: "Andrew, the authored order is worth pursuing, but the draft is not formalization-ready. Delivery, identity, merge semantics and bounded reads remain unsettled. Source-grounding scope artifact, runner independent, no session files loaded."
+
+Findings: 5 critical, 15 major, 4 minor
