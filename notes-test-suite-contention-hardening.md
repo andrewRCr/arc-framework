@@ -2054,7 +2054,7 @@ loaded, as A12's depth asks: four major findings and five minor ones, each verif
 From Task 6.3's audit (S1, S2, M1, M2), at depth `medium`, a contained set of decisions to compose; `Class` stays
 `Heavy`. Superseded, § 8.4's first item: "declarations, project defaults and factors whose samples over the nights
 read would fit something lower with the margin". § 8.3's last rule and § 1.8's floor item gain the hook defaults'
-floor.
+floor, and § 8.6 says what a run that changes nothing leaves for a replay.
 
 - **Every run read** (S1). A pass from a named run is as real as a night's, and a lowering the nights allow can be
   ruled out by one: a 400 ms night pass fits 500 ms at a margin of 1.2, where an 800 ms dispatch pass needs 960 ms.
@@ -2064,18 +2064,33 @@ floor.
   it raised is the one a class lowering is tested under; each lowering is tested alone, since two that each fit can
   break together (500 × 2 and 1,000 × 1 each cover 720 ms, 500 × 1 does not), and § 1.8 leaves the combined recheck to
   the session. Set aside: today's values as the baseline, which lists nothing a raise has just made possible, and a
-  combined search, which is the session's reviewed call.
+  combined search, which is the session's reviewed call. The fit alone cannot see a member with no pass, since a skipped
+  or durationless row adds no sample, so every case a declaration, default or factor reaches needs a passing sample of
+  its own, which § 8.4 states rather than a task note.
 - **A factor at its fitted value** (M1). The candidate is the measured percentile itself, not any smaller value that
-  still covers, so a listed factor is always a measured ratio. Only cases that ran on the platform count: the 132 store
-  cases skipped on Windows every night would otherwise keep the Windows factor off for good. Since some families never
-  map, a factor will often be withheld, with its reason. A lower factor shortens every helper limit and class call on
-  the platform, none of which a sample measures; they take no floor, which would keep every factor up for good, and
-  the item says so for the session's recheck, and a stop at one afterwards is listed for an evidenced move (§ 6).
+  still covers, so a listed factor is always a measured ratio; an empty fit, which `platformFactor` returns as 1 with
+  no ratio counted, offers nothing. Only cases that ran on the platform count: the 132 store cases skipped on Windows
+  every night would otherwise keep the Windows factor off for good. A case at a limit a test checks (1.9) is not a
+  factor's either, since nothing scales it; the unscaled metadata cases, which run every night and are listed rather
+  than mapped, would otherwise withhold every factor. Since some families never map, a factor will often be withheld,
+  with its reason. A lower factor shortens every helper limit and class call on the platform, none of which a sample
+  measures; they take no floor, which would keep every factor up for good, and the item says so for the session's
+  recheck. A stop the record recognizes at one afterwards is listed for an evidenced move (§ 6); one inside a worker
+  process or generated code reaches its test as an ordinary failure (§ Stated limits).
+- **Hidden cases** (pass 1's F3). § Stated limits keeps a case hidden behind a listed file or suite failure at its
+  derived limit until the failure's fix lands and the nightlies run it, but its rows read as skips, so its passes
+  elsewhere could lower its class and a factor would pass it over as a case that never ran there. A case whose file or
+  enclosing suite failed on a platform in a report with the shard record is left out, holding its declaration and that
+  platform's factor, through the holds by file and full name that hook timeouts already use.
+- **A run that changes nothing** (pass 1's F6). It writes no record and leaves the prior one in place, as 5.3's audit
+  settled, so its lists fall outside the replay; a session that lowers from them names those runs in its reviewed diff,
+  which rechecks the lowering (1.8).
 - **The hook bound as a floor** (M2). § 1.5 holds the hook class's effective limit at or above the lifted bound on each
-  platform, but only the first planner enforces it (`finishedSetupBound` through `prepareFirst`), so a later lower
-  factor could undercut it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8,
-  under the 600,000 ms the lifted setups finished within. The session records the bound as a reviewed floor on each
-  hook default with the first derivation's other reviewed inputs; `resolveReview` resolves a hook default's binding to
+  platform, but only the first planner enforces any of it, and only the setups' part: `finishedSetupBound`, through
+  `prepareFirst`, reads `beforeAll` and `aroundAll` with a passing case in scope. A later lower factor could undercut
+  it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8, under the 600,000 ms
+  the lifted setups finished within. The session reads § 1.5's whole bound, teardowns included, from the lifted run's
+  outcomes and records it as a reviewed floor on each hook default with the first derivation's other reviewed inputs; `resolveReview` resolves a hook default's binding to
   its site, and `protectedBreaches` then holds it under any lowered factor, in later derivations and in replay. No code
   records it, so 6.3.R adds only the test.
 
