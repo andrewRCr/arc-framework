@@ -5,11 +5,11 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for the amendment that fits this spec to `review-orchestration-right-sizing`'s code, and for a
-  complete review pass over the amended spec, since the spec's own review ended without a clean complete pass. Until
-  then, faults outside the text its last checks read are an accepted risk. The amendment is worked from that unit's
-  branch, ahead of its landing: the comparison below is against `1d4c0cc257`, and it is finished against the commit that
-  takes in `main`. The build still waits for the landing.
+- **Task generation waits** for the amendment that fits this spec to `review-orchestration-right-sizing`'s code, and
+  for a complete review pass over the amended spec, since the spec's own review ended without a clean complete pass.
+  Until then, faults outside the text its last checks read are an accepted risk. The amendment is worked from that
+  unit's branch, ahead of its landing: the comparison below is against `1d4c0cc257`, and it is finished against the
+  commit that takes in `main`. The build still waits for the landing.
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
