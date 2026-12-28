@@ -363,7 +363,7 @@ rules' tests.
   error names: a case limit (`Test timed out in <n>ms.`), a hook limit (`Hook timed out in <n>ms.` or the around-hook
   message), or a helper's limit (`TestTimeLimitError` anywhere along its cause chain). A timeout never raises a class:
     - a stop at a helper's or a hook's own limit lists that limit for an evidenced move;
-    - op at the case's limit, while the case's passing runs on that platform fit the limit it stopped at, which its
+    - a stop at the case's limit, while the case's passing runs on that platform fit the limit it stopped at, which its
       message names, with the margin, flags the case as a suspected intermittent hang (§ 10); when they do not fit, the
       samples enter the fit (§ 8.2), which raises a factor or the class or, at the highest class the ceiling allows,
       lists the case as too slow (1.7, A5, A6);
