@@ -647,18 +647,24 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
 
     - `[ ]` **5.R4.a Leave an asserted value out of a limit's uses**
-        - A read of a binding's value as an expected value in an assertion, as the tests of the project defaults make,
-          is not a use of the limit. `LimitUses.useAt` decides it where it classes each use, so a check added in any
-          project is covered, and a use that sets another timer still makes its binding mixed (D1).
+        - A read of a binding's value that reaches only the expected side of an assertion of Vitest's own `expect` is
+          not a use of the limit, whether it is the matcher's argument or reaches it through a local value used only
+          there, shorthand properties included, as two of the tests of the project defaults do. `LimitUses.useAt`
+          decides it where it classes each use, so a check added in any project is covered, leaving
+          `isSyntaxValueReference`, which other readers share, as it is; a binding any of whose reads also sets a timer
+          stays mixed (D1).
         - Tested through indexing, mapping and both planners on the named defaults as they stand: each inheriting row
-          credits its project's default once, in both unit projects, the three integration projects and E2E; two
-          bindings of one value stay apart; and a genuinely mixed use still holds.
+          credits its project's default once, in both unit projects, the three integration projects and E2E, a made-up
+          bare case standing in for the two integration projects that have none; two bindings of one value stay apart;
+          a direct `toBe` argument, `toHaveProperty`'s second argument and both object paths to `toEqual`, hook fields
+          included, are left out; and `expect.poll(fn, { timeout: U }).toBe(U)` and a genuinely mixed use still hold.
 
     - `[ ]` **5.R4.b List time limits that ended no test**
         - Each Windows or macOS run error at a case's, hook's or helper's limit (`runErrorLimits`) is listed as its own
-          item in both planners' lists and the recorded output, with its run, archive, platform, source, timer and
-          message, a helper's with its own message, and is attributed to no declaration, case or file. Linux ones are
-          left out, as § 6 lists from Windows and macOS only (G2).
+          item in both planners' lists and the recorded output, with its run, archive, platform, source, timer and its
+          message's first line (`firstLine`), and for a helper's limit inside another error that error's
+          (`outerLine`); it is attributed to no declaration, case or file. Linux ones are left out, as § 6 lists from
+          Windows and macOS only (G2).
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
@@ -676,6 +682,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   `51761829993`, `51927156129`). Durations read before the merge that brings it here overstate the file, so 5.5's task
   audit decides whether they are re-measured or the file's cases left to the runs after that merge.
 
+- _Note:_ 5.5.a starts once 6.3 has landed, since the revision the first derivation records must hold the lists its
+  replay reproduces.
+
     - `[ ]` **5.5.a Locate every case at the head**
         - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
           its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
@@ -687,6 +696,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `[ ]` **5.5.b Run the first derivation**
         - _Note:_ `--write` refuses a checkout whose table differs from its head, so the settings and reviewed inputs
           this derivation uses are committed before it runs, and its review covers that commit with the derivation's.
+        - The lifted run's hook bound goes into the table as a reviewed floor on each hook default, with the settings
+          and other reviewed inputs committed before the derivation runs (A13).
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
           lifted run (4.5), the last three by run ID. The window read goes into the notes. The lifted run's first read
           names all 13 Windows archives 4.5 read, or the derivation stops, since its samples exist nowhere else.
@@ -766,8 +777,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Note:_ The build starts once the amendment of § 8.4 its audit raised (S1, S2, M1, M2) lands, and still lands before
   5.5, whose recorded source revision must hold the lists its replay reproduces.
 
-- _Note:_ A declaration, default or factor is listed only when every case it reaches has a qualifying pass and no
-  mapping or stop hold; a skipped or unmeasured case keeps it off the list (U1).
+- _Note:_ A declaration or default is listed only when every case it reaches has a qualifying pass and no mapping or
+  stop hold, so a skipped or unmeasured case keeps it off the list; a factor only when every case that ran on its
+  platform does (U1, A13).
 
 - _Note:_ Every case over the ceiling is listed with its platforms, its samples' runs, the effective top and the margin,
   not only the case that decided its declaration's class (G1).
@@ -794,6 +806,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - a replay reproduces the lists (§ 8.6)
     - Sessions run it when the near-limit list asks, at the re-derivation cadence the table sets, and at each inbox
       drain (§ 10).
+
+    - `[ ]` **6.3.R Build A13's come-down rules (A13)**
+        - What could come down counts every passing sample among the runs read, starts from the values the run leaves
+          after its own raises, and tests each lowering alone, every other class and factor as the run leaves them.
+        - A factor is listed at its fitted value only when that is below the current factor and every case that ran on
+          its platform among the runs read maps to its declaration and still fits, with a note that it also shortens
+          every helper limit and class call there; otherwise it is listed as withheld, with the reason.
+        - No lowering is listed that takes a limit below its floor, a hook default's included, or breaks an ordered
+          pair; a test holds a factor lowering under a hook default's floor off the list.
 
 ### `[x]` **6.4 Write the limit-model ADR — § 14**
 
@@ -956,6 +977,11 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - `[ ]` In the first derivation's diff no effective limit on any platform is below the one it replaces, and no factor is
   below 1 (A11).
+
+- `[ ]` The script's tests list a lowering only where every passing sample of every case it reaches, among all the runs
+  read, still fits with the margin, from the value the run leaves, one lowering at a time; a factor only at its fitted
+  value when every case that ran on its platform maps and fits, and otherwise its reason; and none below a floor, a hook
+  default's included, or out of pair order (A13).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
