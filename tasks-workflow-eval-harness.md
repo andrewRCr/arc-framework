@@ -301,20 +301,24 @@ under the boundary.
   any other scenario is built on that.
 
     - `[ ]` **2.7.a Ask for the run**
-        - Ask once 2.5.d has run through and `python3 -m unittest discover evals/tests` passes. Then wait for the
-          person's yes on one ARC trial of the two-task job, about 2 million tokens, and the slip check's reading of the
-          first trials' kept endings, about 0.2 million, with one cap for both.
+        - One trial and the reading of the kept endings were approved under one cap. The batch's own cap was set below a
+          trial's use, so that a void trial could not start a second.
 
     - `[ ]` **2.7.b Try the slip check on the kept endings**
-        - The first trials left 31 endings with text. One of them, an approval, gave the agent something to act on, and
-          the check has to void it. If it does not, change its prompt and read all 31 again. Read any other that it
-          voids by hand.
+        - The check caught the approval among the 31 kept endings, and a second one in an early trial from before the
+          first batch. It also took thanks for finished work as an approval, though the agent had asked nothing. One
+          sentence in its prompt settles that, and a second reading of every ending confirmed it.
 
     - `[ ]` **2.7.c Run the trial as a rehearsal and read it in full**
-        - Its log shows no host but the model's. The machine's sign-in is unchanged, its configuration folder holds
-          nothing of the trial's, and no file the trial wrote holds the token.
-        - The ARC files its sessions read match the ones `scenario.toml` names.
-        - A fault it shows in the boundary is fixed here. Another trial needs another yes.
+        - The trial ran from session start to its second commit in 136 seconds and 1.79 million tokens, and was valid.
+          Its log shows the model's host and one refused call to the npm registry. The machine's sign-in and
+          configuration folder were as before, and no file held the token.
+        - The session used eight ARC files or commands that `scenario.toml` left out, and they are in it now. The
+          scorer's reading of all six stops matches a reading by hand.
+
+- _Outcome:_ A full ARC session works inside the boundary. The harness's count of the agent's tokens equals the runner's
+  own total. As a rehearsal, the trial joins no result: each of ARC's two stops after a task caught something, and the
+  lent book was asked about only after it was built.
 
 ### `[ ]` **2.8 Close the first scenario's path** — validate exit criterion at segment scope
 
