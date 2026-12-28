@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { cleanCriteriaValues } from "../helpers/landing-driver.js";
-import { changedPath, landFrom, marks, publicationAsk, readPending, readsAt, singleton } from "../helpers/landing-singleton.js";
+import { changedPath, landFrom, marks, mergeAtCheckpoint, openThrough, publicationAsk, publish, readPending, readsAt, recordFreshMarks, singleton } from "../helpers/landing-singleton.js";
 import type { Continuation } from "../helpers/review-continuation-walk.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 
@@ -57,7 +57,9 @@ it("reads an approved criteria fix with the criteria reader after code review is
     expect.objectContaining({ kind: "criteria-read-unfinished", launchId: (bounded.payload as { launch: { id: string } }).launch.id })]) });
   const returned = await d.next(owed, cleanCriteriaValues()) ?? {};
   expect(returned, JSON.stringify(returned)).toMatchObject({ state: "act-ready", nextAction: "publish" });
-  const merged = await landFrom(f, d, returned);
+  const published = await publish(d, returned);
+  await recordFreshMarks(d);
+  const merged = await mergeAtCheckpoint(f, d, await openThrough(d, published) ?? {});
   expect(merged).toBe(headSha);
   expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1, 2]);
   expect(d.asks.map(entry => entry.kind)).toEqual(["disposition", "publication", "merge"]);

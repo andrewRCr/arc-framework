@@ -72,6 +72,8 @@ interface CallRemedies {
   findings?(blocker: CriteriaBlocker): ReviewContinuation;
   /** the local code read a blocker names, complete where the Owner holds a whole pass */
   localRead(remedy: string, complete: boolean): ReviewContinuation;
+  /** the walk that brings the design unit's marks current */
+  criteriaWalk(remedy: string): ReviewContinuation;
   /** the launch at a published head whose owed read only the pull request can run */
   pullRequestRead(): ReviewContinuation;
   /** the call again, with its judgments */
@@ -86,6 +88,7 @@ function closureRemedies(message: string, workUnit: string, closure: ReviewClosu
     return { remedy: call.criteria(blocker), ...(findingsRemedy === undefined ? {} : { findingsRemedy }) };
   }
   if (blocker?.kind === "criteria-fix-read-owed") return { remedy: criteriaFixReadRemedy(blocker) };
+  if (blocker?.kind === "criteria-launch-required") return { remedy: call.criteriaWalk(blocker.remedy), retry: call.reentry() };
   const stop = closureStopOffer(closure);
   if (stop !== undefined) return { remedy: stop, retry: call.reentry() };
   if (blocker !== undefined && "laterRead" in blocker && blocker.laterRead?.kind === "local") {
@@ -124,6 +127,7 @@ function callRemedies(input: Pick<SingletonPrePublicationInput, "judgment" | "ow
   return {
     criteria: blocker => claimed ? criteriaRecordRemedy(owner.name, blocker) : criteriaReturnRemedy(argv(), blocker),
     ...(claimed || codeOpen ? {} : { findings: blocker => criteriaFindingsRemedy(blocker, launches.readsLocally) }),
+    criteriaWalk: remedy => launchStep(remedy, { judgment, launches }, { purpose: "criteria-walk" }),
     localRead: (remedy, complete) => localReadStep(remedy, { judgment, launches }, complete),
     pullRequestRead: () => launchStep("The read this head owes runs on the pull request, and starts from a launch here, "
       + "which takes a fix round's reference where the session holds one.", { judgment, launches }),
@@ -239,7 +243,7 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   const workUnit = owner.name;
   const blocker = closure.blockers[0];
   const { policy, selfReviewPending, reservation } = resolution;
-  if (blocker !== undefined && policy?.state !== "ready" && policy?.state !== "approval-required" && policy?.state !== "blocked") {
+  if (blocker !== undefined && blocker.kind !== "criteria-launch-required" && policy?.state !== "ready" && policy?.state !== "approval-required" && policy?.state !== "blocked") {
     return refusal(workUnit, blocker.remedy, { closure, call: callRemedies(input, saved, { closure, launches }) });
   }
   const pending = selfReviewPending || blocker !== undefined || !resolution.ready || launches.owed;
@@ -289,6 +293,7 @@ async function openSingletonPrePublication(input: SingletonPrePublicationInput) 
 function blocksSingletonPolicy(blocker: ReviewClosure["blockers"][number] | undefined, closure: ReviewClosure):
 blocker is ReviewClosure["blockers"][number] {
   if (blocker === undefined || ["code-read-pending", "additional-pass-owed", "code-fix-read-owed"].includes(blocker.kind)) return false;
+  if (blocker.kind === "criteria-launch-required") return blocker.launchId !== undefined;
   return blocker.kind !== "code-read-owed" || closure.acceptedStop?.kind !== "holds";
 }
 

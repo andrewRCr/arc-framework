@@ -39,6 +39,31 @@ it("admits a complete hosted read on the moved head with the earlier marks and r
   await witnessAfterAnotherMove(f, launch.sizedAt, original.marks);
 }, testTimeout);
 
+it("records fresh marks when a holding stop excuses an undispatched hosted read", async () => {
+  const f = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr");
+  const argv = ["review", "launch", "-", "--json"];
+  const unavailable = { criteriaReaderUnavailable: true } as const;
+  const initial = await f.launchInput();
+  expect(await invoke(f.cwd, argv, { ...initial, ...unavailable, purpose: "criteria-walk" }))
+    .toMatchObject({ state: "recorded" });
+  await writeFile(join(f.cwd, "change.ts"), "export const value = false;\n");
+  await f.git("commit", "-am", "Move before a read");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const next = await f.launchInput(headSha);
+  expect(await invoke(f.cwd, argv, { ...next, ...unavailable, marks: [] })).toMatchObject({
+    payload: { criteriaMarks: "re-mark-after-read", launch: { owedCodeRead: { sources: ["codex-pr"] } } },
+  });
+  const offered = await f.stop({ schemaVersion: 1, action: "offer" });
+  expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
+  const accepted = await f.stop({ schemaVersion: 1, action: "accept",
+    offerReference: JSON.parse(offered.stdout).payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The hosted look.", reason: "Accept the unavailable read." } });
+  expect(JSON.parse(accepted.stdout), accepted.stdout + accepted.stderr).toMatchObject({ state: "owner-accepted" });
+  expect(await invoke(f.cwd, argv, { ...next, purpose: "marks-only" })).toMatchObject({
+    state: "recorded", payload: { criteriaMarks: "re-marked" },
+  });
+}, testTimeout);
+
 it("keeps marks on an ordered local launch prepared directly after a moved head", async () => {
   const f = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr, delegated-agent");
   const original = await f.launchInput();

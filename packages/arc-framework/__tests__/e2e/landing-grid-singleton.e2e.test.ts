@@ -7,7 +7,7 @@ import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/acce
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow, ownerApproval } from "../helpers/landing-reads.js";
 import { changedPath, commitsFix, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publicationOf, publish,
-  publishApproved, readPending, reads, readsAt, singleton, type Fixture } from "../helpers/landing-singleton.js";
+  publishApproved, readPending, reads, readsAt, recordFreshMarks, singleton, type Fixture } from "../helpers/landing-singleton.js";
 import type { Continuation } from "../helpers/review-continuation-walk.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 
@@ -133,19 +133,20 @@ it.each([
   // publication moved to the fix head under the terms approved before it, with no second publication ask
   expect(await publicationOf(f)).toEqual({ ...approved, headSha: fixHead });
   const settled = await d.next(reopened) ?? {};
+  const blocked = await d.next(settled) ?? {};
+  expect(blocked).toMatchObject({ state: "blocked", reason: "review-closure-open", payload: { closure: {
+    blockers: [{ kind: "criteria-marks-owed", headSha: fixHead, remedy: expect.stringContaining("marks-only") }],
+  } } });
+  const witness = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "marks-only" }));
+  expect(witness).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
   const checkpoint = await d.next(settled) ?? {};
-  expect(checkpoint).toMatchObject({ state: "ready", payload: {
-    approvedHead: fixHead, landingReads: { criteriaMarksOwed: true },
-    interlockSurface: { machineEvidence: { state: "exceptions", text: expect.stringContaining(
-      "- Criteria marks: Every criterion is owed a new mark at the approved head. "
-      + "Run `arc review launch -` as a marks-only launch, then rerun the checkpoint.") } },
-  } });
+  expect(checkpoint).toMatchObject({ state: "ready", payload: { approvedHead: fixHead, landingReads: { marks } } });
   expect(await d.next(checkpoint)).toMatchObject({ state: "merged" });
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
   expect(d.stops()).toEqual(["push", "commit", "push"]);
   // each pull-request pass is the status's own action, which its next action says to submit unchanged
   expect(d.entries()).toEqual(["review pre-publication", ...sizings(1), ...(sources.length === 1 ? [] : ["review launch"]),
-    "review hosted request", ...sizings(1), "review hosted request"]);
+    "review hosted request", ...sizings(1), "review hosted request", ...sizings(1), "review launch"]);
   expect([preparedReads(d), await reviewer.requests()]).toEqual([0, 2]);
 }, testTimeout);
 
@@ -210,7 +211,9 @@ it.each(["concludes", "is released by a stop naming it, where no reader can run"
     }
     // the criteria read was recorded at the ask the Owner answered, so the next ask returns no result of it
     const ask = await next.again(back) ?? {};
-    const settled = await openThrough(next, await publishApproved(next, ask)) ?? {};
+    const published = await publishApproved(next, ask);
+    await recordFreshMarks(next);
+    const settled = await openThrough(next, published) ?? {};
     expect(await mergeAtCheckpoint(f, next, settled)).toBe(fixHead);
     expect((await f.criteriaPasses()).map(({ key }) => key.number)).toEqual([1]);
     expect([d.asks, next.asks].map(asks => asks.map(entry => entry.kind)))
@@ -225,8 +228,8 @@ it("reads a criteria fix with the criteria reader where code review is off, aski
     const d = f.session();
     // publication waits on the criteria walk's launch, and the re-entry after it names that walk's read as unfinished
     const pending = await d.enter(f.prePublication);
-    expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review", closure: { blockers: [] },
-      continuation: { argv: ["arc", "review", "launch", "-"], stdin: { purpose: "criteria-walk" } } });
+    expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
+      closure: { blockers: [{ kind: "criteria-launch-required" }] }, continuation: { argv: ["arc", "review", "launch", "-"], stdin: { purpose: "criteria-walk" } } });
     const launched = await d.next(pending, await reads(f, d, [])(pending)) ?? {};
     expect(launched, JSON.stringify(launched)).toMatchObject({ payload: { launch: { skippedReads: [{ read: "code", reason: "review-off" }] } } });
     const unfinished = await d.again(pending, {}, 1) ?? {};

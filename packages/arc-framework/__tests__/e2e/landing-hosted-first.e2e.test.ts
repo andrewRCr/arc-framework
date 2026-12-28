@@ -7,7 +7,7 @@ import type { LandingDriver, Printed } from "../helpers/landing-driver.js";
 import { commitsErrandFix, errandPath, errandPull, errandRepository, errandRoutingFacts, errandSlug, fullErrand, type ErrandFixture,
   type ErrandSession, type LaneProgress } from "../helpers/landing-errand.js";
 import { follow, suppliedValues, validatedMergeMethod } from "../helpers/landing-reads.js";
-import { branch, changedPath, commitsFix, mergeAtCheckpoint, openSingleton, passReviewed, publicationAsk, publicationOf, publish, reads, readsAt,
+import { branch, changedPath, commitsFix, mergeAtCheckpoint, openSingleton, passReviewed, publicationAsk, publicationOf, publish, reads, readsAt, recordFreshMarks,
   singleton, slug, type Fixture } from "../helpers/landing-singleton.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { readResult } from "../helpers/review-closure-e2e.js";
@@ -222,6 +222,7 @@ it.each([
     // publication is claimed, so the second workflow re-enters by the unit's name, which moves it to the fix head
     const claimed = await d.enter(["review", "pre-publication", slug]);
     const settled = await follow(d, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
+    await recordFreshMarks(d);
     expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
     expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
     expect([preparedReads(d), await reviewer.requests()]).toEqual([1, 1]);
@@ -257,6 +258,7 @@ it.each([
       return undefined;
     } });
     expect(verdict, JSON.stringify(d.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
+    await recordFreshMarks(d);
     expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(fixHead);
     expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
     expect(d.stops()).toEqual(["push", "commit", "push"]);
@@ -314,6 +316,7 @@ it("lands a singleton whose last complete pass found something major on the Owne
   } });
   const risk = AcceptedReviewRiskSchema.parse((accepted?.payload as { acceptedRisk: unknown }).acceptedRisk);
   expect(describeAcceptedReviewRisk(risk)).toContain("Owner accepted review risk.");
+  await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(fixHead);
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "accepted-stop", "merge"]);
   expect([preparedReads(d), await reviewer.requests()]).toEqual([1, 1]);
@@ -347,6 +350,7 @@ it("takes a published singleton's next complete pass with its local source after
   // the lane's progress moved, so the author returns with the same judgments
   const claimed = await d.enter(f.prePublication, undefined, null);
   const settled = await follow(d, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
+  await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
   expect(await reviewer.requests()).toBe(0);
 }, testTimeout);

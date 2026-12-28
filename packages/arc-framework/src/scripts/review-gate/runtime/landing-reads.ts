@@ -104,13 +104,13 @@ interface LandingReadInput {
   returnedCriteriaLaunch?: string;
 }
 
-function owesCriteriaMarks(input: LandingReadInput, launch: SingletonLaunch): boolean {
-  const stop = input.closure?.acceptedStop;
+/** whether every criterion is owed a new mark at this head */
+export function owesCriteriaMarks(launch: SingletonLaunch, headSha?: string,
+  closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): boolean {
+  const stop = closure?.acceptedStop;
   if (launch.criteria.length === 0 || (stop?.kind === "holds" && stop.risk?.criteriaMarks === "accepted-unconfirmed")) return false;
-  if (input.headSha !== undefined && input.headSha !== launch.binding.singleton.headSha) {
-    return input.closure?.comparison?.kind !== "carries";
-  }
-  return launch.criteriaMarking === "re-mark-required" || launch.criteriaMarking === "re-mark-after-read";
+  if (launch.criteriaMarking === "re-mark-required" || launch.criteriaMarking === "re-mark-after-read") return true;
+  return headSha !== undefined && headSha !== launch.binding.singleton.headSha && closure?.comparison?.kind !== "carries";
 }
 
 /** read the marks and both reads' results a landing ask shows, or null where no launch reached the unit */
@@ -124,6 +124,6 @@ export async function readLandingReads(input: LandingReadInput): Promise<Landing
   const [criteria, code] = await Promise.all([criteriaResult(input, launches), codeResult(input, launches)]);
   return LandingReadsSchema.parse({ launchId: last.id, headSha: last.binding.singleton.headSha,
     marks: last.criteria.map(({ locus, state, evidence, deviation }) => ({ locus, state, evidence, deviation })),
-    ...(criteria?.state !== "returned" && owesCriteriaMarks(input, last) ? { criteriaMarksOwed: true } : {}),
+    ...(criteria?.state !== "returned" && owesCriteriaMarks(last, input.headSha, input.closure) ? { criteriaMarksOwed: true } : {}),
     ...(criteria === undefined ? {} : { criteria }), ...(code === undefined ? {} : { code }) });
 }

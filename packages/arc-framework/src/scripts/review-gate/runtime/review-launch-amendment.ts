@@ -21,6 +21,12 @@ type CriteriaChange = Pick<CriteriaAmendment, "voided" | "affected">;
 type ResultSlice = CriteriaAmendment["carriedResults"][number];
 type VersionReader = (reference: RecordReference, version: RecordVersion) => Promise<string>;
 
+/** whether a launch includes the author's walk, even where there were no criteria to mark */
+export function isCriteriaWalkLaunch(launch: ReviewLaunch): launch is SingletonLaunch {
+  return "artifacts" in launch && (launch.criteria.length > 0 || launch.codeRead === undefined || launch.criteriaRead !== undefined
+    || launch.skippedReads?.some(skip => skip.read === "criteria") === true);
+}
+
 function amendmentRead(launch: SingletonLaunch): boolean {
   return launch.codeRead === undefined && launch.criteriaFixWitness === undefined && launch.criteriaRead?.fixesOf === undefined;
 }
@@ -103,7 +109,8 @@ async function readCriteriaChange(owner: OwnerIdentity, previous: SingletonLaunc
   if (!isDeepStrictEqual(previousCriteria, previous.criteria.map(criterionIdentity))) {
     throw invalidCriteria("The previous launch's identities do not match its task-list version.");
   }
-  const superseded = await readNewSupersessions(owner, previous, artifacts, previousCriteria, read);
+  const superseded = isDeepStrictEqual(previous.artifacts.design, artifacts.design) ? []
+    : await readNewSupersessions(owner, previous, artifacts, previousCriteria, read);
   return changedCriteria(previousCriteria, identifyCriteria(content), superseded);
 }
 
@@ -116,20 +123,27 @@ export function criteriaStandSince(store: Store, owner: OwnerIdentity, artifacts
 (launch: SingletonLaunch) => Promise<boolean> {
   const read = versionReader(store);
   return async launch => {
-    if (isDeepStrictEqual(launch.artifacts, artifacts)) return true;
     if (!isDeepStrictEqual(launch.artifacts.design, artifacts.design)) return false;
-    const current = identifyCriteria(await read(recordReferences["work-item/task-list"](owner), artifacts.taskList));
-    const { voided, affected } = changedCriteria(launch.criteria.map(criterionIdentity), current, []);
-    return voided.length === 0 && affected.length === 0;
+    if (launch.artifacts.taskList === artifacts.taskList) return true;
+    const content = await read(recordReferences["work-item/task-list"](owner), artifacts.taskList);
+    return marksMatchCriteria(launch, content);
   };
+}
+
+function marksMatchCriteria(launch: SingletonLaunch, content: string): boolean {
+  const { voided, affected } = changedCriteria(launch.criteria.map(criterionIdentity), identifyCriteria(content), []);
+  return voided.length === 0 && affected.length === 0;
+}
+
+function needsAmendment(previous: SingletonLaunch, artifacts: ReviewLaunchArtifacts, content: string): boolean {
+  return !isDeepStrictEqual(previous.artifacts.design, artifacts.design)
+    || (previous.artifacts.taskList !== artifacts.taskList && !marksMatchCriteria(previous, content));
 }
 
 async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: LaunchOwner, throughId?: string): Promise<SingletonLaunch[]> {
   const launches = (await listLiveReviewLaunches(store, owner)).map(entry => entry.value)
-    .filter((launch): launch is SingletonLaunch => launch.repositoryId === repositoryId && "artifacts" in launch
-      && owner.type === "work-item" && launch.binding.singleton.uid === owner.uid
-      && !(launch.codeRead?.kind === "local" && launch.codeRead.orderedRead !== null
-        && launch.criteriaRead === undefined && launch.criteria.length === 0));
+    .filter((launch): launch is SingletonLaunch => launch.repositoryId === repositoryId && isCriteriaWalkLaunch(launch)
+      && owner.type === "work-item" && launch.binding.singleton.uid === owner.uid);
   const end = throughId === undefined ? launches.length : launches.findIndex(launch => launch.id === throughId) + 1;
   if (throughId !== undefined && end === 0) {
     throw new ReviewOwnerSelectionError("corrupt-state", "The criteria launch is absent from its owner's launch history.",
@@ -167,24 +181,32 @@ async function resultSlices(owner: OwnerIdentity, launches: readonly SingletonLa
   let preceding: SingletonLaunch | undefined;
   for (const launch of launches) {
     const criteria = launch.criteria.map(criterionIdentity);
-    const change = preceding === undefined || isDeepStrictEqual(preceding.artifacts, launch.artifacts)
-      ? undefined : await readCriteriaChange(owner, preceding, launch.artifacts,
-        await read(recordReferences["work-item/task-list"](owner), launch.artifacts.taskList), read);
+    const change = preceding === undefined ? undefined : await changesSinceLaunch(owner, preceding, launch, read);
     if (change !== undefined) {
       const voided = new Set(change.voided.map(criterion => criterion.locus));
       for (const result of results) result.loci = result.loci.filter(locus => !voided.has(locus));
     }
     const pass = passNumbers.get(launch.id);
     if (pass !== undefined && launch.criteriaRead !== undefined && launch.criteriaRead.fixesOf === undefined) {
-      const bounded = preceding !== undefined && amendmentRead(launch) && !isDeepStrictEqual(preceding.artifacts.design, launch.artifacts.design);
-      results.push({ launchId: launch.id, pass, loci: (bounded ? change?.affected ?? [] : criteria).map(criterion => criterion.locus) });
+      const bounded = change !== undefined && amendmentRead(launch);
+      results.push({ launchId: launch.id, pass, loci: (bounded ? change.affected : criteria).map(criterion => criterion.locus) });
     }
     preceding = launch;
   }
   return results;
 }
 
+async function changesSinceLaunch(owner: OwnerIdentity, previous: SingletonLaunch, launch: SingletonLaunch, read: VersionReader):
+Promise<CriteriaChange | undefined> {
+  if (isDeepStrictEqual(previous.artifacts, launch.artifacts)) return undefined;
+  const content = await read(recordReferences["work-item/task-list"](owner), launch.artifacts.taskList);
+  return needsAmendment(previous, launch.artifacts, content) ? readCriteriaChange(owner, previous, launch.artifacts, content, read) : undefined;
+}
+
 function amendedMarks(content: string, marks: readonly ReviewLaunchMark[], previous: SingletonLaunch, change: CriteriaChange) {
+  if (previous.criteriaMarking === "re-mark-required" || previous.criteriaMarking === "re-mark-after-read") {
+    return bindReviewLaunchCriteria(content, marks);
+  }
   const voided = new Set(change.voided.map(criterion => criterion.locus));
   const carried = new Map(previous.criteria.filter(criterion => !voided.has(criterion.locus)).map(criterion => {
     const { locus, state, evidence, deviation } = criterion;
@@ -206,7 +228,7 @@ export async function prepareCriteriaAmendment(input: LaunchOwner, artifacts: Re
   } | undefined> {
   const launches = await fixedHeadLaunches(input);
   const previous = launches.at(-1);
-  if (previous === undefined || isDeepStrictEqual(previous.artifacts.design, artifacts.design)) return undefined;
+  if (previous === undefined || !needsAmendment(previous, artifacts, content)) return undefined;
   const read = versionReader(input.store);
   const change = await readCriteriaChange(input.owner, previous, artifacts, content, read);
   const criteria = amendedMarks(content, marks, previous, change);
@@ -241,12 +263,13 @@ export async function readAmendmentCriteriaScope(store: Store, owner: OwnerIdent
   const input = { store, owner, repositoryId: launch.repositoryId, headSha: launch.binding.singleton.headSha };
   const launches = await fixedHeadLaunches(input, launch.id);
   const previous = launches.at(-2);
-  if (previous === undefined || isDeepStrictEqual(previous.artifacts.design, launch.artifacts.design)) return undefined;
+  if (previous === undefined || isDeepStrictEqual(previous.artifacts, launch.artifacts)) return undefined;
   const read = versionReader(store);
   const content = await read(recordReferences["work-item/task-list"](owner), launch.artifacts.taskList);
   if (!isDeepStrictEqual(identifyCriteria(content), launch.criteria.map(criterionIdentity))) {
     throw invalidCriteria("The selected launch's identities do not match its task-list version.");
   }
+  if (!needsAmendment(previous, launch.artifacts, content)) return undefined;
   const change = await readCriteriaChange(owner, previous, launch.artifacts, content, read);
   if (change.affected.length === 0 || launch.criteriaRead === undefined) {
     throw new ReviewOwnerSelectionError("invalid-input", "This launch did not admit an amended criteria read.",

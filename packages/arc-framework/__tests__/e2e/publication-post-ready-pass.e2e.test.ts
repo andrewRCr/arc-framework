@@ -167,6 +167,12 @@ async function localLaunch(root: string, env: Record<string, string>) {
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] };
 }
 
+async function recordWalkWithoutReader(root: string, env: Record<string, string>) {
+  const launch = await localLaunch(root, env);
+  expect(await invoke(root, ["review", "launch", "-", "--json"], { ...launch, purpose: "criteria-walk" }, env))
+    .toMatchObject({ state: "recorded" });
+}
+
 async function finishClean(root: string, prepared: PreparedLocalReview, runId: string): Promise<void> {
   const operation = { operationId: prepared.operationId,
     ...(prepared.operationRef === undefined ? {} : { operationRef: prepared.operationRef }) };
@@ -232,8 +238,12 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   }));
   const reference = await recordStop(root, env);
   expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({
-    locus: "publication-ready", closure: { acceptedStop: { decisionKey: reference.key } },
+    locus: "review-pending", closure: { acceptedStop: { decisionKey: reference.key },
+      blockers: [{ kind: "criteria-launch-required" }] },
+    continuation: { argv: ["arc", "review", "launch", "-"], stdin: { purpose: "criteria-walk" } },
   });
+  await recordWalkWithoutReader(root, env);
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const [headSha, diffBaseSha] = await Promise.all([git(root, ["rev-parse", "HEAD"]), git(root, ["rev-parse", "main"])]);
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
@@ -270,6 +280,7 @@ it("blocks publication under a recorded stop when a same-head reviewer fails", a
   }));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), "{}");
   const { owner } = await recordStop(root, env);
+  await recordWalkWithoutReader(root, env);
   expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const launch = await localLaunch(root, env);
   const prepared = await prepareLocal(root, undefined, env, launch);
@@ -332,6 +343,7 @@ it("keeps the Owner's stop when the singleton advances to an equivalent head", a
   }));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), "{}");
   const reference = await recordStop(root, env);
+  await recordWalkWithoutReader(root, env);
   const original = await prePublication(root, env);
   expect(JSON.parse(original.stdout), original.stdout + original.stderr).toMatchObject({
     locus: "publication-ready", closure: { acceptedStop: { decisionKey: reference.key } },
@@ -379,6 +391,7 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
   }));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target" } }));
   const stop = await recordStop(root, env);
+  await recordWalkWithoutReader(root, env);
   expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const headSha = await git(root, ["rev-parse", "HEAD"]);
   const target = { repository: "arc-framework/example", pullRequest: null, headSha };
@@ -446,7 +459,7 @@ it("does not meet the publication bar with a local result from before launches",
   const result = await prePublication(root, env);
   expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({
     policy: { state: "ready", nextAction: "local-prepare" },
-    closure: { comparison: { kind: "none" }, blockers: [{ kind: "code-read-owed" }] },
+    closure: { comparison: { kind: "none" }, blockers: [{ kind: "code-read-owed" }, { kind: "criteria-launch-required" }] },
   });
 }, 120_000);
 
@@ -478,7 +491,10 @@ describe.each([
     await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({
       standard: { scopeMode: "whole-target", ...(store ? {} : { terminus: { mode: "owner-accepted" } }) },
     }));
-    if (store) await recordStop(root, env);
+    if (store) {
+      await recordStop(root, env);
+      await recordWalkWithoutReader(root, env);
+    }
 
     const ready = await prePublication(root, env);
     expect(ready.exitCode, JSON.stringify(ready)).toBe(0);

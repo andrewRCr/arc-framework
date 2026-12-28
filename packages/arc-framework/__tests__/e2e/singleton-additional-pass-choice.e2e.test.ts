@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow } from "../helpers/landing-reads.js";
-import { changedPath, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publish, publishApproved, reads, readsAt,
+import { changedPath, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publish, publishApproved, reads, readsAt, recordFreshMarks,
   singleton, type Fixture }
   from "../helpers/landing-singleton.js";
 
@@ -122,5 +122,6 @@ it("runs a held pass on the pull request where the launch at the head found that
   const requested = await d.enter(["review", "hosted", "request", "-"], status.action);
   await reviewer.deliver(await f.head());
   expect(await d.next(requested)).toMatchObject({ state: "clean", nextAction: "complete" });
+  await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(await f.head());
 }, testTimeout);

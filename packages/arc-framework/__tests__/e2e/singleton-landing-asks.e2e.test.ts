@@ -201,9 +201,11 @@ it("writes a clean criteria read returned after publication when it returns, and
   expect(readResult(await readiness(f), 0)).toMatchObject({ locus: "publication-claimed",
     landingReads: { criteria: { state: "recorded", launchId: boundedLaunch, pass: 3 } } });
   await f.git("push", "origin", branch);
+  const witness = readResult(await f.review(["launch"], { schemaVersion: 1, ...await sizing(), purpose: "marks-only", marks }), 0);
+  expect(witness).toMatchObject({ state: "recorded", payload: { criteriaMarks: "re-marked" } });
   const ask = await checkpoint(f);
   expect(readResult(ask, 0)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: { landingReads: {
-    launchId: boundedLaunch, criteria: { state: "recorded", launchId: boundedLaunch, pass: 3, findings: 0 },
+    launchId: witness.payload.launch.id, criteria: { state: "recorded", launchId: boundedLaunch, pass: 3, findings: 0 },
     code: { state: "clean", producerId: difference.operationId } } } });
   expect(ask.stdout).not.toMatch(/"disclosure(?:Line)?"/u);
 

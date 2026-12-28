@@ -14,6 +14,7 @@ import {
   hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, timestamp,
 } from "../helpers/hosted-admission-e2e.js";
 import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { approveScenarioResponse, attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
@@ -417,6 +418,7 @@ it.each([
 
 it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s before and after base advances", async vehicle => {
   const fixture = await hostedCheckout(undefined, 5, vehicle);
+  if (vehicle === "singleton") await seedCriteriaWalk(fixture.cwd, fixture.workItem);
   const stop = await accept(fixture);
   const accepted = { kind: "holds", decisionKey: stop.reference.key,
     risk: { outcome: "accepted-risk", reason: stop.decision.choice.reason, acceptedPassCount: 0 } };

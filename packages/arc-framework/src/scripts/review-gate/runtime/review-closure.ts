@@ -42,6 +42,9 @@ import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, run
   from "../policy/review-source-eligibility.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { owesCriteriaMarks } from "./landing-reads.js";
+import { criteriaStandSince, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
+import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { owedCompletePassTerms } from "./owed-complete-pass.js";
 
 const OWED_COMPLETE_PASS = "The last complete pass and its fixes' reads found something critical or major. Run another complete pass at "
@@ -377,14 +380,39 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const singleton = await readLiveReviewVehicle(input.store, input.owner) === "singleton";
   const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);
   const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha, singleton);
-  if (await readHead() !== headSha) throw closureHeadMoved();
   const codeBar = readCreditedCodeBar(code, comparison);
-  return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
+  const acceptedStop = input.stopComparison?.acceptedStop;
+  const marks = await criteriaMarksBlockers(input, singleton, launches, headSha, { comparison: comparison.comparison, acceptedStop });
+  if (await readHead() !== headSha) throw closureHeadMoved();
+  return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop,
     ...(codeBar === undefined ? {} : { codeBar }),
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...failure, ...routed.blockers, ...fixes.blockers,
-      ...comparison.blockers, ...await owedPassBlockers(input, code, codeBar, headSha)],
+      ...comparison.blockers, ...await owedPassBlockers(input, code, codeBar, headSha), ...marks],
     ...(pending.cancelled === undefined ? {} : { cancelled: pending.cancelled }),
     retired: [...pending.retired, ...code.retired] };
+}
+
+async function criteriaMarksBlockers(input: ClosureInput, singleton: boolean, launches: readonly ReviewLaunch[], headSha: string,
+  closure: Pick<ReviewClosure, "acceptedStop" | "comparison">): Promise<ReviewClosure["blockers"]> {
+  if (input.act === undefined || !singleton) return [];
+  const last = currentLaunchIntents(launches).filter(isCriteriaWalkLaunch).at(-1);
+  if (last === undefined) return [{ kind: "criteria-launch-required", headSha,
+    remedy: "Record the author's criteria walk with arc review launch -, then retry." }];
+  const { branch } = await readReviewLaunchHead(input);
+  const { basis } = await readReviewLaunchSource({ ...input, projectId: () => Promise.resolve(input.repositoryId) }, branch);
+  if (basis.kind !== "singleton" || basis.owner.type !== "work-item" || input.owner.type !== "work-item"
+    || basis.owner.uid !== input.owner.uid) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The checkout does not select the design unit whose marks are being checked.",
+      { text: "Use the design unit's linked checkout and retry." });
+  }
+  if (!await criteriaStandSince(input.store, input.owner, basis.artifacts)(last)) {
+    return [{ kind: "criteria-launch-required", launchId: last.id, headSha,
+      remedy: "The design or its criteria changed since the last marking. Record the current marks with arc review launch -, then retry." }];
+  }
+  return input.act !== "merge" || !owesCriteriaMarks(last, headSha, closure) ? [] : [{
+    kind: "criteria-marks-owed", launchId: last.id, headSha,
+    remedy: "Every criterion is owed a new mark at this head. Run arc review launch - as a marks-only launch, then retry.",
+  }];
 }
 
 function readCreditedCodeBar(code: CodeClosure, comparison: Omit<ReviewClosure, "retired">): ReviewClosure["codeBar"] {

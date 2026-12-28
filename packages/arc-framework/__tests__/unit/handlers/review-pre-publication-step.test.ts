@@ -38,7 +38,7 @@ describe("the step an open pre-publication names", () => {
       .not.toHaveProperty("coverageAdmission");
   });
 
-  it.each(["awaiting-change-request", "no-op", "unavailable"])("launches the walk where the lane is %s and no local source reads", state => {
+  it.each(["awaiting-change-request", "no-op", "unavailable", "owner-accepted"])("launches the walk where the lane is %s and no local source reads", state => {
     const step = pendingReviewStep({ policy: policy(state), closure: closure(), judgment, launches: { ...fresh, owed: true } });
     expect(step).toMatchObject({ argv: ["arc", "review", "launch", "-"], stdin: { purpose: "criteria-walk" } });
     expect(paths(step)).toEqual(["sizedAt", "marks"]);

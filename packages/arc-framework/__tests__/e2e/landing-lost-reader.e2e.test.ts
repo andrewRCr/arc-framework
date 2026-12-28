@@ -114,6 +114,8 @@ it("returns a published design unit's fix to the Owner, whose hosted pass its la
   const reopened = await follow(d, launched, { values, before: async result => result.state === "open" ? "stop" : undefined });
   const requested = await d.enter(["review", "hosted", "request", "-"], (await d.next(reopened) ?? {}).action);
   expect(await follow(d, requested, { values, before: result => deliver(result) })).toMatchObject({ state: "clean" });
+  expect(await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "marks-only" })))
+    .toMatchObject({ payload: { criteriaMarks: "re-marked" } });
   expect(await mergeAtCheckpoint(f, d, await d.next(reopened) ?? {})).toBe(await f.head());
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
 }, testTimeout);

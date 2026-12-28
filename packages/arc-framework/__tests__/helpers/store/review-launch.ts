@@ -29,10 +29,11 @@ function seedReviewLaunch(store: Store, owner: OwnerIdentity, input: {
 }
 
 /**
- * record the walk a design unit with code review off launches with at its checkout's head, its criteria read left to no
- * reader. it binds the unit's own spec and task list where the fixture stored them.
+ * record the walk a design unit launches with at its checkout's head, its criteria read left to no reader and, unless
+ * the case says otherwise, code review off. it binds the unit's own spec and task list where the fixture stored them.
  */
-export async function seedCriteriaWalk(cwd: string, owner: OwnerIdentity) {
+export async function seedCriteriaWalk(cwd: string, owner: OwnerIdentity, skippedReads: ReviewLaunchReadSkip[]
+  = [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "review-off" }]) {
   const exec = makeGitExec(cwd);
   const { store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
   const { stdout } = await exec("git", ["rev-parse", "HEAD"], { cwd });
@@ -43,7 +44,7 @@ export async function seedCriteriaWalk(cwd: string, owner: OwnerIdentity) {
   const artifacts: ReviewLaunchArtifacts = { taskList: await versionOf(recordReferences["work-item/task-list"](owner)),
     design: [{ part: "spec", version: await versionOf(recordReferences["work-item/spec"](owner)) }] };
   return seedReviewLaunch(store, owner, { repositoryId: await projectId(), headSha: stdout.trim(), recordedAt: new Date().toISOString(),
-    artifacts, errand: false, skippedReads: [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "review-off" }] });
+    artifacts, errand: false, skippedReads });
 }
 
 /** bind a fixture admission to its observed base and launch request */

@@ -1,4 +1,6 @@
 /** Publication handlers keep the selected record through Candidate evidence and a concurrent name clash. */
+import { randomUUID } from "node:crypto";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
 import { deliverySingleMemberStackPlanFixture } from "../fixtures/delivery-plan.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { RepositoryDeliveryPlanStore } from "../../src/lib/delivery/local-stores.js";
@@ -74,12 +76,22 @@ it.each([[true, false], [false, false], [true, true]] as const)(
   await writeFile(join(cwd, "implementation.ts"), "export const value = true;\n");
   await git("add", "implementation.ts");
   await git("commit", "-m", "Implement example");
-  const primary = await h.reference.seedMeta("example", { taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
+  const primary = await h.reference.seedMeta("example", { taskList: "tasks-example.md", branch: null, design: ["spec-example.md"] }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
   if (!explicit) await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "test-user",
     createdAt: "2026-10-14T00:00:00Z", createdFor: boundWorkUnitSubject(primary) });
-  const tasks = await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner), verificationTaskList(" "));
+  const { owner } = primary.reference;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the unit generation");
+  const tasks = await h.reference.seed(recordReferences["work-item/task-list"](owner),
+    verificationTaskList(" ").replace("## **Phase", "## Success Criteria\n\n## **Phase"));
+  if (!delivery) {
+    const spec = await h.reference.seed(recordReferences["work-item/spec"](owner), "# Example specification\n");
+    await createReviewLaunch(h.reference.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
+      recordedAt: new Date().toISOString(), artifacts: { design: [{ part: "spec", version: spec.version }], taskList: tasks.version },
+      binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha: await git("rev-parse", "HEAD") } },
+      criteria: [], skippedReads: [{ read: "criteria", reason: "no-reader" }] }, []);
+  }
   const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
   if (collected.status !== "collected") throw new Error(collected.detail);
   const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,

@@ -46,6 +46,15 @@ it("shows owed criteria marks when the head moves and no read carries", async ()
     .not.toHaveProperty("criteriaMarksOwed");
 });
 
+it.each(["re-mark-required", "re-mark-after-read"] as const)(
+  "shows pending marks despite a carrying comparison for %s", async criteriaMarking => {
+    const { launch, ...input } = await fixture();
+    await launch(headSha, { criteriaMarking });
+    const closure = { blockers: [], retired: [], comparison: { kind: "carries" as const } };
+    const atHead = { ...input, headSha: moved, closure };
+    expect(await readLandingReads(atHead)).toMatchObject({ criteriaMarksOwed: true });
+  });
+
 async function localLook(outcome: "clean" | "terminal-failure") {
   const { launch, uid, ...input } = await fixture();
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",

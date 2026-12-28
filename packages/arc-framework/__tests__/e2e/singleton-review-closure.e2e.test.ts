@@ -27,7 +27,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, landOnBase,
   moveReviewBase, prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
-import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { seedCriteriaWalk, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
@@ -112,6 +112,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
     retrigger: options.incremental ? "incremental" : "full-final",
   }));
   if (options.seed !== false) {
+    await seedCriteriaWalk(cwd, owner, [{ read: "criteria", reason: "no-reader" }]);
     await family.ports.outcomes.create(prior);
     await seedLocalReviewLaunch(store, owner, prior);
   }
@@ -738,6 +739,8 @@ it.each(["reject", "defer", "fix"] as const)("lands a singleton after the Owner 
   expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
   const looked = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
   await attestRead(f.review, looked, "review-fixed-singleton");
+  expect(readResult(await f.review(["launch"], { ...await followUpLaunch(f), purpose: "marks-only",
+    criteriaReaderUnavailable: undefined }), 0)).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
   await readyForPublish(f);
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
   await f.open();

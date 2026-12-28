@@ -127,7 +127,8 @@ export async function readPending(f: Fixture, d: LandingDriver, pending: Printed
 export async function readsAt(f: Fixture, d: LandingDriver) {
   const pending = await d.enter(f.prePublication);
   expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
-    closure: { blockers: [{ kind: "code-read-owed" }] }, policy: { state: "ready", nextAction: "local-prepare" } });
+    closure: { blockers: [{ kind: "code-read-owed" }, { kind: "criteria-launch-required" }] },
+    policy: { state: "ready", nextAction: "local-prepare" } });
   const read = await readPending(f, d, pending);
   return { pending, read, headSha: read.target.headSha };
 }
@@ -188,6 +189,12 @@ export async function mergeAtCheckpoint(f: Fixture, d: LandingDriver, settled: P
   expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged" });
   const [merge] = await f.host.merges();
   return git(f.cwd, ["--git-dir", f.origin, "rev-parse", `${merge ?? ""}^2`]);
+}
+
+/** witness the fresh marks owed after the fix or difference has been read */
+export async function recordFreshMarks(d: LandingDriver) {
+  expect(await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "marks-only" })))
+    .toMatchObject({ payload: { criteriaMarks: "re-marked" } });
 }
 
 /** run the second workflow from the publication ask to the merge */
