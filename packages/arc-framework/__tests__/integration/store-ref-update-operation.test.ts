@@ -202,7 +202,8 @@ describe.each(["default", "separate"] as const)("operation's ref process (%s)", 
       } },
     });
     expect(result.status).toBe("ok");
-    expect({ codeStarts, buildStarts }).toEqual({ codeStarts: 1, buildStarts: 1 });
+    // one process logs state moves, and one moves the rest
+    expect({ codeStarts, buildStarts }).toEqual({ codeStarts: 1, buildStarts: 2 });
     expect(success(await h.a.store.read({ reference: record.reference })).content).toBe(makeMetaFixture("alpha"));
   });
 
@@ -290,7 +291,8 @@ describe.each(["default", "separate"] as const)("operation's ref process (%s)", 
     } });
     expect(result.status).toBe("ok");
     expect(captures).toBeGreaterThanOrEqual(6);
-    expect(starts(await trace()).filter(({ argv }) => argv?.includes(targetDir))).toHaveLength(1);
+    const targets = starts(await trace()).flatMap(({ argv }) => argv?.includes(targetDir) ? [argv.includes("--create-reflog")] : []);
+    expect(targets.sort()).toEqual([false, true]);
     expect((await h.a.git(["rev-parse", ref])).stdout.trim()).toBe(tip);
   });
 
@@ -322,7 +324,8 @@ describe.each(["default", "separate"] as const)("operation's ref process (%s)", 
         .toEqual({ status: "committed" });
       expect((await git(["rev-parse", probeRef])).stdout.trim()).toBe(next);
     }));
-    expect(starts(await trace())).toHaveLength(1);
+    // the probe's process outlives the maintenance, and the write logs its own move through another
+    expect(starts(await trace()).map(({ argv }) => argv?.includes("--create-reflog"))).toEqual([false, true]);
     assertExited(await trace());
   });
 

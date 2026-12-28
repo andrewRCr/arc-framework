@@ -44,9 +44,11 @@ export async function readHistoricalBaseContent(
 ): Promise<StoreResult<string>> {
   const history = await (context.memo ?? createHistoryMemo(context.store)).read(entry.reference);
   if (history.status === "refused") return history;
-  const content = history.result.find(each => each.version === version)?.content;
-  if (content !== undefined && content !== null) return { status: "ok", result: content };
+  const listed = history.result.find(each => each.version === version);
+  if (listed !== undefined && listed.content !== null) return { status: "ok", result: listed.content };
   return { status: "refused", refusal: { code: "version-conflict", class: "recoverable", records: [entry.reference],
     condition: UNREADABLE_BASE,
-    remedy: { text: "Recover the projected file's base from the record history, then save again." } } };
+    remedy: { text: listed === undefined
+      ? "The record's history no longer holds the version this edit started from. Copy the edit elsewhere, delete the file, run arc sync to lay the stored version, then make the edit again."
+      : "Recover the projected file's base from the record history, then save again." } } };
 }

@@ -22,6 +22,7 @@ import type { FiledConflict } from "../conflict-diagnostics.js";
 import { observeFiledConflicts } from "./write-conflicts.js";
 import { refObjectFault } from "./object-fault.js";
 import { isArchiveRef } from "./archive-read.js";
+import { heldByRollback } from "./rollback-refusal.js";
 import { RefSyncLabelError } from "./sync-label.js";
 import { captureWithdrawCopyBatches } from "./sync-withdraw-copies.js";
 
@@ -62,6 +63,8 @@ export async function commitWithdrawEnd(context: RefBackendContext, end: Withdra
         return { status: "complete", changed: false, notices: [...new Set([ref, end.live, end.history])].map((ref): PullNotice => ({ kind: "namespace-corrupt",
           ref, condition: error.refusal.condition, remedy: error.refusal.remedy })) };
       }
+      const held = heldByRollback(error);
+      if (held) return { status: "complete", changed: false, notices: held };
       if (!(error instanceof UnavailableWithdrawJournal)) throw error;
       return heldWithdrawal(error, end);
     }

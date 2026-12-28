@@ -392,6 +392,25 @@ returns a unit to Planning while retaining the existing branch and its store lin
 The Context's "storage evolution" is `strategy-storage-evolution.md` at commit `3e405898ff`, as the direction stood
 when this ADR was proposed.
 
+**Amendment (2026-12-28):** Item 7 has each checkout refuse a state head that does not descend from the last one it
+saw. That covers the heads ARC fetches. A state ref can also move back on the machine itself, as when a person runs
+`git fetch` with a forced `refs/arc/*` refspec, which replaces saves not yet published. ARC now notices that too.
+
+`updateStoreRefTransaction` in `lib/store/ref/ref-transaction.ts` has Git log every move of a state ref. At a command's
+start, `reportRollbacks` in `lib/store/ref/rollback.ts` compares the state the checkout last recorded with the current
+one. A save that no state ref holds any longer is lost: ARC keeps it under `refs/arc-lost/`, beside `refs/arc/*` so a
+fetch of state can't reach it, and every command names the record, both versions and the commands that settle it. Reads
+go on. Git refuses an ARC write to that record in the same transaction for as long as the kept save stands, whichever
+checkout noticed the loss, and writes to other records go on. A checkout whose files are newer than the store also stops
+its saves, so a pending edit never lands on the older version. The person restores the lost saves, or sets them aside
+under `refs/arc-kept/` and goes on from the older version. When the other version is published, restoring and then
+pulling merges the two; ARC doesn't combine two versions that exist only on the machine.
+
+Three rollbacks go unreported: one in a closed item's retained history, one whose older state the checkout has already
+recorded, and one whose earlier state Git has since collected. The log has entries for the first two. Git's automatic
+maintenance leaves these logs alone, so `maintainRefStore` in `lib/store/ref/maintain.ts` trims them at each handoff to
+Git's configured age, by default 90 days, and 30 for an entry whose saves were lost.
+
 ---
 
 [storage-analysis]: ../supplemental/analysis/analysis-storage-substrate-direction.md

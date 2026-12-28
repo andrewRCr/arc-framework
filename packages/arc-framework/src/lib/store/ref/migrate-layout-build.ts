@@ -12,6 +12,7 @@ import type { RefChange } from "../../git/ref-transaction.js";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
 import { MOVE_REF, type LayoutMoveRecord } from "./migrate-record.js";
 import { MigrationRefusal } from "./migrate-refusal.js";
+import { KEPT_SAVES_ROOT } from "./rollback-refs.js";
 
 /** One isolated plan and its source/destination bases, all protected by the held layout lock. */
 export interface LayoutBuild {
@@ -19,14 +20,14 @@ export interface LayoutBuild {
   notices: MigrateReport["notices"];
 }
 
-/** Machine-local refs a layout carries: the last heads a fetch checks against, and the newest tokens' keepers. */
-const LAYOUT_KEEPERS = ["refs/arc/tmp/seen/", "refs/arc/tmp/read/"];
+/** Machine-local refs a layout carries: the last heads a fetch checks against, the newest tokens' keepers, and versions set aside. */
+const LAYOUT_KEEPERS = ["refs/arc/tmp/seen/", "refs/arc/tmp/read/", KEPT_SAVES_ROOT];
 
 /** Select state and its history, acquired remote views, and the machine-local keepers; every other ref under
- * `refs/arc/` belongs to its own writer and stays where it is.
+ * `refs/arc/` belongs to its own writer and stays where it is. A move refuses while lost saves are unsettled.
  */
 export async function layoutRefs(context: RefBackendContext): Promise<Map<string, string>> {
-  return new Map([...(await readSyncRefs(context, ["refs/arc/", "refs/arc-remotes/"]))].filter(([ref]) => carriedByLayout(ref)));
+  return new Map([...(await readSyncRefs(context, ["refs/arc/", "refs/arc-remotes/", KEPT_SAVES_ROOT]))].filter(([ref]) => carriedByLayout(ref)));
 }
 
 function carriedByLayout(ref: string): boolean {

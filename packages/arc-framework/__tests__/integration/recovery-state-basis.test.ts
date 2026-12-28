@@ -18,7 +18,7 @@ const seed = () => CompactionSeedSchema.parse({ schemaVersion: 2, emittedAt: "20
   sessionType: "execution", currentWorkflow: "process-task-loop", taskCursor: null, loadSet: { manifestVersion: 1, entries: [] },
   uncommittedFiles: ["src/code.ts"], locus: { checkoutPath: "/repo", parentCheckoutPath: null } });
 const recover = { recoveryFrame: ok(frame), loadSet: ok(loadSet), taskCursor: ok(cursor) };
-it.each(["null", "unresolvable"])("rebuilds a %s state version in memory while retaining original code evidence", async (kind) => {
+it.each(["null", "unresolvable", "rolled-back"])("rebuilds a %s state version in memory while retaining original code evidence", async (kind) => {
   const h = createLifecycleHarness();
   await h.seedMeta("subject");
   const original = seed();
@@ -27,6 +27,10 @@ it.each(["null", "unresolvable"])("rebuilds a %s state version in memory while r
     original.stateVersion = StateVersionSchema.parse("expired-state");
     selected.changes = () => Promise.resolve({ status: "refused", refusal: { code: "state-unresolvable", class: "recoverable", historyRefs: [],
       condition: "The saved state no longer resolves.", remedy: { text: "Rebuild from current state." } } });
+  } else if (kind === "rolled-back") {
+    original.stateVersion = StateVersionSchema.parse("newer-state");
+    selected.changes = () => Promise.resolve({ status: "refused", refusal: { code: "record-rolled-back", class: "recoverable", refs: ["refs/arc/project/registry"],
+      condition: "A record went back since the saved state.", remedy: { text: "Restore the lost saves." } } });
   }
   const result = await resolveRecoveryStateBasis({ seed: original, recover, store: selected });
   expect(result.rebuilt).toBe(true);

@@ -29,6 +29,7 @@ export function retryEndedItemHistory(store: Store, writeNotice?: (line: string)
     }
     return pulled ? operation() : result;
   };
+  const rollbacks = store.rollbacks?.bind(store);
   const wrapped: Store = {
     capabilities: store.capabilities,
     read: input => retry(() => store.read(input)),
@@ -42,6 +43,7 @@ export function retryEndedItemHistory(store: Store, writeNotice?: (line: string)
     push: input => store.push(input),
     pull: input => store.pull(input),
     maintain: () => store.maintain(),
+    ...rollbacks && { rollbacks },
   };
   retrying.add(wrapped);
   return wrapped;

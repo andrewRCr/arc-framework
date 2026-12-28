@@ -96,6 +96,18 @@ export function createRefRecovery(fixture: RefConformanceFixture) {
     } else if (id === "record-malformed") {
       mutation = update(fixture, record, fixture.content(record.reference, "invalid"));
       repairs.set(id, async () => { mutation = update(fixture, record); });
+    } else if (id === "record-rolled-back") {
+      const { ref } = expandStoredPath(record.reference, { registry: fixture.ports.registry });
+      const older = (await git("git", ["rev-parse", ref])).stdout.trim();
+      success(await fixture.store.write(update(fixture, record, fixture.content(record.reference, "changed"))));
+      const newer = (await git("git", ["rev-parse", ref])).stdout.trim(), from = success(await fixture.store.version());
+      await git("git", ["update-ref", ref, older, newer]);
+      if (!fixture.store.rollbacks) throw new Error("The ref store reports no rollbacks");
+      success(await fixture.store.rollbacks({ from, to: success(await fixture.store.version()) }));
+      repairs.set(id, async () => {
+        await git("git", ["update-ref", ref, newer, older]);
+        mutation = update(fixture, success(await fixture.store.read({ reference: record.reference })));
+      });
     } else if (id === "lock-held") {
       await fixture.hold(record.reference, true);
       repairs.set(id, () => Promise.resolve(fixture.hold(record.reference, false)));

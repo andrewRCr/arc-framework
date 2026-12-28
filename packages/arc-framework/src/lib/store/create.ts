@@ -122,6 +122,7 @@ function lazyStore(checkoutRoot: string, options: LazyStoreOptions, construct: (
     push: async (input) => (await get()).push(input),
     pull: async (input) => (await get()).pull(input),
     maintain: async () => (await get()).maintain(),
+    rollbacks: async (input) => await (await get()).rollbacks?.(input) ?? { status: "ok", result: { compared: false, refusal: null } },
   };
 }
 

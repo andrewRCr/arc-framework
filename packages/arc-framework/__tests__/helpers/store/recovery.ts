@@ -27,6 +27,8 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
   ],
   "version-conflict": [{ id: "version-conflict", class: "recoverable", produce: "Update a single-writer record from a stale version.", repair: "Re-read the record version and re-apply the intended content." }, transient("version-conflict")],
   "record-malformed": [{ id: "record-malformed", class: "recoverable", produce: "Write bytes rejected by the record's pure parser.", repair: "Repair the content to the parser's documented shape." }, transient("record-malformed")],
+  "record-rolled-back": [{ id: "record-rolled-back", class: "recoverable", produce: "Write a record whose newer saves a ref update outside ARC dropped.",
+    repair: "Put the record back at the newer saves its remedy names, then repeat the write." }],
   // The cohort lifecycle CLI suite exercises this command-level refusal and its remedy over both backends.
   "confirmation-required": [],
   "identity-mismatch": [{ id: "identity-mismatch", class: "recoverable", produce: "Read an entry whose stored key disagrees with its record.", repair: "Restore the record under the correct identity and repeat the read." }],

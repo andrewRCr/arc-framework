@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createHistoryMemo } from "./base-recovery.js";
 import { readProjectionConfiguration } from "./configuration.js";
 import { guardedProjectionRoots } from "./ignore-guard.js";
-import { commitProjectionIndex } from "./index-file.js";
+import { commitProjectionIndex, type HeldProjectionIndexRead } from "./index-file.js";
 import { sweepAsideFolder, writableUnder, type SweepResult } from "./sweep.js";
 import { launchProjectionStart, projectionStartEligible, type ProjectionWalkObservation } from "./start-observations.js";
 import { writeBackProjectionFiles } from "./engine-files.js";
@@ -20,7 +20,9 @@ import { resolveProjectionActor } from "./engine-actor.js";
 import { materializeProjectionRoot } from "./materialization.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
 import type { ProjectionRefreshApplied, ProjectionRefreshRequest } from "./refresh.js";
-import type { FileStat, ProjectionIndex } from "./index-schema.js";
+import type { FileStat, ProjectionIndex, RefusedMark } from "./index-schema.js";
+import type { StateVersion } from "../identity.js";
+import { markStoreRefusal } from "./refusal-mark.js";
 import { recordProjectionSweep } from "./end-work.js";
 import { projectionTimingNow, recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
 
@@ -51,6 +53,8 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
     reportProjectionLinks([...sharedWalk.links, ...personalWalk.links]);
     await session.step();
     if (saved.status === "refused") return { kind: "refused", mark: { reason: saved.refusal.condition, remedy: saved.refusal.remedy } };
+    const rolledBack = await findRollbacks(input, disk, saved.result);
+    if (rolledBack !== null) return { kind: "refused", mark: rolledBack };
     await bindResolution(input, disk.kind === "index" ? disk.index : null);
     state.history ??= createHistoryMemo(input.store);
     root = await bindProjectionRoot({ ...input, ports, location, configuration: config, session, unsent, register: true,
@@ -96,6 +100,22 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
   } finally {
     if (root !== undefined) root.checkpoint = null;
   }
+}
+
+/**
+ * Look for saves lost outside ARC before a pending edit can land on an older version. Any found are reported, and stop
+ * this projection where its own files are newer than the store; elsewhere the store refuses writes to those records.
+ */
+async function findRollbacks(input: ProjectionStartInput, held: HeldProjectionIndexRead, to: StateVersion): Promise<RefusedMark | null> {
+  const found = await input.store.rollbacks?.({ from: held.kind === "index" ? held.index.state : null, to });
+  if (found === undefined) return null;
+  if (found.status === "refused") return markStoreRefusal(found.refusal);
+  const { compared, refusal } = found.result;
+  if (refusal === null) return null;
+  const mark = markStoreRefusal(refusal);
+  if (compared) return mark;
+  projectionProcessState().diagnostics.push({ path: input.checkout, copy: null, mark });
+  return null;
 }
 
 function reusableStartStats(input: { original: ProjectionIndex; beforeSweep: ProjectionIndex; index: ProjectionIndex;

@@ -303,7 +303,7 @@ export function createExecaGitExecInput(
       ? ["--no-lazy-fetch", ...args]
       : args;
     try {
-      if (options?.refUpdateSession && args.at(-3) === "update-ref" && args.at(-2) === "--no-deref" && args.at(-1) === "--stdin") {
+      if (options?.refUpdateSession && args.includes("update-ref") && args.at(-2) === "--no-deref" && args.at(-1) === "--stdin") {
         return await options.refUpdateSession.run({
           args: effectiveArgs, cwd: options.cwd, env, maxBuffer, input, signal: options.signal,
         });

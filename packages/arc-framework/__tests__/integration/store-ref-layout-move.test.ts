@@ -143,6 +143,25 @@ describe.each([
 });
 
 
+it("refuses a layout move while lost saves are unsettled, then carries the version set aside", async () => {
+  const h = await layoutFixture(), { reference } = h.primary, uid = "uid" in reference.owner ? reference.owner.uid ?? "" : "", ref = `refs/arc/work/${uid}`;
+  const older = (await h.a.git(["rev-parse", ref])).stdout.trim();
+  success(await h.a.store.write({ action: "put", expected: null, content: "Unpublished.\n", provenance,
+    reference: RecordReferenceSchema.parse({ kind: "work-item/companion", owner: reference.owner, key: "extra" }) }));
+  const newer = (await h.a.git(["rev-parse", ref])).stdout.trim(), from = success(await h.a.store.version());
+  await h.a.git(["update-ref", ref, older]);
+  if (!h.a.store.rollbacks) throw new Error("The ref store reports no rollbacks");
+  success(await h.a.store.rollbacks({ from, to: success(await h.a.store.version()) }));
+  await h.a.exec("git", ["config", "remote.origin.arc-state", "off"]);
+  expect(await runStoreMigrate(h.a.ports)).toMatchObject({ status: "refused", refusal: { code: "store", refusal: { code: "record-rolled-back", refs: [ref] } } });
+  await expect(h.a.ports.fs.lstat(h.storeDirectory)).rejects.toMatchObject({ code: "ENOENT" });
+  await h.a.git(["update-ref", `refs/arc-kept/work/${uid}/${newer}`, newer]);
+  expect(await runStoreMigrate(h.a.ports)).toMatchObject({ status: "ok" });
+  expect((await h.a.git(["for-each-ref", "--format=%(refname)", "refs/arc-lost/", "refs/arc-kept/"])).stdout.trim()).toBe(`refs/arc-kept/work/${uid}/${newer}`);
+  expect((await h.a.exec("git", ["for-each-ref", "refs/arc-kept/"])).stdout).toBe("");
+});
+
+
 type CopyMode = "live" | "source-end" | "reopen" | "late-write" | "two-ends";
 
 async function endAlpha(store: Store,

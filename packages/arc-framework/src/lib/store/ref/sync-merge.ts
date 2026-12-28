@@ -20,6 +20,7 @@ import { commitRefTree } from "./write-commits.js";
 import type { RefChange } from "../../git/ref-transaction.js";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
 import { isGitProcessError } from "../../git/process-error.js";
+import { heldByRollback } from "./rollback-refusal.js";
 import { readBatchObjects } from "./batch-read.js";
 import { refObjectFault } from "./object-fault.js";
 import { isUnavailableGraphFailure } from "./history-graph.js";
@@ -83,6 +84,8 @@ async function mergeSyncRef(context: RefBackendContext, local: ReadonlyMap<strin
   incoming: ReadonlyMap<string, string>, options: RefMergeOptions, incomingRef: string, next: string): Promise<RefMergeStep> {
   try { return await mergeCapturedSyncRef(context, local, incoming, options, incomingRef, next); }
   catch (error) {
+    const held = heldByRollback(error);
+    if (held) return { status: "complete", notices: held };
     if (!isGitProcessError(error) || !error.args.some(arg => arg === "merge-base" || arg === "log")
       || !await isUnavailableGraphFailure(context, error)) throw error;
     const ref = options.routes?.get(incomingRef)?.ref ?? incomingRef;

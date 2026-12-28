@@ -6,6 +6,11 @@ import type { Store } from "../contract.js";
 import type { MigrateReport, StoreCommandResult } from "../commands.js";
 import type { RefBackendContext } from "./context.js";
 import { directoryExists } from "./designation.js";
+import type { StoreRefusal } from "../refusal.js";
+import { LOST_SAVES_ROOT } from "./rollback-refs.js";
+import { rollbackRefusal } from "./rollback-refusal.js";
+import { readHoldingTips, releaseSettledSaves } from "./rollback-settle.js";
+import { readSyncRefs } from "./sync-graph.js";
 import { bindRefRepository } from "./repository-context.js";
 import { readRefRepository } from "./repository.js";
 import { migrationCodeContext, saveMoveRecord, removeMoveRecord, readMoveRecord, readMoveReport, type RecordedLayout,
@@ -82,6 +87,8 @@ async function moveHeldLayout(context: RefBackendContext, store: Store, destinat
     await clearRemoteGathering(code);
     return { status: "ok", result: report };
   }
+  const lost = resume ? null : await unsettledSaves(selected);
+  if (lost) return { status: "refused", refusal: { code: "store", refusal: lost } };
   const record: LayoutMoveRecord = resume?.record ?? { kind: "layout", source: current, destination, ...setting ? { setting } : {} };
   const paths = { common, directory: join(common, "arc", "store"), build: join(common, "arc", "store-migrate-build"), aside: join(common, "arc", "store-migrate-old") };
   const state = { context, code, record, paths, configuration, carried };
@@ -90,6 +97,14 @@ async function moveHeldLayout(context: RefBackendContext, store: Store, destinat
   const completed = switched ? await finishSwitchedLayout(state, resume) : await buildAndSwitchLayout(state, store, resume);
   await deleteLayoutSource(state, completed.recorded);
   return { status: "ok", result: completed.report };
+}
+
+/** Deleting the source's records needs every one writable, so an unsettled loss stops a new move before it copies. */
+async function unsettledSaves(source: RefBackendContext): Promise<StoreRefusal | null> {
+  const pins = await readSyncRefs(source, LOST_SAVES_ROOT);
+  if (pins.size === 0) return null;
+  const lost = await releaseSettledSaves(source, pins, await readHoldingTips(source));
+  return lost.size === 0 ? null : rollbackRefusal(source, lost);
 }
 
 async function cleanUnrecordedLayout(code: RefBackendContext, common: string, layout: StoreLayout): Promise<Map<string, string>> {

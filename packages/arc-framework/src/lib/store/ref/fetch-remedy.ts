@@ -5,6 +5,7 @@ import { HistoryRefSchema, type Remedy } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefDesignation, RefRemoteDesignation } from "./designation.js";
 import { refFetchArgs, refFetchNegotiation, refFetchTarget, refPushTarget } from "./fetch-target.js";
+import { keptSavesRef } from "./rollback-refs.js";
 import { readSyncRefs } from "./sync-graph.js";
 
 /** Keep every command in the selected store repository and protect later local or remote changes. */
@@ -24,7 +25,9 @@ export async function refFetchRewriteRemedy(context: RefBackendContext, remote: 
   const history = HistoryRefSchema.safeParse(ref.replace(/^refs\/arc\//u, "refs/arc/history/"));
   const held = await readSyncRefs(context, history.success ? [ref, history.data] : ref);
   const local = held.get(ref);
-  const take = command(["update-ref", ref, tracking, local ?? "0".repeat(observed.length)]);
+  // the discarded local version stays in a ref, so no later command takes its saves for lost ones
+  const take = [...local === undefined ? [] : [command(["update-ref", keptSavesRef(ref, local), local])],
+    command(["update-ref", ref, tracking, local ?? "0".repeat(observed.length)])].join("\n");
   const merge = `\nMerge both (retain both histories):\n${fetch}\nThen pull state again to merge the fetched history.`;
   if (local === undefined) {
     const restore = `Take theirs (restore the missing local ref):\n${fetch}\n${take}`;

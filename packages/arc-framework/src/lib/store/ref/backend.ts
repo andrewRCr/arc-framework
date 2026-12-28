@@ -1,5 +1,6 @@
 /** Entry point for the ref-backed operational state implementation. */
 
+import { reportRollbacks, type RollbackWatch } from "./rollback.js";
 import { randomUUID } from "node:crypto";
 import { RefGitLockError, refGitLockRefusal } from "./git-lock.js";
 import type { z } from "zod";
@@ -37,9 +38,11 @@ import { RefReadSessionMemo } from "./read-session-memo.js";
 export function createRefBackend(ports: RefStorePorts): Store {
   const context = createRefBackendContext(ports);
   const operations = createRefReadCoordinator(context);
+  const watch: RollbackWatch = {};
   return {
-    ...refReadOperations(context, operations),
+    ...refReadOperations(context, operations, watch),
     ...refBatchedReadOperations(operations),
+    rollbacks: (input) => operations.read((reader) => reportRollbacks(scoped(reader), input, watch)),
     write: (input) => operations.read((reader) => writeRefRecord(scoped(reader), input)),
     batch: (input) => operations.read((reader) => batchRefRecords(scoped(reader), input)),
     pull: (input) => {
@@ -126,7 +129,7 @@ function refuseWrite(): never {
 }
 
 function refReadOperations(context: RefBackendContext,
-  operations = createRefReadCoordinator(context)): Omit<ReadOnlyStore, "readMany" | "lookupSlugs"> {
+  operations = createRefReadCoordinator(context), watch?: RollbackWatch): Omit<ReadOnlyStore, "readMany" | "lookupSlugs"> {
   const read = <T>(operation: (reader: RefBackendContext) => Promise<StoreResult<T>>): Promise<StoreResult<T>> =>
     operations.read(async reader => {
       try { return await operation(scoped(reader)); }
@@ -141,7 +144,7 @@ function refReadOperations(context: RefBackendContext,
     read: (input) => read((reader) => input.asOf ? readSnapshotRecord(reader, input) : readRefRecord(reader, input)),
     list: (input) => read((reader) => input.asOf ? listSnapshotRecords(reader, input) : listRefRecords(reader, input)),
     version: () => read(async (reader) => {
-      try { return { status: "ok", result: await refStateVersion(reader) }; }
+      try { return { status: "ok", result: await refStateVersion(reader, watch) }; }
       catch (error) {
         if (error instanceof RefGitLockError) return { status: "refused", refusal: refGitLockRefusal(error) };
         throw error;

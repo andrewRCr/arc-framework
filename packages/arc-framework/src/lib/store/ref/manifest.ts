@@ -6,14 +6,14 @@ import { hashObjectTree, writeObjectTrees } from "./object-trees.js";
 import { join } from "node:path";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
 import { readStoreGitDirectories } from "../checkout-location.js";
-import { FAMILY_IDS } from "../catalog.js";
 import { StateVersionSchema, type StateVersion } from "../identity.js";
-import { isArchiveRef } from "./archive-read.js";
-import { HistoryRefSchema } from "../refusal.js";
-import { matchesFamilyRef, matchesFamilyRefDirectory } from "./codec.js";
 import { readRefTips } from "./batch-read.js";
 import type { RefBackendContext } from "./context.js";
+import { isManifestRef } from "./state-refs.js";
+export { isManifestDirectory, isManifestRef, isStateRef } from "./state-refs.js";
 
+/** The local ref that keeps the newest saved state's manifest. */
+export const STATE_TOKEN_REF = "refs/arc/tmp/version";
 /** Supported object hashing, selected from the store's own common config. */
 export type ObjectFormat = "sha1" | "sha256";
 /** A tree entry in both Git's binary object and mktree input. */
@@ -37,21 +37,6 @@ export async function readObjectFormat(context: RefBackendContext): Promise<Obje
     if (assignment) format = (assignment[1] ?? assignment[2])?.toLowerCase() === "sha256" ? "sha256" : "sha1";
   }
   return format;
-}
-
-/** Select registered state refs while excluding history and machine-local/control refs. */
-export function isManifestRef(ref: string): boolean {
-  return FAMILY_IDS.some((family) => matchesFamilyRef(ref, family)) || isArchiveRef(ref);
-}
-
-/** A directory prefix that can lead to a registered live ref or archive quarter. */
-export function isManifestDirectory(ref: string): boolean {
-  return ref === "refs/arc/archive" || FAMILY_IDS.some(family => matchesFamilyRefDirectory(ref, family));
-}
-
-/** A logical state ref: a registered live ref, or an item's retained history ref in exactly the history grammar. */
-export function isStateRef(ref: string): boolean {
-  return isManifestRef(ref) || HistoryRefSchema.safeParse(ref).success;
 }
 
 /** Compute Git's exact object IDs for a ref manifest, retaining its writable tree entries. */
@@ -100,7 +85,7 @@ export async function saveCapturedManifest(context: RefBackendContext, tips: Rea
 
 async function persistCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
   const manifest = buildRefManifest(tips, await readObjectFormat(context));
-  const tokenRef = context.readSource?.versionRef ?? "refs/arc/tmp/version";
+  const tokenRef = context.readSource?.versionRef ?? STATE_TOKEN_REF;
   if (tips.get(tokenRef) === manifest.version) return manifest.version;
   await writeObjectTrees(context, manifest.trees);
   // A competing checkout may retain a newer token; this captured manifest remains a valid result.
@@ -110,7 +95,16 @@ async function persistCapturedManifest(context: RefBackendContext, tips: Readonl
   return manifest.version;
 }
 
-/** Compute and retain the current manifest from one local ref-tip snapshot. */
-export async function refStateVersion(context: RefBackendContext): Promise<StateVersion> {
-  return restartOnVanishedStore(context, async (bound) => saveCapturedManifest(bound, await readRefTips(bound)));
+/**
+ * Compute and retain the current manifest from one local ref-tip snapshot.
+ * @param watch - Receives that snapshot, with the saves held aside, for the command's rollback check.
+ */
+export async function refStateVersion(context: RefBackendContext,
+  watch?: { listed?: { version: StateVersion; tips: ReadonlyMap<string, string> } }): Promise<StateVersion> {
+  return restartOnVanishedStore(context, async (bound) => {
+    const tips = await readRefTips(bound, watch ? { setAside: true } : {});
+    const version = await saveCapturedManifest(bound, tips);
+    if (watch) watch.listed = { version, tips };
+    return version;
+  });
 }

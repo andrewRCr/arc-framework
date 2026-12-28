@@ -8,6 +8,7 @@ import { BatchCreationReceiptSchema } from "./creation-receipt.js";
 import type { LookupInput, LookupResult } from "./lookup.js";
 import type { ListingOutcome, ListInput, ReadInput, StoreCapabilities, StoreRecord } from "./read.js";
 import type { StoreResult } from "./refusal.js";
+import type { RollbackInput, RollbackReport } from "./rollback.js";
 import type { PullInput, PullResult, PushInput, PushResult, MaintainResult } from "./sync.js";
 import type { BatchInput, BatchResult, WriteInput, WriteResult } from "./write.js";
 
@@ -48,6 +49,8 @@ export interface Store {
   batch(input: BatchInput): Promise<StoreResult<BatchResult>>;
   /** Return the current saved state anchor. */
   version(): Promise<StoreResult<StateVersion>>;
+  /** Report records that lost saves outside ARC since an earlier state, keeping those saves until someone settles them. */
+  rollbacks?(input: RollbackInput): Promise<StoreResult<RollbackReport>>;
   /** Return newest-first record versions with their exact content and provenance. */
   history(input: { reference: RecordReference }): Promise<StoreResult<HistoryEntry[]>>;
   /** Return landed content, versions and provenance for records changed between two anchors. */

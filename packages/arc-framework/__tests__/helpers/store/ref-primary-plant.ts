@@ -1,5 +1,6 @@
 /** Concurrent primary identities planted below local namespace admission. */
 import type { RefConformanceFixture } from "./ref-fixture.js";
+import { fixtureGit } from "./ref-fixture-git.js";
 import { plantRef } from "./ref-plant.js";
 import { expandStoredPath } from "../../../src/lib/store/stored-path.js";
 import { RecordReferenceSchema } from "../../../src/lib/store/identity.js";
@@ -19,9 +20,11 @@ export async function plantRefPrimary(f: RefConformanceFixture, input: {
   const home = expandStoredPath(reference, { registry });
   const metadata = { formatVersion: 1, formats: {}, slug: input.name, formerSlugs: [],
     ...(cohort ? {} : { primary: { role: input.kind, placement: input.placement ?? { kind: "active" } } }) };
+  // a concurrent writer builds on what the ref holds, so its version descends from it
+  const [parent] = (await fixtureGit(f)("git", ["for-each-ref", "--format=%(objectname)", home.ref])).stdout.split(/\r?\n/u).filter(Boolean);
   await plantRef(f.root, home.ref, [
     { path: `metadata-${input.uid}.json`, content: JSON.stringify(metadata) },
     { path: home.path, content: input.content ?? f.content(reference) },
-  ], { gitDir: f.gitDir });
+  ], { gitDir: f.gitDir, ...parent !== undefined && { parents: [parent] } });
   return reference;
 }

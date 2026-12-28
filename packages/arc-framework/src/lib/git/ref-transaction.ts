@@ -11,9 +11,10 @@ export type RefChange =
   | { ref: string; next: string; expected: string | null }
   | { ref: string; delete: true; expected: string };
 
-/** A committed transaction or every ref whose observed value defeated it. */
+/** A committed transaction, every ref whose observed value defeated it, or the refs that had to be absent and weren't. */
 export type RefTransactionOutcome =
   | { status: "committed" }
+  | { status: "held"; refs: { ref: string; actual: string }[] }
   | { status: "lost-race"; refs: { ref: string; expected: string | null; actual: string | null }[] };
 
 /** Git process boundaries used by a ref transaction and its failure observations. */
@@ -26,6 +27,10 @@ export interface RefTransactionPorts {
 export interface RefTransactionOptions extends Pick<GitExecOptions, "cwd" | "signal"> {
   lockWaitMs?: number;
   refUpdateSession?: GitRefUpdateSession;
+  /** Refs that must not exist; Git checks them in the same transaction as the changes. */
+  absent?: readonly string[];
+  /** Log each move under this message, starting a ref's log where it has none. */
+  log?: string;
 }
 
 /** Give ref writes and tracking fetches the same bounded lock wait in either ref format. */
@@ -45,23 +50,29 @@ export async function updateRefTransaction(
       ? `create ${change.ref} ${change.next}`
       : `update ${change.ref} ${change.next} ${change.expected}`;
   });
+  const absent = options.absent ?? [];
+  // without an old value, verify requires the ref to be absent
+  const guards = absent.map((ref) => `verify ${ref}`);
   const execution = { cwd: options.cwd, signal: options.signal };
   try {
     await ports.execInput([
-      ...gitRefLockArgs(options.lockWaitMs), "update-ref", "--no-deref", "--stdin",
-    ], ["start", ...commands, "prepare", "commit", ""].join("\n"), {
+      ...gitRefLockArgs(options.lockWaitMs), "update-ref",
+      ...options.log === undefined ? [] : ["--create-reflog", "-m", options.log], "--no-deref", "--stdin",
+    ], ["start", ...commands, ...guards, "prepare", "commit", ""].join("\n"), {
       ...execution, uninterruptible: true,
       ...(options.refUpdateSession && { refUpdateSession: options.refUpdateSession }),
     });
     return { status: "committed" };
   } catch (error) {
     if (!isCompletedGitFailure(error)) throw error;
-    const stdout = await readTransactionTips(ports, changes, execution, error);
+    const stdout = await readTransactionTips(ports, [...changes.map(({ ref }) => ref), ...absent], execution, error);
     const tips = new Map<string, string>();
     for (const line of stdout.split("\n")) {
       const [ref, oid] = line.split(" ");
       if (ref && oid) tips.set(ref, oid);
     }
+    const held = absent.flatMap((ref) => { const actual = tips.get(ref); return actual === undefined ? [] : [{ ref, actual }]; });
+    if (held.length > 0) return { status: "held", refs: held };
     const raced = changes.flatMap((change) => {
       const actual = tips.get(change.ref) ?? null;
       return actual === change.expected ? [] : [{ ref: change.ref, expected: change.expected, actual }];
@@ -75,13 +86,13 @@ export async function updateRefTransaction(
 /** Read the transaction's refs back with their names on stdin, so a whole-store transaction never outgrows argv. */
 async function readTransactionTips(
   ports: RefTransactionPorts,
-  changes: readonly RefChange[],
+  refs: readonly string[],
   execution: Pick<GitExecOptions, "cwd" | "signal">,
   refusal: unknown,
 ): Promise<string> {
   const [read] = await Promise.allSettled([retryTornRefListing(() => ports.execInput([
     "for-each-ref", "--format=%(refname) %(objectname)", "--stdin",
-  ], changes.map((change) => `${change.ref}\n`).join(""), execution))]);
+  ], refs.map((ref) => `${ref}\n`).join(""), execution))]);
   if (read.status === "fulfilled") return read.value;
   // Restart and deadline handling classify the read-back's own Git failure, so it stays the thrown value.
   if (isGitProcessError(read.reason)) throw withRefusalCause(read.reason, refusal);

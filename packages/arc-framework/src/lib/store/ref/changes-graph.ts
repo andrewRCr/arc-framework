@@ -17,6 +17,7 @@ import { parseHistoryRows, orderHistoryCommits, type HistoryCommit } from "./his
 import { captureHistoricalNamespaces } from "./historical-namespace.js";
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { isManifestRef } from "./state-refs.js";
 
 /**
  * An exact upper commit with an optional older ancestry exclusion. `placements` names each bound an ended owner's latest
@@ -59,6 +60,8 @@ async function captureChangeWindow(context: RefBackendContext, window: RefChange
   const graph = await changeWindowRows(context, window, heads);
   if (graph.status === "refused") return graph;
   const rows = graph.result;
+  const backward = backwardWindow(window, rows);
+  if (backward) return { status: "refused", refusal: backward };
   if (!rows.length) return { status: "ok", result: { window, rows, trees: new Map(), objects: heads, receipts: headReceipts.result, recordFree: new Set() } };
   const revisions = [...new Set([...rows.flatMap(({ revision, parents }) => [revision, ...parents]), ...window.lower ? [window.lower] : []])];
   const trees = await readRefTrees(context, new Map(revisions.map((revision) => [revision, revision])), window.paths);
@@ -70,6 +73,18 @@ async function captureChangeWindow(context: RefBackendContext, window: RefChange
   const namespaces = await changeNamespaceFacts(context, window, trees, objects);
   return namespaces.status === "refused" ? namespaces : { status: "ok", result: { window, rows, trees, objects, receipts: receipts.result,
     recordFree: namespaces.result } };
+}
+
+/**
+ * Refuse a live record's window whose upper commit does not descend from its lower one: Git lists no commits for a ref
+ * moved back, which would read as no changes. An ended record's window crosses into its retained history, and a path
+ * filter rewrites parents, so neither proves anything here.
+ */
+function backwardWindow({ ref, upper, lower, paths }: RefChangeWindow, rows: readonly HistoryCommit[]): StoreRefusal | undefined {
+  if (lower === undefined || lower === upper || paths !== undefined || !isManifestRef(ref) || rows.some(({ parents }) => parents.includes(lower))) return undefined;
+  return { code: "record-rolled-back", class: "recoverable", refs: [ref],
+    condition: `The compared state holds ${ref} at ${upper.slice(0, 12)}, which does not descend from ${lower.slice(0, 12)}.`,
+    remedy: { text: "Run any arc command in this checkout: it names saves this ref lost outside ARC and how to restore them. Otherwise compare from a newer state." } };
 }
 
 async function changeWindowRows(context: RefBackendContext, window: RefChangeWindow,

@@ -20,13 +20,17 @@ export class RefOperationScope {
   private readonly heldLocks = new Set<number>();
   private readonly answers = new Map<object, Map<string, RememberedAnswer>>();
 
-  /** reuse the session associated with the transaction's physical repository */
-  refUpdateSession(repository: string): GitRefUpdateSession {
+  /**
+   * reuse the session associated with the transaction's physical repository; a Git process logs every move it makes or
+   * none, so logged moves have a session of their own rather than restarting the other's process at each turn
+   */
+  refUpdateSession(repository: string, logged = false): GitRefUpdateSession {
     if (this.closed) throw new Error("The ref operation scope is closed");
-    let session = this.refUpdates.get(repository);
+    const key = JSON.stringify([repository, logged]);
+    let session = this.refUpdates.get(key);
     if (!session) {
       session = new GitRefUpdateSession();
-      this.refUpdates.set(repository, session);
+      this.refUpdates.set(key, session);
     }
     return session;
   }

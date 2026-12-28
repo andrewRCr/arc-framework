@@ -30,7 +30,8 @@ export async function resolveRecoveryStateBasis(input: { seed: CompactionSeed; r
       await readStateHistory(() => store.changes({ from, to: current, references: [] }), sync);
       return { seed, rebuilt: false };
     } catch (error) {
-      if (!(error instanceof StateHistoryRefusal) || error.refusal.code !== "state-unresolvable") throw error;
+      // a record that went back since holds no comparable baseline, and each command already names its lost saves
+      if (!(error instanceof StateHistoryRefusal) || !["state-unresolvable", "record-rolled-back"].includes(error.refusal.code)) throw error;
     }
   }
   const frame = requireOriginalSubject(seed, recover);

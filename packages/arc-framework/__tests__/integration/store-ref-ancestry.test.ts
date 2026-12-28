@@ -135,6 +135,8 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
     const output = await applyRemedy(h, notice.remedy.text, choice);
     if (choice !== "Keep ours") expect(output.join("\n")).toMatch(/^\+ [0-9a-f]+ [0-9a-f]+ refs\/arc-remotes\//mu);
     expect(success(await h.b.store.pull()).pulls.flatMap(({ notices }) => notices).some(({ kind }) => kind === "history-diverged")).toBe(false);
+    // the version taken over stays in a ref, so its saves don't later read as lost
+    expect((await h.b.git(["for-each-ref", "--format=%(objectname)", "refs/arc-kept/"])).stdout.trim()).toBe(choice === "Take theirs" ? h.second : "");
     const record = success(await h.b.store.read({ reference: h.reference }));
     expect(record.content).toBe(choice === "Keep ours" ? "Second published value.\n" : "Rewritten remote value.\n");
     if (choice === "Merge both") {

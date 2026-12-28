@@ -26,6 +26,7 @@ import { changedRetainedBasisRefs } from "./write-retained.js";
 import { changedPlannedBirthRefs } from "./write-planned.js";
 import { checkRefWriterRules } from "./writer-admission.js";
 import { RefSyncLabelError } from "./sync-label.js";
+import { stoppedByRollback } from "./rollback-refusal.js";
 import { observeRefHistoryRead, recordRefHistoryRetry, type RefHistoryRetryState, type RefHistoryResolution, type RefHistoryAttempt } from "./write-retry.js";
 
 /** Describe invalid mutation content without changing any state. */
@@ -76,6 +77,8 @@ export async function batchRefRecords(context: RefBackendContext, input: BatchIn
 function refBatchFailure(error: unknown): StoreResult<never> {
   if (error instanceof RefGitLockError) return { status: "refused", refusal: refGitLockRefusal(error) };
   if (error instanceof RefSyncLabelError) return { status: "refused", refusal: error.refusal };
+  const rolledBack = stoppedByRollback(error);
+  if (rolledBack) return { status: "refused", refusal: rolledBack };
   if (!(error instanceof AdvisoryLockTimeoutError) || error.phase !== "acquire") throw error;
   return { status: "refused", refusal: { code: "lock-held", class: "recoverable", lock: error.lockPath,
     condition: `The lock remained held for ${error.waitedMs}ms.`,

@@ -40,9 +40,12 @@ import type { StoreRefusal } from "../refusal.js";
  */
 export const PROJECTION_REPLAY_LIMIT = 500;
 
-/** Whether a refused window leaves the projection to lay current state: it cannot be read, or is too long to replay. */
+/**
+ * Whether a refused window leaves the projection to lay current state: it cannot be read, is too long to replay, or runs
+ * backward. A command's start stops on lost saves first, so a backward window it reaches is one a person accepted.
+ */
 export function layCurrentStateInstead(refusal: StoreRefusal): boolean {
-  return refusal.code === "state-unresolvable" || refusal.code === "window-too-long";
+  return refusal.code === "state-unresolvable" || refusal.code === "window-too-long" || refusal.code === "record-rolled-back";
 }
 
 /** the refresh work performed: a replayed window, a rebuild, pending entries laid at the saved version, or none.

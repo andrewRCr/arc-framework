@@ -7,6 +7,7 @@ import { isCompletedGitFailure, isGitProcessError } from "../../git/process-erro
 import { retryTornRefListing } from "../../git/ref-listing.js";
 import { enumerateRefTrees } from "./tree-enumeration.js";
 import type { RefReadSessionMemo } from "./read-session-memo.js";
+import { KEPT_SAVES_ROOT, LOST_SAVES_ROOT } from "./rollback-refs.js";
 
 /** A present Git object returned by a batch request. */
 export interface BatchObject {
@@ -27,12 +28,13 @@ export interface ListedTree { entries: readonly RefTreeEntry[]; directories: rea
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
-/** Capture local ref tips without dereferencing their potentially missing objects. */
-export async function readRefTips(context: RefBackendContext, options: { includeHistory?: boolean } = {}): Promise<ReadonlyMap<string, string>> {
+/** Capture local ref tips without dereferencing their potentially missing objects, with saves held aside on request. */
+export async function readRefTips(context: RefBackendContext, options: { includeHistory?: boolean; setAside?: boolean } = {}): Promise<ReadonlyMap<string, string>> {
   if (context.readSession) return options.includeHistory ? context.readSession.tipsWithHistory : context.readSession.tips;
   const { stdout } = await retryTornRefListing(() => context.rawExec(["for-each-ref",
     ...(options.includeHistory ? [] : [`--exclude=${physicalReadRef(context, "refs/arc/history/")}`]),
     "--format=%(objectname) %(refname)", physicalReadRef(context, "refs/arc/"),
+    ...options.setAside ? [LOST_SAVES_ROOT, KEPT_SAVES_ROOT] : [],
     ...context.readSource ? [context.readSource.versionRef] : []], { cwd: context.checkoutRoot, objectAccess: "local-only" }));
   const tips = new Map<string, string>();
   let cursor = 0;
