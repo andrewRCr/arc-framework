@@ -22,12 +22,12 @@ starts from the script it names there and leaves that script's machine paths, me
 `notes-workflow-eval-harness.md` § What planning the tasks found holds the facts about ARC and this repository that the
 build will meet.
 
-### `[ ]` **1.1 Lay out `evals/` and lock the runner's whole tool set — D3.1, D3.2**
+### `[x]` **1.1 Lay out `evals/` and lock the runner's whole tool set — D3.1, D3.2**
 
 - _Goal:_ Anyone on Linux with Python 3.13 or later, Node and the sandbox tools gets the same runner, SDK and coding
   tool, each checked against its hash, and a test of the harness never needs a model.
 
-    - `[ ]` **1.1.a Lock and install the tool set**
+    - `[x]` **1.1.a Lock and install the tool set**
         - `python3 -m evals.harness install` makes the environment in the work folder from `evals/requirements.lock`, 67
           packages at the versions the first trials ran, wheels only and hashes required. It installs under Python 3.13
           and 3.14.
@@ -35,11 +35,11 @@ build will meet.
           an install that stopped halfway. It starts neither the runner nor the coding tool, whose version it reads from
           the SDK's own file. The runner's telemetry is off through `RUNNER_ENV`.
 
-    - `[ ]` **1.1.b Settle the work folder**
+    - `[x]` **1.1.b Settle the work folder**
         - `workfolder.root` gives `$ARC_EVALS_HOME`, or a folder under the user's state folder, and refuses one inside
           the repository, also through a symbolic link.
 
-    - `[ ]` **1.1.c Write the stand-in for the model's API**
+    - `[x]` **1.1.c Write the stand-in for the model's API**
         - `evals/tests/standin.py` answers each role from a script: text, a tool call, a stream error after text, an
           HTTP error, an empty success or a usage limit. It keeps every request, and a script that runs out fails the
           test. It listens on `127.0.0.2`, so that calls to it take the sandbox's own way out.
