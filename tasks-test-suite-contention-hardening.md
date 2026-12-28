@@ -789,7 +789,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   stderr. A category reads `listed` once the run has computed it and otherwise `unavailable` with the items it reached,
   so a stopped run offers no lowering, and the recorded digest hashes the printed lines. Each case over the ceiling is
   listed with its platforms, slow samples' runs, the effective top and the margin (`output-lists.ts`,
-  `derivation-lists.ts`, `ceiling-cases.ts`). Commits `28dbe4c1bd` and COMMIT_B.
+  `derivation-lists.ts`, `ceiling-cases.ts`). Commits `28dbe4c1bd` and `1065f6a909`.
 
 ### `[x]` **6.4 Write the limit-model ADR — § 14**
 
