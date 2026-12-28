@@ -39,7 +39,7 @@ import {
 import { projectReviewPolicyCommandRequest } from "./review-policy-command-projection.js";
 import { requireDriverAdmission } from "./review-execution-admission.js";
 import { reconcileReviewFallbackAttempts, reconcileReviewSourceInvocation } from "./review-policy-fallbacks.js";
-import { omitSpentReviewCeilingOverride } from "./review-ceiling-override.js";
+import { omitSpentReviewCeilingOverride, projectedCeilingPass } from "./review-ceiling-override.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 
 /** Trusted inputs needed to bind one command request to immutable producer evidence. */
@@ -175,8 +175,9 @@ function compatibleTerminalGrants(
   const { ceilingOverride, additionalPassAuthorization } = request;
   return {
     ...(ceilingOverride?.lane === lane
-      && ceilingOverride.exhaustedPassCount === completedPasses - 1
-      && ceilingOverride.nextPass === (passNumbers?.terminal ?? completedPasses) ? { ceilingOverride } : {}),
+      && [completedPasses - 1, completedPasses].includes(ceilingOverride.exhaustedPassCount)
+      && ceilingOverride.nextPass === projectedCeilingPass({ completedPasses, nextLogicalPass: passNumbers?.next,
+        terminalLogicalPass: passNumbers?.terminal }, ceilingOverride.exhaustedPassCount) ? { ceilingOverride } : {}),
     ...(additionalPassAuthorization?.lane === lane
       && additionalPassAuthorization.completedPasses === completedPasses
       && additionalPassAuthorization.nextPass === (passNumbers?.next ?? completedPasses + 1) ? { additionalPassAuthorization } : {}),

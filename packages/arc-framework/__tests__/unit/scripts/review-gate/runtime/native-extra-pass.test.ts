@@ -189,6 +189,19 @@ it.each(["ceiling", "additional"] as const)("limits stored full %s authority to 
   }
 });
 
+it.each(["singleton", "errand"] as const)("carries a ceiling grant given before %s publication to the pull request its head opens", async vehicleKind => {
+  const h = await fixture(), headSha = h.input.policyTarget.headSha;
+  const input = { ...h.input, policyTarget: { ...h.input.policyTarget, pullRequest: null }, subject: { ...h.input.subject,
+    lineage: { kind: "head-bound" as const, vehicleKind, vehicleIdentity: "2c2566f3-3089-429c-9443-4f2d3e5c3d19", headSha } } };
+  const first = await resolveNativeExtraPassJudgment({ ...input, ...fullGrant("ceiling", input.policyTarget) });
+  const opened = { ...input, policyTarget: h.input.policyTarget };
+  expect(await resolveNativeExtraPassJudgment(opened)).toEqual(first);
+  const moved = "b".repeat(40);
+  expect(await resolveNativeExtraPassJudgment({ ...opened, policyTarget: { ...opened.policyTarget, headSha: moved },
+    subject: { ...input.subject, headSha: moved, lineage: { ...input.subject.lineage, headSha: moved } } })).toEqual({});
+  expect(await resolveNativeExtraPassJudgment({ ...opened, policyTarget: { ...opened.policyTarget, repository: "Owner/Other" } })).toEqual({});
+});
+
 it.each(["ceiling", "additional"] as const)("relays a recorded %s grant by its exact key without replacing its author", async kind => {
   const h = await fixture();
   const first = await resolveNativeExtraPassJudgment({ ...h.input, ...fullGrant(kind, h.input.policyTarget) });

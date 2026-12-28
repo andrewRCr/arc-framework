@@ -75,7 +75,7 @@ import {
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import type { BaseMergePort } from "../base/merge.js";
 import { CheckpointReviewFactsSchema, stateReviewFacts, type CheckpointReviewObservations } from "./checkpoint-review-facts.js";
-import { owedHostedReadRemedy } from "./checkpoint-hosted-remedy.js";
+import { owedHostedReadRemedy, type OwedHostedReadFacts } from "./checkpoint-hosted-remedy.js";
 import { criteriaRecordRemedy } from "../review-gate/core/criteria-record-remedy.js";
 import { ReviewContinuationSchema } from "../review-gate/core/review-continuation.js";
 import { HostReviewStatusSchema } from "../review-gate/host-review.js";
@@ -989,7 +989,7 @@ export interface IntegrationCheckpointDependencies {
   readDeliveryPlanPresent?(workUnit: string): Promise<boolean>;
   mergeGate?: HeadMergeGatePort;
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
-  readHostedReviewSources?(): Promise<readonly string[]>;
+  readOwedHostedRead?(workUnit: string): Promise<OwedHostedReadFacts>;
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
   readLandingReads?(closure: ReviewClosure | undefined): Promise<LandingReads | null>;
   /** the Git port the singleton's planned base merge runs through; absent, the plan is returned unrun */
@@ -1695,7 +1695,7 @@ async function checkpointSingleton(input: ObservedCheckpoint & {
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,
       remedy: owedHostedReadRemedy(closure, observation.admission, head,
-        blocker.kind === "code-read-owed" ? await dependencies.readHostedReviewSources?.() : undefined) ?? (blocker.kind === "criteria-read-unfinished"
+        blocker.kind === "code-read-owed" ? await dependencies.readOwedHostedRead?.(base.workUnit) : undefined) ?? (blocker.kind === "criteria-read-unfinished"
         ? criteriaRecordRemedy(base.workUnit, blocker)
         : spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit))), payload: { closure } });
     if (boundary === null) return withReview(singletonCheckpointPublicationRequired(base, coordinates));

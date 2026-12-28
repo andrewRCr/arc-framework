@@ -60,6 +60,20 @@ describe("complete-pass ceiling", () => {
     })).toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
   });
 
+  it("takes the grant its own ask offered while the fix's read is still the recorded pass", () => {
+    const fixRead = { ...base, maxPasses: 2,
+      attempts: [{ sourceId: "delegated-agent", outcome: "clean", reviewOperationId: "local/fix-read" }],
+      nextPassContext: { ...base.nextPassContext, codeBar: { completeProducerId: "local/first",
+        throughProducerId: "local/fix-read", critical: 0, major: 1, localFixReads: true } },
+      verifiedTerminalSignal: { reviewOperationId: "local/fix-read", confirmedFindingCount: 0,
+        maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "incremental", coverageAdequate: true },
+    };
+    expect(resolveReviewPolicy(fixRead)).toMatchObject({ state: "approval-required",
+      payload: { consequence: { exhaustedPassCount: 5, nextPass: 6 } } });
+    expect(resolveReviewPolicy({ ...fixRead,
+      ceilingOverride: { target, lane: "standard", exhaustedPassCount: 5, nextPass: 6 } }))
+      .toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
+  });
 });
 
 const fixCheck = { ...base, maxPasses: 2, nextPassContext: {

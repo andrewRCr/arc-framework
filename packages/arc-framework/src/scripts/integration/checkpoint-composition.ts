@@ -630,7 +630,12 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       if (plan.status === "unavailable") throw new Error("Restore the design unit's delivery plan inventory, then retry the checkpoint.");
       return plan.status !== "absent";
     },
-    readHostedReviewSources: async () => resolveConfiguredLanePolicy({ lane: "standard", settings: (await settings()).settings }).sources,
+    readOwedHostedRead: async workUnit => {
+      const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings: (await settings()).settings });
+      const passes = await context.family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+      const headRef = singletonBranches.get(workUnit);
+      return { sources, ...(passes === undefined || passes.completePasses < maxPasses || headRef === undefined ? {} : { approvalAt: { headRef } }) };
+    },
     readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),

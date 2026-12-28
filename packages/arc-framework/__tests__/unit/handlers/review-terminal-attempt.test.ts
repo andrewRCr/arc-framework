@@ -145,8 +145,11 @@ describe("terminal review attempt input recovery", () => {
       result: { state: "pass-complete", nextAction: "none", passBudget: { completePasses: 2, ceiling: 2 } } });
   });
 
-  it.each([1, 3].flatMap(count => ["ceilingOverride", "additionalPassAuthorization"].map(field =>
-    ({ count, field, boundCount: count, wrongNext: false, binding: "count" }))).concat(
+  // a ceiling grant past the caller's third pass exhausts a pass nobody recorded
+  it.each([{ count: 1, ceiling: 1 }, { count: 3, ceiling: 4 }].flatMap(({ count, ceiling }) => [
+    { count, field: "ceilingOverride", boundCount: ceiling, wrongNext: false, binding: "count" },
+    { count, field: "additionalPassAuthorization", boundCount: count, wrongNext: false, binding: "count" },
+  ]).concat(
     ["ceilingOverride", "additionalPassAuthorization"].map(field =>
       ({ count: 1, field, boundCount: 2, wrongNext: true, binding: "next pass" })),
   ))(
@@ -171,6 +174,17 @@ describe("terminal review attempt input recovery", () => {
         result: { state: "pass-complete", nextAction: "none", passBudget: { completePasses: 2, ceiling: 2 } } });
     },
   );
+
+  it.each([1, 3])("keeps a ceiling grant for the pass after the recorded one at caller pass %i", async completedPasses => {
+    const { request } = fixture();
+    const ceilingOverride = { target: request.target, lane: "standard", exhaustedPassCount: 2, nextPass: 3 };
+    const refusal = await resolve({ ...request, ceilingOverride, completedPasses });
+    const error = ReviewCommandErrorEnvelopeSchema.parse(refusal.result);
+    if (error.mode !== "review-resolve" || !("remedy" in error) || error.remedy === undefined) throw new Error("expected a corrected-input remedy");
+    const corrected = ReviewPolicyCommandRequestSchema.parse(error.remedy.stdin);
+    expect(corrected).toMatchObject({ completedPasses: 2, ceilingOverride });
+    await expect(resolve(corrected)).resolves.toMatchObject({ exitCodes: [], result: { state: "pass-complete" } });
+  });
 
   it("preserves authorizations while correcting the standard pass count", async () => {
     const { request } = fixture();

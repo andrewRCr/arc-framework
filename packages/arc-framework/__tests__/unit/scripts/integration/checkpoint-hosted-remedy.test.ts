@@ -48,6 +48,14 @@ describe("the remedy for the read a singleton's closure owes on its pull request
     });
   });
 
+  it("names the status that asks for the approval where the review limit is used up", () => {
+    const approvalAt = { headRef: "feat/landed-unit" };
+    const remedy = owedHostedReadRemedy(closure, changeRequest, target.headSha, { sources: ["codex-pr"], approvalAt });
+    expect(remedy).toMatchObject({ argv: ["arc", "review", "status", "--target", expect.any(String)] });
+    expect(JSON.parse(remedy?.argv.at(-1) ?? "")).toEqual({ repository: target.repository, headRef: approvalAt.headRef, headSha: target.headSha });
+    expect(remedy).not.toHaveProperty("stdin");
+  });
+
   it("names no request while another blocker comes first, or where the read is owed at an earlier head", () => {
     const pending = { launchId: "6a1d3c9f-4d66-4a54-8b63-3d9a6b1c8e22", headSha: target.headSha, kind: "code-read-pending" as const,
       requestId: `sha256:${"a".repeat(64)}` as const, remedy: "Finish the pending hosted look with arc review hosted await." };

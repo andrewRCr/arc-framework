@@ -3,7 +3,7 @@ import { consistentReviewDecisionReference as referenceKey } from "../policy/rev
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
 import type { ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { ReviewLaneJudgmentSchema } from "../policy/review-policy-driver.js";
-import { ReviewCeilingOverrideSchema } from "../policy/review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, projectedCeilingPass } from "../policy/review-ceiling-override.js";
 import { ReviewAdditionalPassAuthorizationSchema } from "../policy/review-additional-pass.js";
 import type { NativeExtraPassInput } from "./native-extra-pass.js";
 
@@ -96,10 +96,4 @@ function alreadyConsumedAdditionalPass(input: NativeExtraPassInput, value: { com
 export function requestedExtraPasses(input: NativeExtraPassInput): RequestedExtraPass[] {
   const parsed = { ...input, judgment: input.judgment === undefined ? undefined : ReviewLaneJudgmentSchema.parse(input.judgment) };
   return [ceilingRequest(parsed), additionalRequest(parsed)].filter((value): value is RequestedExtraPass => value !== undefined);
-}
-/** resolve the admitted terminal ordinal for a spent ceiling grant, or the next allocation for a live one */
-export function projectedCeilingPass(input: Pick<NativeExtraPassInput, "completedPasses" | "nextLogicalPass" | "terminalLogicalPass">,
-  exhaustedPassCount: number): number {
-  const logicalPass = exhaustedPassCount < input.completedPasses ? input.terminalLogicalPass : input.nextLogicalPass;
-  return logicalPass ?? exhaustedPassCount + 1;
 }

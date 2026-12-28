@@ -260,8 +260,15 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   if (pending && saved !== null && saved.locus !== "review-pending") return open;
   const stored = await persistSingletonPrePublication({ ...input, boundary, readReadiness, lock,
     expectedVersion: snapshot.version, readCoordinates: () => readReviewLaunchHead(input), branch });
-  if (!stored) return refusal(workUnit, "The head or review progress moved during pre-publication.");
+  if (!stored) return await settleRecordedGrant(input) ?? refusal(workUnit, "The head or review progress moved during pre-publication.");
   return pending ? open : readyResult(boundary, closure, input, observation);
+}
+
+/** a limit approval this call has just stored moves the progress it read first, so the call settles again on the stored one */
+async function settleRecordedGrant(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult | undefined> {
+  const { ceilingOverride, ...standard } = PrePublicationLaneJudgmentsSchema.parse(input.judgment.lanes ?? {}).standard ?? {};
+  return ceilingOverride === undefined ? undefined
+    : reviewSingletonPrePublication({ ...input, judgment: { ...input.judgment, lanes: { standard } } });
 }
 
 async function openSingletonPrePublication(input: SingletonPrePublicationInput) {

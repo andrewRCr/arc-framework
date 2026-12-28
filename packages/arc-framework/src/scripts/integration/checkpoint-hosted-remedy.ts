@@ -33,20 +33,29 @@ export function singletonHostedReviewRemedy(discharge: HostedReservationDischarg
     ...composeHostedRequest({ target, provider: provider.data, invocation: discharge.invocation }, judgment) });
 }
 
+/** the project's review sources, with the branch whose status asks for the approval where the review limit is used up */
+export interface OwedHostedReadFacts { sources: readonly string[]; approvalAt?: { headRef: string } }
+
 /**
  * the request an open closure names when its first blocker is the code read owed on the pull request, at the head that
- * read's launch bound; any other blocker, or a read owed at an earlier head, names none
+ * read's launch bound; any other blocker, or a read owed at an earlier head, names none. A pull-request read is a
+ * complete one, so past the review limit the step is the status that asks for the Owner's approval with its terms.
  */
 export function owedHostedReadRemedy(closure: ReviewClosure | undefined,
-  changeRequest: { repository: string; changeRequest: number }, headSha: string, sources?: readonly string[]):
+  changeRequest: { repository: string; changeRequest: number }, headSha: string, facts?: OwedHostedReadFacts):
 ReviewContinuation | undefined {
   const blocker = closure?.blockers[0];
   const owed = closure?.owedOnPullRequest;
   if (blocker?.kind !== "code-read-owed" || owed === undefined || !("launchId" in owed) || blocker.launchId !== owed.launchId) {
     return undefined;
   }
+  if (facts?.approvalAt !== undefined) {
+    return spineRemedy("The review owed on the pull request is another complete review, past the review limit.",
+      "Read status, which asks for the Owner's approval and then prints the request", ["arc", "review", "status", "--target",
+        JSON.stringify({ repository: changeRequest.repository, headRef: facts.approvalAt.headRef, headSha })]);
+  }
   const request = composeOwedHostedReadRequest(owed,
-    { target: { repository: changeRequest.repository, pullRequest: changeRequest.changeRequest, headSha } }, { sources });
+    { target: { repository: changeRequest.repository, pullRequest: changeRequest.changeRequest, headSha } }, { sources: facts?.sources });
   return request === undefined ? undefined : reviewContinuation({ invariant: "Review closure remains open.",
     correction: "Request the read owed on the pull request, as a follow-up of the launch that owes it",
     argv: HOSTED_REQUEST_ARGV, ...request });

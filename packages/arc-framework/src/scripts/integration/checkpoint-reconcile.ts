@@ -85,8 +85,8 @@ Promise<IntegrationCheckpointResult | undefined> {
     const [blocker] = blockers;
     if (blocker !== undefined) {
       const open = { ...closure, blockers };
-      const sources = blocker.kind === "code-read-owed" ? await dependencies.readHostedReviewSources?.() : undefined;
-      const remedy = owedHostedReadRemedy(open, plan.payload.observation.admission, pair.expectedHead, sources)
+      const owed = blocker.kind === "code-read-owed" ? await dependencies.readOwedHostedRead?.(workUnit) : undefined;
+      const remedy = owedHostedReadRemedy(open, plan.payload.observation.admission, pair.expectedHead, owed)
         ?? (blocker.kind === "criteria-read-unfinished" ? criteriaRecordRemedy(workUnit, blocker)
           : spineRemedy("Review closure remains open.", blocker.remedy, retry));
       return IntegrationCheckpointResultSchema.parse({ schemaVersion: 1, mode: "integrate-checkpoint", workUnit,
