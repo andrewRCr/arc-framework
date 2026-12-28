@@ -69,6 +69,15 @@ What the trial showed, and what each finding argues for:
 
 A mock that put the whole current plan into the shape below came to 4 headings and 33 entries in 223 lines, 6.8 KB.
 
+## Success signal
+
+- **This repository's order of work and its reasons are kept in `DIRECTION.PROJECT`,** and the hand-kept order list is
+  no longer edited.
+- **One command answers where the project stands on each thing it wants:** `arc status --project` prints every outcome
+  with its work, each entry's state and its label.
+- **A unit that lands takes its entry out of the document** with nobody acting.
+- **Session start in a unit's checkout names the entry that unit serves,** or says that none does.
+
 ## What a person writes
 
 One document for the project, `DIRECTION.PROJECT`, and one for each person who wants one, `DIRECTION.USER`, in the same
@@ -319,8 +328,8 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
   the Errand queue's fractional ranks (`strategy-storage-evolution.md`, Principle 7), kept by ARC so that a person still
   reorders by moving an entry in the file.
 - **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
-  today. `history-policy` decides what may be rewritten, and the reader has to survive that or say what it lost
-  (`strategy-storage-evolution.md`, Principle 11).
+  today (`strategy-storage-evolution.md`, Principle 11). `history-policy` lets code branches be rewritten and plans to
+  keep the store's own history as it is (its inbound entry `560411d8`), so this unit sends it nothing.
 - **The 30 days** is a guess, to be corrected by use.
 - **One screen.** This project's whole plan is 33 entries. A larger project's may not fit one screen, and nothing here
   pages it.
@@ -365,6 +374,20 @@ neighbors, not prerequisites.
 - to `external-pm-composition`, a replacement for `25c02900`;
 - to `arc-coordination-service`, the rule in § Who may change it;
 - to `next-work-recommender`, once it exists, what § Carried for the split lists for it.
+
+## Decisions and their ADRs
+
+- **One new ADR, delivered by this unit:** direction is an authored order, and everything shown beside it is worked out.
+  It records these decisions together, since each rests on the others: two documents in one shape as stored records; an
+  entry as an ordered line for an outcome or a piece of work; state, waits and the Now, Next and Later labels read from
+  the records and never typed; an entry leaving when delivered or dropped, with no log in the document; anyone who can
+  push ARC's state changing the order; and order and reasons here, with waits and exclusions in `work-item-relations`.
+- **`none`, as first settings expected to change** (a temporary or experimental choice): the by-outcome rule for the
+  labels, the 30 days, how much of the order the block prints, and what the last list is called.
+- **`none`, as tactical choices:** using `shared-inbox-model`'s entry commands in place of a command family, where the
+  confirmation date is kept, and how order survives a merge.
+- **`none`, meeting none of the criteria:** the personal document is stored and published as a person's other records
+  are, which adds no rule; the cost statement is an analysis, not a decision.
 
 ## Boundary fit
 
