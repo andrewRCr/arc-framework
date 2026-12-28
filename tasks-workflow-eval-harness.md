@@ -130,26 +130,23 @@ build will meet.
   tools, and at what cost.
 
     - `[ ]` **1.5.a Hand the runner exactly one trial**
-        - It gets one task file, an experiment holding one version, and `--workspace-dir`.
-        - Build `test-first` (one behavior at a time):
-            - two trials from any of the runner's four multipliers are refused before a model call
-            - a record that shows any number of trials but one voids the invocation
+        - `runner.py` writes the task and an experiment of one version, and refuses anything that resolves to more than
+          one trial before a model call, for each of the four multipliers. The runner's own refusal behind it is tested
+          too.
+        - It starts the runner through its Python interface and not its command line, which takes a dialog only with
+          grading and no ungraded run with a dialog. Grading is off.
 
     - `[ ]` **1.5.b Keep what differs by coding tool in one file**
-        - It says how a session opens and signs in, where its records are, and how tokens and tool calls are read from
-          them. It also names the models: the agent on the one ARC is used with, at the tool's default level, and a
-          cheaper one for the person, the slip check and the judge.
-        - No scenario's file names a coding tool, and nothing outside `evals/harness/` reads the runner's file formats.
+        - `codingtool.py` reads every session under a role's home, counts each model answer once by its message ID, and
+          names the models. A test reads the source to hold that nothing outside the harness reads the runner's formats.
 
     - `[ ]` **1.5.c Write the trial's row**
-        - The row has every field the spec's D3.13 lists. The harness records the commit it built and the version of the
-          program it started, because the runner's record gives neither.
-        - Build `test-first` (one behavior at a time):
-            - stops and replies are right for a trial of one message, and for a dialog that ends on each kind of ending
-            - each model call's use is counted once, split by role and kind, with the sessions the agent started
-              included
-            - seconds run from the trial's start to its end, without the slip check or scoring
-            - the row names the run it belongs to
+        - `trial.attempt` runs one attempt in the boundary and writes `attempt.json` last. When the runner is killed
+          before it writes its record, the turns that had ended are still read from its events.
+        - `ended_early` says what ended an attempt before its dialog did. Whether that voids it is decided in 2.2.
+
+- _Outcome:_ An attempt on the practice project ran from a named build to its row against the stand-in, with both tools'
+  versions, both models and the use of each role.
 
 ## **Phase 2:** A batch that can be trusted
 
