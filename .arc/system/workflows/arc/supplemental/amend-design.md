@@ -215,7 +215,8 @@ The grammar is closed and defined here only. A row runs two lines at most, in th
 - **date** — ISO.
 - **arm token** — `task` | `spec-depth` | `design`.
 - **summary** — one sentence.
-- `_Supersedes:_` — a section-and-paragraph locus, or `none`.
+- `_Supersedes:_` — a section-and-paragraph locus, a task-list criterion's exact locus such as `Success Criteria > 3`,
+  or `none`.
 - `_Trigger:_` — a site token, `segment` | `member` | `terminal` | `must-stop` | `review` | `door`, preceded by
   the detecting task id where one exists, or by the finding id at `review`.
 - `_Work:_` — `generate-tasks` before the first task list, the corrective parent's id, `review-fix` when the
@@ -368,7 +369,7 @@ when the named verifier passes.
 | member verifier          | the delta subtask's id                      | a delta against the member's boundary report                |
 | segment verifier         | the re-run verifier's own id                | the scenario's outcome — the verifier's ordinary completion |
 | terminal verification    | the verification rerun                      | none — the walk reruns against the current subject          |
-| review finding           | the review-fix increment's verification     | none — the increment's own evidence at its scope            |
+| review finding           | the review-fix increment's verification     | none — the increment's own evidence                         |
 | must-stop / skill door   | `pending → X.Z`, the next covering verifier | the parent closes on its own evidence                       |
 
 **Member-site closure.** Run [`validate-criteria`][criteria-delta-check] over the changed criteria and the amendment's
@@ -383,17 +384,20 @@ and amendment id identifying the delta. **A closing task that already carries a 
 re-walk** — it consumes that report plus its deltas. That branch reads a fact on the task being executed, never the log.
 
 **Review-site closure.** On the spec-changing arms at review there is no corrective parent: the correction is the
-review-fix increment, `_Work:_` is `review-fix`, and `_Revalidated:_` is that increment's verification at the
-scope the fix disclosed. Where the finding warrants withdrawal, the design unit reopens and the ordinary rules
-apply.
+review-fix increment, `_Work:_` is `review-fix`, and `_Revalidated:_` is that increment's verification: under a delivery
+plan, at the scope the fix disclosed, and otherwise the checks the fix's content selects and the read it gets. Where the
+finding warrants withdrawal, the design unit reopens and the ordinary rules apply.
 
-**Terminal closure is unchanged** — [`verify-design-unit`][verify-design-unit] reruns its walk against the current
-design-unit subject as it already prescribes; the delta form is for member re-records.
+**Terminal closure** — [`verify-design-unit`][verify-design-unit] reruns its walk against the current design-unit
+subject; the delta form is for member re-records. On a design unit without a delivery plan, how much of the walk and of
+the criteria read is done again follows the launch: every criterion after a read of a moved head, and only the criteria
+this amendment changed where the head stayed put ([`validate-criteria` § The walk a launch binds][criteria-walk]). The
+code read stands at an unmoved head, and the ask says it was given the earlier text.
 
-The check request's selection decides which checks re-run. Once a Candidate exists,
-whether prior review, verification, and merge evidence still holds — and at what scope — is settled by the
-review-applicability disclosure [`prepare-design-unit`][prepare-design-unit] prescribes, never here. An amendment
-landing after attestation closes its own check and still owes that disclosure.
+The check request's selection decides which checks re-run. Under a delivery plan, once a Candidate exists, whether prior
+review, verification, and merge evidence still holds — and at what scope — is settled by the review-applicability
+disclosure [`prepare-design-unit`][prepare-design-unit] prescribes, never here. An amendment landing after attestation
+closes its own check and still owes that disclosure.
 
 ## Under a bound delivery plan
 
@@ -435,6 +439,7 @@ appended supersession lines — the same extent rule parent Goals follow. Stated
 
 [validate-criteria]: ../../../methods/validate-criteria.md
 [criteria-delta-check]: ../../../methods/validate-criteria.md#amendment-deltas
+[criteria-walk]: ../../../methods/validate-criteria.md#the-walk-a-launch-binds
 [resolve-planning-depth]: ../../../methods/resolve-planning-depth.md
 [classify-design-unit]: ../../../methods/classify-design-unit.md
 [resolve-plan-segmentation]: ../../../methods/resolve-plan-segmentation.md

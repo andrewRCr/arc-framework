@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Git commit-msg hook - gates exemptions and delegates validation to the ARC CLI.
 # Location: .arc/system/.internal/githooks/commit-msg
 #

@@ -1,6 +1,6 @@
 /** deterministic report text for one verified finding set, whichever review produced it */
 
-import type { ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
+import type { ReviewFindingGroup, ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
 import type { FindingDisposition, ReviewSeverity } from "./review-primitives.js";
 
 type FixTag = ReviewFixTags[number]["tag"];
@@ -36,6 +36,7 @@ export type ReportItem = ReportItemFields & ({
 
 /** one finding under its report label, with the judgments that are shown and not stored with it */
 export interface ReportEntry {
+  findingId?: string;
   label: string;
   item: ReportItem;
   /** where the finding's producer holds it, for the evidence line; already safe to show */
@@ -69,6 +70,7 @@ export interface FindingsReportInput {
   /** in the order they are shown */
   entries: readonly ReportEntry[];
   style: ReportStyle;
+  groups?: readonly ReviewFindingGroup[];
   header?: ReportHeader;
   trend?: ReportTrend;
   decisions?: readonly string[];
@@ -148,12 +150,16 @@ export function gradeCounts(items: readonly Pick<ReportItem, "sourceVerification
  * @param items - every finding's disposition
  * @param releases - the steps approval releases, in order, or none
  */
-export function approvalQuestion(items: readonly { disposition: FindingDisposition }[], releases: readonly string[]): string {
+export function approvalQuestion(
+  items: readonly { disposition: FindingDisposition }[], releases: readonly string[], criteriaCount?: number,
+): string {
   const counts = { fix: 0, defer: 0, reject: 0 };
   for (const { disposition } of items) counts[disposition] += 1;
   const actions = (["fix", "defer", "reject"] as const).filter(action => counts[action] > 0)
     .map(action => plural(counts[action], action, action === "fix" ? "es" : "s"));
-  return `Approve: ${[actions.join(", "), ...releases].join(" → ")}?`;
+  const dispositions = criteriaCount === undefined ? actions.join(", ")
+    : `criteria and code dispositions (${plural(criteriaCount, "criteria finding")}, ${actions.join(", ")} in code)`;
+  return `Approve: ${[dispositions, ...releases].join(" → ")}?`;
 }
 
 /** what sets a finding apart from one confirmed at its first grade, which needs no verdict of its own */
@@ -258,11 +264,21 @@ export function renderFindingsReport(input: FindingsReportInput): string {
   ];
   return [
     ...(input.header === undefined ? [] : [renderHeader(input.header, style)]),
+    ...(input.groups === undefined ? renderFindingRows(entries, withTrigger, style)
+      : input.groups.flatMap(group => [
+        `## Group ${group.groupId} — ${style.text(group.title)}`,
+        ...renderFindingRows(entries.filter(entry => entry.findingId !== undefined && group.findingIds.includes(entry.findingId)), withTrigger, style),
+      ])),
+    ...(tail.length === 0 ? [] : ["---", ...tail]),
+  ].join("\n\n");
+}
+
+function renderFindingRows(entries: readonly ReportEntry[], withTrigger: boolean, style: ReportStyle): string[] {
+  return [
     ...(entries.length < 2 ? [] : [[...(withTrigger ? TRIGGER_TABLE_HEAD : TABLE_HEAD),
       ...entries.map(entry => renderRow(entry, withTrigger, style))].join("\n")]),
     entries.map(entry => renderSection(entry, style)).join("\n\n---\n\n"),
-    ...(tail.length === 0 ? [] : ["---", ...tail]),
-  ].join("\n\n");
+  ];
 }
 
 /**

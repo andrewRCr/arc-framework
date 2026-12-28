@@ -352,3 +352,9 @@ export async function publishHostedTerminalProgressFixture(
   await store.publishOperation(terminal, current.version + 2);
   return terminal;
 }
+
+/** where a crafted pending wait stands, as a wait past its deadline states it */
+export function hostedPendingWait(handle: HostedRequestHandle) {
+  return { owner: handle.admission.lineage, ...handle.target, deadline: handle.artifact.createdAt,
+    progress: { ageMs: 0, remainingMs: 0 }, rerun: "checks-once" as const, extension: "continueAfterAttention" as const };
+}

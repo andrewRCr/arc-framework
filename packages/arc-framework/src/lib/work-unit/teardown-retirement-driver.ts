@@ -1,6 +1,6 @@
 /** Git-backed retirement authority and replay evidence validation for teardown. */
 
-import { isContainedIn, isLandedInBase, isLandedInBaseStrict } from "../git/branch-containment.js";
+import { isLandedInBase, isLandedInBaseStrict } from "../git/branch-containment.js";
 import type { GitExec } from "../git/exec.js";
 import type {
   DecodedWorktreeHuskStamp,
@@ -69,8 +69,7 @@ export async function revalidateHuskRetirementEvidence(
     } catch {
       return false;
     }
-    const sourcePreserved = await retiringProjectionPreserved(exec, stamp, proof, pinnedBase);
-    if (!sourcePreserved) return false;
+    if (proof.refs.localOid !== stamp.sha || !await isLandedInBase(exec, stamp.sha, pinnedBase)) return false;
     try {
       await exec("git", ["merge-base", "--is-ancestor", evidence.baseProofOid, pinnedBase]);
     } catch {
@@ -118,16 +117,7 @@ export async function revalidateHuskRetirementEvidenceStrict(
   });
   if (evidence.kind === "shipped") {
     const pinnedBase = await resolveCommit(localOnlyExec, baseOid);
-    if (proof.refs.localOid !== stamp.sha) return false;
-    const landed = await isLandedInBaseStrict(localOnlyExec, stamp.sha, pinnedBase);
-    if (!landed) {
-      const remote = proof.refs.remote;
-      if (
-        remote === null
-        || remote.oid !== stamp.sha
-        || !await isContainedIn(localOnlyExec, stamp.sha, `${remote.remote}/${stamp.branch}`)
-      ) return false;
-    }
+    if (proof.refs.localOid !== stamp.sha || !await isLandedInBaseStrict(localOnlyExec, stamp.sha, pinnedBase)) return false;
     try {
       await localOnlyExec("git", ["merge-base", "--is-ancestor", evidence.baseProofOid, pinnedBase]);
     } catch {
@@ -149,20 +139,6 @@ export async function revalidateHuskRetirementEvidenceStrict(
     authorization: proof.authorization,
     evidence,
   }, readBlob);
-}
-
-async function retiringProjectionPreserved(
-  exec: GitExec,
-  stamp: WorktreeHuskStamp,
-  proof: Extract<TeardownAuthorizationDecision, { status: "authorized" }>,
-  base: string,
-): Promise<boolean> {
-  if (proof.refs.localOid !== stamp.sha) return false;
-  if (await isLandedInBase(exec, stamp.sha, base)) return true;
-  const remote = proof.refs.remote;
-  return remote !== null
-    && remote.oid === stamp.sha
-    && await isContainedIn(exec, stamp.sha, `${remote.remote}/${stamp.branch}`);
 }
 
 async function resolveCommit(exec: GitExec, ref: string): Promise<string> {

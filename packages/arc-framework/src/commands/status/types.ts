@@ -48,7 +48,7 @@ import type {
   SupersessionSnapshotAnalysisResult,
 } from "../../lib/git/supersession.js";
 import type { WorktreeRosterResult } from "../../lib/git/worktree-roster.js";
-import type { WorktreeIdentity } from "../../lib/git/worktree-identity.js";
+import type { WorktreeIdentity, WorktreeIdentityReading } from "../../lib/git/worktree-identity.js";
 import type {
   CascadeResolution,
   SessionInitRecoveryValue,
@@ -79,7 +79,7 @@ import type { CurrentWuReconcileSessionResult } from "../../lib/session-init/cur
 import type { UserReferenceReconcileSessionResult } from "../../lib/user-reference-reconcile.js";
 import type { SessionRemoteContext } from "../../handlers/status-remote-context.js";
 
-export type { RecommendedAction, WorktreeIdentity };
+export type { RecommendedAction, WorktreeIdentityReading };
 
 /**
  * Worktree slot in the session-init envelope. Extends the raw probe result
@@ -92,11 +92,10 @@ export type SessionInitWorktreeValue = (
   /** Composed prompt text when `recommendedAction === "prompt"`; empty string otherwise. */
   recommendedPromptText: string;
   /**
-   * Which physical worktree the session is in. Folded in from the
-   * `worktreeIdentity` probe; defaults to `{ kind: "primary" }` when that
-   * probe failed. Orientation surfaces a `worktree:` line only when `linked`.
+   * which physical worktree the session is in, folded in from the `worktreeIdentity` probe. `unknown` when that probe
+   * failed: the primary-only slots are then absent, and orientation says so. a `worktree:` line shows only when `linked`.
    */
-  identity: WorktreeIdentity;
+  identity: WorktreeIdentityReading;
   /**
    * Patch-equal supersession verdict, computed only in the `diverged` sub-state
    * (a finer classification of the same HEAD-vs-`origin/<branch>` ref pair this
@@ -377,7 +376,7 @@ export interface SessionInitProbeResult {
 /** Worktree slot in the recover envelope. No sync recommendations are attached. */
 export type SessionRecoverWorktreeValue = WorktreeSnapshotAnalysisResult & {
   /** Which physical worktree the recovered session occupies. */
-  identity: WorktreeIdentity;
+  identity: WorktreeIdentityReading;
 };
 
 /** Lean recover-mode composite result — `--recover` consumer shape. */
@@ -439,7 +438,7 @@ export interface HandoffPathSet {
 
 /** Passive handoff worktree evidence with the physical checkout identity used by its header. */
 export type SessionHandoffWorktreeValue = WorktreeSnapshotAnalysisResult & {
-  identity: WorktreeIdentity;
+  identity: WorktreeIdentityReading;
 };
 
 /**
@@ -569,7 +568,7 @@ export interface SessionInitProbes {
    * no network — so it rides every session-init pass. Folded onto the worktree
    * slot in the orchestrator rather than surfaced as a top-level slot.
    */
-  worktreeIdentity: () => Promise<WorktreeIdentity>;
+  worktreeIdentity: () => Promise<WorktreeIdentityReading>;
   /**
    * Resolve terminal husk orientation for the current linked worktree. Called
    * only when the worktree sync slot reports `branch: null`.
@@ -708,7 +707,7 @@ export interface SessionRecoverProbes {
     identity: string,
   ) => Promise<DerivedLocusFrame>;
   worktree: () => Promise<WorktreeSnapshotAnalysisResult>;
-  worktreeIdentity: () => Promise<WorktreeIdentity>;
+  worktreeIdentity: () => Promise<WorktreeIdentityReading>;
   dirty: () => Promise<DirtyStateResult>;
   config: () => Promise<ConfigSessionInitResult>;
   releaseRouting: () => Promise<ReleaseRoutingValue>;
@@ -718,7 +717,7 @@ export interface SessionRecoverProbes {
 export interface SessionHandoffProbes {
   user: (identity: string) => Promise<SessionInitUserProbeValue>;
   worktree: () => Promise<WorktreeSnapshotAnalysisResult>;
-  worktreeIdentity: () => Promise<WorktreeIdentity>;
+  worktreeIdentity: () => Promise<WorktreeIdentityReading>;
   dirty: () => Promise<DirtyStateResult>;
   releaseRouting: () => Promise<ReleaseRoutingValue>;
   /** Resolve the entering checkout and its exact subject context. */

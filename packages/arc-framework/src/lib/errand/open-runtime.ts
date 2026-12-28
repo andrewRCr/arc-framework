@@ -29,6 +29,7 @@ import {
   createGhChangeRequestLifecyclePort,
   evaluateChangeRequestReentry,
   resolveChangeRequestLifecycleConfiguration,
+  type PromotionReentryEvidence,
 } from "./change-request-lifecycle.js";
 import type { ErrandInboxOrigin } from "./inbox-origin.js";
 import type { ErrandOperationResult } from "./operation-result.js";
@@ -50,6 +51,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   readonly repo: string;
   readonly isolation?: "prefer-primary" | "require-isolation";
   readonly changeRequestReentry?: "advisory" | "strict";
+  readonly promotionReentry?: PromotionReentryEvidence;
   readonly pausedHeadReentry?: "ancestry" | "exact";
   readonly expectedResumeGeneration?: {
     readonly claimId: string;
@@ -60,7 +62,6 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   readonly plannedResume?: string;
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
-  readonly identityGlobalUserDir: string;
   readonly exec: GitExec;
   readonly execInput: GitExecInput;
 }
@@ -122,13 +123,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           ? { kind: "refused" as const, reason: read.reason }
           : { kind: "error" as const, message: read.message };
       },
-      authorizeResume: (record) => authorizeOrdinaryErrandResume(
-        options.exec,
-        options.base,
-        record,
-        options.changeRequestReentry,
-        options.pausedHeadReentry,
-      ),
+      authorizeResume: (record) => authorizeOpenResume(options, record),
       recoverOpen: (record) => recoverOpenIdentityBranch(options.exec, options.base, record),
       claim: async (record) => {
         if (options.plannedResume !== undefined) return { kind: "refused", reason: `Errand ${record.slug} was planned to resume its `
@@ -218,6 +213,17 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
     },
   });
   return spawnLock === undefined ? execution : { ...execution, spawnLock };
+}
+
+function authorizeOpenResume(options: OpenOrdinaryErrandRuntimeOptions, record: OrdinaryErrandRecord): Promise<ResumeAuthorizationResult> {
+  const evidence = options.promotionReentry;
+  if (evidence === undefined) {
+    return authorizeOrdinaryErrandResume(options.exec, options.base, record, options.changeRequestReentry, options.pausedHeadReentry);
+  }
+  if (record.state !== "awaiting-merge") return Promise.resolve({ kind: "refused", reason: "The awaiting Errand changed; retry promotion." });
+  const verdict = evaluateChangeRequestReentry(evidence, record.changeRequest);
+  return Promise.resolve(verdict.kind === "refused" ? verdict
+    : { kind: "authorized", authorization: evidence, expectedBranchHead: evidence.cut });
 }
 
 function planOpenOwnerUid(options: OpenOrdinaryErrandRuntimeOptions): string | undefined {

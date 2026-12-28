@@ -60,7 +60,7 @@ describe("Errand final-plan composition", () => {
     });
   });
 
-  it("carries review clearance and proceeds for exact disjoint evidence", () => {
+  it("proceeds for exact disjoint evidence", () => {
     expect(composeErrandFinalPlan({
       drift,
       target,
@@ -69,11 +69,6 @@ describe("Errand final-plan composition", () => {
     })).toMatchObject({
       status: "available",
       plan: { state: "proceed" },
-      reviewApplicability: {
-        verdict: "carries",
-        residual: null,
-        judgmentRequired: false,
-      },
     });
   });
 
@@ -103,16 +98,10 @@ describe("Errand final-plan composition", () => {
     })).toMatchObject({
       status: "available",
       plan,
-      reviewApplicability: {
-        verdict: "carries",
-        residual: null,
-        reason: "base-movement-clean-merge",
-        judgmentRequired: false,
-      },
     });
   });
 
-  it("asks for judgment over a shared file the merge cannot combine", () => {
+  it("blocks a substantive conflict", () => {
     expect(composeErrandFinalPlan({
       drift: {
         ...drift,
@@ -134,12 +123,7 @@ describe("Errand final-plan composition", () => {
       admission,
     })).toMatchObject({
       status: "available",
-      reviewApplicability: {
-        verdict: "supplemental",
-        residual: ["src/index.ts"],
-        reason: "bounded-overlap",
-        judgmentRequired: true,
-      },
+      plan: { state: "blocked", reason: "conflict", paths: ["src/index.ts"] },
     });
   });
 
@@ -271,19 +255,27 @@ describe("Errand merge dependencies over the native store", () => {
     expect(compose()).toMatchObject({ readCurrentIdentity: expect.any(Function), mergePinned: expect.any(Function) });
   });
 
-  it("reads an already-merged Errand change request without a host round trip for a merge identity it never records", async () => {
+  // the close the merge runs records the landing commit, so a replay's merged read confirms it once, and reports none
+  // where the host cannot say, leaving the close to stop on it
+  it.each([[true, "d".repeat(40)], [false, null]] as const)(
+    "confirms the merge commit of an already-merged Errand change request (host answers: %s)", async (answers, providerMergeId) => {
     const { store } = createReviewHarness();
     const target = { repository: "owner/repo", pullRequest: 42, baseRef: "main", headRef: "chore/repair", headSha: "c".repeat(40) };
     const calls: string[][] = [];
     const dependencies = createErrandMergeDependencies({ cwd: resolve("/unavailable"), exec: scriptGitExec([]).exec,
       identity: "test-user", slug: "example-errand", store,
-      hostedRunner: { run: async args => { calls.push([...args]); throw new Error("host unavailable"); } },
+      hostedRunner: { run: async args => {
+        calls.push([...args]);
+        if (!answers) throw new Error("host unavailable");
+        return { stdout: JSON.stringify({ number: 42, merged: true, merge_commit_sha: "d".repeat(40), base: { ref: "main" },
+          head: { ref: target.headRef, sha: target.headSha } }), stderr: "" };
+      } },
       changeRequestPort: { resolveRepository: async () => target.repository,
         readHeadRef: async () => ({ local: target.headSha, remote: target.headSha }),
         listByHead: async () => [{ number: 42, url: "https://example.test/owner/repo/pull/42", state: "MERGED",
           baseRefName: "main", headRefName: target.headRef, headRefOid: target.headSha }],
         searchByHeadSha: async () => [], isAncestor: async () => false } });
-    await expect(dependencies.readMerged(target)).resolves.toEqual({ merged: true, providerMergeId: null });
-    expect(calls).toEqual([]);
+    await expect(dependencies.readMerged(target)).resolves.toEqual({ merged: true, providerMergeId });
+    expect(calls).toEqual([["api", "repos/owner/repo/pulls/42"]]);
   });
 });

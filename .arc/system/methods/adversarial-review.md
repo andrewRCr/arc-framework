@@ -82,9 +82,8 @@ state such as `pass-cap`, `fold-verification`, convergence decisions, or spawn b
 the pass ordinal, verified disposition report, continuation recommendation, and stop reason only after the reviewer
 returns. Only an authorized adapter may attest a completed exact target as satisfying evidence.
 
-**Signature — canonical callsite.** The fenced block below is the call expression: a workflow invokes the method
-by instantiating it. Its single top-level key is the method name — the shape that identifies a method call
-wherever it appears.
+**Signature — canonical callsite.** The fenced block below is the call expression: a workflow invokes the method by
+instantiating it.
 
 ```yaml
 adversarial-review:
@@ -272,10 +271,11 @@ The primary-facing report distinguishes clean convergence, convergence with sett
 findings, or material ones deferred or rejected — and non-convergence. The approved disposition set decides which one
 the completed pass established; performing the response never changes it.
 
-**Presenting the set.** Render each pass and fix-check round that has findings with `arc review report -` and show the
-report it returns whole; [disposition-report][disposition-report] gives the request and the shape. One that found
-nothing has no set to present: say in one line its position, that it is clean, and each earlier look's critical and
-major count. The report's judgments are the primary's:
+**Presenting the set.** A launched criteria read is presented in [its look's one ask][one-ask]. Render every other pass
+and fix-check round that has findings with `arc review report -` and show the report it returns whole;
+[disposition-report][disposition-report] gives the request and the shape. One that found nothing has no set to present:
+say in one line its position, that it is clean, and each earlier look's critical and major count. The report's judgments
+are the primary's:
 
 - `review` — `design` for a `draft`; `spec`, `task-list`, or `amendment` for the planning artifact of that name; or
   `criteria` for criteria verification. Give the pass, its round for a planning fix check, and the pass cap as
@@ -363,10 +363,8 @@ pass or the re-entry offer, and for the offer under sustained non-convergence, w
 last one's design; signal confined to local corrections argues for a fix-check round or stopping. The cap bounds
 autonomy, not advice; it never settles whether review is done or permits another pass without approval.
 
-When another pass may yield useful fresh signal, the primary may recommend it with a cost-and-signal rationale in the
-same turn as the complete disposition report. A recommendation is not authorization. Disposition approval alone
-authorizes no additional pass, and unused capacity under the cap is not permission. Every successor pass requires
-explicit approval naming that activity and pass.
+A recommendation is not authorization. Disposition approval alone authorizes no additional pass, and unused capacity
+under the cap is not permission. Every successor pass requires explicit approval naming that activity and pass.
 
 Explicit approval that names the activity and the next pass authorizes exactly one additional pass. When granted in
 the disposition-report turn, retain that separate conditional decision in the caller's advisory evidence.
@@ -375,10 +373,9 @@ named pass; withdrawal or supersession invalidates it, as does an incompatible a
 Launching the named fresh pass consumes that permission, and replay cannot authorize another pass. Any further
 over-cap pass requires fresh approval.
 
-A converged result is a signal about the latest pass, not a veto on an Owner-directed successor. The Owner may
-authorize any number of later passes one at a time; a later material result re-enters the normal response loop,
-where an approved fix leaves the latest pass non-converged. Neither a minor observation nor unused capacity starts a
-pass without that decision.
+A converged result is a signal about the latest pass, not a veto on an Owner-directed successor. The Owner may authorize
+any number of later passes one at a time; a later material result re-enters the normal response loop, where an approved
+fix leaves the latest pass non-converged.
 
 **Uniform materiality threshold.** The convergence threshold does not vary by `Class`. `Class` scales the
 recommendation posture and pass cap, not the meaning of material severity.
@@ -389,8 +386,7 @@ full rubric over the whole artifact.
 
 **Final-fold residual.** After the last pass, the last fix-check round's repairs remain unattacked by a successor
 review. If no round ran, the final pass's folds remain that residual. The planning fire-points' post-settle coherence
-re-read covers it, after rounds converge or the Owner stops them with the residual named. The method states the
-reason; workflows own the re-read step.
+re-read covers it, after rounds converge or the Owner stops them with the residual named.
 
 ### Fold verification
 
@@ -495,16 +491,17 @@ there is no round cap. The primary recommends, and the Owner decides:
   whatever follows. Recommend declining only on the fixes' own merits: minor-only repairs, or an accepted re-entry or
   pending rewrite that will supersede them. Propose the fix check and the successor decision together as separate asks.
 - Later rounds: recommend another round whenever the last round's approved fixes include a verified material finding;
-  recommend stopping only on those same merits. Tags inform the recommendation without changing materiality.
+  recommend stopping only on those same merits, or where the round only found the next missing member of a list a stated
+  rule governs. Fix that by naming the rule as what decides membership, or by completing the list from a search for
+  everything the rule covers, and recommend stopping the rounds. Tags inform the recommendation without changing
+  materiality.
 
 A following pass, approved or under the cap, is never a reason to decline. Fix-check rounds converge before the
 successor pass launches. Whether a complete pass follows them is the successor-pass recommendation above, never their
 own convergence, and a complete pass never replaces them; no recommendation authorizes either activity.
 
 Every round's findings and repairs join the next pass's `prior-findings` as context, not its search frontier or evidence
-that the repairs were checked. A complete pass searches the whole artifact for undiscovered defects; it does not
-replace the rounds' verification. After the last look, the post-settle coherence re-read covers the final repair
-residual once rounds converge or the Owner stops them with that residual named.
+that the repairs were checked.
 
 **Kept reviewed versions.** At each pass's launch and each round's launch, copy every present planning artifact of
 the design unit — draft, spec, task list, notes — since folds can extend beyond the reviewed set. Keep the copies under
@@ -528,11 +525,16 @@ and reuse a name only for identical content.
 
 For `draft-readiness` with a stored draft, `spec-finalization`, `task-generation`, `design-amendment`, `verification`,
 and `criteria`, record each approved pass with `arc review adversarial record`, naming its activity and design unit,
-including a stub groomed before it starts. The request carries the rubric, the pass number and its cap, the approval
-and any over-cap approval, the stop reason, and each finding's action and account. The verb adds the versions of the
-design unit's stored artifacts and, for a `verification` or `criteria` pass, the checkout's code head. The request's
+including a stub groomed before it starts. The request carries the rubric, the pass number and its cap, the approval and
+any over-cap approval, the stop reason, and each finding's action and account. The verb adds the versions of the design
+unit's stored artifacts and, for a `verification` or unlaunched `criteria` pass, the checkout's code head. The request's
 `report` carries the rest of the entry below. This creates no lane-progress record, stored review-gate operation,
 Candidate, policy binding, or receipt.
+
+A launched `criteria` pass has its launch as its identity: the record takes its head, design parts, task-list version
+and criteria from there. The printed step writes it at the first ask after the read returns: the look's findings ask, or
+publication's when nothing was found. After publication, record a clean one when it returns, before the merge ask, and
+one with findings at its findings ask.
 
 Local standard code review uses the producer results, disposition sets, and lane progress described by
 [review-model](review-model.md#cadence-and-records), including for Errands and changes outside design units.
@@ -644,9 +646,9 @@ Also include a non-exhaustive key-file pointer list when the stage has known imp
 Keep the list neutral: "key files, not necessarily complete" is orientation, while "the files I think are
 dangerous" is author belief.
 
-At `verify-design-unit`, the pass independently re-validates the spec's success criteria against the diff. Do not
-feed it the implementer's self-verification result, or use `[x]` / `[~]` / `[ ]` task markings as evidence
-for whether the implementation satisfies the spec.
+At `verify-design-unit`, the pass independently re-validates the spec's success criteria against the diff. Withhold the
+author's criteria walk, and never use `[x]` / `[~]` / `[ ]` task markings as evidence that the change satisfies the
+spec.
 
 For standard review of a change governed by a spec, also supply the spec's scope boundary, which records what the work
 deliberately excludes. Errands and changes outside design units often have no spec scope boundary to supply.
@@ -663,8 +665,6 @@ more symmetric, or more defensive is not such a ground.
 Goal referents such as `PROJECT-PRD`, `TECHNICAL-OVERVIEW`, or project equivalents enter only when the supplied
 rubric names them. Constitution and strategy documents stay pointer-listed and are read on demand when a rubric or
 finding needs them.
-
-The line is ground truth in, author beliefs about the artifact out.
 
 **`prior-findings` — contextual history.** Omit it on pass one, except when a fresh loop follows an accepted
 return to shaping: supply the ended loop's findings, not its folds, labeled as the ended loop's and given as context
@@ -715,6 +715,7 @@ the same source verification, disposition, and exit-gate rules as a standard pas
 [mutation-guard]: ../rules/DEV-RULES.ARC.md#review-finding-mutation-guard
 
 [review-model]: review-model.md
+[one-ask]: review-triage.md#one-ask-for-a-look
 [review-model-trend]: review-model.md#trend
 [review-model-shared-causes]: review-model.md#shared-causes
 [review-model-successor-passes]: review-model.md#successor-passes

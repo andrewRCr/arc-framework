@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { environmentForGitCwd } from "../../src/lib/git/process-executor.js";
+import { readFixCheckEvidence } from "../../src/scripts/review-gate/runtime/fix-check-evidence.js";
 import { runArc } from "./helpers.js";
 const exec = promisify(execFile);
 const repositories: string[] = [];
@@ -87,6 +88,33 @@ it("runs no file check when every file the range changed came in unchanged throu
   expect(human.stdout).toContain("files: not selected [enforcement] (every changed file was merged in unchanged)");
   expect(human.stdout.split(/\r?\n/u)).toContain("Not checked, merged in unchanged: 1 file");
 });
+
+it("proves a fix when the range selects its check and excludes files brought in unchanged", async () => {
+  const root = await createDeclaredCheckRepository({
+    incoming: { command: echoAndFail, gate: "commit", mode: "files", inputs: ["src/**"] },
+    authored: { command: [process.execPath, "-e", "process.exit(0)"], gate: "commit", inputs: ["docs/**"] },
+  });
+  repositories.push(root);
+  await git(root, ["restore", "src/a.ts"]);
+  const base = await git(root, ["rev-parse", "HEAD"]);
+  await trackRemoteBase(root);
+  await git(root, ["checkout", "-b", "feature"]);
+  await commit(root, { "docs/b.md": "authored fix\n" }, "fix");
+  await git(root, ["checkout", "main"]);
+  await commit(root, { "src/incoming.ts": "incoming\n" }, "incoming");
+  await publishBase(root, "main");
+  await git(root, ["checkout", "feature"]);
+  await git(root, ["merge", "--no-ff", "main", "-m", "merge base"]);
+  const check = await runArc(["check", "new-head", "--from", base, "--json"], root);
+  expect(check.exitCode, check.stdout + check.stderr).toBe(0);
+  const evidence = JSON.parse(check.stdout);
+  expect(evidence.result.checks).toMatchObject([
+    { id: "incoming", outcome: "not selected", mergedIn: ["src/incoming.ts"] },
+    { id: "authored", outcome: "passed" },
+  ]);
+  const tree = await git(root, ["rev-parse", "HEAD^{tree}"]);
+  expect(readFixCheckEvidence(evidence, tree, base)).toEqual({ reference: `arc-check:new-head:${tree}` });
+}, 60_000);
 
 it("checks the files a merge brought in that the remote base branch does not carry", async () => {
   const root = await createDeclaredCheckRepository({ files: { command: echoAndFail, gate: "commit", mode: "files", inputs: ["src/**"] } });

@@ -44,6 +44,7 @@ async function fixture() {
     { match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] },
     { match: ["config", "--null", "--get", "arc.identity"], responses: [{ stdout: "alice\0" }] },
     { match: { prefix: ["cherry"] }, responses: [{ stdout: "" }] },
+    { match: { prefix: ["rev-list", "--min-parents=2"] }, responses: [{ stdout: "" }] },
   ]);
   const findHoldingCheckout: LocusPorts["findHoldingCheckout"] = async request => request.kind === "owner" && request.uid === heldUid && request.checkoutPath !== "/held" ? { kind: "held", path: "/held" } : { kind: "none" };
   const caller = { kind: "unmanaged-checkout", subject: null, checkout: { path: "/current", head, branch: "main", detached: false, primary: false, folderPresent: true },

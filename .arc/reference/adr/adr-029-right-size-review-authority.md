@@ -83,7 +83,34 @@ Git change set of eligible planning artifacts. Grooming updates those records in
 uses the reviewed merge path. `arc errand merge` uses `mergeErrand` in `scripts/integration/errand-merge.ts` to release
 the configured draft lock for the approved target and merge that head directly, under [ADR-031].
 
+**Amendment (2026-12-24):** [ADR-051] changes how this division is exercised for a design unit delivered as one pull
+request and for an Errand. A stack member, one deliverable of an ordered delivery, keeps the decision as written until
+it moves onto that record's rules.
+
+- **Decision #2, displaced in part.** The agent no longer judges whether an earlier review covers a moved head, or picks
+  among targeted verification, a focused supplement and a complete pass there. The CLI compares what would land with
+  what was reviewed, and the review carries or the difference is read. The agent still judges what no comparison can,
+  such as whether a finding holds and what to recommend for it.
+- **Decision #3, exercised differently.** Finding-driven fixes and pass-ceiling overrides stay the human's. In a design
+  unit delivered as one pull request, the author's own check is a review of unfinished work, so its in-scope fixes need
+  no approval round. A finding the session would not fix still goes to the human, and an Errand's author check keeps its
+  approval round. A review lane ends by itself once its bar is met, under review terms the human was shown; an unmet bar
+  at the last allowed pass still goes to the human.
+- **A base merge resolved by hand.** After a design unit's review has settled, the agent commits the resolution without
+  asking first, unless more than one resolution is defensible and they differ in something a user, a test or another
+  unit would see. It names each alternative it set aside and why that one is strictly worse, and discloses both at the
+  next stop. On an Errand, or before that settlement, the resolution goes to the human before its commit. The merge is
+  then read before its push where the comparison calls for a read and a local reader can run. Where none can, it is
+  pushed and read by a hosted pass on the pull request, or covered by a stop the human accepts.
+- **Decision #5, displaced in part.** It ruled out a fix-carry proof model. The comparison is one: a fix the base
+  already holds, or a head whose landing content is unchanged, carries by proof and needs no read. There is still no
+  resident controller, dedicated App, evidence ledger or eligibility oracle, and no verdict is stored.
+- **Why this meets an earlier concern.** The ordered-delivery design left a difference it could not prove equivalent to
+  the human's explicit choice to treat it as covered, because no agent should be asked to claim that arbitrary changes
+  are equivalent. Reading every unproved difference meets the same concern: no one makes that claim.
+
 ---
 
 [ADR-028]: adr-028-compose-review-evidence-under-app-gate.md
 [ADR-031]: adr-031-lock-merges-with-draft-state.md
+[ADR-051]: adr-051-land-changes-through-one-head-bound-sequence.md

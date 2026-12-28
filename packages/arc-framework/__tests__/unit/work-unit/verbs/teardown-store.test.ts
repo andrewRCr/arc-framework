@@ -133,9 +133,28 @@ describe("store retirement ref sets", () => {
     expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
     expect(result.status === "torn-down" && result.notices.some((notice) => notice.includes("Kept origin/"))).toBe(false);
   });
-  it("keeps an unlanded remote while its upstream preserves the local archive branch", async () => {
-    const h = await fixture({ end: "archive", unlanded: true }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
-    expect(h.refs.has("remote/feat/demo")).toBe(true);
+  it.each([
+    { landing: "whole" as const, deleted: true },
+    { landing: "partial" as const, deleted: false },
+    { landing: undefined, deleted: false },
+  ])("reads a squashed branch's landing from its record ($landing)", async ({ landing, deleted }) => {
+    const h = await fixture({ end: "archive", unlanded: true, landing });
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: deleted, remoteBranchDeleted: deleted });
+    expect(result.status === "torn-down" && result.notices.some((notice) =>
+      notice.startsWith("Kept feat/demo: ARC could not confirm that its commits landed in base"))).toBe(!deleted);
+    for (const ref of ["refs/heads/feat/demo", "refs/remotes/origin/feat/demo", "remote/feat/demo"]) expect(h.refs.has(ref)).toBe(!deleted);
+  });
+  it("keeps origin's branch when it holds commits that did not land with the local branch", async () => {
+    const h = await fixture({ end: "archive" });
+    const later = "9".repeat(40), exec = h.ctx.exec;
+    h.refs.set("refs/remotes/origin/feat/demo", later); h.refs.set("remote/feat/demo", later);
+    h.ctx.exec = async (command, args, options) => args[0] === "cherry" && args[2] === later
+      ? { stdout: `+ ${later}\n` } : exec(command, args, options);
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining(["Kept origin/feat/demo: ARC could not confirm that its commits landed in base."]) });
+    expect(h.refs.get("remote/feat/demo")).toBe(later);
   });
   it.each([false, true])("reaps only a promoted Errand ref with no work beyond base and the retiring head, own work=%s", async (secondaryOwnWork) => {
     const h = await fixture({ branches: [link("chore/demo"), link()], secondaryOwnWork });

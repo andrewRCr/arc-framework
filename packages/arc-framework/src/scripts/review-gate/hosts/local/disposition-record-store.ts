@@ -2,7 +2,7 @@
 
 import { canonicalDigest, canonicalize } from "../../../../lib/kernel/index.js";
 import {
-  ApprovedDispositionRecordSchema,
+  LocalApprovedDispositionRecordSchema,
   currentApprovedDispositionNode,
   isExactDeliveryMemberBindingAdvance,
   type ApprovedDispositionRecord,
@@ -169,13 +169,13 @@ implements ApprovedDispositionRecordStore, ApprovedDispositionRecordIndex {
   async appendDispositionRecord(
     recordInput: ApprovedDispositionRecord,
   ): Promise<{ dispositionRecordRef: string }> {
-    const structurallyParsed = ApprovedDispositionRecordSchema.parse(recordInput);
+    const structurallyParsed = LocalApprovedDispositionRecordSchema.parse(recordInput);
     const approvedDispositionLineage = structurallyParsed.approvedDispositionLineage.map((node) => {
       const approvedDisposition = validateDispositionState(node.approvedDisposition);
       if (approvedDisposition.state !== "approved") throw new Error("disposition record requires approval");
       return { ...node, approvedDisposition };
     });
-    const record = ApprovedDispositionRecordSchema.parse({
+    const record = LocalApprovedDispositionRecordSchema.parse({
       ...structurallyParsed,
       approvedDispositionLineage,
     });

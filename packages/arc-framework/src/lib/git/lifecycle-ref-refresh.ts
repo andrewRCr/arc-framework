@@ -19,6 +19,10 @@ export async function resolveLifecycleBase(exec: GitExec, cwd: string, branch: s
 export async function resolveLifecycleBaseWithSource(exec: GitExec, cwd: string, branch: string): Promise<{ oid: string; refreshed: boolean } | null> {
   const fetched = await refreshLifecycleRef(exec, cwd, branch) ? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`) : null;
   if (fetched !== null) return { oid: fetched, refreshed: true };
-  const held = await localLifecycleTip(exec, cwd, `refs/heads/${branch}`) ?? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`);
+  const held = await heldLifecycleBase(exec, cwd, branch);
   return held === null ? null : { oid: held, refreshed: false };
+}
+/** the base commit this clone already holds, read without a fetch */
+export async function heldLifecycleBase(exec: GitExec, cwd: string, branch: string): Promise<string | null> {
+  return await localLifecycleTip(exec, cwd, `refs/heads/${branch}`) ?? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`);
 }

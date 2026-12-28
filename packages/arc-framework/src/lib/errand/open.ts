@@ -15,6 +15,7 @@ import type {
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import { SlugSchema } from "../kernel/index.js";
 import { inFlightItemOfGroup } from "../layout/index.js";
+import { uidFormCondition } from "../store/uid-form-name.js";
 import { MAX_LOCUS_OPAQUE_CHARS } from "../locus/schema/limits.js";
 import {
   createErrandOperationResult,
@@ -55,7 +56,7 @@ type OpenRecoveryResult =
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 export type ResumeAuthorizationResult =
-  | { kind: "authorized"; authorization: ResumeAuthorization; advisory?: string }
+  | { kind: "authorized"; authorization: ResumeAuthorization; advisory?: string; expectedBranchHead?: string }
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 
@@ -128,6 +129,11 @@ export async function openOrdinaryErrand(
     return openRefusal("identity-conflict", `Slug \`${slug}\` names the folder that groups in-flight work items of one kind. `
       + "Choose another slug and retry `arc errand open`.");
   }
+  const uidForm = uidFormCondition(slug);
+  const uidFormRefusal = uidForm === undefined ? null
+    : openRefusal("identity-conflict", `${uidForm} Choose another slug and retry \`arc errand open\`.`);
+  // partial protection stores no Errand to resume, so there every open takes a new name
+  if (uidFormRefusal !== null && options.protection !== "full") return uidFormRefusal;
   const originEntry = options.inbox?.title.trim() || null;
   const originEntrySourceDigest = originEntry === null ? null : options.inbox?.sourceDigest ?? null;
 
@@ -210,11 +216,12 @@ export async function openOrdinaryErrand(
         if (resumed.kind === "error") return openError("locus.errand-open.identity", resumed.message);
         previousRecord = existing;
         resumeAdvisory = authorized.advisory ?? null;
-        expectedBranchHead = resumeHead(existing);
+        expectedBranchHead = authorized.expectedBranchHead ?? resumeHead(existing);
         record = resumed.record;
         claimKind = resumed.kind;
       }
     } else {
+      if (uidFormRefusal !== null) return uidFormRefusal;
       const parsed = TransientIdentityRecordV3Schema.safeParse({
         version: 3,
         slug,

@@ -4,7 +4,7 @@ import { posix } from "node:path";
 
 import { metaCohortDir } from "../active/cohort-consistency.js";
 import { parseMetaRecord } from "../active/meta-reader.js";
-import { assessReapSafety, isLandedInBase } from "../git/branch-containment.js";
+import { isLandedInBase } from "../git/branch-containment.js";
 import type { GitExec } from "../git/exec.js";
 import { normalizeGitRejection } from "../git/process-error.js";
 import { uniqueRefToken } from "../git/ref-tree.js";
@@ -263,26 +263,10 @@ export function createGitRetirementAuthorizationContext(
       await readRemoteSourceRefRelation(exec, remote, branch, retiringHead),
     readShippedEvidence: async (request) => {
       const baseProofOid = await resolveCommit(exec, baseRef);
-      const safety = await assessReapSafety(exec, {
-        branch: request.branch,
-        base: baseProofOid,
-        remote: request.remote,
-      });
-      if (!safety.safe) return null;
-      const [landed, resultDigest] = await Promise.all([
-        isLandedInBase(exec, request.branch, baseProofOid),
-        readCompletedProjectionDigest(exec, baseProofOid, request.subject, readBlob),
-      ]);
-      if (resultDigest === null) return null;
-      return {
-        evidence: {
-          kind: "shipped",
-          expectedLifecycle: "completed",
-          resultDigest,
-          baseProofOid,
-        },
-        remoteDisposition: landed ? "delete" : "retain",
-      };
+      if (!await isLandedInBase(exec, `refs/heads/${request.branch}`, baseProofOid)) return { status: "refused", reason: "landing-unconfirmed" };
+      const resultDigest = await readCompletedProjectionDigest(exec, baseProofOid, request.subject, readBlob);
+      return resultDigest === null ? { status: "refused", reason: "evidence-missing" }
+        : { status: "proved", evidence: { kind: "shipped", expectedLifecycle: "completed", resultDigest, baseProofOid } };
     },
     readGitTransitionProof: async (request) => {
       const abandon = await (options.strict === true

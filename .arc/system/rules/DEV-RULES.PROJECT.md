@@ -120,14 +120,20 @@ the later phase renamed or deleted.
 ### Hosted CI before verification attests
 
 The local merge gate skips the `ci_only` checks, `test:integration`, `test:store` and `test:e2e` among them, and a
-feature-branch push starts no CI. Once the merge gate passes, dispatch CI at the pushed verified head
-(`gh workflow run ci.yml --ref <branch>`). Work-unit verification attests only on a passing run whose `headSha` is that
-head and that was dispatched with none of the diagnostic inputs set, recorded by run id in the verification record's
-`_Quality gates:_` entry, and in the verification commit body when verification makes one: `portability_timing_only`
-runs only the Linux, Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
-`portability_files` runs only the named files on the Windows/macOS pair, and `run_full_portability_pair` adds the
-whole-suite pair for measurement, so each such run passes for its own purpose and attests nothing. Dispatch again after
+feature-branch push starts no CI. The pull request's own run covers them at the published head, before the merge, so
+verification waits for no hosted run and dispatches none. A failure there is fixed on the open pull request; where one
+would cost more than the run, request the check locally first, as § Increment feedback shows.
+
+**A work unit with a private delivery plan still dispatches,** since its attestation and private preparation start from
+that run. Once the merge gate passes, dispatch CI at the pushed verified head (`gh workflow run ci.yml --ref <branch>`).
+Its verification attests only on a passing run whose `headSha` is that head, recorded by run id in the verification
+record's `_Quality gates:_` entry, and in the verification commit body when verification makes one. Dispatch again after
 any later code change; planning-only commits need no new run.
+
+**A run dispatched with a diagnostic input attests nothing,** whatever the change: `portability_timing_only` runs only
+the Linux, Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
+`portability_files` runs only the named files on the Windows/macOS pair, and `run_full_portability_pair` adds the
+whole-suite pair for measurement, so each such run passes for its own purpose.
 
 ### Test execution
 
@@ -149,7 +155,7 @@ unit's phase-close process, push the branch and run
 before the integration interlock.
 
 CI's `test:store` check runs the store suites, every `store-ref-*` integration file. A pull request runs those the
-change reaches; a push to `main` or a verification dispatch makes a full run, all but the timing and burst suites. This
+change reaches; a push to `main` or a dispatch by hand makes a full run, all but the timing and burst suites. This
 departs from the quality-gates strategy's complete suite at the merge gate, so a suite the reach misses can fail first
 on `main`, after merge. `arc check run test:store --range` gives earlier feedback on a change to the store itself. The
 integration tier and the Linux pull-request portability job leave the store suites out, as does a dispatched portability

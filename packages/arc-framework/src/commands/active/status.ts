@@ -16,7 +16,7 @@
 import type { createActiveReviewAccess } from "../../lib/store/active-review-access.js";
 import type { OwnerIdentity } from "../../lib/store/identity.js";
 import type { CandidateManagedRecordV1 } from "../../lib/store/kinds/review/candidate/schema.js";
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { isOffBranchStoreRefusal } from "../../lib/store/refusal-error.js";
 import { stat } from "node:fs/promises";
 import { join, posix } from "node:path";
@@ -384,8 +384,9 @@ async function projectCandidateIntegrationBoundary(
   readPendingCandidateFix: CandidateReviewFixAuthorityReader,
   authority: { access: ReturnType<typeof createActiveReviewAccess>; owner?: OwnerIdentity; unavailable?: Set<string> },
 ): Promise<MetaFileCandidate> {
-  const selected = await authority.access.readSubject(candidate, authority.owner).catch((error: unknown) => {
-    warnings.push(`Candidate authority for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`);
+  const selected = await authority.access.readSubject(candidate, authority.owner).catch(async (error: unknown) => {
+    const { nativeRefusalText } = await import("../../lib/store/native-refusal.js");
+    warnings.push(nativeRefusalText(error) ?? `Candidate authority for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`);
     if (requiresCandidateAuthority(candidate)) authority.unavailable?.add(candidate.path);
     return null;
   });
@@ -450,6 +451,7 @@ async function projectStatusBoundary(
   }
   const stored = await readStatusBoundary(cwd, slug, candidate.filename, access, warnings);
   if (stored === undefined) return { ...candidate, integrationBoundary: null };
+  if (stored?.schemaVersion === 3) return { ...candidate, integrationBoundary: stored };
   if (candidate.state === "Integrating") {
     if (candidate.branch === null) return candidate;
     if (requireExactDurableBoundary && stored?.candidateSubjectDigest !== candidateSubjectDigest) {
@@ -486,10 +488,10 @@ async function projectStatusBoundary(
 /** An unreadable boundary cannot be recovered as an absent one. */
 async function readStatusBoundary(
   cwd: string, slug: string, filename: string, access: StatusBoundaryAccess, warnings: string[],
-): Promise<ReviewIntegrationBoundary | null | undefined> {
-  const { readSubmissionBoundary } = await import("../../lib/store/kinds/review/integration-boundary/access.js");
+): Promise<StoredReviewIntegrationBoundary | null | undefined> {
+  const { readStoredSubmissionBoundary } = await import("../../lib/store/kinds/review/integration-boundary/access.js");
   try {
-    return await readSubmissionBoundary(cwd, slug, access);
+    return await readStoredSubmissionBoundary(cwd, slug, access);
   } catch (error) {
     if (!isOffBranchStoreRefusal(error) || error.refusal.class !== "recoverable") throw error;
     warnings.push(`Integration boundary for ${filename} is unavailable: ${error.message}`);

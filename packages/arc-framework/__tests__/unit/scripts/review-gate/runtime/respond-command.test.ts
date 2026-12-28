@@ -251,7 +251,7 @@ describe("review response command", () => {
             dispositionSetId: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
           },
         },
-        dispositionReportText: `**Standard code review — pass 1, delegated agent (local)** · 🟠 1 major · 🟡 1 minor
+        dispositionReportText: `**Standard code review — complete passes 1 of 2, delegated agent (local)** · 🟠 1 major · 🟡 1 minor
 
 | # | Grade | Trigger | Finding | Action |
 |---|---|---|---|---|
@@ -283,7 +283,7 @@ describe("review response command", () => {
 ---
 
 **Decisions**
-- After the fix: fix check, round 1 since pass 1, where its chain is proven. Recommended: Check approved repairs before considering a successor complete pass.
+- After the fix: fix check, round 1, where its chain is proven. Recommended: Check approved repairs before considering a successor complete pass.
 
 Approve: 2 fixes → focused verification → commit → push?`,
         dispositionEvidenceText: [
@@ -298,10 +298,10 @@ Approve: 2 fixes → focused verification → commit → push?`,
   it.each([
     { logicalPass: 2, maxPasses: 2, severity: "major" as const, disposition: "fix" as const,
       capPosition: "at-ceiling", stopReason: null, consequence: { kind: "next-pass", coverage: "incremental-when-proven" },
-      consequenceText: " Approving a FIX moves the head, which needs a fix check, round 1 since pass 2, where its chain is proven." },
+      consequenceText: " Approving a FIX moves the head, which needs a fix check, round 1, where its chain is proven." },
     { logicalPass: 1, maxPasses: 3, severity: "major" as const, disposition: "fix" as const,
       capPosition: "below-ceiling", stopReason: null, consequence: { kind: "next-pass", coverage: "incremental-when-proven" },
-      consequenceText: " Approving a FIX moves the head, which needs a fix check, round 1 since pass 1, where its chain is proven." },
+      consequenceText: " Approving a FIX moves the head, which needs a fix check, round 1, where its chain is proven." },
     { logicalPass: 2, maxPasses: 2, severity: "minor" as const, disposition: "fix" as const,
       capPosition: "at-ceiling", stopReason: null, consequence: { kind: "decided-at-fixed-head" },
       consequenceText: " Approving a FIX moves the head; review status there decides whether another complete pass is needed." },
@@ -360,11 +360,11 @@ Approve: 2 fixes → focused verification → commit → push?`,
     const position = { "below-ceiling": "", "at-ceiling": " (limit reached)", "above-ceiling": " (over limit)" }[capPosition];
     const symbol = { minor: "🟡", major: "🟠", critical: "🔴" }[severity];
     expect(assessment.summaryText).toBe(
-      `Standard code review — pass ${logicalPass}${position}, delegated agent (local). `
+      `Standard code review — complete passes ${logicalPass} of ${maxPasses}${position}, delegated agent (local). `
         + `1 confirmed finding, highest ${symbol} ${severity}.${consequenceText}`,
     );
     expect(response.payload.dispositionReportText).toContain("### F1 — ");
-    expect(response.payload.dispositionReportText).toContain("**Standard code review — pass ");
+    expect(response.payload.dispositionReportText).toContain("**Standard code review — complete passes ");
   });
 
   const errandLineage = {
@@ -404,41 +404,41 @@ Approve: 2 fixes → focused verification → commit → push?`,
   it.each([
     { name: "a full-final local Errand's minor fix", build: () => localErrandCase(1), severity: "minor" as const,
       consequence: { kind: "next-pass", coverage: "complete" },
-      text: "Standard code review — pass 1, delegated agent (local). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
-        + "needs standard complete pass 2." },
+      text: "Standard code review — complete passes 1 of 2, delegated agent (local). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
+        + "needs another standard complete pass." },
     { name: "a local Errand's minor fix at the ceiling", build: () => localErrandCase(2), severity: "minor" as const,
       consequence: { kind: "ceiling-decision" },
-      text: "Standard code review — pass 2 (limit reached), delegated agent (local). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the "
+      text: "Standard code review — complete passes 2 of 2 (limit reached), delegated agent (local). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the "
         + "head, and another complete pass needs a ceiling decision." },
     { name: "a codex-pr Errand review's incremental minor fix", build: () => hostedErrandCase("codex-pr", "incremental"),
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },
-      text: "Standard code review — pass 1, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
-        + "needs standard complete pass 2, or a fix check, round 1 since pass 1, where its chain is proven.",
-      decision: "- After the fix: standard complete pass 2, or a fix check, round 1 since pass 1, where its chain is "
+      text: "Standard code review — complete passes 1 of 2, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
+        + "needs another standard complete pass, or a fix check, round 1, where its chain is proven.",
+      decision: "- After the fix: another standard complete pass, or a fix check, round 1, where its chain is "
         + "proven. Recommended: " },
     { name: "a codex-pr Errand review's incremental minor fix at the ceiling",
       build: () => hostedErrandCase("codex-pr", "incremental"), maxPasses: 1,
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },
-      text: "Standard code review — pass 1 (limit reached), Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves "
-        + "the head, which needs a fix check, round 1 since pass 1, where its chain is proven, or another complete pass, "
+      text: "Standard code review — complete passes 1 of 1 (limit reached), Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves "
+        + "the head, which needs a fix check, round 1, where its chain is proven, or another complete pass, "
         + "which needs a ceiling decision." },
     { name: "a full-final hosted Errand review's material fix", build: () => hostedErrandCase("coderabbit-pr", "full-final"),
       severity: "major" as const, consequence: { kind: "next-pass", coverage: "incremental-when-proven" },
-      text: "Standard code review — pass 1, CodeRabbit (hosted). 1 confirmed finding, highest 🟠 major. Approving a FIX moves the head, which "
-        + "needs a fix check, round 1 since pass 1, where its chain is proven." },
+      text: "Standard code review — complete passes 1 of 2, CodeRabbit (hosted). 1 confirmed finding, highest 🟠 major. Approving a FIX moves the head, which "
+        + "needs a fix check, round 1, where its chain is proven." },
     { name: "a full-final coderabbit-pr Errand review's fix",
       build: () => hostedErrandCase("coderabbit-pr", "full-final"),
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete" },
-      text: "Standard code review — pass 1, CodeRabbit (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
-        + "needs standard complete pass 2." },
+      text: "Standard code review — complete passes 1 of 2, CodeRabbit (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
+        + "needs another standard complete pass." },
     { name: "a coderabbit-pr Errand review's fix once that source is removed",
       build: () => hostedErrandCase("coderabbit-pr", "incremental"), configuredSources: ["codex-pr", "delegated-agent"],
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },
-      text: "Standard code review — pass 1, CodeRabbit (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
-        + "needs standard complete pass 2, or a fix check, round 1 since pass 1, where its chain is proven." },
+      text: "Standard code review — complete passes 1 of 2, CodeRabbit (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
+        + "needs another standard complete pass, or a fix check, round 1, where its chain is proven." },
     { name: "a delivery member's minor fix", build: () => hostedCase(memberVehicle), severity: "minor" as const,
       consequence: { kind: "lane-closes" },
-      text: "Standard code review — pass 1, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head without "
+      text: "Standard code review — complete passes 1 of 2, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head without "
         + "another standard complete pass." },
   ].map((row) => ({ configuredSources: ["codex-pr", "coderabbit-pr", "delegated-agent"], maxPasses: 2,
     decision: undefined as string | undefined, ...row })))(

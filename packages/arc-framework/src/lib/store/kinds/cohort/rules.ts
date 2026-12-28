@@ -6,6 +6,8 @@ import { changedCohortFields, observeOpenCohorts, observeOpenMembers, observeOpe
   cohortDocumentParent } from "./check-support.js";
 import { cohortParentConflicts, namedParentProblem } from "./parent-conflicts.js";
 import type { BrokenRule, StoreView, WriteCheckInput } from "../../write-check.js";
+import { uidFormCondition } from "../../uid-form-name.js";
+import { acquiresSlug } from "../work-item/index.js";
 /** Require an authored Purpose on creation or a proved Purpose change.
  * @param input - Proposed cohort write.
  * @returns Purpose-floor violations.
@@ -16,6 +18,19 @@ export function checkCohortPurpose(input: WriteCheckInput): readonly BrokenRule[
   return next === undefined || (purpose !== undefined && purpose !== "" && purpose !== "—") ? []
     : [brokenRule("cohort.purpose", "The new or changed cohort Purpose is absent, empty, or —.",
       "Author a non-empty Purpose before creating the cohort or changing its Purpose.")];
+}
+/**
+ * refuse a new cohort name that has the form of a UID, on creation and on rename
+ *
+ * @param input - proposed cohort write
+ * @returns the name violation; an edit that keeps the cohort's name reports none
+ */
+export async function checkCohortName(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
+  const condition = uidFormCondition(input.reference.owner.name);
+  if (condition === undefined) return [];
+  const acquired = await acquiresSlug(input);
+  return acquired.status === "known" && !acquired.value ? []
+    : [brokenRule("cohort.name", condition, "Choose another slug, then retry the write.")];
 }
 /** Keep new or changed nesting within one level and consistent with every open member.
  * @param input - Proposed cohort write and whole-batch views.

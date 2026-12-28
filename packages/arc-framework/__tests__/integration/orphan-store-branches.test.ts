@@ -30,12 +30,13 @@ it.each([false, true])("a reused branch has no teardown offer and retains its me
   expect(actions.some(action => action.argv?.includes("teardown"))).toBe(false);
   expect(actions.some(action => action.argv?.[0] === "git")).toBe(!unmerged);
 });
-async function fixture() {
+async function fixture(prepare?: (exec: ReturnType<typeof makeGitExec>, cwd: string) => Promise<void>) {
   const cwd = await createTempRepo();
   onTestFinished(() => cleanupTempDir(cwd));
   const exec = makeGitExec(cwd);
   await exec("git", ["commit", "--allow-empty", "-m", "Initial"]);
   await exec("git", ["branch", "-M", "main"]);
+  await prepare?.(exec, cwd);
   await exec("git", ["remote", "add", "origin", cwd]);
   const head = (await exec("git", ["rev-parse", "HEAD"])).stdout.trim();
   await exec("git", ["update-ref", "refs/remotes/origin/main", head]);
@@ -288,4 +289,29 @@ it.each(["snapshot", "run"] as const)("%s withholds catch-up for a branch not na
       `No direct rename repair for \`${record.reference.owner.name}\` (UID ${record.reference.owner.type === "work-item" ? record.reference.owner.uid : ""})`);
   }
   expect(result.warnings?.join(" ")).not.toContain("arc rename");
+});
+
+it.each([
+  ["snapshot", true], ["run", true], ["snapshot", false], ["run", false],
+] as const)("%s reads a squash of two commits as landed only from its recorded landing (recorded=%s)", async (path, recorded) => {
+  const branch = "topic/squashed";
+  const h = await fixture(async (exec, cwd) => {
+    await exec("git", ["checkout", "-b", branch]);
+    for (const file of ["one.txt", "two.txt"]) {
+      await writeFile(join(cwd, file), file);
+      await exec("git", ["add", file]);
+      await exec("git", ["commit", "-m", `Add ${file}`]);
+    }
+    await exec("git", ["checkout", "main"]);
+    await exec("git", ["merge", "--squash", branch]);
+    await exec("git", ["commit", "-m", "Land both"]);
+    await exec("git", ["config", `branch.${branch}.remote`, "origin"]);
+    await exec("git", ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]);
+  });
+  await h.seedMeta("squashed", { state: "Shipped" }, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, {
+    branches: [{ repository, ref: branch, linkedAs: "created", excluded: [] }],
+    ...(recorded ? { landingCommit: { repository, sha: h.head } } : {}) });
+  const result = await h.sweep(path, [branch]);
+  expect(result.warnings ?? []).toEqual([]);
+  expect(result.orphans).toMatchObject([{ branch, merged: recorded }]);
 });

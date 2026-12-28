@@ -1,6 +1,7 @@
 /** Approved local reviews written through the stored work-item review ports. */
 import { onTestFinished } from "vitest";
 import { approvedRecord } from "./review-response-proof.js";
+import { createLocalReviewPreparationFixture } from "./local-review-preparation.js";
 import { storedLocalProducer } from "./stored-local-producer.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createReviewHarness } from "../helpers/store/review-harness.js";
@@ -96,4 +97,16 @@ export async function storedCandidateApproval(candidate: CandidateManagedRecordV
     lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId },
   }, candidate);
   return { harness, owner, meta, fixture, original, producer, candidate, responses: ports.responses };
+}
+
+/** produce a concluded singleton review and its approved disposition */
+export async function storedSingletonApproval() {
+  const harness = createReviewHarness();
+  await harness.seedProject(repositoryId);
+  const { reference: { owner } } = await harness.seedMeta("example");
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  const { headSha } = createLocalReviewPreparationFixture().changeSetTarget;
+  const { producer } = await approveLocalReview(harness, owner, { vehicle: { kind: "work-unit", identity: owner.name },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha } });
+  return { harness, owner, producer };
 }

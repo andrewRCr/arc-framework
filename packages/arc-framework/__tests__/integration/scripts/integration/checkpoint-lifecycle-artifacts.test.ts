@@ -67,13 +67,13 @@ describe("lifecycleArtifactFacts", () => {
     expect(lifecycleArtifactFacts(meta(COMPLETION_NOTES), META_PATH)).toEqual([]);
   });
 
-  it("accepts the Release Notes example in the integration workflow", async () => {
+  it("accepts the Release Notes example in the verification workflow", async () => {
     const workflow = await readFile(new URL(
-      "../../../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
+      "../../../../arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md",
       import.meta.url,
     ), "utf8");
     const example = /```markdown\n(## Release Notes Entry[\s\S]*?)\n```/u.exec(workflow)?.[1];
-    if (example === undefined) throw new Error("Integration workflow has no Release Notes example");
+    if (example === undefined) throw new Error("Verification workflow has no Release Notes example");
 
     expect(lifecycleArtifactFacts(meta([COMPLETION_NOTES, example].join("\n")), META_PATH)).toEqual([]);
   });

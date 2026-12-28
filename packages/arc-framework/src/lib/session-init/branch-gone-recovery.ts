@@ -14,6 +14,7 @@
 
 import type { Store } from "../store/contract.js";
 import { usesOffBranchState } from "../store/lifecycle-write.js";
+import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
 import { isLandedInBase, isLandedInBaseStrict } from "../git/branch-containment.js";
 import { stat } from "node:fs/promises";
 import { checkWorktreeRemoval, type ProjectionRemovalSlots } from "../git/worktree-removal.js";
@@ -217,9 +218,19 @@ async function administrativeFolderAction(path: string, folderExists: CandidateC
   } catch { return "external"; }
 }
 
+/** the commit recorded as landing a completed design unit; an unreadable record only leaves its landing unproven */
+async function readRecordedLanding({ store, row }: CandidateContext): Promise<string | undefined> {
+  const subject = row?.subject;
+  if (store?.capabilities.stateOffBranch !== true || row?.lifecycleLocation !== "completed"
+    || subject?.kind !== "work-unit" || subject.uid === undefined) return undefined;
+  const owner = OwnerIdentitySchema.parse({ type: "work-item", name: subject.key, uid: subject.uid });
+  const read = await store.read({ reference: recordReferences["work-item/meta"](owner) });
+  return read.status === "ok" ? read.result.links?.landingCommit?.sha : undefined;
+}
+
 async function resolveCandidateMerged(ctx: CandidateContext, branch: string): Promise<boolean | null> {
   const evidence = ctx.baseEvidence;
-  if (evidence === undefined) return isLandedInBase(ctx.exec, branch, ctx.integrationTarget);
+  if (evidence === undefined) return isLandedInBase(ctx.exec, branch, ctx.integrationTarget, await readRecordedLanding(ctx));
   if (!evidence.remoteSyncEnabled || evidence.snapshot.kind === "unreachable") return null;
   const baseOid = evidence.snapshot.tips[ctx.baseBranch];
   if (baseOid === undefined) return null;
@@ -239,5 +250,5 @@ async function resolveCandidateMerged(ctx: CandidateContext, branch: string): Pr
     ...options,
     objectAccess: "local-only",
   });
-  return isLandedInBaseStrict(localOnlyExec, branch, baseOid);
+  return isLandedInBaseStrict(localOnlyExec, branch, baseOid, await readRecordedLanding(ctx));
 }

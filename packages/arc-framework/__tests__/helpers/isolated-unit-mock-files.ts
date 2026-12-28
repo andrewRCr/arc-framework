@@ -43,6 +43,7 @@ export const ISOLATED_UNIT_MOCK_FILES = [
   "__tests__/unit/handlers/release/push-cli.test.ts",
   "__tests__/unit/handlers/release/push.test.ts",
   "__tests__/unit/handlers/review-hosted-store.test.ts",
+  "__tests__/unit/handlers/review-pre-publication-store.test.ts",
   "__tests__/unit/handlers/start.test.ts",
   "__tests__/unit/init.test.ts",
   "__tests__/unit/install-check/closure.test.ts",

@@ -31,6 +31,27 @@ describe("former slug rule", () => {
     const original = ruleRecord("work-item/record", "repair", own);
     expect(await checkFormerSlug(change(name, ruleView([original]), { content: "" }))).toMatchObject([{ rule: "work-item.former-slug" }]);
   });
+  it.each([other, "0198c0de-1234-7234-8234-123456789abc", "00000000-0000-0000-0000-000000000000"])(
+    "refuses %s, a name with the form of a UID, on creation and rename", async (name) => {
+      for (const kind of ["work-item/record", "work-item/meta"] as const) {
+        expect(await checkFormerSlug(change(name, ruleView(), undefined, kind))).toMatchObject([{ rule: "work-item.former-slug",
+          condition: expect.stringContaining(`\`${name}\` has the form of a UID`), remedy: { text: "Choose another slug, then retry the write." } }]);
+      }
+      const original = ruleRecord("work-item/record", "repair", own);
+      expect(await checkFormerSlug(change(name, ruleView([original]), { content: "" }))).toMatchObject([{ rule: "work-item.former-slug" }]);
+    });
+  it("admits an edit to a record that already has the form of a UID as its name", async () => {
+    const original = ruleRecord("work-item/record", other, own);
+    expect(await checkFormerSlug(change(other, ruleView([original]), { content: "" }))).toEqual([]);
+  });
+  it("admits promoting an Errand that already has the form of a UID as its name", async () => {
+    const errand = ruleRecord("work-item/record", other, own);
+    const held: RuleLookups = new Map([[`slug:${other}`, { status: "ok", result: { reference: errand.reference } }]]);
+    expect(await checkFormerSlug(change(other, ruleView([errand], held), undefined, "work-item/meta"))).toEqual([]);
+  });
+  it.each(["12345678-1234-4234-8234-123456789ab", "12345678-1234-9234-8234-123456789abc", "12345678"])("admits %s, which no command reads as a UID", async (name) => {
+    expect(await checkFormerSlug(change(name))).toEqual([]);
+  });
 });
 
 function formerView(holderUid = other, withPrior = false) {

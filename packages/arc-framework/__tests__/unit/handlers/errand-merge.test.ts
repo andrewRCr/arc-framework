@@ -7,6 +7,7 @@ import {
   handleErrandMerge,
   type ErrandMergeHandlerDependencies,
 } from "../../../src/handlers/errand-merge.js";
+import { blockedBaseMergeResult } from "../../../src/scripts/base/merge.js";
 import { ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -55,7 +56,8 @@ function dependencies(): {
       resolveRoot: () => "/repo",
       resolveIdentity: async () => "andrew",
       merge: async () => merged,
-      write: (text) => { output.push(text); },
+      reconcile: () => Promise.reject(new Error("unexpected base reconcile")),
+    write: (text) => { output.push(text); },
       setExitCode: (code) => { exitCodes.push(code); },
     },
   };
@@ -149,5 +151,16 @@ describe("Errand merge handler", () => {
       ].join("\n"),
       exitCode: 1,
     });
+  });
+
+  it("reads a base merge's stop first, with its JSON behind the flag", () => {
+    const result = blockedBaseMergeResult({ reason: "invalid-input", detail: "The expected base is not an object ID.",
+      expectedBase: null, expectedHead: oid("c") });
+
+    expect(formatErrandMergeResult(result, false)).toEqual({ stream: "stderr", text: [
+      "blocked: The expected base is not an object ID.", "Next: stop", "Run: arc base merge --help",
+    ].join("\n"), exitCode: 1 });
+    const json = formatErrandMergeResult(result, true);
+    expect({ ...json, text: JSON.parse(json.text) as unknown }).toEqual({ stream: "stdout", text: result, exitCode: 1 });
   });
 });

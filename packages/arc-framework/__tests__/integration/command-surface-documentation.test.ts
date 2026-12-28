@@ -32,7 +32,7 @@ const REFERENCES = [
 
 // Dormant in-repo arms still emit these commands. Remove each entry with its arm.
 const DORMANT_EMITTED_COMMANDS = [
-  "handlers/lifecycle.ts:1519: arc user close",
+  "handlers/lifecycle.ts:1537: arc user close",
   "lib/user-surface-migration.ts:111: arc user status",
   "lib/work-unit/lifecycle-executor.ts:778: arc user close",
   "lib/work-unit/verbs/archive.ts:251: arc user close",
@@ -268,9 +268,10 @@ describe("documented command surface", () => {
 
   it.each(REFERENCES)("describes projection-first artifact rendering in the $label reference", async ({ path }) => {
     const content = await readFile(path, "utf8");
-    const view = referenceSection(content, "Artifact Viewing").split("`--for <slug>`")[1];
+    const view = referenceSection(content, "Artifact Viewing").split("`--for <slug|uid>`")[1];
     expect(view).toMatch(/renders?[^.]*projected file[^.]*local edits/iu);
     expect(view).toMatch(/render[^.]*stored content[^.]*omit[^.]*`--path`[^.]*`--editor`|omit[^.]*`--path`[^.]*`--editor`[^.]*render[^.]*stored content/iu);
+    expect(view, "a UID never opens a file").toMatch(/With a UID[^.]*stored content[^.]*`--path` and `--editor` refuse/u);
   });
 
   it("registers emitted corrective commands", () => {
@@ -357,8 +358,8 @@ describe("documented command surface", () => {
   });
 
   it("passes `--json` only to commands that declare it, across all guidance", async () => {
-    expect(declaresJson.has("review status")).toBe(false);
-    expect(declaresJson.has("review resolve")).toBe(false);
+    expect(declaresJson.has("review changeset resolve")).toBe(false);
+    expect(declaresJson.has("review resolve")).toBe(true);
     expect(declaresJson.has("status")).toBe(true);
 
     const scanned = await Promise.all((await guidanceMarkdownFiles(root)).map(async (file) => (

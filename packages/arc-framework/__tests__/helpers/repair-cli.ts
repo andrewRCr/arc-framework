@@ -17,11 +17,12 @@ const binding = vi.hoisted(() => ({ store: null as Store | null }));
 // Dispatch reaches only the store a test binds; an unbound composition fails rather than opening the checkout's default.
 vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
+  const { createCommandStore } = await import("../../src/lib/store/handle-sessions.js");
   const createStore = (): Store => {
     if (binding.store === null) throw new Error("repair-cli composed a store with none bound; pass one to repairCli or withRepairStore");
     return binding.store;
   };
-  return { ...original, createStore, createStoreHandle: () => ({ store: createStore(), close: async () => {} }) };
+  return { ...original, createStore, createStoreHandle: () => createCommandStore(createStore()) };
 });
 export async function repairCliFixture(protection: "full" | "partial" = "full") {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));

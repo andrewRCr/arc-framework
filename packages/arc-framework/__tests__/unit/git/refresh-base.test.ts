@@ -25,7 +25,7 @@ describe("refreshBase", () => {
     const { exec, calls } = execWith();
     const ref = await refreshBase(exec, "main");
     expect(ref).toBe("origin/main");
-    expect(calls.map(({ args }) => args)).toContainEqual(["fetch", "origin", "main"]);
+    expect(calls.map(({ args }) => args)).toContainEqual(["fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"]);
     expect(calls.map(({ args }) => args)).toContainEqual(["rev-parse", "--verify", "--quiet", "origin/main"]);
   });
 

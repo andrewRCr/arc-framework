@@ -38,7 +38,7 @@ export async function publishNativeReviewSuccessor(input: NativeReviewSuccessorI
     semanticsVersion: "review-gate/v2", state: "approved", dispositionSet: prior.value.dispositionSet, approval: prior.value.approval })) {
     throw new Error("The successor does not retain its recorded predecessor approval; restore the original approval and retry.");
   }
-  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null) {
+  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null || node.singletonFixResponse !== undefined) {
     throw new Error("Approve the successor before publishing its performed response.");
   }
   const next = { ...createNativeReviewApprovalEvidence(record, node, outcome.value, input.now()),

@@ -211,6 +211,48 @@ describe("agenda stale worktree cleanup", () => {
     expect(offers(steps)).toEqual([]);
   });
 
+  it.each([
+    { name: "errand", manual: {} },
+    { name: "pre-store", manual: { stamp: { kind: "manual-only" as const, reason: "pre-store-husk" as const } } },
+  ])("withholds a manual $name husk's removal until its moved HEAD is back at the stamped commit", async ({ manual }) => {
+    const worktreePath = "/repo/alice's husk", quotedPath = `'/repo/alice'"'"'s husk'`;
+    const stamped = "a".repeat(40), current = "b".repeat(40);
+    const report = { ...huskReport({ kind: "errand", slug: "manual" }), ...manual, worktreePath,
+      decision: { action: "blocked" as const, reason: "evidence-unavailable" as const }, actions: undefined };
+    const compile = async (moved: boolean) => orderOrientationSurfaces(compileCleanupOrientation(await sweepInput(
+      { worktrees: [moved ? { ...report, movedHead: { stamped, current } } : report] }, false, [], { storeBacked: true })));
+
+    const [held, ...rest] = await compile(true);
+    if (held?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(held.text).toContain("HEAD moved");
+    expect(held.text).toContain(current);
+    expect(held.text).toContain(`git -C ${quotedPath} log --oneline HEAD --not --branches`);
+    expect(held.text).toContain(`git -C ${quotedPath} switch --detach --no-overwrite-ignore '${stamped}'`);
+    expect(held.text).not.toMatch(/git worktree (?:unlock|remove)/u);
+    expect(rest).toEqual([]);
+
+    const [returned] = await compile(false);
+    if (returned?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(returned.text).toContain(`git worktree remove ${quotedPath}`);
+    expect(returned.text).not.toContain("HEAD moved");
+  });
+
+  it("quotes a damaged stamp in the switch it prints", async () => {
+    const report = { ...huskReport({ kind: "errand", slug: "manual" }), decision: { action: "blocked" as const, reason: "head-moved" as const },
+      actions: undefined, movedHead: { stamped: "main; echo it's run", current: "b".repeat(40) } };
+    const [held] = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
+    expect(held).toMatchObject({ type: "render", text: expect.stringContaining(`--no-overwrite-ignore 'main; echo it'"'"'s run'`) });
+  });
+
+  it("shows an unfinished teardown's retry as text, not as a choice, while remote evidence is missing", async () => {
+    const report = { ...huskReport({ kind: "work-unit", name: "old" }), unfinishedRelease: true as const,
+      decision: { action: "blocked" as const, reason: "evidence-unavailable" as const },
+      actions: [{ text: "arc teardown old --husk /repo/old", argv: ["arc", "teardown", "old", "--husk", "/repo/old"] }] };
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] })));
+    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "stale-worktrees",
+      text: expect.stringMatching(/`design unit old` — an earlier teardown did not finish releasing its projected files; retry it from here, and if it refuses, make the repair it names; `arc teardown old --husk \/repo\/old`/u) })]);
+  });
+
   it("quotes manual husk commands and keeps them non-executable", async () => {
     const worktreePath = "/repo/alice's $(save) husk";
     const quotedPath = `'/repo/alice'"'"'s $(save) husk'`;
@@ -221,7 +263,7 @@ describe("agenda stale worktree cleanup", () => {
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*every commit no local branch holds[\s\S]*log --oneline HEAD --not --branches`[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });
@@ -262,6 +304,7 @@ describe("agenda orphan branch cleanup", () => {
       { branch: "feat/shipped", merged: false, shippedWorkUnit: SlugSchema.parse("shipped"), teardown, actions: [{ ...teardown, argv: [...teardown.argv] }] },
       { branch: "fix/adopted", merged: true, shippedWorkUnit: null, actions: [{ text: "git branch -D fix/adopted", argv: ["git", "branch", "-D", "fix/adopted"] }] },
     ])));
+    expect(steps[0]).toMatchObject({ text: expect.stringContaining("`feat/shipped` — design unit shipped, but could not confirm this branch merged → clean up?; `arc teardown shipped`") });
     expect(steps[0]).toMatchObject({ type: "render", surface: "branch-orphans", text: expect.stringContaining("**Branch orphans:** 2") });
     expect(offers(steps)[0]?.choices).toMatchObject([
       { kind: "actions", actions: [{ argv: teardown.argv }], then: { kind: "recompile" } },
@@ -269,12 +312,27 @@ describe("agenda orphan branch cleanup", () => {
     ]);
   });
 
+  it("says nothing of an unconfirmed merge when a shipped design unit's branch did merge", async () => {
+    const teardown = { text: "arc teardown shipped", argv: ["arc", "teardown", "shipped"] as const };
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [
+      { branch: "feat/shipped", merged: true, shippedWorkUnit: SlugSchema.parse("shipped"), teardown, actions: [{ ...teardown, argv: [...teardown.argv] }] },
+    ])));
+    expect(steps[0]).toMatchObject({ text: expect.stringContaining("`feat/shipped` — design unit shipped → clean up?; `arc teardown shipped`") });
+  });
+
+  it("says a checkout's landing could not be confirmed, not that it is unmerged", async () => {
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [{ kind: "branched", branch: "feat/squashed",
+      worktreePath: "/repo/squashed", decision: { action: "blocked", reason: "unmerged" } }] })));
+    expect(JSON.stringify(steps)).toContain("could not confirm it merged; surfaced, not removed");
+    expect(JSON.stringify(steps)).not.toContain("unmerged");
+  });
+
   it("keeps unmerged and evidence-unavailable orphan branches as text", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [
       { branch: "feat/keep", merged: false, shippedWorkUnit: null, actions: [{ text: "Branch feat/keep is kept for its owner. Its owner may run git branch -D feat/keep after preserving its work." }] },
       { branch: "fix/unknown", merged: null, shippedWorkUnit: null, blockingReason: "evidence-unavailable" },
     ])));
-    expect(steps).toEqual([{ type: "render", surface: "branch-orphans", text: expect.stringContaining("not merged; surfaced, not removed") }]);
+    expect(steps).toEqual([{ type: "render", surface: "branch-orphans", text: expect.stringContaining("could not confirm it merged; surfaced, not removed") }]);
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("remote evidence unavailable; no cleanup authority") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("Branch feat/keep is kept for its owner.") });
   });

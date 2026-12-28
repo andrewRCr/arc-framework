@@ -54,8 +54,10 @@ route-discovered-work:
   host: this design unit
 ```
 
-On confirmation, carry out each outcome before activation. A `fold` amends the spec and carries what it changes into
-the task list and its success criteria. An outcome cannot hold a capture in this design unit.
+On confirmation, carry out each outcome before activation. A `fold` amends the spec and carries what it changes into the
+task list and its success criteria. A `fold` that changes the spec's scope or technical choices also [reruns
+create-spec's alignment checks][create-spec-rerun] before it is saved. An outcome cannot hold a capture in this design
+unit.
 
 Record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on first need. Record
 the source list, entry ID, and version with each rejection, dismissal, or fold in the notes. Run `arc check increment`
@@ -212,13 +214,16 @@ next task action is saved.
 ## Related workflows
 
 - [`init-design-unit.md`][init-design-unit] — preceding ceremony; starts the design unit in Planning.
-- [`integrate-design-unit.md`][integrate-design-unit] — succeeding ceremony; PR-open through merge.
+- [`verify-design-unit.md`][verify-design-unit] — succeeding ceremony, once the tasks are done; verification through
+  publication.
+- [`integrate-design-unit.md`][integrate-design-unit] — follows publication; PR-open through merge.
 - [`deactivate-design-unit.md`][deactivate] — the inverse; Active → Planning (undo a premature activation).
 
 ---
 
 [init-design-unit]: planning/init-design-unit.md
 [integrate-design-unit]: integrate-design-unit.md
+[verify-design-unit]: verify-design-unit.md
 [deactivate]: deactivate-design-unit.md
 [assess-parallel-fit]: ../../../methods/assess-parallel-fit.md
 [branch-format]: ../../../methods/branch-format.md
@@ -226,3 +231,4 @@ next task action is saved.
 [route-discovered-work]: ../../../methods/route-discovered-work.md
 [work-org-branching]: ../../../../reference/strategies/arc/strategy-work-organization.md#branching
 [dev-rules-discovered-routing]: ../../../../system/rules/DEV-RULES.ARC.md#discovered-work-routing
+[create-spec-rerun]: ../create-spec.md#rerun-on-amendment

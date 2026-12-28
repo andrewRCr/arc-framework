@@ -14,8 +14,8 @@ import type { ConditionalPendingAdmission } from "../../src/scripts/review-gate/
 
 type NativeLocal = Awaited<ReturnType<typeof createNativeConditionalAdmissionFixture>>;
 
-export async function prepareConditionalLocal(h: NativeLocal, generation = 0, changed?: "author" | "policy" | "source") {
-  const candidate = ReviewOutcomeSchema.parse(localOutcome({ target: h.target, logicalPass: h.f.input.capture.nextPass,
+export async function prepareConditionalLocal(h: NativeLocal, generation = 0, changed?: "author" | "policy" | "source", logicalPass = h.f.input.capture.nextPass) {
+  const candidate = ReviewOutcomeSchema.parse(localOutcome({ target: h.target, logicalPass,
     retryGeneration: generation, lineage: h.f.outcome.lineage, vehicle: { kind: "work-unit", identity: "example" } }));
   const local = candidate.local, requirement = candidate.requirement;
   if (local === undefined || requirement === undefined) throw new Error("Expected local producer inputs");

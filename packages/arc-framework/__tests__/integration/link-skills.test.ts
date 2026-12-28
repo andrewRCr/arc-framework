@@ -80,7 +80,7 @@ it("leaves a skill folder holding anything else and names it", async () => {
   await writeFile(join(root, ".claude", "skills", "arc-alpha", "SKILL.md"), "# edited\n");
   await writeFile(join(root, ".claude", "skills", "arc-alpha", "notes.md"), "mine\n");
   const { stderr } = await link(root);
-  expect(await readdir(join(root, ".claude", "skills", "arc-alpha"))).toEqual(["SKILL.md", "notes.md"]);
+  expect((await readdir(join(root, ".claude", "skills", "arc-alpha"))).sort()).toEqual(["SKILL.md", "notes.md"]);
   expect(await linksToCanonical(root, ".claude", "arc-beta")).toBe(true);
   expect(stderr).toMatch(/left .*arc-alpha/u);
 });

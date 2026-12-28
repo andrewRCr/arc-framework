@@ -30,7 +30,7 @@ async function fixture() {
   await writeWorktreeMarker(cwd, { spawnedByArc: false, createdFor: boundWorkUnitSubject(meta), spawningIdentity: "alice", createdAt: "2026-10-19T00:00:00Z" });
   const open = (extra: Partial<Parameters<typeof openOrdinaryErrandAtRuntime>[0]> = {}) => openOrdinaryErrandAtRuntime({ cwd, store: h.store, projectId: async () => project, slug: "child", intent: "Child concern", inbox: null, protection: "full", base: "main", syncBase: false,
     createdAt: "2026-10-19T00:00:00Z", identity: "alice", locationTemplate: join(cwd, ".arc-checkouts/{name}"), repo: "repo", isolation: "require-isolation",
-    postCreateScript: "", registeredHarnessDirs: "", identityGlobalUserDir: join(cwd, ".arc/user/alice"), exec, execInput: createExecaGitExecInput(), ...extra });
+    postCreateScript: "", registeredHarnessDirs: "", exec, execInput: createExecaGitExecInput(), ...extra });
   return { ...h, cwd, exec, meta, open };
 }
 

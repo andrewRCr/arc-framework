@@ -7,7 +7,8 @@ override-mode: extend
 
 # Method: classify-review-risk
 
-> - **Workflow:** [run-errand.md][run-errand], [prepare-design-unit.md][prepare-design-unit]
+> - **Workflow:** [process-task-loop.md][process-task-loop], [verify-design-unit.md][verify-design-unit],
+>   [prepare-design-unit.md][prepare-design-unit], [run-errand.md][run-errand]
 > - **When:** ALWAYS apply when composing review routing facts for an exact change set — wherever a review request
 >   carries the risk fact; do not default it to `routine`.
 >
@@ -24,12 +25,14 @@ override-mode: extend
 ### What the call changes
 
 Both answers are reviewed. `sensitive` makes standard review **required**, so an incomplete review blocks the merge
-gate, and selects `full-final`: after a material fix, local fix checks verify repairs; the lane stays open after a
-converged fix check until a complete pass closes it. `routine` leaves the obligation to the other routing facts:
-ordinary code still requires standard review, while atomic code and most documentation get a **recommended** review
-that runs by default and does not block merge when it does not complete. Incremental adequacy can close on a proved,
-converged fix-check chain. Complete passes count against the standard ceiling; fix and delta checks do not. A wrong
-`routine` call lowers the obligation and final coverage; a wrong `sensitive` call can spend an extra complete review.
+gate, and selects `full-final`: a complete pass that found something critical or major needs another after its fixes are
+read, or the Owner's stop. A delivery member's lane stays open after any converged fix check until a complete pass
+closes it. `routine` leaves the obligation to the other routing facts: ordinary code still requires standard review,
+while atomic code and most documentation get a **recommended** review that runs by default and does not block merge when
+it does not complete. Incremental adequacy can close on clean reads of the fixes. Complete passes count against the
+standard ceiling; reads of a fix do not, unless one is itself a complete hosted pass. Follow the lane the command
+reports, and never work out its closing from this call. A wrong `routine` call lowers the obligation and final coverage;
+a wrong `sensitive` call can spend an extra complete review.
 
 ### Sensitive
 
@@ -74,5 +77,7 @@ the developer is already reading, so the lowered obligation stays visible.
 
 ---
 
+[process-task-loop]: ../workflows/arc/process-task-loop.md
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
+[verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [prepare-design-unit]: ../workflows/arc/design-unit-lifecycle/prepare-design-unit.md

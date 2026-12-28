@@ -99,19 +99,26 @@ interlock:
 - closeout composition, saved with `arc save`; under `archive.cadence: with-integration`, the archive itself follows the
   merge, and the interlock's approval covers it
 - a typed base reconcile selected from complete host-admission evidence, whose overlap is disclosed and whose
-  resulting head passes `arc check new-head --from <pre-merge head>` before fresh checkpoint applicability and
+  resulting head passes `arc check new-head --from <pre-merge head>` before a fresh checkpoint and
   exact-head authorization
 
 A base reconcile resolved by hand runs on the same terms unless its resolution is a design question, with more than
-one defensible resolution differing in something a user, a test or another unit would see; that one takes its approval
-gate before the commit.
+one defensible resolution differing in something a user, a test or another unit would see. Name each alternative you set
+aside and why it is strictly worse; where you cannot, it is that question, and it takes its approval gate before the
+commit. The exception reaches no further: on an Errand, or before the design unit's review has settled, every resolution
+by hand takes that gate, shown with the alternatives.
+
+On an Errand or a design unit delivered as one change, make any read ARC orders on a merge resolved by hand before you
+push it, wherever a local reader can run.
 
 An implementation fix still requires its structured approval gate before commit. For a finding-driven fix, the
 complete-set disposition approval is that gate: it covers applying the approved fixes and committing them, and,
-under `arc.pushInterlock: on-workflow`, pushing them and performing the approved hosted settlement. Release still
-follows `arc.commitInterlock` and `arc.pushInterlock`, so a `manual` setting keeps its own stop. The round returns
-to the approver when the performed fix exceeds the approved scope, a verification or gate failure is not a
-deterministic same-concern correction, host state is ambiguous, or a new finding arrives.
+under `arc.pushInterlock: on-workflow`, pushing them and performing the approved hosted settlement. On an Errand or a
+design unit delivered as one change, a fix approved before publication is pushed at publication. Release still follows
+`arc.commitInterlock` and `arc.pushInterlock`, so a `manual` setting keeps its own stop. The round returns to the
+approver when the performed fix exceeds the approved scope, a verification or gate failure has no in-scope fix under
+[Quality gate failure](#quality-gate-failure), host state is ambiguous, or a new finding arrives, an approved fix that
+did not hold included.
 
 No provisional candidate may merge without exact-head integration authorization. A pre-composition direction may
 authorize autonomous advance to that final interlock, but never prospective merge authority over a head that does
@@ -158,7 +165,8 @@ Class tags name the fire-site type; routing follows § Workflow class-tag routin
 
 - **Commit and push triggering** · `[configurable]`: follow `arc.commitInterlock` and `arc.pushInterlock`,
   both defaulting to `manual` — explicit approval before each commit, explicit invocation for each push.
-  Per-mode behavior lives in [process-task-loop][process-task-loop] and [session-handoff][session-handoff].
+  Per-mode behavior lives in [process-task-loop][process-task-loop] and [session-handoff][session-handoff];
+  `on-workflow` [includes `on-task-approval`][commit-release].
 
 - **Implied-approval scope** · Approval released at a structured approval gate — surfaced changes +
   `<Prefix> <Target>?` prompt (see [process-task-loop][process-task-loop] § Completion protocol) — covers
@@ -293,15 +301,16 @@ primary-context self-pass as independent.
 
 **Verify every review finding against source with your own judgment** · `[invariant]`; reviewer or delegated output
 remains advisory. Present the complete proposed disposition set and obtain approval before applying any finding-driven
-fix from a formal review pass — a review obligation's lanes, the author check, an adversarial or design pass, or hosted
-review · `[invariant]`. This constraint applies regardless of who reviewed the change or where the findings arrived.
+fix from a formal review pass — a review obligation's lanes, an adversarial or design pass, hosted review, or the author
+check on an Errand or a private delivery plan · `[invariant]`. This constraint applies regardless of who reviewed the
+change or where the findings arrived.
 
 **Your own review of unfinished work** — one you run on an increment before it reaches its approval gate, such as an
-advisory pass you request from another model or a self-review mid-task — takes the in-scope path instead. Reproduce a
-behavioral finding with a test that fails without the fix. A confirmed finding whose fix meets § Quality gate failure's
-in-scope test is an in-scope fix: make it, note it on the task it serves, and name it in the completion report. Any
-other finding goes to the increment's approval gate with its proposed disposition, and declining or dismissing a
-finding from any review is never yours to decide · `[invariant]`.
+advisory pass you request from another model, a self-review mid-task, or the author check on a design unit delivered as
+one change — takes the in-scope path instead. Reproduce a behavioral finding with a test that fails without the fix. A
+confirmed finding whose fix meets § Quality gate failure's in-scope test is an in-scope fix: make it, note it on the
+task it serves, and name it in the completion report. Any other finding goes to the increment's approval gate with its
+proposed disposition, and declining or dismissing a finding from any review is never yours to decide · `[invariant]`.
 
 ### Quality gate failure
 
@@ -575,6 +584,7 @@ Load these documents when you reach the relevant work — not during session ini
 [config-arch]: ../../reference/strategies/arc/strategy-configurability-architecture.md
 [concurrent-work]: ../../reference/strategies/arc/strategy-concurrent-work.md
 [session-ops]: ../../reference/strategies/arc/strategy-session-operations.md
+[commit-release]: ../../reference/strategies/arc/strategy-session-operations.md#commit-interlock-release
 [process-task-loop]: ../../system/workflows/arc/process-task-loop.md
 [prepare-commits]: ../../system/workflows/arc/supplemental/prepare-commits.md
 [strategy-index]: ../../reference/strategies/STRATEGY-INDEX.md

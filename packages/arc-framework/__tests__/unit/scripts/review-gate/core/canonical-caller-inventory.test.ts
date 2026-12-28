@@ -81,6 +81,7 @@ describe("review-gate canonical serializer inventory", () => {
       "policy/standard-review.ts",
       "runtime/adversarial-record-command.ts",
       "runtime/candidate-response-head-continuation.ts",
+      "runtime/hosted-launch-admission.ts",
       "runtime/local-attest-command.ts",
       "runtime/local-completed-replay.ts",
       "runtime/local-outcome-receipts.ts",

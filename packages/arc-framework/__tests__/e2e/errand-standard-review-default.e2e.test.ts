@@ -36,7 +36,7 @@ it("admits a complete local review for a changed full-protection Errand with the
     assurance: { workContext: "errand", workClass: "none" }, activity: { selfReview: true },
   });
   const target = { repository: ORIGIN_WITHOUT_PR_REPOSITORY, pullRequest: null, headSha };
-  const resolved = await runArcWithStdin(["review", "resolve", "-"], repository, JSON.stringify({
+  const resolved = await runArcWithStdin(["review", "resolve", "-", "--json"], repository, JSON.stringify({
     schemaVersion: 1, lane: "standard", target, attempts: [], completedPasses: 0,
     scopeSelection: { mode: "whole-target", target }, standardReview: projectStandardReviewObligation(routing.decision),
   }), { env });
@@ -45,7 +45,7 @@ it("admits a complete local review for a changed full-protection Errand with the
     state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent", pass: 1 },
   });
 
-  const prepared = await runArcWithStdin(["review", "local", "prepare", "-"], repository, JSON.stringify({
+  const prepared = await runArcWithStdin(["review", "local", "prepare", "-", "--json"], repository, JSON.stringify({
     schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts,
   }), { env });
   expect(prepared.exitCode, JSON.stringify(prepared)).toBe(0);

@@ -10,7 +10,6 @@ import { canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
 import { hostedGhRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
 import type { HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
@@ -30,6 +29,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const repository = "owner/repo";
 const pullRequest = 42;
@@ -210,7 +210,7 @@ async function approveFinding(fixture: Errand, disposition: "defer" | "fix") {
       write: text => output.push(text), setExitCode: code => exits.push(code) }, undefined,
     { exec: fixture.gitExec });
     expect(exits, output.join("")).toEqual([]);
-    return RespondEnvelopeSchema.parse(JSON.parse(output.join("")));
+    return printedRespond(JSON.parse(output.join("")));
   };
   const proposed = await respond({
     schemaVersion: 1, source, proposal: {

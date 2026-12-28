@@ -2,6 +2,7 @@
 
 import { resolvePlanningStage } from "../../lib/active/current-workflow-consistency.js";
 import { resolveLoadSetManifest, type LoadSetSessionType } from "../../lib/load-set/projection.js";
+import { routeWorkflow, routeWorkUnitStage } from "../../lib/load-set/workflow-route.js";
 import { readSessionNotesFields } from "../../lib/store/session-notes-fields.js";
 import { parseLifecycleMetaContent } from "../../lib/store/lifecycle-meta-content.js";
 import type { DerivedWorkUnitSubject } from "../../lib/locus/role-derivation.js";
@@ -132,11 +133,10 @@ function overriddenContext(input: AgendaCompileInput, sessionType: LoadSetSessio
   if (context === null || !frame.ok || frame.value.entering.kind !== "selected") return null;
   const subject = frame.value.entering.row.subject;
   const workingMemoryPath = context.loadSet.entries.find(entry => isDocument(entry.path, "WORKING-MEMORY.md"))?.path;
-  const workUnitStage = sessionType === "execution"
-    ? context.taskCursor?.status === "no-open-task" ? "verification-closeout" : "task-work" : null;
+  const workUnitStage = routeWorkUnitStage({ sessionType, boundary: context.integrationBoundary, taskCursor: context.taskCursor,
+    candidateRenewalRequired: false, deliveryCorrection: "none" });
   const parsedMeta = parseLifecycleMetaContent(meta);
-  return { sessionType, workflow: sessionType === "planning" ? "planning"
-    : workUnitStage === "verification-closeout" ? "verify-work-unit" : "process-task-loop",
+  return { sessionType, workflow: routeWorkflow(sessionType, workUnitStage),
   loadSet: resolveLoadSetManifest({ identity: input.envelope.identity.identity,
     activeWorkUnit: subject?.kind === "work-unit" ? subject.key : null,
     metaPath: context.metaPath, sessionType, taskListPath: context.taskListPath,

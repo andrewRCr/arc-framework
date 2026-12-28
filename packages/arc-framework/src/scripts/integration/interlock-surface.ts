@@ -5,6 +5,7 @@ import { z } from "zod";
 const SignalKindSchema = z.enum([
   "base-drift",
   "candidate",
+  "closure",
   "lifecycle",
   "change-request",
   "requirements",
@@ -25,7 +26,7 @@ export type CheckpointMachineSignal = z.infer<typeof CheckpointMachineSignalSche
 const CheckpointMachineSignalsSchema = z.array(CheckpointMachineSignalSchema).length(9).superRefine(
   (signals, context) => {
     const kinds = signals.map(({ kind }) => kind);
-    if (new Set(kinds).size !== SignalKindSchema.options.length) {
+    if (new Set(kinds).size !== 9 || kinds.includes("candidate") === kinds.includes("closure")) {
       context.addIssue({ code: "custom", message: "machine signals must contain every signal kind exactly once" });
     }
   },
@@ -55,14 +56,22 @@ export function composeCheckpointInterlockSurface(input: {
   baseRef: string;
   observedBase: string;
   method: "merge" | "rebase" | "squash";
-  candidateTailReference: string;
+  candidateTailReference?: string;
+  closureEvidence?: string;
+  verificationEvidence?: string;
   reviewLanding: string;
   signals: readonly CheckpointMachineSignal[];
 }): CheckpointInterlockSurface {
   const signals = CheckpointMachineSignalsSchema.parse(input.signals);
   const exceptions = signals.filter(({ clean }) => !clean);
+  const reviewBasis = input.candidateTailReference === undefined
+    ? `
+Review closure: ${input.closureEvidence}
+Verification: ${input.verificationEvidence}`
+    : `
+Candidate tail: ${input.candidateTailReference}`;
   const decision = `Approve merge of ${input.approvedHead} via ${input.method} for `
-    + `${input.repository}#${input.pullRequest}.\nCandidate tail: ${input.candidateTailReference}`
+    + `${input.repository}#${input.pullRequest}.${reviewBasis}`
     + `\nNamed target: ${input.baseRef} at last observed base ${input.observedBase}.`
     + "\nHost policy controls base currency; ARC pins only the approved head."
     + "\nRequired checks are head-bound, not exact base/head-pair evidence."

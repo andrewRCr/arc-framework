@@ -27,15 +27,26 @@ import { git, runArcNoTty } from "./helpers.js";
 
 const GOLDEN_DIR = join(import.meta.dirname, "..", "fixtures", "session-envelope");
 const UPDATE_GOLDENS = process.env.UPDATE_SESSION_ENVELOPE_GOLDENS === "1";
+const GOLDEN_PATH_ROOTS = [PRIMARY_TOKEN, WORKTREE_PARENT_TOKEN, WORKTREE_TOKEN, REMOTE_TOKEN];
 
 async function expectGolden(name: string, value: unknown): Promise<void> {
-  const content = `${JSON.stringify(value)}\n`;
+  const onWindows = process.platform === "win32";
+  const content = `${JSON.stringify(value, (_key, entry: unknown) => {
+    if (
+      onWindows && typeof entry === "string"
+      && GOLDEN_PATH_ROOTS.some((root) => entry.startsWith(`${root}/`) || entry.startsWith(`${root}\\`))
+    ) {
+      return toForwardSlash(entry);
+    }
+    return entry;
+  })}\n`;
   const path = join(GOLDEN_DIR, name);
   if (UPDATE_GOLDENS) {
     await mkdir(GOLDEN_DIR, { recursive: true });
     await writeFile(path, content);
   }
-  expect(content).toBe(await readFile(path, "utf8"));
+  const golden = await readFile(path, "utf8");
+  expect(content).toBe(onWindows ? golden.replaceAll("\r\n", "\n") : golden);
 }
 
 function withoutRoster(report: Record<string, unknown>): Record<string, unknown> {
@@ -64,12 +75,7 @@ describe("session envelope normalization contract", () => {
   });
 
   it("keeps every placeholder parseable as the absolute path it stands in for", () => {
-    for (const token of [
-      PRIMARY_TOKEN,
-      WORKTREE_PARENT_TOKEN,
-      WORKTREE_TOKEN,
-      REMOTE_TOKEN,
-    ]) {
+    for (const token of GOLDEN_PATH_ROOTS) {
       assertSchemaAccepts(LocusAbsolutePathSchema, token);
     }
   });

@@ -29,5 +29,6 @@ it("composes checkpoint readiness with a stored native terminus decision key", a
   const composed = await dependencies.composeReady({ workUnit: "example", baseRevision, candidate,
     lifecycle: await dependencies.readLifecycle("example"), delivery: { status: "not-applicable" } });
   expect(composed).toMatchObject({ approvedHead: h.heads[1], requirementSummary: { conclusion: "satisfied" },
-    statusSummary: { changeRequest: { pullRequest: 42, headSha: h.heads[1] } } });
+    statusSummary: { changeRequest: { pullRequest: 42, headSha: h.heads[1] }, requiredChecks: "green",
+      checkEvidence: [{ name: "CI", witness: { repository: "owner/repo", pullRequest: 42, headSha: h.heads[1], event: "pull_request" } }] } });
 }, 60_000);

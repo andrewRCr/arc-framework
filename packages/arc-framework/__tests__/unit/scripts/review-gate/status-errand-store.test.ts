@@ -1,6 +1,7 @@
 /** Native Errand status reads the stored claim without requiring checkout occupancy. */
 import { storeRepairCases } from "../../../fixtures/store-repair-remedies.js";
 import { appendFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { readStoredStatusErrandSelection } from "../../../../src/scripts/review-gate/status-errand-selection.js";
@@ -8,7 +9,7 @@ import { readErrandRoutedObligation } from "../../../../src/scripts/review-gate/
 import { createProjectIdentityReader } from "../../../../src/lib/store/project-identity.js";
 import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identity-record.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../../helpers/store/review-checkout.js";
 import { scriptRawGitExec } from "../../../helpers/git-exec-fake.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 import { recordKey } from "../../../helpers/store/model.js";
@@ -20,7 +21,10 @@ import type { Store } from "../../../../src/lib/store/contract.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import { localOutcome } from "../../../fixtures/review-outcome.js";
 import { createReviewOutcomePort } from "../../../../src/lib/store/kinds/review/outcome/access.js";
-import { ReviewOutcomeSchema } from "../../../../src/lib/store/kinds/review/outcome/schema.js";
+import { ReviewOutcomeSchema, type ReviewOutcome } from "../../../../src/lib/store/kinds/review/outcome/schema.js";
+import { createReviewLaunch } from "../../../../src/lib/store/kinds/review/launch/access.js";
+import { recordLocalResultConfirmation } from "../../../../src/lib/store/kinds/review/launch/local-confirmation.js";
+import { reviewOutcomeLaunchRequestId } from "../../../../src/lib/store/kinds/review/launch/request-id.js";
 import { createReviewTarget } from "../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../../src/scripts/review-gate/policy/standard-review.js";
 import { createReviewEvidencePort } from "../../../../src/lib/store/kinds/review/evidence/access.js";
@@ -36,6 +40,9 @@ import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const head = "a".repeat(40), branch = "chore/repair";
 const base = "b".repeat(40);
+const priorHead = "c".repeat(40);
+const landingTree = "d".repeat(40);
+const earlierTree = "e".repeat(40);
 async function fixture(project = true, owner = "test-user") {
   const h = createReviewHarness();
   if (project) await h.seedProject(projectId);
@@ -47,6 +54,12 @@ async function fixture(project = true, owner = "test-user") {
   const primary = await h.seedErrand(record);
   let branchHead = head;
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [head, priorHead]),
+    ...[head, priorHead].map(revision => ({ match: ["merge-base", "--all", base, revision], responses: [{ stdout: base }] })),
+    { match: ["merge-tree", "--write-tree", base, base], responses: [{ stdout: landingTree }] },
+    { match: ["merge-tree", "--write-tree", "--merge-base", base, base, base], responses: [{ stdout: landingTree }] },
+    { match: ["diff", "--name-only", "-z", "--no-renames", "--no-relative", "--no-ext-diff",
+      "--ignore-submodules=none", earlierTree, landingTree, "--"], responses: [{ stdout: "src/main.ts\0" }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
     ...[base, head].map(revision => ({ match: ["merge-base", "--is-ancestor", base, revision], responses: [{ stdout: "" }] })),
     ...[head, base].map(revision => ({ match: ["rev-parse", "--verify", `${revision}^{tree}`], responses: [{ stdout: "c".repeat(40) }] })),
@@ -59,7 +72,14 @@ async function fixture(project = true, owner = "test-user") {
       responses: [() => ({ stdout: `${branchHead}\trefs/heads/${branch}` })] },
   ] });
   onTestFinished(checkout.cleanup);
-  const rawExec = scriptRawGitExec([]).exec;
+  const rawExec = scriptRawGitExec([
+    { match: ["merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", base, head],
+      responses: [{ stdout: Buffer.from(`${landingTree}\0`) }] },
+    ...[head, priorHead].map(revision => ({
+      match: ["merge-tree", "--write-tree", "--merge-base", base, "--name-only", "-z", "--no-messages", base, revision],
+      responses: [{ stdout: Buffer.from(`${revision === priorHead ? earlierTree : landingTree}\0`) }],
+    })),
+  ]).exec;
   return { ...checkout, record, primary, moveHead: (value: string) => { branchHead = value; },
     run: (grant: { ceilingOverride?: ReviewCeilingOverride; additionalPassAuthorization?: ReviewAdditionalPassAuthorization; sourceId?: string } = {},
       store: Store = checkout.store, workItem?: OwnerIdentity) => readErrandRoutedObligation({
@@ -82,11 +102,38 @@ it("names the Errand when its stored frontline work stops the status read", asyn
   expect((stopped as FrontlineReviewWorkError).remedy.text).toContain("This Errand has frontline review work");
 });
 
+it("selects the awaiting-merge claim by repository and branch when the recorded head differs", async () => {
+  const h = createReviewHarness();
+  await h.seedProject(projectId);
+  const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
+    claimId: "1".repeat(32), intent: "Repair one issue", owner: "test-user", origin: "description", originEntry: null,
+    branch, state: "awaiting-merge", savedHead: null,
+    changeRequest: { repositoryRef: "owner/repository", hostRef: "github.com", baseRef: "main", headRef: branch, headSha: head },
+    createdAt: "2026-10-19T12:00:00Z", updatedAt: "2026-10-19T12:00:00Z" });
+  if (record.kind !== "errand") throw new Error("Expected ordinary Errand");
+  await h.seedErrand(record);
+  await expect(readStoredStatusErrandSelection(h.store, "test-user", {
+    repository: "owner/repository", headRef: branch, headSha: "d".repeat(40),
+  })).resolves.toMatchObject({ kind: "matched", record });
+});
+
+async function storeLaunchedLocalResult(h: Awaited<ReturnType<typeof fixture>>, value: ReviewOutcome) {
+  const requestId = reviewOutcomeLaunchRequestId(value);
+  if (requestId === null) throw new Error("Expected a local request");
+  const owner = h.primary.reference.owner;
+  await createReviewLaunch(h.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
+    recordedAt: value.endedAt, binding: { kind: "errand", headSha: value.target.headSha },
+    codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: value.logicalPass, retryGeneration: value.retryGeneration, baseTipSha: base },
+  }, []);
+  await createReviewOutcomePort(h.store, owner).create(value);
+  await recordLocalResultConfirmation(h.store, owner, value, value.endedAt);
+}
+
 it("relays an unconsumed conditional approval for an Errand's complete hosted pass at the ceiling", async () => {
-  const h = await fixture(), priorHead = "c".repeat(40);
+  const h = await fixture();
   await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "review.standard_sources: [coderabbit-pr,delegated-agent]\n");
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
-    repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha: priorHead, headTree: "d".repeat(40) });
+    repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha: priorHead, headTree: earlierTree });
   const outcomes = createReviewOutcomePort(h.store, h.primary.reference.owner);
   const evidence = createReviewEvidencePort(h.store, h.primary.reference.owner);
   const responses = createReviewResponsePort(h.store, h.primary.reference.owner);
@@ -98,9 +145,9 @@ it("relays an unconsumed conditional approval for an Errand's complete hosted pa
         locus: "src/main.ts:1", evidenceUrlOrId: "finding:1", sourceOrdinal: 1 }] } : {}) });
     return ReviewOutcomeSchema.parse({ ...value, local: { ...value.local, rubricIdentity: STANDARD_REVIEW_RUBRIC_IDENTITY } });
   };
-  await outcomes.create(makeOutcome(1));
+  await storeLaunchedLocalResult(h, makeOutcome(1));
   const outcome = makeOutcome(2);
-  await outcomes.create(outcome);
+  await storeLaunchedLocalResult(h, outcome);
   const { value } = performedEvidenceFixture("errand", outcome);
   if (value.performance?.fixResponse === undefined) throw new Error("Expected the fix transition");
   const { performance: original, ...approved } = value;
@@ -138,13 +185,12 @@ it("drops a spent keyless additional-pass input on native Errand re-entry withou
   const h = await fixture();
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
     repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha: head, headTree: "c".repeat(40) });
-  const outcomes = createReviewOutcomePort(h.store, h.primary.reference.owner);
   const producers = [];
   for (let logicalPass = 1; logicalPass <= 3; logicalPass++) {
     const value = localOutcome({ target, logicalPass, lineage: { kind: "head-bound", vehicleKind: "errand",
       vehicleIdentity: h.record.claimId, headSha: head }, vehicle: { kind: "errand", identity: h.record.slug, claimId: h.record.claimId } });
     const outcome = ReviewOutcomeSchema.parse({ ...value, local: { ...value.local, rubricIdentity: STANDARD_REVIEW_RUBRIC_IDENTITY } });
-    await outcomes.create(outcome);
+    await storeLaunchedLocalResult(h, outcome);
     producers.push(outcome);
   }
   const decisions = createReviewDecisionPort(h.store, h.primary.reference.owner);
@@ -180,7 +226,8 @@ it("reports the unrecorded native lane from the actual stored Errand without an 
   const h = await fixture();
   const version = lifecycleSuccess(await h.store.version());
   const result = await h.run();
-  expect(result, JSON.stringify(result)).toEqual({ state: "review-required", detail: "No standard review is recorded for this Errand head." });
+  expect(result, JSON.stringify(result)).toEqual({ state: "review-required",
+    detail: "No standard review is recorded for this Errand head.", comparison: { kind: "none" } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
 });
 

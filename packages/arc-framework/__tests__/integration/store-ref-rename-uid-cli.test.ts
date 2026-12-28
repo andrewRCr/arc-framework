@@ -638,6 +638,22 @@ it.each([false, true])("refuses a fresh same-name request before physical effect
   expect((await f.cli.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
 }, 60_000);
 
+it.each(["work-item/meta", "cohort/document"] as const)("refuses to rename a %s to a name with the form of a UID before physical effects, then takes another", async kind => {
+  const f = await fixture(), target = "12345678-1234-4234-8234-123456789abc";
+  const reference = await plantRefPrimary(f, { kind, name: "source", uid: "12345678-abcd-4abc-8abc-123456789abc",
+    content: kind === "work-item/meta" ? makeMetaFixture("source") : "# Cohort: `source`\n\n**Purpose:** Coordinate.\n" });
+  const primary = success(await f.store.read({ reference })), before = success(await f.store.version());
+  const refs = (await f.cli.exec("git", ["for-each-ref", "refs/heads"])).stdout;
+  const result = await f.invoke(["rename", "source", target]);
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout + result.stderr).toContain("has the form of a UID");
+  expect(success(await f.store.version())).toBe(before);
+  expect(success(await f.store.read({ reference }))).toEqual(primary);
+  expect((await f.cli.exec("git", ["for-each-ref", "refs/heads"])).stdout).toBe(refs);
+  const retry = await f.invoke(["rename", "source", "available"]);
+  expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
+}, 60_000);
+
 it("refuses a completed cohort arriving at a work-unit destination and retries another name", async () => {
   const f = await fixture(), reference = f.reference("work-item/meta", "origin");
   const primary = await seed(f, reference, makeMetaFixture(reference.owner.name, { state: "Planning", currentWorkflow: null }),

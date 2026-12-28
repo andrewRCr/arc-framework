@@ -27,7 +27,7 @@ export type ViewKind = typeof VIEW_KINDS[number];
 export type ViewArtifactResult = (
   | { status: "resolved"; kind: ViewKind; path: string; workUnit: string | null }
   | { status: "resolved"; kind: ViewKind; content: string; ref: string; displayLabel: string; workUnit: string | null }
-  | { status: "resolved"; source: "store"; kind: ViewKind; content: string; ref: string; displayLabel: string; workUnit: string | null; renderCommand: string }
+  | { status: "resolved"; source: "store"; kind: ViewKind; content: string; ref: string; displayLabel: string; workUnit: string | null; renderCommand: string; byUid?: boolean }
   | { status: "absent"; kind: ViewKind }
   | { status: "error"; kind: string; message: string }
 ) & { warnings?: readonly string[] };
@@ -43,6 +43,8 @@ export interface ResolvedViewTarget {
   metaPath: string;
   taskListPath: string | null;
   artifactSource?: { kind: "checkout"; cwd: string } | { kind: "ref"; ref: string } | { kind: "store"; reference: RecordReference };
+  /** present when a UID selected the unit, since its slug can lead to another unit's record or files */
+  uid?: string;
 }
 
 export type ViewTargetResult =

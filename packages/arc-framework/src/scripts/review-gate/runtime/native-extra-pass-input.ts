@@ -45,7 +45,7 @@ function ceilingRequest(input: NativeExtraPassInput): RequestedExtraPass | undef
     return;
   }
   if ((value.exhaustedPassCount !== input.completedPasses && value.exhaustedPassCount + 1 !== input.completedPasses)
-    || value.nextPass !== value.exhaustedPassCount + 1) refuseExtraPass("Bind the ceiling judgment to the current completed logical count and its next pass.");
+    || value.nextPass !== projectedCeilingPass(input, value.exhaustedPassCount)) refuseExtraPass("Bind the ceiling judgment to the current completed logical count and its next pass.");
   return { choice: { kind: "extra-pass", passCount: value.exhaustedPassCount,
     precondition: { kind: "ceiling", targetBinding: binding(full) } }, ...(key === undefined ? {} : { decisionKey: key }) };
 }
@@ -60,21 +60,38 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   const key = referenceKey(full, targetless), value = full ?? targetless;
   if (value === undefined) return;
   const headSha = full?.target.headSha ?? targetless?.headSha;
-  if (input.lane !== "standard" || value.nextPass !== value.completedPasses + 1) {
+  if (value.basis !== undefined) refuseExtraPass("Use a held-pass basis from the linked singleton or full Errand checkout.");
+  if (value.precedingProducerId === undefined) refuseExtraPass("Supply the additional pass producer.");
+  // an already consumed judgment names the old pass even when allocation has moved ahead
+  if (key === undefined && alreadyConsumedAdditionalPass(input, value, headSha)) return;
+  if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)) {
     refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
   }
-  // A replayed call cannot renew an additional pass that recorded progress has already consumed.
-  if (key === undefined && value.completedPasses < input.completedPasses) return;
   if (headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
     refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
   }
-  return { choice: { kind: "extra-pass", passCount: value.completedPasses,
+  const refusedAfter = key !== undefined && input.refusedAfter?.producerId === value.precedingProducerId
+    ? input.refusedAfter : undefined;
+  return { choice: { kind: "extra-pass", passCount: refusedAfter?.completedPasses ?? value.completedPasses,
     precondition: { kind: "additional", precedingProducerId: value.precedingProducerId, targetBinding: binding(full) } },
     ...(key === undefined ? {} : { decisionKey: key }) };
+}
+
+function alreadyConsumedAdditionalPass(input: NativeExtraPassInput, value: { completedPasses: number; nextPass: number },
+  headSha: string | undefined): boolean {
+  if (input.lane !== "standard" || value.completedPasses >= input.completedPasses) return false;
+  return input.terminalLogicalPass === undefined ? value.nextPass === (input.nextLogicalPass ?? value.completedPasses + 1)
+    : headSha === input.subject.headSha && value.nextPass <= input.terminalLogicalPass;
 }
 
 /** Normalize full and targetless forms together, retaining the original full binding for new grants. */
 export function requestedExtraPasses(input: NativeExtraPassInput): RequestedExtraPass[] {
   const parsed = { ...input, judgment: input.judgment === undefined ? undefined : ReviewLaneJudgmentSchema.parse(input.judgment) };
   return [ceilingRequest(parsed), additionalRequest(parsed)].filter((value): value is RequestedExtraPass => value !== undefined);
+}
+/** resolve the admitted terminal ordinal for a spent ceiling grant, or the next allocation for a live one */
+export function projectedCeilingPass(input: Pick<NativeExtraPassInput, "completedPasses" | "nextLogicalPass" | "terminalLogicalPass">,
+  exhaustedPassCount: number): number {
+  const logicalPass = exhaustedPassCount < input.completedPasses ? input.terminalLogicalPass : input.nextLogicalPass;
+  return logicalPass ?? exhaustedPassCount + 1;
 }

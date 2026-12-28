@@ -66,7 +66,8 @@ function uidOf(record: StoreRecord): string {
 
 const output = (result: { stdout: string; stderr: string }) => `${result.stdout}${result.stderr}`;
 
-it("retries a failed archive publication by the archived unit's UID once a renamed unit holds its slug", async () => {
+/** archive `subject` with its publication failing, beside a live unit that was renamed away from the same slug */
+async function interruptedArchive() {
   const f = await fixture();
   const subject = await f.unit("subject");
   const arrival = await plantRefPrimary(f, { kind: "work-item/meta", uid: "abcdef12-2345-4678-9abc-def012345678", name: "subject",
@@ -81,6 +82,11 @@ it("retries a failed archive publication by the archived unit's UID once a renam
   });
   expect(failed.exitCode, output(failed)).toBe(1);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
+  return { f, subject, holder, failed };
+}
+
+it("retries a failed archive publication by the archived unit's UID once a renamed unit holds its slug", async () => {
+  const { f, subject, holder, failed } = await interruptedArchive();
   // Once the archived unit is completed, its slug selects the live unit that formerly held it.
   expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("subject") })).reference.owner).toEqual(holder.reference.owner);
   const retry = /arc archive (\S+)/u.exec(output(failed))?.[1];
@@ -89,6 +95,21 @@ it("retries a failed archive publication by the archived unit's UID once a renam
   expect(settled.exitCode ?? 0, output(settled)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: holder.reference })).placement).toEqual({ kind: "active" });
+}, 60_000);
+
+it("resumes an interrupted archive by UID while its slug selects the renamed live unit", async () => {
+  const { f, subject } = await interruptedArchive(), uid = uidOf(subject);
+  const named = await f.invoke(["status", "subject", "--json"]);
+  expect(named.result, output(named)).toMatchObject({ slug: "subject-arrival", state: "active", shipped: false });
+  const exact = await f.invoke(["status", uid, "--json"]);
+  expect(exact.exitCode ?? 0, output(exact)).toBe(0);
+  expect(exact.result, output(exact)).toMatchObject({ slug: "subject", state: "shipped", shipped: true, occupied: false,
+    position: { location: "completed" } });
+  // the integration workflow reads a shipped unit's pull request from its meta
+  const meta = await f.invoke(["view", "meta", "--for", uid]);
+  expect(meta.exitCode ?? 0, output(meta)).toBe(0);
+  expect(meta.stdout).toContain("https://github.com/o/r/pull/1");
+  expect((await f.invoke(["view", "meta", "--for", "subject"])).stdout).not.toContain("https://github.com/o/r/pull/1");
 }, 60_000);
 
 it("refuses an archive given a former slug that a cohort takes before admission, and archives by the unit's own slug", async () => {

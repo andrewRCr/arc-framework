@@ -27,7 +27,7 @@ describe("integration temp root", () => {
     const selected = selectIntegrationTempRoot(candidate, "linux", (probe) => {
       executed.push(probe);
       expect(readFileSync(probe, "utf8")).toBe("#!/bin/sh\nexit 0\n");
-      expect(statSync(probe).mode & 0o111).not.toBe(0);
+      if (process.platform !== "win32") expect(statSync(probe).mode & 0o111).not.toBe(0);
     });
 
     expect(selected).toBe(realpathSync(candidate));

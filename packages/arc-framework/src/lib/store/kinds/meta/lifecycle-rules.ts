@@ -28,8 +28,11 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
 }
 
 /** The retry that selects the prepared generation by its UID, which no other generation's slug or UID can stand for, and
- * keeps the archive's other options, such as its pull-request URL and completion date. */
-function archiveRetry(subject: RecordReference): string {
+ * keeps the archive's other options, such as its pull-request URL and completion date.
+ * @param subject - The design unit being archived.
+ * @returns The instruction to finish a remedy with, without a final period.
+ */
+export function archiveRetry(subject: RecordReference): string {
   return `retry \`arc archive ${holderUid(subject) ?? subject.owner.name}\` with the original command's other options`;
 }
 

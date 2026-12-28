@@ -152,8 +152,21 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand");
-  return `- ${worktreeLabel(report)} — ${worktreeDisposition(report)}${remedies === "" ? "" : `; ${remedies}`}`
-    + (manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+  const moved = manual ? report.movedHead : undefined;
+  return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
+    + (remedies === "" ? "" : `; ${remedies}`)
+    + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
+      : manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+}
+
+/** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit;
+ * git replaces an ignored file on a switch without asking, so the printed one tells it to refuse */
+function movedHuskGuidance(worktreePath: string, moved: { stamped: string; current: string }): string {
+  const path = quoteShellArgument(worktreePath);
+  return `Its HEAD is at \`${moved.current}\`, not the commit its teardown stamped, and removing it now could lose commits.`
+    + ` List every commit no local branch holds with \`git -C ${path} log --oneline HEAD --not --branches\`, and keep any`
+    + ` you want by creating a branch for it. Then run \`git -C ${path} switch --detach --no-overwrite-ignore`
+    + ` ${quoteShellArgument(moved.stamped)}\`; the next session start gives the removal steps.`;
 }
 
 function manualHuskCleanup(worktreePath: string, saves: boolean): string {
@@ -163,8 +176,8 @@ function manualHuskCleanup(worktreePath: string, saves: boolean): string {
       + " there, copy out by hand the files you want."
     : "Before manual cleanup, copy out by hand the files you want; this storage backend has no save for them.";
   return `Inspect this husk before making a manual decision to remove it. ${preserve}`
-    + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
-    + ` its HEAD holds with \`git -C ${path} log --oneline HEAD --not --branches --remotes\`, and keep any you want, a`
+    + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit no`
+    + ` local branch holds with \`git -C ${path} log --oneline HEAD --not --branches\`, and keep any you want, a`
     + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
 }
@@ -205,6 +218,9 @@ function huskLabel(report: Extract<WorktreeReport, { kind: "husk" }>): string {
 function worktreeDisposition(report: WorktreeReport): string {
   if (report.kind === "husk" && report.stamp.kind === "manual-only") return `${report.stamp.reason}; cleanup requires a manual decision`;
   if (report.kind === "husk" && report.subject.kind === "errand") return "no shipped cleanup driver; surfaced for manual-only cleanup";
+  if (report.kind === "husk" && report.unfinishedRelease === true) {
+    return "an earlier teardown did not finish releasing its projected files; retry it from here, and if it refuses, make the repair it names";
+  }
   const decision = report.decision;
   switch (decision.action) {
     case "removable": return removableWorktreeDisposition(report);
@@ -254,12 +270,18 @@ function orphanCommands(report: OrphanBranchReport): PublishedCommand[] {
   return orphanRemedies(report).flatMap(action => action.argv === undefined ? [] : [{ ...action, argv: action.argv }]);
 }
 
+function orphanDisposition(report: OrphanBranchReport): string {
+  if (report.shippedWorkUnit !== null) {
+    return `design unit shipped${report.merged ? "" : ", but could not confirm this branch merged"} → clean up?`;
+  }
+  if (report.merged === true) return "merged to base → remove?";
+  return report.merged === null ? "remote evidence unavailable; no cleanup authority"
+    : "could not confirm it merged; surfaced, not removed (never -D)";
+}
+
 function orphanReportLine(report: OrphanBranchReport): string {
-  const disposition = report.shippedWorkUnit !== null ? "design unit shipped → clean up?"
-    : report.merged === true ? "merged to base → remove?" : report.merged === null
-      ? "remote evidence unavailable; no cleanup authority" : "not merged; surfaced, not removed (never -D)";
   const remedies = orphanRemedies(report).map(action => `\`${action.text}\``).join("; ");
-  return `- \`${report.branch}\` — ${disposition}${remedies === "" ? "" : `; ${remedies}`}`;
+  return `- \`${report.branch}\` — ${orphanDisposition(report)}${remedies === "" ? "" : `; ${remedies}`}`;
 }
 
 
@@ -274,6 +296,7 @@ function removableWorktreeDisposition(report: WorktreeReport): string {
 function blockedReasonText(reason: string, husk: boolean): string {
   if (husk && reason === "uncommitted") return "dirty";
   if (reason === "user-surfaces") return "user surfaces not reconciled";
+  if (reason === "unmerged") return "could not confirm it merged";
   if (reason === "head-moved") return "HEAD moved";
   return reason;
 }

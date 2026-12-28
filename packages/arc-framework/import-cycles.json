@@ -77,12 +77,8 @@
   "packages/arc-framework/src/scripts/review-gate/core/pre-publication-remedy.ts": [
     "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts"
   ],
-  "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts": [
-    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts"
-  ],
   "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts": [
-    "packages/arc-framework/src/scripts/review-gate/core/pre-publication-remedy.ts",
-    "packages/arc-framework/src/scripts/review-gate/core/review-command-envelope-registry.ts"
+    "packages/arc-framework/src/scripts/review-gate/core/pre-publication-remedy.ts"
   ],
   "packages/arc-framework/src/scripts/review-gate/hosted-response-completion.ts": [
     "packages/arc-framework/src/scripts/review-gate/lane-progress-conditional.ts"
@@ -118,18 +114,6 @@
     "packages/arc-framework/src/scripts/review-gate/lane-progress-supersession.ts",
     "packages/arc-framework/src/scripts/review-gate/runtime/native-response-transitions.ts"
   ],
-  "packages/arc-framework/src/scripts/review-gate/policy/hosted-reservation-discharge.ts": [
-    "packages/arc-framework/src/scripts/review-gate/runtime/lane-pass-counts.ts"
-  ],
-  "packages/arc-framework/src/scripts/review-gate/runtime/lane-pass-counts.ts": [
-    "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts"
-  ],
-  "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-composition.ts": [
-    "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-delivery-admission.ts"
-  ],
-  "packages/arc-framework/src/scripts/review-gate/runtime/local-prepare-delivery-admission.ts": [
-    "packages/arc-framework/src/scripts/review-gate/status-composition.ts"
-  ],
   "packages/arc-framework/src/scripts/review-gate/runtime/native-conditional-pass.ts": [
     "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts"
   ],
@@ -148,8 +132,5 @@
   ],
   "packages/arc-framework/src/scripts/review-gate/runtime/native-review-performance.ts": [
     "packages/arc-framework/src/scripts/review-gate/hosts/local/stored-result-reader.ts"
-  ],
-  "packages/arc-framework/src/scripts/review-gate/status-composition.ts": [
-    "packages/arc-framework/src/scripts/review-gate/policy/hosted-reservation-discharge.ts"
   ]
 }

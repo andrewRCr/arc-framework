@@ -28,7 +28,7 @@ async function sweep(options: { locked?: boolean; status?: "dirty" | "failed"; h
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(
       `worktree ${root}\nHEAD ${head}\nbranch refs/heads/main\n\nworktree ${checkout}\nHEAD ${head}\n${options.husk ? "detached" : "branch refs/heads/feat/done"}\n${options.locked ? "locked owner\n" : ""}`), stderr: "" };
     if (args[0] === "ls-tree") return { stdout: ".arc/completed/2026-q4/1_done/meta-done.md\n", stderr: "" };
-    if (args[0] === "cherry") return { stdout: "", stderr: "" };
+    if (args[0] === "cherry" || args[0] === "rev-list") return { stdout: "", stderr: "" };
     if (args[0] === "status") {
       if (options.status === "failed") throw new Error("status unavailable");
       return { stdout: options.status === "dirty" ? " M changed\n" : "", stderr: "" };

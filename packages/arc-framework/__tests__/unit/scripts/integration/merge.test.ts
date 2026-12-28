@@ -37,6 +37,7 @@ import { approveDispositionState, createDispositionSet, proposeDispositionSet } 
   "../../../../src/scripts/review-gate/core/dispositions.js";
 import { composeReviewResponseSettlementAction } from "../../../../src/scripts/review-gate/core/response-plan.js";
 import { bindReviewSourceReference } from "../../../../src/scripts/review-gate/core/review-source-reference.js";
+import { ChangeRequestMergeObservationSchema } from "../../../../src/scripts/review-gate/change-request.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -280,6 +281,42 @@ describe("integration merge lifecycle binding", () => {
 
 
 describe("integration merge", () => {
+  it("keeps singleton approval while fresh base evidence calls for a reconcile", async () => {
+    const { value, state } = dependencies();
+    const readCheckpoint = value.readCheckpoint;
+    value.readCheckpoint = async (workUnit, handle) => {
+      const checkpoint = await readCheckpoint(workUnit, handle);
+      if (checkpoint === null) throw new Error("Missing checkpoint");
+      return { ...checkpoint, mergeMethod: { ...checkpoint.mergeMethod, stackPosition: "non-delivery" } };
+    };
+    const readFinalPlan = value.readFinalPlan;
+    value.readFinalPlan = async target => {
+      const direct = directFinalPlan(target);
+      const baseOid = oid("d");
+      return {
+        ...direct, baseOid,
+        observation: { ...direct.observation, movement: "overlapping",
+          feasibility: { state: "clean", base: baseOid, head: target.headSha },
+          admission: { ...direct.observation.admission, base: baseOid } },
+        plan: { state: "reconcile", nextAction: "reconcile-base", rule: "overlapping" },
+      };
+    };
+    await expect(mergeIntegration(request, value)).resolves.toMatchObject({
+      state: "blocked", nextAction: "retry", reason: "base-reconcile-required",
+      coordinates: { observedBaseOid: oid("d") },
+      remedy: { argv: ["arc", "base", "merge", "--expected-base", oid("d"), "--expected-head", oid("c")] },
+      payload: { checkpointHandle },
+      approvalAskedAgain: { producer: "arc integrate merge", status: "observed", value: 1, changed: ["head"] },
+    });
+    expect(state).toEqual({ held: true, merged: false });
+    // a retry on the same stale handle asks the same approval again, so it is the same count
+    const first = await mergeIntegration(request, value), retried = await mergeIntegration(request, value);
+    expect(retried.approvalAskedAgain?.identity).toBe(first.approvalAskedAgain?.identity);
+    value.readFinalPlan = readFinalPlan;
+    await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "merged",
+      approvalAskedAgain: { value: 0 } });
+  });
+
   it("keeps the frontline remedy and checkpoint when settlement refuses", async () => {
     const { value, state } = dependencies();
     const error = new FrontlineReviewWorkError("unit");
@@ -314,6 +351,7 @@ describe("integration merge", () => {
     await expect(mergeIntegration(request, value)).resolves.toMatchObject({
       state: "invalidated",
       reason: "checkpoint-missing",
+      approvalAskedAgain: { status: "unavailable", reason: expect.stringContaining("checkpoint") },
     });
     expect(state.held).toBe(true);
   });
@@ -342,6 +380,7 @@ describe("integration merge", () => {
     await expect(mergeIntegration(request, value)).resolves.toMatchObject({
       state: "merged",
       payload: { approvedHead: oid("c"), pullRequest: 42 },
+      approvalAskedAgain: { status: "observed", value: 0 },
     });
   });
 
@@ -436,6 +475,7 @@ describe("integration merge", () => {
       state: "invalidated",
       reason: "head-mismatch",
       payload: { configuredBase: "release", targetBase: "main" },
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["target"] },
     });
     expect(state).toEqual({ held: true, merged: false });
   });
@@ -488,6 +528,7 @@ describe("integration merge", () => {
       nextAction: "checkpoint",
       reason: "head-mismatch",
       payload: { approvedHead: oid("c"), actualHead: oid("f") },
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["head"] },
     });
     expect(state).toEqual({ held: true, merged: false });
   });
@@ -575,6 +616,7 @@ describe("integration merge", () => {
       state: "invalidated",
       nextAction: "reconcile-base",
       reason: "base-currentness-required",
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["head"] },
       remedy: {
         argv: [
           "arc", "base", "merge",
@@ -595,6 +637,49 @@ describe("integration merge", () => {
     })).toEqual({ expectedBase: oid("b"), expectedHead: oid("c") });
     expect(state).toEqual({ held: true, merged: false });
   });
+
+  it.each(["refused", "base-currentness-required"] as const)(
+    "reobserves singleton approval when the base moves during %s",
+    async outcome => {
+      const { value, state } = dependencies();
+      const readCheckpoint = value.readCheckpoint;
+      value.readCheckpoint = async (workUnit, handle) => {
+        const checkpoint = await readCheckpoint(workUnit, handle);
+        if (checkpoint === null) throw new Error("Missing checkpoint");
+        return { ...checkpoint, mergeMethod: { ...checkpoint.mergeMethod, stackPosition: "non-delivery" } };
+      };
+      let moved = false;
+      const merge = value.mergePinned;
+      value.mergePinned = async (target, method) => {
+        if (moved) return merge(target, method);
+        moved = true;
+        return { state: outcome, target, detail: "The host rejected the previous base." };
+      };
+      value.readFinalPlan = async (target, override) => {
+        const direct = directFinalPlan(target);
+        if (!moved) return direct;
+        const baseOid = oid("d");
+        return {
+          ...direct, baseOid,
+          observation: { ...direct.observation,
+            feasibility: { state: "clean", base: baseOid, head: target.headSha },
+            admission: ChangeRequestMergeObservationSchema.parse({ ...direct.observation.admission, ...override, base: baseOid }) },
+          plan: override?.state === "refused" ? { state: "blocked", reason: "host-refused", detail: override.detail }
+            : override === undefined ? direct.plan
+              : { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" },
+        };
+      };
+      await expect(mergeIntegration(request, value)).resolves.toMatchObject({
+        state: "blocked", nextAction: "retry", reason: "base-observation-changed",
+        coordinates: { observedBaseOid: oid("d") },
+        payload: { checkpointHandle, observation: { admission: { state: "mergeable", base: oid("d") } } },
+        remedy: { argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] },
+        approvalAskedAgain: { status: "observed", value: 0, changed: [] },
+      });
+      expect(state).toEqual({ held: true, merged: false });
+      await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "merged" });
+    },
+  );
 
   it.each(["refused", "base-currentness-required"] as const)(
     "invalidates when the base moves while %s is classified",
@@ -724,6 +809,7 @@ describe("integration merge", () => {
         actualHead: oid("f"),
         detail: "The change-request head moved before merge.",
       },
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["head"] },
     });
     expect(state).toEqual({ held: true, merged: false });
   });
@@ -779,6 +865,7 @@ describe("integration merge", () => {
       state: "blocked",
       nextAction: "retry",
       reason: "host-pending",
+      approvalAskedAgain: { status: "observed", value: 0, changed: [] },
       payload: {
         checkpointHandle,
         target: { headSha: oid("c") },
@@ -942,6 +1029,7 @@ describe("integration merge", () => {
     await expect(mergeIntegration(request, value)).resolves.toMatchObject({
       state: "invalidated",
       reason: "merge-method-moved",
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["policy"] },
     });
     expect(state).toEqual({ held: true, merged: false });
   });
@@ -1004,8 +1092,11 @@ describe("integration merge", () => {
   ] as const)("re-locks before returning %s", async (reason, arrange) => {
     const { value, state } = dependencies();
     arrange(value);
+    const changed = { "head-mismatch": ["head"], "merge-method-moved": ["method", "policy"], "checks-failed": ["head"],
+      "drift-reconcile": ["head"] }[reason as string] ?? [];
 
-    await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "invalidated", reason });
+    await expect(mergeIntegration(request, value)).resolves.toMatchObject({ state: "invalidated", reason,
+      approvalAskedAgain: { status: "observed", value: changed.length > 0 ? 1 : 0, changed } });
     expect(state.held).toBe(true);
     expect(state.merged).toBe(false);
   });

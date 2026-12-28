@@ -138,9 +138,10 @@ the command existed.
 follows the meta's `Design` list: the first entry with a Purpose field, or the first readable entry when none has one.
 `--path` prints the selected file's absolute path; `--editor` or `-e` opens that same real file in the configured editor.
 
-`--for <slug>` resolves the design unit by its current or a former slug in the store. The command renders the
-projected file in this checkout when present, including local edits. `--path` and `--editor` require that file. If the
-projection is absent, omit `--path` and `--editor` to render the stored content. `session-notes` reads the design unit's
+`--for <slug|uid>` resolves the design unit by its current or a former slug, or by its UID, in the store. With a slug,
+the command renders the projected file in this checkout when present, including local edits. `--path` and `--editor`
+require that file. If the projection is absent, omit `--path` and `--editor` to render the stored content. With a UID,
+it always renders the stored content, and `--path` and `--editor` refuse. `session-notes` reads the design unit's
 session context from its meta. `inbox --project` selects the shared project inbox.
 
 Use a non-empty `ARC_EDITOR` to supply an editor command, including arguments and shell expansion. Otherwise ARC
@@ -189,7 +190,7 @@ by design, not a missing ceremony.
 
 ```bash
 # Resolve one design unit's lifecycle state — (phase, location), derived enum, predicates, dep-edges
-arc status <slug> [--json]
+arc status <slug|uid> [--json]
 
 # Create a backlog stub at a committed tier — no ceremony (judgment-light; required fields per strategy-work-organization.md § Stub required fields)
 # Planned requires --class <Light|Heavy|Novel>. Use provisional when Class is unresolved.
@@ -256,16 +257,17 @@ arc materialize <slug> [--here]
 # Release removes a spawned worktree or clears the marker in an anchored checkout.
 arc locus release [slug]
 
-# Attest a verified Candidate without changing lifecycle State (verify-design-unit.md)
+# Attest a verified Candidate without changing lifecycle State; only with a private delivery plan (verify-design-unit.md)
 # --new-root roots a new lineage over the current fully verified subject, superseding a blocked Candidate
 arc attest <name> --json [--new-root]
 
-# Schedule publication: Active → Integrating, not the merge (prepare-design-unit.md)
+# Schedule publication: Active → Integrating, not the merge (verify-design-unit.md; prepare-design-unit.md with a
+# private delivery plan)
 # --action overrides the boundary read the verb makes on its own
 arc publish [slug] [--action <next action>] [--json]
 # Integration procedures — checkpoint composes the readiness verdict, merge executes it (integrate-design-unit.md)
-arc integrate checkpoint <name>
-arc integrate merge <name> --checkpoint <handle>
+arc integrate checkpoint <name> [--json]
+arc integrate merge <name> --checkpoint <handle> [--json]
 # Withdraw from review: Integrating → Active (reopen-design-unit.md)
 arc reopen [slug] [--keep-pr]
 

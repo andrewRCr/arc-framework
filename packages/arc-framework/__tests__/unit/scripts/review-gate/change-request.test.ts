@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   resolveChangeRequest,
+  resolveLocalChangeRequest,
   type ChangeRequestResolutionPort,
 } from "../../../../src/scripts/review-gate/change-request.js";
 
@@ -35,13 +36,15 @@ function port(overrides: Partial<ChangeRequestResolutionPort> = {}): ChangeReque
 }
 
 describe("exact-head change-request resolution", () => {
-  it("permits creation when the host has no candidate", async () => {
+  it("permits creation when the host has no candidate and names the verb that opens it", async () => {
     await expect(resolveChangeRequest(request, port())).resolves.toEqual({
       schemaVersion: 1,
       mode: "review-change-request-resolve",
       targetRef: { repository: "owner/repo", headRef, headSha },
       state: "none",
       nextAction: "create-change-request",
+      continuation: expect.objectContaining({ argv: ["arc", "review", "change-request", "open", "--head-ref", headRef,
+        "--head-sha", headSha, "--title-file", "<title-file>", "--body-file", "<body-file>"] }),
     });
   });
 
@@ -75,13 +78,14 @@ describe("exact-head change-request resolution", () => {
     });
   });
 
-  it("offers reopening for one exact closed-unmerged change request", async () => {
+  it("offers reopening for one exact closed-unmerged change request through the verb", async () => {
     await expect(resolveChangeRequest(request, port({
       listByHead: async () => [candidate({ state: "CLOSED" })],
     }))).resolves.toMatchObject({
       state: "closed-unmerged",
       nextAction: "reopen-change-request",
       candidate: { number: 42 },
+      continuation: { argv: expect.arrayContaining(["arc", "review", "change-request", "open", "--head-sha", headSha]) },
     });
   });
 
@@ -267,6 +271,12 @@ describe("exact-head change-request resolution", () => {
     });
   });
 
+  it.each(["OPEN", "CLOSED"])("drops a request in state %s found by SHA on another branch", async (state) => {
+    await expect(resolveChangeRequest(request, port({
+      searchByHeadSha: async () => [candidate({ state, headRefName: "chore/errand-source" })],
+    }))).resolves.toMatchObject({ state: "none", nextAction: "create-change-request" });
+  });
+
   it("finds an exact merged head after the local and remote branch refs disappear", async () => {
     await expect(resolveChangeRequest(request, port({
       readHeadRef: async () => ({ local: null, remote: null }),
@@ -276,6 +286,17 @@ describe("exact-head change-request resolution", () => {
       nextAction: "complete",
       candidate: { headRefName: "feat/renamed", headRefOid: headSha },
     });
+  });
+
+  it.each([
+    { local: headSha, remote: null },
+    { local: null, remote: headSha },
+    { local: headSha, remote: headSha },
+  ])("ignores a merged request on another branch while either branch ref exists (%j)", async refs => {
+    await expect(resolveChangeRequest(request, port({
+      readHeadRef: async () => refs,
+      searchByHeadSha: async () => [candidate({ state: "MERGED", headRefName: "feat/other" })],
+    }))).resolves.toMatchObject({ state: "none", nextAction: "create-change-request" });
   });
 
   it("returns a typed stop when the host lookup fails", async () => {
@@ -355,5 +376,46 @@ describe("exact-head change-request resolution", () => {
         candidate({ number: 42, baseRefName: "main" }),
       ],
     }))).resolves.toMatchObject({ state: "open", candidate: { number: 42, baseRefName: "main" } });
+  });
+});
+
+describe("local change-request resolution", () => {
+  const ancestor = "b".repeat(40);
+  const priorRequest = candidate({ headRefOid: ancestor });
+  const localPort = { ...port({ isAncestor: async (older, newer) => older === ancestor && newer === headSha }),
+    confirmLocalCandidate: async () => true };
+
+  it("uses the retained open request head when the remote branch ref is absent", async () => {
+    const local = await resolveLocalChangeRequest(request, { ...localPort,
+      readHeadRef: async () => ({ local: headSha, remote: null }), listByHead: async () => [priorRequest] });
+    expect(local.advance).toMatchObject({ ancestorSha: ancestor, candidate: priorRequest });
+    expect(local.resolution.state).toBe("ambiguous");
+  });
+
+  it("admits a local advance of the remote branch with no pull request", async () => {
+    const local = await resolveLocalChangeRequest(request, { ...localPort,
+      readHeadRef: async () => ({ local: headSha, remote: ancestor }) });
+    expect(local.advance).toMatchObject({ ancestorSha: ancestor, candidate: null });
+    expect(local.resolution.state).toBe("none");
+  });
+
+  it("distinguishes a failed branch lookup from a missing ref and can retry", async () => {
+    const readHeadRef = vi.fn<ChangeRequestResolutionPort["readHeadRef"]>()
+      .mockRejectedValueOnce(new Error("Could not read the remote branch"))
+      .mockResolvedValue({ local: headSha, remote: null });
+    const observed = { ...localPort, readHeadRef, listByHead: async () => [priorRequest] };
+    const failed = await resolveLocalChangeRequest(request, observed);
+    expect(failed.advance).toBeUndefined();
+    expect(failed.resolution).toMatchObject({ state: "blocked", reason: "host-failure", detail: "Could not read the remote branch" });
+    expect((await resolveLocalChangeRequest(request, observed)).advance).toMatchObject({ ancestorSha: ancestor });
+  });
+
+  it("refuses a different source repository even when both heads are related", async () => {
+    const observed = { ...localPort, readHeadRef: async () => ({ local: headSha, remote: ancestor }),
+      listByHead: async () => [priorRequest] };
+    const refused = await resolveLocalChangeRequest(request, { ...observed, confirmLocalCandidate: async () => false });
+    expect(refused).toMatchObject({ detail: expect.stringContaining("repository") });
+    expect(refused.advance).toBeUndefined();
+    expect((await resolveLocalChangeRequest(request, observed)).advance).toMatchObject({ ancestorSha: ancestor });
   });
 });

@@ -28,7 +28,7 @@ member: a work unit, live or completed, whose Cohort field's last segment names 
 name. It reads work units' holdings alone, never a cohort's Parent, so an open conflict on a cohort record does not
 refuse it. A verb's write never refuses over a heading it leaves, so such a heading refuses the record's next hand edit.
 
-`rules.ts` checks new or changed Purpose and Parent values, and document retirement. `check-support.ts` observes
-complete proposed open membership and nesting without treating unavailable entries as absence. A cohort stays open
-until its placement is completed; batch writes can settle member paths, children, and archival together. `check.ts`
-collects every applicable violation instead of stopping after one.
+`rules.ts` checks new or changed Purpose and Parent values and document retirement, and refuses a new cohort name with
+the form of a UID. `check-support.ts` observes complete proposed open membership and nesting without treating
+unavailable entries as absence. A cohort stays open until its placement is completed; batch writes can settle member
+paths, children, and archival together. `check.ts` collects every applicable violation instead of stopping after one.

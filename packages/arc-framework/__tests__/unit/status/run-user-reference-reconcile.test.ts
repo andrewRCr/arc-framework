@@ -36,12 +36,12 @@ it.each([
   expect(result).not.toHaveProperty("userReferenceReconcile");
 });
 
-it("reports personal references when a failed identity probe publishes a primary checkout", async () => {
+it("omits personal references when the identity probe fails", async () => {
   const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer",
     probes: sessionInitProbes({ worktreeIdentity: unavailable }) });
 
-  expect(result.worktree).toMatchObject({ ok: true, value: { identity: { kind: "primary" } } });
-  expect(result.userReferenceReconcile).toMatchObject({ ok: true, value: { status: "clean" } });
+  expect(result.worktree).toMatchObject({ ok: true, value: { identity: { kind: "unknown" } } });
+  expect(result).not.toHaveProperty("userReferenceReconcile");
 });
 
 it("omits personal references when the worktree probe fails", async () => {

@@ -79,6 +79,11 @@ const PRE_PUBLICATION_REMEDIES: Record<
     "Complete the pending review operation, then re-enter pre-publication",
     prePublicationResumeArgv(workUnit),
   ),
+  "review-closure-open": (workUnit) => spineRemedy(
+    "Pre-publication requires every look owed before publication to conclude.",
+    "Resolve the reported closure blockers, then re-enter pre-publication",
+    prePublicationResumeArgv(workUnit),
+  ),
   "scope-judgment-required": (workUnit) => spineRemedy(
     "The recorded review producer used a scope different from the selected lane scope.",
     "Supply an explicit per-lane scope judgment, then re-enter pre-publication",

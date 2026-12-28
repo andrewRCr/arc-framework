@@ -48,7 +48,8 @@ export function viewArtifactFileRefusal(artifact: ResolvedViewArtifact): string 
   if ("source" in artifact) {
     const subject = artifact.workUnit === null ? `The ${artifact.kind} artifact`
       : `The ${artifact.kind} artifact for design unit "${artifact.workUnit}"`;
-    return `${subject} has no file in this checkout. Read it by rendering: ${artifact.renderCommand}.`;
+    const reason = artifact.byUid === true ? "was selected by UID, which opens no file" : "has no file in this checkout";
+    return `${subject} ${reason}. Read it by rendering: ${artifact.renderCommand}.`;
   }
   return "ref" in artifact
     ? `Design unit "${artifact.workUnit}" is at "${artifact.ref}" without a registered checkout. `

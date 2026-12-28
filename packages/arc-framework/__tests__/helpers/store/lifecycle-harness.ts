@@ -1,10 +1,12 @@
 /** Lifecycle verb harness over the reference store's production semantic checks. */
+import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { renderMetaFile, type MetaRenderOverrides } from "../../../src/lib/store/kinds/meta/writers.js";
 import { createKindRegistry } from "../../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../../src/lib/store/kinds/registrations.js";
 import { BatchInputSchema, WriteInputSchema, OwnerIdentitySchema, recordReferences,
   type StoreResult, type StoreRecord, type WriteInput, type WriteResult, type BatchInput, type BatchResult,
   type Links, type WritePlacement, type RecordReference } from "../../../src/lib/store/index.js";
+import { sameReference } from "../../../src/lib/store/identity.js";
 import { ReferenceBackend } from "./reference-backend.js";
 
 /** Checked operational envelopes enter the backend before any records can change. */
@@ -24,6 +26,20 @@ export class LifecycleReferenceBackend extends ReferenceBackend {
 export function lifecycleSuccess<T>(result: StoreResult<T>): T {
   if (result.status === "refused") throw new Error(`${result.refusal.code}: ${result.refusal.condition} ${result.refusal.remedy.text}`);
   return result.result;
+}
+/**
+ * give a stored record a name every write refuses, as a record stored by an earlier build may still have
+ *
+ * @param store - the harness's store
+ * @param record - the seeded record to rename in place
+ * @param name - the name no write admits
+ * @returns the record as the store now reads it
+ */
+export async function storeUnderRefusedName(store: LifecycleReferenceBackend, record: StoreRecord, name: string): Promise<StoreRecord> {
+  const raw = [...store.state.records.values()].find(item => sameReference(item.reference, record.reference));
+  if (raw === undefined) throw new Error("Missing stored record");
+  raw.reference = { ...raw.reference, owner: { ...raw.reference.owner, name: SlugSchema.parse(name) } };
+  return lifecycleSuccess(await store.read({ reference: raw.reference }));
 }
 /** Build a checked store and seed through the same checks its verbs exercise.
  * @returns Store plus metadata and arbitrary-record seed helpers.

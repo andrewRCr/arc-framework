@@ -5,6 +5,7 @@ import type { DecomposeCommandInput, DecomposeDispatchRefusal } from "./decompos
 import { buildExecutor, type VerbBase } from "./lifecycle-shared.js";
 import { resolveUserIdentity } from "./shared.js";
 import { getArcTemplatePath } from "../lib/paths.js";
+import { cleanTerminalReview } from "./terminal-review-cleanup.js";
 import { createStoreTeardownContext } from "../lib/work-unit/store-teardown-context.js";
 import { ENTRY_CONFIGS } from "../lib/store/kinds/entry-configs.js";
 import type { Store } from "../lib/store/contract.js";
@@ -29,7 +30,7 @@ export async function runStoreDecomposeCommand(input: DecomposeCommandInput,
     const cohortTemplate = await readFile(join(getArcTemplatePath(), "reference/templates/arc/design-unit/template-cohort.md"), "utf8");
     const ctx: DecomposeContext = { executor: { ...executor, store: base.store, exec: executor.exec ?? base.io.exec },
       identity, cohortTemplate, inboundGrammar: ENTRY_CONFIGS["work-item/inbound"], baseBranch: settings["branch.base"],
-      removal: { exec: base.io.exec }, storeTeardown: createStoreTeardownContext(bound, executor) };
+      removal: { exec: base.io.exec }, storeTeardown: { ...createStoreTeardownContext(bound, executor), cleanReview: cleanTerminalReview } };
     return await dispatch(ctx, input, base.cwd);
   } catch (error) { return refusal("unexpected-error", `Repair the reported operation and retry the selected mode: ${detail(error)}`); }
 }

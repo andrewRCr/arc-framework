@@ -39,7 +39,7 @@ import {
   ReviewProducerScopeMismatchError,
 } from "./review-policy-evidence.js";
 import type { LanePolicyConfig } from "./lane-policy-config.js";
-import type { ResolvedOwnerAcceptedReviewTerminus } from "./review-terminus.js";
+import { handComposedReviewStopError, type ResolvedOwnerAcceptedReviewTerminus } from "./review-terminus.js";
 import { projectStandardReviewObligation } from "./standard-review-projection.js";
 import { resolveReviewRouting } from "./routing.js";
 import type { StandardReviewReservationV1 } from "./integration-boundary-locus.js";
@@ -324,7 +324,8 @@ export function projectPendingResponseSource(
  * `known`, as local review preparation records it — and any other key the caller adds is rejected by
  * the router's own normalization, which still routes a change set with a rejected fact as unknown.
  */
-function routingInput(
+/** bind author routing facts to observed assurance and method activity */
+export function prePublicationRoutingInput(
   changeSet: unknown,
   assurance: ReviewAssuranceInput,
   activity: ReviewMethodActivity,
@@ -453,7 +454,8 @@ async function composeStandardReview(input: ComposeStandardReviewInput) {
   const continuationInput = applyPrePublicationExtraPassJudgment(policyInput, { lane, policyTarget, judgment, native });
   const bound = await bindReviewPolicyContinuationEvidence(continuationInput, {
     terminalResponsePerformed: evidenceDependencies.terminalResponseSettled,
-  }, { ...evidenceDependencies, nextPassContext });
+  }, { ...evidenceDependencies, nextPassContext,
+    ...(extraPassAuthority.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }) });
   const standard = applyPrePublicationExtraPassJudgment(bound, { lane, policyTarget, judgment: callerJudgment, native });
   return { standard, pendingSource };
 }
@@ -611,6 +613,9 @@ async function readPrePublicationInputs(
     };
   }
 
+  if (lanes.data.standard?.terminus !== undefined && targets.reservationTarget.kind === "pinned-head"
+    && dependencies.readHeadBoundStop !== undefined) throw handComposedReviewStopError();
+
   const ownerTerminusAuthority = lanes.data.standard?.terminus === undefined
     ? null
     : await dependencies.readOwnerTerminusAuthority(input.workUnit);
@@ -646,7 +651,7 @@ export async function composePrePublicationReviewRequest(
   const { reservationTarget, immutable } = targets;
 
   const routing = resolveReviewRouting(
-    routingInput(input.changeSet, assurance.assurance, assurance.activity),
+    prePublicationRoutingInput(input.changeSet, assurance.assurance, assurance.activity),
   );
   const standardReview = projectStandardReviewObligation(routing.decision);
 

@@ -10,13 +10,15 @@ import { compileCapturedBuild, loadBuildConfiguration } from "../../src/lib/buil
 import { readFile } from "node:fs/promises";
 
 const roots: string[] = [];
+// Windows build inputs must be on the checkout's drive
+const tempRoot = process.platform === "win32" ? import.meta.dirname : tmpdir();
 afterEach(async () => {
   await Promise.all(roots.splice(0).map(async (root) => rm(root, { recursive: true, force: true })));
 });
 
 describe("native compiler input capture", () => {
   it("executes the captured native configuration without loading it again", async () => {
-    const root = await mkdtemp(join(tmpdir(), "arc-native-config-"));
+    const root = await mkdtemp(join(tempRoot, "arc-native-config-"));
     roots.push(root);
     const packageRoot = join(root, "packages/cli");
     await mkdir(join(packageRoot, "src"), { recursive: true });
@@ -38,7 +40,7 @@ describe("native compiler input capture", () => {
   });
 
   it("refreshes a runtime-resolved JavaScript sibling and hashes its later contents", async () => {
-    const root = await mkdtemp(join(tmpdir(), "arc-native-inputs-"));
+    const root = await mkdtemp(join(tempRoot, "arc-native-inputs-"));
     roots.push(root);
     const packageRoot = join(root, "packages/cli");
     await mkdir(join(packageRoot, "src"), { recursive: true });

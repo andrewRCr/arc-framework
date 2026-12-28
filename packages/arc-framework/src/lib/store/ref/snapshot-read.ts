@@ -7,7 +7,7 @@ import type { StoreResult } from "../refusal.js";
 import type { StoreView } from "../write-check.js";
 import type { RefBackendContext } from "./context.js";
 import { readRefManifest } from "./manifest-read.js";
-import { captureRefPointViewState, captureRefViewState } from "./view-state.js";
+import { captureRefPointViewState, captureRefViewState, type RefViewState } from "./view-state.js";
 import { capturedRefView } from "./write-views.js";
 import { matchesFamilyRef, rootFamily } from "./codec.js";
 import { refListingRefusal } from "./read.js";
@@ -15,6 +15,7 @@ import { isArchiveRef } from "./archive-read.js";
 import { missingHistoryRefs } from "./missing-history.js";
 import { refObjectFault } from "./object-fault.js";
 import { listingRefMatches } from "./listing-scope.js";
+import { resolveRefName } from "./reference-resolution.js";
 
 /** Resolve saved bytes from their manifest, consulting today's tips only to route an object-loss remedy. */
 export async function readSnapshotRecord(context: RefBackendContext, input: ReadInput): Promise<StoreResult<StoreRecord>> {
@@ -23,8 +24,14 @@ export async function readSnapshotRecord(context: RefBackendContext, input: Read
   if (invalid) return { status: "refused", refusal: invalid };
   const asOf = input.asOf;
   return restartOnVanishedStore(context, async (bound) => {
-    const loaded = await snapshotView(bound, asOf, { family: bound.registry[input.reference.kind].family, owner: input.reference.owner }, input.reference);
-    return loaded.status === "refused" ? loaded : loaded.result.read(input);
+    const tips = await snapshotTips(bound, asOf, { family: bound.registry[input.reference.kind].family, owner: input.reference.owner });
+    if (tips.status === "refused") return tips;
+    const named = await bindSavedName(bound, input.reference, tips.result);
+    if (named.status === "refused") return atSavedVersion(named, asOf);
+    const reference = named.result;
+    const state = namesOwner(reference) ? await captureRefPointViewState(bound, tips.result, reference)
+      : await captureRefViewState(bound, tips.result);
+    return atSavedVersion(await savedView(bound, state).read({ ...input, reference }), asOf);
   });
 }
 
@@ -43,24 +50,44 @@ export async function listSnapshotRecords(context: RefBackendContext, input: Lis
   });
 }
 
-async function snapshotView(context: RefBackendContext, version: StateVersion, input: ListInput, reference?: RecordReference): Promise<StoreResult<StoreView>> {
+async function snapshotView(context: RefBackendContext, version: StateVersion, input: ListInput): Promise<StoreResult<StoreView>> {
+  const tips = await snapshotTips(context, version, input);
+  if (tips.status === "refused") return tips;
+  const state = await captureRefViewState(context, tips.result);
+  const unavailable = [...state.refs].filter(([, group]) => group.entries === undefined).map(([ref]) => ref);
+  return unavailable.length ? unavailableSnapshot(context, version, unavailable) : { status: "ok", result: savedView(context, state) };
+}
+
+async function snapshotTips(context: RefBackendContext, version: StateVersion, input: ListInput): Promise<StoreResult<ReadonlyMap<string, string>>> {
   const manifest = await readRefManifest(context, version);
   if (!manifest) return { status: "refused", refusal: { code: "state-unresolvable", class: "recoverable", stateVersion: version, historyRefs: [],
     condition: "The saved manifest is not available in this clone.", remedy: { text: "Rebuild the saved state from the current store and retry with its new state version." } } };
-  const tips = selectSnapshotTips(manifest, input, await context.identity());
-  const owner = reference?.owner;
-  const known = owner && (owner.type === "person" || owner.type === "project" || owner.uid !== undefined);
-  const state = reference && known ? await captureRefPointViewState(context, tips, reference) : await captureRefViewState(context, tips);
-  const unavailable = [...state.refs].filter(([, group]) => group.entries === undefined).map(([ref]) => ref);
-  if (unavailable.length && !reference) return unavailableSnapshot(context, version, unavailable);
-  const view = capturedRefView(context, () => Promise.resolve({ ...state, saved: true }));
-  return { status: "ok", result: { ...view, read: request => readSavedView(view, version, request) } };
+  return { status: "ok", result: selectSnapshotTips(manifest, input, await context.identity()) };
 }
 
-async function readSavedView(view: StoreView, version: StateVersion, request: ReadInput): Promise<StoreResult<StoreRecord>> {
-  const result = await view.read(request);
-  if (result.status !== "refused") return result;
-  if (result.refusal.code !== "state-unresolvable") return result;
+function savedView(context: RefBackendContext, state: RefViewState): StoreView {
+  return capturedRefView(context, () => Promise.resolve({ ...state, saved: true }));
+}
+
+function namesOwner({ owner }: RecordReference): boolean {
+  return owner.type === "person" || owner.type === "project" || owner.uid !== undefined;
+}
+
+/**
+ * bind a name-only owner from the saved tips' names alone, so the read that follows opens only that owner's records.
+ * a live owner whose current name matches outranks every archived one, so the quarters are opened only when none does.
+ * a lineage name binds through the project registry instead, which the captured view reads.
+ */
+async function bindSavedName(context: RefBackendContext, reference: RecordReference,
+  tips: ReadonlyMap<string, string>): Promise<StoreResult<RecordReference>> {
+  if (namesOwner(reference) || context.registry[reference.kind].family === "lineage") return { status: "ok", result: reference };
+  const live = await resolveRefName(context, reference, new Map([...tips].filter(([ref]) => !isArchiveRef(ref))), true, true);
+  if (live.status === "ok" && live.result.owner.name === reference.owner.name) return live;
+  return resolveRefName(context, reference, tips, false, true);
+}
+
+function atSavedVersion(result: StoreResult<StoreRecord>, version: StateVersion): StoreResult<StoreRecord> {
+  if (result.status !== "refused" || result.refusal.code !== "state-unresolvable") return result;
   return { status: "refused", refusal: { ...result.refusal, stateVersion: result.refusal.stateVersion ?? version } };
 }
 

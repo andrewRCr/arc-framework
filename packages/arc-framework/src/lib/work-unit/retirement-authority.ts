@@ -128,6 +128,7 @@ export interface TeardownAuthorizationRequest {
 export type TeardownAuthorizationRefusal =
   | "unsupported-transition"
   | "evidence-missing"
+  | "landing-unconfirmed"
   | "evidence-mismatch"
   | "projection-mismatch"
   | "conservation-unproven"
@@ -212,6 +213,9 @@ export function describeTeardownAuthorizationRefusal(reason: TeardownAuthorizati
       return "unsupported transition";
     case "evidence-missing":
       return "retirement evidence is missing";
+    case "landing-unconfirmed":
+      return "could not confirm that the branch landed in base; retry once its commits are there, or delete the branch "
+        + "and its checkout by hand if its work is already there";
     case "evidence-mismatch":
       return "retirement evidence does not match the requested transition";
     case "projection-mismatch":

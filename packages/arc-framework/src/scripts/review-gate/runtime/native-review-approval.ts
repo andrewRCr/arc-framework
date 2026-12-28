@@ -33,7 +33,7 @@ export async function publishNativeReviewApproval(input: NativeReviewApprovalInp
   if (authority.evidence.length > 0) {
     throw new Error("Approve or replay only the current response in the selected branch; use its successor for another approval.");
   }
-  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null) {
+  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null || node.singletonFixResponse !== undefined) {
     throw new Error("Record approval before publishing a performed response.");
   }
   return input.evidence.create(createNativeReviewApprovalEvidence(record, node, outcome.value, input.now()));

@@ -111,10 +111,12 @@ Task work has run but nothing has merged to base, so the activation is no longer
 committed work exists and its fate is the operator's call. A design unit in `**State:** Integrating` (PR open, awaiting
 review) is the live form of this case. The operator chooses one of the following paths.
 
-- **Integrate the partial scope.** The work done so far stands on its own and is worth shipping. Run
-  [`integrate-design-unit.md`][integrate] from the design-unit branch; the completed scope merges through the normal PR
-  path. Drop any unstarted scope from the task list (defer those tasks with `arc task defer <id>` and a note) or carry
-  it into a follow-up design unit.
+- **Integrate the partial scope.** The work done so far stands on its own and is worth shipping. Settle the unstarted
+  scope first: defer each of its tasks with `arc task defer <id>` and a note giving the reason, and the follow-up design
+  unit that takes the scope up when there is one. Then follow the design unit's ordinary route from where it stands. An
+  `Active` one continues in [`process-task-loop.md`][process-task-loop], whose verification task marks the criteria the
+  deferral leaves out as superseded and carries the completed scope to publication. An `Integrating` one continues in
+  [`integrate-design-unit.md`][integrate].
 - **Abandon with history loss.** The work is not worth keeping. This is Case A-delete with committed work
   present — branch deletion leaves those commits reachable only via reflog (garbage-collected over time), not
   recoverable from base. Surface the irreversibility, get explicit operator authorization, then run the Case
@@ -142,4 +144,5 @@ to planning in the same checkout at the stage `**Current Workflow:**` names (Cas
 
 [activate]: activate-design-unit.md
 [integrate]: integrate-design-unit.md
+[process-task-loop]: ../process-task-loop.md
 [reopen]: reopen-design-unit.md

@@ -5,7 +5,7 @@
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile, mkdir, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { join, dirname, relative } from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect, afterEach } from "vitest";
@@ -59,8 +59,14 @@ describe("validate-links.sh", () => {
   it("ships the same executable target rules as the installed validator", async () => {
     const installed = join(repoRoot, ".arc/system/.internal/scripts/validate-links.sh");
     expect(await readFile(validateLinksScript, "utf8")).toBe(await readFile(installed, "utf8"));
-    expect((await stat(validateLinksScript)).mode & 0o111).not.toBe(0);
-    expect((await stat(installed)).mode & 0o111).not.toBe(0);
+    if (process.platform === "win32") {
+      const paths = [validateLinksScript, installed].map(path => relative(repoRoot, path).replaceAll("\\", "/"));
+      const { stdout } = await execFileAsync("git", ["ls-files", "--format=%(objectmode)", "--", ...paths], { cwd: repoRoot });
+      expect(stdout.trim().split(/\r?\n/u)).toEqual(["100755", "100755"]);
+    } else {
+      expect((await stat(validateLinksScript)).mode & 0o111).not.toBe(0);
+      expect((await stat(installed)).mode & 0o111).not.toBe(0);
+    }
     tmpDir = await mkdtemp(join(tmpdir(), "arc-validate-targets-"));
     await execFileAsync("git", ["init", "-q"], { cwd: tmpDir });
     await mkdir(join(tmpDir, ".arc/active"), { recursive: true });

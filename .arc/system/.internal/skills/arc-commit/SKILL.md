@@ -34,6 +34,8 @@ disable-model-invocation: false
 
 4. Execute the chosen path.
 
+   - Commit only what the user has asked for or approved. Staging and checks may come first, but committing is never part
+     of checking finished work. With no answer yet, stop after staging and ask.
    - **Simple path:** stage only files for one logical change — no unrelated files. If
      separation is unclear at staging time, stop and re-check file-level intent. Run
      `git diff --cached --stat` to verify staging matches intent — pre-staged files can

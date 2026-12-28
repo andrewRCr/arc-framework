@@ -1,10 +1,11 @@
 /** Subject-keyed lifecycle queries and their operational boundary rendering. */
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { ownerHolderRequest } from "../../lib/work-unit/locus-ports.js";
 
 import { pullStoreStatus, readStoreStatusLocus, type StoreLifecycleStatusPorts } from "./store-locus.js";
 import * as p from "../../lib/terminal.js";
 import { readFile } from "node:fs/promises";
+import { z } from "zod";
 import { runActiveStatus } from "../../commands/active.js";
 import { renderInFlightWarning } from "../../lib/git/in-flight-derivation.js";
 import type { GitExec } from "../../lib/git/index.js";
@@ -16,7 +17,7 @@ import type { Store } from "../../lib/store/contract.js";
 import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import { renderLifecycleClashWarnings } from "../../lib/status/store-project-standing.js";
 import { readLifecycleDesign } from "../../lib/store/lifecycle-design.js";
-import { readSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { readWorkUnit, usesOffBranchState } from "../../lib/store/lifecycle-write.js";
 import { MetaPauseSchema, ParsedMetaRecordSchema, type MetaPause, type ParsedMetaRecord } from "../../lib/active/meta-schema.js";
 import { ParsedDesignRecordSchema } from "../../lib/store/kinds/design/index.js";
@@ -28,7 +29,7 @@ import {
   type ScopeWindowFact,
 } from "../../lib/status/slug-position.js";
 import { readStatusCheckoutRoster } from "./checkout-roster.js";
-import { resolveLifecycleSubject } from "../../lib/store/lifecycle-subject.js";
+import { resolveLifecycleSubject, resolveLifecycleSubjectByUid } from "../../lib/store/lifecycle-subject.js";
 import type { SlugStateQuery } from "../../lib/work-unit/lifecycle-query.js";
 import {
   parseIntegrationBoundaryLocus,
@@ -41,7 +42,7 @@ import type { SessionStatusContext } from "./session-context.js";
 /**
  * Render one lifecycle subject from local or explicitly live evidence.
  * @param context - Selected operational store, synchronization port and checkout readers.
- * @param slug - Validated work-unit slug.
+ * @param slug - validated work-unit slug or UID
  * @param opts - Validated status options.
  * @returns Completion after writing the lifecycle query.
  */
@@ -126,7 +127,7 @@ function formatSlugStateQuery(
   query: SlugStateQuery,
   enrichment: {
     purpose?: string | null;
-    integrationBoundary?: ReviewIntegrationBoundary | null;
+    integrationBoundary?: StoredReviewIntegrationBoundary | null;
     derivedPosition?: DerivedSlugPosition | null;
     scopeWindow?: ScopeWindowFact;
     worktreePath?: string;
@@ -186,7 +187,7 @@ async function resolveSlugOperationalBoundary(options: {
   worktreePath: string | undefined;
   exec: GitExec;
 }): Promise<{
-  integrationBoundary: ReviewIntegrationBoundary | null;
+  integrationBoundary: StoredReviewIntegrationBoundary | null;
   warnings: string[];
 }> {
   if (options.state !== "active" && options.state !== "integrating") {
@@ -235,7 +236,9 @@ async function resolveSlugOperationalBoundary(options: {
 async function handleStoreLifecycleStatus(store: Store, slug: string, opts: StatusCliOptions,
   local: { cwd: string; exec: GitExec; identity: string | null; sync?: StoreSyncPort }, ports?: StoreLifecycleStatusPorts): Promise<void> {
   const refreshWarnings = opts.fetch === true && !opts.local ? (await pullStoreStatus(local)).map(warning => warning.rendered) : [];
-  const selection = await resolveLifecycleSubject({ ...local, store }, slug);
+  const uid = z.uuid().safeParse(slug);
+  const selection = uid.success ? await resolveLifecycleSubjectByUid(local.cwd, store, uid.data.toLowerCase())
+    : await resolveLifecycleSubject({ ...local, store }, slug);
   if (selection.status === "refused") { renderStoreQueryRefusal(selection.refusal, opts, refreshWarnings); return; }
   if (selection.result.backend !== "store") throw new Error("Expected Store lifecycle selection");
   const { view, record, query } = selection.result;
@@ -273,10 +276,10 @@ async function handleStoreLifecycleStatus(store: Store, slug: string, opts: Stat
 type StatusQueryRefusal = { code: string; condition: string; remedy: Remedy };
 
 async function readStoreStatusBoundary(input: { store: Store; cwd: string; record: Awaited<ReturnType<typeof readWorkUnit>>;
-  fields?: ParsedMetaRecord }): Promise<{ boundary: ReviewIntegrationBoundary | null } | { refusal: StatusQueryRefusal }> {
+  fields?: ParsedMetaRecord }): Promise<{ boundary: StoredReviewIntegrationBoundary | null } | { refusal: StatusQueryRefusal }> {
   if (input.record.status !== "ok" || (input.fields?.state !== "Active" && input.fields?.state !== "Integrating")) return { boundary: null };
   const { owner } = input.record.result.reference;
-  try { return { boundary: await readSubmissionBoundary(input.cwd, owner.name, { store: input.store, owner }) }; }
+  try { return { boundary: await readStoredSubmissionBoundary(input.cwd, owner.name, { store: input.store, owner }) }; }
   catch (error) {
     if (error instanceof StoreRefusalError) return { refusal: error.refusal };
     const report = nativeRefusalReport(error);
