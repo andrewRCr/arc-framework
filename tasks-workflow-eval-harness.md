@@ -28,26 +28,21 @@ build will meet.
   tool, each checked against its hash, and a test of the harness never needs a model.
 
     - `[ ]` **1.1.a Lock and install the tool set**
-        - `evals/requirements.lock` gives every package one version and its hash, starting from the versions the first
-          trials ran: Coder Eval 0.12.20 and `claude-agent-sdk` 0.2.202, which carries the coding tool.
-        - The install goes into the work folder with hashes required and the runner's telemetry off. An installed set
-          that differs from the lock is refused, with the command that installs it again.
-        - Build `test-first` (one behavior at a time):
-            - an installed set that matches the lock is accepted
-            - one with a package missing, or at another version, is refused, with the command that installs it again
+        - `python3 -m evals.harness install` makes the environment in the work folder from `evals/requirements.lock`, 67
+          packages at the versions the first trials ran, wheels only and hashes required. It installs under Python 3.13
+          and 3.14.
+        - `toolset.check` compares every installed package with the lock and refuses a missing, extra or moved one, and
+          an install that stopped halfway. It starts neither the runner nor the coding tool, whose version it reads from
+          the SDK's own file. The runner's telemetry is off through `RUNNER_ENV`.
 
     - `[ ]` **1.1.b Settle the work folder**
-        - It holds builds, prepared repositories and trial records, in the user's state folder unless an environment
-          variable names another place.
-        - Build `test-first` (one behavior at a time):
-            - with nothing set, the folder is under the user's state folder
-            - the variable moves it
-            - a folder inside the repository is refused
+        - `workfolder.root` gives `$ARC_EVALS_HOME`, or a folder under the user's state folder, and refuses one inside
+          the repository, also through a symbolic link.
 
     - `[ ]` **1.1.c Write the stand-in for the model's API**
-        - Start from `harness/fake_api.py` in the unit's runs folder. A test scripts what it answers for each role:
-          text, a tool call, an error, nothing at all, or a usage limit with the headers the coding tool reads.
-        - It keeps every request it gets, which is how a later test shows that no model call was made.
+        - `evals/tests/standin.py` answers each role from a script: text, a tool call, a stream error after text, an
+          HTTP error, an empty success or a usage limit. It keeps every request, and a script that runs out fails the
+          test. It listens on `127.0.0.2`, so that calls to it take the sandbox's own way out.
 
 ### `[ ]` **1.2 Build a named commit and prepare the practice project from it — D3.4**
 
