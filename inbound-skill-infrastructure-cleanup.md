@@ -216,3 +216,20 @@
   architectural choice is the deferred decision. Composes with this WU's `arc init --tools {pi,opencode}`
   recognition scope.
 - _Scope:_ small for the rename; medium if the self-scaffold path is taken.
+
+### `[ ]` **Gate `arc-recover` skill installation per-harness / opt-in**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `f0708746`
+- _Routed from:_ 915e35c9-6c19-4cb0-a86c-dfc763931774 § Inbound
+
+- _Concern:_ `compaction-recovery` ships an `arc-recover` skill (the manual recovery fallback). Installed
+  unconditionally, it lands in every harness's skill registry — including CC/Codex users who recover via the hook
+  path and never invoke it manually. Unwanted registry clutter for the majority hook-path case.
+- _Proposed:_ gate `arc-recover` generation on harness / opt-in at `arc init` / `arc join` — the per-harness
+  skill-generation surface this WU owns (`detectExistingSkillDirs` + the tools/harness prompt reframe above).
+  Compose with that reframe rather than treating it separately. `compaction-recovery`'s MVP ships it by default;
+  this WU decides the gate.
+- _Home note:_ routed here (owns per-harness skill generation + init/join harness selection).
+  `skill-infrastructure-cleanup` (skill-inventory placement) is the adjacent home.
+- _Scope:_ small (one generation gate, composes with the prompt reframe).
