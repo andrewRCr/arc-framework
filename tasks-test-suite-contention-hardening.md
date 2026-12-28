@@ -708,7 +708,7 @@ run over it, prints each of its lists.
 _Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
 see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
-### `[ ]` **6.1 Record every project's limit on each case — § 9**
+### `[x]` **6.1 Record every project's limit on each case — § 9**
 
 - _Goal:_ Every case that runs, in every project, carries its effective limit in its report row's `meta`.
 
