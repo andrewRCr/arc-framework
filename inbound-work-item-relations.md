@@ -87,3 +87,20 @@
 - _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08 (its edge to
   `frontline-lane-removal`).
 
+### `[ ]` **Count the waits on 2026-12-28 that no record showed**
+
+- _Shapes:_ `§ Problem / Motivation, items 4 and 5; D1's task and start gates; D2`
+- _Created:_ `2026-12-28`
+- _Id:_ `6fde6a54`
+
+- _Observation:_ on 2026-12-28 four design units had work waiting for `review-orchestration-right-sizing` to land. Only
+  `host-policy-evidence` recorded it, in its `Depends On` and its pause. `autonomy-levels` waited before its task list,
+  `shared-inbox-model` before Task 3.2, and `test-suite-contention-hardening` before Task 5.5, and each meta read
+  `Depends On: [none]`. `arc status --project` showed none of the three waits, so finding what one landing held up took
+  a read of each unit's notes.
+
+- _Approach:_ use these as worked cases for the start and task gates. Two waited at one task while other tasks went on,
+  so a dependency on the whole unit would have been wrong for them. Ask what would have made recording each wait the
+  easy thing to do at the moment it was decided.
+
+- _Captured during:_ the 2026-12-28 review of what could start while that landing was awaited.
