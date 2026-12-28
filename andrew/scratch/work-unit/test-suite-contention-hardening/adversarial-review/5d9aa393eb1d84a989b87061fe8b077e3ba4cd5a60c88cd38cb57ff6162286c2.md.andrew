@@ -1,0 +1,108 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. Do the work yourself; don't delegate. Advisor: none.
+
+This checkout is a disposable read-only clone at commit `8919f91b26`, with no node_modules installed. Write only under
+`review-probes/` and to the report path below. Three files were copied in because Git does not track them:
+`.arc/active/current/spec-test-suite-contention-hardening.md`, `.arc/active/current/tasks-test-suite-contention-hardening.md`
+and `.arc/active/current/notes-test-suite-contention-hardening.md`. Paths are relative to the clone's root. You may run
+Node probes under `review-probes/` and focused tests through arc-offload from the clone's root
+(`arc-offload npm run -s test:file -- <repository-relative file>`). You have no network access to GitHub.
+
+Rubric:
+
+The subject is design amendment A13 of the spec `spec-test-suite-contention-hardening.md` (its row in § Amendments) and
+everything it wrote. The gate question: does A13, as written, settle which lowerings the derivation script's
+come-down list may offer, from which passes, against which baseline, for factors as well as declarations and defaults,
+and with the hook class's lifted bound kept after the first derivation, correctly and coherently with the rest of the
+spec, and can the affected tasks build it on the code as it stands?
+
+Apply the original finalization rubric over A13's footprint, minus nothing:
+
+- `.arc/system/methods/assess-design-proportionality.md`: every mechanism A13 adds traces to a stated goal, real
+  constraint or observed failure; nothing it adds is unrequested capability.
+- `.arc/system/methods/design-audit.md`: whether the amended design achieves its goal and fits the rest of the design.
+- `.arc/system/methods/spec-review.md`: its common reader checks, and its coherence and grounding slices over the
+  footprint and the affected surrounding obligations and definitions.
+- `.arc/system/methods/task-audit.md` at its grounding floor over the affected tasks, with
+  `.arc/system/methods/source-grounding.md` at artifact scope.
+
+The project's review bar binds your grading. (a) A wrong or incomplete claim about today's code is material only where
+a task or a spec statement would change if it were corrected; otherwise report it as `minor` and say so. (b) Name each
+finding's underlying cause, so findings sharing one cause can be counted once. (c) Where a rule would have to hold
+across races or histories the code cannot witness, the design should stop and re-read rather than carry an exact rule.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- A13's footprint in the spec: § 8.4's first item ("what could come down (A13)"), § 8.3's last rule, § 1.8's floor item,
+  Success Criterion 19 and the A13 row in § Amendments.
+- The affected surrounding contract in the spec: § 1.1, § 1.3 to § 1.6, § 1.8 whole, § 6, § 8.2 to § 8.7, Success
+  Criteria 12 to 18, and § Stated limits.
+- The affected tasks in the task list: Task 6.3 whole with its notes and 6.3.R, Task 5.5 with its notes and 5.5.b, Task
+  6.6, and the Success Criteria row marked (A13).
+- The amendment's reasoning in the notes: § Amendment A13, 2026-12-28.
+- The finding that opened it, as context rather than the search frontier: the notes' § Task 6.3's audit, 2026-12-26,
+  items S1, S2, M1 and M2.
+- `.arc/reference/adr/adr-058-derive-test-time-limits-from-hosted-runs.md`, § Raises, reviewed decreases, and replay.
+
+Key files, not necessarily complete: `packages/arc-framework/src/lib/time-limit-derivation/` (above all `raise.ts`,
+`first-derivation.ts`, `factors.ts`, `finished-setups.ts`, `reviewed-limits.ts`, `references.ts`, `table-file.ts`,
+`derive.ts`, `stops.ts`, `row-mapping.ts`), `packages/arc-framework/__tests__/helpers/time-limits.json`,
+`packages/arc-framework/__tests__/helpers/project-time-limits.ts`, `packages/arc-framework/__tests__/helpers/time-limit.ts`
+and `packages/arc-framework/vitest.config.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one. The design unit's earlier recorded findings are in the notes' audit and amendment sections;
+read them only as context.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Write `review-probes/a13-pass1.report.md` early and keep it current, so a stopped run still leaves findings. Return
+exactly this report shape, in that file and as your final answer:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
