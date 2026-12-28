@@ -1,6 +1,7 @@
 /** Terminal record plans land dependent edits and fan-out with the stored map's removal. */
 import { expect, it } from "vitest";
 import { observedDecomposeBatch } from "../../../helpers/store/decompose-batch.js";
+import { observeRecords } from "../../../../src/lib/store/record-observations.js";
 import { createDecomposeTerminalFixture } from "../../../fixtures/decompose-terminal.js";
 import { createDecomposeOriginFixture } from "../../../fixtures/decompose-origin.js";
 import { completeCutMapFixture } from "../../../fixtures/decompose-v4.js";
@@ -32,7 +33,7 @@ async function land(ctx: DecomposeContext, input: DecomposeTerminalRecords, plan
   if (lineage.status === "refused") throw new Error(JSON.stringify(lineage));
   const primary = input.acquired.primary;
   return lifecycleSuccess(await observedDecomposeBatch(ctx.executor.store, { provenance: { verb: "decompose", lifecycleAction: "terminal" },
-    writes: [...plan.writes, lineage.result.write, { action: "remove", reference: primary.reference, expected: primary.version }] }));
+    observations: observeRecords(input.records), writes: [...plan.writes, lineage.result.write, { action: "remove", reference: primary.reference, expected: primary.version }] }));
 }
 
 it.each(["replace", "drop", "started"] as const)("lands the %s dependent disposition with one explicit stored-map removal", async action => {

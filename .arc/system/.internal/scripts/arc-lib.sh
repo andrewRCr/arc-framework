@@ -36,33 +36,72 @@ fi
 # Configuration
 # ============================================================================
 
-# Default config file path (relative to repo root).
+# default config file path, relative to the repository root
 ARC_CONFIG_FILE="${ARC_CONFIG_FILE:-.arc/system/arc-config.yml}"
+
+# the config file's setting lines, and the path they were read from
+_arc_config_lines=()
+_arc_config_source=""
+
+# _arc_config_load
+#
+# keep the lines of the config file that can hold a setting, so that reading one starts no program: starting programs is
+# slow on Windows. with no readable file there are no lines, and the next read looks again.
+_arc_config_load() {
+    local line
+    _arc_config_lines=()
+    _arc_config_source=""
+    if [ ! -f "$ARC_CONFIG_FILE" ] || [ ! -r "$ARC_CONFIG_FILE" ]; then
+        return 0
+    fi
+
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            '' | '#'*) ;;
+            *) _arc_config_lines+=("$line") ;;
+        esac
+    done < "$ARC_CONFIG_FILE"
+    _arc_config_source="$ARC_CONFIG_FILE"
+}
+
+# loaded here because callers read settings in subshells, which cannot keep what they load
+_arc_config_load
 
 # arc_config_get <key> <default>
 #
-# Read a value from arc-config.yml using line-based shell matching.
-# Falls back to <default> if the config file is missing or the key is not found.
-# Empty values in the config file are treated as absent (returns default).
+# read a value from arc-config.yml using line-based shell matching; the first line for a key wins.
+# falls back to <default> if the config file is missing or the key is not found.
+# empty values in the config file are treated as absent (returns default).
 arc_config_get() {
     local key="$1"
     local default="$2"
+    local pattern="^${key}:"
+    local line
+    local value=""
 
-    if [ ! -f "$ARC_CONFIG_FILE" ]; then
+    if [ "$_arc_config_source" != "$ARC_CONFIG_FILE" ]; then
+        _arc_config_load
+    fi
+
+    # an empty array counts as unset in bash before 4.4, which `set -u` refuses
+    for line in ${_arc_config_lines[@]+"${_arc_config_lines[@]}"}; do
+        if [[ $line =~ $pattern ]]; then
+            value="${line#*:}"
+            break
+        fi
+    done
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+
+    if [ -z "$value" ]; then
         echo "$default"
         return
     fi
 
-    local value
-    value=$(grep -E "^${key}:" "$ARC_CONFIG_FILE" 2>/dev/null | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//' | sed 's/[[:space:]]*$//')
-
-    if [ -z "$value" ]; then
-        echo "$default"
-    else
-        # Strip surrounding quotes (YAML values may be quoted to avoid parser ambiguity)
-        value=$(echo "$value" | sed 's/^"\(.*\)"$/\1/' | sed "s/^'\(.*\)'$/\1/")
-        echo "$value"
-    fi
+    # strip surrounding quotes (YAML values may be quoted to avoid parser ambiguity)
+    case "$value" in \"*\") value="${value#?}"; value="${value%?}" ;; esac
+    case "$value" in \'*\') value="${value#?}"; value="${value%?}" ;; esac
+    echo "$value"
 }
 
 # arc_config_keys

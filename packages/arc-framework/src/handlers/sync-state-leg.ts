@@ -3,18 +3,18 @@ import { stripVTControlCharacters } from "node:util";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { reportHandoffTripwires, type HandoffTripwireReport } from "../lib/handoff/tripwires.js";
 import type { Store } from "../lib/store/contract.js";
-import type { PullResult } from "../lib/store/operational-sync.js";
+import { pullResultNotices, type PullResult } from "../lib/store/operational-sync.js";
 import { projectPull, pullSelectedStore } from "../lib/store/operational-sync-bindings.js";
-import { consumePull, pullDesignation, pullOutcomeNotices, renderExplained } from "../lib/store/pull-consumption.js";
+import { consumePull, pullDesignation, pullOutcomeNotices, renderExplained, uniquePullNotices } from "../lib/store/pull-consumption.js";
 import type { StoreRefusal, StoreResult } from "../lib/store/refusal.js";
-import type { PushResult } from "../lib/store/sync.js";
+import type { PullNotice, PushResult } from "../lib/store/sync.js";
 import type { SyncOutput } from "../lib/sync-output.js";
 import { syncStoreDesignationSite } from "../prompts/sync-store-designation.js";
 import { offerStoreDesignation, type StoreDesignationPorts } from "./store-designation.js";
 import type { LegOutcomeRecord } from "./sync.js";
 
-/** The state leg's pull and push. */
-export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: LegOutcomeRecord }
+/** the state leg's pull and push, with the notices their merges raised, when there are any */
+export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: LegOutcomeRecord; readonly notices?: readonly PullNotice[] }
 
 /** The leg's records, whether it failed, and the push's figures over their bounds, when any are. */
 export interface StateLegResult {
@@ -26,8 +26,16 @@ export interface StateLegResult {
 /** Pull and consume the store, ask for or report a remote's designation, then push and report the push's figures.
  * A stopping pull, a designation left unmade, or a failed push publishes no state, or none further, and fails the leg.
  */
-export async function runStateLeg(input: { readonly store: Store; readonly cwd: string; readonly context: InteractionContext;
-  readonly output: SyncOutput }, ports: StoreDesignationPorts = {}): Promise<StateLegResult> {
+export async function runStateLeg(input: StateLegInput, ports: StoreDesignationPorts = {}): Promise<StateLegResult> {
+  const raised: PullNotice[] = [];
+  const result = await pullThenPublish(input, ports, raised);
+  const notices = uniquePullNotices(raised);
+  return notices.length === 0 ? result : { ...result, state: { ...result.state, notices } };
+}
+
+interface StateLegInput { readonly store: Store; readonly cwd: string; readonly context: InteractionContext; readonly output: SyncOutput }
+
+async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPorts, raised: PullNotice[]): Promise<StateLegResult> {
   const { output } = input;
   let pulled: PullResult;
   try {
@@ -35,6 +43,7 @@ export async function runStateLeg(input: { readonly store: Store; readonly cwd: 
   } catch (error) {
     return unpushed(operationError("pull", error, output), "pull-stopped");
   }
+  raised.push(...pullResultNotices(pulled));
   const consumed = consumePull(pulled);
   const designation = pullDesignation(pulled);
   // A pull that proceeds reaches the designation below, which asks the question or reports it with its remedy.
@@ -53,17 +62,20 @@ export async function runStateLeg(input: { readonly store: Store; readonly cwd: 
       return unpushed(pull, "designation-needed");
     }
   }
-  return publish(input.store, pull, output);
+  return publish(input.store, pull, output, raised);
 }
 
-async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput): Promise<StateLegResult> {
+async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput, raised: PullNotice[]): Promise<StateLegResult> {
   let pushed: StoreResult<PushResult>;
   try {
     pushed = await store.push();
   } catch (error) {
     return { state: { pull, push: operationError("push", error, output) }, failed: true };
   }
-  if (pushed.status === "ok") for (const notice of pullOutcomeNotices(pushed.result.pulls)) output.log.warn(notice);
+  if (pushed.status === "ok") {
+    raised.push(...pushed.result.pulls.flatMap(each => each.notices));
+    for (const notice of pullOutcomeNotices(pushed.result.pulls)) output.log.warn(notice);
+  }
   const push = pushRecord(pushed);
   const failed = push.result === "failed" || push.result === "blocked";
   switch (push.result) {

@@ -76,8 +76,8 @@ describe("a meta held in its bound checkout's nested folder", () => {
     const { access, owner } = await seeded();
     onTestFinished(() => { beginProjectionCommand(); });
     recordEngineStoreCapability(cwd, true);
-    projectionProcessState().layoutContexts.set(cwd, Promise.resolve({ claim: SlugSchema.parse("example"),
-      layoutActive: "nested" }));
+    projectionProcessState().layoutContexts.set(cwd, Promise.resolve({ layout: { claim: SlugSchema.parse("example"),
+      layoutActive: "nested" } }));
     expect(await access.readSubject(nested)).toMatchObject({ candidate: { branch: "feat/example" }, owner });
   });
 });

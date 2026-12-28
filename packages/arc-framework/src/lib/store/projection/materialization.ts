@@ -106,7 +106,7 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
     remedy: { text: ignores.remedy } } };
   const inventory = await readProjectionInventory(input.source, root.identity, input.version);
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
-  const desired = await desiredProjectionPaths(root, inventory);
+  const desired = await desiredProjectionPaths(root, inventory, index.entries, { restoring: input.onlyDeleted });
   const whole = !desired.unresolved && inventory.diagnostics.length === 0;
   const evidence = createProjectionProtectionEvidence({ source: inventory.source, checkout: root.checkout, exec: root.ports.exec });
   const renderer = createRecordRenderer({ store: inventory.source, memo: root.context.memo ?? createHistoryMemo(root.store), protection: createProjectionProtection({

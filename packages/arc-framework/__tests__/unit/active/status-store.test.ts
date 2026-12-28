@@ -28,8 +28,8 @@ it.each([
   if (layout === "nested") {
     onTestFinished(() => { beginProjectionCommand(); });
     recordEngineStoreCapability(cwd, true);
-    projectionProcessState().layoutContexts.set(cwd, Promise.resolve({ claim: SlugSchema.parse("example"),
-      layoutActive: "nested" }));
+    projectionProcessState().layoutContexts.set(cwd, Promise.resolve({ layout: { claim: SlugSchema.parse("example"),
+      layoutActive: "nested" } }));
   }
   const primary = await h.seedMeta("example", { state: "Integrating", currentWorkflow: "integrate-work-unit" }, { kind: "active" },
     { branches: [{ repository: "project", ref: "refs/heads/feat/example", linkedAs: "created", excluded: [] },

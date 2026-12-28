@@ -34,6 +34,7 @@ async function options(store: NonNullable<RunStaleWorktreeSweepOptions["store"]>
     if (args[0] === "worktree") return { stdout: worktreePorcelainZ(`worktree /primary\nHEAD ${base}\nbranch refs/heads/main`) };
     if (args[0] === "rev-list") { expect(args.slice(0, 4)).toEqual(["rev-list", "--min-parents=2", head, `^${base}`]); return { stdout: "" }; }
     if (args[0] === "cherry") { expect(args).toEqual(["cherry", base, head]); return { stdout: merged ? "" : `+ ${head}\n` }; }
+    if (args[0] === "ls-files") return { stdout: "" };
     if (args[0] === "status") return { stdout: "" };
     throw new Error(`Unexpected Git ${args.join(" ")}`);
   };
@@ -380,11 +381,12 @@ it.each(["completed", "foreign", "missing"] as const)("withholds cleanup and rel
 });
 
 it("withholds the branched abandonment retirement offer for duplicate holders, then restores it for the sole holder", async () => {
-  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const path = await mkdtemp(join(tmpdir(), "arc-retired-holder-"));
   try {
+  await writeFile(join(path, ".git"), "gitdir: elsewhere\n");
   const h = createLifecycleHarness();
   const primary = await h.seedMeta("done", {}, { kind: "active" }, { branches: [{ repository: "project", ref: "feat/done", linkedAs: "created", excluded: [] }] });
   const exec = async () => { throw new Error("No Git lifecycle artifact applies"); };
@@ -440,6 +442,11 @@ it("reports a pre-store husk's moved HEAD beside its manual reason", async () =>
   expect(result.worktrees).toEqual([expect.objectContaining({ kind: "husk", decision: { action: "blocked", reason: "pre-store-husk" },
     movedHead: { stamped, current: head } })]);
   expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
+
+  const nested = await runStaleWorktreeSweep({ ...input, exec: async (command, args, opts) => args[0] === "worktree"
+    ? { stdout: worktreePorcelainZ(`worktree /checkout\nHEAD ${head}\ndetached\n\nworktree /checkout/inside\nHEAD ${head}\ndetached`) } : input.exec(command, args, opts) });
+  expect(nested.worktrees).toEqual([expect.objectContaining({ kind: "husk", stamp: { kind: "manual-only", reason: "pre-store-husk" },
+    decision: { action: "blocked", reason: "nested-checkout" } })]);
 });
 
 it.each([false, true])("reports a pre-store work-unit husk blocked for manual cleanup (live namesake=%s)", async live => {

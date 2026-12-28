@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { createDecomposePlanFixture } from "../../../fixtures/decompose-plan.js";
 import { createDecomposeTerminalFixture } from "../../../fixtures/decompose-terminal.js";
+import { createDecomposeExtractionFixture } from "../../../fixtures/decompose-extraction.js";
 import { completeCutMapFixture } from "../../../fixtures/decompose-v4.js";
 import { withCompetingBatch } from "../../../helpers/store/decompose-harness.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
@@ -154,6 +155,32 @@ it.each([false, true])("refuses a read-only destination edit during %s extractio
   expect(lifecycleSuccess(await h.store.version())).toBe(competing);
   const changed = lifecycleSuccess(await h.store.read({ reference: draft.reference }));
   await h.handEdit(changed, draft.content);
+  const fresh = await runStoreDecomposeFinish(h.ctx, "origin");
+  if (fresh.status === "refused" || fresh.result.kind !== "preview") throw Error(JSON.stringify(fresh));
+  expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: fresh.result.applyAuthority }))
+    .toMatchObject({ status: "ok", result: { kind: "applied" } });
+});
+
+it.each([
+  ["retirement", "member-a"], ["retirement", "member-b"], ["retirement", "home"], ["extraction", "member-a"], ["extraction", "home"],
+] as const)("requires fresh %s approval when %s gains a spec during apply", async (shape, slug) => {
+  const h = shape === "extraction" ? await createDecomposeExtractionFixture() : await createDecomposeTerminalFixture({ withHome: slug === "home" });
+  h.ctx.executor.locusPorts = { ...createDefaultLocusPorts(), findHoldingCheckout: async () => ({ kind: "none" as const }) };
+  const destination = lifecycleSuccess(await readWorkUnit(h.store, slug));
+  if (shape === "retirement" && slug === "home") {
+    const draft = lifecycleSuccess(await h.store.read({ reference: recordReferences["work-item/draft"](destination.reference.owner) }));
+    await h.handEdit(draft, `${draft.content}\n## Scope\n\nOwned work.\n`);
+  }
+  const preview = await runStoreDecomposeFinish(h.ctx, "origin");
+  if (preview.status === "refused" || preview.result.kind !== "preview") throw Error(JSON.stringify(preview));
+  let competing: unknown;
+  h.ctx.executor.store = withCompetingBatch(h.store, async () => {
+    await h.seed(recordReferences["work-item/companion"](destination.reference.owner, "spec-ops"), "# Spec\n\n## Acceptance\n\nA later criterion.\n");
+    competing = lifecycleSuccess(await h.store.version());
+  });
+  expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: preview.result.applyAuthority }))
+    .toMatchObject({ status: "refused" });
+  expect(lifecycleSuccess(await h.store.version())).toBe(competing);
   const fresh = await runStoreDecomposeFinish(h.ctx, "origin");
   if (fresh.status === "refused" || fresh.result.kind !== "preview") throw Error(JSON.stringify(fresh));
   expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: fresh.result.applyAuthority }))

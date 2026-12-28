@@ -136,6 +136,7 @@ function buildExec(opts: { clean: boolean; merged: boolean; shippedFromRef?: boo
         stderr: "",
       };
     }
+    if (args[0] === "ls-files") return { stdout: "", stderr: "" };
     if (args[0] === "status") {
       return { stdout: opts.clean ? "" : " M file.ts\n", stderr: "" };
     }
@@ -338,6 +339,7 @@ describe("runStaleWorktreeSweep", () => {
           stderr: "",
         };
       }
+      if (args[0] === "ls-files") return { stdout: "", stderr: "" };
       if (args[0] === "status") return { stdout: "", stderr: "" };
       if (args[0] === "rev-list" && args[1] === "--min-parents=2" && args[3] === `^${baseOid}` && execOptions?.objectAccess === "local-only") return { stdout: "", stderr: "" };
       if (args[0] === "cherry") {
@@ -458,6 +460,7 @@ describe("runStaleWorktreeSweep", () => {
           stderr: "",
         };
       }
+      if (args[0] === "ls-files") return { stdout: "", stderr: "" };
       if (args[0] === "status") return { stdout: "", stderr: "" };
       if (args[0] === "cherry") throw new Error("graph failed");
       if (args[0] === "worktree" && args[1] === "list") {

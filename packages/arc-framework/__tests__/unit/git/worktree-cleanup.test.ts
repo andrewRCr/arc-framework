@@ -121,6 +121,13 @@ describe("cleanup removal observations", () => {
     })).toEqual(expected);
   });
 
+  it("tells a checkout holding another one apart from uncommitted changes", () => {
+    expect(decideWorktreeCleanup({ marker: present,
+      removalCheck: { kind: "refused", reason: "nested-checkout", paths: ["/checkout/inside"] },
+      merged: true, context: "shipped",
+    })).toEqual({ action: "blocked", reason: "nested-checkout" });
+  });
+
   it("reports an unobservable status without granting removal", () => {
     expect(decideWorktreeCleanup({ marker: present,
       removalCheck: { kind: "refused", reason: "unobservable", detail: "status failed" },

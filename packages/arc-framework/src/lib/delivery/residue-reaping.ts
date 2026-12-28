@@ -4,6 +4,8 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import type { GitExec } from "../git/exec.js";
 import type { CanonicalDigest } from "../kernel/index.js";
+import { findCheckoutsInside, readHiddenEdits } from "../git/checkout-work.js";
+import { selectRegistration } from "../git/worktree-removal.js";
 import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
 import {
   reserveDeliveryOperation,
@@ -104,6 +106,38 @@ export function deriveDeliveryResolutionWorkspacePath(input: {
   };
 }
 
+/** read the registration at one gate path, refusing one that isn't detached or that holds another checkout */
+async function readGateRegistration(input: {
+  readonly exec: GitExec;
+  readonly path: string;
+  readonly pathExists: (path: string) => Promise<boolean>;
+}): Promise<DeliveryGateCheckoutObservation> {
+  if (!isAbsolute(input.path)) return { status: "refused", reason: "path-collision" };
+  const expectedPath = resolve(input.path);
+  const roster = await scanRegisteredWorktrees(input.exec);
+  if (!roster.ok) return { status: "refused", reason: "unavailable" };
+  let exists: boolean, registered: (typeof roster.worktrees)[number] | undefined;
+  try {
+    exists = await input.pathExists(expectedPath);
+    registered = selectRegistration(roster.worktrees, expectedPath);
+  } catch {
+    return { status: "refused", reason: "unavailable" };
+  }
+  if (registered === undefined) {
+    return exists
+      ? { status: "refused", reason: "path-collision" }
+      : { status: "absent" };
+  }
+  if (!exists) return { status: "refused", reason: "unavailable" };
+  if (!registered.detached || registered.branch !== null) {
+    return { status: "refused", reason: "attached" };
+  }
+  // git status leaves out another checkout in an ignored folder
+  return (await findCheckoutsInside(roster.worktrees, registered.path)).length !== 0
+    ? { status: "refused", reason: "dirty" }
+    : { status: "observed", head: registered.head };
+}
+
 /**
  * Observe only the registered checkout at one exact derived gate path.
  *
@@ -115,35 +149,14 @@ export async function observeDeliveryGateCheckout(input: {
   readonly path: string;
   readonly pathExists: (path: string) => Promise<boolean>;
 }): Promise<DeliveryGateCheckoutObservation> {
-  if (!isAbsolute(input.path)) return { status: "refused", reason: "path-collision" };
-  const expectedPath = resolve(input.path);
-  const roster = await scanRegisteredWorktrees(input.exec);
-  if (!roster.ok) return { status: "refused", reason: "unavailable" };
-  let exists: boolean;
+  const registered = await readGateRegistration(input);
+  if (registered.status !== "observed") return registered;
+  const path = resolve(input.path);
   try {
-    exists = await input.pathExists(expectedPath);
-  } catch {
-    return { status: "refused", reason: "unavailable" };
-  }
-  const registered = roster.worktrees.find((worktree) => resolve(worktree.path) === expectedPath);
-  if (registered === undefined) {
-    return exists
-      ? { status: "refused", reason: "path-collision" }
-      : { status: "absent" };
-  }
-  if (!exists) return { status: "refused", reason: "unavailable" };
-  if (!registered.detached || registered.branch !== null) {
-    return { status: "refused", reason: "attached" };
-  }
-  try {
-    const { stdout } = await input.exec(
-      "git",
-      ["status", "--porcelain=v1", "--untracked-files=all"],
-      { cwd: expectedPath },
-    );
-    return stdout === ""
-      ? { status: "observed", head: registered.head }
-      : { status: "refused", reason: "dirty" };
+    const { stdout } = await input.exec("git", ["status", "--porcelain=v1", "--untracked-files=all"], { cwd: path });
+    // git status leaves out edits to files marked to hide them
+    const holdsWork = stdout !== "" || (await readHiddenEdits(input.exec, path)).length !== 0;
+    return holdsWork ? { status: "refused", reason: "dirty" } : registered;
   } catch {
     return { status: "refused", reason: "unavailable" };
   }
@@ -173,12 +186,15 @@ export async function removeDeliveryGateCheckout(input: {
         | "remove-failed";
     }
 > {
-  const before = await observeDeliveryGateCheckout(input);
-  if (before.status === "refused") return before;
-  if (before.status === "absent") return { status: "adopted" };
-  if (before.head !== input.expectedHead) return { status: "refused", reason: "head-mismatch" };
+  // the listing comes again last, since a commit, a branch or another checkout can arrive while the contents are read
+  for (const look of [observeDeliveryGateCheckout, readGateRegistration]) {
+    const seen = await look(input);
+    if (seen.status === "refused") return seen;
+    if (seen.status === "absent") return { status: "adopted" };
+    if (seen.head !== input.expectedHead) return { status: "refused", reason: "head-mismatch" };
+  }
   try {
-    await input.exec("git", ["worktree", "remove", "--", resolve(input.path)]);
+    await input.exec("git", ["worktree", "remove", "--", resolve(input.path)], { untrackedFiles: "shown" });
   } catch {
     const afterFailure = await observeDeliveryGateCheckout(input);
     return afterFailure.status === "absent"

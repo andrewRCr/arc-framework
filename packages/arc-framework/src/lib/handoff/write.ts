@@ -15,6 +15,7 @@ import { reportHandoffTripwires } from "./tripwires.js";
 import { isGitObjectId } from "../git/object-id.js";
 import { CommitShaSchema } from "../store/links.js";
 import { handoffWriteStep } from "../store/pre-flip-steps.js";
+import { localCalendarDate } from "../local-calendar-date.js";
 
 /** take in remote state, then write one current work unit's handoff and maintain its selected store locally
  * @param input - authored request and invocation-scoped runtime ports
@@ -53,7 +54,7 @@ export async function runHandoffWrite(input: { cwd: string; request: unknown; st
   const head = await readHead(input);
   if (head === null) return refused("git-head-unresolved", "The checkout's HEAD could not be resolved.",
     "Repair HEAD in the design unit's checkout and retry arc handoff write.");
-  let content = writeMetaSessionContext(meta.content, request.data.sessionContext);
+  let content = writeMetaSessionContext(meta.content, datedSessionContext(request.data.sessionContext));
   content = writeMetaNextAction(content, request.data.nextAction);
   content = writeMetaSessionType(content, request.data.sessionType ?? null);
   content = writeMetaStateAtHandoff(content, version.result);
@@ -91,4 +92,11 @@ async function readHead(input: { cwd: string; exec: GitExec }): Promise<string |
 async function maintainAfterWrite(sync: StoreSyncPort) {
   try { return { maintenance: reportHandoffTripwires({ maintenance: await sync.maintain() }), diagnostics: [] }; }
   catch (error) { return { maintenance: reportHandoffTripwires({}), diagnostics: [`Handoff landed; local maintenance failed: ${error instanceof Error ? error.message : String(error)}`] }; }
+}
+
+function datedSessionContext(context: string): string {
+  // a carried-forward context can start with the previous handoff's stamp
+  const body = context.replace(/^_Written \d{4}-\d{2}-\d{2}\._(?:\r?\n\r?\n|$)/u, "");
+  const date = "_Written " + localCalendarDate(new Date()) + "._";
+  return body === "" ? date : date + "\n\n" + body;
 }

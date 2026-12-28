@@ -90,7 +90,7 @@
     },
     "reference/strategies/arc/strategy-session-operations.md": {
       "classification": "Framework",
-      "pristine_hash": "53666e82a1673cadefc91248f347123acca8743f20fc9166e323b026650cd004"
+      "pristine_hash": "5a0bfc3496cdb165b710c68dcbad9990c44001dc912da264790bbd8537b53370"
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
@@ -194,7 +194,7 @@
     },
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
-      "pristine_hash": "646de6f50695b5a1fb9fdd48af17cdf73d603f17aba2a075e5eb1d0cd2cc0a51"
+      "pristine_hash": "750ccf2e40c690da12db06708f0e6fb4d42b2a92983ab365917a78ba19fa0f17"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
@@ -202,7 +202,7 @@
     },
     "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json": {
       "classification": "Framework",
-      "pristine_hash": "48de4480d2b43e49c00fa965af63a02e506b5329387cc73e828538f703c8fd4f"
+      "pristine_hash": "c6b203ba942d2a55414ec2b91d40f51b3f25c948067b52d786940ec8ebe3b604"
     },
     "system/.internal/harness-hooks/codex-cli/features.config.toml": {
       "classification": "Framework",
@@ -211,6 +211,10 @@
     "system/.internal/harness-hooks/codex-cli/hooks.json": {
       "classification": "Framework",
       "pristine_hash": "0e5b111d8212e58daeeca415fcc7f5545a9cf498f7a4ec92e8add7bccf1ff62f"
+    },
+    "system/.internal/harness-hooks/common/claude-recovery-hold.mjs": {
+      "classification": "Framework",
+      "pristine_hash": "860a83f0548d06eddffb1ec1c590f6c8d873fe001c6de8e3ce50746130d62a60"
     },
     "system/.internal/harness-hooks/common/clear-codex-recovery-pending.mjs": {
       "classification": "Framework",
@@ -228,9 +232,13 @@
       "classification": "Framework",
       "pristine_hash": "573687640ab63d356aedecf798992479f73dea3554d6a1c9fde19ce796e9188d"
     },
+    "system/.internal/harness-hooks/common/pre-tool-use-hold.mjs": {
+      "classification": "Framework",
+      "pristine_hash": "e79d49cc01aecb2e65292c519af36a5eece1ed5955c2c40192b6bed7c6a4faf8"
+    },
     "system/.internal/harness-hooks/common/session-start-compact.mjs": {
       "classification": "Framework",
-      "pristine_hash": "57de6d88b28bdb211b40c1f4a2246f2534584b0fcb0f988e9afde6978641101f"
+      "pristine_hash": "27fdb09e987175fa35c766868b09f7f14bfe4de548d0b6c02151fe59b79a9a47"
     },
     "system/.internal/harness-hooks/common/user-prompt-recover.mjs": {
       "classification": "Framework",
@@ -242,7 +250,7 @@
     },
     "system/.internal/scripts/arc-lib.sh": {
       "classification": "Framework",
-      "pristine_hash": "cf8902e49b89da3aa5405e610b48155d7d5b342d3c8ac1bad5cd98128c848a68"
+      "pristine_hash": "aba6d70056ae7dee497f301575079c023f6b94a05ba2ef496a785cc07145a01f"
     },
     "system/.internal/scripts/validate-config.sh": {
       "classification": "Framework",
@@ -254,7 +262,7 @@
     },
     "system/.internal/scripts/verify-integrity.sh": {
       "classification": "Framework",
-      "pristine_hash": "061701df02a2f65de0d0a2f6652f4df3554d45f092580d038ba1a88d7106c30e"
+      "pristine_hash": "9cc00379800a70c95e6e5a4c232a2cdb00450417cab311212d94f34131bbf3ea"
     },
     "system/.internal/skills/README.md": {
       "classification": "Framework",
@@ -558,7 +566,7 @@
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",
-      "pristine_hash": "5bd53cdef2a3841fb47c9f4afbf4348f8dc09a03a9b284cd35ca11c43d961b69"
+      "pristine_hash": "5b7818541606be50ddaf12a38a9cfb0d199f6365e62363a11ba07231b2e5bb46"
     },
     "system/workflows/arc/initial-setup/02_define-project.md": {
       "classification": "Framework",

@@ -26,7 +26,9 @@ describe.each(["default", "separate"] as const)("ordinary record-free merge in %
     const removed = (await h.b.git(["rev-parse", home.ref])).stdout.trim();
     const incoming = await plantRef(h.b.root, home.ref, auxiliary(home, shape), { parents: [removed], gitDir: h.b.gitDir });
     await h.b.git(["push", h.remoteName, `${incoming.tip}:${home.ref}`]);
-    expect(success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
+    const notices = success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices);
+    expect(notices).toEqual([expect.objectContaining({ kind: "conflict-filed", record: reference })]);
+    expect(notices[0]?.remedy.text).not.toMatch(/edit its file|arc save/iu);
     expect(await h.a.store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     const listed = success(await h.a.store.list({ family: "personal", kind: "personal/conflict-record" }));
     if (!("records" in listed) || listed.records.length !== 1) throw new Error("Expected the retained deletion/change clash");
