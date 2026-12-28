@@ -812,6 +812,11 @@ Reviews and stops:
 - A retry printed before the head moved carries that head's grant for another pass, and is refused.
 - `arc review status --additional-pass` saves the grant before checking it, so a grant that fails there blocks the
   override that would work. No printed step leads to it after a refused completion.
+- A design unit reviewed on its pull request while small, which later grows past the size where ARC suggests splitting a
+  review, has a later difference requested whole without the choice being asked again. A pull-request reviewer only ever
+  reads a change whole.
+- With two pull-request reviewers and no local one, `arc review status` lists both for a later change and prints no
+  request until `--source` names one.
 - A mark survives an edit that changes only spaces inside a criterion's code text.
 - A corrupt reservation file for another unit blocks reviews in that clone until teardown clears it.
 - A failure recorded by an older build shows its internal pass number.
@@ -821,6 +826,8 @@ Reviews and stops:
 
 Publication and landing:
 
+- A launch recorded by hand after publication is claimed is not in the publication record, so its pull-request request is
+  refused without naming a step. The merge stays blocked, and running `arc review pre-publication` again adds it.
 - `arc publish <name>` run from another branch at the same commit, with design tracking on, commits the design copy
   there.
 - A retried reopen closes a newer pull request that someone opened by hand.
