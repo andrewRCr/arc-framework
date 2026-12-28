@@ -210,7 +210,9 @@ type LiveHostedReviewCompletion =
   | (Exclude<HostedReviewCompletion, UnobservedHostedReviewCompletion> & {
     observation: LiveHostedReviewHead & { baseTipSha: string; mergeBase: ObservedMergeBase };
   })
-  | (RefusedHostedReviewCompletion & { reason: "pull-request-head-changed"; observation: LiveHostedReviewHead });
+  | (RefusedHostedReviewCompletion & {
+    reason: "pull-request-head-changed" | "pull-request-base-changed"; observation: LiveHostedReviewHead;
+  });
 
 /** determine whether a hosted completion leaves a starting point */
 export function completeHostedReview(options: HostedReviewGitOptions, request: AdmittedHostedReviewRequest,
@@ -239,6 +241,10 @@ async function completeLiveHostedReview(options: HostedReviewGitOptions, exec: G
   if (pullRequestHeadSha !== request.headSha) {
     const reason = "pull-request-head-changed";
     return { ...refusedCompletion(reason, "The pull request head changed during the hosted review."), reason, observation: head };
+  }
+  if (pullRequestBase !== request.admittedBase) {
+    const reason = "pull-request-base-changed";
+    return { ...refusedCompletion(reason, "The pull request now targets a different base."), reason, observation: head };
   }
   let baseTipSha: string;
   try {

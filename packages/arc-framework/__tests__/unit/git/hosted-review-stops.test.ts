@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import {
   admitHostedReview,
@@ -103,6 +103,17 @@ it("leaves an unobserved completion open without counting a pass and settles it 
   await expect(completeHostedReview(options, open, observed(laterTip))).resolves.toMatchObject({
     kind: "starting-point", countsPass: true, startingPoint: { diffBaseSha: mergeBase, headSha },
   });
+});
+
+it("refuses a retarget without reading the original base tip", async () => {
+  const options = gitOptions();
+  const open = await admitted(options);
+  const observation = { pullRequestHeadSha: headSha, pullRequestBase: "release" };
+  const readBaseTip = vi.fn().mockRejectedValue(new Error("The original base is unavailable."));
+  await expect(completeHostedReview(options, open, { kind: "live", ...observation, readBaseTip }))
+    .resolves.toMatchObject({ kind: "refused-completion", reason: "pull-request-base-changed", observation,
+      countsPass: true, remedy: { kind: "fresh-read" } });
+  expect(readBaseTip).not.toHaveBeenCalled();
 });
 
 it("waits for a complete graph before deciding that a completion's base changed", async () => {
