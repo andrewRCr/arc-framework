@@ -16,8 +16,9 @@
 import { buildErrandNextResult, resolveErrandNext, type ErrandNextResult } from "../commands/errand-next.js";
 import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
-import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
-import { formatErrandQueueReport } from "./errand-queue-report.js";
+import { resolveQueueExecutionOffer } from "../lib/inbox/offer.js";
+import { resolveCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
+import { formatErrandQueueReport, withCloseQueueReport } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
 import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
 import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
@@ -83,7 +84,6 @@ import type { ConfirmedCloseLanding } from "../lib/errand/close-runtime.js";
 import { abandonOrdinaryErrandAtRuntime } from "../lib/errand/abandon-runtime.js";
 import {
   completeErrandTerminalResult,
-  ErrandTerminalResultSchema,
   createErrandTerminalResult,
   createTerminalOperationOutcome,
   ErrandTerminalGenerationSchema,
@@ -1237,7 +1237,7 @@ async function runErrandCloseHandler(
   }
   const inboxContext = { store, identity, now: () => new Date() };
   let captureDisposition: "removed" | "retained" | "absent" = "absent";
-  const queueReport: { value: QueueExecutionOffer | null } = { value: null };
+  const queueReport: { value: CloseQueueOffer | null } = { value: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
@@ -1256,7 +1256,8 @@ async function runErrandCloseHandler(
         settleInbox: async (binding) => {
           if (store.capabilities.stateOffBranch) {
             const origin = observedAuthority?.kind === "authorized" ? observedAuthority.row?.origin : null;
-            const settled = await settleStorePartialCapture({ errand: selected.slug, ...binding, ...(origin !== null && origin !== undefined && "sourceDigest" in origin ? { originEntrySourceDigest: origin.sourceDigest } : {}) }, inboxContext);
+            const settled = await settleStorePartialCapture({ errand: selected.slug, ...binding, ...(origin !== null && origin !== undefined && "sourceDigest" in origin ? { originEntrySourceDigest: origin.sourceDigest } : {}) },
+              { ...inboxContext, checkout: { root: binding.checkoutPath, exec: io.exec, primary: true } });
             captureDisposition = settled.disposition;
             queueReport.value = settled.offer;
             return settled.outcome;
@@ -1300,7 +1301,7 @@ async function runErrandCloseHandler(
     settlement: partialCaptureSettlement(observedAuthority, store.capabilities.stateOffBranch ? captureDisposition : "removed"),
   });
   const completed = completeErrandTerminalResult({ result, ...projection });
-  emitErrandCloseResult(queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed, leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped }), opts.json === true);
+  emitErrandCloseResult(withCloseQueueReport(completed, queueReport.value), opts.json === true);
 }
 
 /**
@@ -1315,7 +1316,7 @@ export async function closeFullProtectionErrand(input: {
   const { cwd, base, identity, io, store, execInput, selected } = input;
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
   const inboxContext = { store, identity, now: () => new Date() };
-  const queueReport: { value: QueueExecutionOffer | null } = { value: null };
+  const queueReport: { value: CloseQueueOffer | null } = { value: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
@@ -1337,8 +1338,9 @@ export async function closeFullProtectionErrand(input: {
       ...(input.landed === undefined ? {} : { landed: input.landed }),
       ...(input.onNotice === undefined ? {} : { onNotice: input.onNotice }),
       onAuthority: (authority) => { observedAuthority = authority; },
-      ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null) => {
-        const offer = await resolveQueueExecutionOffer(inboxContext, parentCheckoutPath);
+      ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => {
+        const offer = await resolveCloseQueueOffer({ ...inboxContext, checkout: { root: primaryCheckoutPath, exec: io.exec, primary: true } },
+          parentCheckoutPath, primary);
         if (offer.status === "refused") return { kind: "refused" as const, reason: `${offer.refusal.condition} ${offer.refusal.remedy.text}` };
         queueReport.value = offer.result;
         return { kind: "ready" as const };
@@ -1401,8 +1403,7 @@ export async function closeFullProtectionErrand(input: {
     },
   });
   const completed = completeErrandTerminalResult({ result, ...projection });
-  return queueReport.value === null ? completed : ErrandTerminalResultSchema.parse({ ...completed,
-    leftOut: queueReport.value.leftOut, skipped: queueReport.value.skipped });
+  return withCloseQueueReport(completed, queueReport.value);
 }
 
 async function resolveCurrentExecutionNextOffer(options: {

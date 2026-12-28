@@ -45,6 +45,7 @@ export interface SettlePartialErrandRuntimeOptions {
   readonly confirmForeignGeneration?: string;
   readonly onAuthority?: (authority: ErrandTerminalAuthority) => void;
   readonly settleInbox: (binding: {
+    readonly checkoutPath: string;
     readonly originEntry: string | null;
     readonly originEntryVersion?: string;
     readonly parentCheckoutPath: string | null;
@@ -118,6 +119,7 @@ export async function settlePartialErrandAtRuntime(
   const release = await checkPrimaryProjectionRelease(options.exec, authority.checkoutPath, options.projectionRemovalSlots);
   if (release !== null) return refusal(operation, "preservation-unproven", release);
   const inbox = await options.settleInbox({
+    checkoutPath: authority.checkoutPath,
     originEntry: authority.row.origin?.entry ?? null,
     ...(authority.row.origin !== null && "version" in authority.row.origin
       ? { originEntryVersion: authority.row.origin.version } : {}),

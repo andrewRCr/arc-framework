@@ -4,7 +4,7 @@ import { writePullNotices } from "../store/pull-consumption.js";
 import type { RemovalRecord } from "../store/removal-record.js";
 import { listRecords, runDecision } from "./decision.js";
 import { withoutEntry } from "./entry-text.js";
-import type { EntryName } from "./left-entry.js";
+import type { QueueReference } from "./queue-ranks.js";
 import { resolveEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { findNamedEntry } from "./named-entry.js";
@@ -14,7 +14,7 @@ import { entryConflictRefusal } from "./conflicts.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
 /** what became of a closing Errand's entry, with its version now when it stays */
-export interface EntryRemoval { disposition: "removed" | "retained" | "absent"; foundVersion?: string }
+export type EntryRemoval = { disposition: "removed"; entry: QueueReference } | { disposition: "retained" | "absent"; foundVersion?: string };
 /** remove the entry a closing partial Errand worked on, using its original source basis and retaining unmatched legacy
  * captures. the removal is recorded as done, by that Errand.
  * @param binding - the Errand's name and its exact authority origin; legacy digest comes from the selected marker
@@ -24,7 +24,7 @@ export interface EntryRemoval { disposition: "removed" | "retained" | "absent"; 
 export async function removePartialOrigin(binding: { errand: string; originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string }, context: InboxContext, legacyDigest?: (content: string, title: string, expectedDigest?: string) => string): Promise<InboxOutcome<EntryRemoval>> {
   if (binding.originEntry === null) return { status: "ok", result: { disposition: "absent" } };
   const qualified = /^(personal|project):([0-9a-f]{8})$/u.exec(binding.originEntry);
-  if (qualified !== null && binding.originEntryVersion !== undefined) return removeFinishedEntry({ list: qualified[1] ?? "", id: qualified[2] ?? "", expectedVersion: binding.originEntryVersion }, binding.errand, context);
+  if (qualified !== null && binding.originEntryVersion !== undefined) return removeFinishedEntry({ inbox: qualified[1] === "project" ? "project" : "personal", id: qualified[2] ?? "", expectedVersion: binding.originEntryVersion }, binding.errand, context);
   const inbox = await resolveEntryList("personal", context);
   if (inbox.status === "refused") return inbox;
   const rows = rowsInList(inbox.result);
@@ -37,17 +37,17 @@ export async function removePartialOrigin(binding: { errand: string; originEntry
   if (row === undefined) return { status: "ok", result: { disposition: "absent" } };
   let matches = false;
   try { matches = legacyDigest?.(inbox.result.saved?.content ?? "", binding.originEntry, binding.originEntrySourceDigest) === binding.originEntrySourceDigest; } catch { /* an unresolvable legacy binding retains its capture */ }
-  return matches ? removeFinishedEntry({ list: "personal", id: row.id, expectedVersion: row.version }, binding.errand, context)
+  return matches ? removeFinishedEntry({ inbox: "personal", id: row.id, expectedVersion: row.version }, binding.errand, context)
     : { status: "ok", result: { disposition: "retained", foundVersion: row.version } };
 }
 
 /** take a finished entry out of its inbox while it is as the Errand saw it. one that changed or
  * hides others stays, and one that has gone is no failure: where it went holds up no close, so no receipt is read. */
-async function removeFinishedEntry(entry: EntryName & { expectedVersion: string }, errand: string, context: InboxContext): Promise<InboxOutcome<EntryRemoval>> {
+async function removeFinishedEntry(entry: QueueReference & { expectedVersion: string }, errand: string, context: InboxContext): Promise<InboxOutcome<EntryRemoval>> {
   const settled = await runDecision({
-    entries: [entry], whenLeft: "write-nothing",
+    entries: [{ list: entry.inbox, id: entry.id, expectedVersion: entry.expectedVersion }], whenLeft: "write-nothing",
     async read() {
-      const list = await resolveEntryList(entry.list, context);
+      const list = await resolveEntryList(entry.inbox, context);
       return list.status === "refused" ? list : { status: "ok", result: { records: list.result, observed: listRecords(list.result) } };
     },
     async judge(named, list) {
@@ -64,7 +64,7 @@ async function removeFinishedEntry(entry: EntryName & { expectedVersion: string 
   const { left: [left], written } = settled.result;
   if (left === undefined) {
     writePullNotices(fillingListWarnings(written?.batch).map(({ reason }) => reason), context.writeNotice);
-    return { status: "ok", result: { disposition: "removed" } };
+    return { status: "ok", result: { disposition: "removed", entry: { inbox: entry.inbox, id: entry.id } } };
   }
   const { code, foundVersion } = left.refusal;
   if (code === "entry-gone") return { status: "ok", result: { disposition: "absent" } };

@@ -22,7 +22,7 @@ import type { InboxContext, InboxOutcome } from "./types.js";
 type Inbox = "personal" | "project";
 
 /** an open Errand that a caller treats as ended: a stored one by its UID, or this clone's partial one, which has only a name */
-export type EndedErrand = { readonly uid: string } | { readonly partial: string };
+export type EndedErrand = { readonly uid: string } | { readonly partial: string; readonly captureSettled?: true };
 
 /** a caller's reader of open work. nothing it reads belongs to finished work or to a checkout. */
 export interface OpenWorkReader {
@@ -56,6 +56,7 @@ export interface EntryReadings extends OpenWorkReader {
  */
 export function shareEntryReadings(context: InboxContext, ended?: EndedErrand): EntryReadings {
   const marker = once(() => readInFlight(context)), closing = ended !== undefined && "partial" in ended ? ended.partial : null;
+  const predictPartialRemoval = ended !== undefined && "partial" in ended && !ended.captureSettled;
   const partial = once(async (): Promise<PartialErrandRead> => {
     const read = await marker();
     return read.kind === "open" && read.errand === closing ? { kind: "none" } : read;
@@ -74,7 +75,7 @@ export function shareEntryReadings(context: InboxContext, ended?: EndedErrand): 
   const home = perKey((selector: string): ReturnType<HomeReader> => selector === "personal" || selector === "project" ? list(selector)
     : readOpenHome(selector, { openWork, record }, context));
   const entryIds = perKey(async (inbox: Inbox) => {
-    const source = await list(inbox), held = closing === null ? null : await marker();
+    const source = await list(inbox), held = predictPartialRemoval ? await marker() : null;
     return source.status === "refused" ? source : idsIn(source.result, inbox, held?.kind === "open" && held.errand === closing ? held : null);
   });
   return { today: localCalendarDate(context.now()), list, entryIds, receipts: once(() => readRoutingReceipts(context)),

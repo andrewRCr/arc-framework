@@ -19,7 +19,7 @@ export interface InboxContext {
   random?: () => number;
   key?: () => string;
   /** the worktree the command runs in, from which the clone's open partial Errand is found; without one, none is looked for */
-  checkout?: { readonly root: string; readonly exec: GitExec };
+  checkout?: { readonly root: string; readonly exec: GitExec; readonly primary?: true };
 }
 /** one listed entry, retaining the exact entry and record mutation bases */
 export const InboxRowSchema = z.strictObject({

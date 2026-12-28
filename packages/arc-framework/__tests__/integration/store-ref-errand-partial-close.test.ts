@@ -71,6 +71,7 @@ it("refuses a damaged queue before removing the capture or releasing the marker"
   const refused = await repairCli(f, close, { store: race.store });
   expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
     reason: "record-malformed", foundVersion: damaged.version, remedy: { text: expect.stringContaining("arc errand queue set") } } });
+  for (const field of ["nextOffer", "leftOut", "skipped", "finished"]) expect(refused.result).not.toHaveProperty(field);
   expect(race.writes).toEqual([]);
   expect(success(await h.context.store.read({ reference: inbox.reference }))).toEqual(before);
   expect(await readWorktreeMarkerGeneration(f.cwd)).toEqual(marker);

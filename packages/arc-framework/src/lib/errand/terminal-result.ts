@@ -55,8 +55,10 @@ const settlement = z.discriminatedUnion("kind", [
 ]);
 
 const restorationField = { restorationCheckoutPath: LocusAbsolutePathSchema.nullable().optional() };
+const finished = z.array(z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string() })).optional();
 const exactSuccess = {
   ...common,
+  finished,
   subject: ErrandTerminalSubjectSchema,
   generation: ErrandTerminalGenerationSchema,
   checkoutPath: LocusAbsolutePathSchema.nullable(),
@@ -84,6 +86,7 @@ export const ErrandTerminalResultSchema = z.union([
     z.strictObject({
       outcome: z.literal("idempotent"),
       ...common,
+      finished,
       subject: z.null(),
       generation: z.null(),
       checkoutPath: z.null(),

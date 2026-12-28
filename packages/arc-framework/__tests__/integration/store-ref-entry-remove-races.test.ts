@@ -248,7 +248,7 @@ describe("an entry that a partial Errand holds in this clone", () => {
   it("is removed by that Errand's close, over an unrelated capture, as done by the Errand", async () => {
     const { h, project, binding } = await held();
     const { context, writes } = raced(h, { rival: () => saveList(h.other, project, text => appendEntry(text, "Inbox", entry(four, "Capture"))) });
-    expect(await removePartialOrigin(binding, inCheckout(context, h.fixture.root))).toEqual({ status: "ok", result: { disposition: "removed" } });
+    expect(await removePartialOrigin(binding, inCheckout(context, h.fixture.root))).toEqual({ status: "ok", result: { disposition: "removed", entry: { inbox: "project", id: three } } });
     expect(await ids(h.context, "project")).toEqual([four]);
     expect(writes).toMatchObject([{ landed: false, merged: [] }, { landed: true, merged: [] }]);
     expect(await recordedRemovals(h.context, three)).toMatchObject([{ id: three, title: "Three", from: { list: "project" }, kind: "done", reason: "small-fix", removedBy: "test-user" }]);

@@ -25,12 +25,13 @@ type PrimaryCheckout = { readonly kind: "found"; readonly path: string } | Exclu
 /**
  * read this clone's open partial Errand and the entry it holds, from any of the clone's worktrees
  * @param input - the root of the worktree asked from, and the executor for the one `git worktree list` that runs when
- *   Git's directory files do not lead to the primary checkout
+ *   Git's directory files do not lead to the primary checkout. A caller that already proved the primary path can supply it directly.
  * @returns the open Errand, none, or the reason neither is known; it never rejects, so each caller decides what an
  *   unreadable answer stops
  */
-export async function readPartialErrand(input: { readonly checkoutRoot: string; readonly exec: GitExec }): Promise<PartialErrandRead> {
-  const primary = await findPrimaryCheckout(input.checkoutRoot, input.exec);
+export async function readPartialErrand(input: { readonly checkoutRoot: string; readonly exec: GitExec; readonly primary?: true }): Promise<PartialErrandRead> {
+  const primary = input.primary === true ? { kind: "found" as const, path: input.checkoutRoot }
+    : await findPrimaryCheckout(input.checkoutRoot, input.exec);
   if (primary.kind !== "found") return primary;
   const read = await readWorktreeMarker(primary.path).catch((error: unknown) => (
     { kind: "malformed" as const, path: resolveWorktreeMarkerPath(primary.path), message: messageOf(error) }));

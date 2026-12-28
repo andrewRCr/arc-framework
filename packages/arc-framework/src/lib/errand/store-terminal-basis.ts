@@ -9,7 +9,7 @@ import { deserializeTransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 
 /** the exact record can be absent only under the legacy no-diagnostic admission rule */
-export type StoreTerminalBasis = { kind: "ready"; record: OrdinaryErrandRecord | null }
+export type StoreTerminalBasis = { kind: "ready"; record: OrdinaryErrandRecord; primary: StoreRecord } | { kind: "ready"; record: null; primary: null }
   | { kind: "refused"; message: string };
 
 /** validate acquisitions independently, then prove only the subject's current claim */
@@ -48,11 +48,11 @@ function validateSubject(saved: StoreRecord, reference: StoreRecord["reference"]
     || decoded.record.claimId !== subject.claimId || decoded.record.owner === undefined) {
     return refused(`Errand ${subject.slug}: the subject record is malformed or its claim or owner is unavailable. Repair the record${decoded.kind === "malformed" ? ` (${decoded.message})` : ""}, then retry.`);
   }
-  return { kind: "ready", record: decoded.record };
+  return { kind: "ready", record: decoded.record, primary: saved };
 }
 /** retain actual diagnostics when the exact subject cannot be resolved */
 export function missingStoreTerminalSubject(slug: string, diagnostics: readonly ListingDiagnostic[]): StoreTerminalBasis {
-  return diagnostics.length === 0 ? { kind: "ready", record: null }
+  return diagnostics.length === 0 ? { kind: "ready", record: null, primary: null }
     : refused(`Errand ${slug} could not be resolved beside Errand listing diagnostics. ${renderDiagnostics(diagnostics)}`);
 }
 function renderDiagnostics(diagnostics: readonly ListingDiagnostic[]): string {

@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { legacyInboxEntryDigest } from "../lib/store/legacy-inbox-origin.js";
 import { removePartialOrigin, type EntryRemoval } from "../lib/inbox/partial-origin.js";
-import { selectQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
+import { selectCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { dropPartialErrandQueueMember } from "../lib/inbox/errand-queue-drop.js";
 import { readQueueState } from "../lib/inbox/queue-storage.js";
 import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
@@ -103,14 +103,15 @@ export async function settleStorePartialCapture(
 ): Promise<{
   outcome: Exclude<PartialErrandInboxSettlement, { kind: "error" }>;
   disposition: EntryRemoval["disposition"];
-  offer: QueueExecutionOffer | null;
+  offer: CloseQueueOffer | null;
 }> {
   // An unreadable queue refuses before the capture is removed, so the refusal leaves the inbox as it found it.
   const queue = await readQueueState(context);
   if (queue.status === "refused") return { outcome: { kind: "refused", entryRefusal: queue.refusal }, disposition: "retained", offer: null };
   const removed = await removePartialOrigin(binding, context, legacyDigest);
   if (removed.status === "refused") return { outcome: { kind: "refused", entryRefusal: removed.refusal }, disposition: "retained", offer: null };
-  const offer = await selectQueueExecutionOffer(queue.result, context, binding.parentCheckoutPath);
+  const offer = await selectCloseQueueOffer(queue.result, context, binding.parentCheckoutPath, { partial: binding.errand,
+    ...(removed.result.disposition === "removed" ? { removed: removed.result.entry } : {}) });
   return { outcome: { kind: removed.result.disposition === "removed" ? "applied" : "idempotent", nextOffer: offer.nextOffer }, disposition: removed.result.disposition, offer };
 }
 

@@ -63,6 +63,13 @@ describe("the entry in flight, by marker", () => {
     expect(await read(root)).toEqual({ kind: "unreadable", reason: expect.stringMatching(/^Cannot find the primary checkout from .*: Git was started/u) });
   });
 
+  it("reads a primary checkout already identified by the caller without rediscovering worktrees", async () => {
+    const root = await primaryCheckout(partialErrandMarker("refresh-fixtures"));
+    await rm(join(root, ".git"), { recursive: true });
+    const binding = { checkoutRoot: root, primary: true as const, exec: async () => { throw new Error("Git was started"); } };
+    expect(await readPartialErrand(binding)).toEqual({ kind: "open", errand: "refresh-fixtures", entry: null });
+  });
+
   it("says nothing is held where the primary checkout has no marker", async () => {
     expect(await read(await primaryCheckout())).toEqual({ kind: "none" });
   });

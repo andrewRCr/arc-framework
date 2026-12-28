@@ -9,7 +9,7 @@ import type { InboxContext, InboxRow, InboxWarning } from "./types.js";
  * @returns the reading; a context that names no worktree finds none open
  */
 export function readInFlight({ checkout }: InboxContext): Promise<PartialErrandRead> {
-  return checkout === undefined ? Promise.resolve({ kind: "none" }) : readPartialErrand({ checkoutRoot: checkout.root, exec: checkout.exec });
+  return checkout === undefined ? Promise.resolve({ kind: "none" }) : readPartialErrand({ checkoutRoot: checkout.root, exec: checkout.exec, primary: checkout.primary });
 }
 
 /** decide whether an entry is in flight: a partial Errand works on it where it lies, so only that Errand's close writes it
