@@ -43,9 +43,10 @@ type BackingRefusal = Extract<StoreCommandResult<null>, { status: "refused" }>;
 
 function publisherRefusal(publisher: RefRemoteDesignation, pointer: string | null): BackingRefusal {
   return { status: "refused", refusal: { code: "role-conflict", class: "recoverable",
-    condition: `${publisher.name} already carries push; backing needs a state move.`,
-    remedy: { text: `Run arc store migrate --to ${pointer ?? "<URL>"} to move state and its designation.`,
-      ...pointer ? { argv: ["arc", "store", "migrate", "--to", pointer] } : {} } } };
+    condition: `${publisher.name} is the configured state publisher.`,
+    remedy: pointer
+      ? { text: "Run arc store migrate --to backing to move state and its designation.", argv: ["arc", "store", "migrate", "--to", "backing"] }
+      : { text: "Set storage.backing_repository to the intended state repository, then run arc store migrate --to backing." } } };
 }
 
 function heldStateRefusal(condition = "State remains in the code repository's refs; backing requires the separate store.", remedy: Remedy = layoutRecoveryRemedy()): BackingRefusal {

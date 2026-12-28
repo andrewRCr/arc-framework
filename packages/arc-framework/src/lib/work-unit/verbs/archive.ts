@@ -119,6 +119,7 @@ export type ArchiveResult =
       nestedParentSwept: string | null;
       /** Non-fatal advisories (e.g. the absent-`--pr-url` backfill notice). */
       warnings: string[];
+      published?: string;
       /** Retry for workspace cleanup after the archived records have persisted. */
       continuation?: { kind: "user-close"; argv: ["arc", "user", "close", string]; reason: string };
 

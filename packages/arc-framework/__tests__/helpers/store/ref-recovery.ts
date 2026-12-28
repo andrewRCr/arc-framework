@@ -69,6 +69,18 @@ export function createRefRecovery(fixture: RefConformanceFixture) {
       repairs.set(id, async () => { reference = record.reference; });
       return { run: () => fixture.store.read({ reference }) };
     }
+    if (id === "multiple-push-addresses") {
+      fixture.remote(true);
+      await seed(fixture, fixture.reference("work-item/meta"));
+      await fixture.store.pull();
+      const remote = fixture.gitDir ? "backing" : "origin";
+      const key = `remote.${remote}.pushurl`;
+      const { stdout: address } = await git("git", ["remote", "get-url", remote]);
+      await git("git", ["config", "--add", key, address.trim()]);
+      await git("git", ["config", "--add", key, "https://example.invalid/state"]);
+      repairs.set(id, async () => { await git("git", ["config", "--replace-all", key, address.trim()]); });
+      return { run: () => fixture.store.push() };
+    }
     if (id === "command-line-capacity") {
       fixture.remote(true);
       await seed(fixture, fixture.reference("work-item/meta"));

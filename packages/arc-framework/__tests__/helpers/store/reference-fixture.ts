@@ -26,6 +26,7 @@ export const referenceDeclarations: FixtureDeclarations = {
     8: "Memory state versions cover every record in the namespace.",
   } }])),
   refusalExclusions: {
+    "multiple-push-addresses": "The single-address check belongs to ref-store publication.",
     "command-line-capacity": "Memory publication launches no native Git process.",
     "checkout-not-writable": "A memory namespace has no checkout write authority.",
     "store-imported": "A memory namespace has no repository whose store an import could seal.",

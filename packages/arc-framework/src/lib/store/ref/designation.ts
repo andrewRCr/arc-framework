@@ -34,6 +34,11 @@ export async function readRefDesignation(context: RefBackendContext, common?: st
   return { storeDirectoryPresent, codeRemote, codeRemotes: code, backing, remotes, pushes: remotes.filter(({ role }) => role === "push") };
 }
 
+/** select the single configured publisher */
+export function statePublisher(designation: RefDesignation): RefRemoteDesignation | undefined {
+  return designation.pushes.length === 1 ? designation.pushes[0] : undefined;
+}
+
 /** Configuration-only stops precede any fetch or publication. */
 export function refDesignationStop(designation: RefDesignation): SyncState | null {
   if (designation.storeDirectoryPresent && designation.pushes.some(({ name, repository }) => repository === "code" && name === designation.codeRemote)) return {
@@ -48,7 +53,7 @@ export function refDesignationStop(designation: RefDesignation): SyncState | nul
 /** Name the competing publication grants and the setting that resolves their layout ambiguity. */
 export function ambiguousDesignation(designation: RefDesignation): { condition: string; remedy: Remedy } {
   return { condition: `Remotes ${designation.pushes.map(({ name }) => name).join(", ")} each carry push, so no one layout is designated.`,
-    remedy: { text: "Set all but the intended state remote off with arc store remote <name> off, then retry." } };
+    remedy: { text: "Keep push on the current state publisher and set the other push roles to off with arc store remote <name> off. To move state, then run arc store migrate --to <remote>." } };
 }
 
 /** Presence alone selects an installed store; filesystem failures remain visible. */

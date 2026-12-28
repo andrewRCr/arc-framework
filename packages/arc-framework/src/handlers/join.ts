@@ -4,6 +4,7 @@
  * @module
  */
 
+import { statePublisherNote } from "../commands/store-ports.js";
 import { confirmPersonalIdentity } from "./identity-setup.js";
 import * as p from "../lib/terminal.js";
 import { joinIdentityPromptSite, joinIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
@@ -147,7 +148,8 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
     });
 
     spinner.stop("Workspace setup complete.");
-    p.note(buildPostJoinMessage(result), "What's next");
+    const publisher = result.stateOffBranch ? `\n\n${await statePublisherNote(cwd)}` : "";
+    p.note(buildPostJoinMessage(result) + publisher, "What's next");
   } catch (err) {
     spinner.stop("Setup failed.");
     if (isHandledError(err)) return;

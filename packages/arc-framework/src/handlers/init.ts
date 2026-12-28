@@ -4,6 +4,7 @@
  * @module
  */
 
+import { statePublisherNote } from "../commands/store-ports.js";
 import { confirmPersonalIdentity } from "./identity-setup.js";
 import { formatDryRunReport, formatReconfigurationReport } from "./reconfigure-report.js";
 import * as p from "../lib/terminal.js";
@@ -117,7 +118,8 @@ export async function handleInit(
     }
 
     spinner.stop("Installation complete.");
-    p.note(buildPostInitMessage(result), "What's next");
+    const publisher = result.stateOffBranch ? `\n\n${await statePublisherNote(cwd)}` : "";
+    p.note(buildPostInitMessage(result) + publisher, "What's next");
   } catch (err) {
     if (err === interruption.signal.reason && interruption.signal.aborted) return;
     spinner.stop("Setup failed.");

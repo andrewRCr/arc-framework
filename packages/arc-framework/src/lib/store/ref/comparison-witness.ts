@@ -1,6 +1,6 @@
 /** Transient authority for deferred writes to a source-specific comparison namespace. */
 import type { RefBackendContext } from "./context.js";
-import { readRefDesignation, type RefRemoteDesignation } from "./designation.js";
+import { readRefDesignation } from "./designation.js";
 import { EffectiveTransportError, readNamedTransport, readRemoteTransports, resolveLiteralTransport, resolveTransport } from "./effective-transport.js";
 import { AdvisoryLockTimeoutError, DEFAULT_MAX_WAIT_MS } from "../../advisory-lock.js";
 import { REF_SYNC_DEADLINE_MS, RefSyncDeadlineError } from "./sync-deadline.js";
@@ -102,12 +102,8 @@ async function readComparisonSource(physical: RefBackendContext, expected: Named
     if (!transport.fetchUrl) throw new EffectiveTransportError(remote.name, "fetch", "has no effective URL");
     if (expected.fetchUrl !== undefined && transport.fetchUrl !== expected.fetchUrl) return null;
     return { name: remote.name, repository: remote.repository, url: remote.url, fetchUrl: transport.fetchUrl,
-      ..."pushUrls" in transport ? { pushUrls: publicationReceivers(remote, designation.codeRemote, transport.pushUrls) } : {} };
+      ..."pushUrls" in transport ? { pushUrls: [...new Set(transport.pushUrls)] } : {} };
   });
-}
-
-function publicationReceivers(remote: RefRemoteDesignation, codeRemote: string | null, pushUrls: string[]): string[] {
-  return remote.repository === "code" && remote.name !== codeRemote ? pushUrls.slice(0, 1) : pushUrls;
 }
 
 async function publicationTargetMatches(physical: RefBackendContext, source: ComparisonSource, target: string): Promise<boolean> {
@@ -115,7 +111,7 @@ async function publicationTargetMatches(physical: RefBackendContext, source: Com
     const names = (await physical.exec("git", ["remote"], { cwd: physical.checkoutRoot, objectAccess: "local-only" })).stdout.split(/\r?\n/u);
     const receivers = names.includes(target) ? await readNamedTransport(physical, target, "push")
       : await resolveLiteralTransport(physical, target, "push");
-    return JSON.stringify(receivers) === JSON.stringify(source.pushUrls);
+    return JSON.stringify([...new Set(receivers)]) === JSON.stringify(source.pushUrls);
   });
 }
 

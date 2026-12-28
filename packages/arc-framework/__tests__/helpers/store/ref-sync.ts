@@ -151,3 +151,26 @@ function relocate(value: unknown, from: string, to: string): unknown {
   if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, relocate(item, from, to)]));
   return value;
 }
+
+/** configure the chosen state publisher and a second receiver */
+export async function refPublicationFixture(kind: "origin" | "backing" | "secondary" | "worktree") {
+  const h = await refSyncFixture(kind === "backing" || kind === "secondary" ? "separate" : "default");
+  const mirror = join(h.a.root, "mirror.git");
+  await h.a.exec("git", ["init", "--bare", mirror]);
+  let publisher = h.a, name = h.remoteName;
+  if (kind === "secondary") {
+    await h.a.git(["remote", "remove", "backing"]);
+    await h.a.exec("git", ["config", "remote.origin.arc-state", "off"]);
+    await h.a.exec("git", ["remote", "add", "second", h.origin]);
+    await h.a.exec("git", ["config", "remote.second.arc-state", "push"]);
+    name = "second";
+  }
+  if (kind === "worktree") {
+    const root = join(dirname(h.a.root), "worktree");
+    await h.a.exec("git", ["config", "extensions.worktreeConfig", "true"]);
+    await h.a.exec("git", ["worktree", "add", "--detach", root]);
+    publisher = await createRefSyncCheckout(root, "default", h.origin);
+  }
+  const configure = (args: string[]) => kind === "backing" ? publisher.git(args) : publisher.exec("git", args);
+  return { ...h, mirror, publisher, name, configure };
+}
