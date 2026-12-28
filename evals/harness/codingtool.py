@@ -2,7 +2,7 @@ import json
 import re
 import subprocess
 import tempfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -196,3 +196,70 @@ def read_session(home: Path) -> Session:
                 call = ToolCall(block["id"], block["name"], block["input"])
                 tools.setdefault(call.id, call)
     return Session(tuple(calls.values()), tuple(tools.values()), any(_usage_limit(row) for row in rows))
+
+
+_FENCE = re.compile(r"\A```(?:json)?\s*\n(.*)\n```\Z", re.S)
+
+
+@dataclass(frozen=True)
+class Answer:
+    value: dict | None = None
+    usage_limit: bool = False
+    calls: tuple[ModelCall, ...] = ()
+    stopped: str | None = None
+
+
+def ask(prompt: str, *, system: str, role: str, folder: Path, endpoint: Endpoint,
+        stop: Callable[[], str | None] | None = None) -> Answer:
+    """ask for one JSON object using a fresh role home"""
+    from . import sandbox
+
+    if stop and (reason := stop()):
+        return Answer(stopped=reason)
+
+    tools = toolset.check()
+    model = MODELS[role]
+    home, tmp = folder / role / "home", folder / role / "tmp"
+    for path in (home, tmp):
+        path.mkdir(mode=0o700, parents=True)
+    (tmp / "system.txt").write_text(system, encoding="utf-8")
+    argv = [tools.program, "-p", "--model", model, *NO_TOOLS, "--max-turns", "1",
+            "--setting-sources", "", "--system-prompt-file", "/tmp/system.txt", "--output-format", "json"]
+    binds = [(home, sandbox.HOME, True), (tmp, "/tmp", True)]
+    # the caller owns retries, including failures after a stream starts
+    env = {"TMPDIR": "/tmp", "CLAUDE_CODE_MAX_RETRIES": "0", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
+           "CLAUDE_CODE_NO_MODEL_FALLBACK": "1", "CLAUDE_CODE_DISABLE_REFUSAL_RETRY": "1"}
+    data = prompt.encode()
+    reason, out = None, b""
+    with sandbox.filtered(argv, tools=tools, binds=binds, cwd="/tmp", endpoint=endpoint,
+                          log=home.parent / "egress.log", env=env, timeout=300) as process:
+        while True:
+            try:
+                out, _ = process.communicate(data, timeout=1)
+                break
+            except subprocess.TimeoutExpired:
+                data = None
+                reason = stop() if stop else None
+                if reason or usage_limited(home):
+                    process.kill()
+                    break
+
+    def invalid_constant(value: str) -> None:
+        raise ValueError(f"Invalid JSON constant {value}")
+
+    session = read_session(home)
+    value = None
+    if not process.returncode and not reason and not session.usage_limit:
+        try:
+            result = json.loads(out)
+            # the CLI can report success after continuing from an empty first turn
+            if (result["type"] == "result" and result["subtype"] == "success"
+                    and not result["is_error"] and result["num_turns"] == 1):
+                # a model often puts the object it was asked for in a code block
+                text = _FENCE.sub(r"\1", result["result"].strip())
+                reply = json.loads(text, parse_constant=invalid_constant)
+                if isinstance(reply, dict):
+                    value = reply
+        except (ValueError, KeyError, TypeError, RecursionError):
+            pass
+    return Answer(value, session.usage_limit, session.calls, reason)
