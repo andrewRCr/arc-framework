@@ -767,14 +767,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   share are recorded without failing; the share stays unset until the first derivation sets it. The Linux timing job
   keeps its own verdict, which the timing suites' owner sets. Commit `8919f91b26`.
 
-### `[ ]` **6.3 Print the derivation script's lists — § 8.4, § 8.7**
+### `[x]` **6.3 Print the derivation script's lists — § 8.4, § 8.7**
 
 - _Goal:_ Each run of the script prints what could come down and every list a session acts on, so lowering stays a
   reviewed change and nothing the script could not settle goes unseen.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
 
-    - `[ ]` **6.3.R Build A13's come-down rules (A13)**
+    - `[x]` **6.3.R Build A13's come-down rules (A13)**
         - `come-down.ts` lists each declaration, project default and factor that the run's result would allow lower,
           each tested alone from the classes and factors the run leaves after its own raises and its placed defaults, a
           factor at its fitted value with a note on the limits no sample measures, and gives each withheld factor's
