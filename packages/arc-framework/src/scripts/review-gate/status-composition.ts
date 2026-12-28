@@ -15,7 +15,7 @@ import {
   type EvidenceOverlapObservation,
 } from "../../lib/evidence-applicability/index.js";
 import { analyzeRevisionOverlap, type RevisionOverlapResult } from "../../lib/git/base-overlap.js";
-import type { GitExec, RawGitExec } from "../../lib/git/exec.js";
+import { getCurrentBranch, type GitExec, type RawGitExec } from "../../lib/git/exec.js";
 import { observeGitMergeFeasibility } from "../../lib/git/merge-feasibility.js";
 import { isGitProcessError } from "../../lib/git/process-error.js";
 import { isGitObjectId } from "../../lib/git/object-id.js";
@@ -867,7 +867,8 @@ export function createReviewStatusPort(
           memberLookup,
         });
         if (detail !== undefined) throw new Error(detail);
-        if (advance !== undefined) {
+        if (advance !== undefined && (advance.ancestorSha !== null
+          || await getCurrentBranch((command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd })) === target.headRef)) {
           return await readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec,
             localCodeReaderUnavailable, repository: target.repository });
         }

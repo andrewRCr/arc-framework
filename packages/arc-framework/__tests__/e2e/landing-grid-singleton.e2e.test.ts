@@ -133,20 +133,23 @@ it.each([
   // publication moved to the fix head under the terms approved before it, with no second publication ask
   expect(await publicationOf(f)).toEqual({ ...approved, headSha: fixHead });
   const settled = await d.next(reopened) ?? {};
-  const blocked = await d.next(settled) ?? {};
-  expect(blocked).toMatchObject({ state: "blocked", reason: "review-closure-open", payload: { closure: {
-    blockers: [{ kind: "criteria-marks-owed", headSha: fixHead, remedy: expect.stringContaining("marks-only") }],
-  } } });
+  const blocker = { kind: "criteria-marks-owed", headSha: fixHead, remedy: expect.stringContaining("marks-only") };
+  expect(settled).toMatchObject({ state: "blocked", routedObligation: { closureBlocker: blocker } });
+  const checkpointArgs = ["integrate", "checkpoint", f.owner.name];
+  const blocked = await d.enter(checkpointArgs);
+  expect(blocked).toMatchObject({ state: "blocked", reason: "review-closure-open", payload: { closure: { blockers: [blocker] } } });
   const witness = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "marks-only" }));
   expect(witness).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
-  const checkpoint = await d.next(settled) ?? {};
+  const current = await d.next(settled) ?? {};
+  expect(current).toMatchObject({ state: "settled" });
+  const checkpoint = await d.next(current) ?? {};
   expect(checkpoint).toMatchObject({ state: "ready", payload: { approvedHead: fixHead, landingReads: { marks } } });
   expect(await d.next(checkpoint)).toMatchObject({ state: "merged" });
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
   expect(d.stops()).toEqual(["push", "commit", "push"]);
   // each pull-request pass is the status's own action, which its next action says to submit unchanged
   expect(d.entries()).toEqual(["review pre-publication", ...sizings(1), ...(sources.length === 1 ? [] : ["review launch"]),
-    "review hosted request", ...sizings(1), "review hosted request", ...sizings(1), "review launch"]);
+    "review hosted request", ...sizings(1), "review hosted request", "integrate checkpoint", ...sizings(1), "review launch"]);
   expect([preparedReads(d), await reviewer.requests()]).toEqual([0, 2]);
 }, testTimeout);
 

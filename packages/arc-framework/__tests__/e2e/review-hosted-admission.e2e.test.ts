@@ -221,12 +221,13 @@ it.each(["errand", "singleton"] as const)("reports no read owed for a clean and 
   expect(await fixture.launches()).toEqual(before);
 }, testTimeout);
 
-it("leaves the unpushed singleton head clear when code review is off", async () => {
+it("requires the author's walk on an unpushed singleton head with code review off", async () => {
   const fixture = await hostedCheckout(undefined, maxPasses, "singleton", "", undefined, true, true);
   await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
   const headSha = await fixture.git("rev-parse", "HEAD");
-  expect(readResult(await fixture.statusAt(headSha), 0)).toMatchObject({ state: "local-review-current",
-    nextAction: "none", localReadRequired: false, target: { headSha } });
+  expect(readResult(await fixture.statusAt(headSha), 0)).toMatchObject({ state: "blocked", nextAction: "stop",
+    target: { headSha }, detail: expect.stringContaining("Record the author's criteria walk"),
+    remedy: { argv: ["arc", "review", "pre-publication", fixture.workItem.name] } });
 }, testTimeout);
 
 it("uses a credited hosted pair ahead of an older local pair", async () => {

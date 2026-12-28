@@ -2,7 +2,8 @@
 
 import { attemptsObligationLevel, boundObligationLevel, type ObligationLevelBind } from "./status-obligation-level.js";
 import { sameOwner } from "../../lib/store/identity.js";
-import { matchingOrdinaryErrand, readStoredStatusErrandSelection, type ErrandStatusSelection } from "./status-errand-selection.js";
+import { matchingOrdinaryErrand, projectErrandHostedAwait, readFirstErrandStatus, readStoredStatusErrandSelection,
+  type ErrandStatusSelection } from "./status-errand-selection.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./runtime/invocation.js";
@@ -50,7 +51,7 @@ import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
-import { projectStatusClosure, readStatusClosure } from "./status-singleton.js";
+import { projectStatusClosure, readAcceptedStopStatus, readStatusClosure } from "./status-singleton.js";
 import { producerReviewTerms } from "./runtime/owed-complete-pass.js";
 import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { projectGitReviewContributionApplicability } from "./policy/git-review-contribution-applicability.js";
@@ -792,6 +793,7 @@ type ErrandRoutedObligationInput = ReviewInvocationInput & {
 export async function readErrandRoutedObligation(options: ErrandRoutedObligationInput): Promise<RoutedReviewObligation | null> {
   const obligation = await readClaimedErrandObligation(options);
   if (obligation?.state !== "review-required" && obligation?.state !== "approval-required") return obligation;
+  if ("awaitAction" in obligation) return obligation;
   // a malformed list is not an off value, so it leaves the obligation standing
   const sources = getArcConfigField("review.standard_sources").schema.safeParse(
     (await readConfigSettings(options.cwd)).settings["review.standard_sources"]);
@@ -833,10 +835,12 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
     if (failure !== null) return failure;
     const open = await readUnconfiguredErrandStatus({ ...input, exec, repositoryId });
-    if (open !== undefined) return open;
+    if (open !== undefined && !("openLook" in open && open.openLook.kind === "code-read-pending")) return open;
     const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     if (progress.status === "recorded") input.bindObligationLevel?.(attemptsObligationLevel(progress.attempts));
+    const intervention = projectErrandHostedAwait(input, repositoryId, selected.record, progress) ?? open;
+    if (intervention !== undefined) return intervention;
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
     if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
     const standing = family.mode === "stored" && selected.workItem !== undefined
@@ -851,9 +855,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     const comparisonRoute = await routeErrandComparison({ ...input, ...grants, exec, comparison: actComparison, selectCorrectionSource,
       standardReview: standing?.credited === undefined ? undefined : producerReviewTerms(standing.credited) });
     if (comparisonRoute !== undefined) return comparisonRoute;
-    if (progress.status === "unrecorded") {
-      return { state: "review-required", detail: "No standard review is recorded for this Errand head.", comparison };
-    }
+    if (progress.status === "unrecorded") return await readFirstErrandStatus(input, comparison);
     if ((progress.attempts.length === 0 && progress.completedPasses > 0)
       || (actComparison?.kind === "carries" && standing?.credited?.target.headSha !== input.target.headSha)) {
       const continuation = await readUnreviewedErrandHead({
@@ -1007,10 +1009,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     return policy.state === "pass-complete"
       ? { state: "settled", detail: "The exact Errand standard-review lane is settled by verified convergence.",
         ...(comparison?.kind === "carries" ? { comparison } : {}) }
-      : {
-        state: "review-required",
-        detail,
-      };
+      : { state: "review-required", detail };
   } catch (error) {
     if (errandSelected && error instanceof FrontlineReviewWorkError) error.vehicle ??= "Errand";
     rethrowNativeRefusal(error);
@@ -1026,7 +1025,7 @@ async function readUnconfiguredErrandStatus(input: ErrandRoutedObligationInput &
   const { settings } = await readConfigSettings(input.cwd);
   if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) return undefined;
   const stopComparison = await readAcceptedStopComparison({ ...input, owner, headSha, baseTipSha: input.currentBaseOid });
-  const closure = await readStatusClosure({ ...input, owner, headSha, stopComparison,
+  const closure = await readStatusClosure({ ...input, owner, headSha, stopComparison, hasPullRequest: true,
     ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
   const [blocker] = closure.blockers;
   if (blocker === undefined) return undefined;
@@ -1050,7 +1049,7 @@ async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
     return blocked("The Errand identity's branch moved during review status composition.");
   }
   const { acceptedStop, comparison } = stop;
-  if (comparison.kind === "carries") return projectAcceptedStopStatus({ ...input, owner }, stop);
+  if (comparison.kind === "carries") return readAcceptedStopStatus({ ...input, owner, headSha: target.headSha }, stop, "errand");
   return projectErrandComparisonRefusal(comparison, acceptedStop);
 }
 

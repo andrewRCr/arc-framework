@@ -396,7 +396,9 @@ describe("Errand review status", () => {
     const pending = await readRoutedObligation(root, exec, target, 42);
     expect(pending).toEqual({
       state: "review-required",
-      detail: "The exact Errand standard-review lane is not settled.",
+      scope: "errand",
+      detail: "Await the codex-pr review already requested on this pull request.",
+      awaitAction: { schemaVersion: 1, handle },
     });
 
     await recordHostedAwaitAttempt(store, {
@@ -529,7 +531,7 @@ describe("Errand review status", () => {
     await git(root, ["switch", branch]);
     await expect(readRoutedObligation(root, exec, target, 42)).resolves.toMatchObject({
       state: "review-required",
-      detail: "No standard review is recorded for this Errand head.",
+      detail: "Request the first standard review from codex-pr on the pull request.",
     });
 
     await mkdir(join(root, ".arc", "system"), { recursive: true });

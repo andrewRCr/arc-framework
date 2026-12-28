@@ -272,7 +272,7 @@ async function readPerformedFixClosure(input: ClosureInput, code: CodeClosure, r
     return { blockers: [] };
   }
   const standing = await readLatestReviewStartingPoint({ ...input, outcomes });
-  const source = closureLaterSource(input, sources);
+  const source = closureLaterRead(input, sources);
   const next = await codeFixReadRemedy(input, standing, settings["branch.base"], headSha, singleton, source);
   return { blockers: next === null ? [] : unread.map(({ fact, findings }) =>
     ({ ...fact, ...next, findingIds: [...findings], kind: "code-fix-read-owed" })) };
@@ -316,12 +316,12 @@ async function hasCompletedFixRead(input: ClosureInput, fix: CodeFix, reads: Cod
 }
 
 async function codeFixReadRemedy(input: ClosureInput, standing: Awaited<ReturnType<typeof readLatestReviewStartingPoint>>,
-  baseRef: string, headSha: string, singleton: boolean, laterRead: LaterReviewSource):
+  baseRef: string, headSha: string, singleton: boolean, { laterRead, remedy }: LaterRead):
 Promise<{ remedy: string; laterRead?: LaterReviewSource } | null> {
   if (standing.kind === "unavailable") return { remedy: `${standing.detail} Restore the reviewed commits, then retry.` };
   const rerun = { laterRead, remedy: laterRead.kind === "local"
     ? "Use arc review local prepare for the code fix's read at the current head, or obtain an Owner-accepted stop."
-    : laterReadRemedy(laterRead) };
+    : remedy };
   if (standing.startingPoint === null) return rerun;
   const verdict = await compareReviewToHead({ ...input, rawExec: input.reads?.rawExec(), currentHeadSha: headSha, startingPoint: standing.startingPoint,
     baseTipSha: input.baseTipSha ?? await (input.readObservedBaseTip?.() ?? readLocalReviewBaseTip({ ...input, baseRef })),
@@ -331,9 +331,16 @@ Promise<{ remedy: string; laterRead?: LaterReviewSource } | null> {
   return verdict.kind === "reconcile-first" ? { remedy: verdict.remedy } : rerun;
 }
 
-function closureLaterSource(input: ClosureInput, sources: readonly string[]): LaterReviewSource {
-  return selectLaterReviewSource({ sources, hasPullRequest: input.hasPullRequest ?? input.act === "merge",
+interface LaterRead { laterRead: LaterReviewSource; remedy: string }
+
+/** the reader of an owed read with its ways on, which name the pull request's reviewer before there is a pull request to run it on */
+function closureLaterRead(input: ClosureInput, sources: readonly string[]): LaterRead {
+  const laterRead = selectLaterReviewSource({ sources, hasPullRequest: input.hasPullRequest ?? input.act === "merge",
     localCodeReaderUnavailable: input.localCodeReaderUnavailable });
+  const unopened = laterRead.kind === "accepted-stop" && sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  return { laterRead, remedy: unopened ? "No local reader can run the owed read. Leave it to the pull request's reviewer by recording "
+    + "arc review launch - with localCodeReaderUnavailable: true, or obtain an Owner-accepted stop through arc review stop."
+    : laterReadRemedy(laterRead) };
 }
 
 function responseBlockers(launch: ReviewLaunch, outcome: ReviewOutcome, approval: ReviewEvidence | undefined): ReviewClosure["blockers"] {
@@ -489,17 +496,17 @@ function comparisonActBlockers(input: ClosureInput, routes: Omit<ReviewClosure, 
   if (comparison.kind === "none" && expectsRead && runnableReviewSources(sources, input.localCodeReaderUnavailable).length === 0) {
     return [unreadableFirstLook(headSha)];
   }
-  const laterRead = closureLaterSource(input, sources);
+  const later = closureLaterRead(input, sources);
   const blocker = ended?.kind === "ended" && ended.next === "complete-pass"
-    ? firstPassAfterStop(headSha, laterRead)
-    : comparisonBlocker(comparison, headSha, expectsRead, laterRead);
+    ? firstPassAfterStop(headSha, later)
+    : comparisonBlocker(comparison, headSha, expectsRead, later);
   return blocker === null ? [] : [blocker];
 }
 
-function firstPassAfterStop(headSha: string, laterRead: LaterReviewSource): ReviewClosure["blockers"][number] {
+function firstPassAfterStop(headSha: string, { laterRead, remedy }: LaterRead): ReviewClosure["blockers"][number] {
   return { kind: "code-read-owed", headSha, laterRead, remedy: laterRead.kind === "local"
     ? "Run arc review local prepare for a complete pass at this head, then retry."
-    : laterReadRemedy(laterRead) };
+    : remedy };
 }
 
 /** a required first look no configured reader can run, whose only exit is an accepted stop */
@@ -567,17 +574,17 @@ function unavailableComparisonBlocker(
 }
 
 function comparisonBlocker(comparison: NonNullable<ReviewClosure["comparison"]>, headSha: string, expectsRead: boolean,
-  laterRead?: LaterReviewSource):
+  later?: LaterRead):
 ReviewClosure["blockers"][number] | null {
   switch (comparison.kind) {
     case "carries": return null;
     case "none": return expectsRead ? { kind: "code-read-owed", headSha,
       remedy: "Run arc review local prepare for the required code read at this head, then retry." } : null;
     case "difference":
-    case "conflicted-reapplication": return { kind: "code-read-owed", headSha, laterRead,
-      remedy: laterRead === undefined || laterRead.kind === "local"
+    case "conflicted-reapplication": return { kind: "code-read-owed", headSha, laterRead: later?.laterRead,
+      remedy: later === undefined || later.laterRead.kind === "local"
         ? "Run arc review local prepare to read the difference and any conflicted paths from the last credited review, then retry."
-        : laterReadRemedy(laterRead) };
+        : later.remedy };
     case "reconcile-first": return { kind: "base-reconcile-owed", headSha, remedy: comparison.remedy };
     case "could-not-run": return unavailableComparisonBlocker(comparison, headSha);
   }

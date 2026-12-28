@@ -456,3 +456,17 @@ it("keeps a published stop and its approved fix visible before the fix is perfor
     routedObligation: { detail: expect.stringContaining(stopReason),
       acceptedStop: { kind: "holds", decisionKey: stop.reference.key, risk: { reason: stopReason } } } });
 }, testTimeout);
+
+it("names the first hosted reader and awaits the exact pending Errand request", async () => {
+  const fixture = await hostedCheckout();
+  const first = readResult(await fixture.status(), 0);
+  expect(first).toMatchObject({ routedObligation: { detail: expect.stringContaining("codex-pr on the pull request") } });
+  const requested = await firstRequest(fixture, false);
+  const pending = readResult(await fixture.status(), 0);
+  expect(pending).toMatchObject({ nextAction: "review-hosted-await", action: requested.action });
+  await fixture.deliverReceipt({});
+  const settled = readResult(await runPrinted(fixture, { argv: ["arc", "review", "hosted", "await", "-"],
+    stdin: pending.action }), 0);
+  expect(settled).toMatchObject({ state: "clean" });
+  expect(readResult(await fixture.status(), 0)).toMatchObject({ routedObligation: { state: "settled" } });
+}, testTimeout);

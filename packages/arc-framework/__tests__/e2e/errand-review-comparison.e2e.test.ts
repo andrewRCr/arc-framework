@@ -768,12 +768,9 @@ it("distinguishes review owed from an Errand's open look after sources are turne
   const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   await writeFile(join(fixture.cwd, ".arc", "system", "arc-config.yml"),
     "branch.base: main\nbranch.protection: full\nreview.standard_sources: []\n");
-  const checkOpen = async (kind: string) => {
+  const checkOpen = async (kind: string, expected: object) => {
     const status = await fixture.status();
-    expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({
-      state: "blocked", nextAction: "stop",
-      routedObligation: { scope: "errand", openLook: { kind, headSha: fixture.headSha } },
-    });
+    expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject(expected);
     for (const errandAct of ["push", "merge"]) {
       const result = await fixture.resolve({
         schemaVersion: 1, errandAct, lane: "standard", standardReview, completedPasses: 0, attempts: [],
@@ -784,11 +781,13 @@ it("distinguishes review owed from an Errand's open look after sources are turne
       });
     }
   };
-  await checkOpen("code-read-pending");
+  await checkOpen("code-read-pending", { state: "review-required", nextAction: "review-hosted-await",
+    routedObligation: { scope: "errand", awaitAction: { handle: { provider: "codex-pr", target: { headSha: fixture.headSha } } } } });
   await fixture.deliverReceipt({ finding: true });
   const result = await fixture.awaitReview(requested.action);
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-  await checkOpen("findings-undisposed");
+  await checkOpen("findings-undisposed", { state: "blocked", nextAction: "stop",
+    routedObligation: { scope: "errand", openLook: { kind: "findings-undisposed", headSha: fixture.headSha } } });
 }, 120_000);
 
 it("shows no reviewer disclosure at the Errand's merge ask", async () => {

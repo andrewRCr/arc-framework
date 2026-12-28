@@ -220,9 +220,9 @@ it.each([
     const { d, reviewer } = landing;
     const { values, fixHead } = await readSingletonFix(f, landing, choice, grade);
     // publication is claimed, so the second workflow re-enters by the unit's name, which moves it to the fix head
+    await recordFreshMarks(d);
     const claimed = await d.enter(["review", "pre-publication", slug]);
     const settled = await follow(d, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
-    await recordFreshMarks(d);
     expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
     expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "disposition", "merge"]);
     expect([preparedReads(d), await reviewer.requests()]).toEqual([1, 1]);
@@ -348,9 +348,9 @@ it("takes a published singleton's next complete pass with its local source after
   const complete = await follow(d, granted, { values });
   expect(complete, JSON.stringify(d.arms)).toMatchObject({ state: "advisory-complete", nextAction: "none" });
   // the lane's progress moved, so the author returns with the same judgments
+  await recordFreshMarks(d);
   const claimed = await d.enter(f.prePublication, undefined, null);
   const settled = await follow(d, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
-  await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, settled)).toBe(fixHead);
   expect(await reviewer.requests()).toBe(0);
 }, testTimeout);

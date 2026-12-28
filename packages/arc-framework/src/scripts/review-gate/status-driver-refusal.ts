@@ -51,7 +51,9 @@ export function projectLaterReviewStatus(submitted: Pick<ReviewStatusPolicyJudgm
       ?? { state: "review-required", scope, laterRead, detail: "Request the complete hosted read of the later change.",
         action: laterHostedAction(input, { repository, pullRequest, headSha }, published, provider) };
   }
-  return { state: laterRead.kind === "accepted-stop" ? "blocked" : "review-required", laterRead, detail: laterReadRemedy(laterRead) };
+  const choice = laterRead.kind === "hosted" && laterRead.sources.length > 1 && input.sourceId === undefined
+    ? `Choose ${laterRead.sources.join(" or ")} by naming it with --source on status. ` : "";
+  return { state: laterRead.kind === "accepted-stop" ? "blocked" : "review-required", laterRead, detail: choice + laterReadRemedy(laterRead) };
 }
 
 /** the Owner's decision a later complete pass needs first, where the ceiling is spent and no grant takes it */

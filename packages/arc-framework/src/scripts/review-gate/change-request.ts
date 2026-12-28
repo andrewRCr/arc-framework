@@ -32,10 +32,10 @@ export interface LocalChangeRequestResolutionPort extends ChangeRequestResolutio
   confirmLocalCandidate(repository: string, candidate: ChangeRequestCandidate): Promise<boolean>;
 }
 
-/** a descendant proved for a local read */
+/** a branch head available for a local read, with any observed ancestor it advances */
 export interface LocalHeadAdvance {
   readonly target: ChangeRequestTargetRef;
-  readonly ancestorSha: string;
+  readonly ancestorSha: string | null;
   readonly candidate: ChangeRequestCandidate | null;
 }
 
@@ -384,7 +384,7 @@ type LocalRequestResolution = {
   readonly detail?: string;
 };
 
-/** reuse exact resolution facts to prove a checkout descendant for a local read */
+/** reuse exact resolution facts to bind a local read at an unpublished or advanced head */
 export async function resolveLocalChangeRequest(
   input: Omit<ChangeRequestResolveInput, "requireRemote">,
   port: LocalChangeRequestResolutionPort,
@@ -400,7 +400,11 @@ export async function resolveLocalChangeRequest(
   const candidate = localOpenCandidate(resolution);
   const hostHead = candidate?.headRefOid;
   const ancestorSha = refs.remote === input.headSha ? hostHead : refs.remote ?? hostHead;
-  if (ancestorSha === undefined || ancestorSha === input.headSha) return result;
+  if (ancestorSha === undefined || ancestorSha === input.headSha) {
+    return resolution.state === "none"
+      ? { ...result, advance: { target: resolution.targetRef, ancestorSha: null, candidate: null } }
+      : result;
+  }
   if (resolution.state === "blocked") {
     return { ...result, detail: `${resolution.detail} Restore the matching branch and change request, then retry.` };
   }

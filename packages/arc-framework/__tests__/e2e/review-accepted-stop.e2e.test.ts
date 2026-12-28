@@ -174,6 +174,9 @@ it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand
       blockers: [{ kind: "response-unperformed", dispositionSetId }],
     } });
   }
+  // status answers from the same closure, so a stop never reports an unmade fix as settled
+  const status = JSON.parse((await fixture.status()).stdout);
+  expect(status.routedObligation, JSON.stringify(status)).toMatchObject({ state: withdrawn ? "settled" : "blocked", acceptedStop: { kind: "holds" } });
   if (terms === "with") {
     await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\nexport const fallback = true;\n");
     await fixture.git("commit", "-am", "Correct the first reported value");

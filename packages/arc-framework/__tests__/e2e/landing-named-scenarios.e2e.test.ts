@@ -171,19 +171,18 @@ it("names the re-marking where a criterion changed before the owed hosted read's
   const requested = await d.next(refused, { "launch.sizedAt": sizedAt, "launch.marks": marks }) ?? {};
   expect(requested, JSON.stringify(requested)).toMatchObject({ state: "requested" });
 
-  // the re-marked follow-up admits a criteria read beside the hosted one; once the hosted read settles, the checkpoint
-  // names that read's record, and the landing goes on past closure
+  // the re-marked follow-up admits a criteria read beside the hosted one; once the hosted read settles, status names
+  // that read's record, and the landing goes on past closure
   await f.reviewer.deliver();
   expect(await d.next(requested) ?? {}).toMatchObject({ state: "clean", nextAction: "complete" });
-  const settled = await d.next(opened) ?? {};
-  const blocked = await d.next(settled) ?? {};
-  expect(blocked, JSON.stringify(blocked)).toMatchObject({ state: "blocked", reason: "review-closure-open",
-    payload: { closure: { blockers: [{ kind: "criteria-read-unfinished" }] } },
+  const blocked = await d.next(opened) ?? {};
+  expect(blocked, JSON.stringify(blocked)).toMatchObject({ state: "blocked", reason: "review-look-open",
+    routedObligation: { closureBlocker: { kind: "criteria-read-unfinished" } },
     remedy: { argv: ["arc", "review", "adversarial", "record", "-"], stdin: { workUnit: "landed-unit", activity: "criteria" },
       supply: expect.arrayContaining([expect.objectContaining({ path: ["approvedBy"] }), expect.objectContaining({ path: ["approvedAt"] })]) } });
   expect(await d.next(blocked, { ...cleanCriteriaValues(), dispositions: [], approvedBy: "test-user",
     approvedAt: "2026-12-23T16:40:00Z" }) ?? {}).toMatchObject({ state: "recorded" });
-  expect(await mergeAtCheckpoint(f, d, settled)).toBe(headSha);
+  expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(headSha);
   expect(d.asks.map(entry => entry.kind)).toEqual(["publication", "merge"]);
 }, testTimeout);
 
