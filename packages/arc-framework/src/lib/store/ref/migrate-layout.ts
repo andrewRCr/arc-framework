@@ -6,11 +6,7 @@ import type { Store } from "../contract.js";
 import type { MigrateReport, StoreCommandResult } from "../commands.js";
 import type { RefBackendContext } from "./context.js";
 import { directoryExists } from "./designation.js";
-import type { StoreRefusal } from "../refusal.js";
-import { LOST_SAVES_ROOT } from "./rollback-refs.js";
-import { rollbackRefusal } from "./rollback-refusal.js";
-import { readHoldingTips, releaseSettledSaves } from "./rollback-settle.js";
-import { readSyncRefs } from "./sync-graph.js";
+import { findUnsettledSaves } from "./rollback.js";
 import { bindRefRepository } from "./repository-context.js";
 import { readRefRepository } from "./repository.js";
 import { migrationCodeContext, saveMoveRecord, removeMoveRecord, readMoveRecord, readMoveReport, type RecordedLayout,
@@ -92,22 +88,11 @@ async function moveHeldLayout(context: RefBackendContext, store: Store, destinat
   const state = { context, code, record, paths, configuration, carried };
   const directoryPresent = await directoryExists(code, paths.directory);
   const switched = record.destination === "separate" ? directoryPresent : !directoryPresent;
-  const lost = switched ? null : await unsettledSaves(selected);
+  const lost = switched ? null : await findUnsettledSaves(selected);
   if (lost) return { status: "refused", refusal: { code: "store", refusal: lost } };
   const completed = switched ? await finishSwitchedLayout(state, resume) : await buildAndSwitchLayout(state, store, resume);
   await deleteLayoutSource(state, completed.recorded);
   return { status: "ok", result: completed.report };
-}
-
-/**
- * Deleting the source's records needs every one writable, and can delete the only copy of a lost save. So an unsettled
- * loss stops every move until its switch, one that another move or a resume started included.
- */
-export async function unsettledSaves(source: RefBackendContext): Promise<StoreRefusal | null> {
-  const pins = await readSyncRefs(source, LOST_SAVES_ROOT);
-  if (pins.size === 0) return null;
-  const lost = await releaseSettledSaves(source, pins, await readHoldingTips(source));
-  return lost.size === 0 ? null : rollbackRefusal(source, lost);
 }
 
 async function cleanUnrecordedLayout(code: RefBackendContext, common: string, layout: StoreLayout): Promise<Map<string, string>> {
@@ -155,7 +140,6 @@ async function finishSwitchedLayout(state: LayoutMoveState, recorded?: RecordedL
 async function deleteLayoutSource(state: LayoutMoveState, recorded: RecordedLayout): Promise<void> {
   const { context, code, record, paths } = state;
   await context.migrateStep?.("layout.delete");
-  await carryHeldSaves(state);
   if (record.source === "default") await requireLayoutTransaction(code, [...(await layoutRefs(code))].map(([ref, expected]) => ({ ref, delete: true, expected })));
   // An undo out of the code repository's refs can find the directory an interrupted move into them set aside.
   await context.fs.removeDirectory(paths.aside);
@@ -163,22 +147,6 @@ async function deleteLayoutSource(state: LayoutMoveState, recorded: RecordedLayo
   await context.migrateStep?.("layout.deleted");
   await clearLayoutGathering(code, state.configuration !== undefined);
   if (!state.configuration) { await clearRemoteGathering(code); await removeMoveRecord(code, recorded); }
-}
-
-/** A checkout can notice a loss while a move runs, which leaves the only copy of those saves in the store about to go. */
-async function carryHeldSaves({ context, code, record, paths }: LayoutMoveState): Promise<void> {
-  const target = bindRefRepository(context, paths.common, record.destination === "separate" ? paths.directory : null);
-  const leaving = [...record.source === "default" ? [null] : [], ...await directoryExists(code, paths.aside) ? [paths.aside] : []];
-  for (const directory of leaving) {
-    const source = bindRefRepository(context, paths.common, directory), pins = await readSyncRefs(source, LOST_SAVES_ROOT);
-    if (pins.size === 0) continue;
-    await fetchLayoutObjects(target, directory ?? paths.common, pins);
-    // a resumed move can find them carried already
-    const held = await readSyncRefs(target, LOST_SAVES_ROOT);
-    await requireLayoutTransaction(target, [...pins].filter(([ref, tip]) => held.get(ref) !== tip).map(([ref, next]) => ({ ref, next, expected: null })));
-    // a directory goes whole, but in the code repository a held loss stops the deletion of its record
-    if (directory === null) await requireLayoutTransaction(source, [...pins].map(([ref, expected]) => ({ ref, delete: true, expected })));
-  }
 }
 
 async function switchLayout(state: LayoutMoveState, prepared: LayoutBuild, recorded: RecordedLayout): Promise<void> {

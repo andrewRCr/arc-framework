@@ -1,6 +1,9 @@
 /** Notice saves that state refs lost outside ARC, and hold on to them until someone restores or sets them aside. */
 
-import type { StoreResult } from "../refusal.js";
+import type { StoreRefusal, StoreResult } from "../refusal.js";
+import { AdvisoryLockTimeoutError } from "../../advisory-lock.js";
+import { readRecordedStates } from "../projection/recorded-states.js";
+import { commitRefStep } from "./commit-step.js";
 import type { RollbackInput, RollbackReport } from "../rollback.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefChange } from "../../git/ref-transaction.js";
@@ -24,25 +27,60 @@ const unchanged: RollbackReport = { compared: false, refusal: null };
  * ref, nor any version set aside, holds it now. ARC's own ends, reopens, archives and merges keep every save in some
  * ref, so they report nothing.
  *
- * The first checkout to notice a loss holds the lost saves in a ref that every checkout's writes check. With nothing
- * held and an unmoved state this starts no process. Otherwise one graph read covers every moved ref, and only a loss
- * reads retained history.
+ * The first checkout to notice a loss holds the lost saves in a ref that every checkout's writes check, after waiting for
+ * a running move as a write does. With nothing held and an unmoved state this starts no process. Otherwise one graph
+ * read covers every moved ref, and only a loss reads retained history.
  */
 export async function reportRollbacks(context: RefBackendContext, input: RollbackInput, watch: RollbackWatch): Promise<StoreResult<RollbackReport>> {
-  return { status: "ok", result: await restartOnVanishedStore(context, async (bound) => {
-    const seen = watch.listed?.version === input.to ? watch.listed.tips : await readRefTips(bound, { setAside: true });
-    const recorded = await movedRefs(bound, input, seen), pins = tipsUnder(seen, LOST_SAVES_ROOT);
-    if (recorded.size === 0 && pins.size === 0) return unchanged;
-    const lost = await losesSaves(bound, [...recorded.values(), ...pins.values()],
-      [...[...recorded.keys(), ...[...pins.keys()].map(rolledBackRef)].map((ref) => ownTip(seen, ref)), ...tipsUnder(seen, KEPT_SAVES_ROOT).values()]);
-    if (lost || pins.size > 0) return holdLostSaves(bound, recorded);
-    return unchanged;
-  }) };
+  const from = input.from === input.to ? null : input.from;
+  try {
+    for (let source = context, listed = watch.listed; ; listed = undefined) {
+      const report = await restartOnVanishedStore(source, async (bound) => {
+        const recorded = await possibleLosses(bound, from, listed?.version === input.to ? listed.tips : await readRefTips(bound, { setAside: true }));
+        if (recorded === null) return unchanged;
+        const held = await commitRefStep(bound, (physical) => holdLostSaves(physical, recorded));
+        return held.status === "completed" ? held.result : null;
+      });
+      if (report) return { status: "ok", result: report };
+      // a move ended meanwhile, so look at the store it left
+      source = source.repository?.source ?? source;
+      await source.operationScope?.refresh();
+    }
+  } catch (error) {
+    if (!(error instanceof AdvisoryLockTimeoutError) || error.phase !== "acquire") throw error;
+    return { status: "refused", refusal: { code: "lock-held", class: "recoverable", lock: error.lockPath,
+      condition: `The lock remained held for ${error.waitedMs}ms.`,
+      remedy: { text: "Wait for the holder to finish or release its lock, then retry the command." } } };
+  }
+}
+
+/**
+ * look for losses on behalf of every checkout of this clone, since a move deletes the store it leaves. the caller holds
+ * the layout lock, so until its move ends no checkout can notice or settle another one.
+ */
+export async function findUnsettledSaves(source: RefBackendContext): Promise<StoreRefusal | null> {
+  const common = source.repository?.commonDir;
+  if (!common) throw new Error("No physical repository selected");
+  let refusal: StoreRefusal | null = null;
+  for (const from of [null, ...await readRecordedStates(common)]) {
+    const recorded = await possibleLosses(source, from, await readRefTips(source, { setAside: true }));
+    refusal = recorded === null ? null : (await holdLostSaves(source, recorded)).refusal;
+  }
+  return refusal;
+}
+
+/** return the refs that moved since an earlier state, or null when no save of theirs is missing and none is held */
+async function possibleLosses(context: RefBackendContext, from: StateVersion | null, seen: ReadonlyMap<string, string>): Promise<ReadonlyMap<string, string> | null> {
+  const recorded = await movedRefs(context, from, seen), pins = tipsUnder(seen, LOST_SAVES_ROOT);
+  if (recorded.size === 0 && pins.size === 0) return null;
+  const lost = await losesSaves(context, [...recorded.values(), ...pins.values()],
+    [...[...recorded.keys(), ...[...pins.keys()].map(rolledBackRef)].map((ref) => ownTip(seen, ref)), ...tipsUnder(seen, KEPT_SAVES_ROOT).values()]);
+  return lost || pins.size > 0 ? recorded : null;
 }
 
 /** Compare the earlier state's refs with the current ones; a state whose manifest is gone proves nothing. */
-async function movedRefs(context: RefBackendContext, { from, to }: RollbackInput, seen: ReadonlyMap<string, string>): Promise<Map<string, string>> {
-  if (from === null || from === to) return new Map();
+async function movedRefs(context: RefBackendContext, from: StateVersion | null, seen: ReadonlyMap<string, string>): Promise<ReadonlyMap<string, string>> {
+  if (from === null) return new Map();
   return new Map([...await readRefManifest(context, from) ?? []].filter(([ref, tip]) => seen.get(ref) !== tip));
 }
 

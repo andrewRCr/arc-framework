@@ -59,7 +59,7 @@ async function readPushListing(context: RefBackendContext, remote: string, ident
     diverged?: ReadonlySet<string>; blocked?: ReadonlySet<string>; detectEnds?: boolean;
   } = {}): Promise<RefPushListing> {
   const prefix = `refs/arc-remotes/${remote}/`, seenPrefix = `refs/arc/tmp/seen/${remote}/`;
-  const [allLocal, allTracking] = await Promise.all([readSyncRefs(context, "refs/arc/"), readSyncRefs(context, [seenPrefix, prefix, LOST_SAVES_ROOT])]);
+  const [allLocal, allTracking] = await Promise.all([readSyncRefs(context, "refs/arc/"), readSyncRefs(context, [LOST_SAVES_ROOT, seenPrefix, prefix])]);
   const local = new Map([...allLocal].filter(([ref]) => publishableRef(ref, identity)));
   const tracking = new Map([...allTracking].filter(([ref]) => ref.startsWith(prefix)).map(([ref, tip]) => [`refs/arc/${ref.slice(prefix.length)}`, tip]));
   const seen = new Map([...allTracking].filter(([ref]) => ref.startsWith(seenPrefix)).map(([ref, tip]) => [`refs/arc/${ref.slice(seenPrefix.length)}`, tip]));
