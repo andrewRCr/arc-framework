@@ -496,7 +496,7 @@ it("reads the stop after resuming an ended look with the source list emptied", a
 
 it("releases a singleton's hosted reservation after retiring its pending request", async () => {
   const fixture = await hostedCheckout(undefined, 5, "singleton");
-  requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), criteriaReaderUnavailable: true } }));
   const pending = await fixture.status();
   expect(JSON.parse(pending.stdout), pending.stdout + pending.stderr).toMatchObject({
     routedObligation: { state: "review-required", awaitAction: expect.any(Object) },

@@ -813,3 +813,36 @@ it("shows no reviewer disclosure at the Errand's merge ask", async () => {
     expect(printed).not.toMatch(/"disclosure(?:Line)?"/u);
   }
 }, testTimeout);
+
+it.each(["ahead of publication", "ahead with a standing stop", "with review off"] as const)("keeps a held pass visible %s", async route => {
+  const withStop = route === "ahead with a standing stop";
+  const fixture = await reviewedErrand(true, "clean", "delegated-agent", !withStop);
+  if (withStop) {
+    const stop = await acceptReviewStop(fixture.cwd);
+    const { headSha } = fixture.prior.target;
+    const chosen = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }),
+      "--additional-pass", JSON.stringify({ target: { repository, pullRequest, headSha }, lane: "standard",
+        basis: { kind: "accepted-stop", decisionKey: stop.reference.key }, completedPasses: 0, nextPass: 1 }), "--json"]);
+    expect(chosen.exitCode, chosen.stdout + chosen.stderr).toBe(0);
+    expect(JSON.parse(chosen.stdout)).toMatchObject({ routedObligation: { state: "review-required" } });
+  } else {
+    await chooseErrandCompletePass(fixture);
+  }
+  if (route !== "with review off") {
+    await fixture.git("commit", "--allow-empty", "-m", "Advance without changing the reviewed tree");
+  } else {
+    await writeFile(join(fixture.cwd, ".arc", "system", "arc-config.yml"),
+      "branch.base: main\nbranch.protection: full\nreview.standard_sources: []\n");
+  }
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]);
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  const result = JSON.parse(status.stdout);
+  if (route === "with review off") {
+    expect(result).toMatchObject({ state: "blocked", routedObligation: { detail: expect.stringContaining("Restore a routed reviewer") } });
+    return;
+  }
+  expect(result).toMatchObject({ state: "review-required", nextAction: "run-review",
+    routedObligation: { detail: expect.stringContaining("additional complete pass") } });
+  if (withStop) expect(result.routedObligation).toMatchObject({ acceptedStop: { kind: "holds", risk: { outcome: "accepted-risk" } } });
+}, testTimeout);

@@ -23,8 +23,8 @@ import type { ReviewStatusObservation } from "./status.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
-import { readReviewClosure } from "./runtime/review-closure.js";
-import { singletonClosureStatus } from "./status-singleton.js";
+import { selectLaterReviewSource } from "./policy/review-source-eligibility.js";
+import { projectStatusClosure, readStatusClosure } from "./status-singleton.js";
 import type { Store } from "../../lib/store/contract.js";
 import { projectLaterReviewStatus } from "./status-driver-refusal.js";
 import { boundObligationLevel, type BoundObligationLevel } from "./status-obligation-level.js";
@@ -42,7 +42,7 @@ type LocalStatusInput = ReviewInvocationInput & {
 
 type LocalStatusOwner = { readonly workItem?: OwnerIdentity; readonly workUnitId?: string;
   /** the level the publication boundary's reserved terms set, where it holds a reservation */
-  readonly reservedLevel?: BoundObligationLevel };
+  readonly reservedLevel?: BoundObligationLevel; readonly reservedSources?: readonly string[] };
 
 async function readErrandOwner(input: LocalStatusInput, selection: Extract<ErrandStatusSelection, { kind: "matched" }>):
 Promise<LocalStatusOwner> {
@@ -92,7 +92,7 @@ async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatu
     throw new Error("Delivery status requires its exact published target. Use the work unit's delivery status route.");
   }
   const reservedLevel = boundObligationLevel(boundary?.reservation?.obligation.obligation);
-  return { workItem: invocation.workItem, workUnitId: subject.workUnitId, ...(reservedLevel === undefined ? {} : { reservedLevel }) };
+  return { workItem: invocation.workItem, workUnitId: subject.workUnitId, reservedLevel, reservedSources: boundary?.reservation?.sources };
 }
 
 const localRead = { state: "review-required", detail: "The current checkout head can be reviewed locally before its push." } as const;
@@ -117,7 +117,12 @@ async function readLocalObligation(input: LocalStatusInput, owner: LocalStatusOw
   if (repositoryId === null) throw new Error("The review repository identity is unavailable. Restore it, then retry status.");
   const coordinates = { ...input, store: context.store, repositoryId, owner: owner.workItem,
     headSha: input.advance.target.headSha, baseTipSha };
-  const accepted = await projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
+  const stopComparison = await readAcceptedStopComparison(coordinates);
+  const accepted = await projectAcceptedStopStatus(coordinates, stopComparison);
+  if (accepted?.state === "settled") {
+    const closure = await readStatusClosure({ ...coordinates, stopComparison, ownerAccepted: true });
+    return projectStatusClosure(closure.blockers[0], accepted, "ahead");
+  }
   if (accepted !== undefined) return accepted;
   const standing = await readLatestReviewStartingPointEvidence({ ...coordinates, outcomes: context.family.ports.outcomes });
   if (standing.kind === "unavailable") throw new Error(`${standing.detail} Restore the reviewed commits and retry status.`);
@@ -129,11 +134,15 @@ async function readLocalObligation(input: LocalStatusInput, owner: LocalStatusOw
   });
   if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
   if (comparison.kind === "reconcile-first") throw new Error(`${comparison.detail} ${comparison.remedy}`);
-  if (comparison.kind === "carries") return { state: "settled", detail: "The standing review carries to the current checkout head." };
+  if (comparison.kind === "carries") {
+    const closure = await readStatusClosure(coordinates);
+    return projectStatusClosure(closure.blockers[0],
+      { state: "settled", detail: "The standing review carries to the current checkout head." }, "ahead");
+  }
   const { settings } = await readConfigSettings(input.cwd);
   if (owner.workUnitId === undefined && settings["branch.protection"] !== "full") return localRead;
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  if (sources.length === 0) return readReviewOffStatus(coordinates, owner);
+  if (sources.length === 0) return readReviewOffStatus(coordinates);
   const { target, candidate } = input.advance;
   // the pull request identifies a possible reader, while the local head still needs publication
   return projectLaterReviewStatus({ sources, target: { ...target, pullRequest: candidate?.number ?? null },
@@ -145,19 +154,25 @@ type LocalReviewCoordinates = LocalStatusInput & {
 };
 
 async function readUnstartedLocalObligation(input: LocalReviewCoordinates, owner: LocalStatusOwner): Promise<LocalObligation["routedObligation"]> {
-  if (owner.workUnitId === undefined || owner.reservedLevel !== undefined) return localRead;
   const { settings } = await readConfigSettings(input.cwd);
-  return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0
-    ? readReviewOffStatus(input, owner) : localRead;
+  const sources = owner.reservedSources ?? resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
+  if (sources.length === 0) return readReviewOffStatus(input);
+  const reader = selectLaterReviewSource({ sources, hasPullRequest: true,
+    localCodeReaderUnavailable: input.localCodeReaderUnavailable });
+  if (reader.kind === "local") return localRead;
+  if (reader.kind === "accepted-stop") {
+    return { state: "blocked", detail: "No configured reviewer can run. Restore a reader or obtain an Owner-accepted stop with arc review stop." };
+  }
+  const { candidate, target } = input.advance;
+  const pullRequest = candidate === null ? "an open pull request" : `pull request #${candidate.number}`;
+  return { state: "blocked", laterRead: reader,
+    detail: `${target.headRef} must be published to ${pullRequest} before requesting ${reader.sources.join(" or ")} with arc review hosted request.` };
 }
 
-async function readReviewOffStatus(input: LocalReviewCoordinates, owner: LocalStatusOwner): Promise<LocalObligation["routedObligation"]> {
+async function readReviewOffStatus(input: LocalReviewCoordinates): Promise<LocalObligation["routedObligation"]> {
   const settled = { state: "settled", detail: "Standard review is off." } as const;
-  if (owner.workUnitId === undefined) return settled;
-  const closure = await readReviewClosure({ ...input, expectedHeadSha: input.headSha,
-    readHead: () => Promise.resolve(input.headSha), readOnly: true, compareForSelection: true });
-  const blocker = closure.blockers[0];
-  return blocker === undefined ? settled : singletonClosureStatus(blocker);
+  const closure = await readStatusClosure({ ...input, compareForSelection: true });
+  return projectStatusClosure(closure.blockers[0], settled, "ahead");
 }
 
 /** read the branch's owner and observed base before exposing a local-only review obligation */

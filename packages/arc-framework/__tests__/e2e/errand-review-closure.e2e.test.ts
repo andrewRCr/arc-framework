@@ -1160,7 +1160,8 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
       codeRead: expect.objectContaining({ kind: "local", logicalPass: 1 }), criteriaRead: expect.any(Object) }),
   ]));
   await attestRead(f.review, first, "unit-first-review");
-  expect(readResult(await status(), 0)).toMatchObject({ routedObligation: { state: "settled" } });
+  expect(readResult(await status(), 0)).toMatchObject({ state: "blocked",
+    routedObligation: { detail: expect.stringContaining("Run the criteria read") } });
 }, scenarioTimeout);
 
 it("records a late local result against the promoted Errand's original request", async () => {

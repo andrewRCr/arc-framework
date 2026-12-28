@@ -91,7 +91,7 @@ it("observes a hosted completion behind an earlier store capture", async () => {
 }, testTimeout);
 
 it("reads a hand-resolved base merge on an awaiting Errand before its push", async () => {
-  const fixture = await hostedCheckout(undefined, maxPasses, "awaiting-errand");
+  const fixture = await hostedCheckout(undefined, maxPasses, "awaiting-errand", "codex-pr, delegated-agent");
   const { git, cwd } = fixture;
   await git("switch", "--detach", fixture.baseTipSha);
   await writeFile(join(cwd, "change.ts"), "export const value = false;\n");
@@ -133,12 +133,15 @@ it("prepares a delegated local read at an unpushed head ahead of the open reques
   expect(await fixture.dispatches()).toBe("");
 }, testTimeout);
 
-it("keeps hosted admission behind the live remote after status admits the local head", async () => {
+const needsPublication = { state: "blocked", nextAction: "stop", detail: expect.stringContaining("published"),
+  routedObligation: { laterRead: { kind: "hosted", sources: ["codex-pr"] } } };
+
+it("requires live remote publication before hosted admission", async () => {
   const fixture = await hostedCheckout();
   await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
   const headSha = await fixture.git("rev-parse", "HEAD");
   const status = await fixture.statusAt(headSha);
-  expect(JSON.parse(status.stdout)).toMatchObject({ state: "review-required", nextAction: "run-review" });
+  expect(JSON.parse(status.stdout)).toMatchObject(needsPublication);
   await fixture.reportHead(headSha);
   const request = { target: { repository, pullRequest, headSha } };
   const refused = await fixture.request(request);
@@ -164,7 +167,7 @@ it.each(["diverged", "unrelated"])("refuses a %s live remote even when the retai
     detail: expect.stringContaining(remote), remedy: { argv: expect.arrayContaining(["status"]) } });
   await fixture.git("merge", "--no-edit", "--allow-unrelated-histories", remote);
   const reconciled = await fixture.git("rev-parse", "HEAD");
-  expect(JSON.parse((await fixture.statusAt(reconciled)).stdout)).toMatchObject({ state: "review-required" });
+  expect(JSON.parse((await fixture.statusAt(reconciled)).stdout)).toMatchObject(needsPublication);
 }, testTimeout);
 
 it.each(["repository", "base"])("refuses a foreign %s and accepts the corrected status target", async (field) => {
@@ -176,7 +179,7 @@ it.each(["repository", "base"])("refuses a foreign %s and accepts the corrected 
   expect(JSON.parse(status.stdout)).toMatchObject({ state: "blocked",
     detail: expect.stringContaining(field === "base" ? "different base" : "repository") });
   if (field === "base") await fixture.retargetToMain();
-  expect(JSON.parse((await fixture.statusAt(headSha)).stdout)).toMatchObject({ state: "review-required" });
+  expect(JSON.parse((await fixture.statusAt(headSha)).stdout)).toMatchObject(needsPublication);
 }, testTimeout);
 
 it("refuses to report the local head under another Errand claim generation", async () => {
@@ -191,12 +194,13 @@ it("refuses to report the local head under another Errand claim generation", asy
       : Promise.resolve({ stdout: JSON.stringify(args[1] === "list" ? [candidate] : { ...candidate, isCrossRepository: false }) }),
   }).observe({ repository, headRef: branch, headSha });
   expect(result.routedObligation).toMatchObject({ state: "blocked", detail: expect.stringContaining("another claim generation") });
-  expect(JSON.parse((await fixture.statusAt(headSha)).stdout)).toMatchObject({ state: "review-required" });
+  expect(JSON.parse((await fixture.statusAt(headSha)).stdout)).toMatchObject(needsPublication);
 }, testTimeout);
 
 it.each(["errand", "singleton"] as const)("reports no read owed for a clean and equal local merge on %s", async (vehicle) => {
   const fixture = await hostedCheckout(undefined, maxPasses, vehicle);
-  const requested = await fixture.request({ launch: await fixture.launchInput() });
+  const requested = await fixture.request({ launch: { ...await fixture.launchInput(),
+    ...(vehicle === "singleton" ? { criteriaReaderUnavailable: true } : {}) } });
   expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
   await fixture.deliverReceipt({});
   const completed = await fixture.awaitReview(JSON.parse(requested.stdout).action);
@@ -974,7 +978,7 @@ it("completes one hosted pass at logical pass two after an older terminal failur
 
 it("admits and discharges a singleton's sparse hosted redo under its new launch", async () => {
   const fixture = await hostedCheckout(undefined, 1, "singleton");
-  const { request, finished } = await completeAfterOlderFailure(fixture);
+  const { request, finished } = await completeAfterOlderFailure(fixture, {}, { criteriaReaderUnavailable: true });
   expect(request.handle.admission.logicalPass).toBe(2);
   expect(finished).toMatchObject({ state: "clean", completion: { kind: "starting-point" } });
   expect(await fixture.launchedProgress()).toMatchObject({ terminal: 2, completedPasses: 1, next: 3 });
@@ -1017,16 +1021,16 @@ it("can launch again after a hosted terminal failure and replay the original fai
 }, testTimeout);
 
 async function completeAfterOlderFailure(fixture: Awaited<ReturnType<typeof hostedCheckout>>,
-  changes: ReceiptChanges = {}) {
+  changes: ReceiptChanges = {}, readerAvailability?: Parameters<typeof completeHostedLook>[2]) {
   await fixture.rejectRequest();
   const failed = await requestFromOlderAdmission(fixture);
   expect(JSON.parse(failed.stdout)).toMatchObject({ state: "terminal-failure", reason: expect.stringContaining("HTTP 422") });
   expect(await fixture.launches()).toEqual([]);
-  return completeHostedLook(fixture, changes);
+  return completeHostedLook(fixture, changes, readerAvailability);
 }
 
 async function completeHostedLook(fixture: Awaited<ReturnType<typeof hostedCheckout>>, changes: ReceiptChanges,
-  readerAvailability?: { localCodeReaderUnavailable: true; criteriaReaderUnavailable?: true }) {
+  readerAvailability?: { localCodeReaderUnavailable?: true; criteriaReaderUnavailable?: true }) {
   await fixture.deliverReceipt(changes);
   const request = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), ...readerAvailability } }));
   const done = await fixture.awaitReview(request.action);
@@ -1051,6 +1055,23 @@ it("offers the Errand's next logical pass at the one-pass ceiling after a refusa
   expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "approval-required",
     consequence: { exhaustedPassCount: 1, nextPass: 3 },
   } });
+}, testTimeout);
+
+it("offers a fresh override after a refused Errand pass spends the previous override across a logical pass gap", async () => {
+  const fixture = await hostedCheckout(undefined, 1);
+  await completeAfterOlderFailure(fixture, { baseAfterReceipt: "other-base" });
+  await fixture.retargetToMain();
+  const firstStatus = readResult(await fixture.status(), 0);
+  const granted = readResult(await fixture.status("--ceiling-override", JSON.stringify(firstStatus.routedObligation.consequence)), 0);
+  const requested = requestResult(await fixture.requestHosted(granted.action));
+  expect(requested.handle.admission.logicalPass).toBe(3);
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base" });
+  expect(readResult(await fixture.awaitReview(requested.action), 0)).toMatchObject({ completion: { kind: "refused-completion" } });
+  await fixture.retargetToMain();
+  expect(await fixture.launchedProgress()).toMatchObject({ completedPasses: 2, terminal: 3, next: 4 });
+  expect(readResult(await fixture.status(), 0)).toMatchObject({ nextAction: "obtain-ceiling-override",
+    routedObligation: { consequence: { exhaustedPassCount: 2, nextPass: 4 } },
+  });
 }, testTimeout);
 
 it("reports the hosted response at pass two with one complete pass charged", async () => {

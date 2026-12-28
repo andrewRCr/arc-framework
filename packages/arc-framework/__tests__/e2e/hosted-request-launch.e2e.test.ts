@@ -3,8 +3,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, onTestFinished } from "vitest";
-import { branch, cliTimeout, hostedCheckout, maxPasses, pullRequest, repository, repositoryId, requestResult,
-  seedConcludedLocalRead, seedSingletonPredecessor, testTimeout, type History } from "../helpers/hosted-admission-e2e.js";
+import { branch, cliTimeout, hostedCheckout, identity, maxPasses, pullRequest, repository, repositoryId, requestResult,
+  seedConcludedLocalRead, seedSingletonPredecessor, testTimeout, timestamp, type History } from "../helpers/hosted-admission-e2e.js";
 import { CHECKPOINT_ARGV, commandsAt, launchOwedRead } from "../helpers/hosted-checkpoint-e2e.js";
 import { conflictFixture, pushConflictForHostedReview } from "../helpers/hosted-errand-conflict-e2e.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
@@ -14,7 +14,10 @@ import { ReviewLaunchRequestSchema } from "../../src/scripts/review-gate/core/re
 import { HostedRequestInputSchema } from "../../src/scripts/review-gate/runtime/hosted-request-input.js";
 import { hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
 import { bindReviewLaunchCriteria } from "../../src/scripts/review-gate/runtime/review-launch-criteria.js";
-import { readResult } from "../helpers/review-closure-e2e.js";
+import { approveScenarioResponse, readResult, stopReason, stopWithFix } from "../helpers/review-closure-e2e.js";
+import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
 import { expectReading, withResultJson } from "../helpers/review-result-reading.js";
 import { runArcWithStdin } from "./helpers.js";
 
@@ -359,4 +362,55 @@ it("keeps a published design unit's additional pass owed until the printed reque
   expect(resumed.action).toEqual(status.action);
   await completePrintedRequest(fixture, fromAction(resumed.action), 2);
   expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "ready" });
+}, testTimeout);
+
+it("keeps a reserved design unit open while its criteria read is unfinished", async () => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr", undefined, false, true);
+  await finishRequest(fixture, await firstRequest(fixture, false));
+  const run = await commandsAt(fixture);
+  expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "blocked", reason: "review-closure-open",
+    payload: { closure: { blockers: [{ kind: "criteria-read-unfinished" }] } } });
+  expect(readResult(await fixture.status(), 0)).toMatchObject({ state: "blocked",
+    routedObligation: { closureBlocker: { kind: "criteria-read-unfinished" } } });
+}, testTimeout);
+
+it("recovers the await action and response reference for an unreserved hosted read", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "codex-pr", undefined, true);
+  await seedEarlierRead(fixture, { step: "later status", vehicle: "singleton", mixed: false });
+  const status = readResult(await fixture.status(), 0);
+  const requested = requestResult(await fixture.requestHosted(status.action));
+  const pending = readResult(await fixture.status(), 0);
+  expect.soft(pending).toMatchObject({ nextAction: "review-hosted-await", action: requested.action });
+  await fixture.deliverReceipt({ finding: true });
+  const result = readResult(await fixture.awaitReview(requested.action), 0);
+  expect(result).toMatchObject({ state: "findings", responseSourceRef: expect.any(String) });
+  expect.soft(readResult(await fixture.status(), 0)).toMatchObject({ nextAction: "respond-to-findings",
+    responsePlan: { source: { kind: "hosted", attemptRef: result.responseSourceRef } } });
+}, testTimeout);
+
+it("keeps a published stop and its approved fix visible before the fix is performed", async () => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr", undefined, false, true);
+  const requested = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), criteriaReaderUnavailable: true } }));
+  await fixture.deliverReceipt({ finding: true });
+  const result = readResult(await fixture.awaitReview(requested.action), 0);
+  const source = { kind: "hosted" as const, attemptRef: result.responseSourceRef };
+  const findingId = result.findings[0].findingId;
+  const offer = readResult(await fixture.respond(withReviewReport({ schemaVersion: 1, source,
+    proposal: { severityGatingPolicy: { minorGating: "record-only" },
+      findings: [{ findingId, sourceVerification: "verified", verifiedSeverity: "major",
+        verificationRefs: ["source:change.ts:1"], disposition: "fix", title: "Correct the default",
+        issue: "The default changes the public result.", rationale: "The source shows the wrong default.",
+        recommendation: "Restore the public default.", openQuestions: [] }] } })), 0);
+  const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
+  const policyRequest = await responsePolicyRequest(fixture.cwd, source, repository);
+  expect(readResult(await fixture.respond(approveScenarioResponse(offer,
+    { schemaVersion: 1, source, dispositions, policyRequest })), 0)).toMatchObject({ state: "ready-to-fix" });
+  const stop = await stopWithFix(fixture.review, { kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId,
+    findingIds: [findingId] });
+  const run = await commandsAt(fixture);
+  expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "blocked", reason: "review-closure-open",
+    payload: { closure: { blockers: [{ kind: "response-unperformed" }] } } });
+  expect(readResult(await fixture.status(), 0)).toMatchObject({ state: "blocked",
+    routedObligation: { detail: expect.stringContaining(stopReason),
+      acceptedStop: { kind: "holds", decisionKey: stop.reference.key, risk: { reason: stopReason } } } });
 }, testTimeout);
