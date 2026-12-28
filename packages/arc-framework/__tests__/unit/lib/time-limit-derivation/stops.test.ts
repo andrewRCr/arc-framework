@@ -54,7 +54,8 @@ function decidedBy(fullName: string): DecidingSample {
 }
 
 function tooSlow(id: string, fullName: string): Listed {
-  return { kind: "too-slow", id, className: "interim60s", highest, decidedBy: decidedBy(fullName), raised: false };
+  return { kind: "too-slow", id, className: "interim60s", highest, case: { file, fullName }, margin: 1.2,
+    platforms: [{ platform: "linux", limitMs: 60_000, samples: [decidedBy(fullName).sample] }], raised: false };
 }
 
 function defaultCase(id: string, fullName: string, outcome: "fits" | "too-slow"): Listed {

@@ -7,6 +7,7 @@ import { replayDerivation } from "../../../../src/lib/time-limit-derivation/repl
 import { readTableFile, writeTableFile, type DerivationTableFile } from "../../../../src/lib/time-limit-derivation/table-file.js";
 import { runTimeLimitDerivation } from "../../../../src/scripts/time-limit-derivation.js";
 import { defaultCases, projectDefaultFixture } from "../../../fixtures/time-limit-project-defaults.js";
+import { expectedListingLines, readListingLines } from "../../../helpers/time-limit-listings.js";
 import { LINUX_REPORT, runReport } from "../../../helpers/time-limit-runs.js";
 
 const tablePath = "__tests__/helpers/time-limits.json";
@@ -108,6 +109,110 @@ function withRunError({ runs, ...ports }: DerivationPorts, firstLine = runErrorI
   } };
 }
 
+function runCommand(args: readonly string[], ports: DerivationPorts, recordText?: string): {
+  readonly exit: number; readonly stdout: string; readonly stderr: string;
+} {
+  let stdout = "";
+  let stderr = "";
+  const exit = runTimeLimitDerivation(args, {
+    read: () => { throw new Error("Unexpected read-only command"); },
+    write: options => deriveAndWrite(options, ports),
+    replay: () => replayDerivation(readTableFile(recordText ?? ""), ports),
+    stdout: text => { stdout += text; },
+    stderr: text => { stderr += text; },
+  });
+  return { exit, stdout, stderr };
+}
+
+it.each([
+  { mode: "later", args: ["--write"] },
+  { mode: "first", args: ["--write", "--first"] },
+])("marks all categories unavailable when $mode settings are missing", ({ mode, args }) => {
+  const table = { ...(mode === "first" ? interim : prior), settings: { nights: 2 } };
+  const { ports } = fixture(table);
+  const result = runCommand(args, ports);
+
+  expect(result).toMatchObject({ exit: 1, stderr: expect.stringContaining("linuxFloorMs") });
+  expect(readListingLines(result.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable" }));
+});
+
+const heldUnknown = {
+  file: testPath, fullName: "unknown", reasons: [
+    { cause: "unclassified", reason: "no-record", platform: "Windows", artifactName: windowsReport, runId: "90" },
+    { cause: "unclassified", reason: "no-record", platform: "Linux", artifactName: LINUX_REPORT, runId: "90" },
+  ],
+};
+const unmappedUnknown = {
+  kind: "location", reason: "unlocated", file: testPath, fullName: "unknown", group: `file ${testPath}`,
+  candidates: [], holds: [`${testPath}:3:15`, `${testPath}:4:15`],
+  origins: [
+    { platform: "Linux", artifactName: LINUX_REPORT, runId: "90", row: 2 },
+    { platform: "Windows", artifactName: windowsReport, runId: "90", row: 2 },
+  ],
+};
+
+const emptyLists = { hangs: [], stopLimits: [], runErrors: [], conflicts: [], unmapped: [], held: [], defaults: [], other: [] };
+
+it.each(["later", "first", "replay"])("keeps report and mapping evidence at a reviewed-reference stop in %s", mode => {
+  const reference = { kind: "binding", file: testPath, name: "MISSING" } as const;
+  const floors: DerivationTableFile["floors"] = [{ reference, platform: "linux", effectiveMs: 1000, revision: priorRevision }];
+  const { ports, writes } = fixture({ ...(mode === "first" ? interim : prior), floors });
+  const recorded = { ...prior, floors, derivation: { sourceRevision: revision, locatingRunId: "90",
+    outputDigest: linuxDigest, runs: [
+      { id: "90", kind: "night", attempt: 1, headSha: "90".padStart(40, "0"), platforms: ["Linux", "Windows"],
+        archives: [{ name: LINUX_REPORT, digest: linuxDigest }, { name: windowsReport, digest: windowsDigest },
+          { name: runErrorArchive, digest: windowsDigest }] },
+      { id: "80", kind: "night", attempt: 1, headSha: "80".padStart(40, "0"), platforms: [], archives: [] },
+    ],
+  } } satisfies DerivationTableFile;
+  const args = mode === "replay" ? ["--replay", "result.json"] : mode === "first" ? ["--write", "--first"] : ["--write"];
+  const result = runCommand(args, withRunError(ports), writeTableFile(recorded));
+
+  expect(result).toMatchObject({ exit: 1, stderr: expect.stringContaining("Some reviewed references") });
+  expect(readListingLines(result.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable", categories: {
+    "time limits that ended no test": { status: "listed", items: [runErrorItem] },
+    "cases held off the come-down list": { status: "listed", items: [heldUnknown] },
+    "rows it could not map": { status: "listed", items: [unmappedUnknown] },
+    "cases too slow for the ceiling and changes the script could not make consistent": {
+      status: "unavailable", items: [{ kind: "unresolved-reference", input: "floor", reference, found: "none" }],
+    },
+  } }));
+  expect(writes).toEqual([]);
+});
+
+it("prints an unavailable hook limit when a reviewed reference stops the run before planning", () => {
+  const floors: DerivationTableFile["floors"] = [
+    { reference: { kind: "binding", file: testPath, name: "MISSING" }, platform: "linux",
+      effectiveMs: 1000, revision: priorRevision },
+  ];
+  const { ports, files } = fixture({ ...prior, floors });
+  const firstLine = "Hook timed out in 10000ms.";
+  const record = JSON.stringify({ schemaVersion: 1, platform: "win32", shard: { index: 1, count: 1 }, runErrors: [], tasks: [
+    { id: "file", parentId: null, kind: "file", file: testPath, name: "", state: "passed", errors: [] },
+    { id: "unknown", parentId: "file", kind: "test", file: testPath, name: "unknown", state: "failed",
+      errors: [{ name: "Error", message: firstLine, causes: [] }] },
+  ] });
+  const runs: DerivationPort = { ...ports.runs, download: (id, archives) =>
+    new Map([...ports.runs.download(id, archives)].map(([name, data]) =>
+      [name, name === windowsReport ? { ...data, record } : data] as const)) };
+  const category = {
+    category: "helper and hook limits a stop reached", items: [{
+      kind: "hook-limit", platform: "Windows", file: testPath, fullName: "unknown",
+      stop: { kind: "test", timer: "hook", firstLine, listed: false, runId: "90", artifactName: windowsReport },
+    }],
+  };
+
+  const result = runCommand(["--write"], { ...ports, runs });
+
+  expect(result).toMatchObject({ exit: 1, stderr: expect.stringContaining("Some reviewed references") });
+  expect(readListingLines(result.stdout)).toContainEqual({ ...category, status: "unavailable" });
+
+  files.set(tablePath, writeTableFile(prior));
+  const repaired = runCommand(["--write"], { ...ports, runs });
+  expect(repaired).toMatchObject({ exit: 0, stderr: "" });
+  expect(readListingLines(repaired.stdout)).toContainEqual({ ...category, status: "listed" });
+});
+
 it("names every missing setting before reading runs or source", () => {
   const { ports, writes } = fixture({ ...prior, settings: { nights: 2 } });
 
@@ -173,9 +278,9 @@ it("stops on a prior floor breach even when the samples would repair it", () => 
   const before = new Map(files);
 
   expect(deriveAndWrite({}, ports)).toMatchObject({
-    status: "stopped", reason: expect.stringMatching(/floor.*retry/u), lists: [
+    status: "stopped", reason: expect.stringMatching(/floor.*retry/u), lists: { reached: { conflicts: [
       { kind: "below-floor", id: `${testPath}:3:15`, platform: "linux", floorMs: 3000, currentMs: 2000, writtenMs: 2000 },
-    ],
+    ] } },
   });
   expect(writes).toEqual([]);
   expect(files).toEqual(before);
@@ -186,10 +291,10 @@ it("stops on a prior pair tied by rounding on one of its platforms", () => {
     testSource, 3000);
 
   expect(deriveAndWrite({}, ports)).toMatchObject({
-    status: "stopped", reason: expect.stringMatching(/pair.*retry/u), lists: [
+    status: "stopped", reason: expect.stringMatching(/pair.*retry/u), lists: { reached: { conflicts: [
       { kind: "pair-out-of-order", outer: `${testPath}:3:15`, inner: `${testPath}:4:15`,
         platform: "win32", outerMs: 1, innerMs: 1 },
-    ],
+    ] } },
   });
   expect(writes).toEqual([]);
 });
@@ -200,10 +305,10 @@ it("stops on a prior classed inner above its fixed outer on a named platform", (
   const { ports } = fixture(table, fixedSource);
   const reading = readDerivation({ nights: 2 }, [], ports.runs);
 
-  expect(computeDerivation({ table, reading, readAt: revision }, ports)).toEqual({
+  expect(computeDerivation({ table, reading, readAt: revision }, ports)).toMatchObject({
     status: "stopped", reason: expect.stringMatching(/prior table.*ordered pair.*retry/u),
-    lists: [{ kind: "pair-out-of-order", outer: `${testPath}#FIXED`, inner: `${testPath}:4:15`,
-      platform: "win32", outerMs: 7_319, innerMs: 8_000 }],
+    lists: { reached: { conflicts: [{ kind: "pair-out-of-order", outer: `${testPath}#FIXED`, inner: `${testPath}:4:15`,
+      platform: "win32", outerMs: 7_319, innerMs: 8_000 }] } },
   });
 });
 
@@ -220,12 +325,12 @@ it("lists every missing reviewed reference, including a pair side and a floor fo
   }, testSource, 3000);
 
   expect(deriveAndWrite({}, ports)).toMatchObject({ status: "stopped", reason: expect.stringMatching(/reference.*retry/u),
-    lists: [
+    lists: { reached: { conflicts: [
       { kind: "unresolved-reference", input: "floor", reference: missingCall, found: "none" },
       { kind: "unresolved-reference", input: "helper", reference: missing, found: "none" },
       { kind: "unresolved-reference", input: "move", reference: missing, found: "none" },
       { kind: "unresolved-reference", input: "pair outer", reference: missing, found: "none" },
-    ] });
+    ] } } });
   expect(writes).toEqual([]);
 });
 
@@ -235,10 +340,10 @@ it("lists every candidate of an ambiguous floor reference and writes nothing", (
     floors: [{ reference: outer, platform: "linux", effectiveMs: 1000, revision: priorRevision }],
   }, source, 3000);
 
-  expect(deriveAndWrite({}, ports)).toMatchObject({ status: "stopped", lists: [
+  expect(deriveAndWrite({}, ports)).toMatchObject({ status: "stopped", lists: { reached: { conflicts: [
     { kind: "unresolved-reference", input: "floor", reference: outer, found: "several",
       ids: [`${testPath}:3:15`, `${testPath}:7:17`] },
-  ] });
+  ] } } });
   expect(writes).toEqual([]);
 });
 
@@ -255,8 +360,8 @@ it("lists a fixed reference for each reviewed input that needs an editable decla
 
   expect(deriveAndWrite({}, ports)).toMatchObject({
     status: "stopped",
-    lists: ["floor", "helper", "move"].map(input =>
-      ({ kind: "unresolved-reference", input, reference: fixed, found: "fixed", ms: 7_319 })),
+    lists: { reached: { conflicts: ["floor", "helper", "move"].map(input =>
+      ({ kind: "unresolved-reference", input, reference: fixed, found: "fixed", ms: 7_319 })) } },
   });
   expect(writes).toEqual([]);
 });
@@ -269,8 +374,8 @@ it("lists an unlocated row and leaves the exact table bytes and previous record 
   expect(deriveAndWrite({}, { ...ports, tree: { ...ports.tree,
     differences: () => { throw new Error("A list-only run does not need a clean checkout"); },
   } })).toMatchObject({ status: "unchanged", record: prior.derivation, written: [],
-    lists: expect.arrayContaining([{ kind: "location", reason: "unlocated", fullName: "unknown",
-      file: testPath, group: `file ${testPath}`, origins: expect.any(Array), candidates: [], holds: expect.any(Array) }]),
+    lists: { unmapped: expect.arrayContaining([{ kind: "location", reason: "unlocated", fullName: "unknown",
+      file: testPath, group: `file ${testPath}`, origins: expect.any(Array), candidates: [], holds: expect.any(Array) }]) },
   });
   expect(writes).toEqual([]);
   expect(files.get(tablePath)).toBe(original);
@@ -306,11 +411,18 @@ it.each([
       runs: [run("90", "night"), run("80", "night"), run("120", "dispatch"), run("110", "lifted")],
       outputDigest: null,
     } };
-  expect(result.lists).toEqual(expect.arrayContaining([expect.objectContaining({ fullName: "unknown", reason: "unlocated" })]));
+  const reportRuns = ["110", "120", "90"];
+  const lists = { ...emptyLists,
+    unmapped: [{ ...unmappedUnknown,
+      origins: reportRuns.flatMap(runId => unmappedUnknown.origins.map(origin => ({ ...origin, runId }))) }],
+    held: [{ ...heldUnknown,
+      reasons: heldUnknown.reasons.flatMap(reason => reportRuns.map(runId => ({ ...reason, runId }))) }],
+  };
+  expect(result.lists).toEqual(lists);
   const digest = outputDigest({ table: expected, classes: [
     { id: `${testPath}:3:15`, className: "derived4000ms" },
     { id: `${testPath}:4:15`, className: "small" },
-  ], lists: result.lists });
+  ], lists });
   expect(actual).toEqual({ ...expected, derivation: { ...expected.derivation, outputDigest: digest } });
   expect(result.record).toEqual(actual.derivation);
 });
@@ -333,7 +445,7 @@ it.each([
 
   expect(deriveAndWrite({}, { ...ports, tree })).toMatchObject({
     status: "stopped", reason: expect.stringMatching(/clean checkout.*retry/u),
-    lists: expect.arrayContaining([{ kind: "tree", files: [path] }]),
+    lists: { conflicts: expect.arrayContaining([{ kind: "tree", files: [path] }]) },
   });
   expect(writes).toEqual([]);
   expect(files).toEqual(dirty);
@@ -353,9 +465,26 @@ it("withholds the source and table when HEAD moves during the read", () => {
   } };
 
   expect(deriveAndWrite({}, { ...ports, runs })).toMatchObject({ status: "stopped",
-    lists: expect.arrayContaining([{ kind: "head", readAt: revision, head: moved }]) });
+    lists: { conflicts: expect.arrayContaining([{ kind: "head", readAt: revision, head: moved }]) } });
   expect(writes).toEqual([]);
   expect(files).toEqual(before);
+});
+
+it("prints the completed conflicts with both a plan item and the checkout refusal", () => {
+  const table = { ...prior, settings: { ...prior.settings, ceilingShare: 0.0004 } };
+  const { ports, writes } = fixture(table, testSource, 3000, 3500, 1);
+  const changedFile = "vitest.config.ts";
+  const result = runCommand(["--write"], { ...ports, tree: { ...ports.tree, differences: () => [changedFile] } });
+
+  expect(result).toMatchObject({ exit: 1, stderr: expect.stringContaining("Restore a clean checkout") });
+  expect(readListingLines(result.stdout)).toContainEqual({
+    category: "cases too slow for the ceiling and changes the script could not make consistent", status: "listed",
+    items: expect.arrayContaining([
+      expect.objectContaining({ kind: "too-slow", case: { file: testPath, fullName: "inner" } }),
+      { kind: "tree", files: [changedFile] },
+    ]),
+  });
+  expect(writes).toEqual([]);
 });
 
 it("withholds a raise when the source cannot apply the outer edit that keeps its pair in order", () => {
@@ -363,11 +492,13 @@ it("withholds a raise when the source cannot apply the outer edit that keeps its
   const { ports, writes } = fixture({ ...prior, reviewedInputs: [pair] }, source, 5000, 2500);
 
   expect(deriveAndWrite({}, ports)).toMatchObject({ status: "stopped", reason: expect.stringMatching(/pair.*retry/u),
-    lists: expect.arrayContaining([
-      expect.objectContaining({ reason: "no-class-call", id: `${testPath}:3:15` }),
-      { kind: "pair-out-of-order", outer: `${testPath}:3:15`, inner: `${testPath}:4:15`,
-        platform: "win32", outerMs: 4000, innerMs: 8000 },
-    ]) });
+    lists: {
+      unmapped: expect.arrayContaining([expect.objectContaining({ reason: "no-class-call", id: `${testPath}:3:15` })]),
+      conflicts: expect.arrayContaining([
+        { kind: "pair-out-of-order", outer: `${testPath}:3:15`, inner: `${testPath}:4:15`,
+          platform: "win32", outerMs: 4000, innerMs: 8000 },
+      ]),
+    } });
   expect(writes).toEqual([]);
 });
 
@@ -377,9 +508,9 @@ it("withholds a table write if one of its existing classes exceeds the ceiling",
     settings: { ...prior.settings, ceilingShare: 0.0004 } }, source, 1200);
 
   expect(deriveAndWrite({}, ports)).toMatchObject({ status: "stopped", reason: expect.stringMatching(/ceiling.*retry/u),
-    lists: expect.arrayContaining([
+    lists: { conflicts: expect.arrayContaining([
       { kind: "class-over-ceiling", className: "large", platform: "linux", limitMs: 4000, ceilingMs: 3600 },
-    ]) });
+    ]) } });
   expect(writes).toEqual([]);
 });
 
@@ -402,7 +533,7 @@ it.each([
   const result = deriveAndWrite({}, withRunError(make().ports));
 
   expect(result.status).toBe(status);
-  expect(result.lists).toContainEqual(runErrorItem);
+  expect(result.lists.runErrors).toContainEqual(runErrorItem);
 });
 
 it("writes a case's explicit raise even when its project default and every factor stay put", () => {
@@ -472,6 +603,28 @@ function firstFixture(table = firstTable, source = firstSource): Fixture {
 
 const firstOptions = { first: true, namedRuns: [{ id: "110", kind: "lifted" }], liftCapMs: cap } as const;
 
+it("prints the class scan's diagnostics as unavailable if replay cannot read a lifted bound", () => {
+  const { ports, files } = firstFixture(firstTable, firstSource + '\nvoid timeLimit("missing");\n');
+  const original = new Map(files);
+  expect(deriveAndWrite(firstOptions, ports).status).toBe("written");
+  const table = readTableFile(files.get(tablePath) ?? "");
+  for (const [path, contents] of original) files.set(path, contents);
+  const runs = table.derivation.runs.map(run => {
+    const withoutCap = { ...run };
+    delete withoutCap.liftCapMs;
+    return withoutCap;
+  });
+  const record = writeTableFile({ ...table, derivation: { ...table.derivation, runs } });
+
+  const result = runCommand(["--replay", "result.json"], ports, record);
+
+  expect(result).toMatchObject({ exit: 1, stderr: expect.stringContaining("Lifted run 110 has no recorded lift cap") });
+  expect(readListingLines(result.stdout)).toContainEqual({
+    category: "other diagnostics", status: "unavailable",
+    items: [expect.objectContaining({ reason: "unknown-class" })],
+  });
+});
+
 it.each([
   { status: "written", table: firstTable },
   { status: "stopped", table: { ...firstTable, settings: { ...firstTable.settings, ceilingShare: 0.0005 } } },
@@ -481,25 +634,53 @@ it.each([
   const result = deriveAndWrite(firstOptions, withRunError(ports));
 
   expect(result.status).toBe(status);
-  expect(result.lists).toContainEqual(runErrorItem);
+  expect(result.lists.runErrors).toContainEqual(runErrorItem);
 });
 
 it.each([
-  { mode: "later", options: {}, make: () => fixture(prior, testSource, 3000) },
-  { mode: "first", options: firstOptions, make: () => firstFixture() },
-])("includes a run error limit in the recorded digest of a $mode derivation and reproduces it on replay", ({ options, make }) => {
+  { mode: "later", args: ["--write"], make: () => fixture(prior, testSource, 3000), evidence: {
+    "rows it could not map": { items: [unmappedUnknown] }, "cases held off the come-down list": { items: [heldUnknown] },
+  } },
+  { mode: "first", args: ["--write", "--first", "--lifted", "110", "--lift-cap", "6000"], make: () => firstFixture(),
+    evidence: {} },
+])("prints the expected $mode lists and replays them from a saved record with reversed archives", ({ args, make, evidence }) => {
   const { ports, files } = make();
   const original = new Map(files);
   const recordedPorts = withRunError(ports);
-  const written = deriveAndWrite(options, recordedPorts);
-  if (written.status !== "written") throw new Error(JSON.stringify(written));
+  const written = runCommand(args, recordedPorts);
+  const categories = expectedListingLines({ defaultStatus: "listed", categories: {
+    ...evidence, "time limits that ended no test": { items: [runErrorItem] },
+  } });
+
+  expect(written).toMatchObject({ exit: 0, stderr: "" });
+  expect(readListingLines(written.stdout)).toEqual(categories);
   const table = readTableFile(files.get(tablePath) ?? "");
   for (const [path, text] of original) files.set(path, text);
+  const reversed = { ...table, derivation: { ...table.derivation, runs: table.derivation.runs.map(run => ({
+    ...run, archives: [...run.archives].reverse(),
+  })) } };
+  const unexpected = (): never => { throw new Error("Replay selected a new run or attempted a write"); };
+  const replayPorts = { ...recordedPorts, files: { ...ports.files, write: unexpected }, runs: {
+    ...recordedPorts.runs, nightlies: unexpected, run: unexpected,
+    artifacts: (id: string) => [...recordedPorts.runs.artifacts(id)].reverse(),
+  } };
+  const result = runCommand(["--replay", "record.json"], replayPorts, writeTableFile(reversed));
 
-  expect(replayDerivation(table, recordedPorts)).toEqual({ status: "matched", digest: written.record.outputDigest });
-  expect(replayDerivation(table, withRunError(ports, "Test timed out in 5001ms."))).toEqual({
-    status: "different", expected: written.record.outputDigest, actual: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+  expect(result).toMatchObject({ exit: 0, stderr: `Replay matches ${table.derivation.outputDigest}.\n` });
+  expect(readListingLines(result.stdout)).toEqual(categories);
+  expect(result.stdout).toBe(written.stdout);
+
+  const changed = { ...reversed, derivation: { ...reversed.derivation, outputDigest: windowsDigest } };
+  const different = runCommand(["--replay", "record.json"], replayPorts, writeTableFile(changed));
+  expect(different).toEqual({ exit: 1, stdout: written.stdout,
+    stderr: `Replay differs. Expected ${windowsDigest}, reproduced ${table.derivation.outputDigest}.\n` });
+  const otherError = "Test timed out in 5001ms.";
+  const changedListing = replayDerivation(reversed, withRunError(ports, otherError));
+  expect(changedListing).toMatchObject({
+    status: "different", expected: table.derivation.outputDigest, actual: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+    lists: { runErrors: [{ ...runErrorItem, firstLine: otherError }] },
   });
+  expect(changedListing).not.toMatchObject({ actual: table.derivation.outputDigest });
   expect(files).toEqual(original);
 });
 
@@ -535,7 +716,8 @@ it("writes the complete ladder, every site's class and the cap with the first re
         archives: [archive(windowsReport)], liftCapMs: 6000 },
     ] },
   };
-  const digest = outputDigest({ table: expected, lists: result.lists, classes: [
+  expect(result.lists).toEqual(emptyLists);
+  const digest = outputDigest({ table: expected, lists: emptyLists, classes: [
     { id: `${testPath}:4:15`, className: "derived4000ms" },
     { id: `${testPath}:7:38`, className: "derived2000ms" },
     { id: `${testPath}:8:19`, className: "derived4000ms" },
@@ -555,11 +737,11 @@ const aliasTable = { ...firstTable, classes: { ...firstTable.classes, kept: 1200
 it("keeps the interim class a refused nested binding still names", () => {
   const { ports, files } = firstFixture(aliasTable, aliasSource);
 
-  expect(deriveAndWrite(firstOptions, ports)).toMatchObject({ status: "written", lists: expect.arrayContaining([
+  expect(deriveAndWrite(firstOptions, ports)).toMatchObject({ status: "written", lists: { unmapped: expect.arrayContaining([
     expect.objectContaining({ kind: "source-unwritten", id: `${testPath}:7:15`, className: "kept",
       proposed: { name: "derived2000ms", linuxMs: 2000, added: true } }),
     expect.objectContaining({ reason: "no-class-call", id: `${testPath}:7:15`, from: "kept", to: "derived2000ms" }),
-  ]) });
+  ]) } });
   expect(files.get(testPath)).toContain(nestedAlias + 'it("inner", () => {}, nestedRunLimit(INNER));');
   expect(readTableFile(files.get(tablePath) ?? "").classes).toEqual({
     derived1000ms: 1000, derived2000ms: 2000, derived4000ms: 4000, kept: 1200,
@@ -577,7 +759,7 @@ it("lists every hard ceiling cause before writing any file", () => {
 
   const result = deriveAndWrite(firstOptions, ports);
   expect(result).toMatchObject({ status: "stopped", reason: expect.stringMatching(/ceiling.*retry/u) });
-  expect(result.lists.filter(item => item !== null && typeof item === "object"
+  expect(result.lists.conflicts?.filter(item => item !== null && typeof item === "object"
     && "kind" in item && (item.kind === "site-over-ceiling" || item.kind === "pair-over-ceiling"))).toEqual([
     { kind: "site-over-ceiling", id: `${testPath}:4:15`, rule: "floor",
       platform: "linux", requiredMs: 3500, highestMs: 2000, ceilingMs: 4500 },
@@ -602,10 +784,10 @@ it("withholds every write when a retained nested limit exceeds the fitted ceilin
   const before = new Map(files);
 
   expect(deriveAndWrite({ ...firstOptions, liftCapMs: 3000 }, ports)).toMatchObject({
-    status: "stopped", lists: expect.arrayContaining([
+    status: "stopped", lists: { conflicts: expect.arrayContaining([
       { kind: "unwritten-over-ceiling", id: `${testPath}:7:15`, className: "kept",
         platform: "win32", limitMs: 7200, ceilingMs: 6300 },
-    ]),
+    ]) },
   });
   expect(writes).toEqual([]);
   expect(files).toEqual(before);
@@ -620,10 +802,10 @@ it("places the explicit class exposed when a project's default edit is refused",
     + '  testTimeout: nestedRunLimit(CASE), hookTimeout: timeLimit("small") } }] } };\n');
 
   // the 1100 ms Linux pass needs 1320 ms with margin. the refused default stays at 1200 ms there.
-  expect(deriveAndWrite(firstOptions, ports)).toMatchObject({ status: "written", lists: expect.arrayContaining([
+  expect(deriveAndWrite(firstOptions, ports)).toMatchObject({ status: "written", lists: { defaults: expect.arrayContaining([
     expect.objectContaining({ kind: "default-case", case: { file: testPath, fullName: "inherited" },
       needs: { linuxMs: 2000, name: "derived2000ms", added: true } }),
-  ]) });
+  ]) } });
   expect(files.get(testPath)).toContain('it("inherited", () => {}, timeLimit("derived2000ms"));');
   expect(readTableFile(files.get(tablePath) ?? "").classes["kept"]).toBe(1200);
 });

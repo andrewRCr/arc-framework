@@ -2,11 +2,12 @@
 
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import { checkFitSettings, compareText, type FactorPlatform } from "./arithmetic.js";
-import { checkTable, fitClasses, type ClassNeed, type DecidingSample, type FitClass,
+import { casesPastCeiling, ceilingSamples, type CeilingSamples } from "./ceiling-cases.js";
+import { checkTable, fitClasses, type ClassNeed, type FitClass,
   type LimitDeclaration } from "./classes.js";
 import { fitFactors, type PlatformFactor } from "./factors.js";
 import { classNamesByValue, factorOf, FIT_PLATFORMS as platforms, limitsOf, wholeLimit,
-  type PlatformFactors } from "./limits.js";
+  type PlatformFactors, type PlatformLimits } from "./limits.js";
 import { brokenPairs, orderPairs, pairSideId, type ClassOf, type PlatformPair } from "./pairs.js";
 import type { Breach, ClassRaise, Listed, RaiseInput, RaisePlan } from "./plan.js";
 import { checkRaisePlan } from "./raise-check.js";
@@ -122,11 +123,11 @@ interface Sized {
 }
 
 // a case or suite declaration no class within the ceiling covers
-interface TooSlow {
-  readonly id: string;
-  readonly className: string;
-  readonly highest: FitClass;
-  readonly decidedBy: DecidingSample;
+type TooSlow = Omit<Extract<Listed, { kind: "too-slow" }>, "kind" | "raised">;
+
+interface Ceiling {
+  readonly limits: (highest: FitClass) => PlatformLimits;
+  readonly evidence: CeilingSamples;
 }
 
 interface ClassDecisions {
@@ -150,7 +151,7 @@ function sizing(declarations: readonly LimitDeclaration[]): Map<string, Sized> {
 }
 
 // a raise only ever moves a declaration to a class whose Linux value is above its own, and a default never rises
-function decide({ declaration, case: key }: Sized, need: ClassNeed, linuxMs: number): ClassDecisions {
+function decide({ declaration, case: key }: Sized, need: ClassNeed, linuxMs: number, ceiling: Ceiling): ClassDecisions {
   const { id, className } = declaration;
   if (need.outcome === "unsampled") return { proposed: [], tooSlow: [], listed: [] };
   // a declaration too slow for the ceiling takes the highest class it allows, the one raise that does not cover
@@ -160,19 +161,26 @@ function decide({ declaration, case: key }: Sized, need: ClassNeed, linuxMs: num
     // a default's case too slow for the ceiling is reported even where the default already has the highest class
     if (need.outcome === "fits" && needs.linuxMs <= linuxMs) return { proposed: [], tooSlow: [], listed: [] };
     return { proposed: [], tooSlow: [], listed: [{ kind: "default-case", id, case: key, className, outcome: need.outcome,
-      needs, decidedBy }] };
+      needs, decidedBy, ...need.outcome === "fits" ? {} : { ceiling: ceiling.evidence(key, ceiling.limits(needs)) } }] };
   }
-  const tooSlow = need.outcome === "too-slow" ? [{ id, className, highest: needs, decidedBy }] : [];
+  const tooSlow = need.outcome === "too-slow"
+    ? casesPastCeiling(declaration.cases, ceiling.limits(needs), ceiling.evidence).map(item => ({
+      ...item, id, className, highest: needs,
+    })) : [];
   return { proposed: needs.linuxMs > linuxMs ? [{ id, from: className, to: needs }] : [], tooSlow, listed: [] };
 }
 
 function decideClasses({ input }: Context, written: TimeLimitTable): ClassDecisions {
   const sized = sizing(input.declarations);
+  const ceiling: Ceiling = {
+    limits: ({ name, linuxMs }) => limitsOf({ classes: { [name]: linuxMs }, factors: written.factors }, name),
+    evidence: ceilingSamples(input.cases, input.settings.margin),
+  };
   const entries = [...sized].map(([id, { declaration, case: key }]) =>
     ({ ...declaration, id, cases: key === undefined ? declaration.cases : [key] }));
   const decisions = fitClasses({ ...input, table: written, declarations: entries }).flatMap(need => {
     const entry = sized.get(need.id);
-    return entry === undefined ? [] : [decide(entry, need, input.table.classes[entry.declaration.className] ?? 0)];
+    return entry === undefined ? [] : [decide(entry, need, input.table.classes[entry.declaration.className] ?? 0, ceiling)];
   });
   return { proposed: decisions.flatMap(({ proposed }) => proposed), tooSlow: decisions.flatMap(({ tooSlow }) => tooSlow),
     listed: decisions.flatMap(({ listed }) => listed) };

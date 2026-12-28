@@ -186,6 +186,27 @@ describe("classes", () => {
     ] });
   });
 
+  it("lists every case that misses the highest class, with each over-ceiling platform and run", () => {
+    const cases = [
+      observed("Linux", "first", [5000, 3400, 100]), observed("Windows", "first", [7500]),
+      observed("macOS", "second", [4900]), observed("Linux", "fits", [1000]),
+    ];
+    const raised = plan(cases, [declaration("suite", "suite", "small", "second", "fits", "first")],
+      { settings: { ...settings, ceilingMs: 9000 } });
+
+    expect(raised.raises).toEqual([{ id: "suite", from: "small", to: { name: "large", linuxMs: 4000, added: false } }]);
+    expect(raised.listed.filter(({ kind }) => kind === "too-slow")).toEqual([
+      { kind: "too-slow", id: "suite", className: "small", raised: true, highest: { name: "large", linuxMs: 4000, added: false },
+        case: { file, fullName: "first" }, margin: 1.2, platforms: [
+          { platform: "linux", limitMs: 4000, samples: [sample("Linux", 3400, "103"), sample("Linux", 5000)] },
+          { platform: "win32", limitMs: 6000, samples: [sample("Windows", 7500)] },
+        ] },
+      { kind: "too-slow", id: "suite", className: "small", raised: true, highest: { name: "large", linuxMs: 4000, added: false },
+        case: { file, fullName: "second" }, margin: 1.2,
+        platforms: [{ platform: "darwin", limitMs: 5000, samples: [sample("macOS", 4900)] }] },
+    ]);
+  });
+
   it("raises a declaration too slow for the ceiling to the highest class it allows, and lists it raised or not", () => {
     // the ladder's next class, 8,000 ms, would be 12,000 on Windows, past the 9,000 ms ceiling, so large is the highest
     const cases = [observed("Linux", "too slow below large", [5000]), observed("Linux", "too slow at large", [5000])];
@@ -194,7 +215,8 @@ describe("classes", () => {
     ];
     const large = { name: "large", linuxMs: 4000, added: false };
     const tooSlow = (id: string, className: string, fullName: string, raised: boolean) => ({ kind: "too-slow", id,
-      className, highest: large, decidedBy: { platform: "linux", file, fullName, sample: sample("Linux", 5000), limitMs: 4000 },
+      className, highest: large, case: { file, fullName }, margin: 1.2,
+      platforms: [{ platform: "linux", limitMs: 4000, samples: [sample("Linux", 5000)] }],
       raised });
 
     expect(plan(cases, declarations, { settings: { ...settings, ceilingMs: 9000 } })).toEqual({ factors: current, added: [],
@@ -212,6 +234,7 @@ describe("classes", () => {
     const large = { name: "large", linuxMs: 4000, added: false };
     const reported = (id: string, className: string, fullName: string) => ({ kind: "default-case", id,
       case: { file, fullName }, className, outcome: "too-slow", needs: large,
+      ceiling: { margin: 1.2, platforms: [{ platform: "linux", limitMs: 4000, samples: [sample("Linux", 5000)] }] },
       decidedBy: { platform: "linux", file, fullName, sample: sample("Linux", 5000), limitMs: 4000 } });
 
     expect(plan(cases, declarations, { settings: { ...settings, ceilingMs: 9000 } })).toEqual({ factors: current,
@@ -442,9 +465,10 @@ describe("from samples to the one consistent set of raises", () => {
         { kind: "default-case", id: "unit default", case: { file, fullName: "needs more than the default" },
           className: "medium", outcome: "fits", needs: derived, decidedBy: { platform: "linux", file,
             fullName: "needs more than the default", sample: sample("Linux", 3500), limitMs: 8000 } },
-        // of two equal passes, the earlier run decides
-        { kind: "too-slow", id: "slow call", className: "medium", highest: derived, raised: true, decidedBy: {
-          platform: "linux", file, fullName: "too slow", sample: sample("Linux", 9000, "103"), limitMs: 8000 } },
+        { kind: "too-slow", id: "slow call", className: "medium", highest: derived, raised: true,
+          case: { file, fullName: "too slow" }, margin: 1.2, platforms: [
+            { platform: "linux", limitMs: 8000, samples: [sample("Linux", 9000, "103"), sample("Linux", 9000)] },
+          ] },
         { kind: "below-floor", id: "budget helper", platform: "linux", floorMs: 2500, currentMs: 2000, writtenMs: 2000 },
         { kind: "below-floor", id: "floored call", platform: "darwin", floorMs: 1300, currentMs: 1250, writtenMs: 1250 },
       ],

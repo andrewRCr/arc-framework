@@ -17,6 +17,7 @@ import { runTimeLimitDerivation } from "../../src/scripts/time-limit-derivation.
 import { cleanupTempDir, commitAll, createTempRepo } from "../helpers/integration.js";
 import { LOCATION_FIXTURES, readLocationReport, type LocationReport } from "../helpers/time-limit-locations.js";
 import { LINUX_REPORT } from "../helpers/time-limit-runs.js";
+import { expectedListingLines, readListingLines } from "../helpers/time-limit-listings.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -104,6 +105,7 @@ let sourceRevision: string;
 let resultRevision: string;
 let resultFile: string;
 let fixtures: LocationReport;
+let writeStdout: string;
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: repo, encoding: "utf8", env: sanitizeGitRepositoryEnvironment(process.env) });
@@ -167,7 +169,9 @@ beforeEach(async () => {
   await commitAll(repo, "Prior tree");
   sourceRevision = git("rev-parse", "HEAD").trim();
   fixtures = await readLocationReport();
-  expect(run(writeArgs, hosting(sourceRevision, fixtures))).toMatchObject({ exit: 0, stderr: "" });
+  const write = run(writeArgs, hosting(sourceRevision, fixtures));
+  expect(write).toMatchObject({ exit: 0, stderr: "" });
+  writeStdout = write.stdout;
   await commitAll(repo, "Recorded result");
   resultRevision = git("rev-parse", "HEAD").trim();
   writeFileSync(resultFile, git("show", `${resultRevision}:${packagePath}/${TABLE_FILE}`));
@@ -210,7 +214,7 @@ it("commits the independently expected raises and record, then replays the saved
   git("checkout", "--quiet", "--detach", sourceRevision);
   const before = snapshot();
   const replay = run(["--replay", resultFile], replayPort());
-  expect(replay).toEqual({ exit: 0, stdout: `Replay matches ${recorded.derivation.outputDigest}.\n`, stderr: "" });
+  expect(replay).toEqual({ exit: 0, stdout: writeStdout, stderr: `Replay matches ${recorded.derivation.outputDigest}.\n` });
   expect(snapshot()).toEqual(before);
 }, timeLimit("interim60s"));
 
@@ -228,11 +232,13 @@ it.each([
   const unavailable = replayPort(run => run === id ? alter(port.artifacts(run)) : port.artifacts(run));
   const refused = run(["--replay", resultFile], unavailable);
 
-  expect(refused).toMatchObject({ exit: 1, stdout: "" });
+  expect(refused.exit).toBe(1);
+  expect(readListingLines(refused.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable" }));
   expect(refused.stderr).toContain(`Run ${id} report archive ${name}`);
   expect(refused.stderr).toContain(message);
   expect(snapshot()).toEqual(before);
-  expect(run(["--replay", resultFile], port)).toMatchObject({ exit: 0, stderr: "" });
+  expect(run(["--replay", resultFile], port)).toEqual({ exit: 0, stdout: writeStdout,
+    stderr: expect.stringMatching(/^Replay matches sha256:[0-9a-f]{64}\.\n$/u) });
   expect(snapshot()).toEqual(before);
 }, timeLimit("interim60s"));
 
@@ -248,14 +254,17 @@ it.each([
   const refused = run(["--replay", resultFile], replayPort());
 
   expect(refused).toMatchObject({ exit: 1, stderr: `Check out ${sourceRevision} clean and retry.\n` });
-  expect(JSON.parse(refused.stdout) as unknown).toMatchObject(kind === "head"
-    ? { kind, head: resultRevision, readAt: sourceRevision } : { kind, files: [knownFailures] });
+  const conflict = kind === "head" ? { kind, head: resultRevision, readAt: sourceRevision } : { kind, files: [knownFailures] };
+  expect(readListingLines(refused.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable", categories: {
+    "cases too slow for the ceiling and changes the script could not make consistent": { items: [conflict] },
+  } }));
   expect(snapshot()).toEqual(before);
 
   git("checkout", "--quiet", "--detach", sourceRevision);
   git("restore", "--", `${packagePath}/${knownFailures}`);
   const repaired = snapshot();
-  expect(run(["--replay", resultFile], replayPort())).toMatchObject({ exit: 0, stderr: "" });
+  expect(run(["--replay", resultFile], replayPort())).toEqual({ exit: 0, stdout: writeStdout,
+    stderr: expect.stringMatching(/^Replay matches sha256:[0-9a-f]{64}\.\n$/u) });
   expect(snapshot()).toEqual(repaired);
 }, timeLimit("interim60s"));
 
@@ -284,7 +293,10 @@ it.each([
   expect(write).toMatchObject({
     exit: 1, stderr: "The prior table breaks a floor or ordered pair. Restore the protected limits and retry.\n",
   });
-  expect(write.stdout.trim().split("\n").map(line => JSON.parse(line) as unknown)).toEqual([breach]);
+  expect(readListingLines(write.stdout)).toContainEqual({
+    category: "cases too slow for the ceiling and changes the script could not make consistent",
+    status: "unavailable", items: [breach],
+  });
   expect(snapshot()).toEqual(before);
 
   git("restore", "--", `${packagePath}/${TABLE_FILE}`, `${packagePath}/${protectedPath}`);

@@ -5,12 +5,14 @@ import { TIME_LIMIT_LIFT_MULTIPLIER, type TimeLimitTable } from "../test-cost/ti
 import { checkFitSettings, FACTOR_PLATFORM, type FactorPlatform, type TimeLimitFitSettings } from "./arithmetic.js";
 import { scanClassCalls } from "./class-calls.js";
 import { declarationSites, spotId } from "./declarations.js";
-import { finishedSetupBound, type FinishedSetupBound } from "./finished-setups.js";
+import { collectCaseStopLists, collectPlanLists, reportLists } from "./derivation-lists.js";
+import { finishedSetupBound } from "./finished-setups.js";
 import { planFirstDerivation, type FirstDerivationInput, type FirstDerivationListing,
   type FirstDerivationResult, type FirstDerivationSite } from "./first-derivation.js";
 import type { DerivationPort } from "./github.js";
 import type { LimitSite, LimitSource } from "./limit-sources.js";
 import { FIT_PLATFORMS, limitsOf, type PlatformLimits } from "./limits.js";
+import type { DerivationLists } from "./output-lists.js";
 import type { Listed } from "./plan.js";
 import { planRaises } from "./raise.js";
 import { readDerivation, type DerivationReading } from "./reading.js";
@@ -23,7 +25,6 @@ import type { SourceChanges } from "./source-changes.js";
 import { planSourceEdits, type SourceEditInput, type SourceEdits } from "./source-edits.js";
 import { indexTestSources, type TestSourceIndex } from "./source-index.js";
 import { writeSourceEdits, type SourceFiles, type SourceTree } from "./source-writes.js";
-import { readStops } from "./stops.js";
 import { readTableFile, requireTableSettings, TABLE_FILE, toTimeLimitFitSettings, toTimeLimitTable, writeTableFile,
   type DerivationRecord, type DerivationTableFile } from "./table-file.js";
 import type { TestSourcePort } from "./test-sources.js";
@@ -50,11 +51,16 @@ export interface DerivationPorts {
 export interface DerivationStop {
   readonly status: "stopped";
   readonly reason: string;
-  readonly lists: readonly unknown[];
+  readonly lists: Readonly<DerivationLists>;
 }
 
-function stopped(reason: string, lists: readonly unknown[] = []): DerivationStop {
-  return { status: "stopped", reason, lists };
+/** return a stop with the evidence collected by that point */
+export function stopped(reason: string, lists: Readonly<DerivationLists> = {}, conflicts?: readonly unknown[]): DerivationStop {
+  if (conflicts === undefined) return { status: "stopped", reason, lists };
+  const withRefusal = lists.conflicts === undefined
+    ? { ...lists, reached: { ...lists.reached, conflicts: [...lists.reached?.conflicts ?? [], ...conflicts] } }
+    : { ...lists, conflicts: [...lists.conflicts, ...conflicts] };
+  return { status: "stopped", reason, lists: withRefusal };
 }
 
 /** read the package's known failures, or give the repair needed to read them */
@@ -71,7 +77,7 @@ export interface UnchangedDerivation {
   readonly status: "unchanged";
   readonly written: readonly [];
   readonly record: DerivationRecord;
-  readonly lists: readonly unknown[];
+  readonly lists: Readonly<DerivationLists>;
 }
 
 /** a successful write, with the package's changed files and the table's new record */
@@ -79,7 +85,7 @@ export interface WrittenDerivation {
   readonly status: "written";
   readonly written: readonly string[];
   readonly record: DerivationRecord;
-  readonly lists: readonly unknown[];
+  readonly lists: Readonly<DerivationLists>;
 }
 
 /** the complete output and source edits ready to write or compare in memory */
@@ -103,17 +109,23 @@ export function computeDerivation(input: DerivationInput,
   { source, changes, defaultExclude }: Pick<DerivationPorts, "source" | "changes" | "defaultExclude">):
   PreparedDerivation | UnchangedDerivation | DerivationStop {
   const { table, reading, locatingRunId } = input;
-  const settings = toTimeLimitFitSettings(requireTableSettings(table.settings));
-  const index = indexTestSources({ port: source, table, defaultExclude });
-  const mapping = mapRows({ reading, index, changes,
-    ...locatingRunId === undefined ? {} : { locatingRunId } });
-  const reviewed = resolveReview(table, index, mapping);
-  if (reviewed.unresolved.length > 0) {
-    return stopped("Some reviewed references have no unique declaration. Fix the references or restore their declarations "
-      + "and retry.", reviewed.unresolved);
+  const lists = reportLists(reading);
+  try {
+    const settings = toTimeLimitFitSettings(requireTableSettings(table.settings));
+    const index = indexTestSources({ port: source, table, defaultExclude });
+    const mapping = mapRows({ reading, index, changes,
+      ...locatingRunId === undefined ? {} : { locatingRunId } });
+    lists.unmapped = mapping.listings;
+    const reviewed = resolveReview(table, index, mapping);
+    if (reviewed.unresolved.length > 0) {
+      return stopped("Some reviewed references have no unique declaration. Fix the references or restore their declarations "
+        + "and retry.", lists, reviewed.unresolved);
+    }
+    const context = { input, settings, mapping, index, reviewed, source, lists };
+    return table.derivation.sourceRevision === null ? prepareFirst(context) : prepareRaises(context);
+  } catch (error) {
+    return stopped(error instanceof Error ? error.message : String(error), lists);
   }
-  const context = { input, settings, mapping, index, reviewed, source };
-  return table.derivation.sourceRevision === null ? prepareFirst(context) : prepareRaises(context);
 }
 
 interface DerivationContext {
@@ -123,10 +135,11 @@ interface DerivationContext {
   readonly index: TestSourceIndex;
   readonly reviewed: ReviewedLimits;
   readonly source: TestSourcePort;
+  readonly lists: DerivationLists;
 }
 
-function recordedOutput({ input: { reading, readAt, liftCaps }, mapping }: DerivationContext,
-  next: DerivationTableFile, classes: DerivationOutput["classes"], lists: DerivationOutput["lists"],
+function recordedOutput({ input: { reading, readAt, liftCaps }, mapping, lists }: DerivationContext,
+  next: DerivationTableFile, classes: DerivationOutput["classes"],
   edits: SourceEdits): PreparedDerivation {
   const derivation = { sourceRevision: readAt, ...recordRuns(reading.runs, mapping.locatingRun, liftCaps), outputDigest: null };
   const output = { table: { ...next, derivation }, classes, lists };
@@ -135,19 +148,20 @@ function recordedOutput({ input: { reading, readAt, liftCaps }, mapping }: Deriv
 }
 
 function prepareRaises(context: DerivationContext): PreparedDerivation | UnchangedDerivation | DerivationStop {
-  const { input: { table, reading, readAt }, settings, index, mapping, reviewed, source } = context;
+  const { input: { table, reading, readAt }, settings, index, mapping, reviewed, source, lists } = context;
   const prior = toTimeLimitTable(table);
   const breaches = protectedBreaches(prior, reviewed);
   if (breaches.length > 0) {
-    return stopped("The prior table breaks a floor or ordered pair. Restore the protected limits and retry.", breaches);
+    return stopped("The prior table breaks a floor or ordered pair. Restore the protected limits and retry.", lists, breaches);
   }
   const { declarations, pairs } = reviewed;
   const plan = planRaises({ table: prior, settings, cases: reading.cases, declarations, pairs,
     nameClass: linuxMs => `derived${linuxMs}ms` });
-  const stops = readStops({ ...reading, margin: settings.margin, declarations, plan });
+  lists.other = [];
+  collectPlanLists(lists, mapping, plan.listed);
+  collectCaseStopLists(lists, reading, settings.margin, declarations, plan.listed);
   const edits = planSourceEdits({ plan, mapping, index, port: source, table: prior, readAt });
-  const lists = [...mapping.listings, ...plan.listed, ...stops.flagged, ...stops.listed, ...stops.listedRunErrors, ...stops.held,
-    ...edits.listed];
+  lists.unmapped = [...lists.unmapped ?? [], ...edits.listed];
   if (edits.edits.length === 0 && FIT_PLATFORMS.every(platform => plan.factors[platform] === table.factors[platform])) {
     return { status: "unchanged", written: [], record: table.derivation, lists };
   }
@@ -160,9 +174,9 @@ function prepareRaises(context: DerivationContext): PreparedDerivation | Unchang
   // an edit the source planner lists can be the outer raise that another change needs
   const broken = protectedBreaches(toTimeLimitTable(next), { ...reviewed, declarations: after });
   if (broken.length > 0 || plan.listed.some(({ kind }) => kind === "class-over-ceiling")) {
-    return stopped("The proposed write breaks a floor, pair or ceiling. Repair the listed limits and retry.", [...lists, ...broken]);
+    return stopped("The proposed write breaks a floor, pair or ceiling. Repair the listed limits and retry.", lists, broken);
   }
-  return recordedOutput(context, next, after.map(({ id, className }) => ({ id, className })), lists, edits);
+  return recordedOutput(context, next, after.map(({ id, className }) => ({ id, className })), edits);
 }
 
 type DefaultOption = Extract<FirstDerivationSite, { kind: "default" }>["option"];
@@ -217,12 +231,11 @@ function liftedPasses({ rows }: DerivationReading, id: string): Partial<Record<F
   return passing;
 }
 
-function liftedBounds({ input: { reading, liftCaps }, index, mapping }: DerivationContext,
-  table: TimeLimitTable): FinishedSetupBound {
+function liftedBounds({ input: { reading, liftCaps }, index, mapping, lists }: DerivationContext,
+  table: TimeLimitTable): Readonly<Partial<PlatformLimits>> {
   const hookLimits = setupLimits(index, table);
   const caseCalls = mapping.declarations.flatMap(({ calls }) => calls);
   const bound: Partial<Record<FactorPlatform, number>> = {};
-  const listed: FinishedSetupBound["listed"][number][] = [];
   for (const { id, kind } of reading.runs) {
     if (kind !== "lifted") continue;
     const liftCapMs = liftCaps?.get(id);
@@ -235,9 +248,12 @@ function liftedBounds({ input: { reading, liftCaps }, index, mapping }: Derivati
       const ms = result.bound[platform];
       if (ms !== undefined) bound[platform] = Math.max(bound[platform] ?? 0, ms);
     }
-    listed.push(...result.listed);
+    if (result.listed.length > 0) {
+      const reached = lists.reached ??= {};
+      reached.other = [...reached.other ?? [], ...result.listed];
+    }
   }
-  return { bound, listed };
+  return bound;
 }
 
 function finalClassCeiling(table: TimeLimitTable, ceilingMs: number): Listed[] {
@@ -260,13 +276,20 @@ function firstBreaches(next: DerivationTableFile, reviewed: ReviewedLimits,
 }
 
 function firstSourcePlan(input: FirstDerivationInput,
-  initial: Extract<FirstDerivationResult, { status: "ready" }>, source: Omit<SourceEditInput, "plan">):
-  { readonly edits: SourceEdits; readonly final: FirstDerivationResult } {
-  const edit = (listed: readonly FirstDerivationListing[]): SourceEdits =>
-    planSourceEdits({ ...source, plan: { raises: initial.writes, listed } });
-  const check = (edits: SourceEdits): FirstDerivationResult => planFirstDerivation({ ...input, sourceEdits: {
-    unwritten: new Set(edits.unwritten), placedDefaultClasses: edits.placedDefaultClasses ?? [],
-  } });
+  initial: Extract<FirstDerivationResult, { status: "ready" }>, source: Omit<SourceEditInput, "plan">,
+  { lists, mapping }: DerivationContext): { readonly edits: SourceEdits; readonly final: FirstDerivationResult } {
+  const edit = (listed: readonly FirstDerivationListing[]): SourceEdits => {
+    const edits = planSourceEdits({ ...source, plan: { raises: initial.writes, listed } });
+    collectPlanLists(lists, mapping, listed, edits.listed);
+    return edits;
+  };
+  const check = (edits: SourceEdits): FirstDerivationResult => {
+    const final = planFirstDerivation({ ...input, sourceEdits: {
+      unwritten: new Set(edits.unwritten), placedDefaultClasses: edits.placedDefaultClasses ?? [],
+    } });
+    collectPlanLists(lists, mapping, final.status === "stopped" ? [...final.listed, ...final.causes] : final.listed, edits.listed);
+    return final;
+  };
   const edits = edit(initial.listed);
   const final = check(edits);
   // a refused default can expose a case that fit the proposed default but needs an explicit limit under the retained one
@@ -278,9 +301,10 @@ function firstSourcePlan(input: FirstDerivationInput,
 }
 
 function prepareFirst(context: DerivationContext): PreparedDerivation | DerivationStop {
-  const { input: { table, reading, readAt }, settings, mapping, index, reviewed, source } = context;
+  const { input: { table, reading, readAt }, settings, mapping, index, reviewed, source, lists } = context;
   const prior = toTimeLimitTable(table);
   const scanned = scanClassCalls({ port: source, table: prior, covered: declarationSites(index).sites });
+  if (scanned.listed.length > 0) (lists.reached ??= {}).other = scanned.listed;
   const defaults = projectDefaults(index.projects ?? []);
   const floors = new Map(reviewed.declarations.map(({ id, floors: limits }) => [id, limits ?? {}]));
   const sites = [...mapping.declarations.map((declaration): FirstDerivationSite => {
@@ -289,23 +313,23 @@ function prepareFirst(context: DerivationContext): PreparedDerivation | Derivati
     const option = defaults.get(id);
     return option === undefined ? { ...base, kind: kind === "default" ? "helper" : kind } : { ...base, kind: "default", option };
   }), ...scanned.sites];
-  const setups = liftedBounds(context, prior);
-  const input = { table: prior, settings, cases: reading.cases, sites, pairs: reviewed.pairs, hookBound: setups.bound };
+  const hookBound = liftedBounds(context, prior);
+  lists.other = lists.reached?.other ?? [];
+  delete lists.reached?.other;
+  const input = { table: prior, settings, cases: reading.cases, sites, pairs: reviewed.pairs, hookBound };
   const plan = planFirstDerivation(input);
-  const listings = (listed: readonly FirstDerivationListing[]): unknown[] => {
-    const sizing = listed.filter((item): item is Extract<Listed, { kind: "too-slow" | "default-case" }> =>
-      item.kind === "too-slow" || item.kind === "default-case");
-    const stops = readStops({ ...reading, margin: settings.margin, declarations: reviewed.declarations, plan: { listed: sizing } });
-    return [...mapping.listings, ...scanned.listed, ...setups.listed, ...listed, ...stops.flagged, ...stops.listed,
-      ...stops.listedRunErrors, ...stops.held];
-  };
   const reason = "The proposed first derivation breaks a floor, pair or ceiling. Repair the listed limits and retry.";
-  if (plan.status === "stopped") return stopped(reason, [...listings(plan.listed), ...plan.causes]);
+  if (plan.status === "stopped") {
+    collectPlanLists(lists, mapping, [...plan.listed, ...plan.causes]);
+    collectCaseStopLists(lists, reading, settings.margin, reviewed.declarations, plan.listed);
+    return stopped(reason, lists);
+  }
   const declarations = [...mapping.declarations, ...scanned.sites];
+  collectPlanLists(lists, mapping, plan.listed);
   const { edits, final } = firstSourcePlan(input, plan,
-    { mapping: { declarations }, index, port: source, table: prior, readAt, firstDerivation: true });
-  const lists = [...listings(final.listed), ...edits.listed];
-  if (final.status === "stopped") return stopped(reason, [...lists, ...final.causes]);
+    { mapping: { declarations }, index, port: source, table: prior, readAt, firstDerivation: true }, context);
+  collectCaseStopLists(lists, reading, settings.margin, reviewed.declarations, final.listed);
+  if (final.status === "stopped") return stopped(reason, lists);
   const rewritten = new Map(edits.rewritten.map(({ id, className }) => [id, className]));
   const after = sites.map(site => ({ ...site, className: rewritten.get(site.id) ?? site.className }));
   const retained = new Set(final.unwritten.map(({ id }) => id));
@@ -313,26 +337,32 @@ function prepareFirst(context: DerivationContext): PreparedDerivation | Derivati
   const hookClass = final.hookClass === null ? null : { className: final.hookClass, revision: readAt };
   const next = { ...table, classes: { ...final.classes }, factors: final.factors, hookClass };
   const breaches = firstBreaches(next, reviewed, after, retainedNested, settings.ceilingMs);
-  if (breaches.length > 0) return stopped(reason, [...lists, ...breaches]);
-  return recordedOutput(context, next, after.map(({ id, className }) => ({ id, className })), lists, edits);
+  if (breaches.length > 0) return stopped(reason, lists, breaches);
+  return recordedOutput(context, next, after.map(({ id, className }) => ({ id, className })), edits);
 }
 
 function applyPrepared({ output: { table, lists }, edits }: PreparedDerivation, { tree, files }: DerivationPorts):
   WrittenDerivation | DerivationStop {
-  const text = writeTableFile(table);
-  const result = writeSourceEdits({ ...edits, tree, files });
+  let text: string;
+  let result: ReturnType<typeof writeSourceEdits>;
+  try {
+    text = writeTableFile(table);
+    result = writeSourceEdits({ ...edits, tree, files });
+  } catch (error) {
+    return stopped(error instanceof Error ? error.message : String(error), lists);
+  }
   if (result.outcome === "withheld") {
     return stopped("The checkout differs from the source revision read. Restore a clean checkout and retry.",
-      [...lists, ...result.differences]);
+      lists, result.differences);
   }
   if (result.outcome === "interrupted") {
-    return stopped(`Could not write ${result.failed.file}. Restore the files changed by this run and retry.`, [...lists, result]);
+    return stopped(`Could not write ${result.failed.file}. Restore the files changed by this run and retry.`, lists, [result]);
   }
   try {
     files.write(TABLE_FILE, text);
   } catch (error) {
     return stopped(`Could not write ${TABLE_FILE}. Restore the files changed by this run and retry. ${String(error)}`,
-      [...lists, { kind: "write-interrupted", written: result.written, failed: TABLE_FILE }]);
+      lists, [{ kind: "write-interrupted", written: result.written, failed: TABLE_FILE }]);
   }
   return { status: "written", written: [...result.written, TABLE_FILE], record: table.derivation, lists };
 }

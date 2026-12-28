@@ -2,6 +2,7 @@
 
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import type { FactorPlatform } from "./arithmetic.js";
+import type { CeilingEvidence } from "./ceiling-cases.js";
 import type { ClassFitInput, DecidingSample, FitClass, OrderedLimitPair } from "./classes.js";
 import type { PlatformFactors } from "./limits.js";
 import type { CaseKey } from "./slowest.js";
@@ -47,10 +48,11 @@ export type Listed =
     readonly breaches: readonly Breach[] }
   /** a case of a project default whose own samples need a class above the default's, for an explicit class at its call */
   | { readonly kind: "default-case"; readonly id: string; readonly case: CaseKey; readonly className: string;
-    readonly outcome: "fits" | "too-slow"; readonly needs: FitClass; readonly decidedBy: DecidingSample }
-  /** a case or suite declaration whose samples need more than the highest class the ceiling allows */
-  | { readonly kind: "too-slow"; readonly id: string; readonly className: string; readonly highest: FitClass;
-    readonly decidedBy: DecidingSample; readonly raised: boolean }
+    readonly outcome: "fits" | "too-slow"; readonly needs: FitClass; readonly decidedBy: DecidingSample;
+    readonly ceiling?: CeilingEvidence }
+  /** a case whose samples need more than the highest class the ceiling allows at its declaration */
+  | (CeilingEvidence & { readonly kind: "too-slow"; readonly id: string; readonly className: string;
+    readonly highest: FitClass; readonly case: CaseKey; readonly raised: boolean })
   /** a declaration whose effective limit on a platform stays below its floor under the set to be written */
   | { readonly kind: "below-floor"; readonly id: string; readonly platform: FactorPlatform; readonly floorMs: number;
     readonly currentMs: number; readonly writtenMs: number };

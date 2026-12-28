@@ -2,6 +2,7 @@
 
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import { compareText, coversSample, ladderValue, type FactorPlatform, type TimeLimitFitSettings } from "./arithmetic.js";
+import { casesPastCeiling, ceilingSamples, type CeilingSamples } from "./ceiling-cases.js";
 import { checkTable, sampledPlatforms, type DecidingSample, type FitClass, type LimitDeclaration, type OrderedLimitPair, type PairSide } from "./classes.js";
 import { fitFactors } from "./factors.js";
 import { FIT_PLATFORMS as platforms, limitsOf, type PlatformFactors, type PlatformLimits } from "./limits.js";
@@ -133,6 +134,7 @@ function ceilingCauses(id: string, rule: SiteOverCeiling["rule"], bounds: Readon
 }
 
 interface Sizing {
+  readonly ceilingSamples: CeilingSamples;
   readonly ladder: readonly Rung[];
   readonly passes: ReadonlyMap<string, SlowestPasses>;
   readonly margin: number;
@@ -191,10 +193,12 @@ function classDecisions({ sites, table, hookBound }: FirstDerivationInput, sizin
 
 function sampleListings({ site, choice, sample, interim }: Decision, sizing: Sizing, kept: boolean): Listed[] {
   const { id, className } = site;
-  if (sample?.outcome === "too-slow") return [{
-    kind: "too-slow", id, className, raised: !kept && sizing.ladder[choice.rank] !== undefined,
-    highest: sample.to, decidedBy: sample.decidedBy,
-  }];
+  const highest = sizing.ladder.at(-1);
+  if (sample?.outcome === "too-slow" && highest !== undefined) {
+    return casesPastCeiling(site.cases, highest.limits, sizing.ceilingSamples).map(item => ({
+      ...item, kind: "too-slow", id, className, raised: !kept && sizing.ladder[choice.rank] !== undefined, highest: highest.to,
+    }));
+  }
   if (site.kind !== "default" || site.option !== "testTimeout") return [];
   return site.cases.flatMap(key => {
     const declaration = { ...site, cases: [key] };
@@ -204,7 +208,9 @@ function sampleListings({ site, choice, sample, interim }: Decision, sizing: Siz
       coversSample(interim[platform], slowest.sample.durationMs, sizing.margin)) : need.rank <= choice.rank;
     if (need.outcome === "fits" && covered) return [];
     return [{ kind: "default-case", id, className, case: key, outcome: need.outcome,
-      needs: need.to, decidedBy: need.decidedBy }];
+      needs: need.to, decidedBy: need.decidedBy,
+      ...need.outcome === "too-slow" && highest !== undefined
+        ? { ceiling: sizing.ceilingSamples(key, highest.limits) } : {} }];
   });
 }
 
@@ -389,7 +395,8 @@ export function planFirstDerivation(input: FirstDerivationInput): FirstDerivatio
   const { ceilingMs, margin } = input.settings;
   const ladder = ladderFor(input, factors);
   const sites = [...input.sites].sort((left, right) => compareText(left.id, right.id));
-  const sizing = { ladder, passes: slowestPasses(input.cases), margin };
+  const sizing = { ladder, passes: slowestPasses(input.cases), margin,
+    ceilingSamples: ceilingSamples(input.cases, margin) };
   const decisions = classDecisions({ ...input, sites }, sizing, factors);
   const pairs = pairsOf(input.pairs, decisions);
   const ordered = settlePairs(pairs, decisions, ladder, ceilingMs);

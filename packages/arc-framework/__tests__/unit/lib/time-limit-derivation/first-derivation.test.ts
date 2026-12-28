@@ -143,6 +143,28 @@ describe("sample sizing", () => {
     ], listed: [] });
   });
 
+  it("lists both cases over the ceiling under one suite with their platforms and runs", () => {
+    const result = plan([site("bottom", "bottom"), site("suite", "short", "suite", "second", "first", "fits")], {
+      settings: { ...settings, ceilingMs: 160_000 },
+      cases: [...windowsTwice, passed("Windows", "first", 65_000, 60_000), passed("Linux", "second", 35_000),
+        passed("Linux", "fits", 100)],
+    });
+
+    const highest = { name: "derived33555ms", linuxMs: 33_555, added: true };
+    expect(result).toMatchObject({ status: "ready", writes: [{ id: "bottom" }, { id: "suite", to: highest }] });
+    expect(result.listed).toEqual([
+      { kind: "too-slow", id: "suite", className: "short", raised: true, highest,
+        case: { file, fullName: "first" }, margin: 1.2, platforms: [{ platform: "win32", limitMs: 67_110, samples: [
+          { platform: "Windows", runId: "104", artifactName: "full-portability-report-Windows-1-1", durationMs: 65_000 },
+          { platform: "Windows", runId: "105", artifactName: "full-portability-report-Windows-1-1", durationMs: 60_000 },
+        ] }] },
+      { kind: "too-slow", id: "suite", className: "short", raised: true, highest,
+        case: { file, fullName: "second" }, margin: 1.2, platforms: [{ platform: "linux", limitMs: 33_555, samples: [
+          { platform: "Linux", runId: "104", artifactName: "full-portability-report-Linux-1-1", durationMs: 35_000 },
+        ] }] },
+    ]);
+  });
+
   it("takes the highest allowed class and lists the pass when even that class misses the margin", () => {
     const result = plan([site("bottom", "bottom"), site("slow", "short", "case", "slow pass")], {
       settings: { ...settings, ceilingMs: 160_000 },
@@ -152,7 +174,8 @@ describe("sample sizing", () => {
       { id: "bottom", to: { linuxMs: 100 } }, { id: "slow", to: { linuxMs: 33_555 } },
     ], listed: [{ kind: "too-slow", id: "slow", className: "short", raised: true,
       highest: { name: "derived33555ms", linuxMs: 33_555 },
-      decidedBy: { platform: "win32", limitMs: 67_110, sample: { durationMs: 65_000 } } }],
+      case: { file, fullName: "slow pass" }, margin: 1.2,
+      platforms: [{ platform: "win32", limitMs: 67_110, samples: [{ durationMs: 65_000 }] }] }],
     });
   });
 

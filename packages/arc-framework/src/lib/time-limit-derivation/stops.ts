@@ -120,13 +120,15 @@ function namedLimit({ firstLine }: TimeLimitStop): number | undefined {
 function tooSlowCases({ declarations, plan }: StopReadingInput): Map<string, string> {
   const cases = new Map(declarations.map(({ id, cases: keys }) => [id, keys]));
   const ids = new Map<string, string>();
+  const seen = new Set<string>();
   const keep = (key: CaseKey, id: string): void => {
     const known = ids.get(caseKey(key));
     if (known === undefined || compareText(id, known) < 0) ids.set(caseKey(key), id);
   };
   for (const item of plan.listed) {
     if (item.kind === "default-case" && item.outcome === "too-slow") keep(item.case, item.id);
-    if (item.kind !== "too-slow") continue;
+    if (item.kind !== "too-slow" || seen.has(item.id)) continue;
+    seen.add(item.id);
     // without its cases a too-slow case's stop would read as a hang
     const keys = cases.get(item.id);
     if (keys === undefined) {
@@ -154,12 +156,6 @@ function readCaseStop(placed: PlacedStop, { margin, passes, tooSlow }: Context):
   // a pass that needs more than the limit reaches the fit, which raises the class
   if (!coversSample(limitMs, slowest.sample.durationMs, margin)) return {};
   return { flagged: { ...placed, kind: "intermittent", limitMs, slowest: slowest.sample } };
-}
-
-function readStop(placed: PlacedStop, context: Context): Outcome {
-  if (placed.stop.timer === "helper") return { listed: { ...placed, kind: "helper-limit" } };
-  if (placed.stop.timer === "hook") return { listed: { ...placed, kind: "hook-limit" } };
-  return readCaseStop(placed, context);
 }
 
 // the same order whatever the input's: by the key's fields in turn, then by every field of the item
@@ -193,7 +189,7 @@ function listRunErrors(limits: readonly RunErrorLimit[]): ListedRunError[] {
 }
 
 // every case the reading or the samples know, by file; a suite's or file's own name is no case
-function casesByFile({ timeLimits, cases }: StopReadingInput): Map<string, CaseKey[]> {
+function casesByFile({ timeLimits, cases }: Pick<StopReadingInput, "timeLimits" | "cases">): Map<string, CaseKey[]> {
   const known = new Map<string, CaseKey>();
   const add = (file: string, fullName: string): void => void known.set(caseKey({ file, fullName }), { file, fullName });
   for (const { file, fullName } of cases) add(file, fullName);
@@ -223,7 +219,7 @@ function stopHolds({ platform, file, fullName, stop }: PlacedStop, fileCases: Re
   return [...own, ...rest];
 }
 
-function heldCases(input: StopReadingInput): HeldCase[] {
+function heldCases(input: Pick<StopReadingInput, "timeLimits" | "cases">): HeldCase[] {
   const fileCases = casesByFile(input);
   const holds = input.timeLimits.flatMap(({ platform, file, fullName, stops, unclassified }) => [
     ...stops.flatMap(stop => stopHolds({ platform, file, fullName, stop }, fileCases)),
@@ -242,18 +238,36 @@ function heldCases(input: StopReadingInput): HeldCase[] {
   }));
 }
 
-/** read the stops of the runs read against the cases' passes and the raise plan, writing and raising nothing */
-export function readStops(input: StopReadingInput): StopReading {
+function placedStops({ timeLimits }: Pick<TimeLimitReading, "timeLimits">): PlacedStop[] {
+  return timeLimits.filter(({ platform }) => readPlatforms.has(platform)).flatMap(({ platform, file, fullName, stops }) =>
+    stops.map((stop): PlacedStop => ({ platform, file, fullName, stop })));
+}
+
+/** list the report evidence that can be read before making a plan */
+export function readStopEvidence(input: TimeLimitReading & Pick<StopReadingInput, "cases">):
+  Pick<StopReading, "held" | "listedRunErrors" | "listed"> {
+  const limits = placedStops(input).flatMap((placed): ListedStop[] => {
+    const timer = placed.stop.timer;
+    return timer === "case" ? [] : [{ ...placed, kind: timer === "helper" ? "helper-limit" : "hook-limit" }];
+  });
+  return { held: heldCases(input), listedRunErrors: listRunErrors(input.runErrorLimits), listed: stopsInOrder(limits, listOrder) };
+}
+
+/** read case stops against the cases' passes and the raise plan */
+export function readCaseStops(input: StopReadingInput): Pick<StopReading, "flagged" | "listed"> {
   const { margin } = input;
   checkFitSetting("margin", margin);
-  const placed = input.timeLimits.flatMap(({ platform, file, fullName, stops }) =>
-    stops.map((stop): PlacedStop => ({ platform, file, fullName, stop })));
   const context: Context = { margin, passes: slowestPasses(input.cases), tooSlow: tooSlowCases(input) };
-  const outcomes = placed.filter(({ platform }) => readPlatforms.has(platform)).map(entry => readStop(entry, context));
+  const outcomes = placedStops(input).filter(({ stop }) => stop.timer === "case").map(entry => readCaseStop(entry, context));
   return {
     flagged: stopsInOrder(outcomes.flatMap(({ flagged }) => flagged ?? []), flagOrder),
     listed: stopsInOrder(outcomes.flatMap(({ listed }) => listed ?? []), listOrder),
-    listedRunErrors: listRunErrors(input.runErrorLimits),
-    held: heldCases(input),
   };
+}
+
+/** read the stops of the runs read against the cases' passes and the raise plan, writing and raising nothing */
+export function readStops(input: StopReadingInput): StopReading {
+  const evidence = readStopEvidence(input);
+  const cases = readCaseStops(input);
+  return { ...evidence, ...cases, listed: [...evidence.listed, ...cases.listed] };
 }

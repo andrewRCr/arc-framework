@@ -34,15 +34,25 @@ const table = readTableFile(JSON.stringify({
 const output: DerivationOutput = {
   table,
   classes: [{ id: "b", className: "slow" }, { id: "a", className: "quick" }],
-  lists: [{ z: { z: 0, a: 1, "2": 2, "10": 10 }, a: ["c", "b"] }, "notice", null],
+  lists: { hangs: [], other: [{ z: { z: 0, a: 1, "2": 2, "10": 10 }, a: ["c", "b"] }, "notice", null] },
 };
 const reordered: DerivationOutput = {
-  lists: [null, { a: ["c", "b"], z: { "10": 10, "2": 2, a: 1, z: 0 } }, "notice"],
+  lists: { other: [null, { a: ["c", "b"], z: { "10": 10, "2": 2, a: 1, z: 0 } }, "notice"], hangs: [] },
   classes: [{ className: "quick", id: "a" }, { className: "slow", id: "b" }],
   table: { ...table, factors: { darwin: 1, win32: 2, linux: 1 }, classes: { slow: 200, quick: 100 } },
 };
+const categoryFixture = [
+  '{"category":"suspected hangs","status":"listed","items":[]}',
+  '{"category":"helper and hook limits a stop reached","status":"unavailable","items":[]}',
+  '{"category":"time limits that ended no test","status":"unavailable","items":[]}',
+  '{"category":"cases too slow for the ceiling and changes the script could not make consistent","status":"unavailable","items":[]}',
+  '{"category":"rows it could not map","status":"unavailable","items":[]}',
+  '{"category":"cases held off the come-down list","status":"unavailable","items":[]}',
+  `{"category":"the project defaults' cases that need a class of their own","status":"unavailable","items":[]}`,
+  '{"category":"other diagnostics","status":"listed","items":["notice",null,{"a":["c","b"],"z":{"10":10,"2":2,"a":1,"z":0}}]}',
+];
 const canonicalFixture = '{"classes":[{"className":"quick","id":"a"},{"className":"slow","id":"b"}],'
-  + '"lists":["notice",null,{"a":["c","b"],"z":{"10":10,"2":2,"a":1,"z":0}}],'
+  + `"lists":[${categoryFixture.join(",")}],`
   + '"table":{"classes":{"quick":100,"slow":200},"derivation":{"locatingRunId":null,"outputDigest":null,'
   + '"runs":[],"sourceRevision":null},"factors":{"darwin":1,"linux":1,"win32":2},"floors":[],"hookClass":null,'
   + '"reviewedInputs":[],"settings":{"nights":2},"wrappers":[]}}';
@@ -62,7 +72,7 @@ it("serializes the table’s own output digest as null before hashing", () => {
 });
 
 it("matches the SHA-256 of the fixed canonical UTF-8 output", () => {
-  expect(outputDigest(output)).toBe("sha256:4f139997364dfc1a7d82b44359e3e34cf642a5ea29bd7be32034923f84e17f56");
+  expect(outputDigest(output)).toBe("sha256:60d2c350b23e85dbfb1169ca9c0cf68399cb367984ab075c4b0b7bbc64aee811");
 });
 
 it("keeps the output digest stable when keys and listings are reordered", () => {
@@ -79,7 +89,9 @@ it.each([
   ["the runs read", { table: { ...table, derivation: { ...table.derivation, runs: [
     { id: "105", attempt: 1, headSha: revision, kind: "night", platforms: ["Linux"], archives: [linuxArchive] },
   ] } } }],
-  ["a listing", { lists: [...output.lists, "another notice"] }],
+  ["a listing", { lists: { ...output.lists, other: [...output.lists.other ?? [], "another notice"] } }],
+  ["a category's availability", { lists: { other: output.lists.other ?? [] } }],
+  ["a listing's category", { lists: { hangs: output.lists.other ?? [], other: [] } }],
 ] satisfies [string, Partial<DerivationOutput>][])("changes the output digest when %s changes", (_, change) => {
   expect(outputDigest({ ...output, ...change })).not.toBe(outputDigest(output));
 });

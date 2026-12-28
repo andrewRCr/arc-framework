@@ -1,4 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
 import { expect, it } from "vitest";
+import { stopped, type WriteOptions } from "../../../../src/lib/time-limit-derivation/derive.js";
+import { expectedListingLines, readListingLines } from "../../../helpers/time-limit-listings.js";
+import type { DerivationLists } from "../../../../src/lib/time-limit-derivation/output-lists.js";
 import { describeReading, type DerivationReading } from "../../../../src/lib/time-limit-derivation/reading.js";
 import { parseWindow, runTimeLimitDerivation, type DerivationCommand } from "../../../../src/scripts/time-limit-derivation.js";
 
@@ -20,6 +24,21 @@ it("accepts a lifted-only window and locator", () => {
 const record = { sourceRevision: null, locatingRunId: null, runs: [], outputDigest: null };
 const reading: DerivationReading = { runs: [], rows: [], cases: [], timeLimits: [], runErrorLimits: [] };
 
+const runError = { kind: "run-error-limit", platform: "Windows", runId: "200",
+  artifactName: "full-portability-report-Windows-1-1", source: "unhandled", timer: "case",
+  firstLine: "Test timed out in 5000ms." };
+
+function listed(runErrors: readonly unknown[] = []): DerivationLists {
+  return { hangs: [], stopLimits: [], runErrors, conflicts: [], unmapped: [], held: [], defaults: [], other: [] };
+}
+
+function writing(expected: WriteOptions, status: "written" | "unchanged", lists: DerivationLists): DerivationCommand["write"] {
+  return options => {
+    if (!isDeepStrictEqual(options, expected)) throw new Error(`Unexpected write options: ${JSON.stringify(options)}`);
+    return status === "written" ? { status, record, written: ["changed.ts"], lists } : { status, record, written: [], lists };
+  };
+}
+
 function run(args: readonly string[], overrides: Partial<DerivationCommand> = {}): {
   readonly exit: number;
   readonly stdout: string;
@@ -38,40 +57,53 @@ function run(args: readonly string[], overrides: Partial<DerivationCommand> = {}
   return { exit, stdout, stderr };
 }
 
-it.each(["written", "unchanged"] as const)("prints the write listings and exits 0 when %s", status => {
-  const actual = run(["--run", "200", "--write", "--run", "201", "--lifted", "300", "--locating-run", "201"], {
-    write: options => status === "written" ? { status, record, written: ["changed.ts"], lists: [options] }
-      : { status, record, written: [], lists: [options] },
-  });
+it.each([
+  { flags: ["--write"], status: "written" },
+  { flags: ["--write"], status: "unchanged" },
+  { flags: ["--write", "--first"], status: "written" },
+  { flags: ["--write", "--first"], status: "unchanged" },
+] as const)("prints every category for $flags when $status", ({ flags, status }) => {
   const expected = { namedRuns: [
     { id: "200", kind: "dispatch" }, { id: "201", kind: "dispatch" }, { id: "300", kind: "lifted" },
-  ], locatingRunId: "201" };
+  ], locatingRunId: "201", ...flags.length === 2 ? { first: true } : {} } as const;
+  const actual = run(["--run", "200", ...flags, "--run", "201", "--lifted", "300", "--locating-run", "201"], {
+    write: writing(expected, status, listed([runError])),
+  });
 
-  expect(actual).toEqual({ exit: 0, stdout: `${JSON.stringify(expected)}\n`, stderr: "" });
+  expect(actual).toMatchObject({ exit: 0, stderr: "" });
+  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed", categories: {
+    "time limits that ended no test": { items: [runError] },
+  } }));
 });
 
 it("accepts --write alone and leaves the window length to the table", () => {
   const actual = run(["--write"], {
-    write: options => ({ status: "unchanged", written: [], record, lists: [options] }),
+    write: writing({ namedRuns: [] }, "unchanged", listed()),
   });
 
-  expect(actual).toEqual({ exit: 0, stdout: '{"namedRuns":[]}\n', stderr: "" });
+  expect(actual).toMatchObject({ exit: 0, stderr: "" });
+  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed" }));
 });
 
-it("prints a write stop's listings and remedy and exits 1", () => {
-  const reason = "Restore the source revision and retry.";
-  const lists = [{ kind: "tree", files: ["vitest.config.ts"] }];
-  const actual = run(["--write"], { write: () => ({ status: "stopped", reason, lists }) });
+it.each([{ flags: ["--write"] }, { flags: ["--write", "--first"] }])(
+  "prints a write stop's categories and remedy for $flags", ({ flags }) => {
+    const reason = "Restore the source revision and retry.";
+    const conflicts = [{ kind: "tree", files: ["vitest.config.ts"] }];
+    const actual = run(flags, { write: () => ({ status: "stopped", reason, lists: { ...listed(), conflicts } }) });
 
-  expect(actual).toEqual({ exit: 1, stdout: `${JSON.stringify(lists[0])}\n`, stderr: `${reason}\n` });
-});
+    expect(actual).toMatchObject({ exit: 1, stderr: `${reason}\n` });
+    expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed", categories: {
+      "cases too slow for the ceiling and changes the script could not make consistent": { items: conflicts },
+    } }));
+  });
 
 it("passes a conflicting nights argument to the write refusal", () => {
   const actual = run(["--write", "--nights", "2"], { write: ({ nights }) => ({
-    status: "stopped", reason: `Remove --nights ${String(nights)} and use the table's nights setting.`, lists: [],
+    status: "stopped", reason: `Remove --nights ${String(nights)} and use the table's nights setting.`, lists: {},
   }) });
 
-  expect(actual).toEqual({ exit: 1, stdout: "", stderr: "Remove --nights 2 and use the table's nights setting.\n" });
+  expect(actual).toMatchObject({ exit: 1, stderr: "Remove --nights 2 and use the table's nights setting.\n" });
+  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable" }));
 });
 
 it.each([
@@ -98,10 +130,11 @@ it("passes the replay file path intact and prints the matching digest with exit 
   const actual = run(["--replay", resultFile], {
     replay: file => {
       if (file !== resultFile) throw new Error(`Cannot read ${file}`);
-      return { status: "matched", digest: sha };
+      return { status: "matched", digest: sha, lists: listed() };
     },
   });
-  expect(actual).toEqual({ exit: 0, stdout: `Replay matches ${sha}.\n`, stderr: "" });
+  expect(actual).toMatchObject({ exit: 0, stderr: `Replay matches ${sha}.\n` });
+  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed" }));
 });
 
 it.each([
@@ -115,30 +148,34 @@ it.each([
   { actual: otherSha, message: `Replay differs. Expected ${sha}, reproduced ${otherSha}.\n` },
   { actual: null, message: `Replay differs. Expected ${sha}, but no output would be written.\n` },
 ])("prints the replay difference and exits 1 when the recomputed digest is $actual", ({ actual, message }) => {
-  expect(run(["--replay", resultFile], { replay: () => ({ status: "different", expected: sha, actual }) }))
-    .toEqual({ exit: 1, stdout: "", stderr: message });
+  const result = run(["--replay", resultFile], { replay: () => ({ status: "different", expected: sha, actual, lists: listed() }) });
+  expect(readListingLines(result.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed" }));
+  expect(result).toMatchObject({ exit: 1, stderr: message });
 });
 
 it("prints the replay stop and its listing and exits 1", () => {
   const reason = "Check out the recorded revision clean and retry.";
   const lists = [{ kind: "tree", files: ["vitest.config.ts"] }];
-  expect(run(["--replay", resultFile], { replay: () => ({ status: "stopped", reason, lists }) }))
-    .toEqual({ exit: 1, stdout: `${JSON.stringify(lists[0])}\n`, stderr: `${reason}\n` });
+  const result = run(["--replay", resultFile], { replay: () => stopped(reason, {}, lists) });
+  expect(readListingLines(result.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable", categories: {
+    "cases too slow for the ceiling and changes the script could not make consistent": { items: lists },
+  } }));
+  expect(result).toMatchObject({ exit: 1, stderr: `${reason}\n` });
 });
 
 it("reports a replay file read failure and exits 1", () => {
-  expect(run(["--replay", resultFile], { replay: () => { throw new Error(`Cannot read ${resultFile}`); } }))
-    .toEqual({ exit: 1, stdout: "", stderr: `Cannot read ${resultFile}\n` });
+  const result = run(["--replay", resultFile], { replay: () => { throw new Error(`Cannot read ${resultFile}`); } });
+  expect(readListingLines(result.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable" }));
+  expect(result).toMatchObject({ exit: 1, stderr: `Cannot read ${resultFile}\n` });
 });
 
 it("passes the first confirmation and the lift cap for its named run", () => {
   const actual = run(["--first", "--write", "--lift-cap", "6000", "--lifted", "300"], {
-    write: options => ({ status: "unchanged", written: [], record, lists: [options] }),
+    write: writing({ namedRuns: [{ id: "300", kind: "lifted" }], first: true, liftCapMs: 6000 }, "written", listed()),
   });
 
-  expect(actual).toEqual({ exit: 0, stdout: `${JSON.stringify({
-    namedRuns: [{ id: "300", kind: "lifted" }], first: true, liftCapMs: 6000,
-  })}\n`, stderr: "" });
+  expect(actual).toMatchObject({ exit: 0, stderr: "" });
+  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed" }));
 });
 
 it.each([

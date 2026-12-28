@@ -10,9 +10,10 @@ import { gitSourceChanges } from "../../src/lib/time-limit-derivation/source-cha
 import { gitSourceTree, packageSourceFiles } from "../../src/lib/time-limit-derivation/source-tree.js";
 import { readTableFile, TABLE_FILE, writeTableFile, type DerivationTableFile } from "../../src/lib/time-limit-derivation/table-file.js";
 import { packageSourcePort } from "../../src/lib/time-limit-derivation/test-sources.js";
-import { runTimeLimitDerivation } from "../../src/scripts/time-limit-derivation.js";
+import { runTimeLimitDerivation, type DerivationCommand } from "../../src/scripts/time-limit-derivation.js";
 import { cleanupTempDir, commitAll, createTempRepo } from "../helpers/integration.js";
 import { LINUX_REPORT, runReport } from "../helpers/time-limit-runs.js";
+import { expectedListingLines, readListingLines } from "../helpers/time-limit-listings.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const testFile = "__tests__/unit/cases.test.ts";
@@ -77,15 +78,23 @@ it("replays the committed first write from its table and refuses a changed archi
     const files = packageSourceFiles(checkout);
     const ports: DerivationPorts = { files, runs: hosting(sourceRevision), source: packageSourcePort(checkout),
       tree: gitSourceTree(checkout), changes: gitSourceChanges(checkout), defaultExclude: [] };
-    let stderr = "";
-    const exit = runTimeLimitDerivation(["--write", "--first", "--lifted", "110", "--lift-cap", "6000"], {
-      read: () => { throw new Error("Unexpected window read"); },
+    const run = (args: readonly string[], mode: Partial<DerivationCommand>): { exit: number; stdout: string; stderr: string } => {
+      let stdout = "";
+      let stderr = "";
+      const exit = runTimeLimitDerivation(args, {
+        read: () => { throw new Error("Unexpected window read"); },
+        write: () => { throw new Error("Unexpected write"); },
+        replay: () => { throw new Error("Unexpected replay"); },
+        stdout: text => { stdout += text; },
+        stderr: text => { stderr += text; },
+        ...mode,
+      });
+      return { exit, stdout, stderr };
+    };
+    const written = run(["--write", "--first", "--lifted", "110", "--lift-cap", "6000"], {
       write: options => deriveAndWrite(options, ports),
-      replay: () => { throw new Error("Unexpected replay"); },
-      stdout: () => {},
-      stderr: text => { stderr += text; },
     });
-    expect({ exit, stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(written).toMatchObject({ exit: 0, stderr: "" });
     const result = readTableFile(readFileSync(join(checkout, TABLE_FILE), "utf8"));
     // 3000 ms nested on Windows fits 2 × 2000. the 6000 ms capped setup fits 2 × 4000.
     expect(files.read(testFile)).toContain('it("nested", () => {}, timeLimit("derived2000ms"));');
@@ -102,11 +111,15 @@ it("replays the committed first write from its table and refuses a changed archi
     const replay = { ...ports, files: { ...files, write: unexpected },
       runs: { ...ports.runs, nightlies: unexpected, run: unexpected } };
 
-    expect.soft(replayDerivation(committed, replay)).toEqual({ status: "matched", digest: result.derivation.outputDigest });
+    expect.soft(run(["--replay", "record.json"], { replay: () => replayDerivation(committed, replay) })).toEqual({
+      exit: 0, stdout: written.stdout, stderr: `Replay matches ${result.derivation.outputDigest}.\n`,
+    });
     const changed = { ...committed, derivation: { ...committed.derivation, runs: committed.derivation.runs.map(run =>
       run.id === "110" ? { ...run, archives: [{ name: windows, digest: otherDigest }] } : run) } };
-    expect(replayDerivation(changed, replay)).toEqual({ status: "stopped", lists: [],
-      reason: `Run 110 report archive ${windows} has a different digest. Expected ${otherDigest}, listed ${windowsDigest}.` });
+    const refused = run(["--replay", "record.json"], { replay: () => replayDerivation(changed, replay) });
+    expect(refused).toMatchObject({ exit: 1,
+      stderr: `Run 110 report archive ${windows} has a different digest. Expected ${otherDigest}, listed ${windowsDigest}.\n` });
+    expect(readListingLines(refused.stdout)).toEqual(expectedListingLines({ defaultStatus: "unavailable" }));
     expect(git("status", "--porcelain=v1")).toBe("");
   } finally {
     cleanupTempDir(repo);

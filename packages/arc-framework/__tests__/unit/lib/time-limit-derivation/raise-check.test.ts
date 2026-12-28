@@ -73,8 +73,9 @@ describe("the final check of a raise plan", () => {
     const tooSlow = input({ settings: { ...settings, ceilingMs: 9000 }, cases: [linux("too slow", 5000)],
       declarations: [declaration("below", "case", "small", "too slow")] });
     const raised = plan({ raises: [{ id: "below", from: "small", to: large }] });
-    const listed = { kind: "too-slow", id: "below", className: "small", highest: large, raised: true, decidedBy: {
-      platform: "linux", file, fullName: "too slow", sample: { ...linuxSample, durationMs: 5000 }, limitMs: 4000 } } as const;
+    const listed = { kind: "too-slow", id: "below", className: "small", highest: large, raised: true,
+      case: { file, fullName: "too slow" }, margin: 1.2,
+      platforms: [{ platform: "linux", limitMs: 4000, samples: [{ ...linuxSample, durationMs: 5000 }] }] } as const;
 
     expect(() => checkRaisePlan(tooSlow, { ...raised, listed: [listed] })).not.toThrow();
     expect(() => checkRaisePlan(tooSlow, raised)).toThrow("gives below 4000 ms on linux, short of its 5000 ms pass");

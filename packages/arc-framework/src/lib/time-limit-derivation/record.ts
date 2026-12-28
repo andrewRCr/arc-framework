@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { compareText } from "./arithmetic.js";
+import { canonicalJson, listingLines, type DerivationLists } from "./output-lists.js";
 import type { RunRead } from "./reading.js";
 import type { DerivationRecord, DerivationTableFile } from "./table-file.js";
 
@@ -23,31 +24,15 @@ export function recordRuns(runs: readonly RunRead[], locator: Pick<RunRead, "id"
 export interface DerivationOutput {
   readonly table: DerivationTableFile;
   readonly classes: readonly { readonly id: string; readonly className: string }[];
-  readonly lists: readonly unknown[];
+  readonly lists: Readonly<DerivationLists>;
 }
 
-type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
-
-function orderedJson(value: JsonValue): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(orderedJson).join(",")}]`;
-  // serializing an object would put integer keys back in numeric order
-  const entries = Object.entries(value).sort(([left], [right]) => compareText(left, right));
-  return `{${entries.map(([key, member]) => `${JSON.stringify(key)}:${orderedJson(member)}`).join(",")}}`;
-}
-
-function canonicalJson(value: unknown): string {
-  const json = JSON.stringify(value) as string | undefined;
-  if (json === undefined) throw new Error("A derivation listing must be a JSON value.");
-  return orderedJson(JSON.parse(json) as JsonValue);
-}
-
-/** encode the complete output with sorted object keys, declaration IDs and listings */
+/** encode the sorted table and declaration classes alongside the exact category lines */
 export function canonicalOutputText({ table, classes, lists }: DerivationOutput): string {
   const withoutDigest = { ...table, derivation: { ...table.derivation, outputDigest: null } };
   const declarations = classes.map(({ id, className }) => ({ id, className }))
     .sort((left, right) => compareText(left.id, right.id));
-  const listings = lists.map(canonicalJson).sort(compareText);
+  const listings = listingLines(lists);
   return `{"classes":${canonicalJson(declarations)},"lists":[${listings.join(",")}],"table":${canonicalJson(withoutDigest)}}`;
 }
 

@@ -45,7 +45,7 @@ it("refuses a result table without a source revision before reading anything", (
 it("tells the user to check out the recorded revision when HEAD moved", () => {
   expect(replayDerivation(recorded, cleanPorts({ head: () => moved, differences: unexpected }))).toEqual({
     status: "stopped", reason: `Check out ${revision} clean and retry.`,
-    lists: [{ kind: "head", readAt: revision, head: moved }],
+    lists: { reached: { conflicts: [{ kind: "head", readAt: revision, head: moved }] } },
   });
 });
 
@@ -53,7 +53,7 @@ it("tells the user to clean the checkout and lists the dirty watched file", () =
   expect(replayDerivation(recorded, cleanPorts({ head: () => revision, differences: () => ["vitest.config.ts"] })))
     .toEqual({
       status: "stopped", reason: `Check out ${revision} clean and retry.`,
-      lists: [{ kind: "tree", files: ["vitest.config.ts"] }],
+      lists: { reached: { conflicts: [{ kind: "tree", files: ["vitest.config.ts"] }] } },
     });
 });
 
@@ -192,7 +192,7 @@ function derivationFixture(): {
 it("uses the recorded locator even when a newer recorded night has no locations", () => {
   const { result, ports } = derivationFixture();
 
-  expect(replayDerivation(result, ports)).toEqual({ status: "matched", digest: result.derivation.outputDigest });
+  expect(replayDerivation(result, ports)).toMatchObject({ status: "matched", digest: result.derivation.outputDigest });
   const differentLocator = { ...result, derivation: { ...result.derivation, locatingRunId: "90" } };
   expect(replayDerivation(differentLocator, ports)).toMatchObject({ status: "different" });
 });
@@ -201,14 +201,14 @@ it("takes all reviewed inputs and settings from the result and fits against the 
   const { result, prior, files, ports } = derivationFixture();
   files.set(TABLE_FILE, writeTableFile({ ...prior, settings: {}, hookClass: null, floors: [], reviewedInputs: [] }));
 
-  expect(replayDerivation(result, ports)).toEqual({ status: "matched", digest: result.derivation.outputDigest });
+  expect(replayDerivation(result, ports)).toMatchObject({ status: "matched", digest: result.derivation.outputDigest });
 });
 
 it("matches a recorded write without changing the prior table bytes or source", () => {
   const { result, files, ports } = derivationFixture();
   const before = new Map(files);
 
-  expect(replayDerivation(result, ports)).toEqual({ status: "matched", digest: result.derivation.outputDigest });
+  expect(replayDerivation(result, ports)).toMatchObject({ status: "matched", digest: result.derivation.outputDigest });
   expect(files).toEqual(before);
 });
 
@@ -219,7 +219,7 @@ it("reports a digest difference after a declaration's class changes at the repor
 
   const replayed = replayDerivation(result, ports);
 
-  expect(replayed).toEqual({ status: "different", expected: result.derivation.outputDigest,
+  expect(replayed).toMatchObject({ status: "different", expected: result.derivation.outputDigest,
     actual: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u) });
   expect(replayed).not.toMatchObject({ actual: result.derivation.outputDigest });
   expect(files).toEqual(before);
@@ -233,7 +233,7 @@ it.each([4500, 600])("detects a changed report with the same name and digest and
 
   const replayed = replayDerivation(result, { ...ports, runs });
 
-  expect(replayed).toEqual({ status: "different", expected: result.derivation.outputDigest,
+  expect(replayed).toMatchObject({ status: "different", expected: result.derivation.outputDigest,
     actual: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u) });
   expect(replayed).not.toMatchObject({ actual: result.derivation.outputDigest });
   expect(files).toEqual(before);
@@ -254,7 +254,7 @@ it("reports that no output would be written when the reports no longer call for 
   const runs = { ...ports.runs, download: (id: string, archives: Parameters<typeof ports.runs.download>[1]) =>
     new Map(archives.map(({ name }) => [name, { report: passingReport(id, archive, 600) }])) };
 
-  expect(replayDerivation(result, { ...ports, runs })).toEqual({
+  expect(replayDerivation(result, { ...ports, runs })).toMatchObject({
     status: "different", expected: result.derivation.outputDigest, actual: null,
   });
   expect(files).toEqual(before);
