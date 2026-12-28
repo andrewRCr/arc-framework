@@ -16,7 +16,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** process-task-loop — Task 1.1, lay out `evals/` and lock the runner's whole tool set
 
 - **State at Handoff:** `4fe4c5ce63120b4b73b1f633f4eba58cd78fd433`
 - **Commit at Handoff:** `74a6dc28ca56d37767edc65d5f633bb6552bbf4e`
