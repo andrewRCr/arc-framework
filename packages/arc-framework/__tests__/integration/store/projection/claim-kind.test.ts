@@ -1,5 +1,5 @@
 /** an Errand and a design unit sharing a slug: a checkout whose marker holds no UID tells its own by kind */
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
@@ -11,10 +11,11 @@ import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identity-record.js";
 import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
 import { workItemArtifactPath } from "../../../../src/lib/store/lifecycle-storage.js";
-import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { endProjection, startProjection } from "../../../../src/lib/store/projection/engine.js";
@@ -35,6 +36,26 @@ async function errandCheckout() {
   return h;
 }
 
+function markPartialErrand(h: Fixture, slug: string): Promise<void> {
+  return writeWorktreeMarker(h.f.root, { spawnedByArc: false, createdFor: { kind: "partial-errand", slug: SlugSchema.parse(slug), claimId: null },
+    provisioning: "ready", spawningIdentity: "andrew", createdAt: new Date(0).toISOString() });
+}
+
+/** an Errand's folder holding the unit's files too, under an index with nothing left to lay */
+async function mixedCheckout() {
+  const h = await createErrandAdoptionFixture();
+  directories.push(h.f.root);
+  const unit = await plantUnit(h), draft = await seed(h.f, recordReferences["work-item/draft"](unit.owner), "# The unit's draft\n");
+  await rm(join(h.projected.location.stateDir, "index"));
+  await rm(join(h.f.root, OWN), { recursive: true });
+  const { location, index } = await seedProjection({ store: h.f.store, checkout: h.f.root, files: [{ reference: h.description.reference, path: h.path },
+    { reference: unit, path: `${OWN}/meta-alpha.md` }, { reference: draft.reference, path: `${OWN}/draft-alpha.md` }] });
+  await commitProjectionIndex({ location, checkout: h.f.root, index: { ...index, projectedUnder: { ...index.projectedUnder, claim: SlugSchema.parse("alpha") } } });
+  expect(await command(h)).toEqual([]);
+  expect(await folder(h, OWN)).toEqual(["draft-alpha.md", "errand-alpha.md", "meta-alpha.md"]);
+  return { h, unit };
+}
+
 /** a design unit's checkout whose marker names it by slug alone */
 async function unboundUnitCheckout() {
   const h = await createAdoptionFixture({ placement: ACTIVE, ownLayout: "nested" });
@@ -46,8 +67,8 @@ async function unboundUnitCheckout() {
 }
 
 /** the same slug, taken on another machine before either had synced */
-function plantUnit(h: Fixture, owner = "andrew"): Promise<RecordReference> {
-  return plantRefPrimary(h.f, { kind: "work-item/meta", name: "alpha", uid: OTHER, placement: ACTIVE, content: unitMeta("alpha", owner) });
+function plantUnit(h: Fixture, owner = "andrew", name = "alpha"): Promise<RecordReference> {
+  return plantRefPrimary(h.f, { kind: "work-item/meta", name, uid: OTHER, placement: ACTIVE, content: unitMeta(name, owner) });
 }
 
 function unitMeta(name: string, owner: string): string {
@@ -141,26 +162,32 @@ describe("an Errand's checkout beside a design unit with its slug", () => {
     expect(await folder(h, UNIT)).toEqual([]);
   });
 
-  it.each(COMMANDS)("separates a folder that already mixes them on %s", async (_name, options) => {
-    const h = await createErrandAdoptionFixture();
-    directories.push(h.f.root);
-    const unit = await plantUnit(h), draft = await seed(h.f, recordReferences["work-item/draft"](unit.owner), "# The unit's draft\n");
-    await rm(join(h.projected.location.stateDir, "index"));
-    await rm(join(h.f.root, OWN), { recursive: true });
-    await seedProjection({ store: h.f.store, checkout: h.f.root, files: [{ reference: h.description.reference, path: h.path },
-      { reference: unit, path: `${OWN}/meta-alpha.md` }, { reference: draft.reference, path: `${OWN}/draft-alpha.md` }] });
-    await update(h, unit, content => content.replace("`P3`", "`P2`"));
-    expect(await command(h, options)).toEqual([]);
+  it.each([["a rebuild", true], ["the unit's next metadata change", false]])("separates a folder that already mixes them on %s", async (_name, rebuildProjection) => {
+    const { h, unit } = await mixedCheckout();
+    if (!rebuildProjection) await update(h, unit, content => content.replace("`P3`", "`P2`"));
+    expect(await command(h, { rebuildProjection })).toEqual([]);
     expect(await folder(h, OWN)).toEqual(["errand-alpha.md"]);
     expect(await folder(h, UNIT)).toEqual(["draft-alpha.md", "meta-alpha.md"]);
     await settled(h);
   });
 
+  it("takes in a new file for a partial Errand's namesake before that unit's metadata is laid", async () => {
+    const h = await createAdoptionFixture();
+    directories.push(h.f.root);
+    await markPartialErrand(h, "beta");
+    expect(await command(h)).toEqual([]);
+    const unit = await plantUnit(h, "andrew", "beta"), beta = ".arc/active/in-flight/design-units/beta";
+    await mkdir(join(h.f.root, beta), { recursive: true });
+    await writeFile(join(h.f.root, beta, "draft-beta.md"), "# A draft written here\n");
+    expect(await command(h)).toEqual([]);
+    expect(success(await h.f.store.read({ reference: recordReferences["work-item/draft"](unit.owner) })).content).toContain("A draft written here");
+    expect(await folder(h, beta)).toEqual(["draft-beta.md", "meta-beta.md"]);
+  });
+
   it.each(COMMANDS)("takes no stored item for a partial Errand's own on %s", async (_name, options) => {
     const h = await createErrandAdoptionFixture({ own: false });
     directories.push(h.f.root);
-    await writeWorktreeMarker(h.f.root, { spawnedByArc: false, createdFor: { kind: "partial-errand", slug: "alpha", claimId: null },
-      provisioning: "ready", spawningIdentity: "andrew", createdAt: new Date(0).toISOString() });
+    await markPartialErrand(h, "alpha");
     await plantUnit(h);
     expect(await command(h, options)).toEqual([]);
     expect(await folder(h, OWN)).toEqual([]);
