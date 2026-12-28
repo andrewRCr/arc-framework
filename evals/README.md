@@ -1,0 +1,227 @@
+# ARC workflow evaluations
+
+Use the harness to see what one part of ARC does, how often it does it, and what it costs. It runs only when a person
+starts it. It never runs in CI or uses an API key. These words are used throughout:
+
+- A **scenario** is a job for an agent, with the versions of ARC or of a plain agent that do it. Its **mark** says what
+  is read from a trial and what a good one looks like. Its **rule** says what the results decide.
+- A **trial** is one version's try at the job. A **run** is all the trials of one scenario, or of one of its cases. A
+  **batch** is the runs started together.
+- A trial is **void** when something other than the agent spoiled it, such as a slip by the simulated person. It is
+  tried once more. A trial void twice is **missing**.
+- A result shown as **counts only** says what happened and decides nothing.
+
+## Before a run
+
+Work from the repository root. The work folder is `$ARC_EVALS_HOME` if set, otherwise `$XDG_STATE_HOME/arc-evals`
+or `~/.local/state/arc-evals`. Set `ARC_EVALS_HOME` to use a different folder. Use the same folder when you resume.
+The harness refuses a work folder inside the repository. It keeps tools, builds, prepared projects and batches there.
+
+- Use Linux on an unprivileged account. Install bubblewrap (`bwrap`) and `socat`. Linux must allow nested
+  unprivileged user namespaces so bubblewrap can put one sandbox inside another. The harness says
+  `Missing bubblewrap (bwrap)`, `Missing socat` or `Nested bubblewrap could not start` with the error in parentheses.
+  As root it says `The sandbox requires an unprivileged account`. There is no separate OS check.
+- Use Python 3.13 or later, with `venv` and pip available for installation. Use Node 24 or later, npm and Git 2.53
+  or later to build this checkout's ARC. The harness has no version check for these programs. If Python cannot start
+  or import the harness, its launcher or interpreter reports the error. Missing npm or Node shows up in a build step
+  or project command error. A failed build step names the step and its log under `builds/`.
+- Install the locked tool set with `python3 -m evals.harness install`. It puts Coder Eval, the Claude Agent SDK with
+  its bundled Claude Code, and their pinned dependencies in `tools/venv`. A missing install says
+  `Tool installation is incomplete or was made with a different lock`. A damaged install names the failed check and
+  gives the install command again.
+- Get a trial subscription token with `claude setup-token`. Save it as a regular file outside the repository, owned by
+  you and readable only by you. Export its path as `ARC_EVALS_TOKEN_FILE`. The harness says what is wrong with it:
+    - not set: `Set ARC_EVALS_TOKEN_FILE to the trial token file`
+    - missing or unreadable: `Cannot open the trial token file`
+    - open to others: `Other users can read or write the trial token file`. Use `chmod 600 "$ARC_EVALS_TOKEN_FILE"`.
+- Put the whole batch under a Linux cgroup memory limit. If there is none, the harness says `No cgroup memory limit`
+  and prints a repair command. Its prefix is `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 --`.
+  Put it before the full run or resume command.
+
+A sandbox gives the agent, simulated person, reply checker and text judge their own homes and limits writes to trial
+space. It hides personal homes and settings. Files outside homes can still be readable. The trial, reply check and
+judge reach only the model hosts through a proxy. Project preparation and scoring commands run offline without the
+token. Keep the token out of any project, command line, shell profile or settings file. It takes the place of the saved
+sign-in wherever Claude Code finds it, so in a profile it would switch every session on the machine.
+
+## Check, run and stop
+
+Check program versions and the sandbox and tool installation without starting a trial. A failed check raises an
+error with the cause and a repair. Installing tools and building ARC can download dependencies.
+
+```sh
+python3 --version
+node --version
+npm --version
+git --version
+python3 -m evals.harness --help
+python3 -c 'from evals.harness import sandbox, toolset; sandbox.check(); toolset.check()'
+```
+
+Every real trial, including a rehearsal, spends a person's subscription usage. Get their yes to each start or
+resume and its token cap first. The cap is checked before attempts start. Work in flight, checks of the person's
+replies and scoring can take the total over the cap. Usage that never reached a session record can be missing from it.
+
+Set `COMMIT` to the full hash of the ARC commit to test. Use the first command to get the hash for the current commit.
+The harness looks up the original name again when it resumes. A branch that moved ends work on that run because its
+terms changed. Changed scenario files, models or locked tool versions also hold a run.
+
+```sh
+COMMIT=$(git rev-parse HEAD)
+python3 -m evals.harness run two-tasks --commit "$COMMIT" --cap 1000000 --time-limit 1500 --name practice \
+  --rehearsal --first-trial
+python3 -m evals.harness run two-tasks --commit "$COMMIT" --cap 1000000 --time-limit 1500 --name measured
+python3 -m evals.harness show practice
+python3 -m evals.harness resume practice
+python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a different starting state'
+```
+
+- Rehearse with `--rehearsal`. It allows uncommitted scenario files and an unwritten mark or rule.
+  For a run that counts, commit the scenario's own files and the tool lock. Use a new batch name for a new start.
+  `--time-limit` limits each trial in seconds. `--parallel` sets how many attempts can run at once and defaults to one.
+- To stop for inspection, start with `--first-trial`. It runs the first trial of each run, using an ARC version
+  first if there is one, then pauses before further trials. The batch also stops admitting attempts at the cap,
+  on a usage limit or after three void attempts in a row. Three unanswered judge calls in a row stop scoring.
+  Already running trials normally finish. There is no separate stop command.
+- Use `show` to see the recorded usage, cap, stop reason and run status. Resume by batch name after a stop.
+  A valid trial keeps its attempt. Unfinished checks or scoring can continue from the record. Two void attempts
+  leave a trial missing. A missing judge answer leaves a valid trial unscored for a future resume.
+  Use `--cap` on `resume` to raise the cap when approved.
+- Drop an incomplete run by batch name and run selector, with a reason. A dropped run is counts only.
+  A selector is the scenario folder name, or `scenario/case` for a named case. A scenario name alone runs all its cases.
+
+## Add a scenario
+
+1. Make a folder under `evals/scenarios/` with a unique name. Start with [the two-task settings][example].
+   Names for scenarios, cases and versions start with a letter or digit and may also contain dots, dashes and
+   underscores. Put trial documents in `.txt` files. Name all inputs the scenario needs. There is no registry to edit.
+2. Write `scenario.toml` using these settings. All listed numbers in this file are positive integers.
+
+   | Setting         | Meaning                                                                                   |
+   | --------------- | ----------------------------------------------------------------------------------------- |
+   | `trials`        | Repeats per version in each run.                                                          |
+   | `seconds`       | Seconds per trial. The batch time limit can make it shorter.                              |
+   | `turn_seconds`  | Seconds per turn.                                                                         |
+   | `steps`         | The runner's maximum coding tool steps per turn.                                          |
+   | `allowed_stops` | List of endings that can count. See below.                                                |
+   | `source`        | List of ARC source paths the scenario exercises, including both CLI code and loaded text. |
+   | `own_files`     | List of extra files or folders to track, such as shared project inputs.                   |
+   | `cases`         | Optional list of unique case names. Each case gets its own run.                           |
+   | `gate`          | Optional string naming the run a comparison rests on. The batch records it.               |
+   | `versions`      | One or more named tables such as `[versions.arc]`, with the fields below.                 |
+
+   Each version has `opening`, the first message, or a list of scripted turns if there is no simulated person.
+   `state` selects the starting repository to prepare. `arc` is `true` to mount the built ARC for the agent and
+   `false` to leave it out. Use `{case}` in an opening or state for the case name. All versions name the same build,
+   even a plain version with ARC left out. Give every version the same job and permission to act.
+   Use `single_message` for a single opening without a person. Two tasks allows `stop_token` and `max_turns`
+   for the person's end marker and turn limit. An unfinished task can fail the mark and still count.
+
+   The harness tracks the scenario folder, the files named below and `evals/harness/` automatically. Add other inputs
+   to `own_files`. Use repository-relative paths for this list and for any file overrides.
+
+3. Write `prepare.py` or set `prepare` to a shared script. The harness gives the script two arguments, the state
+   and an empty destination folder, which is also its working directory. It runs offline with built ARC on
+   `PATH` and the shared project at `ARC_EVAL_PROJECT`. Leave a Git repository in the destination. Use
+   [the shared script][prepare] to see how to finish ARC setup and give the plain version a plan.
+4. If a model plays the person, write `person.toml` or set `person` to a shared file such as [the example][person].
+   Give it `persona` (who the person is), `goal` (what they want), `rules` (a list of reply instructions),
+   `turn_limit` (a positive integer), and a `facts` table. In each `[facts.name]`, set `text` to the private
+   fact and `trigger` to when to say it. Use the same person and facts in every version. Have the person answer when a
+   question or proposal touches a fact, correct contradictions and avoid hints. Keep facts out of the starting
+   repository, including Git history. A copied stretch of 30 characters after folding whitespace can cause refusal.
+   The person ends with `<<<END>>>`. The harness checks for facts volunteered, withheld or left contradicted.
+5. Write `scorer.py` or set `scorer` to a shared script. If the scorer needs an answer key, put it in `key.toml`
+   or name it with `key`. The scorer runs outside the sandbox. Import only `scoring` from the harness.
+   Define `score(trial: scoring.Kept) -> scoring.Score`.
+
+   - `trial.row` is the attempt record. `trial.dialog` has `turns` and `ending`. A turn has the agent's `text`
+     and the incoming `user` message. The reply to a turn is in the next turn. The ending is kept separately.
+     `trial.tool_calls` lists calls in order. `trial.key` is the parsed key or `None`.
+   - `trial.states` lists project copies in order, from the start of each agent turn through the final project.
+     Use `trial.run(argv, state=..., timeout=...)` to run a command against a disposable copy, final by default.
+     It returns `returncode`, `stdout` and `stderr`, with output as bytes. Use `trial.session(state=...)` as
+     a context manager when several commands must share a copy. Run project commands and Git through these methods.
+   - Score by script first. For text that needs a judge, call `trial.judge(text, items)` once. Give it only the text
+     to grade and a dictionary of item names to instructions. It returns judgments with `credited` and `quote`.
+     The judge has no tools. The harness checks the quote against the supplied text.
+   - Return `scoring.Score(checks=..., judged=...)` with separate dictionaries for scripted checks and judgments.
+     Keep checks JSON-serializable. If the mark excludes a trial, return its reason in `left_out`. It becomes missing.
+
+6. Test the scorer on made-up endings in a new test file. Use [the scorer tests][tests] as a fixture pattern.
+   Put an `attempt.json` with `dialog` and `tool_calls` beside a `project/<name>/` copy and any `states/`
+   copies. Load it with `scoring.keep`. In the test, use `dataclasses.replace(trial, _grade=fake_judge)` to supply
+   fixed judgments. Check a good ending, one error at a time, and a different correct solution. Check that scoring
+   leaves the kept copy intact. For a plan, check that omitting one item loses only that item and form can vary.
+7. Test the whole path in a new test using the [stand-in example][tests]. It drives the tool with local scripted
+   replies. Set `ARC_EVALS_TOKEN_FILE` to a made-up token in a private file made for the test. Use `support.serve`
+   with scripted answers for the agent and any person, reply check and judge. Use `codingtool.Endpoint` with the
+   server URL and a tuple holding only its host and port. Pass that as `endpoint` to `batch.run` and any
+   `batch.resume` so the filtered sandbox reaches only the stand-in. Use the new test's filename in this command.
+
+   ```sh
+   python3 -m unittest discover evals/tests -p test_two_tasks.py
+   ```
+
+8. Write `mark.md` for what passes and `rule.md` for what the result decides, including what happens when trials
+   disagree. The default files may follow a rehearsal. If you set `mark` or `rule` to override a path, that file
+   must exist. Fix both before a run that counts. See [the example mark][mark] and [the example rule][rule].
+9. Rehearse with `--first-trial` as above, using your scenario name and an approved cap. Read the full first trial
+   before resuming. Follow the dialog, tool calls, project snapshots and session records. Check that it starts and
+   ends at the right points, the planted problem is present, and the person reveals only the facts each turn calls
+   for. Compare the ARC files the session read with `source`, including other routes by which instructions reached it.
+   Check that the scoring evidence matches what happened. Repair and rehearse again if the setup missed its target.
+
+## Make the scenario tell you something
+
+- Reuse a real failure or plant the one the part should prevent. This gives the trial a chance to show the part working.
+- Mark behavior you can see and keep the rule under test out of the brief. Giving away the rule can supply the behavior.
+- Count actions as well as passes, including tool calls, stops and replies. They show the work a pass took.
+- Harden or drop a task that plain agents almost always pass or that every version fails. It leaves little to compare.
+- Try the cheapest test first. Apply the cut and run tests that read the rules, try a plain agent, try a version with
+  the instruction removed everywhere, then do the full run. Each step can expose a problem before more trials.
+- Check hooks, skill descriptions, CLI output and settings, other loaded files and the coding tool's instructions
+  for copies of a removed instruction. If behavior holds with a copy still present, the copy can explain it.
+- Fit the mark to the version. A judge may credit an agent for repeating a tool's output. Record what the agent
+  actually did alongside the mark. Measure only behavior the instruction could produce as written.
+
+## Read a result
+
+Read the scenario's mark and rule with its kept scores. Use the attempt records for usage, time and actions.
+
+- Use each run by itself, and act only when its repeats agree, since three trials are too few to average. When they
+  disagree, the result is a lead. It decides nothing, and no trial is added to the run. A planned comparison with ten
+  trials per side uses its own fixed rule and requires a passed full-text run first.
+- A result applies to its model, reasoning level and coding tool. Three repeats can show only a large difference.
+  A smaller effect is a lead. A version with a missing trial gives counts only, since a planned outcome is unknown.
+- Fresh reviews of unchanged text tell you about that first reading. A second pass or a review of fixes has
+  different evidence. A resuming trial gives too little basis to cut a handoff item. One clean trial likewise
+  gives too little basis to cut a passage.
+- A reply cannot measure what a person understood from a stop. List every departure from the rule fixed beforehand
+  alongside the result so a reader can see what changed.
+
+## Find a kept trial
+
+Look under `batches/<batch>/trials/<selector>/<trial>/try-<number>/` in the work folder. A case selector has two
+path parts. The batch's `batch.json` records terms, plans and stops. A sibling `try-<number>.json` keeps usage and
+the names of files removed by the token sweep. Inside an attempt:
+
+- `attempt.json` holds the translated dialog, version, commits, usage, time, calls, stops, replies and validity.
+- `project/<name>/` is the final project. `states/` keeps the project at the start of each agent turn.
+- `agent/` and `person/` hold each role's home and temporary files. Read `home/.claude/projects/**/*.jsonl`
+  for the session records, including sessions the agent started.
+- `attempt.task.yaml` and `experiment.yaml` are runner inputs. `run/` holds its raw output. `progress.jsonl` records
+  progress, `runner.log` holds process output and `egress.log` records network requests. `runner-exit` records exit
+  status. `runner-refused` and `snapshot-fault` can appear on failed attempts.
+- `bundle/` holds the sandbox launcher. `no-arc/` is the empty mount used when the version leaves ARC out.
+- `slip-pass-*/` holds the reply check, including any retry. `judge/` and any `judge-call-*/` hold grading calls.
+  `score.json` holds the scripted checks, judgments, judge usage and any reason the mark left the trial out.
+
+---
+
+[example]: scenarios/two-tasks/scenario.toml
+[mark]: scenarios/two-tasks/mark.md
+[person]: project/person.toml
+[prepare]: project/prepare.py
+[rule]: scenarios/two-tasks/rule.md
+[tests]: tests/test_two_tasks.py
