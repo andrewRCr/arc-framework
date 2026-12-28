@@ -142,10 +142,11 @@ Install discipline:
 - Before each write, create a timestamped backup beside the target file.
 - Idempotency is exact-entry based: if the ARC matcher group and command handler already exist, do
   not duplicate them. Preserve all non-ARC hook groups and handlers.
-- The installed events are harness-specific: Claude Code installs only `PreCompact(manual|auto)` and
-  `SessionStart(compact)`. Codex CLI installs `PreCompact(manual|auto)`, `PostToolUse`,
-  `UserPromptSubmit`, and cleanup-only `SessionStart(clear)`; Codex `PreCompact` writes a
-  session-scoped pending marker beside the seed, the first tool boundary after compaction injects
+- The installed events are harness-specific: Claude Code installs only `PreCompact(manual|auto)`,
+  `SessionStart(compact)` and `PreToolUse`. The last runs a short script before every tool call but file reads and
+  searches, and after a compaction turns those calls back until the session sends the recovery audit. Codex CLI
+  installs `PreCompact(manual|auto)`, `PostToolUse`, `UserPromptSubmit`, and cleanup-only `SessionStart(clear)`; Codex
+  `PreCompact` writes a session-scoped pending marker beside the seed, the first tool boundary after compaction injects
   recovery context mid-turn (`PostToolUse`), and `UserPromptSubmit` is the turn-boundary backstop
   when no tool call follows. The two channels share an atomic per-marker claim, so recovery injects
   exactly once and later boundaries stay silent until recovery clears the marker. Recovery restores
@@ -243,8 +244,9 @@ write only the selected harness recipe into the current project:
   existing policy or user choice keeps hooks disabled.
 
 Use structured JSON/TOML edits where available, back up target files first, preserve non-ARC hooks,
-and keep exact-entry idempotency. Claude Code installs only `PreCompact(manual|auto)` and
-`SessionStart(compact)`; Codex CLI installs `PreCompact(manual|auto)`, `PostToolUse`,
+and keep exact-entry idempotency. Claude Code installs only `PreCompact(manual|auto)`,
+`SessionStart(compact)` and `PreToolUse`, which holds its tools after a compaction until the session sends the
+recovery audit; Codex CLI installs `PreCompact(manual|auto)`, `PostToolUse`,
 `UserPromptSubmit`, and cleanup-only `SessionStart(clear)` as the documented workaround for Codex's
 missing immediate post-compaction context injection. Codex's pending marker is scoped to the current
 thread, and recovery restores ARC session context; repository instruction files such as `AGENTS.md`

@@ -875,7 +875,9 @@ hooks write a machine-local seed before compaction and inject the recovery requi
 immediately on Claude Code, and at the first tool-or-prompt boundary after compaction on Codex, where a session-scoped
 pending marker carries the requirement until recovery clears it. On Claude Code the post-compaction hook first writes
 the seed again: compaction can begin well before the `compact` event, and the resumed context includes the work done in
-between, so the baseline should too. On Codex the tool and user-prompt channels share an atomic per-marker claim, so
+between, so the baseline should too. It also holds the session's tools, all but file reads and searches, until the
+session sends the recovery audit, whatever the audit then reports. The hold never reaches a subagent, and it ends by
+itself after five refused calls. On Codex the tool and user-prompt channels share an atomic per-marker claim, so
 each pending marker's requirement is injected exactly once — no duplicate fires across parallel tool calls or the two
 channels — and the injection brackets the recovery window with `PENDING`/`COMPLETE` banners. `clear` remains
 deliberately unhooked for recovery; Codex may run a cleanup-only clear hook to remove a stale pending marker. If hooks
