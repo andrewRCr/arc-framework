@@ -233,6 +233,8 @@ def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: 
                     break
         finished = time.monotonic()
     (box.folder / "runner.log").write_bytes(out + err)
+    if (box.folder / "snapshot-fault").exists():
+        return Execution(finished - started, RUNNER_ERROR, "Could not keep project at start of agent turn")
     if not reason and refusal_file.is_file():
         repair = 'python3 -m unittest discover evals/tests -p test_runner.py'
         raise Refusal(refusal_file.read_text(), repair)

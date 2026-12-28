@@ -47,8 +47,20 @@ class Trial:
         launch = bundle / program.name
         launch.write_text(f"""#!{TOOLS}/bin/python -I
 import os
+import subprocess
 import sys
+from pathlib import Path
 agent = os.getcwd() == {str(self.workspace)!r}
+if agent:
+    states = Path({str(TRIAL / "states")!r})
+    fault = states.with_name("snapshot-fault")
+    if fault.exists():
+        sys.exit("Could not keep project at start of agent turn")
+    fault.touch()
+    states.mkdir(exist_ok=True)
+    snapshot = states / f"{{len(list(states.iterdir())):04d}}"
+    subprocess.run(["cp", "-aT", "--", ".", snapshot], check=True, timeout=60)
+    fault.unlink()
 box = {boxes["agent"]!r} if agent else {boxes["person"]!r}
 args = sys.argv[1:] if agent else [*sys.argv[1:], *{codingtool.NO_TOOLS!r}]
 env = {{key: os.environ[key] for key in {_INHERIT!r} if key in os.environ}}

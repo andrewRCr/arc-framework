@@ -43,10 +43,11 @@ def _strings(value: object) -> Iterator[str]:
 
 
 @contextmanager
-def serve(scripts: dict[str, list[Answer]], *, markers: dict[str, str] | None = None,
+def serve(scripts: dict[str, list[Answer] | Callable[[standin.Request], Answer]], *,
+          markers: dict[str, str] | None = None,
           observe: Callable[[standin.Request], None] | None = None) -> Iterator[standin.Standin]:
     """serve one answer per messages request, using role-to-marker matching and a default role"""
-    pending = {role: deque(answers) for role, answers in scripts.items()}
+    pending = {role: deque(answers) for role, answers in scripts.items() if not callable(answers)}
     errors: list[str] = []
 
     class Handler(standin.Handler):
@@ -61,7 +62,10 @@ def serve(scripts: dict[str, list[Answer]], *, markers: dict[str, str] | None = 
             self.server.requests.append(request)
             if observe:
                 observe(request)
-            if not pending.get(role):
+            script = scripts.get(role)
+            if callable(script):
+                self.answer(script(request), request.model)
+            elif not pending.get(role):
                 errors.append(f"script exhausted for {role}")
                 self.error(500, errors[-1])
             else:

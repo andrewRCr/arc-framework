@@ -54,12 +54,18 @@ class Kept:
     def tool_calls(self) -> list[dict]:
         return self.row["tool_calls"]
 
+    @property
+    def states(self) -> tuple[Path, ...]:
+        """return the starts of agent turns followed by the kept ending"""
+        turns = (self._project.parent.parent / "states").glob("[0-9]*")
+        return (*sorted(turns, key=lambda path: int(path.name)), self._project)
+
     @contextmanager
-    def session(self) -> Iterator[Callable[..., Result]]:
+    def session(self, state: Path | None = None) -> Iterator[Callable[..., Result]]:
         """run several commands against the same disposable project copy"""
         with tempfile.TemporaryDirectory(prefix="score-") as folder:
             project = Path(folder) / self._project.name
-            prepare.copy_for_attempt(self._project, project)
+            prepare.copy_for_attempt(state if state is not None else self._project, project)
             workspace = sandbox.HOME / project.name
             binds = [(project, workspace, True)]
             if self._install is not None:
@@ -74,9 +80,9 @@ class Kept:
 
             yield run
 
-    def run(self, argv: Sequence[sandbox.Arg], *, env: Mapping[str, str] | None = None,
+    def run(self, argv: Sequence[sandbox.Arg], *, state: Path | None = None, env: Mapping[str, str] | None = None,
             stdin: str | bytes | None = None, timeout: float = 60) -> Result:
-        with self.session() as run:
+        with self.session(state) as run:
             return run(argv, env=env, stdin=stdin, timeout=timeout)
 
     def judge(self, text: str, items: Mapping[str, str]) -> dict[str, judge.Judgment]:
