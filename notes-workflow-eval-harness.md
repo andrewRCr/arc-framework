@@ -44,6 +44,11 @@ decision without its reason, the reason is here. "The draft" is the design text 
   results are first used in that unit's spec. That unit takes on writing two scenarios and a dependency on this one.
   Splitting the instrument from its first results was weighed and set aside. It would cost a second spec and task list
   and land the results second, and nothing needs the instrument landed before them.
+- **The boundary, decided again during the build:** the unit stays whole. The first two phases come to about 7,900 lines,
+  and the whole change is now estimated at 12,000 to 14,000, past both the 8,200 forecast and the 10,000-line mark. The
+  estimate is made from what the first scenario and its tests took. A split now would disrupt a build that is under way,
+  and the reasons against one still hold. Verification and review run locally and in chunks to make up for the size,
+  with a pass over what crosses the chunks.
 - **The release command goes to `workflow-eval-coverage` (a cut).** One command was to say which scenarios a change to
   ARC calls for, price and run them, and compare each result with the one before. Its rule for which run counts failed
   in four versions, and no result here needs one. The later unit already depends on this one and will have real results
