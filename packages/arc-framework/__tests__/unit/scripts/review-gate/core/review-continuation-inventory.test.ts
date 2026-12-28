@@ -50,10 +50,10 @@ const PRINTED_RESULTS: Record<string, z.ZodType> = {
   "arc merge lock release": MergeLockReleaseEnvelopeSchema,
 };
 
-/** registered envelopes that are not a head-bound vehicle's review or landing step, each with its reason */
+/** registered envelopes outside this inventory or inventoried under their command */
 const OFF_PATH: Record<string, string> = {
   "review-report-envelope": "renders a findings report for display; the response command carries the response",
-  "review-pre-publication-envelope": "the Candidate path's publication boundary, which no head-bound vehicle takes",
+  "review-pre-publication-envelope": "the singleton result is inventoried under its command; the Candidate path has its own workflow",
   "review-chunking-resolve-envelope": "gives the caller sizing and the binding for a launch",
 };
 
@@ -229,7 +229,8 @@ describe("the review continuation inventory", () => {
 
   it("keeps the return beside each continuation that runs another step first", () => {
     const results = new Map<string, z.ZodType>([...Object.entries(PRINTED_RESULTS), ...registeredEnvelopes()]);
-    const returning = [...results].filter(([command]) => /^(?:review-|arc review pre-publication)/u.test(command))
+    const returning = [...results].filter(([command]) => !(command in OFF_PATH)
+      && /^(?:review-|arc review pre-publication)/u.test(command))
       .flatMap(([command, schema]) => commandResultArms(schema).filter(arm => "retry" in arm.shape && names(arm, "continuation"))
         .map(arm => ({ key: armKey(command, arm), required: names(arm, "retry") })));
     expect(new Set(returning.map(row => row.key))).toEqual(new Set(KEEPS_RETURN));

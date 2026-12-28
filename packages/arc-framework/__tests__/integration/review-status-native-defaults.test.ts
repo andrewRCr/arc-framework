@@ -33,6 +33,7 @@ import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 import { ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
 import { ChangeRequestResolvePrintedResultSchema } from "../../src/scripts/review-gate/change-request-continuations.js";
+import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
 
 async function invokeLocal(h: Awaited<ReturnType<typeof fixture>>,
   handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalResume | typeof handleReviewLocalAttest, request: unknown,
@@ -75,8 +76,11 @@ async function fixture(errand = false, targetMember = 0, source = "delegated-age
   await handleReviewChangeRequestResolve({ headRef: h.branches[targetMember]!, headSha: h.heads[targetMember]!, requireRemote: true }, undefined,
     { resolveRoot: () => h.cwd, write: text => { output += text; }, setExitCode: code => exits.push(code) });
   expect(exits, output).toEqual([]);
-  const resolved = ChangeRequestResolvePrintedResultSchema.parse(JSON.parse(output));
+  const printed: unknown = JSON.parse(output);
+  const resolved = ChangeRequestResolvePrintedResultSchema.parse(printed);
   if (resolved.state !== "open") throw new Error(JSON.stringify(resolved));
+  expect(resolved).toHaveProperty("continuation");
+  expect(createProductionSchemaRegistry().get("review-change-request-resolve-result")?.parse(printed)).toEqual(printed);
   const status = async (workItem?: OwnerIdentity, grants: { ceilingOverride?: string; additionalPass?: string } = {}, member = targetMember) => {
     let output = "";
     await handleReviewStatus({ target: JSON.stringify({ ...resolved.targetRef, headRef: h.branches[member], headSha: h.heads[member] }),
