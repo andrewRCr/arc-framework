@@ -745,6 +745,11 @@ it("directs a marked pending look to cancel before resuming another source", asy
     exits: [{ kind: "cancel" }] });
   expect(JSON.parse((await fixture.cancelLocal(operation)).stdout)).toMatchObject({ state: "cancelled" });
   expect(await fixture.git("for-each-ref", pin)).toBe("");
+  const push = await fixture.resolve({ ...failedLocalPolicyRequest(fixture), attempts: [],
+    errandAct: "push", localCodeReaderUnavailable: true });
+  expect(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject({
+    state: "act-ready", nextAction: "push", closure: { blockers: [] },
+  });
   const requested = await fixture.request({ launch });
   expect(JSON.parse(requested.stdout), requested.stdout + requested.stderr).toMatchObject({ state: "requested" });
 }, scenarioTimeout);

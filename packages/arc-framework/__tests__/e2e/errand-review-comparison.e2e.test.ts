@@ -724,15 +724,25 @@ it("keeps a launched local failure blocking the push gate after an accepted stop
     judgment: { mode: "owner-accepted", reason: "Proceed at this head.", covers: "The first code pass." } });
   expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
 
+  await expectFailedPush(fixture, headSha);
+}, testTimeout);
+
+it("blocks the push before hosted fallback after an attested local failure", async () => {
+  const fixture = await reviewedErrand(true, "terminal-failure", "delegated-agent, codex-pr");
+  await expectFailedPush(fixture, fixture.prior.target.headSha);
+}, testTimeout);
+
+async function expectFailedPush(fixture: Awaited<ReturnType<typeof reviewedErrand>>, headSha: string) {
   const reply = await fixture.invoke(["review", "resolve", "--json"], {
     schemaVersion: 1, errandAct: "push", lane: "standard", standardReview, completedPasses: 0, attempts: [],
-    target: { repository, pullRequest, headSha },
+    target: { repository, pullRequest, headSha }, localCodeReaderUnavailable: true,
   });
   expect(JSON.parse(reply.stdout), reply.stdout + reply.stderr).toMatchObject({
-    state: "closure-open", closure: { comparison: { kind: "carries" },
-      blockers: [{ kind: "code-read-owed", headSha, remedy: expect.stringContaining("failed local review") }] },
+    state: "closure-open", closure: { blockers: expect.arrayContaining([
+      expect.objectContaining({ kind: "code-read-owed", headSha, remedy: expect.stringContaining("failed local review") }),
+    ]) },
   });
-}, testTimeout);
+}
 
 it("keeps a pending hosted look blocking both Errand acts", async () => {
   const fixture = await hostedCheckout();

@@ -366,8 +366,9 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const pending = await readPendingCodeLooks({ ...input, ...context, ports: context.family.ports, readHead },
     input.repositoryId, looks, headSha, stoppedLaunches);
   const withdrawals = launches.length === 0 ? [] : await readStopsWithFixWithdrawals(input);
-  const [criteria, code] = await Promise.all([
+  const [criteria, code, failure] = await Promise.all([
     readCriteriaBlockers(input, launches, withdrawals), readCodeBlockers(input, launches, headSha, withdrawals),
+    failedLocalReviewBlockers(input, headSha),
   ]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
@@ -380,7 +381,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const codeBar = readCreditedCodeBar(code, comparison);
   return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
     ...(codeBar === undefined ? {} : { codeBar }),
-    blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
+    blockers: [...pending.blockers, ...criteria, ...code.blockers, ...failure, ...routed.blockers, ...fixes.blockers,
       ...comparison.blockers, ...await owedPassBlockers(input, code, codeBar, headSha)],
     ...(pending.cancelled === undefined ? {} : { cancelled: pending.cancelled }),
     retired: [...pending.retired, ...code.retired] };
@@ -557,17 +558,14 @@ export async function readActReviewClosure(input: ClosureInput & {
   const ownerAccepted = stopComparison?.acceptedStop.kind === "holds" || await readLegacyPublicationReplayStop(input);
   const reservation = input.reservation === undefined ? input.boundary?.reservation : input.reservation;
   const hostedReservationHead = reservation?.target.kind === "pinned-head" ? reservation.target.headSha : undefined;
-  return readAcceptedActClosure({ ...input, stopComparison, ownerAccepted, hostedReservationHead });
+  return readReviewClosure({ ...input, stopComparison, ownerAccepted, hostedReservationHead });
 }
 
-async function readAcceptedActClosure(input: ClosureInput): Promise<ReviewClosure> {
-  const closure = await readReviewClosure(input);
-  if (input.stopComparison?.acceptedStop.kind !== "holds" || input.expectsCodeRead === false) return closure;
-  const headSha = input.stopComparison.currentHeadSha;
+async function failedLocalReviewBlockers(input: ClosureInput, headSha: string): Promise<ReviewClosure["blockers"]> {
+  if (input.act === undefined || input.expectsCodeRead === false) return [];
   const failure = await readAttestedLocalFailure({ ...input, headSha });
-  if (failure === undefined) return closure;
-  return { ...closure, blockers: [...closure.blockers, { kind: "code-read-owed", headSha,
-    remedy: "Resolve the failed local review before retrying this act." }] };
+  return failure === undefined ? [] : [{ kind: "code-read-owed", headSha,
+    remedy: "Resolve the failed local review before retrying this act." }];
 }
 
 async function readLegacyPublicationReplayStop(input: Parameters<typeof readActReviewClosure>[0]): Promise<boolean> {
@@ -583,7 +581,7 @@ async function readLegacyPublicationReplayStop(input: Parameters<typeof readActR
 /** read the singleton's closure and recorded stop at landing */
 export async function readSingletonLandingClosure(input: ClosureInput & { workUnit: string }): Promise<ReviewClosure> {
   const stopComparison = await readAcceptedStopComparison({ ...input, headSha: input.expectedHeadSha });
-  return readAcceptedActClosure({ ...input, stopComparison, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
+  return readReviewClosure({ ...input, stopComparison, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
 }
 
 async function readRoutedClosure(input: ClosureOwner, launches: readonly ReviewLaunch[],
