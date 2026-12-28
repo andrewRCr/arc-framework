@@ -163,10 +163,11 @@ Promise<ReadonlySet<string>> {
   return reviewLaunchRequestIds(launches.map(({ value }) => value));
 }
 
-/** admit a fresh pass with earlier launched producers and any requests still holding the lane */
+/** admit a fresh pass with earlier launches that count, hold the lane, or determine provider fallback */
 export function selectHostedLaunchPolicyProgress(progress: LaneProgressState, ids: ReadonlySet<string>): LaneProgressState {
   const attempts = progress.attempts.filter(attempt => ids.has(reviewAttemptLaunchRequestId(attempt) ?? "")
-    && (attempt.terminalProducer || attempt.outcome === "pending" || attempt.outcome === "ambiguous-delivery"));
+    && (attempt.terminalProducer || attempt.outcome === "pending" || attempt.outcome === "ambiguous-delivery"
+      || attempt.outcome === "rate-limited" || attempt.outcome === "transient-unavailable"));
   const completedPasses = new Set(attempts.filter(attempt => attempt.terminalProducer).map(attempt => attempt.logicalPass)).size;
   return { ...progress, attempts, completedPasses };
 }
