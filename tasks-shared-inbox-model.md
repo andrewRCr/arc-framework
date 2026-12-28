@@ -396,21 +396,12 @@ review.
 
     - `[x]` **4.4.a Pass over what is not ready**
         - `inspectMember` in `offer.ts` finds each entry's home among open work, through `shareEntryReadings`.
-        - The offer that a close prints does not look for an entry in flight yet, because its context names no checkout.
-          4.4.b adds that with the ended Errand: `selectQueueExecutionOffer` passes it to `shareEntryReadings`.
 
     - `[ ]` **4.4.b Treat the closing Errand as ended**
-        - The next offer is chosen before the Errand is retired, in the full close (`prepareInbox`) and the partial one
-          (`settleStorePartialCapture`). Work it out as the queue will stand once that Errand has ended, and print it
-          only when the close succeeds.
-        - Build `test-first` (one behavior at a time):
-            - a queued entry waits on the closing Errand: the close offers that entry, and starting from the offer works
-            - the closing Errand holds a queued entry: the close reports the entry as finished with it, offers the next
-              ready one, and leaves the queue as it was
-            - an edit brought such an entry back to its inbox: the close offers what a start from that offer then
-              accepts
-            - the close refuses after the offer was worked out: it prints no offer and calls nothing finished, and the
-              close that then succeeds does
+        - `close-offer.ts` serves both closes. The result lists finished entries under `finished`, and the close writes
+          no queue.
+        - A partial close settles its entry before it frees the checkout. If freeing it fails, the retry finds the entry
+          already gone and reports it as absent, not as finished.
 
     - `[ ]` **4.4.c Say "queued"**
         - Replace "execute-bound" in the text a person sees, starting with `buildErrandNextResult`. State kept in
