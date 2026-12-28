@@ -525,6 +525,55 @@ it("requires both post-publication answers before releasing the approved fix", a
     .resolves.toMatchObject({ state: "ready-to-fix", payload: { postPublicationFixAnswers } });
 });
 
+it.each(["interrupted", "completed"] as const)("replays the exact corrected Errand answer after the pass save is %s", async initialSave => {
+  const records = fixture(errandVehicle, undefined, {
+    kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errandVehicle.claimId, headSha: objectId("c"),
+  });
+  const deps = dependencies(records);
+  deps.resolveActiveErrand = async () => activeErrandBinding();
+  deps.usesLaunchedAuthority = async () => true;
+  deps.readCandidateLineage = async () => null;
+  const savePass = vi.fn(async () => undefined);
+  if (initialSave === "interrupted") savePass.mockRejectedValueOnce(new Error("pass save failed"));
+  deps.readAnsweredPassHold = async () => savePass;
+  const respond = (request: unknown) => respondToReviewCommand(request, deps);
+  const readRecord = () => deps.dispositionStore.readDispositionRecord(records.operation.operationId);
+  const request = launchedProposalRequest(records);
+  const withoutFix = (disposition: "defer" | "reject") => ({
+    ...request, proposal: { ...request.proposal, findings: request.proposal.findings.map(finding => ({ ...finding, disposition })) },
+    report: { ...request.report, tags: [] },
+  });
+  const predecessor = await respond(withoutFix("defer"));
+  if (predecessor.state !== "awaiting-approval") throw new Error("expected the first proposal");
+  const approval = { approvedBy: records.authority.authorIdentity, approvedAt: "2026-07-23T20:00:00Z" };
+  const policy = policyRequest(records);
+  await expect(respond({ schemaVersion: 1, source: request.source, policyRequest: policy,
+    dispositions: approveDispositionState({ proposed: predecessor.payload.proposal, ...approval }) }))
+    .resolves.toMatchObject({ state: "settled" });
+  const supersedes = { predecessorDispositionSetId: predecessor.payload.proposal.dispositionSet.dispositionSetId, expectedFixPaths: [] };
+  const corrected = { ...request, supersedes };
+  const offer = await respond(corrected);
+  if (offer.state !== "awaiting-approval" || offer.payload.ask === undefined) throw new Error("expected the corrected ask");
+  const { reference, revision, groups } = offer.payload.ask;
+  const passes = { exhaustedPassCount: 1, nextPass: 2 };
+  const answer = { ...corrected, reply: { action: "approve", reference, revision, groupIds: groups.map(group => group.groupId),
+    approval, policyRequest: { ...policy, ceilingOverride: { lane: policy.lane, target: policy.target, ...passes } },
+    conditionalNextPassAuthorization: { authorizedBy: approval.approvedBy, ...passes } } };
+  if (initialSave === "interrupted") {
+    await expect(respond(answer)).rejects.toThrow("pass save failed");
+    expect((await readRecord())?.approvedDispositionLineage.at(-1)).toMatchObject({ heldPassPending: true, policyProjectionPending: true });
+  } else {
+    await expect(respond(answer)).resolves.toMatchObject({ state: "ready-to-fix" });
+  }
+  await expect(respond(answer)).resolves.toMatchObject({ state: "ready-to-fix", payload: { supersession: { status: "replayed" } } });
+  expect(savePass).toHaveBeenCalledTimes(2);
+  expect((await readRecord())?.approvedDispositionLineage.at(-1)).not.toHaveProperty("heldPassPending");
+  expect((await readRecord())?.approvedDispositionLineage.at(-1)).not.toHaveProperty("policyProjectionPending");
+  await expect(respond({ ...withoutFix("reject"), supersedes })).resolves.toMatchObject({
+    state: "supersession-refused", payload: { reason: "predecessor-not-current" },
+  });
+});
+
 it("renders caller judgments beside computed facts without changing or storing the approved set", async () => {
   const records = fixture();
   const deps = dependencies(records);

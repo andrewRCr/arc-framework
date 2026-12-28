@@ -2001,7 +2001,7 @@ async function proposedApprovalRelease(
 }
 
 async function checkProposalSupersession(source: ResolvedResponseSource,
-  supersession: z.infer<typeof RespondSupersessionSchema>, dependencies: RespondCommandDependencies, request: ReviewProposalRequest) {
+  supersession: z.infer<typeof RespondSupersessionSchema>, dependencies: RespondCommandDependencies, request: ReviewProposalRequest, launched: boolean) {
   const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
   if (existing === null) {
     return supersessionRefusalEnvelope({
@@ -2014,7 +2014,7 @@ async function checkProposalSupersession(source: ResolvedResponseSource,
   validateApprovedDispositionRecordForResult(existing, source.result);
   const current = currentApprovedDispositionNode(existing);
   if (existing.currentDispositionSetId !== supersession.predecessorDispositionSetId) {
-    if (isSingletonSource(source) && current.predecessorDispositionSetId === supersession.predecessorDispositionSetId
+    if ((isSingletonSource(source) || (launched && source.errand !== undefined)) && current.predecessorDispositionSetId === supersession.predecessorDispositionSetId
       && existing.currentDispositionSetId === prepareDispositionProposal(request, source).dispositionSet.dispositionSetId) return undefined;
     return supersessionRefusalEnvelope({
       operationId: source.operationId,
@@ -2062,7 +2062,7 @@ async function prepareResponseProposal(
   currentHeadSha: string,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   if (supersession !== undefined) {
-    const refusal = await checkProposalSupersession(source, supersession, dependencies, request);
+    const refusal = await checkProposalSupersession(source, supersession, dependencies, request, launched);
     if (refusal !== undefined) return refusal;
   }
   const criteriaFacts = await readProposalCriteria(source.result, request.criteria, dependencies);
