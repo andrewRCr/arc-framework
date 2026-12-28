@@ -747,7 +747,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - Sessions run it when the near-limit list asks, at the re-derivation cadence the table sets, and at each inbox
       drain (§ 10).
 
-### `[ ]` **6.4 Write the limit-model ADR — § 14**
+### `[x]` **6.4 Write the limit-model ADR — § 14**
 
 - _Goal:_ The limit model stands recorded as an ADR a reader can follow without this change's planning: what it decides,
   the alternatives weighed, and how it differs from common practice.
