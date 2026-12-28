@@ -225,6 +225,23 @@
   table cells should match the meta bullets.
 - _Scope:_ pairs with this WU's existing buffer items on uniform-columns + `render.ts`.
 
+### `[ ]` **Two render consequences of direction's home: horizon vocabulary and the multi-dependency cell**
+- _Created:_ `2026-07-02`
+- _Id:_ `640e3cc1`
+
+- _Routed from:_ `goal-aware-direction` grooming (2026-07-02).
+- _Resolution:_ where direction lives, and the rule for Now, Next and Later, are in entry `25680869`. This WU's derived
+  view stays purely derived. The freed `roadmap` name **retires** rather than transferring (transition hazard;
+  `ROADMAP.USER` idiomatically broken).
+- _Vocabulary hygiene (research-grounded 2026-07-02):_ a mechanical now/next/later banding over _WUs_ is a
+  readiness-horizon view over outputs, not an outcome NNL roadmap (Bastow's sense) — don't name it in a way that
+  claims outcome semantics unless it consumes the direction document. Keep readiness vocabulary for readiness renders.
+- _Multi-dep cell recommendation (with the over-width policy items above):_ treat the rendered table as a
+  **lossy scan surface** — the lossless edge set lives in the meta and `arc status <slug>`. Render deps as WU
+  short names (the `Short:` field, convention owned by `naming-conventions`) with a deterministic overflow
+  collapse — `SAP, DM, +4` — optionally paired with a plain list section below the table for overflowed rows.
+  Unbounded inline lists are unsolvable under the 120-char budget by naming alone; boundedness is the rule.
+
 ### `[ ]` **Make the render standard's output idempotent under `markdown-table-formatter`**
 - _Created:_ `2026-07-05`
 - _Id:_ `6362ca65`
@@ -324,7 +341,8 @@
   with its work in order beneath and a reason for each place. Nobody types a band. ARC works out Now, Next and Later
   where it prints the order: an entry is Now while its work is running; one that is not running is Next when it sits
   under an outcome that has running work, and Later otherwise. That rule is a first setting and may change with use. No
-  cohort with that unit is planned: `next-work-recommender` is a unit of its own, after `work-item-relations`.
+  cohort with that unit is planned, so this unit's pieces keep their own timing: `next-work-recommender` is a unit of
+  its own, after `work-item-relations`.
 
 - _Approach:_ where this unit's view prints Now, Next and Later, use that one rule, with the written order in priority's
   place. How the order is drawn on this view is this unit's to design; `arc status --project` prints it first.
