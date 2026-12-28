@@ -772,49 +772,24 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each run of the script prints what could come down and every list a session acts on, so lowering stays a
   reviewed change and nothing the script could not settle goes unseen.
 
-- _Note:_ The build starts once the amendment of § 8.4 its audit raised (S1, S2, M1, M2) lands, and still lands before
-  5.5, whose recorded source revision must hold the lists its replay reproduces.
-
-- _Note:_ A declaration, default or factor is listed only on the evidence § 8.4 requires of every case it reaches (U1,
-  A13).
-
-- _Note:_ Every case over the ceiling is listed with its platforms, its samples' runs, the effective top and the margin,
-  not only the case that decided its declaration's class (G1).
-
-- _Note:_ `--write`, `--write --first` and `--replay` each print every category, an empty one included, on a changed,
-  unchanged or matched run, and the lists are computed before the output is hashed (I1).
-
-- _Note:_ Tests compare hand-enumerated expected lists through the script's output and a record-only replay, and a
-  replay with the archives in reverse order reproduces them (T1).
-
-- _Note:_ A run that stops keeps the diagnostics it reached, marks each category it could not compute as unavailable
-  rather than empty, and offers no lowering (A1).
-
-- _Note:_ An unresolved use of a shared limit holds every declaration it could reach; no registration in the tests at
-  `dc5414848e` makes one, so a fail-closed test covers it (G4).
-
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
 
-    - Build `test-first` (one behavior at a time):
-        - § 8.4's come-down list, with § 1.3 and § 1.4: a declaration, default or factor listed only when every case it
-          reaches would fit lower and none of them is excluded
-        - § 1.5: a hook timeout keeps every case in its file off the list
-        - § 8.4's other lists
-        - a replay reproduces the lists (§ 8.6)
-    - Sessions run it when the near-limit list asks, at the re-derivation cadence the table sets, and at each inbox
-      drain (§ 10).
-
     - `[ ]` **6.3.R Build A13's come-down rules (A13)**
-        - Build § 8.4's first item as A13 amends it, reading the known-failures list from the checkout through
-          `readCheckoutKnownFailures`, as `deriveAndWrite` and `replayDerivation` already do, and have a run that
-          changes nothing print the runs and attempts it read beside its lists (§ 8.6).
-        - Tests cover each of that item's conditions, among them a fast night pass beside a slow named-run pass of one
-          case, a pass with no duration, an empty fit, a case at a limit a test checks leaving a factor listable, a case
-          with no passing sample from the nights the setting selects under a listed file or suite failure holding its
-          declaration and its platform's factor while one with such a sample there does not, the same scheduled run,
-          named, leaving that hold in place outside the nights the setting selects and releasing it among them, in a
-          derivation and its replay, and a factor lowering under a hook default's floor; and the runs and attempts
-          beside an unchanged run's lists.
+        - `come-down.ts` lists each declaration, project default and factor that the run's result would allow lower,
+          each tested alone from the classes and factors the run leaves after its own raises and its placed defaults, a
+          factor at its fitted value with a note on the limits no sample measures, and gives each withheld factor's
+          reason. `hidden-cases.ts` holds a case under a file or suite failure in the checkout's known-failures list,
+          cases no report shows included, until a night the nights-read setting selects passes it there. A run that
+          changes nothing prints the runs and attempts it read.
+
+- _Outcome:_ Every `--write`, `--write --first` and `--replay` prints one JSON line per category on stdout, in a fixed
+  order: what could come down, suspected hangs, helper and hook limits a stop reached, time limits that ended no test,
+  cases too slow and changes the script could not make consistent, rows it could not map, cases held off the come-down
+  list, the project defaults' cases that need a class of their own, and other diagnostics; outcome sentences go to
+  stderr. A category reads `listed` once the run has computed it and otherwise `unavailable` with the items it reached,
+  so a stopped run offers no lowering, and the recorded digest hashes the printed lines. Each case over the ceiling is
+  listed with its platforms, slow samples' runs, the effective top and the margin (`output-lists.ts`,
+  `derivation-lists.ts`, `ceiling-cases.ts`). Commits `28dbe4c1bd` and COMMIT_B.
 
 ### `[x]` **6.4 Write the limit-model ADR — § 14**
 
