@@ -64,6 +64,23 @@ it("records fresh marks when a holding stop excuses an undispatched hosted read"
   });
 }, testTimeout);
 
+it.each([
+  { review: "off", sources: "", exitCode: 0, result: { state: "recorded", payload: { criteriaMarks: "re-marked" } } },
+  { review: "on", sources: "codex-pr", exitCode: 1, result: { error: { code: "invalid-input" } } },
+])("takes new marks at a moved head with code review $review", async ({ sources, exitCode, result }) => {
+  const f = await hostedCheckout(undefined, maxPasses, "singleton", sources);
+  const argv = ["review", "launch", "-", "--json"];
+  await invoke(f.cwd, argv, { ...await f.launchInput(), purpose: "criteria-walk", criteriaReaderUnavailable: true });
+  for (const value of ["false", "null"]) {
+    await writeFile(join(f.cwd, "change.ts"), `export const value = ${value};\n`);
+    await f.git("commit", "-am", "Change the published code");
+    const headSha = await f.git("rev-parse", "HEAD");
+    const marked = await runArcWithStdin(argv, f.cwd, JSON.stringify({ ...await f.launchInput(headSha), purpose: "marks-only" }));
+    expect(marked.exitCode, marked.stdout + marked.stderr).toBe(exitCode);
+    expect(JSON.parse(marked.stdout)).toMatchObject(result);
+  }
+}, testTimeout);
+
 it("keeps marks on an ordered local launch prepared directly after a moved head", async () => {
   const f = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr, delegated-agent");
   const original = await f.launchInput();

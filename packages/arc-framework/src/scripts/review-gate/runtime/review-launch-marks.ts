@@ -11,6 +11,7 @@ import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import type { StoredReviewFact } from "../core/ports.js";
+import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
@@ -134,8 +135,16 @@ async function requireCriteriaPasses(input: MarkInvocation, basis: SingletonBasi
   }
 }
 
+/** whether the head moved past a launch with code review off, so no read stands between the change and its new marks */
+async function movedWithReviewOff(input: MarkInvocation, latest: SingletonLaunch | undefined, target: ReviewTarget): Promise<boolean> {
+  if (latest === undefined || latest.binding.singleton.headSha === target.headSha) return false;
+  const { settings } = await readConfigSettings(input.cwd);
+  return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0;
+}
+
 async function requireReviewForMarks(input: MarkInvocation, basis: SingletonBasis, target: ReviewTarget,
-  pending: readonly SingletonLaunch[], latest: SingletonLaunch, codeStopped: boolean): Promise<void> {
+  pending: readonly SingletonLaunch[], latest: SingletonLaunch, unread: { codeStopped: boolean; reviewOff: boolean }): Promise<void> {
+  const { codeStopped, reviewOff } = unread;
   const noReadAtHead = latest.criteriaMarking === "re-mark-required" && latest.binding.singleton.headSha === target.headSha;
   if (noReadAtHead && !codeStopped) return;
   await requireCriteriaPasses(input, basis, pending);
@@ -150,7 +159,7 @@ async function requireReviewForMarks(input: MarkInvocation, basis: SingletonBasi
     throw markingRefusal("The launched code read has no credited conclusion.",
       "Finish or retry the launched read, then resume the marks-only launch at the current head.");
   }
-  if (latest.binding.singleton.headSha !== target.headSha && comparison.kind !== "carries") {
+  if (latest.binding.singleton.headSha !== target.headSha && comparison.kind !== "carries" && !reviewOff) {
     throw markingRefusal("The new head has no carried review for this re-marking.",
       "Launch the read or record the skip against the current sized head, then retry the marks-only launch.");
   }
@@ -172,7 +181,9 @@ Promise<{ latest?: SingletonLaunch; replay?: StoredReviewFact<SingletonLaunch> }
     return { latest: latest.value, replay: latest };
   }
   const pendingLaunch = pending.at(-1);
-  if (pendingLaunch === undefined) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
-  else await requireReviewForMarks(input, basis, target, pending, pendingLaunch, stop !== undefined);
+  const reviewOff = await movedWithReviewOff(input, latest?.value, target);
+  if (pendingLaunch !== undefined) {
+    await requireReviewForMarks(input, basis, target, pending, pendingLaunch, { codeStopped: stop !== undefined, reviewOff });
+  } else if (!reviewOff) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
   return { latest: latest?.value };
 }
