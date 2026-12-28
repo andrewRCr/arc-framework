@@ -16,7 +16,7 @@ import { BaseMergePrintedResultSchema } from "../../../../../src/scripts/base/me
 import { SingletonPrePublicationResultSchema } from "../../../../../src/scripts/review-gate/policy/singleton-pre-publication-result.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectReviewTerms } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
-import { ReviewResolvePrintedEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-continuations.js";
+import { continueAfterResolve, ReviewResolvePrintedEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-continuations.js";
 import { ReviewContinuationSchema, type ReviewContinuation }
   from "../../../../../src/scripts/review-gate/core/review-continuation.js";
 import { LocalCancelCommandEnvelopeSchema, withCancelledHoldContinuation } from "../../../../../src/scripts/review-gate/core/review-local-continuations.js";
@@ -204,15 +204,27 @@ describe("the review continuation inventory", () => {
     expect(Object.keys({ ...KEPT, ...NAMED_IN_PAYLOAD }).filter(key => !uncontinued.has(key))).toEqual([]);
   });
 
-  it("types each Owner decision as a pause its command answers by the ask's reference", () => {
+  it("keeps the ask's reference in a pause whose command answers it by reference", () => {
     const continued = new Set(inventory().filter(row => row.class === "continued").map(row => row.key));
     for (const [key, compose] of Object.entries(OWNER_PAUSES)) {
       expect(continued.has(key), key).toBe(true);
       const { reference, ...continuation } = compose();
       expect(continuation, key).toMatchObject({ awaits: "owner-decision", supply: expect.arrayContaining([expect.anything()]) });
       expect(reference, key).toMatchObject({ value: expect.any(String), lifetime: expect.any(String) });
-      expect(ReviewContinuationSchema.safeParse(continuation).success, key).toBe(false);
+      expect(ReviewContinuationSchema.safeParse({ ...continuation, reference: { ...reference, value: "different-ask" } }).success, key).toBe(false);
     }
+  });
+
+  it("pauses at the pass ceiling for the Owner to supply the exact grant", () => {
+    const target = { repository: "owner/repo", headSha: "a".repeat(40), pullRequest: 42 };
+    const consequence = { target, lane: "standard", exhaustedPassCount: 2, nextPass: 4 };
+    const request = { schemaVersion: 1, target, lane: "standard", completedPasses: 2, attempts: [] };
+    const result = continueAfterResolve(request, { schemaVersion: 1, mode: "review-resolve", diagnostics: [],
+      state: "approval-required", nextAction: "obtain-ceiling-override",
+      payload: { lane: "standard", scope: "whole-target", consumedPass: false, attemptedSources: [], consequence } });
+    expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "resolve", "-"], stdin: request,
+      awaits: "owner-decision", supply: [{ path: ["ceilingOverride"], detail: expect.stringMatching(/exhaustedPassCount.*2.*nextPass.*4/u) }] } });
+    expect(result).not.toHaveProperty("continuation.stdin.ceilingOverride");
   });
 
   it("keeps the return beside each continuation that runs another step first", () => {

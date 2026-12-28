@@ -12,6 +12,7 @@ import { laterReadRemedy, type LaterReviewSource } from "./policy/review-source-
 import { changeRequestOpenContinuation } from "./change-request.js";
 import { readReviewLaunchHead } from "./runtime/review-launch-source.js";
 import { HostedProviderIdSchema, type HostedProviderId } from "./hosted/request.js";
+import { firstAdmissibleHostedSource, type hostedReservationAttemptsForTarget } from "./policy/hosted-reservation-admission.js";
 import type { GitExec } from "../../lib/git/exec.js";
 
 const RESOLVE_ARGV = ["arc", "review", "resolve", "-"] as const;
@@ -59,7 +60,13 @@ function prepareRead(invariant: string, request: Request, extra: { path: string[
 }
 
 /** what the lane can bind about the vehicle and the choices the next launch carries */
-export interface HostedLane { errand: boolean; launches: boolean; sources?: readonly string[]; wholeTarget?: boolean }
+export interface HostedLane {
+  errand: boolean;
+  launches: boolean;
+  sources?: readonly string[];
+  wholeTarget?: boolean;
+  reservation?: { sources: readonly string[]; attempts: ReturnType<typeof hostedReservationAttemptsForTarget> };
+}
 
 function requestCompletePass(invariant: string, request: Request & { target: HostedRequestCommandInput["target"] },
   provider: HostedProviderId, lane: HostedLane, action?: HostedRequestCommandInput): ReviewContinuation {
@@ -114,10 +121,15 @@ export function closureStep(closure: ReviewClosure, request: Request,
   const held = heldPass(closure);
   if (held === undefined || closure.blockers[0]?.kind !== "additional-pass-owed") return undefined;
   const { remedy, laterRead } = held;
-  if (laterRead.kind === "local") return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } });
+  if (laterRead.kind === "local") {
+    const invocation = request.invocation?.sourceId === laterRead.source ? request.invocation : undefined;
+    return prepareRead(remedy, { ...request, invocation }, [], { coverageAdmission: { requestedCoverage: "complete" } });
+  }
   if (laterRead.kind !== "hosted" || request.target.pullRequest === null) return undefined;
-  const hosted = lane.sources.flatMap(source => laterRead.sources.filter(reader => reader === source));
-  const provider = hosted.find(source => source === request.invocation?.sourceId) ?? hosted[0];
+  const hosted = (lane.reservation?.sources ?? lane.sources).flatMap(source => laterRead.sources.filter(reader => reader === source));
+  const next = hosted.find(source => source === request.invocation?.sourceId)
+    ?? firstAdmissibleHostedSource({ sources: hosted }, lane.reservation?.attempts ?? []);
+  const provider = hosted.find(source => source === next);
   const target = { ...request.target, pullRequest: request.target.pullRequest };
   return provider === undefined ? undefined : requestCompletePass(remedy, { ...request, target }, provider, lane);
 }
@@ -177,12 +189,21 @@ function nameAfterResolve(request: Request, result: Result): ReviewContinuation 
   switch (result.state) {
     case "stale-target": {
       const target = result.payload.currentTarget;
-      return resolveAgain("The head moved after the request was composed.", "Resolve the current head", { ...request, target,
-        ...(request.scopeSelection === undefined ? {} : { scopeSelection: { ...request.scopeSelection, target } }) });
+      const invariant = "The head moved after the request was composed.";
+      if (request.scopeSelection === undefined) return resolveAgain(invariant, "Resolve the current head", { ...request, target });
+      return reviewContinuation({ invariant, correction: "Size the current head, then resolve it", argv: RESOLVE_ARGV,
+        stdin: { ...request, target, scopeSelection: undefined },
+        supply: [{ path: ["scopeSelection"], detail: "Use arc review changeset resolve to size the current head, "
+          + "then supply the scope selection bound to that head." }] });
     }
-    case "approval-required":
-      return resolveAgain("The lane's pass ceiling is reached; one more pass needs the Owner's approval.",
-        "With the Owner's approval, resolve with the one-pass grant", { ...request, ceilingOverride: result.payload.consequence });
+    case "approval-required": {
+      const { exhaustedPassCount, nextPass } = result.payload.consequence;
+      return reviewContinuation({ invariant: "The lane has reached its pass ceiling and awaits the Owner's decision.",
+        correction: "After the Owner approves, resolve again", argv: RESOLVE_ARGV,
+        stdin: { ...request, ceilingOverride: undefined }, awaits: "owner-decision",
+        supply: [{ path: ["ceilingOverride"], detail: "The Owner-approved grant with the carried target and lane, "
+          + `exhaustedPassCount ${exhaustedPassCount}, and nextPass ${nextPass}.` }] });
+    }
     case "chunk-pending": return prepareRead(`Chunks of pass ${result.payload.pass} remain to be read.`, request);
     case "coverage-required": return prepareRead("The next read's coverage is not yet chosen.", request,
       [{ path: ["coverageAdmission"], detail: "The coverage the Owner or author selects for the next read." }]);

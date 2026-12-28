@@ -1607,13 +1607,16 @@ async function readResolveClosure(bound: Awaited<ReturnType<typeof resolveReview
 /** the lane's open closure, with the command that runs what it owes first where one takes it */
 async function openResolveClosure(closure: ReviewClosure, request: StandardReviewPolicyCommandRequest,
   bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>) {
+  const blocker = closure.blockers[0];
+  const heldHosted = blocker?.kind === "additional-pass-owed" && blocker.laterRead?.kind === "hosted";
   return { schemaVersion: 1, mode: "review-resolve", diagnostics: [], closure,
     state: "closure-open", nextAction: "finish-review", payload: { lane: "standard", consumedPass: false },
-    ...closureStepWithReturn(closure, request, await readHostedLane(request, bound)) };
+    ...closureStepWithReturn(closure, request, await readHostedLane(request, bound, heldHosted)) };
 }
 
-/** what the lane's next read binds: its configured sources and vehicle, and whether a launch records that vehicle's reads */
-async function readHostedLane(request: StandardReviewPolicyCommandRequest, bound: ReviewInvocationInput & ReviewInvocationContext) {
+/** what the lane's next read binds: its sources, vehicle, and whether a launch records that vehicle's reads */
+async function readHostedLane(request: StandardReviewPolicyCommandRequest, bound: ReviewInvocationInput & ReviewInvocationContext,
+  heldHosted = false) {
   const [{ settings }, errand] = await Promise.all([
     readConfigSettings(bound.cwd), errandStandardVehicle(request, { ...bound, root: bound.cwd }),
   ]);
@@ -1622,7 +1625,27 @@ async function readHostedLane(request: StandardReviewPolicyCommandRequest, bound
   const launches = bound.store.capabilities.stateOffBranch && owner !== undefined
     && (errand ? settings["branch.protection"] === "full"
       : !await hasDeliveryReviewPlan({ ...bound, owner, baseRef: settings["branch.base"].trim() }));
-  return { sources, errand, launches, wholeTarget: launches && !errand && await recordedHostedScope(bound, await bound.projectId()) };
+  if (!launches || errand || owner.type !== "work-item") return { sources, errand, launches };
+  const repositoryId = await bound.projectId();
+  const [wholeTarget, reservation] = await Promise.all([
+    recordedHostedScope(bound, repositoryId),
+    heldHosted ? readHeldHostedReservation(request.target, bound, owner, repositoryId) : undefined,
+  ]);
+  return { sources, errand, launches, wholeTarget, reservation };
+}
+
+async function readHeldHostedReservation({ pullRequest, ...target }: StandardReviewPolicyCommandRequest["target"],
+  bound: ReviewInvocationInput & ReviewInvocationContext, owner: NonNullable<ReviewInvocationContext["workItem"]>,
+  repositoryId: string) {
+  if (pullRequest === null) return undefined;
+  const { boundary } = await readStoredSubmissionBoundaryVersioned(bound.cwd, owner.name, { store: bound.store, owner });
+  if (boundary?.schemaVersion !== 3 || boundary.headSha !== target.headSha || boundary.reservation === null) return undefined;
+  const { family } = createReviewCompositionContext(bound);
+  const progress = await readLaneProgress(family.ports.inFlight, { lane: "standard", repositoryId, headSha: target.headSha,
+    lineage: singletonPublicationLineage(boundary.ownerUid, target.headSha) });
+  const attempts = progress.status === "recorded"
+    ? hostedReservationAttemptsForTarget({ attempts: progress.attempts, target: { ...target, pullRequest } }) : [];
+  return { sources: boundary.reservation.sources, attempts };
 }
 
 async function readResolveLaunchPosition(request: StandardReviewPolicyCommandRequest,

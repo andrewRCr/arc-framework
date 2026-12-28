@@ -210,7 +210,8 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
     expect(await criteriaRecords()).toHaveLength(1);
     expect(await f.git("rev-parse", "HEAD")).toBe(f.headSha);
   }
-  const release = printedRespond(readResult(await f.review(["respond"], approved), 0));
+  const released = readResult(await f.review(["respond"], approved), 0);
+  const release = printedRespond(released);
   if (release.state !== "ready-to-fix" || release.payload.dispositions === undefined) throw new Error("Expected a single fix release");
   expect(release.payload.criteriaRecord?.key.number).toBe(1);
   expect(release.payload.criteriaFixFindingIds ?? []).toEqual(criteria.dispositions.map(row => row.findingId));
@@ -228,19 +229,29 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   await f.git("add", "src");
   await f.git("commit", "-m", "Apply the approved repair round");
   const checkResult = readResult(await f.cli(["check", "new-head", "--from", f.headSha, "--json"]), 0);
-  expect(readResult(await f.review(["respond"], { schemaVersion: 1, source, policyRequest,
-    dispositions: release.payload.dispositions, verifiedFix: { checkResult } }), 0)).toMatchObject({ state: "singleton-advanced" });
+  const advanced = readResult(await f.cli(withResultJson(released.continuation.argv.slice(1)),
+    { ...released.continuation.stdin, verifiedFix: { checkResult } }), 0);
+  expect(advanced).toMatchObject({ state: "singleton-advanced" });
   if (release.payload.criteriaFixFindingIds !== undefined) {
     const pass = release.payload.criteriaRecord?.key.number;
     const headSha = await f.git("rev-parse", "HEAD");
+    expect(advanced).toMatchObject({ continuation: { argv: ["arc", "review", "launch", "-"],
+      stdin: { fixRound: release.payload.fixRound } },
+    retry: { argv: ["arc", "review", "resolve", "-"], stdin: { target: { headSha } } } });
+    expect(advanced.continuation.invariant).not.toContain("no code read is owed");
     const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
       target: { kind: "change-set", baseRef: "main", diffBaseSha: f.diffBaseSha, headSha } }), 0);
     const criteriaFixWitness = { pass, findingIds: release.payload.criteriaFixFindingIds };
-    expect(readResult(await f.review(["launch"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up",
-      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/report-check.ts", deviation: null }],
-      criteriaFixesOf: pass, criteriaFixWitness }), 0)).toMatchObject({ state: "recorded", payload: { launch: {
+    const { argv, stdin, supply } = advanced.continuation;
+    const marks = supply.some((member: { path: string[] }) => member.path.join(".") === "marks")
+      ? { marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/report-check.ts", deviation: null }] } : {};
+    const launched = readResult(await f.cli(withResultJson(argv.slice(1)), { ...stdin, ...launchSizing(sizing), ...marks }), 0);
+    expect(launched).toMatchObject({ state: "recorded", payload: { launch: {
       binding: { singleton: { headSha } }, criteriaFixWitness, criteriaRead: { fixesOf: pass },
     } } });
+    const rechecked = readResult(await f.cli(withResultJson(advanced.retry.argv.slice(1)), advanced.retry.stdin), 0);
+    expect(rechecked.closure.blockers).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "criteria-fix-read-owed" })]));
+    expect(rechecked.closure.blockers).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: "criteria-fix-unperformed" })]));
   }
   expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");
 }, caseLimitMs);

@@ -73,6 +73,20 @@ it("keeps the recheck beside a held pass's request that takes the fix round into
   expect(result).toMatchObject({ continuation: { argv: request.argv, stdin: { launch: { fixRound: answered } } }, retry: recheck });
 });
 
+it.each([false, true])("launches the joint fix round before rechecking the lane (hosted pass held: %s)", async held => {
+  const criteria = { pass: 1, findingIds: ["report:missing-check"] };
+  const fixed = round({ criteria });
+  const blockers = [{ kind: "criteria-fix-unperformed", launchId: "5f0d3c1e-2b7a-4c55-9a51-3a6f1d2c9e10",
+    headSha: fixHeadSha, ...criteria, remedy: "Record the approved fix." }, ...resolvedHosted.closure.blockers,
+    ...(held ? [{ kind: "additional-pass-owed", headSha: fixHeadSha, decisionKey: dispositionSetId, laterRead,
+      remedy: "Run the additional complete pass." }] : [])];
+  const resolved = { state: "closure-open", nextAction: "finish-review", continuation: recheck,
+    closure: { retired: [], blockers } };
+  const { result } = await nextLook("singleton-advanced", fixed, {}, undefined, resolved);
+  expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "launch", "-"],
+    stdin: { purpose: "follow-up", fixRound: fixed } }, retry: recheck });
+});
+
 describe("a fix whose approved local reader is lost before its read", () => {
   it.each([
     ["errand-advanced", { argv: request.argv, stdin: request.stdin }],

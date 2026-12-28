@@ -95,7 +95,7 @@ function pushAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
 }
 
 /**
- * the launch that writes a round no code read follows, asking for the marks only where they are owed.
+ * the launch that records the round before its next read, asking for marks where they are owed.
  *
  * a criteria fix's bounded read takes a launch that keeps the marks until it ends, and marks made again take one too.
  * A re-marking an earlier launch still awaits is witnessed alone, and marks that stand are carried by the launch.
@@ -106,7 +106,9 @@ function recordRound(fixRound: string, fixHead: string, marks: FixHeadMarks): Re
   const asks = witnesses || marks === "made-again";
   const correction = readsCriteria ? "Launch the criteria fix's read with the fix round"
     : asks ? "Record the re-marking with the fix round" : "Record the fix round, whose launch keeps the earlier marks";
-  return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and no code read is owed there.`,
+  const invariant = readsCriteria ? `The verified fix is recorded at ${fixHead}, and its criteria read is owed there.`
+    : `The verified fix is recorded at ${fixHead}, and no code read is owed there.`;
+  return reviewContinuation({ invariant,
     correction, argv: LAUNCH_ARGV,
     stdin: { schemaVersion: 1, purpose: witnesses ? "marks-only" : "follow-up", fixRound, ...(asks ? {} : { marks: [] }) },
     supply: [{ path: ["sizedAt"], detail: SIZING }, ...(asks ? [{ path: ["marks"], detail: MARKS }] : [])],
@@ -162,6 +164,12 @@ Promise<unknown> {
   // a refusal at the fix head is the resolve command's to name with its remedy, so the response names that command
   const resolved = await resolve(entry).then(raw => continueAfterResolve(entry, raw), () => undefined);
   const closed = ClosedAtFixSchema.safeParse(resolved);
+  if (closed.data?.closure.blockers[0]?.kind === "criteria-fix-unperformed" && fixRound !== undefined
+    && parseReviewFixRound(fixRound).criteria !== undefined) {
+    const continued = ContinuedSchema.safeParse(resolved).data;
+    return { ...performed.data, continuation: recordRound(fixRound, fixHeadSha, await judgment.marksAt(fixHeadSha)),
+      retry: continued?.retry ?? continued?.continuation ?? resolveAtFixHead(entry, fixHeadSha) };
+  }
   // a pass the Owner already took is run by the reader its hold names, and is no choice to return to the Owner
   const held = closed.data?.closure.blockers.find(blocker => blocker.kind === "additional-pass-owed");
   const laterRead = held === undefined ? LaterReadSchema.safeParse(resolved).data?.laterRead.kind : held.laterRead?.kind;

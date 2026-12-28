@@ -570,7 +570,7 @@ it("releases the held pass on the hosted launch's sealed current-head completion
 }, testTimeout);
 
 it("admits a singleton's held hosted pass at the ceiling with its older Candidate stored", async () => {
-  const fixture = await hostedCheckout(undefined, 1, "singleton");
+  const fixture = await hostedCheckout(undefined, 1, "singleton", "coderabbit-pr, codex-pr");
   const { reference, content } = olderCandidate(fixture.workItem, identity, fixture.headSha);
   await seedStore(fixture.cwd, identity, [{ reference, content }]);
   const before = await readStoreRecord(fixture.cwd, identity, reference);
@@ -591,7 +591,14 @@ it("admits a singleton's held hosted pass at the ceiling with its older Candidat
       additionalPassAuthorization: { ...choice, decisionKey: expect.any(String) } },
   } });
   expect(JSON.parse((await fixture.status()).stdout)).toMatchObject({ routedObligation: { action } });
-  const next = requestResult(await fixture.request({ ...action, launch }));
+  const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = first.handle.admission.requirement;
+  const entry = { schemaVersion: 1, lane: "standard", target, standardReview: { obligation, reasons, count, retrigger, rubricVersion, rubricDigest },
+    completedPasses: 0, attempts: [], localCodeReaderUnavailable: true };
+  const resolved = readResult(await fixture.resolve(entry), 0);
+  expect(resolved).toMatchObject({ state: "closure-open", continuation: {
+    argv: ["arc", "review", "hosted", "request", "-"], stdin: { provider: "codex-pr" },
+  } });
+  const next = requestResult(await fixture.review(resolved.continuation.argv.slice(2, -1), resolved.continuation.stdin));
   expect(next.handle.admission.logicalPass).toBe(2);
   expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: expect.any(String) });
   expect((await readStoreRecord(fixture.cwd, identity, reference)).content).toBe(before.content);
@@ -751,10 +758,20 @@ it("charges a refused completion once after reload and gives it no coverage or b
     attempts: [attempt], completedPasses: 1 };
   const offered = await fixture.resolve(resolve);
   expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
-  expect(JSON.parse(offered.stdout)).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
-    laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true } });
+  const offer = JSON.parse(offered.stdout);
+  const { argv, stdin } = offer.continuation;
+  const decisions = createReviewDecisionPort(fixture.store, fixture.workItem);
+  const before = await decisions.list();
+  const replay = readResult(await fixture.review(argv.slice(2, -1), stdin), 0);
+  expect.soft(await decisions.list()).toEqual(before);
+  expect.soft(replay).toMatchObject({ state: "approval-required" });
+  expect(offer).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
+    laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true },
+    continuation: { argv: ["arc", "review", "resolve", "-"], awaits: "owner-decision",
+      supply: [{ path: ["ceilingOverride"], detail: expect.stringMatching(/exhaustedPassCount.*1.*nextPass.*2/u) }] } });
+  expect(stdin).not.toHaveProperty("ceilingOverride");
   const override = { target: resolve.target, lane: "standard", exhaustedPassCount: 1, nextPass: 2 };
-  const retry = await fixture.resolve({ ...resolve, ceilingOverride: override });
+  const retry = await fixture.review(argv.slice(2, -1), { ...stdin, ceilingOverride: override });
   expect(JSON.parse(retry.stdout), retry.stderr).toMatchObject({ state: "ready", nextAction: "hosted-request",
     payload: { coverage: "complete", ceilingOverrideApplied: true } });
   await fixture.deliverReceipt({});

@@ -6,8 +6,7 @@
  * where part of that input is a judgment only the caller holds, such as an evaluator's result or an
  * Owner's answer, the continuation names the members the caller adds; where the input is too large or
  * too private to echo, it names an opaque reference and how long that reference holds. One that waits on an
- * Owner's decision says so: it names the Owner's judgment among the members the caller adds, and the ask it
- * answers by reference.
+ * Owner's decision names the judgment the caller adds and carries the ask's reference where the command takes one.
  *
  * @module
  */
@@ -40,9 +39,9 @@ export const ReviewContinuationSchema = SpineRemedySchema.extend({
   if (continuation.supply !== undefined && continuation.stdin === undefined) {
     context.addIssue({ code: "custom", path: ["supply"], message: "supplied members belong to a carried stdin request" });
   }
-  if (continuation.awaits === "owner-decision" && (continuation.supply === undefined || continuation.reference === undefined)) {
+  if (continuation.awaits === "owner-decision" && continuation.supply === undefined) {
     context.addIssue({ code: "custom", path: ["awaits"],
-      message: "an Owner's decision names the judgment the caller adds and the ask it answers by reference" });
+      message: "an Owner's decision names the judgment the caller adds" });
   }
   const reference = continuation.reference?.value;
   if (reference !== undefined && !continuation.argv.includes(reference)
