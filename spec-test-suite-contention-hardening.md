@@ -490,16 +490,16 @@ only those a row reaches, and writes each that no row reaches by the rule for a 
 - what could come down (A13): declarations, project defaults and factors whose samples over the runs read would fit
   something lower with the margin, leaving out any case with a timeout among the runs read or with a failure in a report
   without the shard record, any case on a platform where the checkout's known-failures list holds a failure of its file
-  or an enclosing suite and none of the window's nights gives it a passing sample there, and any lowering that would
-  take a declaration below its floor (1.8) or break an ordered pair (1.6, A7). A declaration or default is listed only
-  when every case it reaches has a passing sample among the runs read and none is left out, so a case skipped on every
-  platform keeps it off the list. Each lowering starts from the value the run leaves, after its own raises, and is
-  tested alone, with every other class and factor as the run leaves them; the session rechecks those it takes together
-  (1.8). A factor's lower value is its fitted one (1.1), listed only when a ratio was measured for it and it is below
-  the current factor, no case is left out on that platform for the known-failures list, and every case that ran on that
-  platform among the runs read, apart from one at a limit a test checks (1.9), maps to its declaration, has a passing
-  sample there, is left out for none of the reasons above and would still fit there; its item notes that it also
-  shortens every classed helper limit and class call there, which no sample measures. Otherwise the list gives the
+  or an enclosing suite and none of the nights the nights-read setting selects gives it a passing sample there, and any
+  lowering that would take a declaration below its floor (1.8) or break an ordered pair (1.6, A7). A declaration or
+  default is listed only when every case it reaches has a passing sample among the runs read and none is left out, so a
+  case skipped on every platform keeps it off the list. Each lowering starts from the value the run leaves, after its
+  own raises, and is tested alone, with every other class and factor as the run leaves them; the session rechecks those
+  it takes together (1.8). A factor's lower value is its fitted one (1.1), listed only when a ratio was measured for it
+  and it is below the current factor, no case is left out on that platform for the known-failures list, and every case
+  that ran on that platform among the runs read, apart from one at a limit a test checks (1.9), maps to its declaration,
+  has a passing sample there, is left out for none of the reasons above and would still fit there; its item notes that
+  it also shortens every classed limit there that no sample measures, such as a helper's. Otherwise the list gives the
   reason it is withheld;
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
@@ -835,9 +835,9 @@ deriving each case's first class and in requiring evidence to move it.
   Errand `a4a47d03` closes it by making the probes tell a cancellation from the rejection.
 - A stop inside a worker process or generated child code, or at a watchdog that rejects with a plain error, reaches the
   test as an ordinary failure: it is never flagged as a hang, and the known-failures check's reader sees it red.
-- A watchdog in generated child code whose timer ends what it guards gives no failure when it fires first: `holdLock` in
-  `git-ref-transaction.test.ts` releases its lock and exits 0, and the test passes without the contention it sets up. A
-  lowering that shortens such a timer can weaken its test unseen.
+- `holdLock`'s watchdog in `git-ref-transaction.test.ts` releases its lock and exits 0 when it fires, and the test does
+  not check which release came first, so a lowering that brings that timer under the test's own release leaves the test
+  passing whether or not Git met the lock.
 - A bare number exported from one test module and used as a limit in another, and a new inline watchdog timer, pass
   lint and the type check.
 - A case that times out only in runs without the shard record is not flagged until it recurs.
@@ -846,10 +846,10 @@ deriving each case's first class and in requiring evidence to move it.
   night is not proven; it is proven once that failure's fix lands and the nightlies run it, and until then its time
   limit stays as derived.
 - The come-down list holds a hidden case only while the known-failures list holds its file or suite failure and none of
-  the window's nights has passed it there (§ 8.4). A pass from a night before the failure began, or the entry's removal
-  with its fix before a nightly runs the case, releases it, so a lowering can shorten its limit on evidence from before
-  the fix. That needs a listed file or suite failure and a lowering that reaches its case meanwhile; the case's next
-  timeout there flags it or, with its passes, raises its class (§ 6).
+  the nights the nights-read setting selects has passed it there (§ 8.4). A pass from a night before the failure began,
+  or the entry's removal with its fix before a nightly runs the case, releases it, so a lowering can shorten its limit
+  on evidence from before the fix. That needs a listed file or suite failure and a lowering that reaches its case
+  meanwhile.
 - The success run reads each night once. A rerun of a night it already counted, started after the read, goes unseen. A
   green night is rarely rerun, so this is expected seldom; the loss is one night counted on an attempt that a later one
   replaced, and the next derivation still reads attempt 1 alone (§ 6).
