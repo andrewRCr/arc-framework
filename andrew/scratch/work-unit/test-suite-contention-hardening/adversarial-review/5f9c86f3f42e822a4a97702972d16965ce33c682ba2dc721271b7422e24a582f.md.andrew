@@ -1,0 +1,116 @@
+findings:
+  - title: "A pre-failure nightly pass or removal of a listing can release a still-unproven case"
+    severity: major
+    locus: "Spec §8.4 lines 491–503 and Stated limits lines 843–845, Task 6.3.R lines 816–820, notes § Amendment A13 lines 2083–2089"
+    evidence: >-
+      In review-probes/a13-pass2.mjs, packages/arc-framework/src/lib/portability-check/rule.ts `decidePortability`
+      and `applyNightlyHistory` gave three green nights with a listed Windows suite setup failure and a skipped
+      child. In src/lib/time-limit-derivation/, `selectNights` in runs.ts also read the preceding 600 ms Windows
+      pass. `classifyRecord` in timeouts.ts and `readStops` in stops.ts produced no hold. With 400 ms on Linux and
+      margin 1.2, `fitClasses` allowed 500 ms instead of 2,000 and `fitFactors` measured 1.5 instead of 2.
+      .arc/reference/adr/adr-050-list-known-platform-failures.md:78–84 permits entry removal on a pass at the fix's
+      head.
+    rationale: >-
+      The rule treats current list membership and any nightly pass as evidence of recovery. A pass before all three
+      counted nights can release the declaration and factor. Removing the entry with the fix also releases them
+      before another nightly. Keep all passes for sizing. Withhold an uncertain decrease and re-read the fix and
+      subsequent nightly evidence, or state the loss where that history is unavailable.
+    fails: "Design-audit failure coverage and spec-review coherence. The release condition does not establish the nightly proof that Stated limits requires."
+
+  - title: "The same scheduled pass can count as a night or a dispatch depending on how it was selected"
+    severity: major
+    locus: "Spec §§6 and 8.4 lines 353–358, 493–494, Task 6.3.R lines 813–820, notes § Amendment A13 lines 2086–2088"
+    evidence: >-
+      §6 defines a night by schedule and branch. In
+      packages/arc-framework/src/lib/time-limit-derivation/runs.ts:47–70, `namedRun` keeps the caller's kind and
+      `selectRuns` drops IDs already in the window. __tests__/unit/lib/time-limit-derivation/reader.test.ts:77–91
+      expects a named main schedule outside the window to be a dispatch. In review-probes/a13-pass2.mjs,
+      `readDerivation` read the same four schedules with identical samples. Run 101 supplied the only Windows pass.
+      Naming it with three nights gave it kind `dispatch`, while selecting four nights gave it kind `night`.
+      `recordRuns` and `readRecordedRunReports` preserved `dispatch` on replay.
+    rationale: >-
+      The stored kind represents selection method for a named run. It cannot by itself answer the new eligibility
+      question. One implementation would release the hold for a scheduled pass and another would apply the notes'
+      named-run veto. Specify which evidence qualifies, align the reader and record-only replay with that choice,
+      and test a named schedule inside and outside the window.
+    fails: "Spec-review reader independence and task-audit grounding. A13 makes an existing difference between the recorded kind and the spec's definition affect the list."
+
+  - title: "An unchanged derivation can offer a decrease against a superseded table"
+    severity: major
+    locus: "Spec §§8.4–8.6 lines 497–499, 530–532, 548–550 and Tasks 6.3.R and 6.6"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/derive.ts:137–152,367–376, `deriveAndWrite` reads the
+      table and known failures before fetching reports. `prepareRaises` can return unchanged without
+      `applyPrepared`. The unit test in __tests__/unit/lib/time-limit-derivation/derive.test.ts:243–256 requires
+      that path to skip the tree check. In review-probes/a13-pass2.mjs a 1,500 ms floor added during download left
+      the run unchanged with zero final checks. `checkSourceEdits` detected the difference and `protectedBreaches`
+      rejected the otherwise fitting 500 ms class.
+    rationale: >-
+      The final input check protects writes only. Printing run IDs cannot validate the baseline. The session can
+      catch a new floor in review, but the list can still offer a forbidden decrease. Check for input drift before
+      offering decreases on an unchanged run and stop for a fresh read if inputs changed. Test that alongside the
+      stable no-write path.
+    fails: "Design-audit failure behavior and spec-review binding completeness under the supplied race rule. The post-raise baseline can be stale even without a write."
+
+  - title: "The spec promises a visible failure for a generated watchdog that can expire successfully"
+    severity: major
+    locus: "Spec §§1.6, 13 and Stated limits lines 193–195, 640–641, 837–838 against notes § Amendment A13 M1 lines 2078–2082"
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/git-ref-transaction.test.ts:35–52,132–148, `holdLock` uses the
+      same release function for the classed watchdog and the parent's request. In review-probes/a13-pass2.mjs firing
+      the generated timer alone after readiness removed the simulated lock and exited 0. The parent checks the
+      commit and ref value, then awaits closure without checking who released the lock.
+    rationale: >-
+      The spec treats expiration in generated code as an error the nightly reader will see. Here the watchdog can
+      release contention before the parent does and leave a passing sample. The A13 note recognizes this, but a
+      reviewer relying on the spec could expect a red signal after shortening the timer. Distinguish silent
+      expiration from propagated failures in the affected spec statements.
+    fails: "Spec-review grounding and reader independence. The correction changes the stated failure behavior a reviewer can rely on when considering a factor decrease."
+
+  - title: "The required factor warning includes helper deadlines that cannot change"
+    severity: minor
+    locus: "Spec §8.4 lines 502–503 and notes § Amendment A13 M1 lines 2078–2080 against §1.9"
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/store-ref-layout-move.test.ts:532–550,1020–1042,
+      `waitForLayoutWorker` starts its timer with the supplied value. Its callers pass a classed limit or
+      `unscaledTimeLimit(300)` and `unscaledTimeLimit(2_000)`. In __tests__/helpers/time-limit.ts:23–30 only
+      `timeLimit` applies a factor. The probe returned 300 and 2,000 unchanged.
+    rationale: >-
+      The warning generalizes from classed helpers to every helper limit. Qualify it to cover classed timers and keep
+      the §1.9 exception explicit. This changes the explanation printed for review without changing candidate
+      eligibility.
+    fails: "Spec-review coherence and source-grounding of the required warning. The error is limited to the stated reach of a factor."
+
+  - title: "The explanation for rejecting a named-run veto leaves the scope of the veto unclear"
+    severity: minor
+    locus: "Notes § Amendment A13 S1 lines 2061–2064"
+    evidence: >-
+      The notes say a named-run veto would list a decrease that a named pass rules out. In
+      packages/arc-framework/src/lib/time-limit-derivation/arithmetic.ts `coversSample` requires 960 ms for the
+      notes' 800 ms pass at margin 1.2. A veto using that pass rejects 500 ms just as the all-runs fit does.
+    rationale: >-
+      If the veto covers slow passes, the difference is that a case with only named evidence cannot qualify. If it
+      covers only failures, a slow named pass can be missed. State which was considered. The all-runs rule and its
+      task remain clear.
+    fails: "Design-audit rationale coherence. Correcting the comparison changes no task or spec requirement."
+
+  - title: "Task 6.3.R leaves the existing checkout reader unnamed"
+    severity: minor
+    locus: "Task 6.3.R lines 813–814 and notes § Amendment A13 lines 2084–2086"
+    evidence: >-
+      Under packages/arc-framework/src/lib/time-limit-derivation/, `readCheckoutKnownFailures` in derive.ts:60–67
+      reads the file for `deriveAndWrite` at line 371 and `replayDerivation` in replay.ts:45–46. The notes name
+      `isListed` in timeouts.ts:166–170, which receives entries and matches an error.
+    rationale: >-
+      The task attributes the current read to the derivation generally. Name the reader separately from the stop
+      matcher so the builder can find the input shared by write and replay. The behavior holds and no requirement
+      changes.
+    fails: "Source-grounding's Name the actor rule for a true claim about shipped behavior."
+
+withstood:
+  - "A 400 ms night pass and 800 ms dispatch pass required 1,000 ms at margin 1.2. A durationless pass added no sample. The empty fit returned 1 with count zero, which §8.4 now excludes. A checked timer produced a `checked` listing with no declaration."
+  - "The post-raise baseline works for a default when successful explicit placements are accounted for by call. In a modeled split, the slow call took 2,000 ms, the remaining default fit 500 ms and the factor trial at 1.25 fit both. `source-edits.ts` separates placements from `rewritten`."
+  - "The 600,000 ms setup and 900,000 ms teardown in the lifted plan at 8bada63965 exercise the need for 5.5.b's manual input. With synthetic outcomes, `finishedSetupBound` supplied only 600,000. All three reviewed hook floors resolved, the first planner respected them and `protectedBreaches` rejected 480,000 × 1.8 at each binding."
+  - "Separate decreases can each cover 720 ms while their combination supplies just 500 ms. This supports §1.8's joint recheck. A separate ordered-pair trial correctly rejected equality."
+
+verdict: "Andrew, at 8919f91b26 A13 settles the fit, separate trials and hook floors, but hidden-case release, night selection and unchanged-run drift leave eligibility unsettled. Scope artifact, runner independent, no session files loaded. Node probes used synthetic inputs and stubbed Zod validation, source indexing and editing."
