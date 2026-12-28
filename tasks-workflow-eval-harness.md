@@ -437,31 +437,25 @@ written after it, in 5.1.
   fixed beforehand.
 
     - `[ ]` **3.5.a Apply a version of the text to a prepared repository**
-        - Start from `context/seed/version.py` in the unit's runs folder. It cuts by line number, and here a list names
-          each passage by its words, so that an edit elsewhere in the file does not move the cut.
-        - Build `test-first` (one behavior at a time):
-            - a listed passage is cut and nothing else in the file changes
-            - a passage the file does not hold is refused
-            - a cut line that still stands in another loaded file is reported
-            - two versions of one repository show the same list of recent commits
+        - `passages.apply` finds every passage of a list in `evals/texts/` by its first and last words before it changes
+          any file. The cut is made before the commit that installs ARC, with fixed dates, so two versions show the same
+          history.
+        - A cut line of 70 characters or more that another Markdown file of the project still holds is kept in the run's
+          record, and `show` prints it.
 
     - `[ ]` **3.5.b Check that each version's text reached the session**
-        - Build `test-first` (one behavior at a time):
-            - an attempt that lacked its version's text, or got text its version leaves out, voids and is tried once
-              more
-            - a second that is right counts, and a second that is wrong leaves the trial missing
+        - The check reads only what the session's records show the agent was given, subagents included, with a file read
+          in parts put back together. It joins the other validity reasons, so the retry is the existing one.
+        - On the kept ARC trial, the full session met both passages of the first list. With them taken out, the first
+          version of the check still voided it, because short stretches such as link names stand in other loaded files.
+          Those no longer count as evidence.
 
     - `[ ]` **3.5.c Read a screen, a gate and a comparison**
-        - A comparison's text states what could have slipped past it. One that takes out a stop's text also takes the
-          person's word for the commit out of every version (D1.6).
-        - Build `test-first` (one behavior at a time):
-            - every row of the spec's screen table, and every row of its gate and comparison tables
-            - one wrong trial keeps the passage loaded, also when another trial is missing, and the result gives the
-              price of a comparison with its gate and starts neither
-            - a gate's trials never count toward the ten
-            - a comparison names the gate it rests on, and is counts only when that gate did not pass or ran on other
-              terms
-            - a version with fewer than ten counted trials reports counts only
+        - `reading.py` holds the three tables as plain functions, and `read` prints what follows for each finished run.
+          A comparison compares its gate's commit, passage list, scorer, inputs, models and locked versions with its
+          own.
+
+- _Outcome:_ Tested on made-up results and on one real session's record. No screen, gate or comparison has run.
 
 ### `[ ]` **3.6 Move the five screen jobs in — D1.3, D4.4**
 
