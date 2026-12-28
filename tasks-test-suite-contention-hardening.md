@@ -720,7 +720,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   store-environment test follow; the store-override and removal-sweep fixtures keep their own setup files. Commit
   `d58c45fb5b`.
 
-### `[ ]` **6.2 List the near-limit cases in the nightly — § 9**
+### `[x]` **6.2 List the near-limit cases in the nightly — § 9**
 
 - _Goal:_ Each nightly publishes, per platform, the cases whose passing time used more than the near-limit share of
   their limit, as a machine-readable file uploaded with the run and in its summary, and Linux still sets no result.
