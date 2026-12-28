@@ -2082,12 +2082,12 @@ forecast follow.
   where it is kept, the checkout's known-failures list, which `readCheckoutKnownFailures` already reads for derivations
   and replays, beside `isListed`, which matches an entry to a stop: a case under a file or suite failure listed on a
   platform, with no passing sample there from the nights the nights-read setting selects, which the record keeps as kind
-  `night`, is left out, holding its declaration and that platform's factor. A named run's pass still sizes the case but
-  does not release it, since only the nightlies prove the fix. A pass from a night before the failure began, or the
-  entry's removal with its fix before a nightly runs the case, releases it early, which § Stated limits states: telling
-  when a failure began or when its fix was proven needs history the list does not keep. Set aside: telling a hidden case
-  from the reports read, which three looks found unable to see a failure once its reports leave the window or its
-  shard's report is missing.
+  `night`, is left out, holding its declaration and that platform's factor. A pass from a run that is only named still
+  sizes the case but does not release it, since only the nightlies prove the fix. A pass from a night before the failure
+  began, or the entry's removal with its fix before a nightly runs the case, releases it early, which § Stated limits
+  states: telling when a failure began or when its fix was proven needs history the list does not keep. Set aside:
+  telling a hidden case from the reports read, which three looks found unable to see a failure once its reports leave
+  the window or its shard's report is missing.
 - **A run that changes nothing** (pass 1's F6). `prepareRaises` returns it with the prior record and writes none, as
   5.3's audit settled, so its lists fall outside the replay; it prints the runs and attempts it read beside its lists,
   and a session that lowers from them names those runs in its reviewed diff, which rechecks the lowering (1.8).
