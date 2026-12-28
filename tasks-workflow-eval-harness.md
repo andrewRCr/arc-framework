@@ -44,7 +44,7 @@ build will meet.
           HTTP error, an empty success or a usage limit. It keeps every request, and a script that runs out fails the
           test. It listens on `127.0.0.2`, so that calls to it take the sandbox's own way out.
 
-### `[ ]` **1.2 Build a named commit and prepare the practice project from it — D3.4**
+### `[x]` **1.2 Build a named commit and prepare the practice project from it — D3.4**
 
 - _Goal:_ A trial can start from a finished ARC installation built from any commit the person names, on `main` or not,
   and a build of another commit can never stand in for it.
@@ -58,13 +58,13 @@ build will meet.
         - `python3 -m evals.harness build <commit>` built two real commits other than the checkout's own in about 35
           seconds each, and the `arc` they install runs.
 
-    - `[ ]` **1.2.b Bring in the practice project**
+    - `[x]` **1.2.b Bring in the practice project**
         - `evals/project/` holds `shelf`, its spec, its task list and the plain agent's plan, with every document as
           `.txt`. `evals/project/prepare.py` makes three states from them: installed, planned and plain.
         - A build whose installed templates differ from the ones setup was written against is refused by the file's
           name. The build's own ARC command reference stays in the quick reference.
 
-    - `[ ]` **1.2.c Prepare a starting repository from the build**
+    - `[x]` **1.2.c Prepare a starting repository from the build**
         - `prepare.prepared` runs a scenario's script in the offline sandbox at the path the trial will have, and keeps
           the result by build, state and the content of every input. An unfinished repository is never used again.
         - Two fresh preparations differ in commit times and IDs, so all attempts of a run start from one kept
