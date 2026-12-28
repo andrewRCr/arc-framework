@@ -3,7 +3,10 @@ import type { WriteCheckInput, BrokenRule, StoreView } from "../../write-check.j
 import type { OwnerIdentity } from "../../identity.js";
 import { sameOwner, sameReference } from "../../identity.js";
 import type { DecomposeTerminalMember } from "../../../decompose/acquire-terminal.js";
+import type { CutMap } from "../../../decompose/cut-map-schema.js";
+import type { DecomposeReadStore } from "../../../decompose/read-store.js";
 import type { Remedy } from "../../refusal.js";
+import { SlugSchema } from "../../../kernel/index.js";
 
 /** One stable cut admission failure, preserving a usable repair route. */
 export function cutMapBindingFailure(condition: string, remedy: Remedy): readonly BrokenRule[] {
@@ -41,6 +44,23 @@ export async function checkCutMapRemovedGroups(input: WriteCheckInput, before: S
     if (after.status === "ok") continue;
     if (after.refusal.code !== "not-found") return cutMapBindingFailure(after.refusal.condition, after.refusal.remedy);
     const broken = await checkCutMapObservedGroup(input, before, member.primary.reference.owner);
+    if (broken.length > 0) return broken;
+  }
+  return [];
+}
+
+/** refuse a record that joins a member or an existing home after the split's approval covered its whole group */
+export async function checkCutMapDestinationGroups(input: WriteCheckInput, before: DecomposeReadStore, map: CutMap,
+  members: readonly DecomposeTerminalMember[]): Promise<readonly BrokenRule[]> {
+  const owners = members.flatMap(member => member.primary === null ? [] : [member.primary.reference.owner]);
+  for (const destination of map.authoring.destinations) {
+    if (destination.kind !== "existing-home" || destination.target.kind === "document") continue;
+    const home = await before.lookup({ kind: "slug", slug: SlugSchema.parse(destination.target.slug) });
+    if (home.status === "refused") return cutMapBindingFailure(home.refusal.condition, home.refusal.remedy);
+    owners.push(home.result.reference.owner);
+  }
+  for (const owner of owners) {
+    const broken = await checkCutMapObservedGroup(input, before, owner);
     if (broken.length > 0) return broken;
   }
   return [];
