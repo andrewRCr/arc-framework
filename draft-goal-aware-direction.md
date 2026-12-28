@@ -3,21 +3,21 @@
 - **Cohort:** [none]
 - **Origin:** [internal] — a capture from 2026-06, groomed 2026-07-02 and 2026-10-11, and rewritten 2026-12-28 after the
   storage cutover and a hand-kept trial of the earlier shape.
-- **Purpose:** Give ARC a **direction layer**: one new authored primitive — the **target** — held on a scope-paired
-  managed surface (`VECTOR.PROJECT` / `VECTOR.USER`), plus the graph derivations and the advisory recommender that
-  answer "what should I do next, and _why_" at session-init discovery.
+- **Purpose:** Give ARC a place for direction: a project's chosen order of what it wants, each entry with the reason for
+  its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
+  stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
+  `next-work-recommender`'s.
 - **State:** Draft. Readiness: **maturing** (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** maturing. What a person writes, what ARC shows, how an entry leaves, who may change it, the guards
-  against drift and the boundary with `work-item-relations` are settled. What is open is how distance is shown, and with
-  it the last rows of the purpose change.
-- **Scope in work:** the goals half of the purpose above, which is the two documents and the places ARC shows them. The
-  recommender this unit was created for leaves for a unit of its own, which is decided (§ Scope boundary). § Carried for
-  the split holds its design until the cut moves it. The purpose line is rewritten once open item 1 closes.
+- **Readiness:** maturing. The direction is settled with the Owner. What remains is this unit's inbound entries, the cut
+  that moves the recommender out, and detail.
+- **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
+  shows them. The recommender leaves for a unit of its own (§ Scope boundary). § Carried for the split holds its design
+  until the cut moves it.
 - **Resolved:**
     - two documents in one shape, `DIRECTION.PROJECT` and `DIRECTION.USER`, the project one built and shown first (§
       What a person writes);
@@ -29,17 +29,16 @@
     - anyone who can push ARC's state can change the order (§ Who may change it);
     - three guards against drift, the last a housekeeping step with one confirmation of the whole order after 30 days (§
       Keeping it true);
+    - ARC prints Now, Next and Later on entries, worked out by outcome, and nobody types them; an entry gets no
+      not-before date for now (§ Distance);
+    - the purpose above, and every row of § Scope boundary;
     - order and reasons live here, waits and exclusions in `work-item-relations` (§ Boundary with
       `work-item-relations`);
     - `Priority` stays as it is, and an entry names whole units and cohorts.
-- **Open, for the Owner:**
-    1. whether ARC prints Now, Next and Later, worked out from the order and the records, and by which rule (§
-       Distance);
-    2. whether an entry gets an optional not-before date now, or only if its lack proves a problem (§ Distance).
 - **Open, detail:** how much of the order the block prints, what the personal document's template says, and the grammar
   for outcome headings.
-- **Next:** settle the two decisions and rewrite the purpose line; run the inbound pass over this unit's eleven entries;
-  extract the recommender with `arc decompose --extract`; assess readiness.
+- **Next:** run the inbound pass over this unit's eleven entries; extract the recommender with `arc decompose
+  --extract`; assess readiness.
 
 ---
 
@@ -129,10 +128,11 @@ The mock showed what this entry gives up against the current plan:
 - **Session start gets one line in a unit's checkout:** the entry that names the unit, its place, and its reason, or
   that no entry names it.
 - **Between units, session start lists the first three entries** whose work is planned, not started and held by no
-  recorded dependency, and says how many it passed over. With a personal document, the person's own first entries come
-  before the project's.
+  recorded dependency, and says how many it passed over. The list has a name of its own, not "Next". With a personal
+  document, the person's own first entries come before the project's.
 - **ARC ranks nothing and suggests nothing.** Each line is the written order, filtered by recorded facts. Choosing among
   them is the recommender's (§ Scope boundary).
+- **Each entry carries Now, Next or Later,** and each outcome prints how many of each it holds (§ Distance).
 - **`Priority` is printed, not reconciled.** In the mock the first entry is a P3 and the fifth a P1. The block makes
   that visible and settles nothing.
 
@@ -171,27 +171,28 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 The first mock put 17 of the plan's 33 entries after the first deadline with no outcome. The plan names one for most of
 them, a private beta. With it as the third outcome, 11 of the 17 sit under it and 6 serve none.
 
-**Open item 1: ARC also prints Now, Next and Later, and nobody types them.** The labels come from the order and the
-records each time the block is printed, so they cost no upkeep and cannot go stale by themselves.
+**ARC also prints Now, Next and Later, and nobody types them.** The labels come from the order and the records each time
+the block is printed, so they cost no upkeep and cannot go stale by themselves.
 
-- **The lean, by outcome:** an entry is Now while its work is running. One that is not running is Next when it sits
+- **The rule, by outcome:** an entry is Now while its work is running. One that is not running is Next when it sits
   under an outcome that has running work, and Later otherwise. Each outcome prints the count of each.
 - **On the mock's plan** that gives 8 Now, 8 Next and 17 Later, which is how the hand-kept list groups the same work.
-- **The other rule, first three:** the first three entries not running are Next, wherever they sit. It keeps Next short
-  in a long outcome and works in a document with no outcomes. On the mock's plan it gives 8, 3 and 22, and differs from
-  the lean on five entries.
-- **Labels on outcomes instead** say less: two outcomes are in work at once here, so both read Now.
+- **Set aside, first three:** the first three entries not running are Next, wherever they sit. It keeps Next short in a
+  long outcome and works in a document with no outcomes. On the mock's plan it gives 8, 3 and 22.
+- **Set aside, labels on outcomes:** they say less. Two outcomes are in work at once here, so both read Now.
 - **What it gets wrong:** a unit that is held by choice and that nobody paused reads Now, because its record says it is
   in design. Two entries in the mock are such. A label is as true as the records.
-- **What it changes:** the last list cannot be called "Later"; the three entries session start lists between units and
-  Next become one rule or take two names; `roadmap-tooling`, which plans the same three labels from state, dependencies
-  and priority, takes this rule with the written order in priority's place.
-- **Typed bands stay cut either way.**
+- **What follows:** the last list is not called "Later"; the entries session start lists between units go under a name
+  of their own, not "Next"; `roadmap-tooling`, which plans the same three labels from state, dependencies and priority,
+  takes this rule with the written order in priority's place.
 
-**Open item 2: a not-before date.** Typed bands and a planned start date were the two ways to say "ready, but not yet"
-for work inside an outcome, and both are gone. The lean is to leave it as words in the reason, and to add an optional
-not-before date on an entry only if that proves a problem. The mock has one clear case, a docs pass that starts
-mid-January.
+**No not-before date for now.** Typed bands and a planned start date were the two ways to say "ready, but not yet" for
+work inside an outcome, and both are gone. It stays as words in the reason. An optional not-before date on an entry is
+the fix if that proves a problem. The mock has one clear case, a docs pass that starts mid-January.
+
+**Expect to tune this from use.** The label rule, the 30 days, how much of the order the block prints and what the last
+list is called are first settings, and only use will show which are right. Each is worked out where it is printed and
+stored in no document, so changing one rewrites nothing a person wrote.
 
 ## How an entry leaves, and where its past goes
 
@@ -327,15 +328,15 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
 ## Scope boundary (Won't Do)
 
 **This unit was created to give ARC a goal-aware next-work recommender,** a direction layer that says what to do next
-and why. The recommender is what leaves, and that split is decided: the goals half comes first. The other rows were put
-to the Owner as cuts or changes and agreed, except the two on bands and a planned start date, which wait on § Distance.
+and why. The recommender is what leaves, and that split is decided: the goals half comes first. Every other row was put
+to the Owner as a cut or a change, and agreed.
 
 | No longer here                                                                                                                                                                                                  | Action                          | Where it goes                                                                                                                   | What the project loses, and until when                                                                                     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | The recommender this unit was created for, with the critical path, cohort-completion pull and unblock leverage it reads, its capacity mode, the Errand-queue arm, the on-demand command and session-start picks | SPLIT, decided                  | `next-work-recommender`, created from § Carried for the split: planned, after `work-item-relations` and this unit, in no cohort | ARC shows the order and suggests nothing. The first two questions in § Problem stay answered by hand until that unit lands |
 | Offering paused work that can resume, and pauses open to takers                                                                                                                                                 | SPLIT, with it                  | `next-work-recommender`                                                                                                         | As the row above                                                                                                           |
 | A stance on what to favor, a limit on units at once, lanes for Errands                                                                                                                                          | Not held                        | `next-work-recommender`'s capacity mode                                                                                         | They stay in the hand-kept plan until that unit lands                                                                      |
-| Typed Now, Next and Later bands on outcome-only targets, with more detail required nearer and a cap on Now                                                                                                      | CUT, changing the purpose       | Nowhere as typed: the outcomes in order, each with its date, show distance (§ Distance)                                         | With the row for a planned start date: nothing typed says ready, but not yet                                               |
+| Typed Now, Next and Later bands on outcome-only targets, with more detail required nearer and a cap on Now                                                                                                      | CUT as typed                    | The labels are kept, worked out by ARC (§ Distance)                                                                             | With the row for a planned start date: nothing typed says ready, but not yet                                               |
 | An outcome inside an outcome, and must-have bands inside one                                                                                                                                                    | CUT                             | Nowhere: one level of headings, with order and words beneath                                                                    | A plan that nests says so in titles and reasons                                                                            |
 | A done test on every entry                                                                                                                                                                                      | CUT for work, kept for outcomes | Nowhere                                                                                                                         | A piece of work counts as delivered when its units land                                                                    |
 | Retiring the hand-kept plan as the done signal                                                                                                                                                                  | CHANGE                          | Narrowed to: the plan's order and reasons live in ARC                                                                           | A hand-kept list of waits and capacity stays beside ARC until `work-item-relations` and `next-work-recommender` land       |
@@ -359,8 +360,8 @@ neighbors, not prerequisites.
 - to `work-item-relations`, the D4 correction and the whole exclusion question, with a proposal for a small version:
   record only what a person decided (not beside X until Y, with the reason and what ends it), work out overlapping files
   on request and store none, and drop the trigger that waits for two owners to contend;
-- to `roadmap-tooling`, the document's shape, the rule for Now, Next and Later if one is adopted, and that no cohort is
-  planned, replacing the two entries it holds from this unit;
+- to `roadmap-tooling`, the document's shape, the rule for Now, Next and Later, and that no cohort is planned, replacing
+  the two entries it holds from this unit;
 - to `external-pm-composition`, a replacement for `25c02900`;
 - to `arc-coordination-service`, the rule in § Who may change it;
 - to `next-work-recommender`, once it exists, what § Carried for the split lists for it.
