@@ -614,9 +614,9 @@ The new ADR (§ 14) is written with the build and delivered in this change.
 - **One pull request.** This change and the known-failures change (§ 13) both edit `full-portability.yml` and its
   contract tests; whichever lands second merges the other.
 - **`store-cross-call-sharing`** raises no existing limit. The cases it adds carry their own named limits, which join
-  the inventory if it lands first and take a class under the lint rule if it lands after. Once its retained `update-ref
-  --stdin` process per store call makes store cases cheaper, their limits can come down from the come-down list (§ 8.4),
-  for a session to lower.
+  the inventory if it lands first and take a class under the lint rule if it lands after. Once its retained
+  `update-ref --stdin` process per store call makes store cases cheaper, their limits can come down from the come-down
+  list (§ 8.4), for a session to lower.
 - **The review and candidate suites** are derived now with the rest, and re-derived when a later change rewrites them.
 - **Boundary:** one design unit (`assess-boundary-fit`: `stays one design unit`). It is one concern, hosted time limits,
   with one measurement. The forecast change set is about 6,000 to 7,000 lines across about 600 files, almost all
@@ -966,5 +966,5 @@ the Linux leg's shard count.
   _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
 - **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
   _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
-- **A13** — 2026-12-28 — design: the come-down list counts every run read, one lowering at a time. _Supersedes:_ § 1.8
-  ¶4, § 6 ¶1, § 8.3 ¶8, § 8.4 ¶2, § 8.6 ¶1, § 12 ¶8. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
+- **A13** — 2026-12-28 — design: what could come down counts every run read, one at a time. _Supersedes:_ § 1.8 ¶4,
+  § 6 ¶1, § 8.3 ¶8, § 8.4 ¶2, § 8.6 ¶1, § 12 ¶8. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
