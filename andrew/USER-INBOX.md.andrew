@@ -997,6 +997,35 @@
   limits.
 - _Captured during:_ `test-suite-contention-hardening`, Task 6.5, so closeout cannot lose the reading.
 
+### `[ ]` **Give criteria findings the report's table, and keep a large report's table, choice and question together**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `b87a3aaa`
+
+- _Kind:_ Improve
+- _Area:_ Review
+- _Waits on:_ `review-orchestration-right-sizing`, which changes the code that prints the report
+
+- _Keep the format:_ the findings report works as it is: a header, a table for a quick scan of what needs attention, a
+  full section for each finding, then the choice and the question. Every finding and every field stays. Nothing is
+  hidden, shortened or put behind a request.
+
+- _First gap:_ a success-criteria finding is printed as one long bullet, with no table, grade or trigger to scan. On a
+  design unit's reviews that is often most of the findings: one report had 35 of them. The request for a criteria
+  finding takes only an ID, an action and an account, so it needs the fields a code finding has.
+
+- _Second gap:_ a report of a dozen or even 20 findings reads well, but past that the table and the question end up far
+  apart. With 79 findings they were about 900 lines apart. For a large set, find an order that keeps the table, the
+  choice and the question within one screen, with the full sections before or after them.
+
+- _First step:_ print real reports in one or two candidate orders, the 79-finding one among them, and have the approver
+  pick before building. Staying with today's order is a valid answer to the second gap.
+
+- _Files:_ `runtime/response-report.ts`, `runtime/criteria-response.ts` and `core/findings-report.ts` under
+  `packages/arc-framework/src/scripts/review-gate/`, and `methods/disposition-report.md`, in both copies.
+
+- _Captured during:_ reading a large change's findings report before its approval.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
