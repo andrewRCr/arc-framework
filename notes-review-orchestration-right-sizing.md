@@ -802,7 +802,6 @@ Reviews and stops:
   findings. Giving the stop again settles it.
 - With two local passes cancelled at one commit, a retry of the first that then fails does not block another source or a
   stop.
-- Two causes that reach their third look together need two answers, the second at the next look.
 - A pull-request review refused because the base moved is left out of the count for a recurring cause.
 - A base or target change between reading the pull request and taking the lock is seen when the review completes.
 - A request from an older build that was never acknowledged can hold up new reviews. The release notes say to finish or
@@ -816,7 +815,8 @@ Reviews and stops:
   review, has a later difference requested whole without the choice being asked again. A pull-request reviewer only ever
   reads a change whole.
 - With two pull-request reviewers and no local one, `arc review status` lists both for a later change and prints no
-  request until `--source` names one.
+  request until `--source` names one. Once a launch at that commit leaves the read to the pull request, it prints the
+  request for the first one listed.
 - A mark survives an edit that changes only spaces inside a criterion's code text.
 - A corrupt reservation file for another unit blocks reviews in that clone until teardown clears it.
 - A failure recorded by an older build shows its internal pass number.
