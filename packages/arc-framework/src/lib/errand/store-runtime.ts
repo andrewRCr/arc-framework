@@ -34,7 +34,7 @@ export interface ErrandStoreOptions {
   provenanceVerb?: string;
   companionWrites?: readonly Mutation[];
   /** replan entry companions inside this transition without repeating identity or provisioning steps */
-  planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>>;
+  planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan>>;
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** whether the read serves `arc errand open`, which may take a slug that only completed work items hold */
   opening?: boolean;
@@ -179,7 +179,7 @@ type TransformOutcome = IdentityTransactionOutcome<OrdinaryErrandRecord | null>;
 async function writeTransform(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, slug: string,
   basis: Extract<Basis, { kind: "ready" }>, prepared: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome> {
   for (let attempt = 1; ; attempt += 1) {
-    const written = await writeTransformAttempt(options, basis.history ?? [], prepared, value, retiring);
+    const written = await writeTransformAttempt(options, basis, prepared, value, retiring);
     if (written.kind !== "stale") return written;
     const reread = await rereadExpectedMutation(options.store, slug, prepared, value);
     if (reread !== null) return reread;
@@ -188,10 +188,11 @@ async function writeTransform(options: ErrandStoreOptions & { promotionPull?: Pr
   }
 }
 
-async function writeTransformAttempt(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, history: readonly RecordObservation[],
+async function writeTransformAttempt(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, basis: Extract<Basis, { kind: "ready" }>,
   { reference, mutation }: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome
     | { kind: "stale"; refusal: Extract<StoreRefusal, { code: "version-conflict" }>; retryable: boolean }> {
-  const plan = await options.planCompanions?.();
+  const history = basis.history ?? [];
+  const plan = await options.planCompanions?.(basis.saved);
   if (plan?.status === "refused") return refuseEntryDecision(plan.refusal);
   const companions = plan?.result.writes ?? options.companionWrites ?? [];
   const primaryGuard = companions.find(write => sameReference(write.reference, reference));
@@ -228,6 +229,8 @@ async function rereadExpectedMutation(store: Store, slug: string, { reference, m
     const conflict = errandConflict(reread.result);
     if (conflict !== null) return conflict;
     if (agrees(reread.result, content, placement.kind, links)) return { kind: "idempotent", value, tip: null };
+    if (placement.kind === "active" && reread.result.placement?.kind === "completed") return { kind: "refused",
+      reason: `Errand '${slug}' ended before the requested transition. Choose an open Errand and retry.` };
     if (reread.result.version === mutation.expected) return null;
   } else if (reread.refusal.code === "not-found" && mutation.expected === null) return null;
   return changedIdentity(slug);

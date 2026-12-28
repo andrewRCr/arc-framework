@@ -1,6 +1,6 @@
 /** Errand open and link input validation. */
 import { expect, it } from "vitest";
-import { ErrandLinkInputSchema } from "../../../src/handlers/errand.js";
+import { ErrandLinkInputSchema } from "../../../src/lib/errand/link-input.js";
 import { ErrandOpenInputSchema } from "../../../src/lib/errand/open-input.js";
 
 it.each(["fix", "chore", "refactor", "hotfix"])("admits explicit ordinary branch type %s", (type) => {

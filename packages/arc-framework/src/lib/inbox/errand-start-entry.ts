@@ -1,5 +1,5 @@
 /** version-bound entry admission and companion plans for a full start */
-import { attemptDecision } from "./decision.js";
+import { attemptDecision, type ReadRecord } from "./decision.js";
 import { judgeCameBack } from "./came-back.js";
 import { prepareCaptureMove, prepareErrandAdoption, resolveErrandDescription, resuming, type ErrandAdoption } from "./errand-adoption.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
@@ -59,7 +59,8 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   const resumed = resuming(destination.result.primary);
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
     writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
-    ...(resumed.resumes === undefined ? { planCompanions: () => planFullErrandEntry({ ...entry, expectedVersion: version }, destination.result, bound) } : {}) } };
+    ...(resumed.resumes === undefined ? { planCompanions: () => planErrandCapture({ ...entry, expectedVersion: version }, bound,
+      () => ({ status: "ok", result: { list: destination.result } })) } : {}) } };
 }
 
 /** read a qualified capture name with the version and offer the caller expects */
@@ -115,7 +116,7 @@ export async function judgeErrandStartEntry({ inbox, id, expectedVersion }: Star
 }
 
 /** retain the existing notice when an inbox survivor's former Errand can be named */
-async function priorEndedErrand(entry: StartEntry, { source, readings }: StartRecords, context: InboxContext): Promise<EntryVerdict<{ closed?: string }>> {
+export async function priorEndedErrand(entry: StartEntry, { source, readings }: StartRecords, context: InboxContext): Promise<EntryVerdict<{ closed?: string }>> {
   const receipts = await readings.receipts();
   if (receipts.status === "refused") return receipts;
   const left = leavingReceipt(receipts.result, entry.id, source)?.destination.list;
@@ -124,7 +125,10 @@ async function priorEndedErrand(entry: StartEntry, { source, readings }: StartRe
   return found.status === "refused" ? found : { status: "ok", result: { ...(found.result.closed === undefined ? {} : { closed: found.result.closed }) } };
 }
 
-async function planFullErrandEntry(entry: StartEntry, destination: ResolvedEntryList, context: InboxContext): Promise<EntryVerdict<ErrandEntryPlan>> {
+/** recheck the capture, then plan its move and queue drop inside the caller's Errand transition */
+export async function planErrandCapture(entry: StartEntry, context: InboxContext, destination: () =>
+  EntryVerdict<{ list: ResolvedEntryList; observed?: readonly ReadRecord[] }>
+  | Promise<EntryVerdict<{ list: ResolvedEntryList; observed?: readonly ReadRecord[] }>>): Promise<EntryVerdict<ErrandEntryPlan>> {
   const attempt = await attemptDecision({
     entries: [entry],
     whenLeft: "write-nothing",
@@ -135,15 +139,17 @@ async function planFullErrandEntry(entry: StartEntry, destination: ResolvedEntry
     judge: (named, records) => judgeErrandStartEntry(named, records, context),
     plan: async ([row], { source, queue }) => {
       if (row === undefined) throw new Error("Expected the entry that passed admission");
-      const move = await prepareCaptureMove(destination, source, row, context);
+      const target = await destination();
+      if (target.status === "refused") return target;
+      const move = await prepareCaptureMove(target.result.list, source, row, context);
       if (move.status === "refused") return move;
       const drop = await dropStartedQueueMember(queue, entry, context);
-      return { status: "ok", result: { result: null, writes: [...move.result.writes, ...drop] } };
+      return { status: "ok", result: { result: null, writes: [...move.result.writes, ...drop], observed: target.result.observed } };
     },
   });
   if (attempt.status === "refused") return attempt;
   const { planned, left: [left] } = attempt.result;
   if (left !== undefined) return { status: "refused", refusal: left.refusal };
-  if (planned === null) throw new Error("Expected full start entry writes");
+  if (planned === null) throw new Error("Expected Errand entry writes");
   return { status: "ok", result: { writes: planned.writes, observations: planned.observations } };
 }

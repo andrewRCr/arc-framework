@@ -9,6 +9,7 @@ import {
 } from "./identity-transitions.js";
 import type { ErrandErrorCode } from "./result-common.js";
 import {
+  createErrandEntryRefusalResult,
   createErrandOperationResult,
   type ErrandOperationResult,
 } from "./operation-result.js";
@@ -75,6 +76,7 @@ export async function linkOrdinaryErrand(
     return linkError("locus.errand-link.identity", errorMessage(error));
   }
   if (outcome.kind === "refused") {
+    if (outcome.entryRefusal !== undefined) return createErrandEntryRefusalResult("errand-link", outcome.entryRefusal);
     return linkRefusal(
       outcome.reason === ORDINARY_ERRAND_INBOX_LINK_CONFLICT_REASON
         ? "inbox-link-conflict"

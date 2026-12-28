@@ -36,13 +36,13 @@ import type { StartOptions } from "./handlers/start.js";
 import type {
   ErrandCheckOptions,
   ErrandNextOptions,
-  ErrandLinkOptions,
   ErrandMaterializeOptions,
   ErrandLeaveOptions,
   ErrandCloseOptions,
   ErrandAbandonOptions,
   ErrandPromoteOptions,
 } from "./handlers/errand.js";
+import type { ErrandLinkOptions } from "./lib/errand/link-input.js";
 import type { ErrandOpenOptions } from "./lib/errand/open-input.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
 import type {
@@ -901,6 +901,7 @@ errand
   .command("link <slug>")
   .description("Move an inbox entry into an in-flight Errand's description")
   .option("--from-inbox <list:id>", "Select the entry by personal:<id> or project:<id> from arc inbox")
+  .option("--expected-version <version>", "Require the entry version shown by arc inbox")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },

@@ -1865,8 +1865,8 @@ describe("arc errand close", () => {
       outcome: "refused",
       operation: "errand-link",
       reason: "entry-gone",
-      condition: expect.stringContaining("no receipt names its home"),
-      remedy: { text: expect.stringContaining("choose a listed inbox entry") },
+      condition: expect.stringContaining("no receipt names one"),
+      remedy: { text: expect.stringContaining("look for it with `arc inbox <list>`") },
     });
 
     // The store selects an entry only by its qualified ID.

@@ -20,6 +20,7 @@ import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inb
 import { formatErrandQueueReport } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
 import { prepareErrandEntryOperation, completePartialQueueDrop, prepareHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
+import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
 import { prepareErrandReturn } from "../lib/inbox/errand-return.js";
 import { restoreErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 
@@ -678,21 +679,6 @@ function emitErrandOpenFailure(
   }), json);
 }
 
-/** Options for the `arc errand link` subcommand. */
-export interface ErrandLinkOptions {
-  /** Qualified ID of the inbox entry to associate with this errand. */
-  fromInbox?: string;
-  /** Emit the producer-validated mutation result without human decoration. */
-  json?: boolean;
-}
-
-/** Validated input for linking an errand to an inbox entry. */
-export const ErrandLinkInputSchema = z.object({
-  slug: SlugSchema,
-  fromInbox: z.string({ error: "Provide --from-inbox <entry>." }).min(1),
-  json: z.boolean().optional(),
-}).strict();
-
 /**
  * Adopt an inbox capture for an already-open Errand with full protection. Linking moves the capture into the
  * Errand's description and records its origin.
@@ -750,14 +736,14 @@ export async function handleErrandLink(
   }
 
   const store = openDefaultStore(cwd, io.exec);
-  const inboxContext = { store, identity, now: () => new Date() };
-  const prepared = await prepareErrandEntryOperation("errand-link", { slug, literal: input.fromInbox }, inboxContext,
+  const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
+  const prepared = await prepareErrandEntryOperation("errand-link", { slug, literal: input.fromInbox, expectedVersion: input.expectedVersion }, inboxContext,
     () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   if (prepared.kind === "finished") {
     emitErrandLinkResult(prepared.result, opts.json === true);
     return;
   }
-  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration } = prepared.adoption;
+  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration, planCompanions } = prepared.adoption;
   if (inbox === null) {
     emitErrandLinkFailure("locus.errand-link.inbox", "An inbox origin is required.", opts.json === true);
     return;
@@ -767,7 +753,7 @@ export async function handleErrandLink(
   try {
     result = await linkOrdinaryErrandAtRuntime({
       store,
-      companionWrites: entryWrites,
+      companionWrites: entryWrites, planCompanions,
       ...(plannedGeneration === undefined ? {} : { plannedGeneration }),
       provenanceVerb: "errand-link",
       slug,
@@ -1748,6 +1734,7 @@ export const errandCommandInputRegistrations = [
     schemaFields: {
       "operand.slug": "slug",
       "option.from-inbox": "fromInbox",
+      "option.expected-version": "expectedVersion",
       "option.json": "json",
     },
   },

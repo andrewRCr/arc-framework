@@ -9,6 +9,7 @@ import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { bindStoreSyncPort } from "../lib/store/operational-sync.js";
 import { consumePull, writePullNotices } from "../lib/store/pull-consumption.js";
 import { parseStartEntry, prepareFullErrandStart, preparePartialErrandStart } from "../lib/inbox/errand-start-entry.js";
+import { prepareErrandLinkEntry } from "../lib/inbox/errand-link-entry.js";
 import { prepareErrandAdoption } from "../lib/inbox/errand-adoption.js";
 import { prepareErrandReturn, type ErrandReturn } from "../lib/inbox/errand-return.js";
 import type { ErrandStoreOptions } from "../lib/errand/store-runtime.js";
@@ -28,7 +29,7 @@ export interface HandlerErrandAdoptionInput { slug: string; literal?: string; in
 
 /** pull state and select an exact adoption plan or entry refusal before lifecycle mutation */
 export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionInput, context: InboxContext,
-  legacy: () => Promise<ErrandInboxOrigin>): Promise<EntryVerdict<HandlerErrandAdoption>> {
+  legacy: () => Promise<ErrandInboxOrigin>, operation: "errand-open" | "errand-link" = "errand-open"): Promise<EntryVerdict<HandlerErrandAdoption>> {
   const selected = input.literal !== undefined;
   if (!context.store.capabilities.stateOffBranch) return { status: "ok", result: { origin: selected ? await legacy() : null, writes: [] } };
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
@@ -43,13 +44,14 @@ export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionI
     return named.status === "refused" ? named : preparePartialErrandStart(literal, named.result, context);
   }
   const from = selected ? resolveInboxEntryOperand({ literal, stateOffBranch: true }) : undefined;
+  if (operation === "errand-link" && from !== undefined) return prepareErrandLinkEntry({ slug, from, expectedVersion }, context);
   return prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
 }
 /** distinguish a completed entry refusal from an unexpected preparation failure at the handler boundary */
 export async function prepareErrandEntryOperation(operation: "errand-open" | "errand-link", input: HandlerErrandAdoptionInput, context: InboxContext,
   legacy: () => Promise<ErrandInboxOrigin>): Promise<{ kind: "ready"; adoption: HandlerErrandAdoption } | { kind: "finished"; result: ErrandOperationResult }> {
   try {
-    const prepared = await prepareHandlerErrandAdoption(input, context, legacy);
+    const prepared = await prepareHandlerErrandAdoption(input, context, legacy, operation);
     return prepared.status === "ok" ? { kind: "ready", adoption: prepared.result }
       : { kind: "finished", result: createErrandEntryRefusalResult(operation, prepared.refusal) };
   } catch (error) {

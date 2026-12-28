@@ -32,7 +32,7 @@ export async function prepareErrandAdoption(input: ErrandAdoptionInput, context:
   if (read.status === "refused") return read;
   const { capture, source } = read.result;
   if (capture.kind === "resume") return input.partial ? entryHeld({ list: source.selector, id: capture.id },
-    { slug: input.slug, owner: null }) : { status: "ok", result: { origin: capture.origin, writes: [], ...generation(capture.holder) } };
+    { slug: input.slug, owner: null }) : resumedCapture(capture);
   const queue = await readQueueState(context);
   return queue.status === "refused" ? queue : planCapture({ ...input, from: input.from }, capture, source, queue.result, context);
 }
@@ -160,6 +160,18 @@ function textDescriptionEntry(slug: string, intent?: string): string {
  * then refuses rather than plan a fresh Errand from a capture its predecessor holds */
 type AdoptedCapture = { kind: "resume"; id: string; origin: NonNullable<ErrandAdoption["origin"]>; holder: RecordReference }
   | { kind: "capture"; entry: import("./types.js").InboxRow; closed?: string };
+/** recover only the adopted capture an existing Errand already holds */
+export async function readErrandAdoptionResume(slug: string, from: string, id: string, source: ResolvedEntryList,
+  context: InboxContext): Promise<EntryVerdict<ErrandAdoption | null>> {
+  const capture = await readAdoptedCapture(slug, from, id, source, context);
+  if (capture.status === "refused") return capture;
+  return capture.result.kind === "resume" ? resumedCapture(capture.result) : { status: "ok", result: null };
+}
+
+function resumedCapture(capture: Extract<AdoptedCapture, { kind: "resume" }>): { status: "ok"; result: ErrandAdoption } {
+  return { status: "ok", result: { origin: capture.origin, writes: [], ...generation(capture.holder) } };
+}
+
 async function readAdoptedCapture(slug: string, from: string, id: string, source: ResolvedEntryList, context: InboxContext): Promise<EntryVerdict<AdoptedCapture>> {
   const conflict = await entryConflictRefusal(source, id, context);
   if (conflict !== null) return conflict;
