@@ -2057,10 +2057,10 @@ would fit something lower with the margin". § 8.3's last rule and § 1.8's floo
 § 8.6 says what a run that changes nothing leaves for a replay, and § 6's record of the runs read and § 12's store
 forecast follow.
 
-- **Every run read** (S1). A pass from a named run is as real as a night's, and a lowering the nights allow can be
-  ruled out by one: a 400 ms night pass fits 500 ms at a margin of 1.2, where an 800 ms dispatch pass needs 960 ms.
-  Set aside: nights for eligibility with named runs only as a veto, which lists lowerings a pass the script read rules
-  out.
+- **Every run read** (S1). A pass from a named run is as real as a night's, and a lowering the nights allow can be ruled
+  out by one: a 400 ms night pass fits 500 ms at a margin of 1.2, where an 800 ms dispatch pass needs 960 ms. Set aside:
+  nights for eligibility with named runs only as a veto, which would keep off the list a declaration whose case only a
+  named run measured, though that pass is as real as a night's.
 - **From the run's result, one at a time** (S2). The baseline is what the run leaves after its own raises, so a factor
   it raised is the one a class lowering is tested under; each lowering is tested alone, since two that each fit can
   break together (500 × 2 and 1,000 × 1 each cover 720 ms, 500 × 1 does not), and § 1.8 leaves the combined recheck to
@@ -2074,18 +2074,19 @@ forecast follow.
   there: the 132 store cases skipped on Windows every night would otherwise keep the Windows factor off for good. A case
   at a limit a test checks (1.9) is not a factor's either, since nothing scales it; the unscaled metadata cases, which
   run every night and which `reachOf` lists rather than maps, would otherwise withhold every factor. Since some families
-  never map, a factor will often be withheld, with its reason. A lower factor shortens every helper limit and class call
-  on the platform, none of which a sample measures; they take no floor, which would keep every factor up for good, and
-  the item says so for the session's recheck. A stop the record recognizes at one afterwards is listed for an evidenced
-  move (§ 6); one inside a worker process or generated code reaches its test as an ordinary failure (§ Stated limits),
-  or as none where its timer ends what it guards, as `holdLock`'s watchdog in `git-ref-transaction.test.ts` does.
+  never map, a factor will often be withheld, with its reason. A lower factor shortens every classed helper limit and
+  class call on the platform, none of which a sample measures; they take no floor, which would keep every factor up for
+  good, and the item says so for the session's recheck. What a stop at one shows is in § 6 and § Stated limits.
 - **Hidden cases** (pass 1's F3 and both fix-check rounds). § Stated limits keeps a case hidden behind a listed file or
   suite failure at its derived limit until the failure's fix lands and the nightlies run it. The list reads that state
-  where it is kept, the checkout's known-failures list, which the derivation already reads to mark a stop listed
-  (`isListed`): a case under a file or suite failure listed on a platform, with no passing sample there from a night
-  read, is left out, holding its declaration and that platform's factor. A named run's pass still sizes the case but
-  does not release it, since only the nightlies prove the fix. Set aside: telling a hidden case from the reports read,
-  which three looks found unable to see a failure once its reports leave the window or its shard's report is missing.
+  where it is kept, the checkout's known-failures list, which `readCheckoutKnownFailures` already reads for derivations
+  and replays, beside `isListed`, which matches an entry to a stop: a case under a file or suite failure listed on a
+  platform, with no passing sample there from the window's nights, is left out, holding its declaration and that
+  platform's factor. A named run's pass still sizes the case but does not release it, since only the nightlies prove the
+  fix. A pass from a night before the failure began, or the entry's removal with its fix before a nightly runs the case,
+  releases it early, which § Stated limits states: telling when a failure began or when its fix was proven needs history
+  the list does not keep. Set aside: telling a hidden case from the reports read, which three looks found unable to see
+  a failure once its reports leave the window or its shard's report is missing.
 - **A run that changes nothing** (pass 1's F6). `prepareRaises` returns it with the prior record and writes none, as
   5.3's audit settled, so its lists fall outside the replay; it prints the runs and attempts it read beside its lists,
   and a session that lowers from them names those runs in its reviewed diff, which rechecks the lowering (1.8).
