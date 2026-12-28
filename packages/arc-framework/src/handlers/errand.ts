@@ -19,7 +19,7 @@ import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { formatErrandQueueReport } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
-import { prepareErrandEntryOperation, completePartialQueueDrop, prepareHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
+import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
 import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
 import { prepareErrandReturn } from "../lib/inbox/errand-return.js";
 import { restoreErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
@@ -287,9 +287,10 @@ function formatTerminalResult(
   json: boolean,
 ): { stream: "stdout" | "stderr"; text: string; exitCode: 0 | 1 } {
   const success = result.outcome === "applied" || result.outcome === "idempotent";
+  const prefix = result.outcome === "refused" && "condition" in result ? `Refused [${result.reason}]: ` : "";
   return {
     stream: json || success ? "stdout" : "stderr",
-    text: json ? `${JSON.stringify(result)}\n` : formatErrandQueueReport(result),
+    text: json ? `${JSON.stringify(result)}\n` : prefix + formatErrandQueueReport(result),
     exitCode: success ? 0 : 1,
   };
 }
@@ -1546,11 +1547,10 @@ async function runErrandAbandonHandler(
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
   const selected = await selectErrandTerminalSubject(store, input.slug, "errand-abandon");
   if (selected.kind === "stop") { emitErrandAbandonResult(selected.result, opts.json === true); return; }
-  let returnPlan: import("../lib/inbox/errand-return.js").ErrandReturn | null = null;
+  const returned: { planned: import("../lib/inbox/errand-return.js").ErrandReturn | null } = { planned: null };
   let result: TerminalOperationOutcome;
   let observedAuthority: ErrandTerminalAuthority | null = null;
   try {
-    returnPlan = await prepareHandlerErrandReturn(input.slug, protection, { store, identity, now: () => new Date() });
     if (protection === "partial") {
       result = await settlePartialErrandAtRuntime({
         store,
@@ -1585,7 +1585,8 @@ async function runErrandAbandonHandler(
         projectionRemovalSlots,
         selectedRecord: selected.selectedRecord,
         operand: input.slug,
-        companionWrites: returnPlan?.writes,
+        planCompanions: planHandlerErrandReturn(selected.slug, { store, identity, now: () => new Date() },
+          plan => { returned.planned = plan; }),
         provenanceVerb: "errand-abandon",
         slug: selected.slug,
         protection: "full",
@@ -1617,6 +1618,7 @@ async function runErrandAbandonHandler(
       recommendedPromptText: "Inspect the retained Errand identity, residue, refs, and inbox binding before retrying.",
     });
   }
+  const returnPlan = result.outcome === "applied" || result.outcome === "idempotent" ? returned.planned : null;
   if (returnPlan !== null && returnPlan.held.length > 0) result = { ...result, recommendedPromptText: `${result.recommendedPromptText} Entries retained by ${returnPlan.held.map(held => `${held.errand} (${held.id})`).join(", ")}.` };
   const terminalIdentity = ordinaryOutcomeIdentity(result);
   const projection = prepareTerminalProjection({

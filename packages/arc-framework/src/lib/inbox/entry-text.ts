@@ -26,12 +26,12 @@ const OWN_HISTORY: readonly string[] = ["Created", "Captured by", "Reviewed", "H
  * @param source - list and section left, null on insertion
  * @returns entry bytes ready for insertion
  */
-export function entryForDestination(raw: string, kind: EntryKind, stamps: { id: string; date: string; capturer: string | undefined }, source: RoutingCoordinate | null): string {
+export function entryForDestination(raw: string, kind: EntryKind, stamps: { id: string; date?: string; capturer: string | undefined }, source: RoutingCoordinate | null): string {
   const admitted: readonly string[] = ENTRY_CONFIGS[kind].managedFields;
   const dropped = ENTRY_FIELDS.filter((field) => !admitted.includes(field) || field === "Cites" || (source === null && OWN_HISTORY.includes(field)));
   const changes: Record<string, string | undefined> = { ...Object.fromEntries(dropped.map((field) => [field, undefined])), Id: stamps.id };
   const visible = maskComments(raw), lacks = (field: string): boolean => source === null || readEntryField(visible, field) === undefined;
-  if (lacks("Created")) changes.Created = stamps.date;
+  if (stamps.date !== undefined && lacks("Created")) changes.Created = stamps.date;
   if (stamps.capturer !== undefined && lacks("Captured by")) changes["Captured by"] = stamps.capturer;
   const rewritten = writeEntryFields(writeRoutedFrom(entryHeadingForDestination(raw, kind)), changes);
   const origin = kind === "work-item/inbound" && source !== null ? describeOrigin(source) : undefined;

@@ -1,11 +1,13 @@
 /** safety-gated ordinary-v3 Errand abandonment after local occupancy is gone */
 
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import { caughtErrorMessage as message } from "../errors.js";
 import type { ChangeRequestLifecycleEvidence } from "./change-request-lifecycle.js";
 import { projectLocusIdentity, type TransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
 import {
+  createTerminalEntryRefusal,
   createTerminalOperationOutcome,
   type TerminalOperationOutcome,
 } from "./terminal-result.js";
@@ -27,11 +29,13 @@ export type AbandonBranchCleanupResult = {
 
 type RetirementResult =
   | { kind: "applied" | "idempotent" }
-  | { kind: "refused"; reason: string }
+  | { kind: "refused"; reason: string; entryRefusal?: EntryRefusal }
   | { kind: "error"; message: string };
 
 export interface AbandonOrdinaryErrandDependencies {
   readIdentity(): Promise<IdentityRead>;
+  /** why the Errand's entries cannot go back, asked while its checkout is still in place */
+  refuseReturn?(): Promise<EntryRefusal | null>;
   cleanupResidue(record: OrdinaryErrandRecord): Promise<AbandonStepResult>;
   readLifecycle(record: OrdinaryErrandRecord): Promise<ChangeRequestLifecycleEvidence>;
   clearExecuteBound(record: OrdinaryErrandRecord): Promise<AbandonStepResult>;
@@ -43,6 +47,15 @@ export interface AbandonOrdinaryErrandOptions {
   slug: string;
   protection: "full";
   dependencies: AbandonOrdinaryErrandDependencies;
+}
+
+async function checkReturn(dependencies: AbandonOrdinaryErrandDependencies): Promise<TerminalOperationOutcome | null> {
+  try {
+    const refused = await dependencies.refuseReturn?.() ?? null;
+    return refused === null ? null : createTerminalEntryRefusal("errand-abandon", refused);
+  } catch (error) {
+    return failure("locus.errand-abandon.inbox", message(error));
+  }
 }
 
 /** abandon one exact identity generation without interpreting absence as permission */
@@ -85,6 +98,8 @@ export async function abandonOrdinaryErrand(
     }
   }
 
+  const unreturnable = await checkReturn(options.dependencies);
+  if (unreturnable !== null) return unreturnable;
   const cleanup = await runStep("locus.errand-abandon.cleanup", () => options.dependencies.cleanupResidue(record));
   if ("result" in cleanup) return cleanup.result;
   const inbox = await runStep("locus.errand-abandon.inbox", () => options.dependencies.clearExecuteBound(record));
@@ -96,7 +111,8 @@ export async function abandonOrdinaryErrand(
   } catch (error) {
     return failure("locus.errand-abandon.identity", message(error));
   }
-  if (retired.kind === "refused") return refusal("identity-conflict", retired.reason);
+  if (retired.kind === "refused") return retired.entryRefusal === undefined ? refusal("identity-conflict", retired.reason)
+    : createTerminalEntryRefusal("errand-abandon", retired.entryRefusal);
   if (retired.kind === "error") return failure("locus.errand-abandon.identity", retired.message);
 
   let branchCleanup: AbandonBranchCleanupResult;

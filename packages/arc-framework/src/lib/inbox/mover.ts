@@ -20,6 +20,8 @@ export interface EntryMoveInput {
   destination: ResolvedEntryList;
   entry: Pick<InboxRow, "id" | "raw" | "section">;
   section: string;
+  /** retain a missing creation date when returning an existing entry */
+  preserveCreated?: boolean;
   /** labels, an opening and a decision to write on the entry as it lands */
   options?: EntryOptions;
 }
@@ -76,7 +78,7 @@ export function moveReceipt({ source, destination, entry, section }: EntryMoveIn
  */
 export function movedEntry(input: EntryMoveInput, identity: string, now: Date): string {
   const { source, destination, entry, options } = input, date = localCalendarDate(now);
-  const landed = entryForDestination(entry.raw, destination.kind, { id: entry.id, date, capturer: capturerOf(source, destination, identity) },
+  const landed = entryForDestination(entry.raw, destination.kind, { id: entry.id, date: input.preserveCreated ? undefined : date, capturer: capturerOf(source, destination, identity) },
     source === null ? null : listCoordinate(source, entry.section));
   return options === undefined ? landed : applyEntryOptions(landed, options, date);
 }

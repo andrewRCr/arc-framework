@@ -1,6 +1,7 @@
 /** Public result contract for Errand terminal operations. */
 
 import { z } from "zod";
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { QueueOfferProblemSchema } from "../inbox/offer.js";
 
@@ -15,7 +16,7 @@ import {
   type LocusIdentityV1,
 } from "../locus/schema/index.js";
 import type { ErrandTerminalAuthority } from "./terminal-authority.js";
-import { ErrandErrorCodeSchema, ErrandRefusalReasonSchema } from "./result-common.js";
+import { ErrandEntryRefusalSchema, ErrandErrorCodeSchema, ErrandRefusalReasonSchema, errandEntryRefusalFields } from "./result-common.js";
 
 export const ErrandTerminalOperationSchema = z.enum(["errand-close", "errand-abandon", "errand-leave"]);
 export const ErrandTerminalSubjectSchema = z.discriminatedUnion("kind", [
@@ -65,6 +66,14 @@ const exactSuccess = {
   nextOffer,
 };
 
+const terminalRefused = {
+  outcome: z.literal("refused"),
+  ...common,
+  subject: ErrandTerminalSubjectSchema.nullable(),
+  checkoutPath: LocusAbsolutePathSchema.nullable(),
+  generation: ErrandTerminalGenerationSchema.nullable(),
+};
+
 export const ErrandTerminalResultSchema = z.union([
   z.strictObject({
     outcome: z.literal("applied"),
@@ -92,14 +101,8 @@ export const ErrandTerminalResultSchema = z.union([
     generation: ErrandTerminalGenerationSchema,
     destructiveEffect: LocusOpaqueTextSchema,
   }),
-  z.strictObject({
-    outcome: z.literal("refused"),
-    ...common,
-    subject: ErrandTerminalSubjectSchema.nullable(),
-    checkoutPath: LocusAbsolutePathSchema.nullable(),
-    generation: ErrandTerminalGenerationSchema.nullable(),
-    reason: terminalRefusalReason,
-  }),
+  z.strictObject({ ...terminalRefused, reason: terminalRefusalReason }),
+  ErrandEntryRefusalSchema.extend(terminalRefused),
   z.strictObject({
     outcome: z.literal("error"),
     ...common,
@@ -116,7 +119,7 @@ const terminalOperationOutcomeCommon = {
   recommendedPromptText: LocusOpaqueTextSchema,
 };
 
-const TerminalOperationOutcomeSchema = z.discriminatedUnion("outcome", [
+const ordinaryTerminalOutcome = z.discriminatedUnion("outcome", [
   z.strictObject({
     outcome: z.enum(["applied", "idempotent"]),
     ...terminalOperationOutcomeCommon,
@@ -134,6 +137,16 @@ const TerminalOperationOutcomeSchema = z.discriminatedUnion("outcome", [
     error: z.strictObject({ code: ErrandErrorCodeSchema, message: LocusOpaqueTextSchema }),
   }),
 ]);
+
+const TerminalOperationOutcomeSchema = z.union([
+  ordinaryTerminalOutcome,
+  ErrandEntryRefusalSchema.extend({ ...terminalOperationOutcomeCommon, outcome: z.literal("refused") }),
+]);
+
+/** expose the inbox evidence that prevented an Errand from ending */
+export function createTerminalEntryRefusal(operation: "errand-close" | "errand-abandon", refusal: EntryRefusal): TerminalOperationOutcome {
+  return createTerminalOperationOutcome({ operation, outcome: "refused", ...errandEntryRefusalFields(refusal) });
+}
 
 /** Private composition outcome consumed only while constructing the public terminal result. */
 export type TerminalOperationOutcome = z.infer<typeof TerminalOperationOutcomeSchema>;
@@ -230,27 +243,7 @@ export function completeErrandTerminalResult(
     });
   }
   if (options.result.outcome === "refused") {
-    if (options.authority?.kind === "confirmation-required"
-      && options.result.recommendedPromptText === options.authority.recommendedPromptText) {
-      return createErrandTerminalResult({
-        outcome: "confirmation-required",
-        ...commonResult,
-        subject: options.authority.subject,
-        checkoutPath: options.authority.checkoutPath,
-        generation: options.authority.generation,
-        destructiveEffect: options.authority.destructiveEffect,
-      });
-    }
-    return createErrandTerminalResult({
-      outcome: "refused",
-      ...commonResult,
-      subject: options.evidence?.subject ?? null,
-      checkoutPath: options.evidence?.checkoutPath ?? null,
-      generation: options.evidence?.generation ?? null,
-      reason: options.authority?.kind === "refused"
-        ? terminalRefusalReason.parse(options.authority.reason)
-        : options.result.reason,
-    });
+    return completeTerminalRefusal(options.result, options);
   }
   if (!("error" in options.result)) {
     throw new Error(`Unsupported terminal outcome: ${String(options.result.outcome)}`);
@@ -263,6 +256,29 @@ export function completeErrandTerminalResult(
     generation: options.evidence?.generation ?? null,
     error: options.result.error,
   });
+}
+
+function completeTerminalRefusal(result: Extract<TerminalOperationOutcome, { outcome: "refused" }>,
+  { authority, evidence }: CompleteErrandTerminalResultOptions): ErrandTerminalResult {
+  if (authority?.kind === "confirmation-required" && result.recommendedPromptText === authority.recommendedPromptText) {
+    return createErrandTerminalResult({
+      outcome: "confirmation-required",
+      operation: result.operation,
+      recommendedPromptText: result.recommendedPromptText,
+      subject: authority.subject,
+      checkoutPath: authority.checkoutPath,
+      generation: authority.generation,
+      destructiveEffect: authority.destructiveEffect,
+    });
+  }
+  const basis = {
+    subject: evidence?.subject ?? null,
+    checkoutPath: evidence?.checkoutPath ?? null,
+    generation: evidence?.generation ?? null,
+  };
+  if ("condition" in result) return createErrandTerminalResult({ ...result, ...basis });
+  return createErrandTerminalResult({ ...result, ...basis,
+    reason: authority?.kind === "refused" ? terminalRefusalReason.parse(authority.reason) : result.reason });
 }
 
 function terminalEvidenceMatchesIdentity(

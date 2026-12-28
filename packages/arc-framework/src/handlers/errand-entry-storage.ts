@@ -78,17 +78,15 @@ export async function completePartialQueueDrop(result: ErrandOperationResult, pa
   return { ...result, recommendedPromptText: `${result.recommendedPromptText} The Errand remains open. `
     + `Queue cleanup failed. ${problem} Remove ${result.originEntry} from the queue with arc errand queue set.` };
 }
-/** Read a full-protection return plan before destructive cleanup.
- * @param slug - Errand to abandon.
- * @param protection - Active protection.
- * @param context - Invocation backend.
- * @returns No plan on the legacy/partial arms, exact companions otherwise.
- */
-export async function prepareHandlerErrandReturn(slug: string, protection: "full" | "partial", context: InboxContext): Promise<ErrandReturn | null> {
-  if (!context.store.capabilities.stateOffBranch || protection === "partial") return null;
-  const prepared = await prepareErrandReturn(slug, context);
-  if (prepared.status === "refused") throw new Error(`${prepared.refusal.condition} ${prepared.refusal.remedy.text}`);
-  return prepared.result;
+/** plan a return only once the owning transition has read the current Errand */
+export function planHandlerErrandReturn(slug: string, context: InboxContext,
+  onPlanned: (plan: ErrandReturn) => void): ErrandStoreOptions["planCompanions"] {
+  if (!context.store.capabilities.stateOffBranch) return undefined;
+  return async primary => {
+    const prepared = await prepareErrandReturn(slug, context, primary ?? undefined);
+    if (prepared.status === "ok") onPlanned(prepared.result);
+    return prepared;
+  };
 }
 
 /** Settle one partial capture and read its next offer while preserving both reports.
