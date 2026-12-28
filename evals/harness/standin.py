@@ -64,21 +64,26 @@ class Handler(BaseHTTPRequestHandler):
             count = urlsplit(self.path).path == "/v1/messages/count_tokens"
             self.reply(200, {"input_tokens": 10} if count else {})
 
-    def stream(self, model, block, delta, *, stop="end_turn", error=None):
+    def stream(self, model, block, delta, *, stop="end_turn", error=None, usage=None, prefix=None):
+        usage = {"input_tokens": 10, "output_tokens": 8} if usage is None else usage
         def events():
             yield {"type": "message_start", "message": {
                 "type": "message", "id": f"msg_{time.time_ns()}", "role": "assistant", "model": model, "content": [],
-                "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 1},
+                "stop_reason": None, "stop_sequence": None, "usage": {**usage, "output_tokens": 1},
             }}
+            blocks = [] if prefix is None else [({"type": "text", "text": ""},
+                                                   {"type": "text_delta", "text": prefix})]
             if block is not None:
-                yield {"type": "content_block_start", "index": 0, "content_block": block}
-                yield {"type": "content_block_delta", "index": 0, "delta": delta}
-                yield {"type": "content_block_stop", "index": 0}
+                blocks.append((block, delta))
+            for index, (initial, change) in enumerate(blocks):
+                yield {"type": "content_block_start", "index": index, "content_block": initial}
+                yield {"type": "content_block_delta", "index": index, "delta": change}
+                yield {"type": "content_block_stop", "index": index}
             if error:
                 yield {"type": "error", "error": {"type": "api_error", "message": error}}
             else:
                 yield {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None},
-                       "usage": {"output_tokens": 8}}
+                       "usage": {"output_tokens": usage["output_tokens"]}}
                 yield {"type": "message_stop"}
 
         self.send_response(200)

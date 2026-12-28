@@ -1,6 +1,6 @@
 import subprocess
 
-from standin import StreamError, ToolCall, UsageLimit, serve
+from standin import Metered, StreamError, ToolCall, UsageLimit, serve
 
 from evals.harness import arcbuild, toolset, workfolder
 

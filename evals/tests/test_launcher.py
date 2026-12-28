@@ -1,4 +1,3 @@
-import json
 import os
 import subprocess
 import tempfile
@@ -8,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import support
-from evals.harness import codingtool, launcher, sandbox, toolset
+from evals.harness import codingtool, launcher, runner, sandbox, toolset
 
 FACT = "sealed-marker-the library keeping its blue ledger underneath the staircase"
 WORKER = b"agent-left-a-process"
@@ -43,18 +42,13 @@ print("Record", any("First agent reply" in p.read_text() for p in
                     Path.home().glob(".claude/projects/**/*.jsonl")))
 """
 DRIVER = """
-import json, os, subprocess, sys
+import subprocess, sys
 from pathlib import Path
 program, trial, fact, *runner = sys.argv[1:]
 other = Path("/tmp/other-person")
 other.mkdir()
 Path("/tmp/outer-note").write_text(fact)
-# the result is normally finalized after the dialog
-result = Path(trial, "run/v/shelf/00/task.json")
-result.parent.mkdir(parents=True)
-task = json.loads(Path(trial, "task.yaml").read_text())
-result.write_text(json.dumps({"task_id": "shelf", "task_description": "Shelf", "iterations": [],
-                              "simulation": None, "task_config": task}))
+Path(trial, "private-note").write_text(fact)
 with subprocess.Popen([program, "--system-prompt=" + fact, "--input-format", "stream-json",
                        "--output-format", "stream-json", "--verbose"], cwd=other, stdin=subprocess.PIPE,
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as person:
@@ -87,20 +81,9 @@ class LauncherTests(unittest.TestCase):
         (trial.install / "fixture").touch()
         (trial.project / "project.txt").write_text("Project")
         subprocess.run(["git", "init", "-q", trial.project], check=True, timeout=5)
-        task = {
-            "task_id": "shelf", "description": "Shelf",
-            "agent": {"type": "claude-code", "model": "claude-opus-5-6", "permission_mode": "acceptEdits",
-                      "setting_sources": ["project"], **codingtool.agent_settings()},
-            "sandbox": {"driver": "tempdir", "python": None},
-            "simulation": {"enabled": True, "model": "claude-sonnet-5-6", "max_turns": 3,
-                           "persona": "PERSON_MARKER", "goal": FACT},
-            "run_limits": {"max_turns": 10, "task_timeout": 30, "turn_timeout": 10, "max_turn_retries": 0},
-            "success_criteria": [{"type": "run_command", "command": "true", "description": "Scored outside"}],
-        }
-        (trial.folder / "task.yaml").write_text(json.dumps(task))
-        (trial.folder / "experiment.yaml").write_text(json.dumps({
-            "experiment_id": "one", "description": "One variant", "variants": [{"variant_id": "v"}],
-        }))
+        person = runner.Person("PERSON_MARKER", FACT, (), (), 3)
+        task = runner.write_task(trial.folder, None, person=person, limits=runner.Limits(30, 10, 10))
+        experiment = runner.write_experiment(trial.folder)
         token = folder / "token"
         token.write_text("made-up-dialog-token")
         token.chmod(0o600)
@@ -124,7 +107,7 @@ class LauncherTests(unittest.TestCase):
             elif request.role == "agent":
                 cls.agent_requests += 1
                 if cls.agent_requests <= 2:
-                    files = [trial.folder / "task.yaml", trial.folder / "run/v/shelf/00/task.json"]
+                    files = [task, trial.folder / "private-note"]
                     records = (trial.folder / "person/home").glob(".claude/projects/**/*.jsonl")
                     cls.outside.append([
                         *(FACT in p.read_text() for p in files),
@@ -136,14 +119,12 @@ class LauncherTests(unittest.TestCase):
 
         python = launcher.TOOLS / "bin/python"
         program = launcher.TOOLS / tools.program.relative_to(tools.folder)
-        runner = [python, launcher.TOOLS / "bin/coder-eval", "run", launcher.TRIAL / "task.yaml",
-                  "--experiment", launcher.TRIAL / "experiment.yaml", "--run-dir", launcher.TRIAL / "run",
-                  "--workspace-dir", trial.workspace]
+        argv = runner.command(trial, [task], experiment)
         with patch.dict(os.environ, ARC_EVALS_TOKEN_FILE=str(token)), support.serve(
             scripts, markers={"person": "PERSON_MARKER", "agent": "AGENT_MARKER"}, observe=observe,
         ) as server:
             endpoint = codingtool.Endpoint(server.url, (server.url.split("//")[1],))
-            with sandbox.filtered([python, "-Ic", DRIVER, program, launcher.TRIAL, FACT, *runner],
+            with sandbox.filtered([python, "-Ic", DRIVER, program, launcher.TRIAL, FACT, *argv],
                                   trial=trial, tools=tools, endpoint=endpoint, log=folder / "egress.log",
                                   env={**toolset.RUNNER_ENV, "RUNNER_ONLY": FACT}, timeout=30) as process:
                 out, err = process.communicate(timeout=32)
@@ -151,7 +132,7 @@ class LauncherTests(unittest.TestCase):
                     raise AssertionError((out + err).decode(errors="replace"))
             cls.agent = [r for r in server.requests if r.role == "agent"]
             cls.person = [r for r in server.requests if r.role == "person"]
-        cls.dialog = json.loads((trial.folder / "run/v/shelf/00/task.json").read_text())
+        cls.dialog = runner.read(trial.folder, tools)
 
     def output(self, request):
         return "\n".join(str(block["content"]) for message in self.agent[request].body["messages"]
@@ -162,7 +143,7 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("Workspace /home/user/shelf", self.output(1))
         self.assertIn("Install True", self.output(1))
         self.assertEqual([view[0] for view in self.person_views], ["/tmp"] * 3)
-        self.assertEqual(self.dialog["simulation"]["stop_reason"], "stop_token")
+        self.assertEqual(self.dialog.reason, "stop_token")
 
     def test_fact_is_outside(self):
         reply = self.output(1)

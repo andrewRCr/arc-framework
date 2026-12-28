@@ -24,7 +24,14 @@ class UsageLimit:
     pass
 
 
-type Answer = str | ToolCall | StreamError | UsageLimit | int | None
+@dataclass(frozen=True)
+class Metered:
+    answer: str | ToolCall
+    tokens: int
+    prefix: str | None = None
+
+
+type Answer = str | ToolCall | StreamError | UsageLimit | Metered | int | None
 
 
 def _strings(value: object) -> Iterator[str]:
@@ -65,6 +72,15 @@ def serve(scripts: dict[str, list[Answer]], *, markers: dict[str, str] | None = 
                        {"x-should-retry": "false", **headers})
 
         def answer(self, answer, model):
+            options = {}
+            if isinstance(answer, Metered):
+                n = answer.tokens
+                options = {"prefix": answer.prefix, "usage": {
+                    "input_tokens": n, "output_tokens": 2 * n, "cache_read_input_tokens": 3 * n,
+                    "cache_creation_input_tokens": 9 * n,
+                    "cache_creation": {"ephemeral_5m_input_tokens": 4 * n, "ephemeral_1h_input_tokens": 5 * n},
+                }}
+                answer = answer.answer
             if isinstance(answer, UsageLimit):
                 message = "This request would exceed your account's rate limit. Please try again later."
                 self.error(429, message, "rate_limit_error", **{
@@ -78,13 +94,14 @@ def serve(scripts: dict[str, list[Answer]], *, markers: dict[str, str] | None = 
             elif isinstance(answer, ToolCall):
                 block = {"type": "tool_use", "id": f"toolu_{time.time_ns()}", "name": answer.name, "input": {}}
                 delta = {"type": "input_json_delta", "partial_json": json.dumps(answer.input)}
-                self.stream(model, block, delta, stop="tool_use")
+                self.stream(model, block, delta, stop="tool_use", **options)
             elif answer is None:
                 self.stream(model, None, None)
             else:
                 text = answer.text if isinstance(answer, StreamError) else answer
                 error = "Scripted stream error" if isinstance(answer, StreamError) else None
-                self.stream(model, {"type": "text", "text": ""}, {"type": "text_delta", "text": text}, error=error)
+                self.stream(model, {"type": "text", "text": ""}, {"type": "text_delta", "text": text},
+                            error=error, **options)
 
     with standin.serve(Handler) as server:
         yield server
