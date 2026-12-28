@@ -293,7 +293,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - A repeated link of an entry that the Errand already holds still counts as done, unless it names a version. A
           damaged queue refuses a link, because the link takes the entry off it.
 
-    - `[ ]` **3.4.b Return the entries of an abandoned Errand**
+    - `[x]` **3.4.b Return the entries of an abandoned Errand**
         - `prepareErrandReturn` runs before the checkout is freed, and again inside the write that ends the Errand. An
           entry with no `Created` gets none.
         - Both cases of inbound entry `d12a933d` are tested, with real pulls between two clones.
