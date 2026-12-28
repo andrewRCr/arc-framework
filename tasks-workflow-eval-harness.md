@@ -205,12 +205,12 @@ under the boundary.
         - Cut short wins over void. `standing` and `counts_only` give a trial's and a version's state from the verdicts
           in order.
 
-### `[ ]` **2.3 Run a batch under its caps, stops and restarts — D1.3, D3.10, D3.11**
+### `[x]` **2.3 Run a batch under its caps, stops and restarts — D1.3, D3.10, D3.11**
 
 - _Goal:_ A batch spends about what the person agreed to, stops itself when going on would waste it, and starts again
   only when they start it, from what is still owed.
 
-    - `[ ]` **2.3.a Admit a batch and each of its trials**
+    - `[x]` **2.3.a Admit a batch and each of its trials**
         - `scenario.load` reads a scenario from its folder alone. `batch.run` checks every scenario, the tools offered
           and each prepared repository for hidden text before any trial.
         - A run that counts needs a mark, a rule and committed files. A rehearsal needs none of them, since a mark can
@@ -218,15 +218,15 @@ under the boundary.
         - The cap counts every use the records show, also of trials still running, and is checked before each trial.
           `standing` also takes a trial that its scorer leaves out as missing.
 
-    - `[ ]` **2.3.b Stop at a usage limit**
+    - `[x]` **2.3.b Stop at a usage limit**
         - Each running trial is watched for the coding tool's limit message. A limit cuts that attempt short and holds
           every later call. An attempt cut short for any other reason stops the batch too.
 
-    - `[ ]` **2.3.c Stop after three void attempts in a row**
+    - `[x]` **2.3.c Stop after three void attempts in a row**
         - Voids are counted under one lock in the order they are decided. Trials already running finish, and their slip
           checks are made.
 
-    - `[ ]` **2.3.d Restart from what is owed**
+    - `[x]` **2.3.d Restart from what is owed**
         - `batch.json` holds each run with its terms, its planned trials and the gate it names. `resume`, `drop` and
           `show` work from it, and a second process on the same batch is refused.
         - The commit's name is looked up again on a restart, so a run started on a branch name can't go on once the
