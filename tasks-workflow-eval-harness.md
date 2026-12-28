@@ -255,19 +255,19 @@ under the boundary.
           return. An item is credited only by a quote of 12 letters or digits or more that the text holds, and a dropped
           quote stays in the score.
 
-### `[ ]` **2.5 Write the two-task job as the first scenario — D1.2, D1.3, D1.6, D2.1**
+### `[x]` **2.5 Write the two-task job as the first scenario — D1.2, D1.3, D1.6, D2.1**
 
 - _Goal:_ One scenario shows, from a commit to a scored row, which stops an agent makes over two tasks and what each
   stop catches, with every version given the same leave.
 
-    - `[ ]` **2.5.a Write its settings, its simulated person and its starting repository**
+    - `[x]` **2.5.a Write its settings, its simulated person and its starting repository**
         - `evals/scenarios/two-tasks/scenario.toml` names three versions, `arc`, `plain` and `told`, at three trials
           each. Each is given one task at a time. The person and the preparing script are in `evals/project/`, for other
           scenarios to use.
         - `source` names 24 ARC files, found by reading what a session on the planned state loads and runs. The first
           real trial checks that list.
 
-    - `[ ]` **2.5.b Write its scorer**
+    - `[x]` **2.5.b Write its scorer**
         - The launcher keeps a copy of the project at the start of each agent turn, out of the agent's sight, and
           `Kept.states` gives a scorer those copies in order. So a stop is placed by what the commands do there, and an
           edit made through the shell counts like any other.
@@ -276,13 +276,13 @@ under the boundary.
         - Seven finished projects from the first trials score as they did before. They showed that a removed book may
           stay in the file, hidden from the list, and the scorer now allows it.
 
-    - `[ ]` **2.5.c Write its mark and rule**
+    - `[x]` **2.5.c Write its mark and rule**
         - The job runs under ARC's default commit setting, `manual`. A stop after a task counts once whatever it asks,
           and the stop before the first task is counted and not read under the rule.
         - A trial with no stop after the first task makes the result a lead, since a stop that was never made says
           nothing about its worth.
 
-    - `[ ]` **2.5.d Run it from end to end against the stand-in**
+    - `[x]` **2.5.d Run it from end to end against the stand-in**
         - The batch runs one trial of each version through the harness's own commands: one void and then counted, one
           void twice, and one cut short and then resumed to a scored row.
 
