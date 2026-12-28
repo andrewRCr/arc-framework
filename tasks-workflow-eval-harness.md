@@ -324,9 +324,10 @@ under the boundary.
 
 - _Goal:_ The path from a commit to a scored row is shown to hold as a whole, so that Phase 3 adds only scenarios.
 
-    - Run 2.5.d again on the phase as it now stands.
-    - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
-    - Record the ARC trial's outcome from 2.7 beside them.
+- _Outcome:_ The exit criterion holds. The two-task job runs from a named commit to a scored row against the stand-in,
+  with one trial void once, one void twice, one cut short and one restart in the same batch. The harness's tests cover
+  each control this phase built. One real ARC trial completed inside the boundary (2.7), which 2.7's two fixes did not
+  touch: they changed the slip check's prompt and a list of names.
 
 ## **Phase 3:** Session scenarios and loaded text
 
