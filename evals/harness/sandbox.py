@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import json
 import math
 import os
@@ -9,6 +10,7 @@ import select
 import shutil
 import socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -312,6 +314,22 @@ def _pipe(data: bytes | None = None) -> Iterator[tuple[int, int]]:
             os.close(writer)
 
 
+def _offline_filter() -> bytes:
+    # a network namespace still sees pathname Unix sockets on readable mounts
+    arch, calls = {
+        "x86_64": (0xc000003e, (42, 44, 46, 307, 425)),
+        "aarch64": (0xc00000b7, (203, 206, 211, 269, 425)),
+    }[os.uname().machine]
+    kill, deny, allow = 0x80000000, 0x00050000 | errno.EPERM, 0x7fff0000
+    # check the syscall ABI, then block connect, sendto, sendmsg, sendmmsg and io_uring_setup
+    instructions = [(0x20, 0, 0, 4), (0x15, 1, 0, arch), (0x06, 0, 0, kill),
+                    (0x20, 0, 0, 0), (0x35, 0, 1, 0x40000000), (0x06, 0, 0, kill)]
+    for syscall in calls:
+        instructions += [(0x15, 0, 1, syscall), (0x06, 0, 0, deny)]
+    instructions.append((0x06, 0, 0, allow))
+    return b"".join(struct.pack("=HBBI", *instruction) for instruction in instructions)
+
+
 @contextmanager
 def _start(args: Sequence[Arg], timeout: float, ready: int, fds: tuple[int, ...],
            proxy: subprocess.Popen[bytes] | None = None) -> Iterator[subprocess.Popen[bytes]]:
@@ -365,7 +383,8 @@ def _run(argv: Sequence[Arg], *, bwrap: str, binds: Sequence[Bind], cwd: Arg, en
         pins += _python_pins(tools.python, hidden, tools.folder)
         binds = [*binds, *trial.mounts(tools, bwrap, ":".join(path))]
     mounts = sorted([*pins, *binds], key=lambda bind: len(Path(bind[1]).parts))
-    with _pipe() as (ready, ready_out), _pipe(token) as (token_in, _):
+    with _pipe() as (ready, ready_out), _pipe(token) as (token_in, _), \
+            _pipe(None if socat else _offline_filter()) as (seccomp, _):
         base = [*_base(bwrap, hidden, [*mounts, *_token_masks(hidden, mounts)], cwd), *links]
         payload = ["--", python, "-Ic", _PAYLOAD,
                    str(ready_out), str(token_in if token else -1), codingtool.SIGN_IN, json.dumps(env), *argv]
@@ -373,6 +392,9 @@ def _run(argv: Sequence[Arg], *, bwrap: str, binds: Sequence[Bind], cwd: Arg, en
             # its own process namespace keeps the workload away from the forwarder
             base += ["--", python, "-Ic", _FORWARD, socat, *_nested(bwrap)]
         fds = (ready_out, token_in) if token else (ready_out,)
+        if not socat:
+            base += ["--seccomp", str(seccomp)]
+            fds += (seccomp,)
         with _start([*base, *payload], timeout, ready, fds, proxy) as process:
             yield process
 
