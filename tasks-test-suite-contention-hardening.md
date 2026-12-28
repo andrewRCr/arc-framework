@@ -646,7 +646,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
 
-    - `[ ]` **5.R4.a Leave an asserted value out of a limit's uses**
+    - `[x]` **5.R4.a Leave an asserted value out of a limit's uses**
         - `AssertionReads` (`assertion-reads.ts`), which `LimitUses.useAt` consults, leaves out a read whose value
           reaches only `toBe`'s or `toEqual`'s argument or `toHaveProperty`'s second on Vitest's own `expect`, found by
           its import: directly, through object literals and shorthand properties, or through a local every read of which
