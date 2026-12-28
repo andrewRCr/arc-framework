@@ -9,6 +9,7 @@ import { FIX_MARKS_SUPPLY } from "./core/criteria-record-remedy.js";
 import { fixCheckCommand } from "./core/fix-not-performed-envelope.js";
 import { FIX_ROUND_LIFETIME, parseReviewFixRound } from "./core/review-fix-round.js";
 import type { ReviewFixQuestion } from "./core/review-report-inputs.js";
+import { responseStopOfferReference } from "./core/review-stop-offer-reference.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 
 const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
@@ -87,9 +88,10 @@ function laneRequest(offered: OfferedLaneRequest | undefined, at: string[]) {
  * @param criteria - Whether the response is a criteria read's alone, which carries no lane request.
  * @param questions - The questions the ask put about each fix made after publication.
  * @param offered - The lane request composed for the approval, absent where the vehicle's own route composes it.
+ * @param stopOfferReference - The stop coordinates included in the ask's revision.
  */
 export function responseApproval(request: Request, ask: Ask | undefined, criteria: boolean,
-  questions: readonly ReviewFixQuestion[] = [], offered?: OfferedLaneRequest): ReviewContinuation {
+  questions: readonly ReviewFixQuestion[] = [], offered?: OfferedLaneRequest, stopOfferReference?: string): ReviewContinuation {
   const invariant = "The response is offered for the Owner's approval.";
   if (ask === undefined) {
     const lane = laneRequest(offered, []);
@@ -103,7 +105,8 @@ export function responseApproval(request: Request, ask: Ask | undefined, criteri
   const edits = ask.edits === undefined || ask.edits.length === 0 ? {} : { edits: ask.edits };
   return reviewContinuation({ invariant, correction: "Reply to the ask with the Owner's approval", argv: RESPOND_ARGV,
     stdin: { ...withoutMembers(request, "reply", "edits"), ...edits,
-      reply: { action: "approve", reference: ask.reference, revision: ask.revision, ...lane.stdin } },
+      reply: { action: "approve", reference: ask.reference, revision: ask.revision, ...lane.stdin,
+        ...(stopOfferReference === undefined ? {} : { stopOfferReference }) } },
     supply: [
       { path: ["reply", "groupIds"], detail: "Every group the ask offers, as the Owner approves them." },
       { path: ["reply", "approval"], detail: "The Owner's approvedBy and approvedAt." },
@@ -165,7 +168,8 @@ function nameAfterRespond(request: Request, result: Result): ReviewContinuation 
   if (KEPT.has(result.state) || KEPT.has(`${result.state} ${result.nextAction}`)) return undefined;
   switch (result.state) {
     case "awaiting-approval":
-      return responseApproval(request, result.payload.ask, criteriaRequest(request), result.payload.postPublicationFixQuestions);
+      return responseApproval(request, result.payload.ask, criteriaRequest(request), result.payload.postPublicationFixQuestions,
+        undefined, responseStopOfferReference(result.payload));
     case "ready-to-fix": return fixContinuation(request, result.payload);
     case "settled": case "already-settled":
       return "operationId" in result.payload ? reduceContinuation(result.payload, "The response is settled.") : undefined;

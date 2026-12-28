@@ -97,9 +97,9 @@ export function renderResponseStop({ stopOffer, stopPreview, stopUnconfirmedCrit
   const offer = stopOffer?.payload.offer ?? stopPreview?.offer;
   if (offer === undefined) return stopUnavailable === undefined ? []
     : [`${stopUnavailable.condition} ${stopUnavailable.remedy.text}`];
-  const { pair, fixes, heldPass } = offer;
+  const { pair, baseTipSha, fixes, heldPass } = offer;
   return [
-    `Accepted stop at ${pair.headSha}, using base ${pair.diffBaseSha}.`,
+    `Accepted stop at ${pair.headSha}, using base ${pair.diffBaseSha}. Observed base tip: ${baseTipSha}.`,
     ...(fixes.length === 0 && stopPreview === undefined ? [] : [
       "Waives the reads shown above for the fixes it covers. Those fixes remain owed and their criteria stay unconfirmed. "
       + "The stop relies on the session's record of what the fixed tree contains. Required gates still run.",

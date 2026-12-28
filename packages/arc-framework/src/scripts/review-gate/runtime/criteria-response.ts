@@ -10,8 +10,9 @@ import { projectReviewLaneOffer } from "../core/review-convergence.js";
 import { ReviewFindingGroupSchema, ReviewReportInputError } from "../core/review-report-inputs.js";
 import {
   criteriaResponseAsk, CriteriaAskEditSchema, requireCompleteReviewReply, requireCurrentReviewAsk,
-  requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskIdentityShape, ReviewAskReplyError, reviewResponseGroups,
+  requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskReplyShape, ReviewAskReplyError, reviewResponseGroups,
 } from "../core/review-response-ask.js";
+import { responseStopOfferReference } from "../core/review-stop-offer-reference.js";
 import { fixRoundAnswers, LocalCodeReaderUnavailableSchema } from "../core/review-fix-round.js";
 import { releaseCriteriaFixes } from "../core/review-fix-round-release.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
@@ -39,7 +40,7 @@ import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { requireCurrentReviewPublication, singletonPublicationLineage } from "./singleton-publication.js";
 
-const CriteriaEditReplySchema = z.strictObject({ ...ReviewAskIdentityShape, action: z.literal("revise"), change: CriteriaAskEditSchema });
+const CriteriaEditReplySchema = z.strictObject({ ...ReviewAskReplyShape, action: z.literal("revise"), change: CriteriaAskEditSchema });
 const CriteriaApprovalReplySchema = ReviewAskApprovalReplySchema.extend({
   approval: ReviewAskApprovalReplySchema.shape.approval.omit({ restartCause: true }),
 });
@@ -137,7 +138,7 @@ function requireCriteriaOnlyCodeRead(launch: Awaited<ReturnType<typeof requireCr
   }
 }
 
-async function readCriteriaLane(look: CriteriaLook, findingIds: string[]) {
+async function readCriteriaLane(look: CriteriaLook, findingIds: string[], stopOfferReference?: string) {
   const { input, launch, code, completeSources, hasPullRequest, passBudget } = look;
   const codeRead = criteriaCodeRead(look);
   const codeReader = codeRead.kind === "owed" || look.sources.length === 0 ? null
@@ -150,7 +151,8 @@ async function readCriteriaLane(look: CriteriaLook, findingIds: string[]) {
     retrigger: code?.requirement?.retrigger ?? "full-final", atCeiling: passBudget.completePasses >= passBudget.ceiling,
     requiredHostedRead: fixes && codeReader?.kind === "hosted", ...(refused === undefined ? {} : { refusedCompletion: true }) });
   const stop = laneOffer?.acceptedStop === true || codeReader?.kind === "accepted-stop"
-    ? await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds, launches: fixes ? [launch] : [] }) : undefined;
+    ? await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds, launches: fixes ? [launch] : [],
+      stopOfferReference }) : undefined;
   const criteriaFixRead = fixes ? { criteria: "bounded" as const, code: codeReader } : undefined;
   return { codeRead, passBudget, ...stop, ...criteriaClosureFacts(look.closure),
     ...(laneOffer === undefined ? {} : { laneOffer }),
@@ -181,7 +183,7 @@ async function prepareCriteriaOffer(request: CriteriaRequest, look: CriteriaLook
   const criteria = (request.edits ?? []).reduce(editCriteriaDisposition, source);
   const groups = reviewResponseGroups(undefined, criteria, request.groups);
   const fixIds = proposedCriteriaFixIds(criteria);
-  const lane = await readCriteriaLane(look, fixIds);
+  const lane = await readCriteriaLane(look, fixIds, request.reply?.stopOfferReference);
   const questions = look.published ? fixIds.map(findingId => ({ read: "criteria" as const, findingId })) : [];
   const offer = { criteria, ...lane, ...(questions.length === 0 ? {} : { postPublicationFixQuestions: questions }),
     ...(look.earlierCodePasses.length === 0 ? {} : { earlierCodePasses: look.earlierCodePasses }) };
@@ -223,9 +225,9 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   const first = await prepareCriteriaOffer(request, look);
   const { reply } = request;
   if (reply === undefined) return criteriaOffer(first);
-  requireCurrentReviewAsk(first.ask, reply);
+  requireCurrentReviewAsk(first.ask, reply, responseStopOfferReference(first));
   if (reply.action === "revise") {
-    return criteriaOffer(await prepareCriteriaOffer({ ...request, edits: [...request.edits ?? [], reply.change] }, look));
+    return criteriaOffer(await prepareCriteriaOffer({ ...request, reply: undefined, edits: [...request.edits ?? [], reply.change] }, look));
   }
   requireCompleteReviewReply(first.ask, reply.groupIds);
   requirePostPublicationFixAnswers(first.postPublicationFixQuestions, reply.postPublicationFixAnswers);

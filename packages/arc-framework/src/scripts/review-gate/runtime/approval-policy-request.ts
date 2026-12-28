@@ -13,6 +13,7 @@ import { createRepositoryReviewResultReader } from "../hosts/local/review-result
 import type { RespondCriteriaEnvelope } from "../review-respond-envelope.js";
 import { RespondEnvelopeSchema } from "../core/review-command-envelope.js";
 import type { ReviewResult } from "../core/review-result.js";
+import { responseStopOfferReference } from "../core/review-stop-offer-reference.js";
 import type { ApprovalPolicyBinding } from "../policy/approval-policy-binding.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
 import { responseApproval, type OfferedLaneRequest } from "../review-respond-continuations.js";
@@ -86,5 +87,5 @@ Promise<unknown> {
   if (policyRequest === undefined) return result;
   const ceiling = await offeredCeiling(input, payload);
   return { ...result, continuation: responseApproval(proposal, payload.ask, false, payload.postPublicationFixQuestions,
-    { policyRequest, ...(ceiling === undefined ? {} : { ceiling }) }) };
+    { policyRequest, ...(ceiling === undefined ? {} : { ceiling }) }, responseStopOfferReference(payload)) };
 }

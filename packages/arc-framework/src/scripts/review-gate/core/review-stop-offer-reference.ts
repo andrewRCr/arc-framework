@@ -10,11 +10,12 @@
 import { AcceptedStopOfferSchema, type AcceptedStopOffer } from
   "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { SpineRemedySchema, type SpineRemedy } from "../../integration/spine-refusal.js";
+import type { OfferedReviewStop, ResponseStopPreview } from "./review-stop-command-schema.js";
 
 const PREFIX = "arc-review-stop-offer:v1:";
 
 /** what ends an offer's reference */
-export const STOP_OFFER_LIFETIME = "It names this offer while the branch, head, base tip, review progress and terms stay "
+export const STOP_OFFER_LIFETIME = "It names this offer while the branch, head, base ref, review progress and terms stay "
   + "as offered; once one moves, the accept refuses it and names the offer for the same terms. Accepting it again "
   + "returns the recorded stop.";
 
@@ -34,7 +35,8 @@ export function bindReviewStopOfferReference(offer: AcceptedStopOffer): string {
   return `${PREFIX}${encodeURIComponent(JSON.stringify(AcceptedStopOfferSchema.parse(offer)))}`;
 }
 
-function decode(reference: string): AcceptedStopOffer | undefined {
+/** read the carried offer before comparing it with the current presentation */
+export function decodeReviewStopOfferReference(reference: string): AcceptedStopOffer | undefined {
   if (!reference.startsWith(PREFIX)) return undefined;
   try {
     const parsed = AcceptedStopOfferSchema.safeParse(JSON.parse(decodeURIComponent(reference.slice(PREFIX.length))));
@@ -42,6 +44,14 @@ function decode(reference: string): AcceptedStopOffer | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** name the stop presented with a response, including one whose criteria fixes are still proposed */
+export function responseStopOfferReference({ stopOffer, stopPreview }: {
+  stopOffer?: OfferedReviewStop; stopPreview?: ResponseStopPreview;
+}): string | undefined {
+  return stopOffer?.payload.offerReference
+    ?? (stopPreview === undefined ? undefined : bindReviewStopOfferReference(stopPreview.offer));
 }
 
 /** the offer command for the given terms, as the remedy of a reference the accept cannot use */
@@ -56,7 +66,7 @@ SpineRemedy {
 
 /** decode an offer's reference without trusting the checkout, owner or progress it names */
 export function parseReviewStopOfferReference(reference: string): AcceptedStopOffer {
-  const offer = decode(reference);
+  const offer = decodeReviewStopOfferReference(reference);
   if (offer !== undefined) return offer;
   const seen = `The value ${JSON.stringify(reference.slice(0, 48))} is not a stop offer reference.`;
   throw new ReviewStopOfferError(seen, offerStopAgain(seen));

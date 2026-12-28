@@ -10,6 +10,7 @@ import { ApprovedDispositionRecordSchema, currentApprovedDispositionNode, type A
 import { RecordVersionSchema } from "../../../../../src/lib/store/identity.js";
 import type { LaneProgressState } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { deriveNextPassFacts } from "../../../../../src/scripts/review-gate/policy/next-pass-facts.js";
+import { continueAfterRespond } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
 
 function proposalRequest(records: ReturnType<typeof fixture>) {
   return {
@@ -173,10 +174,15 @@ it.each(["singleton", "errand"] as const)("shows the stop's independent base and
       ...await readFacts(input), completePassSources: ["delegated-agent"], fixReader: { kind: "local", source: "delegated-agent" },
     }),
   });
-  const response = await respondToReviewCommand(launchedProposalRequest(records), deps);
+  const request = launchedProposalRequest(records);
+  const response = await respondToReviewCommand(request, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(response.payload).toMatchObject({ stopOffer });
+  expect(continueAfterRespond(request, response)).toMatchObject({
+    continuation: { stdin: { reply: { stopOfferReference: stopOffer.payload.offerReference } } },
+  });
   expect(response.payload.dispositionReportText).toContain(`Accepted stop at ${pair.headSha}, using base ${pair.diffBaseSha}`);
+  expect(response.payload.dispositionReportText).toContain(offer.baseTipSha);
   expect(response.payload.dispositionReportText).toContain("Waives the reads shown above for the fixes it covers");
   expect(response.payload.dispositionReportText).toContain("Later hosted findings stay on the pull request");
 });

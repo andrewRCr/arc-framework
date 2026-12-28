@@ -12,6 +12,7 @@ import { requireCompleteReviewReply, requireCurrentReviewAsk, ReviewAskApprovalR
   reviewResponseAsk, reviewResponseGroups } from "../core/review-response-ask.js";
 import { approveDispositionState } from "../core/dispositions.js";
 import { bindResponseStopPreview, proposedCriteriaFixIds } from "./response-look-facts.js";
+import { responseStopOfferReference } from "../core/review-stop-offer-reference.js";
 import { applyReviewAskEdits } from "./response-ask-edit.js";
 import {
   approvalPolicyBindingMismatches,
@@ -397,7 +398,8 @@ export interface RespondCommandDependencies {
   readProposalAmendment?(result: ReviewResult, launchId: string): Promise<EarlierCodePass[]>;
   readProposalClosure?(result: ReviewResult, observedHeadSha: string, readHead: () => Promise<string>):
     Promise<ReviewProposalClosure | undefined>;
-  readProposalStop?(result: ReviewResult, proposal: ProposedDispositionSet, criteria?: CriteriaResponseProposal): Promise<ResponseStopFacts>;
+  readProposalStop?(result: ReviewResult, proposal: ProposedDispositionSet, criteria?: CriteriaResponseProposal,
+    stopOfferReference?: string): Promise<ResponseStopFacts>;
   readProposalDisclosure?(result: ReviewResult): Promise<string | null>;
   readProposalHostedFacts?(result: ReviewResult): Promise<ResponseHostedFacts>;
   recordProposalCriteria?(criteria: CriteriaResponseProposal, approval: { approvedBy: string; approvedAt: string }):
@@ -2085,7 +2087,7 @@ async function prepareResponseProposal(
   const disclosure = source.result.kind === "attested-local" ? await dependencies.readProposalDisclosure?.(source.result) : undefined;
   const hosted = source.result.kind === "hosted" ? await dependencies.readProposalHostedFacts?.(source.result) : undefined;
   const stop = provisionalPassAssessment.laneOffer?.acceptedStop === true
-    ? await dependencies.readProposalStop?.(source.result, proposal, criteriaFacts.criteria) : undefined;
+    ? await dependencies.readProposalStop?.(source.result, proposal, criteriaFacts.criteria, request.reply?.stopOfferReference) : undefined;
   const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
     assessment: provisionalPassAssessment, report: request.report, standardFacts, closure, disclosure,
     result: source.result, ...hosted, ...criteriaFacts, ...stop });
@@ -2129,14 +2131,14 @@ async function respondToProposal(request: ReviewProposalRequest, source: Resolve
     prepareResponseProposal(applyReviewAskEdits(input), source, input.supersedes, dependencies, launched, currentHeadSha);
   const offer = await prepare(request);
   if (request.reply === undefined || offer.state !== "awaiting-approval") return offer;
-  requireCurrentReviewAsk(offer.payload.ask, request.reply);
+  requireCurrentReviewAsk(offer.payload.ask, request.reply, responseStopOfferReference(offer.payload));
   if (request.reply.action === "approve") {
     requireCompleteReviewReply(offer.payload.ask, request.reply.groupIds);
     requirePostPublicationFixAnswers(offer.payload.postPublicationFixQuestions, request.reply.postPublicationFixAnswers);
     requireAskedReader(offer.payload.provisionalPassAssessment.fixReader, request.reply);
     return approveResponseOffer({ request: applyReviewAskEdits(request), offer, source, dependencies, reply: request.reply });
   }
-  return prepare({ ...request, edits: [...request.edits ?? [], request.reply.change] });
+  return prepare({ ...request, reply: undefined, edits: [...request.edits ?? [], request.reply.change] });
 }
 
 async function approveResponseOffer(input: {
@@ -2167,7 +2169,7 @@ async function approveResponseOffer(input: {
   const response = await respondToResolvedReviewCommand(bound, source, dependencies, { criteriaRecorded: criteriaRecord !== undefined });
   if (!("dispositionRecordRef" in response.payload)) return response;
   const criteriaFixFindingIds = criteria?.dispositions.filter(finding => finding.action === "fix").map(finding => finding.findingId);
-  const stopOffer = stopPreview === undefined || criteriaRecord === undefined ? undefined
+  const stopOffer = stopPreview === undefined || criteriaRecord === undefined ? offer.payload.stopOffer
     : bindResponseStopPreview(stopPreview, criteriaRecord.key.number);
   const owner = source.result.workItem;
   if ((response.state === "settled" || response.state === "already-settled") && isSingletonSource(source)

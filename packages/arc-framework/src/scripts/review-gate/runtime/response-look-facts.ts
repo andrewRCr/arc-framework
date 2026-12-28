@@ -25,13 +25,14 @@ import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses, readReviewCopyInDiff } from "./review-launch-earlier-code.js";
 import { bindReviewStopOffer, executeReviewStop, unconfirmedCriteriaForStop } from "./review-stop-command.js";
+import { decodeReviewStopOfferReference } from "../core/review-stop-offer-reference.js";
 
 function responseStopReader(input: ReviewInvocationInput & ReviewInvocationContext,
   readLaunch: (result: ReviewResult) => Promise<{ launch?: ReviewLaunch } | undefined>):
 RespondCommandDependencies["readProposalStop"] {
   const owner = input.workItem;
   if (!input.store.capabilities.stateOffBranch || owner === undefined) return undefined;
-  return async (result, proposal, criteria) => {
+  return async (result, proposal, criteria, stopOfferReference) => {
     const { dispositionSetId, findings } = proposal.dispositionSet;
     const findingIds = findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
     const codeFixes: AcceptedStopOffer["fixes"] = findingIds.length === 0 ? [] : [{ kind: "code", findingIds, dispositionSetId }];
@@ -41,7 +42,7 @@ RespondCommandDependencies["readProposalStop"] {
       : (await readReviewLaunch(input.store, owner, criteria.launchId))?.value;
     const launches = [codeLaunch, criteriaLaunch].filter(launch => launch !== undefined);
     return readResponseStopOffer({ ...input, owner, repositoryId: result.repositoryId, headSha: result.target.headSha,
-      codeFixes, criteriaIds, launches, answeringProducerId: result.producerId });
+      codeFixes, criteriaIds, launches, answeringProducerId: result.producerId, stopOfferReference });
   };
 }
 
@@ -49,6 +50,7 @@ RespondCommandDependencies["readProposalStop"] {
 export async function readResponseStopOffer(input: ReviewInvocationInput & ReviewInvocationContext & {
   owner: NonNullable<ReviewInvocationContext["workItem"]>; repositoryId: string; headSha: string;
   codeFixes: AcceptedStopOffer["fixes"]; criteriaIds: string[]; launches: ReviewLaunch[]; answeringProducerId?: string;
+  stopOfferReference?: string;
 }): Promise<ResponseStopFacts> {
   const held = await readHeldAdditionalPass(input);
   const basis = held?.value.choice.basis;
@@ -64,11 +66,15 @@ export async function readResponseStopOffer(input: ReviewInvocationInput & Revie
       return { stopUnavailable: { condition: "The stop was observed at a different head.",
         remedy: { text: "Restore the reviewed head and retry the response." } } };
     }
+    // only the tip comes from the reply; the revision must still match the offer rebuilt from live facts
+    const carried = input.stopOfferReference === undefined ? undefined
+      : decodeReviewStopOfferReference(input.stopOfferReference);
+    const bound = carried === undefined ? envelope : bindReviewStopOffer({ ...envelope.payload.offer, baseTipSha: carried.baseTipSha });
     const unconfirmed = unconfirmedCriteriaForStop(input.launches);
     return {
       ...(unconfirmed.length === 0 ? {} : { stopUnconfirmedCriteria: unconfirmed }),
-      ...(input.criteriaIds.length === 0 ? { stopOffer: envelope }
-        : { stopPreview: { offer: envelope.payload.offer, criteriaFixFindingIds: input.criteriaIds } }),
+      ...(input.criteriaIds.length === 0 ? { stopOffer: bound }
+        : { stopPreview: { offer: bound.payload.offer, criteriaFixFindingIds: input.criteriaIds } }),
     };
   } catch (failure) {
     if (failure instanceof ReviewOwnerSelectionError && failure.code === "invalid-input") {

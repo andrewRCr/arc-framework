@@ -419,7 +419,7 @@ it("shows the local code read and release steps when only the criteria findings 
   expect.soft(report).toMatch(/Approve: .*commit → push\?$/);
 }, caseLimitMs);
 
-it("shows the criteria a mixed stop waives and records the same criteria after resume", async () => {
+it("keeps the offered base tip for a mixed stop after the base advances and the reply resumes", async () => {
   const f = await checkout();
   const { criteria, source } = await codeAndCriteria(f, "code");
   const request = jointProposal(source, criteria, "major");
@@ -435,23 +435,34 @@ it("shows the criteria a mixed stop waives and records the same criteria after r
       criteriaFixFindingIds: ["coverage:F1"] }, stopUnconfirmedCriteria: unconfirmed,
     dispositionReportText: expect.stringContaining("Criteria left unconfirmed: Success Criteria &gt; 1"),
   } });
-  const { reference, revision, groups } = first.payload.ask;
+  const { revision, groups } = first.payload.ask;
   const policyRequest = await responsePolicyRequest(f.cwd, source);
-  const reply = { ...request, reply: { action: "approve", reference, revision,
+  const originalStop = first.payload.stopPreview.offer;
+  const nextTip = await f.git("commit-tree", `${originalStop.baseTipSha}^{tree}`, "-p", originalStop.baseTipSha, "-m", "Advance the base");
+  await f.git("push", "origin", `${nextTip}:main`);
+  const reply = { ...first.continuation.stdin, reply: { ...first.continuation.stdin.reply,
     groupIds: groups.map((group: { groupId: string }) => group.groupId),
     approval: { approvedBy: identity, approvedAt: "2026-11-01T18:00:00Z" }, policyRequest } };
+  const fresh = readResult(await f.review(["respond"], request), 0);
+  expect(fresh.payload.stopPreview.offer.baseTipSha).toBe(nextTip);
+  expect(fresh.payload.ask.revision).not.toBe(revision);
+  const wrongTip = readResult(await f.review(["respond"], { ...reply, reply: { ...reply.reply,
+    stopOfferReference: fresh.continuation.stdin.reply.stopOfferReference } }), 1);
+  expect(wrongTip.error.message).toContain("Reissue the current proposal without reply");
+  expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(0);
   const interrupted = await f.review(["respond"], reply, await interruptedWrite(f.cwd, "review/adversarial-pass"));
   expect(interrupted.exitCode).not.toBe(0);
   expect(interrupted.stdout + interrupted.stderr).toContain("Interrupted after review/adversarial-pass");
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toHaveLength(1);
   const approved = readResult(await f.review(["respond"], reply), 0);
   expect(approved).toMatchObject({ state: "ready-to-fix", payload: { stopOffer: { state: "offered", payload: { offer: {
-    pair: first.payload.stopPreview.offer.pair,
+    pair: originalStop.pair, baseTipSha: originalStop.baseTipSha,
     fixes: [{ kind: "code", findingIds: [finding.findingId] }, { kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
   } } } } });
   const accepted = readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", offerReference: approved.payload.stopOffer.payload.offerReference,
     judgment: { mode: "owner-accepted", covers: "The code and criteria fix reads.", reason: "Accept both readings as unconfirmed." } }), 0);
-  expect(accepted).toMatchObject({ state: "owner-accepted", payload: { acceptedRisk: {
+  expect(accepted).toMatchObject({ state: "owner-accepted", payload: {
+    decision: { choice: { offer: { baseTipSha: originalStop.baseTipSha } } }, acceptedRisk: {
     unconfirmedCriteria: first.payload.stopUnconfirmedCriteria,
     fixes: approved.payload.stopOffer.payload.offer.fixes,
   } } });
@@ -602,7 +613,7 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
   expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [] });
 }, caseLimitMs);
 
-it("offers the ceiling choice and an exact stop when the criteria fix needs a complete hosted read", async () => {
+it("keeps the offered base tip for a criteria stop when the fix needs a complete hosted read", async () => {
   const f = await hostedCheckout(undefined, 1, "singleton");
   const requested = requestResult(await f.request({ launch: await f.launchInput() }));
   await f.deliverReceipt({});
@@ -622,13 +633,15 @@ it("offers the ceiling choice and an exact stop when the criteria fix needs a co
     stopPreview: { offer: { pair: { headSha: f.headSha, diffBaseSha: f.mergeBase } }, criteriaFixFindingIds: ["coverage:F1"] },
     dispositionReportText: expect.stringContaining("arc review status --additional-pass"),
   } });
-  const { reference, revision } = ask.payload.ask;
-  const approved = readResult(await f.respond({ ...request, reply: { action: "approve", reference, revision, groupIds: ["criteria"],
+  const originalStop = ask.payload.stopPreview.offer;
+  await f.advanceBase();
+  const approved = readResult(await f.respond({ ...ask.continuation.stdin, reply: { ...ask.continuation.stdin.reply, groupIds: ["criteria"],
     approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },
     postPublicationFixAnswers: [{ read: "criteria", findingId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: false }],
   } }), 0);
-  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { fixRound: expect.any(String), stopOffer: { payload: { offer: {
-    pair: ask.payload.stopPreview.offer.pair, fixes: [{ kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
+  expect(approved).toMatchObject({ state: "ready-to-fix", payload: { ask: { revision: ask.payload.ask.revision },
+    fixRound: expect.any(String), stopOffer: { payload: { offer: {
+    pair: originalStop.pair, baseTipSha: originalStop.baseTipSha, fixes: [{ kind: "criteria", pass: 1, findingIds: ["coverage:F1"] }],
   } } } } });
   // the stop takes the reply's answers from the round, where no launch follows the fix
   const accept = { schemaVersion: 1, action: "accept", offerReference: approved.payload.stopOffer.payload.offerReference, fixRound: approved.payload.fixRound,

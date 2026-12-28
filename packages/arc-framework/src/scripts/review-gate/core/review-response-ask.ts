@@ -21,6 +21,10 @@ export const ReviewAskIdentityShape = {
   reference: CanonicalDigestSchema,
   revision: CanonicalDigestSchema,
 };
+export const ReviewAskReplyShape = {
+  ...ReviewAskIdentityShape,
+  stopOfferReference: z.string().min(1).optional(),
+};
 const findingEdit = {
   findingId: z.string().trim().min(1),
   disposition: z.enum(["fix", "defer", "reject"]),
@@ -32,10 +36,10 @@ export const ReviewAskEditSchema = z.discriminatedUnion("read", [
 ]);
 export type ReviewAskEdit = z.infer<typeof ReviewAskEditSchema>;
 export const ReviewAskRevisionReplySchema = z.strictObject({
-  ...ReviewAskIdentityShape, action: z.literal("revise"), change: ReviewAskEditSchema,
+  ...ReviewAskReplyShape, action: z.literal("revise"), change: ReviewAskEditSchema,
 });
 export const ReviewAskApprovalReplySchema = z.strictObject({
-  ...ReviewAskIdentityShape, action: z.literal("approve"), groupIds: z.array(z.string().trim().min(1)).min(1),
+  ...ReviewAskReplyShape, action: z.literal("approve"), groupIds: z.array(z.string().trim().min(1)).min(1),
   approval: DispositionApprovalSchema.pick({ approvedBy: true, approvedAt: true, restartCause: true }),
   postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
 });
@@ -51,10 +55,13 @@ export type ReviewAskIdentity = Pick<ReviewResponseAsk, "reference" | "revision"
 export class ReviewAskReplyError extends ReviewReportInputError {}
 
 /** bind a reply to the exact current presentation before it can change or approve anything */
-export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined, reply: ReviewAskIdentity): void {
-  if (ask !== undefined && ask.reference === reply.reference && ask.revision === reply.revision) return;
+export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined,
+  reply: ReviewAskIdentity & { stopOfferReference?: string }, stopOfferReference?: string): void {
+  const namesOffer = reply.stopOfferReference === undefined || reply.stopOfferReference === stopOfferReference;
+  if (namesOffer && ask !== undefined && ask.reference === reply.reference && ask.revision === reply.revision) return;
+  const stop = namesOffer ? "" : "The reply names a different stop offer. ";
   const seen = ask === undefined ? "There is no current ask at this source." : `The current revision is ${ask.revision}.`;
-  throw new ReviewAskReplyError(`Reply names ask ${reply.reference}, revision ${reply.revision}. ${seen} `
+  throw new ReviewAskReplyError(`Reply names ask ${reply.reference}, revision ${reply.revision}. ${stop}${seen} `
     + "Reissue the current proposal without reply, then answer the returned reference and revision.");
 }
 
