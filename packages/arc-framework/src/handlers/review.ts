@@ -51,7 +51,7 @@ import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison, readAcceptedStopFailure, usesLaunchedReviewAuthority } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
-import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
+import { launchOwedReadAt, type ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
 import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
@@ -3696,7 +3696,8 @@ async function executeDefaultHostedRequest(
         const nextPassContext = await readHostedErrandNextPassContext({ ...bound, cwd: root, configuredSources: policy.sources,
           progress, target: context.reviewTarget,
           lineage: context.lineage, standardReview, operationStore: context.store, resultReader, dispositionStore,
-          launchedProgress, policyTarget: request.target, baseTipSha: context.admissionObservation?.observation.baseTipSha });
+          launchedProgress, policyTarget: request.target, baseTipSha: context.admissionObservation?.observation.baseTipSha,
+          closure: laterClosure });
         // a refused clean receipt spent its pass, so the held redo starts a new source sequence
         const refusedPass = held === undefined ? undefined : currentAttempts.filter(attempt =>
           attempt.outcome === "clean" && attempt.hosted?.sealedResult?.completion?.kind === "refused-completion").at(-1);
@@ -3729,7 +3730,7 @@ async function executeDefaultHostedRequest(
           // Unavailable attempts retain the configured order even when the next provider selects a suffix.
           sources: latestAttempt?.terminalProducer === true
             ? [latestAttempt.sourceId, ...sources.filter(source => source !== latestAttempt.sourceId)] : policy.sources,
-          selectionSources: sources,
+          selectionSources: launchOwedReadAt(laterClosure?.owedOnPullRequest, request.target.headSha)?.sources ?? sources,
           configuredSources: policy.sources,
           maxPasses: policy.maxPasses,
           resultReader,

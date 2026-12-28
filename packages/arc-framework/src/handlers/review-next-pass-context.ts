@@ -171,6 +171,7 @@ export async function readHostedErrandNextPassContext(input: {
   readonly dispositionStore: ApprovedDispositionRecordReader;
   readonly policyTarget?: ReviewPolicyCommandRequest["target"];
   readonly baseTipSha?: string;
+  readonly closure?: ReviewClosure;
 } & ReviewInvocationOptions): Promise<ReviewNextPassContext> {
   const attempts = input.progress?.attempts.filter(attempt => attempt.headSha === input.target.headSha
     && attempt.outcome !== "pending") ?? [];
@@ -190,6 +191,10 @@ export async function readHostedErrandNextPassContext(input: {
     standardReview: input.standardReview, resultReader: input.resultReader, dispositionStore: input.dispositionStore,
     readResponsePerformance: (producer: ReviewResult) => readLaneResponsePerformance(input.operationStore, producer),
   };
+  // the launch that owes this read chose its reader, so no rule for a fix's read sends it back to a local one
+  if (input.closure !== undefined && owesLaterReadOnPullRequest(input.closure, input.target.headSha)) {
+    return completePassContext(context.completePasses);
+  }
   return carried === null || (latestCurrent !== undefined && latestCurrent.logicalPass >= carried.admission.logicalPass)
     ? deriveReviewNextPassContextFromAttempts({ ...context,
     attempts: attempts.map(projectReviewPolicyAttempt), predecessorOperationId: earlier?.attemptId })
