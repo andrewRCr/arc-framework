@@ -1,4 +1,6 @@
 /** resolve version-bound or pre-flip digest-bound partial captures exactly once */
+import { fillingListWarnings } from "../store/filling-lists.js";
+import { writePullNotices } from "../store/pull-consumption.js";
 import type { RemovalRecord } from "../store/removal-record.js";
 import { listRecords, runDecision } from "./decision.js";
 import { withoutEntry } from "./entry-text.js";
@@ -59,8 +61,11 @@ async function removeFinishedEntry(entry: EntryName & { expectedVersion: string 
     },
   }, { store: context.store, provenance: (removal: RemovalRecord) => ({ verb: "errand-close", lifecycleAction: "close", removals: [removal] }) });
   if (settled.status === "refused") return settled;
-  const [left] = settled.result.left;
-  if (left === undefined) return { status: "ok", result: { disposition: "removed" } };
+  const { left: [left], written } = settled.result;
+  if (left === undefined) {
+    writePullNotices(fillingListWarnings(written?.batch).map(({ reason }) => reason), context.writeNotice);
+    return { status: "ok", result: { disposition: "removed" } };
+  }
   const { code, foundVersion } = left.refusal;
   if (code === "entry-gone") return { status: "ok", result: { disposition: "absent" } };
   return code === "changed-entry" || code === "invalid-text" ? { status: "ok", result: { disposition: "retained", foundVersion: foundVersion ?? entry.expectedVersion } } : { status: "refused", refusal: left.refusal };

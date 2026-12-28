@@ -106,9 +106,9 @@ export async function settleStorePartialCapture(
 }> {
   // An unreadable queue refuses before the capture is removed, so the refusal leaves the inbox as it found it.
   const queue = await readQueueState(context);
-  if (queue.status === "refused") return { outcome: { kind: "refused", reason: `${queue.refusal.condition} ${queue.refusal.remedy.text}` }, disposition: "retained", offer: null };
+  if (queue.status === "refused") return { outcome: { kind: "refused", entryRefusal: queue.refusal }, disposition: "retained", offer: null };
   const removed = await removePartialOrigin(binding, context, legacyDigest);
-  if (removed.status === "refused") return { outcome: { kind: "refused", reason: `${removed.refusal.condition} ${removed.refusal.remedy.text}` }, disposition: "retained", offer: null };
+  if (removed.status === "refused") return { outcome: { kind: "refused", entryRefusal: removed.refusal }, disposition: "retained", offer: null };
   const offer = await selectQueueExecutionOffer(queue.result, context, binding.parentCheckoutPath);
   return { outcome: { kind: removed.result.disposition === "removed" ? "applied" : "idempotent", nextOffer: offer.nextOffer }, disposition: removed.result.disposition, offer };
 }

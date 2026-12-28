@@ -1,6 +1,7 @@
 /** marker-origin settlement for identity-free partial Errands */
 
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import type { GitExec } from "../git/exec.js";
 import type { Store } from "../store/contract.js";
 import { runTerminalReviewCleanup, type TerminalReviewCleanup } from "../store/terminal-review-cleanup.js";
@@ -18,6 +19,7 @@ import {
   settleTerminalOccupancy,
 } from "./terminal-occupancy.js";
 import {
+  createTerminalEntryRefusal,
   createTerminalOperationOutcome,
   type TerminalOperationOutcome,
 } from "./terminal-result.js";
@@ -28,6 +30,7 @@ export type PartialErrandInboxSettlement =
       readonly nextOffer: Extract<TerminalOperationOutcome, { outcome: "applied" | "idempotent" }>["nextOffer"];
     }
   | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "refused"; readonly entryRefusal: EntryRefusal }
   | { readonly kind: "error"; readonly message: string };
 
 export interface SettlePartialErrandRuntimeOptions {
@@ -120,7 +123,8 @@ export async function settlePartialErrandAtRuntime(
       ? { originEntryVersion: authority.row.origin.version } : {}),
     parentCheckoutPath: authority.parentCheckoutPath,
   });
-  if (inbox.kind === "refused") return refusal(operation, "identity-conflict", inbox.reason);
+  if (inbox.kind === "refused") return "entryRefusal" in inbox ? createTerminalEntryRefusal(operation, inbox.entryRefusal)
+    : refusal(operation, "identity-conflict", inbox.reason);
   if (inbox.kind === "error") return failure(operation, "inbox", inbox.message);
   const primaryCheckoutPath = primaryPath(frame);
   if (primaryCheckoutPath === null) return refusal(operation, "checkout-missing", "Primary checkout is unavailable.");

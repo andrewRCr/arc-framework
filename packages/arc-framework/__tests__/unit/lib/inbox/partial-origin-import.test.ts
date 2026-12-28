@@ -70,7 +70,8 @@ it.each(["capture", "queue"])("retains the provider condition and remedy when pa
     originEntryVersion: row.version, parentCheckoutPath: null };
   const before = success(await h.context.store.version());
   expect(await settleStorePartialCapture(binding, h.context)).toMatchObject({ outcome: { kind: "refused",
-    reason: "Capture state needs repair. Restore the personal namespace, then retry this close." } });
+    entryRefusal: { code: "namespace-corrupt", condition: "Capture state needs repair.",
+      remedy: { text: "Restore the personal namespace, then retry this close." } } } });
   expect(success(await h.context.store.version())).toBe(before);
   broken = false;
   expect(await settleStorePartialCapture(binding, h.context)).toMatchObject({ outcome: { kind: boundary === "capture" ? "applied" : "idempotent" } });
