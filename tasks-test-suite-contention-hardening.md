@@ -809,25 +809,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       drain (§ 10).
 
     - `[ ]` **6.3.R Build A13's come-down rules (A13)**
-        - What could come down counts every passing sample among the runs read, lists a declaration or default only when
-          every case it reaches has passing samples among them, every one of which still fits, and none is left out,
-          starts from the values the run leaves after its own raises, and tests each lowering alone, every other class
-          and factor as the run leaves them. A case hidden on a platform, having no passing sample there under a file or
-          enclosing suite that a report with the shard record shows failing there with an error of its own, a file that
-          did not load included, is left out, and nothing is listed while a platform has no report among the runs read.
-        - A factor is listed at its fitted value only when a ratio was measured for it, that value is below the current
-          factor, and every case that ran or was hidden on its platform among the runs read, apart from one at a limit a
-          test checks, maps to its declaration, has passing samples there that still fit and has no hold, with a note
-          that it also shortens every helper limit and class call there; otherwise it is listed as withheld, with the
-          reason.
-        - A run that changes nothing prints the runs and attempts it read beside its lists (§ 8.6).
-        - No lowering is listed that takes a limit below its floor, a hook default's included, or breaks an ordered
-          pair. Tests hold off the list a factor lowering under a hook default's floor, one over a hidden case and an
-          empty fit; let a case at a limit a test checks leave a factor listable; keep listable a passing case under a
-          suite that another case failed; hold a case whose file did not load; hold a lowering that a slow named-run
-          pass rules out beside a fast night pass of the same case, and one where a pass on the platform has no
-          duration; list nothing from a window with no Windows report; and show the runs and attempts beside an
-          unchanged run's lists.
+        - Build § 8.4's first item as A13 amends it, reading the known-failures list from the checkout as the derivation
+          already does to mark a stop listed, and have a run that changes nothing print the runs and attempts it read
+          beside its lists (§ 8.6).
+        - Tests cover each of that item's conditions, among them a fast night pass beside a slow named-run pass of one
+          case, a pass with no duration, an empty fit, a case at a limit a test checks leaving a factor listable, a case
+          with no night pass under a listed file or suite failure holding its declaration and its platform's factor
+          while one with a night pass there does not, and a factor lowering under a hook default's floor; and the runs
+          and attempts beside an unchanged run's lists.
 
 ### `[x]` **6.4 Write the limit-model ADR — § 14**
 
@@ -991,12 +980,9 @@ behavior under test and their Git process starts counted, and each fix found is 
 - `[ ]` In the first derivation's diff no effective limit on any platform is below the one it replaces, and no factor is
   below 1 (A11).
 
-- `[ ]` The script's tests list a declaration or default only when every case it reaches has passing samples among all
-  the runs read, every one of which still fits with the margin, and none is left out, a case skipped everywhere or
-  hidden keeping it off; test each lowering alone from the value the run leaves; list a factor at its fitted value only
-  when a ratio was measured and every case that ran or was hidden on its platform, apart from a limit a test checks,
-  maps and has passing samples there that still fit, and otherwise its reason; list nothing while a platform has no
-  report among the runs read; and list none below a floor, a hook default's included, or out of pair order (A13).
+- `[ ]` The script's tests cover each condition of § 8.4's first item for a declaration, a default and a factor, among
+  them a case the known-failures list hides, each lowering tested alone from the value the run leaves, and the floors
+  and ordered pairs (A13).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
