@@ -70,24 +70,24 @@ build will meet.
         - What two scenarios share, such as the practice project's planned work, is prepared by a script in
           `evals/project/`, so that a change to it counts as a change to both.
 
-### `[ ]` **1.3 Contain a trial with an empty configuration, a trial token and a network filter — D3.5**
+### `[x]` **1.3 Contain a trial with an empty configuration, a trial token and a network filter — D3.5**
 
 - _Goal:_ A trial can change nothing outside its own folders, reach no host but the model's and hold no credential but
   the trial token, and it does not start where one of these cannot be kept.
 
-    - `[ ]` **1.3.a Give each trial an outer sandbox with an empty configuration folder**
+    - `[x]` **1.3.a Give each trial an outer sandbox with an empty configuration folder**
         - `sandbox.offline` and `sandbox.filtered` share one base: the machine read-only, every home hidden but for the
           pinned tools, the environment cleared, and namespaces of its own for processes, IPC and the network.
         - Each sandbox joins an empty session keyring, because the login's own is inherited with every key in it. The
           names of keys stay visible in `/proc/keys`; their contents don't.
         - Socket files outside the hidden folders stay visible, and no system call filter blocks them.
 
-    - `[ ]` **1.3.b Pass the trial token without exposing it**
+    - `[x]` **1.3.b Pass the trial token without exposing it**
         - `$ARC_EVALS_TOKEN_FILE` alone names the file. One that is unset, missing, empty, not a regular file, someone
           else's or readable by others is refused with its repair. The token goes in through a pipe, and the proxy's log
           redacts it.
 
-    - `[ ]` **1.3.c Let through only the model's hosts**
+    - `[x]` **1.3.c Let through only the model's hosts**
         - The runner's `egress_proxy.py` runs in a sandbox of its own outside the trial's, and the trial reaches it only
           through a forwarder in a process namespace the trial can't see. Proxy and forwarder end with the trial, also
           when the harness is killed.
