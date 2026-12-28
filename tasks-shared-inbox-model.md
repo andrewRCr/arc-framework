@@ -287,7 +287,7 @@ refusal fails without the observation wherever the store alone would merge the o
 
 - _Goal:_ Linking, abandoning and closing an Errand each check what they read, and none loses an entry or a late edit.
 
-    - `[ ]` **3.4.a Link an entry to an open Errand**
+    - `[x]` **3.4.a Link an entry to an open Errand**
         - `errand-link-entry.ts` admits the entry, and shares `planErrandCapture` with a start. The planner gets the
           Errand's record from the transition that writes it.
         - A repeated link of an entry that the Errand already holds still counts as done, unless it names a version. A
