@@ -77,10 +77,15 @@ function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest,
   source.basis.artifacts, source.taskList?.content ?? "", request.marks);
 }
 
-function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchRequest,
-  sizing: Awaited<ReturnType<typeof sizeReviewLaunch>>, admission?: CodeReadAdmission): void {
+async function requireCodeReadRoute(source: LaunchSource, plan: LaunchPlan,
+  sizing: Awaited<ReturnType<typeof sizeReviewLaunch>>): Promise<void> {
+  const { routing, request, admission } = plan;
   if (admission?.codeRead.kind === "hosted" && !launchPermitsWholeTarget(request, sizing)) {
-    throw new HostedWholeTargetRequiredError();
+    const marksRequired = await composeReviewLaunch(source, plan).then(() => false, (error: unknown) => {
+      if (error instanceof ReviewRemarkingRequiredError) return true;
+      throw error;
+    });
+    throw new HostedWholeTargetRequiredError(marksRequired);
   }
   if (admission !== undefined && (routing.skippedReads.some(skip => skip.read === "code")
     || (admission.codeRead.kind === "local" && request.localCodeReaderUnavailable === true)
@@ -134,14 +139,14 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const routing: LaunchRouting = amendment === undefined
     ? await readReviewLaunchRouting(input.cwd, source.basis, request, sizing, await readRetainedSources(source, input, target, admission))
     : { skippedReads: request.criteriaReaderUnavailable === true ? [{ read: "criteria", reason: "no-reader" }] : [] };
-  requireCodeReadRoute(routing, request, sizing, admission);
+  const plan = { request, input, routing, target, admission, amendment, baseTipSha, approval: carried.approval };
+  await requireCodeReadRoute(source, plan, sizing);
   const chunked = routing.chunkedCodeRead === undefined ? {} : { chunkedCodeRead: routing.chunkedCodeRead };
   if (source.basis.kind === "errand" && admission === undefined && routing.owedCodeRead === undefined) {
     return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: chunked,
       diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
-  const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment, baseTipSha,
-    approval: carried.approval });
+  const launch = await composeReviewLaunch(source, plan);
   const diagnostics = launch.skippedReads?.length === 2 ? [
     { code: "no-review-reads", message: "No review reads ran. The launch records the criteria marks and both skip reasons." },
   ] : [];

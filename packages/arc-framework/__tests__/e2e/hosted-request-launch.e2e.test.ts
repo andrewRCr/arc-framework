@@ -1,77 +1,280 @@
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
-import { hostedCheckout, maxPasses, repositoryId, requestResult, timestamp, seedConcludedLocalRead, testTimeout } from "../helpers/hosted-admission-e2e.js";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { delimiter, join } from "node:path";
+import { tmpdir } from "node:os";
+import { expect, it, onTestFinished } from "vitest";
+import { branch, cliTimeout, hostedCheckout, maxPasses, pullRequest, repository, repositoryId, requestResult,
+  seedConcludedLocalRead, seedSingletonPredecessor, testTimeout, type History } from "../helpers/hosted-admission-e2e.js";
+import { CHECKPOINT_ARGV, commandsAt, launchOwedRead } from "../helpers/hosted-checkpoint-e2e.js";
+import { conflictFixture, pushConflictForHostedReview } from "../helpers/hosted-errand-conflict-e2e.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { reviewLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { ReviewLaunchRequestSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
+import { HostedRequestInputSchema } from "../../src/scripts/review-gate/runtime/hosted-request-input.js";
 import { hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
 import { bindReviewLaunchCriteria } from "../../src/scripts/review-gate/runtime/review-launch-criteria.js";
 import { readResult } from "../helpers/review-closure-e2e.js";
+import { expectReading, withResultJson } from "../helpers/review-result-reading.js";
+import { runArcWithStdin } from "./helpers.js";
 
 type Checkout = Awaited<ReturnType<typeof hostedCheckout>>;
+type Vehicle = "errand" | "singleton";
+type Printed = { argv: readonly string[]; stdin?: unknown; supply?: { path: string[] }[] };
+type At = { head: string; base: string };
+type Row = { step: string; vehicle: Vehicle; mixed: boolean };
 
-function errandTerms(fixture: Checkout) {
-  const { target, vehicle } = fixture.action;
-  if (vehicle?.kind !== "errand") throw new Error("Expected Errand review terms");
-  return { schemaVersion: 1, lane: "standard", target, standardReview: vehicle.standardReview, completedPasses: 0, attempts: [] };
+const REQUEST = ["arc", "review", "hosted", "request", "-"] as const;
+const vehicles = ["errand", "singleton"] as const;
+const sources = (mixed: boolean) => mixed ? "codex-pr, delegated-agent" : "codex-pr";
+const unavailable = (mixed: boolean) => mixed ? { localCodeReaderUnavailable: true as const } : {};
+const readerFlag = (mixed: boolean) => mixed ? ["--local-code-reader-unavailable"] : [];
+const fromAction = (stdin: unknown): Printed => ({ argv: REQUEST, stdin });
+
+function checkout(row: Row, history?: History, startsLocal = false, integrating = false) {
+  return hostedCheckout(history ?? (row.mixed ? "base-advances-cleanly" : undefined), maxPasses, row.vehicle,
+    sources(row.mixed), row.mixed ? 1 : undefined, startsLocal, integrating);
 }
 
-async function completePrintedRequest(fixture: Checkout, input: unknown, completedPasses = 1) {
+async function runPrinted(fixture: Checkout, step: Printed, input = step.stdin) {
+  expect(step.argv[0]).toBe("arc");
+  return runArcWithStdin(withResultJson(step.argv.slice(1)), fixture.cwd, JSON.stringify(input),
+    { timeout: cliTimeout, env: { PATH: [fixture.bin, process.env.PATH].join(delimiter) } });
+}
+
+async function supplyRequest(fixture: Checkout, step: Printed) {
+  const input = structuredClone(step.stdin) as Record<string, unknown> & { launch?: Record<string, unknown> };
+  const paths = (step.supply ?? []).map(member => member.path.join("."));
+  const marks = paths.some(path => path === "launch.marks" || path === "launch.sizedAt") ? await fixture.launchInput() : undefined;
+  const answers = { marks: marks?.marks, sizedAt: marks?.sizedAt, localCodeReaderUnavailable: true, scope: "whole-target" };
+  for (const { path } of step.supply ?? []) {
+    expect(path[0]).toBe("launch");
+    expect(path).toHaveLength(2);
+    const member = path[1] as keyof typeof answers;
+    expect(answers[member]).toBeDefined();
+    if (input.launch === undefined) throw new Error("Expected the printed launch");
+    input.launch[member] = answers[member];
+  }
+  HostedRequestInputSchema.parse(input);
+  return input;
+}
+
+async function finishRequest(fixture: Checkout, requested: ReturnType<typeof requestResult>, at?: At) {
+  await fixture.deliverReceipt({}, at?.head, at?.base);
+  if (!("continuation" in requested)) throw new Error("Expected the printed await");
+  const result = readResult(await runPrinted(fixture, requested.continuation), 0);
+  expect(result).toMatchObject({ state: "clean", completion: { kind: "starting-point", startingPoint: {
+    headSha: at?.head ?? fixture.headSha } } });
+  return result;
+}
+
+async function completePrintedRequest(fixture: Checkout, step: Printed, passes = 1, at?: At) {
   const before = (await fixture.launches()).length;
-  const requested = requestResult(await fixture.requestHosted(input));
-  await fixture.deliverReceipt({});
-  const completed = readResult(await fixture.awaitReview(requested.action), 0);
-  expect(completed).toMatchObject({ state: "clean", completion: { kind: "starting-point" } });
+  const input = await supplyRequest(fixture, step);
+  const requested = requestResult(await runPrinted(fixture, step, input));
+  const completed = await finishRequest(fixture, requested, at);
   expect(await fixture.launches()).toHaveLength(before + 1);
-  expect(await fixture.launchedProgress()).toMatchObject({ completedPasses, completePasses: completedPasses });
-  expect(readResult(await fixture.status(), 0)).toMatchObject({ routedObligation: { state: "settled" } });
-  return requested;
+  const { logicalPass, admissionId } = requested.handle.admission;
+  expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({
+    kind: "hosted", logicalPass, requestId: reviewLaunchRequestId({
+      kind: "hosted", hostedAdmissionId: admissionId, logicalPass, retryGeneration: 0,
+    }),
+  });
+  const progress = await fixture.launchedProgress();
+  expect(progress).toMatchObject({ completedPasses: passes, completePasses: passes });
+  return { requested, completed };
 }
 
-it.each(["action", "continuation"] as const)("counts the Errand's resolved request sent from %s", async member => {
-  const fixture = await hostedCheckout();
-  const result = readResult(await fixture.resolve({ ...errandTerms(fixture), localCodeReaderUnavailable: true }), 0);
-  expect(result).toMatchObject({ state: "ready", nextAction: "hosted-request" });
-  await completePrintedRequest(fixture, member === "action" ? result.action : result.continuation.stdin);
-  expect(result.action).toEqual(result.continuation.stdin);
-  expect(result.action.launch).toMatchObject({ localCodeReaderUnavailable: true, scope: "whole-target" });
-}, testTimeout);
+async function seedDesignMarks(fixture: Checkout, headSha = fixture.headSha, whole = false, marked = true) {
+  const { sizedAt, marks } = ReviewLaunchRequestSchema.parse(await fixture.launchInput());
+  if (sizedAt?.basis.kind !== "singleton") throw new Error("Expected design-unit sizing");
+  const { owner, artifacts } = sizedAt.basis;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  const tasks = await fixture.store.read({ reference: recordReferences["work-item/task-list"](owner) });
+  if (tasks.status !== "ok") throw new Error(tasks.refusal.condition);
+  await createReviewLaunch(fixture.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId,
+    recordedAt: "2026-10-19T11:00:00Z",
+    binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
+    artifacts, criteria: marked ? bindReviewLaunchCriteria(tasks.result.content, marks) : [],
+    criteriaMarking: "re-marked",
+    ...(whole ? { owedCodeRead: { sources: ["codex-pr", "delegated-agent"] } } : {}),
+  }, []);
+}
 
-it.each(["errand", "singleton"] as const)("counts the printed redo after refused completion on the %s", async vehicle => {
-  const fixture = await hostedCheckout(undefined, maxPasses, vehicle);
-  const first = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
-  await fixture.completeOnBase("other-base");
+async function seedEarlierRead(fixture: Checkout, row: Row) {
+  if (row.vehicle === "singleton") {
+    await seedDesignMarks(fixture, fixture.readTarget.headSha, row.mixed);
+    return seedSingletonPredecessor(fixture);
+  }
+  return seedConcludedLocalRead(fixture);
+}
+
+async function publicationRequest(fixture: Checkout, run: Awaited<ReturnType<typeof commandsAt>>, mixed: boolean) {
+  const files = await mkdtemp(join(tmpdir(), "arc-checkpoint-open-"));
+  onTestFinished(() => rm(files, { recursive: true, force: true }));
+  await writeFile(join(files, "title"), "Hosted admission\n");
+  await writeFile(join(files, "body"), "Body.\n");
+  const opened = readResult(await run(["arc", "review", "change-request", "open", "--head-ref", branch, "--head-sha",
+    fixture.headSha, "--title-file", join(files, "title"), "--body-file", join(files, "body"), "--source", "codex-pr"]), 0);
+  expect(opened).toMatchObject({ state: "open", continuation: { argv: ["arc", "review", "status",
+    "--target", JSON.stringify({ repository, headRef: branch, headSha: fixture.headSha }), "--source", "codex-pr"] } });
+  const status = readResult(await run([...opened.continuation.argv, ...readerFlag(mixed)]), 0);
+  expect(status).toMatchObject({ nextAction: "review-hosted-request",
+    action: { provider: "codex-pr", launch: { purpose: "follow-up", scope: "whole-target", ...unavailable(mixed) } } });
+  return fromAction(status.action);
+}
+
+async function owedAfterPublication(row: Row) {
+  const fixture = await checkout(row, row.mixed ? "base-drops-reviewed-change" : undefined, false, true);
+  const run = await commandsAt(fixture);
+  const launch = await launchOwedRead(fixture, run, fixture.headSha, row.mixed);
+  let step: Printed;
+  if (row.step === "published status") {
+    step = await publicationRequest(fixture, run, row.mixed);
+  } else {
+    const owed = readResult(await run(CHECKPOINT_ARGV), 0);
+    expect(owed).toMatchObject({ state: "blocked", reason: "review-closure-open",
+      payload: { closure: { owedOnPullRequest: { launchId: launch.id }, blockers: [{ kind: "code-read-owed" }] } },
+      remedy: { argv: REQUEST, stdin: { target: { repository, pullRequest, headSha: fixture.headSha },
+        provider: "codex-pr", coverage: "complete", launch: { scope: "whole-target" } } } });
+    const lines = expectReading(await run.reading(CHECKPOINT_ARGV), owed, 0, "checkpoint reading");
+    expect(lines).toContain("Run: printf '%s\\n' '" + JSON.stringify(owed.remedy.stdin) + "' | arc review hosted request -");
+    expect(owed.remedy.supply?.map((member: { path: string[] }) => member.path) ?? [])
+      .toEqual(row.mixed ? [["launch", "localCodeReaderUnavailable"]] : []);
+    step = owed.remedy;
+  }
+  await completePrintedRequest(fixture, step);
+  expect(readResult(await run(CHECKPOINT_ARGV), 0)).toMatchObject({ state: "ready", nextAction: "request-approval",
+    reviewFacts: { closure: { state: "closed" } } });
+}
+
+async function laterDifference(row: Row) {
+  const fixture = await checkout(row, "base-advances-cleanly", row.vehicle === "singleton");
+  const predecessor = await seedEarlierRead(fixture, row);
+  if (predecessor.requirement === undefined) throw new Error("Expected the earlier standard-review requirement");
+  const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = predecessor.requirement;
+  const request = { schemaVersion: 1, target: fixture.action.target, lane: "standard", completedPasses: 1, attempts: [],
+    standardReview: { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } };
+  if (row.step === "resolve") {
+    const result = readResult(await fixture.resolve({ ...request, ...unavailable(row.mixed) }), 0);
+    expect(result).toMatchObject({ state: "ready", nextAction: "hosted-request",
+      laterRead: { kind: "hosted", scope: "whole-target", coverage: "complete" } });
+    expect(result.action).toEqual(result.continuation.stdin);
+    await completePrintedRequest(fixture, result.continuation, 2);
+    return;
+  }
+  if (row.mixed) {
+    const local = readResult(await fixture.resolve(request), 0);
+    expect(local).toMatchObject({ state: "ready", nextAction: "local-prepare", laterRead: { kind: "local", source: "delegated-agent" },
+      passBudget: { completePasses: 1, ceiling: maxPasses } });
+    const premature = readResult(await fixture.request({ launch: await fixture.launchInput() }), 1);
+    expect(premature.diagnostics).toMatchObject([{ code: "delta-check-local-review-required" }]);
+    await fixture.reportHead(fixture.readTarget.headSha);
+    const ahead = readResult(await fixture.status(...readerFlag(row.mixed)), 0);
+    expect(ahead).toMatchObject({ state: "blocked", nextAction: "stop", detail: expect.stringContaining("published") });
+    expect(ahead).not.toHaveProperty("action");
+    await fixture.reportHead(fixture.headSha);
+  }
+  const status = readResult(await fixture.status(...readerFlag(row.mixed)), 0);
+  expect(status).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
+    routedObligation: { laterRead: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" } } });
+  if (row.vehicle === "errand") expect(status.action.vehicle).toEqual({ kind: "errand", standardReview: request.standardReview });
+  await completePrintedRequest(fixture, fromAction(status.action), 2);
+}
+
+async function firstRequest(fixture: Checkout, mixed: boolean) {
+  const launch = await fixture.launchInput();
+  return requestResult(await fixture.request({ launch: { ...launch, ...unavailable(mixed), ...(mixed ? { scope: "whole-target" } : {}) } }));
+}
+
+async function requestAgain(row: Row) {
+  const later = row.step === "refused later difference";
+  const fixture = await checkout(row, later ? "base-advances-cleanly" : undefined, later && row.vehicle === "singleton");
+  if (later) await seedEarlierRead(fixture, row);
+  const first = await firstRequest(fixture, row.mixed);
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base" });
   const refused = readResult(await fixture.awaitReview(first.action), 0);
   expect(refused).toMatchObject({ state: "clean", nextAction: "review-again", completion: { kind: "refused-completion" } });
   await fixture.retargetToMain();
-  const redo = await completePrintedRequest(fixture, refused.continuation.stdin, 2);
-  expect(redo.handle.admission.logicalPass).toBe(first.handle.admission.logicalPass + 1);
+  expect(refused.continuation.supply?.map((member: { path: string[] }) => member.path) ?? [])
+    .toEqual(row.mixed ? [["launch", "localCodeReaderUnavailable"]] : []);
+  const { requested } = await completePrintedRequest(fixture, refused.continuation, later ? 3 : 2);
+  expect(requested.handle.admission.logicalPass).toBe(first.handle.admission.logicalPass + 1);
+}
+
+async function requestExtraPass(row: Row) {
+  const fixture = await checkout(row);
+  const first = await firstRequest(fixture, row.mixed);
+  const result = await finishRequest(fixture, first);
+  const status = readResult(await fixture.status(...readerFlag(row.mixed), "--additional-pass", JSON.stringify({
+    target: fixture.action.target, lane: "standard", precedingProducerId: result.attempt.reviewOperationId, completedPasses: 1, nextPass: 2,
+  })), 0);
+  expect(status).toMatchObject({ nextAction: "review-hosted-request", action: { launch: { scope: "whole-target" } } });
+  await completePrintedRequest(fixture, fromAction(status.action), 2);
+}
+
+async function remarkingRequest(row: Row) {
+  const fixture = await checkout(row);
+  if (row.mixed) await seedDesignMarks(fixture, fixture.headSha, true, false);
+  const status = readResult(await fixture.status(...readerFlag(row.mixed)), 0);
+  const input = status.routedObligation.action;
+  const refused = readResult(await fixture.requestHosted(input), 1);
+  expect(refused.remedy).toMatchObject({
+    stdin: { ...input, launch: { schemaVersion: 1, purpose: "follow-up" } },
+    supply: [{ path: ["launch", "sizedAt"] }, { path: ["launch", "marks"] }],
+  });
+  expect(await fixture.dispatches()).toBe("");
+  await completePrintedRequest(fixture, refused.remedy);
+}
+
+async function baseConflict(row: Row) {
+  const fixture = await conflictFixture(row.mixed ? "base-advances-cleanly" : undefined,
+    row.mixed ? "delegated-agent, codex-pr" : undefined, "errand", row.mixed ? 1 : undefined);
+  const { actualHead, result } = await pushConflictForHostedReview(fixture, row.mixed);
+  const { review } = readResult(result, 0);
+  expect(review).toMatchObject({ kind: "hosted-request",
+    continuation: { argv: REQUEST, stdin: { provider: "codex-pr", target: { headSha: actualHead } } } });
+  await completePrintedRequest(fixture, review.continuation, 1, { head: actualHead, base: fixture.expectedBase });
+  expect(await fixture.dispatches()).toBe("request");
+}
+
+const sites = [
+  { step: "published status", vehicles: ["singleton"], exercise: owedAfterPublication },
+  { step: "checkpoint", vehicles: ["singleton"], exercise: owedAfterPublication },
+  { step: "later status", vehicles, exercise: laterDifference },
+  { step: "resolve", vehicles, exercise: laterDifference },
+  { step: "refused ordinary review", vehicles, exercise: requestAgain },
+  { step: "refused later difference", vehicles, exercise: requestAgain },
+  { step: "extra pass", vehicles, exercise: requestExtraPass },
+  { step: "re-marking refusal", vehicles: ["singleton"], exercise: remarkingRequest },
+  { step: "base conflict", vehicles: ["errand"], exercise: baseConflict },
+] satisfies { step: string; vehicles: readonly Vehicle[]; exercise(row: Row): Promise<void> }[];
+
+const rows = sites.flatMap(site => site.vehicles.flatMap(vehicle => [false, true].map(mixed =>
+  ({ step: site.step, vehicle, mixed, exercise: site.exercise }))));
+
+it.each(rows)("counts the request from $step for a $vehicle (sized with the local reader unavailable: $mixed)", async row => {
+  await row.exercise(row);
 }, testTimeout);
 
-
-it("counts the printed redo of a later difference when the local reader is unavailable", async () => {
-  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "errand", "codex-pr, delegated-agent", 1);
-  await seedConcludedLocalRead(fixture);
-  const first = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(),
-    scope: "whole-target", localCodeReaderUnavailable: true } }));
-  await fixture.deliverReceipt({ baseAfterReceipt: "other-base" });
-  const refused = readResult(await fixture.awaitReview(first.action), 0);
-  expect(refused).toMatchObject({ nextAction: "review-again", completion: { kind: "refused-completion" } });
-  await fixture.retargetToMain();
-  const retry = refused.continuation;
-  const input = structuredClone(retry.stdin);
-  for (const { path } of retry.supply ?? []) {
-    expect(path).toEqual(["launch", "localCodeReaderUnavailable"]);
-    input.launch.localCodeReaderUnavailable = true;
-  }
-  await completePrintedRequest(fixture, input, 3);
+it.each(vehicles)("asks the Owner before a later difference takes the %s past the pass limit", async vehicle => {
+  const fixture = await hostedCheckout("base-advances-cleanly", 1, vehicle, "codex-pr", undefined, vehicle === "singleton");
+  await seedEarlierRead(fixture, { step: "later status", vehicle, mixed: false });
+  const status = readResult(await fixture.status(), 0);
+  const consequence = { target: fixture.action.target, lane: "standard", exhaustedPassCount: 1, nextPass: 2 };
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
+    routedObligation: { scope: vehicle, consequence } });
+  expect(status).not.toHaveProperty("action");
+  const approved = readResult(await fixture.status("--ceiling-override", JSON.stringify(status.routedObligation.consequence)), 0);
+  expect(approved).toMatchObject({ nextAction: "review-hosted-request", action: { ceilingOverride: consequence } });
+  await completePrintedRequest(fixture, fromAction(approved.action), 2);
 }, testTimeout);
 
-it.each(["errand", "singleton"] as const)("counts the printed redo under the %s's held pass after refused completion", async vehicle => {
+it.each(vehicles)("counts the printed redo under the %s's held pass after refused completion", async vehicle => {
   const fixture = await hostedCheckout(undefined, 1, vehicle);
   const launch = await fixture.launchInput();
   const precedingProducerId = vehicle === "errand" ? (await seedConcludedLocalRead(fixture)).attemptId
-    : hostedLaneAttemptId((await completePrintedRequest(fixture, { ...fixture.action, launch })).handle);
+    : hostedLaneAttemptId((await completePrintedRequest(fixture, fromAction({ ...fixture.action, launch }))).requested.handle);
   const first = requestResult(await fixture.request({ launch, additionalPassAuthorization: {
     target: fixture.action.target, lane: "standard", precedingProducerId, completedPasses: 1, nextPass: 2,
   } }));
@@ -81,77 +284,35 @@ it.each(["errand", "singleton"] as const)("counts the printed redo under the %s'
   const refused = readResult(await fixture.awaitReview(first.action), 0);
   expect(refused).toMatchObject({ state: "clean", nextAction: "review-again", completion: { kind: "refused-completion" } });
   await fixture.retargetToMain();
-  await completePrintedRequest(fixture, refused.continuation.stdin, 3);
-  expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({
-    heldPass: firstLook?.heldPass,
-  });
-}, testTimeout);
-
-it.each(["resolve", "status"] as const)("counts a whole Errand above the sizing threshold from %s", async entry => {
-  const fixture = await hostedCheckout("base-drops-reviewed-change", maxPasses, "errand", "codex-pr", 1);
-  if (entry === "resolve") {
-    const resolved = readResult(await fixture.resolve(errandTerms(fixture)), 0);
-    await completePrintedRequest(fixture, resolved.continuation.stdin);
-    expect(resolved.continuation.stdin.launch.scope).toBe("whole-target");
-    return;
-  }
-  const first = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), scope: "whole-target" } }));
-  await fixture.deliverReceipt({});
-  const prior = readResult(await fixture.awaitReview(first.action), 0);
-  const status = readResult(await fixture.status("--additional-pass", JSON.stringify({
-    target: fixture.action.target, lane: "standard", precedingProducerId: prior.attempt.reviewOperationId, completedPasses: 1, nextPass: 2,
-  })), 0);
-  expect(status, JSON.stringify(status)).toMatchObject({ routedObligation: { state: "review-required", action: expect.any(Object) } });
-  await completePrintedRequest(fixture, status.routedObligation.action, 2);
-  expect(status.routedObligation.action.launch.scope).toBe("whole-target");
+  await completePrintedRequest(fixture, refused.continuation, 3);
+  expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: firstLook?.heldPass });
 }, testTimeout);
 
 it("counts the design unit's status request when no launch at the head owes the read", async () => {
   const fixture = await hostedCheckout(undefined, maxPasses, "singleton");
-  const { sizedAt, marks } = ReviewLaunchRequestSchema.parse(await fixture.launchInput());
-  if (sizedAt?.basis.kind !== "singleton") throw new Error("Expected design-unit sizing");
-  const { owner, artifacts } = sizedAt.basis;
-  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
-  const tasks = await fixture.store.read({ reference: recordReferences["work-item/task-list"](owner) });
-  if (tasks.status !== "ok") throw new Error(tasks.refusal.condition);
-  await createReviewLaunch(fixture.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId, recordedAt: timestamp,
-    binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha: fixture.headSha } },
-    artifacts, criteria: bindReviewLaunchCriteria(tasks.result.content, marks),
-    criteriaMarking: "re-marked",
-  }, []);
+  await seedDesignMarks(fixture);
   const status = readResult(await fixture.status(), 0);
-  expect(status).toMatchObject({ routedObligation: { state: "review-required" } });
   expect(status.routedObligation.action.launch).not.toHaveProperty("scope");
-  await completePrintedRequest(fixture, status.routedObligation.action);
+  await completePrintedRequest(fixture, fromAction(status.routedObligation.action));
 }, testTimeout);
 
-it("prints a complete retry when a design review needs fresh marks", async () => {
-  const fixture = await hostedCheckout(undefined, maxPasses, "singleton");
-  const status = readResult(await fixture.status(), 0);
-  const input = status.routedObligation.action;
-  const refused = readResult(await fixture.requestHosted(input), 1);
-  expect(refused.remedy).toMatchObject({
-    stdin: { ...input, launch: { schemaVersion: 1, purpose: "follow-up" } },
-    supply: [{ path: ["launch", "sizedAt"] }, { path: ["launch", "marks"] }],
-  });
-  expect(await fixture.dispatches()).toBe("");
-  expect(await fixture.launches()).toEqual([]);
-  const { sizedAt, marks } = await fixture.launchInput();
-  const retry = refused.remedy.stdin;
-  await completePrintedRequest(fixture, { ...retry, launch: { ...retry.launch, sizedAt, marks } });
-}, testTimeout);
-
-it("refuses a whole-target read the session has yet to choose and names the member that admits it", async () => {
+it.each([true, false])("names what admits a whole-target read the session has yet to choose (marks supplied: %s)", async marked => {
   const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "codex-pr", 1);
-  const launch = await fixture.launchInput();
-  const refused = readResult(await fixture.request({ launch }), 1);
+  const input = marked ? { ...fixture.action, launch: await fixture.launchInput() }
+    : readResult(await fixture.status(), 0).action;
+  const refused = readResult(await fixture.requestHosted(input), 1);
   expect(refused.error.message).toContain("launch.scope");
-  expect(refused.remedy).toMatchObject({
-    text: expect.stringContaining("launch.scope"),
-    supply: [{ path: ["launch", "scope"] }],
-  });
+  expect(refused.error.message).toContain("recover the local reader, or obtain an Owner-accepted stop");
+  expect(refused.remedy.text).toContain("launch.scope");
+  expect(refused.remedy.supply.map((member: { path: string[] }) => member.path.join(".")))
+    .toEqual(marked ? ["launch.scope"] : ["launch.scope", "launch.sizedAt", "launch.marks"]);
   expect(refused.remedy.stdin.launch).not.toHaveProperty("scope");
   expect(await fixture.dispatches()).toBe("");
-  const retry = refused.remedy.stdin;
-  await completePrintedRequest(fixture, { ...retry, launch: { ...retry.launch, scope: "whole-target" } });
+  await completePrintedRequest(fixture, refused.remedy);
+}, testTimeout);
+
+it("uses the recorded scope when a sized hosted request arrives with no launch", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, "singleton", "codex-pr", 1);
+  await seedDesignMarks(fixture, fixture.headSha, true);
+  await completePrintedRequest(fixture, fromAction(fixture.action));
 }, testTimeout);

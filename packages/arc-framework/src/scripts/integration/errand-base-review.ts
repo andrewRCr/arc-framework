@@ -164,9 +164,8 @@ async function routeHostedConflictReview(input: ReviewRoutingInput, context: Com
   }
   const request = composeHostedRequest({
     target: { repository, pullRequest, headSha }, provider,
-    vehicle: { kind: "errand", standardReview: { obligation: "required", reasons: ["unknown-change-set"],
-      retrigger: "full-final", count: 1, rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
-      rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest } },
+    errandReview: { obligation: "required", reasons: ["unknown-change-set"], retrigger: "full-final", count: 1,
+      rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
   }, { launch: createReviewCompositionContext(context).family.mode === "stored",
     localCodeReaderUnavailable: input.localCodeReaderUnavailable, sources });
   return { kind: "hosted-request", continuation: reviewContinuation({

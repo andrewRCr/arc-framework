@@ -70,18 +70,16 @@ function repairHostedRequest(error: HostedLaunchRepairError,
   request: z.infer<typeof HostedRequestInputSchema>): ReviewContinuation {
   const { target, provider, vehicle, invocation, ceilingOverride, additionalPassAuthorization } = request;
   const basis = { target, provider, vehicle, invocation, ceilingOverride, additionalPassAuthorization };
-  const { sources } = error;
-  if (error.problem instanceof HostedWholeTargetRequiredError) {
-    const request = composeHostedRequest(basis, { sources, launch: { ...error.launch, scope: undefined } });
-    return reviewContinuation({ invariant: error.condition, correction: 'Choose "whole-target" and resubmit the request',
-      argv: ["arc", "review", "hosted", "request", "-"],
-      stdin: request.stdin, supply: [
-        { path: ["launch", "scope"], detail: `The session's whole-target choice, "whole-target".` }, ...request.supply] });
-  }
-  const retry = composeHostedRequest(basis, { sources, launch: error.launch });
-  return reviewContinuation({ invariant: error.condition,
-    correction: "Size the head with `arc review changeset resolve` for a launch, re-mark the criteria, then resubmit the request",
-    argv: ["arc", "review", "hosted", "request", "-"], stdin: retry.stdin, supply: [
-      { path: ["launch", "sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at this head." },
-      { path: ["launch", "marks"], detail: "The author's marks for every current criterion, the changed ones re-marked." }, ...retry.supply] });
+  const { problem, launch, sources } = error;
+  const needsScope = problem instanceof HostedWholeTargetRequiredError;
+  const retry = composeHostedRequest(basis, { sources, launch: needsScope ? { ...launch, scope: undefined } : launch });
+  const scope = needsScope ? [{ path: ["launch", "scope"], detail: `The session's whole-target choice, "whole-target".` }] : [];
+  const marks = !needsScope || problem.marksRequired ? [
+    { path: ["launch", "sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at this head." },
+    { path: ["launch", "marks"], detail: "The author's marks for every current criterion, the changed ones re-marked." },
+  ] : [];
+  const correction = needsScope ? 'Choose "whole-target" and resubmit the request'
+    : "Size the head with `arc review changeset resolve` for a launch, re-mark the criteria, then resubmit the request";
+  return reviewContinuation({ invariant: error.condition, correction, argv: ["arc", "review", "hosted", "request", "-"],
+    stdin: retry.stdin, supply: [...scope, ...marks, ...retry.supply] });
 }

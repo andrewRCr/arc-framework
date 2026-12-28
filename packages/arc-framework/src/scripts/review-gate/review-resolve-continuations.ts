@@ -64,10 +64,11 @@ export interface HostedLane { errand: boolean; launches: boolean; sources?: read
 function requestCompletePass(invariant: string, request: Request & { target: HostedRequestCommandInput["target"] },
   provider: HostedProviderId, lane: HostedLane, action?: HostedRequestCommandInput): ReviewContinuation {
   const { target, standardReview, ceilingOverride, additionalPassAuthorization, localCodeReaderUnavailable } = request;
-  const vehicle = lane.errand ? { kind: "errand" as const, standardReview } : action?.vehicle;
-  const invocation = vehicle?.kind === "errand" ? undefined : action?.invocation ?? request.invocation;
+  const vehicle = action?.vehicle;
+  const errandReview = lane.errand ? standardReview : undefined;
+  const invocation = lane.errand || vehicle?.kind === "errand" ? undefined : action?.invocation ?? request.invocation;
   return reviewContinuation({ invariant, correction: "Request it", argv: HOSTED_REQUEST_ARGV,
-    ...composeHostedRequest({ target, provider, vehicle, invocation, ceilingOverride, additionalPassAuthorization },
+    ...composeHostedRequest({ target, provider, vehicle, errandReview, invocation, ceilingOverride, additionalPassAuthorization },
       { launch: lane.launches, sources: lane.sources, wholeTarget: lane.wholeTarget, localCodeReaderUnavailable }) });
 }
 

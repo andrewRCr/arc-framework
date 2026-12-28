@@ -342,6 +342,7 @@ export const RoutedReviewObligationSchema = z.union([
     detail: z.string().min(1),
     scope: z.literal("singleton"),
     action: HostedRequestCommandInputSchema,
+    laterRead: LaterReviewSourceSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -349,6 +350,7 @@ export const RoutedReviewObligationSchema = z.union([
     scope: z.literal("errand"),
     action: HostedRequestCommandInputSchema,
     comparison: ReviewComparisonSchema.optional(),
+    laterRead: LaterReviewSourceSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),

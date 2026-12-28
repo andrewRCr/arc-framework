@@ -11,6 +11,7 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { HostedRequestActionSchema } from "../../src/scripts/review-gate/hosted/request.js";
 import { createReviewRequirement } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
+import { seedLocalReviewLaunch } from "./store/review-launch.js";
 import { recordOlderHostedAdmission } from "./store/hosted-admission.js";
 import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
@@ -465,5 +466,18 @@ export async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof 
       baseTipSha: target.diffBaseSha, requestId },
   }, []);
   await recordLocalResultConfirmation(store, workItem, outcome, outcome.endedAt);
+  return outcome;
+}
+
+/** seed a credited local predecessor for a published design unit */
+export async function seedSingletonPredecessor(fixture: Awaited<ReturnType<typeof hostedCheckout>>) {
+  const { workItem, readTarget } = fixture;
+  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected a singleton owner");
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: readTarget,
+    vehicle: { kind: "work-unit", identity: slug },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: workItem.uid, headSha: readTarget.headSha },
+  }));
+  await fixture.outcomes.create(outcome);
+  await seedLocalReviewLaunch(fixture.store, workItem, outcome);
   return outcome;
 }

@@ -76,7 +76,7 @@ export async function errandHostedRequestObligation(input: {
     detail: `${input.detail} The next hosted pass reviews complete coverage.`,
     action: composeHostedRequest({
       target: input.policyTarget, provider: provider.data,
-      vehicle: { kind: "errand", standardReview: projectStandardReview(input.result) },
+      errandReview: projectStandardReview(input.result),
       ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization,
     }, { launch, localCodeReaderUnavailable: input.localCodeReaderUnavailable }).stdin,
   };

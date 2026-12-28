@@ -135,6 +135,7 @@ async function readLocalObligation(input: LocalStatusInput, owner: LocalStatusOw
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   if (sources.length === 0) return readReviewOffStatus(coordinates, owner);
   const { target, candidate } = input.advance;
+  // the pull request identifies a possible reader, while the local head still needs publication
   return projectLaterReviewStatus({ sources, target: { ...target, pullRequest: candidate?.number ?? null },
     localCodeReaderUnavailable: input.localCodeReaderUnavailable, laterRead: "difference", route: { kind: "target", target } });
 }

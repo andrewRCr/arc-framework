@@ -301,7 +301,8 @@ Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLa
   if (input.workItem === undefined || input.judgment?.additionalPassAuthorization !== undefined) return {};
   const bound = resolveReviewInvocation(input);
   const headSha = input.target.headSha;
-  const closure = await readReviewClosure({ ...input, ...bound, owner: input.workItem, repositoryId: await bound.projectId(),
+  const repositoryId = await bound.projectId();
+  const closure = await readReviewClosure({ ...input, ...bound, owner: input.workItem, repositoryId,
     expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha), compareForSelection: true, readOnly: true,
     baseTipSha: input.baseTipSha });
   const laterRead = laterCodeReadBasis(closure);
@@ -311,8 +312,11 @@ Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLa
     return { owedPass, blocker: closure.blockers[0], owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
   }
   const { settings } = await readConfigSettings(input.cwd);
-  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  return { later: projectLaterReviewStatus({ ...input.judgment, sources, target: input.target, laterRead, route: input.statusRoute }) };
+  const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+  const published = { scope: "singleton" as const, passes, maxPasses, wholeTarget: await recordedHostedScope({ ...bound, workItem: input.workItem }, repositoryId) };
+  return { later: projectLaterReviewStatus({ ...input.judgment, sources, target: input.target, laterRead, route: input.statusRoute,
+    published }) };
 }
 
 /** the reservation a complete pass still owed at the published head takes, where publication reserved none */

@@ -50,6 +50,7 @@ import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { errandReviewBranchAtHead as branchAtHead, readOpenErrandLook, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
+import { producerReviewTerms } from "./runtime/owed-complete-pass.js";
 import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { projectGitReviewContributionApplicability } from "./policy/git-review-contribution-applicability.js";
 import { ReviewContributionApplicabilitySelectorSchema } from "./policy/review-contribution-applicability.js";
@@ -845,7 +846,8 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     const selectCorrectionSource = (actComparison?.kind === "difference" || actComparison?.kind === "conflicted-reapplication")
       && input.sourceId !== undefined && progress.status === "recorded" && progress.attempts.length === 0
       && progress.completedPasses > 0;
-    const comparisonRoute = await routeErrandComparison({ ...input, exec, comparison: actComparison, selectCorrectionSource });
+    const comparisonRoute = await routeErrandComparison({ ...input, ...grants, exec, comparison: actComparison, selectCorrectionSource,
+      standardReview: standing?.credited === undefined ? undefined : producerReviewTerms(standing.credited) });
     if (comparisonRoute !== undefined) return comparisonRoute;
     if (progress.status === "unrecorded") {
       return { state: "review-required", detail: "No standard review is recorded for this Errand head.", comparison };
@@ -1048,6 +1050,8 @@ function projectErrandComparisonRefusal(
 
 async function routeErrandComparison(input: ReviewInvocationInput & ReviewInvocationContext & {
   comparison?: ErrandStandingReview["comparison"]; target: ExactErrandStatusTarget; pullRequest: number;
+  standardReview?: Parameters<typeof readErrandDifferenceRoute>[0]["standardReview"];
+  ceilingOverride?: ReviewCeilingOverride;
   selectCorrectionSource: boolean; remote?: string; sourceId?: string; localCodeReaderUnavailable?: true;
 }): Promise<RoutedReviewObligation | undefined> {
   const { comparison } = input;

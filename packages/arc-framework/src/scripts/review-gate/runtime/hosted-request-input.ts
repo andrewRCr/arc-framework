@@ -54,13 +54,17 @@ export async function recordedHostedScope(input: { store?: Store; workItem?: Own
 
 /** compose the complete request and the reader judgment its printed step needs, if the caller has yet to give it */
 export function composeHostedRequest(
-  request: Omit<HostedRequestEnvelope, "coverage" | "schemaVersion">,
+  { errandReview, ...request }: Omit<HostedRequestEnvelope, "coverage" | "schemaVersion"> & {
+    errandReview?: Extract<NonNullable<HostedRequestEnvelope["vehicle"]>, { kind: "errand" }>["standardReview"];
+  },
   judgment: HostedRequestJudgment = {},
 ): { stdin: HostedRequestCommandInput; supply: ReviewContinuationSupply[] } {
   const { launch, sources, wholeTarget, localCodeReaderUnavailable } = judgment;
-  const base = { ...request, schemaVersion: 1 as const, coverage: "complete" as const };
-  if (!launch || request.vehicle?.kind === "delivery-member") return { stdin: base, supply: [] };
-  const follows = hostedFollowUpLaunch({ wholeTarget: request.vehicle?.kind === "errand" || wholeTarget, localCodeReaderUnavailable });
+  const vehicle = errandReview === undefined ? request.vehicle : { kind: "errand" as const, standardReview: errandReview };
+  const base = { ...request, schemaVersion: 1 as const, coverage: "complete" as const,
+    ...(vehicle === undefined ? {} : { vehicle }) };
+  if (!launch || vehicle?.kind === "delivery-member") return { stdin: base, supply: [] };
+  const follows = hostedFollowUpLaunch({ wholeTarget: vehicle?.kind === "errand" || wholeTarget, localCodeReaderUnavailable });
   const carried = launch === true ? follows : { ...follows, ...launch };
   const supply = carried.localCodeReaderUnavailable === undefined
     && sources?.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction === "local-prepare") === true
@@ -72,7 +76,7 @@ export function composeHostedRequest(
 
 /** a hosted request whose launch still needs the session's whole-target choice */
 export class HostedWholeTargetRequiredError extends ReviewOwnerSelectionError {
-  constructor() {
+  constructor(readonly marksRequired: boolean) {
     super("invalid-input", "The launch does not select the whole target for hosted review.",
       { text: 'To have the pull request\'s reviewer read the whole change, add launch.scope with the value "whole-target", then retry. '
         + "Otherwise recover the local reader, or obtain an Owner-accepted stop." });

@@ -8,12 +8,27 @@ import { reviewStatusRouteArgv, type ReviewStatusRoute } from "./status-route.js
 import { hostedSettlementRemedy, pendingHostedSettlementDetail } from "./hosted-settlement-stop.js";
 import type { PendingHostedSettlement } from "./hosted-response-completion.js";
 import { laterReadRemedy, selectReviewSources, type LaterReviewSource } from "./policy/review-source-eligibility.js";
+import { composeHostedRequest, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
+import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
+import type { StandardReviewCeilingOverrideSchema } from "./policy/review-ceiling-override.js";
+import type { LaunchedReviewPassProgress } from "./core/review-pass-allocation.js";
+import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
+import type { HostedProviderId } from "./hosted/request.js";
+
+type LaterPassConsequence = z.infer<typeof StandardReviewCeilingOverrideSchema>;
+type PublishedLaterRead = { passes?: LaunchedReviewPassProgress; maxPasses: number } & ({ scope: "singleton"; wholeTarget: boolean }
+  | { scope: "errand"; standardReview: StandardReviewObligationProjection });
+type LaterReadStatus = { state: "blocked" | "review-required"; laterRead: LaterReviewSource; detail: string }
+  | { state: "approval-required"; scope: PublishedLaterRead["scope"]; detail: string; consequence: LaterPassConsequence }
+  | { state: "review-required"; laterRead: Extract<LaterReviewSource, { kind: "hosted" }>; detail: string;
+    scope: PublishedLaterRead["scope"]; action: HostedRequestCommandInput };
 
 /** project the choice of reader for an exact later read without attempting dispatch */
-export function projectLaterReviewStatus(input: {
+export function projectLaterReviewStatus(input: Pick<ReviewStatusPolicyJudgment,
+  "sourceId" | "localCodeReaderUnavailable" | "ceilingOverride" | "additionalPassAuthorization"> & {
   sources: readonly string[]; target: NonNullable<Parameters<typeof selectReviewSources>[0]["target"]>;
-  localCodeReaderUnavailable?: true; sourceId?: string; laterRead: "fix" | "difference"; route: ReviewStatusRoute;
-}): z.infer<typeof ReviewDriverRefusalSchema> | { state: "blocked" | "review-required"; laterRead: LaterReviewSource; detail: string } {
+  laterRead: "fix" | "difference"; route: ReviewStatusRoute; published?: PublishedLaterRead;
+}): z.infer<typeof ReviewDriverRefusalSchema> | LaterReadStatus {
   const selection = selectReviewSources({
     sources: input.sources, target: input.target, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
     ...(input.sourceId === undefined ? {} : { invocation: { mode: "force", sourceId: input.sourceId } }),
@@ -23,7 +38,36 @@ export function projectLaterReviewStatus(input: {
   if (refused !== null) return refused;
   const laterRead = selection.laterRead;
   if (laterRead === undefined) throw new Error("Missing reader selection for the owed review.");
+  const provider = laterRead.kind === "hosted" ? laterRead.sources.find(source => selection.sources.includes(source)) : undefined;
+  const { target, published } = input;
+  if (laterRead.kind === "hosted" && provider !== undefined && published !== undefined && target.pullRequest !== null) {
+    const { repository, pullRequest, headSha } = target;
+    const { scope } = published;
+    return laterPassPastCeiling(input, { repository, pullRequest, headSha }, published)
+      ?? { state: "review-required", scope, laterRead, detail: "Request the complete hosted read of the later change.",
+        action: laterHostedAction(input, { repository, pullRequest, headSha }, published, provider) };
+  }
   return { state: laterRead.kind === "accepted-stop" ? "blocked" : "review-required", laterRead, detail: laterReadRemedy(laterRead) };
+}
+
+/** the Owner's decision a later complete pass needs first, where the ceiling is spent and no grant takes it */
+function laterPassPastCeiling(input: ReviewStatusPolicyJudgment, target: HostedRequestCommandInput["target"],
+  { scope, passes, maxPasses }: PublishedLaterRead): Extract<LaterReadStatus, { state: "approval-required" }> | undefined {
+  if (passes === undefined || passes.completePasses < maxPasses || input.ceilingOverride !== undefined
+    || input.additionalPassAuthorization !== undefined) return undefined;
+  return { state: "approval-required", scope,
+    detail: `The later change needs a complete hosted read, and ${passes.completePasses} of ${maxPasses} configured complete `
+      + "standard-review passes are used. Another needs an exact one-pass Owner override.",
+    consequence: { target, lane: "standard", exhaustedPassCount: passes.completedPasses, nextPass: passes.next } };
+}
+
+function laterHostedAction(input: ReviewStatusPolicyJudgment, target: HostedRequestCommandInput["target"],
+  published: PublishedLaterRead, provider: HostedProviderId) {
+  const { sourceId, ceilingOverride, additionalPassAuthorization, localCodeReaderUnavailable } = input;
+  const errandReview = published.scope === "errand" ? published.standardReview : undefined;
+  return composeHostedRequest({ target, provider, errandReview, ceilingOverride, additionalPassAuthorization,
+    ...(errandReview === undefined && sourceId !== undefined ? { invocation: { mode: "force", sourceId } } : {}) },
+  { launch: true, wholeTarget: published.scope === "singleton" && published.wholeTarget, localCodeReaderUnavailable }).stdin;
 }
 
 export const ReviewDriverRefusalReasonSchema = z.enum([

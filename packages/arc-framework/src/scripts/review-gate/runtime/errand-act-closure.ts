@@ -20,7 +20,10 @@ import { closureStepWithReturn, resolveAgain } from "../review-resolve-continuat
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
+import { createReviewCompositionContext } from "./composition-context.js";
 import { projectLaterReviewStatus } from "../status-driver-refusal.js";
+import type { StandardReviewObligationProjection } from "../policy/standard-review-projection-schema.js";
+import type { ReviewStatusPolicyJudgment } from "../status-judgment.js";
 import type { RoutedReviewObligation } from "../status.js";
 
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
@@ -100,9 +103,10 @@ export async function readOpenErrandLook(input: Invocation & {
 }
 
 /** project the full Errand's reader after an exact comparison orders a later read */
-export async function readErrandDifferenceRoute(input: Invocation & {
+export async function readErrandDifferenceRoute(input: Invocation & Pick<ReviewStatusPolicyJudgment,
+  "sourceId" | "localCodeReaderUnavailable" | "ceilingOverride" | "additionalPassAuthorization"> & {
   comparison: NonNullable<ReviewClosure["comparison"]>; target: { repository: string; headRef: string; headSha: string };
-  pullRequest: number; sourceId?: string; localCodeReaderUnavailable?: true;
+  pullRequest: number; standardReview?: StandardReviewObligationProjection;
 }): Promise<RoutedReviewObligation | undefined> {
   const { comparison } = input;
   if (!input.store.capabilities.stateOffBranch || (comparison.kind !== "difference" && comparison.kind !== "conflicted-reapplication")) {
@@ -110,10 +114,13 @@ export async function readErrandDifferenceRoute(input: Invocation & {
   }
   const { settings } = await readConfigSettings(input.cwd);
   if (settings["branch.protection"] !== "full") return undefined;
-  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   if (sources.length === 0) return { state: "settled", detail: "Standard review is off.", comparison };
-  const route = projectLaterReviewStatus({ ...input, target: { ...input.target, pullRequest: input.pullRequest },
-    sources, laterRead: "difference", route: { kind: "target", target: input.target } });
+  const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+  const { target, pullRequest, standardReview } = input;
+  const published = standardReview === undefined ? undefined : { scope: "errand" as const, passes, maxPasses, standardReview };
+  const route = projectLaterReviewStatus({ ...input, target: { ...target, pullRequest }, published,
+    sources, laterRead: "difference", route: { kind: "target", target } });
   return "reason" in route ? route : { ...route, comparison };
 }
 

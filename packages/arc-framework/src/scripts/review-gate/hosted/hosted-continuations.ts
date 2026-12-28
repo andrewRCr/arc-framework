@@ -38,8 +38,8 @@ function requestAgain(admission: Admission, judgment?: HostedRequestJudgment): R
   const { vehicle, target, sourceId: provider } = admission;
   return reviewContinuation({ invariant: "The host refused to complete the read, so a fresh read is owed.",
     correction: "Request the read again", argv: HOSTED_REQUEST_ARGV,
-    ...composeHostedRequest({ target, provider, vehicle: vehicle?.kind === "errand"
-      ? { kind: "errand", standardReview: vehicle.standardReview } : vehicle }, judgment) });
+    ...composeHostedRequest({ target, provider, vehicle: vehicle?.kind === "delivery-member" ? vehicle : undefined,
+      errandReview: vehicle?.kind === "errand" ? vehicle.standardReview : undefined }, judgment) });
 }
 
 function nameAfterAwait(_request: unknown, result: AwaitResult): ReviewContinuation | undefined {
@@ -64,10 +64,10 @@ export async function withLocalReaderJudgment(raw: unknown, handle: { vehicle?: 
   const { data } = result;
   if (data.state === "clean" && data.nextAction === "review-again" && readLaunch !== undefined) {
     const admission = data.handle.admission;
-    return { ...data, continuation: requestAgain(admission, await readLaunch(admission)) };
+    return { ...raw as object, continuation: requestAgain(admission, await readLaunch(admission)) };
   }
   if (data.state !== "findings" || data.responseSourceRef === undefined || !await readsLocally()) return raw;
-  return { ...data, continuation: respondContinuation({ kind: "hosted", attemptRef: data.responseSourceRef }, HOSTED_FOUND,
+  return { ...raw as object, continuation: respondContinuation({ kind: "hosted", attemptRef: data.responseSourceRef }, HOSTED_FOUND,
     { judgesLocalReader: true }) };
 }
 

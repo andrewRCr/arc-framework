@@ -31,11 +31,10 @@ import { createReviewCompositionContext } from "../../src/scripts/review-gate/ru
 import { observeHostedCompletion } from "../../src/scripts/review-gate/runtime/hosted-completion-observation.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { approveScenarioResponse, attestRead, olderCandidate, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
-import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import {
   slug, identity, branch, claimId, repositoryId, repository, pullRequest, timestamp, testTimeout, maxPasses,
-  interruptedExit, type ReceiptChanges, hostedCheckout, requestFromOlderAdmission, requestResult, seedConcludedLocalRead
+  interruptedExit, type ReceiptChanges, hostedCheckout, requestFromOlderAdmission, requestResult, seedConcludedLocalRead, seedSingletonPredecessor
 } from "../helpers/hosted-admission-e2e.js";
 import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 import { printedRespond } from "../helpers/printed-respond.js";
@@ -238,57 +237,6 @@ it("uses a credited hosted pair ahead of an older local pair", async () => {
     kind: "read", startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
   });
 }, testTimeout);
-
-it.each(["singleton", "errand"] as const)("routes a later comparison read on a %s from the session's reader availability", async vehicle => {
-  const fixture = await hostedCheckout("base-advances-cleanly", maxPasses, vehicle, "codex-pr, delegated-agent",
-    undefined, vehicle === "singleton");
-  const predecessor = vehicle === "errand" ? await seedConcludedLocalRead(fixture) : await seedSingletonPredecessor(fixture);
-  if (predecessor.requirement === undefined) throw new Error("Expected the earlier standard-review requirement");
-  const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = predecessor.requirement;
-  const request = { schemaVersion: 1, target: fixture.action.target, lane: "standard", completedPasses: 1, attempts: [],
-    standardReview: { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } };
-  const local = await fixture.resolve(request);
-  expect(JSON.parse(local.stdout), local.stdout + local.stderr).toMatchObject({
-    state: "ready", nextAction: "local-prepare", laterRead: { kind: "local", source: "delegated-agent" },
-    passBudget: { completePasses: 1, ceiling: maxPasses },
-  });
-  const premature = await fixture.request({ launch: await fixture.launchInput() });
-  expect(premature.exitCode, premature.stdout + premature.stderr).toBe(1);
-  expect(JSON.parse(premature.stdout)).toMatchObject({
-    diagnostics: [{ code: "delta-check-local-review-required" }],
-  });
-  const unavailable = await fixture.resolve({ ...request, localCodeReaderUnavailable: true });
-  expect(JSON.parse(unavailable.stdout), unavailable.stdout + unavailable.stderr).toMatchObject({
-    state: "ready", nextAction: "hosted-request",
-    laterRead: { kind: "hosted", sources: ["codex-pr"], scope: "whole-target", coverage: "complete" },
-  });
-  const status = await fixture.status("--local-code-reader-unavailable");
-  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
-  expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({
-    routedObligation: { state: "review-required", laterRead: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" } },
-  });
-  const launch = { ...await fixture.launchInput(), localCodeReaderUnavailable: true };
-  const requested = requestResult(await fixture.request({ launch }));
-  expect(requested.handle.admission).toMatchObject({ requestedCoverage: "complete", logicalPass: 2 });
-  await fixture.deliverReceipt({});
-  const returned = await fixture.awaitReview(requested.action);
-  expect(JSON.parse(returned.stdout), returned.stdout + returned.stderr).toMatchObject({
-    state: "clean", completion: { kind: "starting-point", startingPoint: { headSha: fixture.headSha } },
-  });
-  expect(await fixture.launchedProgress()).toMatchObject({ completePasses: 2 });
-}, 120_000);
-
-async function seedSingletonPredecessor(fixture: Awaited<ReturnType<typeof hostedCheckout>>) {
-  const { workItem, readTarget } = fixture;
-  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected a singleton owner");
-  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: readTarget,
-    vehicle: { kind: "work-unit", identity: slug },
-    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: workItem.uid, headSha: readTarget.headSha },
-  }));
-  await fixture.outcomes.create(outcome);
-  await seedLocalReviewLaunch(fixture.store, workItem, outcome);
-  return outcome;
-}
 
 it("settles a singleton's hosted reservation after a clean ordered local read at the ceiling", async () => {
   const fixture = await hostedCheckout("base-advances-cleanly", 1, "singleton", "codex-pr, delegated-agent");
