@@ -522,6 +522,29 @@ were traced for eight. Findings are those accepted for fixing at the pass, befor
 | `local-review-default`              | 15                | yes                        |
 | `frontline-lane-removal`            | 9                 | yes                        |
 
+## How the build is laid out
+
+Settled before the first task, so that parts built apart fit together. The code is the authority once it exists.
+
+- **`evals` is a package run from the repository root,** `python3 -m evals.harness <command>`. The harness uses the
+  standard library only. The runner and the coding tool sit in an environment of their own in the work folder, and the
+  harness starts them and never imports them.
+- **Paths are the same inside every sandbox:** the home is `/home/user` and the project sits in it under its own name. So
+  a project that holds its own full path still works when it is prepared in one sandbox, run in a second and scored in a
+  third.
+- **Each role has a home and a temporary folder that last for the attempt.** Its records are read from its own folder, so
+  tokens and calls are split by role without guessing from a model's name. The whole home lasts because the coding tool
+  also writes a settings file beside its configuration folder.
+- **The token's file is named by an environment variable, with no default path,** and no test can start the coding tool
+  outside the sandbox. A test's stand-in listens on `127.0.0.2`, since `127.0.0.1` is exempt from the proxy, so its
+  traffic takes the same way out as a real call would.
+- **The chain was tried once before the parts were built:** the runner, the launcher in place of the bundled program, an
+  inner box for each role, the forwarder and the runner's proxy, against a scripted stand-in and with no model call. The
+  agent's shell showed its own project, home and processes and none of the runner's files, and the person was offered no
+  tool.
+- **Each control's test is shown to fail** by a small patch that breaks only that behavior, applied before the task is
+  committed.
+
 ## What the task-list review settled
 
 Where the spec or the task list states a decision, its reason is there. This is what stands beside it.
