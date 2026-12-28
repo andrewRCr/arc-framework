@@ -260,7 +260,7 @@ refusal fails without the observation wherever the store alone would merge the o
   `store-runtime.ts` and the partial close. Read those files as they are on `main` before starting this task or the next
   three.
 
-    - `[ ]` **3.2.a Plan the entry's part again when a start goes again**
+    - `[x]` **3.2.a Plan the entry's part again when a start goes again**
         - `errand-start-entry.ts` checks the entry and plans its writes, and `writeTransform` in `store-runtime.ts` runs
           that plan again inside the claim. An ID drawn before the claim goes into every attempt.
         - A conflict that cannot be read, and so may be about another entry, stays open. A start of a member that is in
