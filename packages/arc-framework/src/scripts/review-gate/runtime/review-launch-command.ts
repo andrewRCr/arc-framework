@@ -125,7 +125,10 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   await requireRoutedLaunchCaptures(input, source.basis);
   const carried = await carryFixRound(submitted, input, source.basis, target, admission?.codeRead.requestId);
   const { recorded } = carried;
-  if (recorded !== undefined) return async () => { await confirmHead(); return recordedEnvelope(recorded); };
+  if (recorded !== undefined) return async () => {
+    await confirmHead();
+    return recordedEnvelope(recorded, [], await criteriaReadDesign(recorded.value, source, input.store));
+  };
   const { request } = carried;
   if (source.taskList !== undefined) requireMetCriteriaMarks(request.marks);
   if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission, carried.approval);

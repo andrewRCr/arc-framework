@@ -483,14 +483,20 @@ it("launches the bounded criteria read and records the answers from a criteria r
     error: { message: expect.stringContaining("releases only criteria fixes") },
     remedy: { argv: ["arc", "review", "launch", "-"], stdin: release.continuation.stdin },
   });
-  const launched = readResult(await f.cli(withResultJson(respondRefused.remedy.argv.slice(1)),
-    { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks: [] }), 0);
+  const launchInput = { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks: [] };
+  const launchArgv = withResultJson(respondRefused.remedy.argv.slice(1));
+  const launched = readResult(await f.cli(launchArgv, launchInput), 0);
   // the fix changed no criterion, so the launch keeps the earlier mark
   expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded", payload: { launch: {
     criteriaMarking: "re-mark-after-read", criteria: [{ state: "[x]", evidence: reviewed }],
     binding: { singleton: { headSha } }, criteriaFixWitness: { pass: 1, findingIds: ["coverage:F1"] }, criteriaRead: { fixesOf: 1 },
     postPublicationFixes: [{ fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true }],
   } } });
+  expect(launched.payload.design).toMatchObject([{ part: "spec", version: expect.any(String), content: expect.any(String) }]);
+  const replay = readResult(await f.cli(launchArgv, launchInput), 0);
+  expect(replay).toMatchObject({ state: "recorded", payload: {
+    launch: { id: launched.payload.launch.id }, design: launched.payload.design,
+  } });
 }, caseLimitMs);
 
 it("prints the criteria read handed off by a launch in text mode", async () => {
