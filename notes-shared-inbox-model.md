@@ -85,8 +85,8 @@ the session that owns the unit.
 - **Stops that stay:**
     - Tasks that edit workflow, strategy or rule text wait until `review-orchestration-right-sizing` lands, because its
       last phase rewrites the same files. Then merge `main`, and take 4.5, 4.6, 5.3 to 5.7 and Phase 6. The Errand code
-      does not wait: this branch holds that unit's pushed branch, so 3.2 to 3.5, 3.7, 4.4.b, 4.4.c and the rest of 5.2.b
-      build on it. This unit cannot land before that one.
+      does not wait: this branch holds that unit's pushed branch, so 3.2 to 3.5, 3.7, 4.4.b and 4.4.c build on it. This
+      unit cannot land before that one.
     - 5.6.a: raising a row of today's commands in `store-cli-counts.e2e.test.ts`.
     - 6.4.b: the Owner reads the drafted opening sentences before they are saved.
     - 6.4.c: deleting working-memory entry `a84df9d5`, and queuing the two entries that wait for a date.
@@ -94,12 +94,6 @@ the session that owns the unit.
 
 ### What later tasks need
 
-- **5.2.b** is built but for the Errand commands. Each writes an inbox and drops the write's result: a start (task 3.2),
-  an abandon (3.4.b) and a partial close (3.4.c). Each calls `fillingListWarnings` (`lib/store/filling-lists.ts`) with
-  that result.
-- **3.4.b's tests** also take the two cases of inbound entry `d12a933d`, where another clone's change arrives through the
-  abandon's own pull: an entry that the plan never saw is returned, and an edited one comes back with its new text.
-  Remove the entry when 3.4.b closes.
 - **5.4.b:** `draft-design.md`'s readiness pass removes an inbound entry only after its edits are confirmed stored, and
   only while the entry's ID and version still match (#1607). A contract test holds both. `arc entry remove` has to keep
   them, and the test changes with it.
