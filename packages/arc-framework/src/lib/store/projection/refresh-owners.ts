@@ -2,7 +2,7 @@
 import { OwnerIdentitySchema, recordReferences, sameOwner, sameReference, type OwnerIdentity, type RecordReference } from "../identity.js";
 import { identifyArcFileAddress, inFlightItemOfGroup } from "../../layout/index.js";
 import type { StoreRecord } from "../read.js";
-import { desiredProjectionPaths, isClaimedProjectionOwner, projectionRecordPath, type DesiredProjection } from "./desired-paths.js";
+import { desiredProjectionPaths, isClaimedPrimary, isClaimedProjectionOwner, projectionRecordPath, type DesiredProjection } from "./desired-paths.js";
 import { projectionListingComplete, projectionListingDiagnostics, type ProjectionInventory } from "./inventory.js";
 import { loadProjectionGroups, loadProjectionPathGroup } from "./index-memory.js";
 import { retainUncertainProjectionPaths } from "./placement-evidence.js";
@@ -131,22 +131,24 @@ async function readOwnPrimary(input: ProjectionRefreshPlanInput, records: StoreR
   if (claimants === null) return { primary: null, unavailable: true };
   records.push(...claimants);
   const listed = records.find(record => (record.reference.kind === "work-item/meta" || record.reference.kind === "work-item/record")
-    && isClaimedProjectionOwner(input.root, record.reference.owner) && record.placement?.kind === "active");
+    && isClaimedPrimary(input.root, record.reference) && record.placement?.kind === "active");
   if (listed !== undefined) return { primary: listed, unavailable: false };
+  // an Errand is placed only where its own listing brings it, and a design unit with its slug makes a read by name refuse
+  if (input.root.claimKind !== "work-unit") return { primary: null, unavailable: false };
   // A UID-bound claim names its own unit exactly; only a claim without one reads by slug.
   const uid = input.root.claimUid === undefined ? {} : { uid: input.root.claimUid };
   const reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: input.root.claim, ...uid }));
   const read = await input.source.read({ reference });
   if (read.status === "ok") return { primary: read.result.placement?.kind === "active"
-    && isClaimedProjectionOwner(input.root, read.result.reference.owner) ? read.result : null, unavailable: false };
+    && isClaimedPrimary(input.root, read.result.reference) ? read.result : null, unavailable: false };
   const unavailable = read.refusal.code !== "not-found";
   if (unavailable) input.root.context.report?.({ path: input.root.checkout, copy: null, mark: markStoreRefusal(read.refusal) });
   return { primary: null, unavailable };
 }
 
 /**
- * A claim with no UID matches by slug alone, so the live units the index holds under it are read beside the listed ones,
- * letting the plan see a same-slug unit as a clash rather than as its own.
+ * A claim with no UID matches by slug and kind alone, so the live units the index holds under it are read beside the
+ * listed ones, letting the plan see a same-slug unit as a clash rather than as its own.
  * @returns The claimants' active primaries the listing lacked, or null when one could not be read.
  */
 async function readIndexedClaimants(input: ProjectionRefreshPlanInput, records: readonly StoreRecord[]): Promise<StoreRecord[] | null> {
@@ -154,7 +156,7 @@ async function readIndexedClaimants(input: ProjectionRefreshPlanInput, records: 
   if (input.root.claimUid !== undefined) return found;
   const indexed = Object.values(input.index.entries).flatMap(entry => entry.kind === "record"
     && (entry.reference.kind === "work-item/meta" || entry.reference.kind === "work-item/record")
-    && isClaimedProjectionOwner(input.root, entry.reference.owner) ? [entry.reference] : [])
+    && isClaimedPrimary(input.root, entry.reference) ? [entry.reference] : [])
     .filter((reference, at, all) => all.findIndex(other => sameReference(other, reference)) === at
       && !records.some(record => sameReference(record.reference, reference)));
   for (const reference of indexed) {

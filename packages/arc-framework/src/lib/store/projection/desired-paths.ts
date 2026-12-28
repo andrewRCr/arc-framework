@@ -35,10 +35,18 @@ export interface DesiredProjection {
 /** The checkout's claim: its slug, with the marker's UID wherever the marker records one. */
 export interface ProjectionClaim { readonly claim: string | null; readonly claimUid?: string }
 
-/** Whether an owner is the claimed work unit, never another live unit that shares its slug. */
+/** whether the claim could name an owner, by its slug and by the UID a design unit's marker holds, whatever the owner's kind */
 export function isClaimedProjectionOwner(claim: ProjectionClaim, owner: OwnerIdentity): boolean {
   if (owner.type !== "work-item" || claim.claim === null || owner.name !== claim.claim) return false;
   return claim.claimUid === undefined || owner.uid === undefined || owner.uid === claim.claimUid;
+}
+
+/**
+ * whether a primary is the checkout's own. an Errand's marker holds no UID, so only its kind tells it from a design unit
+ * with its slug. a partial Errand keeps no stored record, so none is its own.
+ */
+export function isClaimedPrimary(root: Pick<ProjectionRootState, "claim" | "claimUid" | "claimKind">, reference: RecordReference): boolean {
+  return root.claimKind === (reference.kind === "work-item/meta" ? "work-unit" : "errand") && isClaimedProjectionOwner(root, reference.owner);
 }
 
 /**
@@ -57,7 +65,7 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
   readonly restoring?: boolean;
 } = {}): Promise<DesiredProjection> {
   const primaries = inventory.records.filter(record => record.reference.kind === "work-item/meta" || isErrand(record));
-  const matches = primaries.filter(record => isClaimedProjectionOwner(root, record.reference.owner) && record.placement?.kind === "active");
+  const matches = primaries.filter(record => isClaimedPrimary(root, record.reference) && record.placement?.kind === "active");
   const own = matches.length === 1 ? matches[0]?.reference.owner ?? null : null;
   if (matches.length > 1) root.context.report?.({ path: root.checkout, copy: null, mark: claimClashMark(root.claim, matches) });
   const replanned = options.scope?.owners;

@@ -11,15 +11,21 @@ import { projectionProcessState } from "./projection/process-state.js";
 
 /** Resolve active context only for a root whose selected operational store is off branch. */
 export async function resolveCheckoutLayoutContext(checkoutRoot: string): Promise<ActiveLayoutContext | undefined> {
-  return projectionProcessState().capabilities.get(checkoutRoot) === true ? readCheckoutLayoutContext(checkoutRoot) : undefined;
+  return (await resolveCheckoutContext(checkoutRoot))?.layout;
+}
+
+/** that context with what its claim names, for a caller placing an item that could share the claim's slug */
+export async function resolveCheckoutContext(checkoutRoot: string): Promise<ProjectionCheckoutContext | undefined> {
+  return projectionProcessState().capabilities.get(checkoutRoot) === true ? readCachedCheckoutContext(checkoutRoot) : undefined;
 }
 
 /** Read this command's cached claim; absent and terminal claims own no active folder. */
 export async function readCheckoutLayoutContext(checkoutRoot: string, options: { fresh?: boolean } = {}): Promise<ActiveLayoutContext> {
-  const contexts = projectionProcessState().layoutContexts;
-  const existing = options.fresh ? undefined : contexts.get(checkoutRoot);
-  if (existing !== undefined) return existing;
-  return (await readProjectionCheckoutContext(checkoutRoot)).layout;
+  return (await (options.fresh ? readProjectionCheckoutContext(checkoutRoot) : readCachedCheckoutContext(checkoutRoot))).layout;
+}
+
+function readCachedCheckoutContext(checkoutRoot: string): Promise<ProjectionCheckoutContext> {
+  return projectionProcessState().layoutContexts.get(checkoutRoot) ?? readProjectionCheckoutContext(checkoutRoot);
 }
 
 /** Fresh projection coordinates retain the marker UID outside the shared layout value. */
@@ -30,15 +36,14 @@ export interface ProjectionCheckoutContext {
   readonly claimKind?: "work-unit" | "errand" | "partial-errand";
 }
 
-/** Re-read marker and layout together, caching only the shared layout shape for ordinary path readers. */
+/** Re-read marker and layout together, caching both for the command's later path readers. */
 export async function readProjectionCheckoutContext(checkoutRoot: string): Promise<ProjectionCheckoutContext> {
   const contexts = projectionProcessState().layoutContexts;
   const pending = readFreshCheckoutLayoutContext(checkoutRoot);
-  const layout = pending.then(result => result.layout);
-  contexts.set(checkoutRoot, layout);
-  try { return (await Promise.all([pending, layout]))[0]; }
+  contexts.set(checkoutRoot, pending);
+  try { return await pending; }
   catch (error) {
-    if (contexts.get(checkoutRoot) === layout) contexts.delete(checkoutRoot);
+    if (contexts.get(checkoutRoot) === pending) contexts.delete(checkoutRoot);
     throw error;
   }
 }
