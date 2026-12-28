@@ -82,7 +82,10 @@ it("shares one Git read per form between readers under the same comparison lock"
   const h = await pendingPublication();
   const { exec, reads } = observeGit(h);
   namedReads.mockImplementation(() => {});
-  afterRead.mockImplementationOnce(async () => {
+  let locked = false, changed = false;
+  afterRead.mockImplementation(async () => {
+    if (!locked || changed) return;
+    changed = true;
     await h.a.git(["remote", "set-url", "origin", h.b.root]);
     expect((await h.a.git(["remote", "get-url", "origin"])).stdout.trim()).toBe(h.b.root);
   });
@@ -90,15 +93,19 @@ it("shares one Git read per form between readers under the same comparison lock"
   const ports: RefStorePorts = { ...h.a.ports, exec, lock: async (ref, waitMs) => {
     const release = await h.a.ports.lock(ref, waitMs);
     if (ref !== "layout") return release;
+    locked = true;
     return async () => {
+      locked = false;
       try { await h.a.git(["remote", "set-url", "origin", h.origin]); }
       finally { await release(); }
     };
   } };
   const result = success(await createRefStore(ports).push());
   expect(result.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-  expect(namedReads.mock.calls[0]).toEqual([[h.origin], [h.origin]]);
-  expect(reads).toEqual([...readsFor(h.origin), ...readsFor(h.origin)]);
+  expect(changed).toBe(true);
+  // one check for a single push address before the lock, then admission and tracking under it
+  expect(namedReads.mock.calls).toEqual(Array.from({ length: 3 }, () => [[h.origin], [h.origin]]));
+  expect(reads).toEqual([...readsFor(h.origin), ...readsFor(h.origin), ...readsFor(h.origin)]);
 });
 
 it("sees replacement URLs under the comparison lock after publication", async () => {
@@ -124,8 +131,8 @@ it("sees replacement URLs under the comparison lock after publication", async ()
   expect(result.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect((await h.remote("git", ["for-each-ref", "--format=%(objectname)", stateRef])).stdout.trim()).not.toBe("");
   expect((await h.a.git(["for-each-ref", "--format=%(objectname)", trackingRef])).stdout.trim()).toBe("");
-  expect(namedReads.mock.calls).toEqual([[[h.origin], [h.origin]], [[h.b.root], [h.b.root]]]);
-  expect(reads).toEqual([...readsFor(h.origin), ...readsFor(h.b.root)]);
+  expect(namedReads.mock.calls).toEqual([[[h.origin], [h.origin]], [[h.origin], [h.origin]], [[h.b.root], [h.b.root]]]);
+  expect(reads).toEqual([...readsFor(h.origin), ...readsFor(h.origin), ...readsFor(h.b.root)]);
 });
 
 it("reads fresh URLs after the operation changes its own configuration", async () => {

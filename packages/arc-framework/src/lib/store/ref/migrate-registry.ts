@@ -12,6 +12,7 @@ import { quoteShellArgument } from "../../release/commit-message-retry.js";
 import type { MoveTransports } from "./migrate-record.js";
 import { listRemoteRefs } from "./remote-listing.js";
 import { migrationTransportTarget } from "./migrate-remote-target.js";
+import { readRemoteNames } from "./effective-transport.js";
 
 /** Preserve the exact captured tree and attribute the move to its actual project. */
 export async function commitMigrationRegistry(code: RefBackendContext, parent: string, action: "move-remote" | "forward"): Promise<string> {
@@ -53,6 +54,10 @@ export async function directPublicationRemedy(code: RefBackendContext, transport
   if (owner.status !== "ok" || owner.result.type !== "project" || !owner.result.uid) return undefined;
   const listed = await listRemoteRefs(code, await migrationTransportTarget(code, source.fetchUrl, "fetch"), ["refs/arc/*"]);
   if (listed.status !== "ok" || listed.tips.size !== 0) return undefined;
+  // the separate store has none of this repository's remotes, so a name would read as a path there
+  if (destination.repository === "backing" && (await readRemoteNames(code)).includes(destination.url)) {
+    return { text: `storage.backing_repository holds the name of the remote ${destination.url}. Set it to that remote's address, then retry the move.` };
+  }
   const target = quoteShellArgument(destination.name);
   const off = `arc store remote ${quoteShellArgument(source.name)} off`;
   const setPointer = destination.repository === "backing" && pointer === null

@@ -3,6 +3,7 @@
 import type { Store } from "../contract.js";
 import type { StoreCommandResult, StoreRemoteResult, StoreRemoteView } from "../commands.js";
 import type { RefBackendContext } from "./context.js";
+import type { Remedy } from "../refusal.js";
 import { displayRemoteAddress } from "../remote-address.js";
 import { quoteShellArgument } from "../../release/commit-message-retry.js";
 import { ambiguousDesignation, readRefDesignation, statePublisher, type RefDesignation } from "./designation.js";
@@ -44,21 +45,24 @@ function otherPublisherRefusal(designation: RefDesignation, setting: LayoutSetti
     .find(({ name, role, repository }) => name !== setting.remote && role === "push" && (name !== "backing" || repository === "backing"));
   if (setting.role === "push" && other) return { status: "refused", refusal: { code: "role-conflict", class: "recoverable",
     condition: `${other.name} is the configured state publisher.`,
-    remedy: { text: otherPushRemedy(other.repository, setting.remote), argv: ["arc", "store", "migrate", "--to", setting.remote] } } };
+    remedy: otherPushRemedy(other.repository, setting.remote) } };
 }
 
-function otherPushRemedy(repository: "code" | "backing", remote: string): string {
-  const operand = /^[\w][\w./-]*$/u.test(remote) ? remote : quoteShellArgument(remote);
+/** an address given in place of a name can hold a password, so its remedy repeats neither it nor a command with it */
+function otherPushRemedy(repository: "code" | "backing", remote: string): Remedy {
+  const hidden = displayRemoteAddress(remote) !== remote, holder = hidden ? "that address" : remote;
+  const operand = hidden ? "with that address" : /^[\w][\w./-]*$/u.test(remote) ? remote : quoteShellArgument(remote);
   const move = `Run arc store migrate --to ${operand} to move state and its designation.`;
-  return repository === "code" ? move
-    : `${move} If the backing repository is gone and ${remote} holds the project's state, run arc store migrate --leave-source --to ${operand}.`;
+  const text = repository === "code" ? move
+    : `${move} If the backing repository is gone and ${holder} holds the project's state, run arc store migrate --leave-source --to ${operand}.`;
+  return hidden ? { text } : { text, argv: ["arc", "store", "migrate", "--to", remote] };
 }
 
 async function applyCodeSetting(context: RefBackendContext, store: Store, designation: RefDesignation,
   setting: LayoutSetting, ownState?: boolean): Promise<StoreRemoteResult> {
   const codeRemotes = designation.codeRemotes.filter(({ name }) => name !== "backing");
   const remote = codeRemotes.find(({ name }) => name === setting.remote);
-  if (!remote) return remoteRefusal("request-invalid", `Remote ${setting.remote} is not configured.`);
+  if (!remote) return remoteRefusal("request-invalid", `Remote ${displayRemoteAddress(setting.remote)} is not configured.`);
   const pointer = setting.role === "push" ? await context.backingRepository() : null;
   if (pointer && !ownState) return { status: "confirmation-needed", repository: pointer,
     condition: `Publish this clone's store on ${setting.remote} instead of ${pointer}: everything it holds, including any project state pulled from that repository, stays published.`,

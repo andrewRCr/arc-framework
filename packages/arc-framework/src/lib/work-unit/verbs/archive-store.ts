@@ -178,7 +178,7 @@ async function publishArchive(store: Store, retry: string, settlement: ArchiveSe
 }
 
 function archivePublicationFailure(retry: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
-  const prefix = result.destination ? `State push to ${result.destination.remote} failed: ` : "";
+  const prefix = failedPushPrefix(result);
   for (const publication of result.publishes) {
     if (!archiveFamilies(publication.families)) continue;
     if (publication.status === "failed") return persistedFailure(retry, prefix + publication.failure.condition, publication.failure.remedy);
@@ -187,11 +187,15 @@ function archivePublicationFailure(retry: string, result: PushResult): Extract<A
   return undefined;
 }
 
+function failedPushPrefix({ destination }: PushResult): string {
+  return destination ? `State push to ${destination.remote} failed: ` : "";
+}
+
 function archiveFamilies(families: readonly string[]): boolean { return families.includes("work-item") || families.includes("cohort"); }
 
 function archivePublicationHold(retry: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
   for (const pull of result.pulls) {
-    if (pull.status === "failed" && pull.role !== "read") return persistedFailure(retry, pull.failure.condition, pull.failure.remedy);
+    if (pull.status === "failed" && pull.role !== "read") return persistedFailure(retry, failedPushPrefix(result) + pull.failure.condition, pull.failure.remedy);
   }
   const state = result.states.find((entry) => entry.status === "no-identity" && archiveFamilies(entry.families));
   if (state?.status === "no-identity") return persistedFailure(retry, "Archive publication lacks its required identity.", state.remedy);

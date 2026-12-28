@@ -212,14 +212,15 @@ function pushOutcomeFailure(context: RefBackendContext, outcome: Exclude<PushCla
 async function publishCheckedListing(context: RefBackendContext, remote: RefRemoteDesignation, designation: RefDesignation,
   listing: RefPushListing, merged: ReadonlyMap<string, string>, loop: PushLoop):
   Promise<PushClassification | "retry" | StatePushFailure> {
+  const source = context.repository?.source ?? context;
+  const stillDesignated = async () => JSON.stringify(await readRefDesignation(source)) === JSON.stringify(designation);
   const designatedTarget = async () => {
     const target = await refPushTarget(context, remote, designation);
-    const source = context.repository?.source ?? context;
-    return JSON.stringify(await readRefDesignation(source)) === JSON.stringify(designation) ? target : null;
+    return await stillDesignated() ? target : null;
   };
   if (!await pushListingIncludesTracking(context, listing, merged)) return "retry";
-  if (listing.changes.length === 0) return await designatedTarget() === null ? "retry" : { status: "ok", message: "" };
-  const owner = remote.repository === "backing" ? context : context.repository?.source ?? context;
+  if (listing.changes.length === 0) return await stillDesignated() ? { status: "ok", message: "" } : "retry";
+  const owner = remote.repository === "backing" ? context : source;
   const { pushUrls } = await resolveTransport(remote.name, "push", () => readRemoteTransports(owner, remote.name));
   const addresses = [...new Set(pushUrls)], [address] = addresses;
   if (addresses.length > 1) return multiplePushAddresses(remote.name, addresses, owner.repository?.gitDir);

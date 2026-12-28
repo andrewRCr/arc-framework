@@ -38,6 +38,36 @@ it("omits user information when the destination given as an address has several 
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "store", refusal: { code: "multiple-push-addresses",
     condition: "Remote https://example.invalid/state has multiple push addresses: https://example.invalid/state, https://second.invalid/state." } } });
   expect(JSON.stringify(refused)).not.toMatch(/name:|secret/u);
+  // Git knows no remote by the shortened address, so the remedy names no command for it
+  expect(refused).toMatchObject({ refusal: { refusal: { remedy: { text: expect.stringMatching(/^Leave one push address for https:\/\/example\.invalid\/state in Git's configuration\. Then retry/u) } } } });
+}, timeout);
+
+it("omits user information when an address is given where a remote's name belongs", async () => {
+  const h = await switchFixture("code", "upstream"), address = "https://name:secret@example.invalid/state";
+  const conflict = await invokeStoreRemote([address, "push"], { cwd: h.a.root, ports: h.ports });
+  expect(conflict.output).toBe("role-conflict: origin is the configured state publisher.\n"
+    + "Run arc store migrate --to with that address to move state and its designation.\n");
+  expect(conflict.result).toMatchObject({ refusal: { remedy: expect.not.objectContaining({ argv: expect.anything() }) } });
+  const unknown = await invokeStoreRemote([address, "off"], { cwd: h.a.root, ports: h.ports });
+  expect(unknown.output).toContain("request-invalid: Remote https://example.invalid/state is not configured.\n");
+  expect(JSON.stringify([conflict, unknown])).not.toMatch(/name:|secret/u);
+}, timeout);
+
+it("asks for an address when the tracked backing repository is a remote's name", async () => {
+  const h = await refSyncFixture("default"), destination = join(h.a.root, "team.git");
+  await h.a.exec("git", ["init", "--bare", destination]);
+  await h.a.exec("git", ["remote", "add", "team", destination]);
+  let pointer = "team";
+  const ports = { ...h.a.ports, backingRepository: async () => pointer };
+  success(await createRefStore(ports).write({ action: "put", reference: identity, expected: null, content: JSON.stringify({ projectId }), provenance }));
+  const remedy = async (): Promise<string> => {
+    const outcome = await invokeStoreMigrate(["--to", "backing"], ports);
+    if (outcome.status !== "refused" || outcome.refusal.code !== "store") throw new Error("The move should stop for its empty source");
+    return outcome.refusal.refusal.remedy.text;
+  };
+  expect(await remedy()).toBe("storage.backing_repository holds the name of the remote team. Set it to that remote's address, then retry the move.");
+  pointer = destination;
+  expect(await remedy()).toBe("Run arc store remote 'origin' off, then arc store remote 'backing' push, then arc sync to start publishing state there.");
 }, timeout);
 
 it.each(["empty", "split addresses", "state held remotely", "no local identity", "separate layout", "different pointer", "matching pointer",

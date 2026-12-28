@@ -8,7 +8,7 @@ import { identity, projectId, provenance } from "../helpers/store/remote-move.js
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
 
-it("keeps a saved archive for retry and prints one receiver for both closing pushes", async () => {
+it("names the remote in each failed push of a saved archive, then prints one receiver for both closing pushes", async () => {
   const h = await refSyncFixture();
   const cli = await repairCliFixture();
   const cohort = RecordReferenceSchema.parse({ kind: "cohort/document", owner: { type: "cohort", name: "group" } });
@@ -22,15 +22,22 @@ it("keeps a saved archive for retry and prints one receiver for both closing pus
   const sibling = success(await h.a.store.write({ action: "put", expected: null, provenance, placement: { kind: "active" },
     reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "sibling" } }),
     content: renderMetaFile("sibling", { state: "Active", owner: "andrew", workClass: "Light", currentWorkflow: "process-task-loop", cohort: "group" }) }));
+  await h.a.git(["remote", "set-url", "origin", join(h.a.root, "missing.git")]);
+  const unreachable = await repairCli(cli, ["archive", "example", "--yes", "--pr-url", "https://github.com/o/r/pull/1"], { store: h.a.store });
+  expect(unreachable.exitCode).toBe(1);
+  const unreached = unreachable.stdout + unreachable.stderr;
+  expect(unreached).toContain("Archive persisted; completion is pending: State push to origin failed: fatal: ");
+  await h.a.git(["remote", "set-url", "origin", h.origin]);
+  const retry = /arc archive (\S+)/u.exec(unreached)?.[1];
+  expect(retry).toBe("uid" in made.reference.owner ? made.reference.owner.uid : undefined);
   const mirror = join(h.a.root, "mirror.git");
   await h.a.exec("git", ["init", "--bare", mirror]);
   for (const address of [h.origin, mirror]) await h.a.git(["config", "--add", "remote.origin.pushurl", address]);
-  const stopped = await repairCli(cli, ["archive", "example", "--yes", "--pr-url", "https://github.com/o/r/pull/1"], { store: h.a.store });
+  const stopped = await repairCli(cli, ["archive", retry ?? ""], { store: h.a.store });
   expect(stopped.exitCode).toBe(1);
   const failure = stopped.stdout + stopped.stderr;
   expect(failure).toContain("Archive persisted; completion is pending: State push to origin failed: Remote origin has multiple push addresses:");
-  const retry = /arc archive (\S+)/u.exec(failure)?.[1];
-  expect(retry).toBe("uid" in made.reference.owner ? made.reference.owner.uid : undefined);
+  expect(failure).toContain(`arc archive ${retry}`);
   const saved = success(await h.a.store.read({ reference: made.reference }));
   if (saved.placement?.kind !== "completed") throw new Error("Expected the saved archive");
   if (!sibling.version) throw new Error("Expected the sibling version");

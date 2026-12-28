@@ -111,6 +111,22 @@ it("names the address of an accepted push when the store has to be reopened befo
   expect((await remote("git", ["for-each-ref", "--format=%(refname)", ref])).stdout).toBe(ref);
 }, timeout);
 
+it.each(["origin", "backing", "secondary"] as const)("looks up no push address for %s when there is nothing to send", async kind => {
+  const { publisher, name, configure } = await refPublicationFixture(kind), { ports } = publisher;
+  success(await publisher.store.write(record));
+  success(await publisher.store.push());
+  const lookups: string[][] = [];
+  const store = createRefStore({ ...ports, exec: async (...args) => {
+    if (args[1].includes("--push") || args[1].includes("show")) lookups.push(args[1]);
+    return ports.exec(...args);
+  } });
+  await configure(["config", `remote.${name}.pushurl`, "two\nlines"]);
+  const { output } = makeCapturingSyncOutput();
+  expect(await runStateLeg({ store, cwd: publisher.root, context: makeInteractionContext(), output }))
+    .toMatchObject({ failed: false, state: { push: { result: "noop", remote: name } } });
+  expect(lookups).toEqual([]);
+}, timeout);
+
 it("shows the publisher and distinct tracked pointer in sync and remote inspection", async () => {
   const { publisher, origin } = await refPublicationFixture("origin");
   const pointer = "https://reader:token@example.invalid/state";
