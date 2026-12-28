@@ -1,0 +1,108 @@
+findings:
+  - title: "A missing Windows shard can release a hidden case even when every other shard reports"
+    severity: major
+    locus: "Spec §8.4:490–502, Stated limits:842–844, criterion 19, Task 6.3.R:813–823, task criteria:995–1000, notes:2082–2090"
+    evidence: >-
+      .github/workflows/full-portability.yml:49–66,142–151,193–206 runs 14 Windows shards and a separate timing job.
+      In packages/arc-framework/src/lib/time-limit-derivation/runs.ts:47–89, `selectNights` accepts completed
+      runs and `readReports` counts platforms from any matching archive. In review-probes/a13-fc2.mjs,
+      `decidePortability` returned green for a listed suite error with a skipped child and red for a subsequent night
+      missing just that shard. With three such green nights outside a one-night window, `readDerivation` returned
+      identical evidence to a history with no failures. All platforms appeared. `mapRows` located the case through
+      Linux and macOS, `readStops` found no hold and `fitClasses` allowed 500 ms, cutting Windows from 4,000 to 1,000 ms.
+    rationale: >-
+      Platform presence says nothing about coverage of the affected file. The guard also passed with just a Windows
+      timing report. Withhold the affected decreases and re-read the relevant nightly evidence when the window
+      cannot establish that the case ran after the fix.
+    fails: "F1 closure and completeness under the review bar for histories the code cannot witness."
+
+  - title: "An older pass or a branch dispatch can clear the hold while every counted night still hides the case"
+    severity: major
+    locus: "Spec §§6:353–361, 8.4:490–502 and Stated limits:842–844, Task 6.3.R:816–823, notes:2082–2090"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/, samples.ts:87–105 `addRow` groups by platform,
+      file and full name. In timeouts.ts:173–190 `classifyRecord` skips ordinary setup errors. In
+      review-probes/a13-fc2.mjs all three counted nights retained the Windows suite's own listed setup error and
+      skipped child. Adding a 600 ms Windows pass from before those nights or from a named branch dispatch left
+      no mapping or timeout hold. With a 400 ms Linux pass, `fitClasses` selected 500 ms and `fitFactors` measured
+      1.5 against the current 2. Both decreases individually cover every sample at margin 1.2.
+    rationale: >-
+      The new no-passing-sample condition uses sizing evidence as proof of recovery. Either pass can disqualify
+      the child from protection while the failure is still visible. Keep the duration in the fit and require
+      a re-read before lowering when the fix and subsequent nightly execution are unproven.
+    fails: "F2 closure and new failure. The revised definition can defeat the protection required by Stated limits."
+
+  - title: "The factor acceptance checks can pass with a slow named-run sample or a timeout hold"
+    severity: major
+    locus: "Spec criterion 19:916–923 and task criteria:995–1000 against §8.4:490–502, Task 6.3.R:813–823 and ADR-058:75–78"
+    evidence: >-
+      Both checklists say a case has passing samples there that still fit. Only the declaration and default clause
+      explicitly requires every sample to fit with margin and no exclusions. In review-probes/a13-fc2.mjs,
+      packages/arc-framework/src/lib/time-limit-derivation/factors.ts:37–65 `fitFactors` measured 1.5 from one case.
+      Another mapped case at the Linux ratio floor had Windows passes of 400, 500 and 800 ms. The proposed 750 ms
+      covers the first two but the named pass needs 960 ms. In a second fixture every pass fit, yet stops.ts:204–246
+      `heldCases` held both cases after a hook timeout.
+    rationale: >-
+      Checking for fitting samples per case can accept a subset and overlook a separate hold. Carry the full
+      factor predicate into both checklists, requiring a measured pass per affected case, every local sample to
+      fit with margin and no hold.
+    fails: "F3/F4 propagation and completeness. The factor checks remain weaker than the rule they verify."
+
+  - title: "Section 6 still promises a table record for unchanged runs"
+    severity: minor
+    locus: "Spec §6:353–356 versus §8.6:547–549 and Task 6.3.R:824,830–831"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/derive.ts:137–152, `prepareRaises` returns the prior
+      record when unchanged. In review-probes/a13-fc2.mjs selecting night 91 or 92 alongside dispatch 94 returned
+      run 70 both times and wrote nothing.
+    rationale: >-
+      The general recording promise omits the unchanged path. Scope it to recorded writes and point to the
+      printed selection for unchanged lists. The revised task already requires that output, so no implementation changes.
+    fails: "F5 propagation. The two descriptions still disagree about where to find the inputs."
+
+  - title: "The store example still promises a decrease listing on the next derivation"
+    severity: minor
+    locus: "Spec §12:616–619 against §§8.2:457–460, 8.4–8.5 and Task 5.5:680–685"
+    evidence: >-
+      Under packages/arc-framework/, __tests__/integration/store-ref-conformance-sync.test.ts:4 calls
+      `registerStoreConformanceSuite`, absent from __tests__/helpers/time-limits.json:42–55. For an unlocated
+      store row in review-probes/a13-fc2.mjs, src/lib/time-limit-derivation/row-mapping.ts:171–199,250–276
+      `wrapped` and `declarationListings` yielded unlocated and unmapped listings with the shared declaration held.
+    rationale: >-
+      The example treats cheaper execution as sufficient for listing. Older slow samples and mapping holds can
+      each prevent it. Qualify the forecast as Task 5.5 now does. No sizing or selection rule changes.
+    fails: "F7 propagation. The same eligibility overstatement survives in a second example."
+
+  - title: "Both M2 notes credit later derivations with lowering factors and checking those decreases"
+    severity: minor
+    locus: "Notes Task 6.3 audit:2002–2006 and A13:2100–2102 against spec §1.8:234–245"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/, raise.ts:58–64 `chooseFactor` keeps the higher
+      current value. In derive.ts:137–163 `prepareRaises` checks the prior table and proposed writes. In
+      review-probes/a13-fc2.mjs a measured 1.8 against 2 returned unchanged with empty lists. Applying
+      `protectedBreaches` explicitly to the trial table found three 576,000 ms limits below 600,000 ms.
+    rationale: >-
+      The notes conflate a callable floor check with its invocation on a candidate. Distinguish the list's trial
+      check, the session's reviewed lowering and the next derivation's prior-table check. Task 6.3.R already
+      requires the trial protection, so no task or spec rule changes.
+    fails: "F8 behavioral grounding. The revised explanation still attributes decreases to the raise-only script."
+
+  - title: "The new suite-error and replay claims omit the code responsible"
+    severity: minor
+    locus: "Notes A13:2088–2089,2100–2102"
+    evidence: >-
+      Under packages/arc-framework/, src/lib/portability-record.ts:169–176 `collectChildren` records suite state
+      and errors separately. __tests__/integration/portability-record.test.ts:86–116 shows a failed suite with
+      empty errors. In src/lib/time-limit-derivation/replay.ts:27–52 `replayTable` supplies the result's floors
+      to `replayDerivation`. Removing those floors changed the probe's replay from matched to different.
+    rationale: >-
+      The nearby hold and floor symbols describe other operations. Name the record writer and replay actors
+      at these claims. Both claims hold and no task or spec rule changes.
+    fails: "F9 behavioral grounding under source-grounding's Name the actor rule."
+
+withstood:
+  - "F3/F4 correctly distinguish a measured pass from status alone. In samples.ts, `keepRow` retained the durationless pass and `addRow` supplied no sample. For a 400 ms night and 800 ms dispatch, `fitClasses` required 1,000 ms."
+  - "F6's revised M1 qualification holds. Firing the generated `holdLock` watchdog from __tests__/integration/git-ref-transaction.test.ts after readiness removed the simulated lock and exited 0."
+  - "F8's setup and replay distinctions held. `finishedSetupBound` returned 600,000 ms with a 900,000 ms teardown. `replayDerivation` matched after a manual factor edit and the next `deriveAndWrite` stopped on all three floor breaches."
+
+verdict: "Andrew, A13 still permits premature decreases at 8919f91b26. Scope fold, runner separation-failure because the supplied review-probes/kept/fc1.report.md:21,79,123 included the author's visibility assumption, grading rationale and preferred remedy. No session files loaded. Node probes used synthetic reports, ports and source indexes without Zod validation."
