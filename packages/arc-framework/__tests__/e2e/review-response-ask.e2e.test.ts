@@ -344,7 +344,7 @@ async function authorizePassAfterFix(f: Fixture, headSha: string,
   expect(resumed.closure.blockers).toEqual(authorized.closure.blockers);
 }
 
-it("refuses to ask two published fix questions with the same finding ID", async () => {
+it("requires a distinct answer for each published repair and carries the answers through the verified fix", async () => {
   const f = await checkout(undefined, "open");
   const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);
   const request = jointProposal(source, criteria);
@@ -377,6 +377,19 @@ it("refuses to ask two published fix questions with the same finding ID", async 
     code: { dispositionSetId: expect.any(String) }, criteria: { findingIds: [criteriaId] },
     answers: [{ fixId: criteriaId, shippedOutcomeChanged: false }, { fixId: finding.findingId, shippedOutcomeChanged: true }],
   });
+  await writeFile(join(f.cwd, reviewed), "export const report = false;\n");
+  await f.git("commit", "-am", "Apply the approved repairs");
+  const checkResult = readResult(await f.cli(["check", "new-head", "--from", f.headSha, "--json"]), 0);
+  const verifiedFix = { checkResult };
+  const refusedFix = readResult(await f.review(["respond"], {
+    schemaVersion: 1, source, dispositions: release.payload.dispositions, policyRequest, verifiedFix,
+  }), 1);
+  expect(refusedFix.error.message).toContain("fixRound");
+  expect(refusedFix.error.message).toContain(release.payload.dispositions?.dispositionSet.dispositionSetId);
+  expect(refusedFix.remedy).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: { schemaVersion: 1, verifiedFix },
+    text: expect.stringContaining("Add the fixRound printed for that approval") });
+  expect(readResult(await f.review(["respond"], { ...refusedFix.remedy.stdin, fixRound: release.payload.fixRound }), 0))
+    .toMatchObject({ state: "singleton-advanced", payload: { fixRound: release.payload.fixRound } });
 }, caseLimitMs);
 
 it("offers both fixes with a shared finding ID before publication", async () => {

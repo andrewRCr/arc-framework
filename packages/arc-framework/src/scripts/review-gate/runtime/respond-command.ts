@@ -136,7 +136,8 @@ import {
 import type { LanePolicyConfig } from "../policy/lane-policy-config.js";
 import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolved-settings.js";
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
-import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound } from "../core/review-fix-round.js";
+import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound, ReviewFixRoundError } from "../core/review-fix-round.js";
+import { spineRemedy } from "../../integration/spine-refusal.js";
 import { readLateHeldPassRemedy, settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
 import type { RespondCriteriaEnvelope } from "../review-respond-envelope.js";
 import { releaseCriteriaFixes, stampFixRound } from "../core/review-fix-round-release.js";
@@ -1849,6 +1850,14 @@ export async function respondToReviewCommand(
     }),
     async () => {
       source.launchedProgress = await dependencies.readLaunchedPassProgress?.(source.result);
+      if (request !== undefined && "verifiedFix" in request && request.verifiedFix !== undefined
+        && isSingletonSource(source) && await dependencies.readPublishedSingleton?.(source.result) === true) {
+        const { dispositionSetId } = request.dispositions.dispositionSet;
+        const condition = `The verified fix for approved set ${dispositionSetId} needs its published fix round's answers.`;
+        throw new ReviewFixRoundError(`${condition} Retry with the fixRound printed for that approval and the same verifiedFix.`,
+          spineRemedy(condition, "Add the fixRound printed for that approval and retry", ["arc", "review", "respond", "-"],
+            { schemaVersion: 1, verifiedFix: request.verifiedFix }));
+      }
       const explicit = input.request ?? RespondRequestSchema.parse(await expandFixRound(input.fixRound, source, dependencies));
       const unreferenced = await withoutResponseDecisionReferences(explicit, source, dependencies);
       const result = await respondToResolvedReviewCommand(unreferenced, source, dependencies);

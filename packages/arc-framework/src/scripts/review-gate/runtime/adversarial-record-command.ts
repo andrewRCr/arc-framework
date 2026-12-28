@@ -8,6 +8,7 @@ import type { Store } from "../../../lib/store/contract.js";
 import type { StoreResult } from "../../../lib/store/refusal.js";
 import type { StoreRecord } from "../../../lib/store/read.js";
 import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
+import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { ReviewAdversarialPassSchema, type ReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/schema.js";
 import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/parser.js";
 import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
@@ -18,6 +19,7 @@ import { resolveReviewInvocation } from "./invocation.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 import { adversarialRecordStep } from "../../../lib/store/pre-flip-steps.js";
+import { isDesignUnitPublished } from "./design-unit-publication.js";
 
 /** Recoverable input or storage failure at the adversarial recording boundary. */
 class AdversarialRecordError extends Error {
@@ -26,7 +28,8 @@ class AdversarialRecordError extends Error {
 }
 
 /** Derive immutable recording coordinates from the store and publish one pass. */
-export async function recordApprovedAdversarialPass(request: ReviewAdversarialRecordRequest, options: ReviewInvocationInput): Promise<ReviewAdversarialRecordEnvelope> {
+export async function recordApprovedAdversarialPass(request: ReviewAdversarialRecordRequest,
+  options: ReviewInvocationInput & { publicCommand?: true }): Promise<ReviewAdversarialRecordEnvelope> {
   const input = resolveReviewInvocation(options);
   if (!input.store.capabilities.stateOffBranch) {
     throw new AdversarialRecordError("unsupported", "Adversarial pass records require off-branch state.",
@@ -44,6 +47,7 @@ export async function recordApprovedAdversarialPass(request: ReviewAdversarialRe
   const code = request.activity === "verification" || request.activity === "criteria";
   if (code) await requireCheckoutHolds(input.store, options.cwd, owner, request.workUnit);
   const launch = request.launchId === undefined ? undefined : await requireCriteriaLaunch(input, owner, request.launchId);
+  if (options.publicCommand === true) await requirePublishedRepairReply(input, owner, request);
   const artifacts = launch?.artifacts ?? await readArtifactVersions(input.store, owner, request.activity);
   const codeHead = launch?.binding.singleton.headSha ?? (code
     ? (await options.exec("git", ["rev-parse", "HEAD"], { cwd: options.cwd })).stdout.trim() : undefined);
@@ -57,6 +61,16 @@ export async function recordApprovedAdversarialPass(request: ReviewAdversarialRe
   const result = await savePass(input.store, owner, pass);
   return amendment === undefined ? result : { ...result, payload: { ...result.payload, criteriaReadScope: amendment.affected,
     ...(earlierCodePasses.length === 0 ? {} : { earlierCodePasses }) } };
+}
+
+async function requirePublishedRepairReply(input: ReturnType<typeof resolveReviewInvocation>, owner: OwnerIdentity,
+  request: ReviewAdversarialRecordRequest): Promise<void> {
+  if (request.launchId === undefined || !request.dispositions.some(row => row.action === "fix")
+    || !await isDesignUnitPublished(input, owner)) return;
+  throw new ReviewOwnerSelectionError("invalid-input", `The repair from launch ${request.launchId} needs the Owner's answers after publication.`, {
+    text: "Open that launch's findings question with arc review respond and reply with the Owner's approval and both answers for each repair.",
+    argv: ["arc", "review", "respond", "--schema"],
+  });
 }
 
 function passRecorded(key: PassKey, version: RecordVersion): ReviewAdversarialRecordEnvelope {
