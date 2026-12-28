@@ -1970,6 +1970,61 @@ findings, each verified at source.
 - **Confirmed.** The lifted run's finished setups bound the hook class at 600,000 effective ms on Windows;
   `NESTED_CALL_LIMIT` needs 214,750 ms on Windows at a class ratio of 3.2 and a factor of 2, which A11 forces.
 
+## Task 6.3's audit, 2026-12-26
+
+Full depth at `dc5414848e`, by a fresh headless Codex reviewer with the records copied in and no session files loaded:
+13 major findings to fix before starting and two minor ones to carry. Each was verified at source: D1 and G2 on the live
+tree, and the reviewer's synthetic probe reproduced U1, S1, M1, G1 and G2.
+
+- **What blocks 5.5** (A12, work in 5.R4).
+    - **D1.** The tests that check the project defaults read the three case bindings in `project-time-limits.ts` as
+      expected values: `vitest-project-time-limits.test.ts` and `test-timeout-metadata.test.ts`, and since 6.1
+      `native-vitest-config.test.ts` and `cli-help-examples.e2e.test.ts`. `LimitUses.useAt` counts each such read as
+      another use, so `SiteTable.addBinding` classes every binding as a mixed helper, `settle` lists each row that
+      inherits it as mixed with no credit, and the later planner's `sizing` skips helpers. No default could be sized,
+      and the 21,468 cases that inherit the case defaults (15,723 unit, 5,025 integration, 720 E2E) would be listed.
+      `prepareFirst` restores a default's kind but cannot recover the lost credits. Since the reads sit in several
+      projects' tests, the fix works where a use is classed, not file by file.
+    - **G2.** `classifyTimeLimits` returns the time limits that ended no test as `runErrorLimits`, which only
+      `describeReading` shows. Neither planner's lists carry them, so a Windows or macOS helper or hook limit reached
+      outside a test never reaches the session. They are listed as their own item, attributed to nothing.
+- **To one amendment of § 8.4** (S1, S2, M1, M2), with these recommendations.
+    - **S1, whose passes count.** § 8.4 takes a lowering's passes "over the nights read" but its exclusions from every
+      run read, so a named run's slower pass can rule out what the nights allow: a 400 ms night pass fits 500 ms at a
+      margin of 1.2, where an 800 ms dispatch pass needs 960 ms. Every run read counts.
+    - **S2, lower than what.** The baseline is the table and declarations as the run leaves them, after its own raises,
+      and each lowering is tested alone with everything else fixed; the combined recheck stays the session's (1.8).
+    - **M1, the factor's candidate.** `chooseFactor` drops a fit at or below the current factor and `fittedFactors`
+      clamps a first write's fit below 1 to 1, so no lower factor survives to be listed. The candidate is 1.1's fitted
+      factor itself, listed only when it is below the current one and every case the factor reaches still fits with
+      the margin; since some families never map, it will often be withheld, with its reason.
+    - **M2, the hook bound after the first derivation.** Only the first planner holds the hook class to the lifted
+      run's bound (`finishedSetupBound`, through `prepareFirst`), so a later lower factor could take a hook default
+      under it: a 320,000 ms hook class gives 640,000 ms on Windows at a factor of 2 and 576,000 ms at 1.8, under the
+      600,000 ms the lifted setups finished within. The first derivation records the bound as a reviewed floor on the
+      hook defaults, which the floor rules then hold through later lowerings and replay.
+- **On 6.3's task** as notes, within what its text already asks: a declaration listed only when every case it reaches
+  has a qualifying pass and no hold (U1); every case over the ceiling listed, not only the deciding one (G1); every
+  derivation command printing every category, empty ones included (I1); hand-enumerated expected lists and a replay
+  with the archives reversed (T1); a stopped run keeping its diagnostics, marking what it could not compute and offering
+  no lowering (A1); and an unresolved use of a shared limit holding every declaration it could reach, which none of the
+  28,385 registrations at `dc5414848e` makes, so a fail-closed test covers it (G4).
+- **Carried as context.**
+    - **O1.** The build tests with fixture tables for the first, repeat and replay paths, since the live table has
+      empty settings and no derivation; the live check is 6.6's. For 5.5's audit: with today's smallest class, 100 ms
+      in `batch-reader.test.ts`, today's largest, 3,000,000 ms in `store-cli-counts.e2e.test.ts`, a class ratio of 3.2
+      and a Windows factor of 3, the first rung at or above 3,000,000 ms, 3,518,438 ms, comes to 10,555,314 ms on
+      Windows, over the whole 9,000,000 ms job, and the probe stopped at `site-over-ceiling` with a highest legal base
+      of 1,099,512 ms. It tests the refusal and predicts nothing of 5.5's settings or factors.
+    - **O2.** Some completed tasks' descriptions predate the final reference rules: `computeDerivation` now calls
+      `mapRows`; `referenceOf` prefers a binding even for a hook, helper or default, and refuses those kinds as unnamed
+      calls; `resolveReview` accepts an unscaled fixed side for a pair and refuses one for a floor, helper or move. The
+      build names what a printed proposal affects by those rules.
+- **Cut.** G3, adding each row's measurements to a mapping listing: the session reads them from the reports.
+
+- **Dispositions, 2026-12-28.** D1 and G2 to A12 and 5.R4; S1, S2, M1 and M2 to the amendment of § 8.4, which 6.3's
+  build waits for; U1, G1, I1, T1, A1 and G4 to notes on 6.3; O1 and O2 carried; G3 cut.
+
 ---
 
 ## Store-suite profile
@@ -2008,5 +2063,5 @@ against the separate and default stores, 102.1 minutes together, in many short c
 family's files take at most 7.0 minutes more than its cases (`withdraw`, 119.6 against 112.6), so its suite hooks add
 little beyond its cases.
 
-**The cut**, proposed for 7.1's approval: the top seven families, `follow` to `conformance`, which hold 49.6% of the
-time. The two conformance families run one suite body, so 7.2 profiles that body once, against both stores.
+**The cut**, settled at 7.1's review: the top seven families, `follow` to `conformance`, which hold 49.6% of the time.
+`separate` and `conformance` run one suite body, so 7.2 profiles that body once, against both stores.
