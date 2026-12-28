@@ -812,9 +812,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Build § 8.4's first item as A13 amends it, reading the known-failures list from the checkout through
           `readCheckoutKnownFailures`, as `deriveAndWrite` and `replayDerivation` already do, and have a run that
           changes nothing print the runs and attempts it read beside its lists (§ 8.6).
-        - ver each of that item's conditions, among them a fast night pass beside a slow named-run pass of one case, a
-          pass with no duration, an empty fit, a case at a limit a test checks leaving a factor listable, a case with no
-          passing sample from the nights the setting selects under a listed file or suite failure holding its
+        - Tests cover each of that item's conditions, among them a fast night pass beside a slow named-run pass of one
+          case, a pass with no duration, an empty fit, a case at a limit a test checks leaving a factor listable, a case
+          with no passing sample from the nights the setting selects under a listed file or suite failure holding its
           declaration and its platform's factor while one with such a sample there does not, the same scheduled run,
           named, leaving that hold in place outside the nights the setting selects and releasing it among them, in a
           derivation and its replay, and a factor lowering under a hook default's floor; and the runs and attempts
