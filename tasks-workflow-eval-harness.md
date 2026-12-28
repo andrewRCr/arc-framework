@@ -49,7 +49,7 @@ build will meet.
 - _Goal:_ A trial can start from a finished ARC installation built from any commit the person names, on `main` or not,
   and a build of another commit can never stand in for it.
 
-    - `[ ]` **1.2.a Pack and install the CLI of a named commit**
+    - `[x]` **1.2.a Pack and install the CLI of a named commit**
         - `arcbuild.build` resolves a name to a full commit, checks it out in a clone that stands by itself, installs
           its locked dependencies, packs its CLI and installs the pack in an empty folder. A commit on no branch builds
           too. The clone and its dependencies are kept.
