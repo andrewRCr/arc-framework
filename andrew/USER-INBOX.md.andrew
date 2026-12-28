@@ -1007,6 +1007,16 @@
 - _Files:_ `packages/arc-framework/src/lib/store/ref/follow-delete.ts`, `migrate-remote-delete.ts`, `migrate-remote-fetch.ts`
 - _Captured during:_ reading the store's move code
 
+### `[ ]` **Make sync recover when a forced fetch brings an archived item's live record back**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `d009f70c`
+
+- _Observation:_ Archive an item without syncing, then run a forced fetch of the state refs. The item's live ref comes back at its published version while its history ref is still in this clone, so the item reads as active again. From then on `arc sync` exits 1 and publishes none of the archive. Its advice is to have a clone that holds the history ref push it, but this clone already holds it. No lost saves are reported, because the history ref still keeps every save. Reproduced for an item that was the first in its quarter and for a quarter already published; in the second case the archive quarter and the registry are reported, and sync still fails once they are restored.
+- _Approach:_ Tell this case apart from one where the history really is missing here. Either finish the archive again or print the command that does. The advice text comes from `pendingEndRefusal` in `lib/store/ref/push-exclusion.ts` and predates the rollback report.
+- _Files:_ `packages/arc-framework/src/lib/store/ref/push-exclusion.ts`, `packages/arc-framework/src/lib/store/ref/sync-lifecycle.ts`
+- _Captured during:_ the fix check of the `state-ref-undo-log` Errand
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
