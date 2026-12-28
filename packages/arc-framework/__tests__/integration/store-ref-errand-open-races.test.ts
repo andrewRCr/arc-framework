@@ -1,0 +1,273 @@
+/** full starts take the capture that was read, across changes by another session */
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { expect, it } from "vitest";
+import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
+import { recordReferences, sameReference } from "../../src/lib/store/identity.js";
+import { entry } from "../helpers/inbox-harness.js";
+import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
+import { listed, listedEntry, moveRequest, saveLateEdit, saveList } from "../helpers/inbox-route.js";
+import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
+import { success } from "../helpers/store/suite-tools.js";
+import { prepareErrandAdoption } from "../../src/lib/inbox/errand-adoption.js";
+import { prepareErrandReturn } from "../../src/lib/inbox/errand-return.js";
+import { listErrandQueue } from "../../src/lib/inbox/queue.js";
+import { readQueueState } from "../../src/lib/inbox/queue-storage.js";
+import { seedQueue } from "../helpers/inbox-queue.js";
+import { routeEntry } from "../../src/lib/inbox/route.js";
+import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
+import { recordPut } from "../../src/lib/store/lifecycle-write.js";
+import type { Store } from "../../src/lib/store/contract.js";
+import type { StoreRecord } from "../../src/lib/store/read.js";
+
+type Harness = Awaited<ReturnType<typeof createInboxRaceHarness>>;
+
+const one = "12345678", two = "87654321", slug = "start-concern";
+const openArgs = ["errand", "open", slug, "--from-inbox", `project:${one}`, "--json"];
+
+it("reads the inbox and absent queue again after another capture and opens with one owner UID", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const { reference } = await h.inbox("project", entry(one));
+  const race = raceWrites(h.context.store, {
+    rival: () => saveList(h.other, reference, text => `${text}\n${entry(two, "Independent capture")}\n`),
+  });
+  const result = await repairCli(f, openArgs, { store: race.store });
+  expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect(race.writes.map(({ landed, merged }) => ({ landed, merged }))).toEqual([
+    { landed: false, merged: [] }, { landed: true, merged: [] },
+  ]);
+  expect(race.writes[1]?.reads).toEqual(expect.arrayContaining(["project-inbox/inbox", "personal/errand-queue"]));
+  expect(race.writes[1]?.observed.map(({ kind }) => kind)).toEqual(["project-inbox/inbox", "personal/errand-queue"]);
+  const { reference: primary } = success(await h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) }));
+  const description = success(await h.context.store.read({ reference: recordReferences["work-item/description"](primary.owner) }));
+  expect(description.reference.owner).toEqual(primary.owner);
+  expect((await listed(h.context, slug)).map(({ id }) => id)).toEqual([one]);
+  expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([two]);
+  if (primary.owner.type !== "work-item" || primary.owner.uid === undefined) throw new Error("Missing Errand owner UID");
+  expect(result.result).toMatchObject({ identity: { branch: `chore/${slug}-${primary.owner.uid.slice(0, 8)}` } });
+  expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(`chore/${slug}-${primary.owner.uid.slice(0, 8)}`);
+}, 30000);
+
+it("leaves a capture edited at the write boundary and says which version is there now", async () => {
+  const f = await repairCliFixture();
+  await expectObservationsToRefuse(async observations => {
+    const h = await createInboxRaceHarness(), { reference } = await h.inbox("project", entry(one));
+    const race = raceWrites(h.context.store, {
+      observations, rival: () => saveList(h.other, reference, text => text.replace("Prose", "Updated concern")),
+    });
+    const opened = await repairCli(f, openArgs, { store: race.store });
+    return { writes: race.writes, assertRefused: async () => {
+      expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused" } });
+      const row = await listedEntry(h.context, "project", one);
+      expect(opened.result).toMatchObject({ recommendedPromptText: expect.stringContaining(row.version) });
+      expect(row.raw).toContain("Updated concern");
+      expect(await h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) })).toMatchObject({
+        status: "refused", refusal: { code: "not-found" },
+      });
+    } };
+  });
+}, 30000);
+
+async function startRival(h: Harness, holder: StoreRecord): Promise<void> {
+  const plan = await prepareErrandAdoption({ slug: holder.reference.owner.name, from: `project:${one}` }, { ...h.context, store: h.other });
+  if (plan.status === "refused") throw new Error(plan.refusal.condition);
+  success(await h.other.batch({ writes: plan.result.writes, provenance: { verb: "errand-open", lifecycleAction: "update" } }));
+}
+
+async function endRival(h: Harness, holder: StoreRecord, abandon: boolean): Promise<void> {
+  const back = abandon ? await prepareErrandReturn(holder.reference.owner.name, { ...h.context, store: h.other }) : null;
+  if (back?.status === "refused") throw new Error(back.refusal.condition);
+  const saved = success(await h.other.read({ reference: holder.reference }));
+  const retire = recordPut(saved, { placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q1") } });
+  success(await h.other.batch({ writes: [retire, ...(back?.result.writes ?? []).filter(({ reference }) => !sameReference(reference, holder.reference))],
+    provenance: { verb: abandon ? "errand-abandon" : "errand-close", lifecycleAction: "retire" } }));
+}
+
+it.each(["open", "closed"] as const)("refuses a capture taken by a rival Errand that is now %s", async state => {
+  const f = await repairCliFixture();
+  await expectObservationsToRefuse(async observations => {
+    const h = await createInboxRaceHarness();
+    await h.inbox("project", entry(one));
+    const holder = await h.errand("rival");
+    const race = raceWrites(h.context.store, { observations, rival: async () => {
+      await startRival(h, holder);
+      if (state === "closed") await endRival(h, holder, false);
+    } });
+    const opened = await repairCli(f, openArgs, { store: race.store });
+    return { writes: race.writes, assertRefused: async () => {
+      expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", recommendedPromptText:
+        expect.stringContaining(state === "open" ? `held by open Errand ${holder.reference.owner.name}` : "is no longer in that list") } });
+      expect(await listed(h.context, "project")).toEqual([]);
+      expect((await listed(h.context, holder.reference.owner.name)).map(({ id }) => id)).toEqual([one]);
+    } };
+  });
+}, 30000);
+
+it("opens after a rival Errand abandons the byte-identical capture it took", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  await h.inbox("project", entry(one).replace("**\n- ", "**\n\n- "));
+  const original = await listedEntry(h.context, "project", one), holder = await h.errand("rival");
+  const race = raceWrites(h.context.store, { rival: async () => {
+    await startRival(h, holder);
+    await endRival(h, holder, true);
+    expect((await listedEntry(h.context, "project", one)).version).toBe(original.version);
+    // the return can restore the same record version, so a separate entry changes the observation
+    const { reference } = success(await h.context.store.read({ reference: h.fixture.reference("project-inbox/inbox") }));
+    await saveList(h.other, reference, text => `${text}\n${entry(two)}\n`);
+  } });
+  const opened = await repairCli(f, openArgs, { store: race.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect(race.writes.map(({ landed }) => landed)).toEqual([false, true]);
+  expect(race.writes[1]?.reads).toEqual(expect.arrayContaining(["project-inbox/inbox", "personal/errand-queue"]));
+  expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
+  expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([two]);
+  expect((await listed(h.context, slug)).map(({ id }) => id)).toEqual([one]);
+}, 30000);
+
+it.each(["project", "started-project", "another person's inbox", "open Errand"] as const)(
+  "leaves an edit that came back after a move to %s", async destination => {
+    const f = await repairCliFixture(), h = await createInboxRaceHarness();
+    const from = destination.endsWith("project") ? "personal" : "project";
+    const before = await h.inbox(from, entry(one)), holder = await h.errand("rival");
+    let place: string;
+    if (destination === "open Errand") {
+      await startRival(h, holder);
+      place = `open Errand ${holder.reference.owner.name}`;
+    } else if (destination.endsWith("project")) {
+      expect(await routeEntry(await moveRequest(h.context, from, one, "project"), h.context)).toMatchObject({ state: "routed" });
+      if (destination === "started-project") await startRival(h, holder);
+      place = "the project inbox";
+    } else {
+      const jane = { ...h.context, identity: "jane" };
+      h.fixture.identity("jane");
+      expect(await routeEntry(await moveRequest(jane, from, one, "personal", { section: "Errand" }), jane)).toMatchObject({ state: "routed" });
+      h.fixture.identity("test-user");
+      place = "the personal inbox of jane";
+    }
+    await saveLateEdit(h.other, before, content => content.replace("Prose", "Late edit"));
+    const race = raceWrites(h.context.store, { rival: async () => {} });
+    const opened = await repairCli(f, ["errand", "open", slug, "--from-inbox", `${from}:${one}`, "--json"], { store: race.store });
+    expect(opened.exitCode, JSON.stringify(opened)).toBe(1);
+    expect(JSON.stringify(opened.result)).toContain(place);
+    expect(JSON.stringify(opened.result)).toContain("brought it back");
+    expect(race.writes).toEqual([]);
+    expect((await listedEntry(h.context, from, one)).raw).toContain("Late edit");
+  }, 30000);
+
+it("leaves the entry that this clone's partial Errand holds", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  await h.inbox("project", entry(one));
+  const { version } = await listedEntry(h.context, "project", one);
+  await writeWorktreeMarker(f.cwd, partialErrandMarker("partial-holder", { originEntry: `project:${one}`, originEntryVersion: version }));
+  const race = raceWrites(h.context.store, { rival: async () => {} });
+  const opened = await repairCli(f, openArgs, { store: race.store });
+  expect(opened.exitCode, JSON.stringify(opened)).toBe(1);
+  expect(JSON.stringify(opened.result)).toContain("partial-holder");
+  expect(JSON.stringify(opened.result)).toContain("in flight");
+  expect(race.writes).toEqual([]);
+}, 30000);
+
+it("settles every conflict of the member it starts and preserves the rest of the queue", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  await h.inbox("project", [entry(one), entry(two, "Second")].join("\n\n"));
+  const before = await seedQueue(h.context, [one, two].map(id => ({ inbox: "project", id })));
+  const initial = await readQueueState(h.context);
+  if (initial.status === "refused") throw new Error(initial.refusal.condition);
+  const amend = (text: string, ids: readonly string[], suffix: string): string => initial.result.members.filter(member => ids.includes(member.id))
+    .reduce((current, { rank }) => current.replace(`\`${rank}\``, `\`${rank}${suffix}\``), text);
+  await saveList(h.other, before.reference, text => amend(text, [one, two], "1"));
+  await saveLateEdit(h.other, before, text => amend(text, [one, two], "3"));
+  await saveLateEdit(h.other, before, text => amend(text, [one], "5"));
+  const queue = await listErrandQueue(h.context);
+  if (queue.state !== "listed") throw new Error(JSON.stringify(queue));
+  expect(queue.conflicts.map(conflict => "entry" in conflict ? conflict.entry : null).sort()).toEqual([one, one, two].sort());
+  const opened = await repairCli(f, openArgs, { store: h.context.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  const after = await listErrandQueue(h.context);
+  expect(after).toMatchObject({ state: "listed", members: queue.members.filter(({ id }) => id === two),
+    conflicts: queue.conflicts.filter(conflict => "entry" in conflict && conflict.entry === two) });
+}, 30000);
+
+it("removes only its own member after its rank changes at the write boundary", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const members = [one, two].map(id => ({ id, inbox: "project" as const }));
+  await h.inbox("project", [entry(one), entry(two, "Second")].join("\n\n"));
+  await seedQueue(h.context, members);
+  const queue = await readQueueState(h.context);
+  if (queue.status === "refused") throw new Error(queue.refusal.condition);
+  const member = queue.result.members.find(({ id }) => id === one);
+  if (member === undefined) throw new Error("The member to rerank is missing");
+  const race = raceWrites(h.context.store, { rival: () => saveList(h.other, queue.result.reference,
+    text => text.replace(`\`${member.rank}\``, `\`${member.rank}1\``)),
+  });
+  const opened = await repairCli(f, openArgs, { store: race.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect(race.writes.map(({ landed }) => landed)).toEqual([false, true]);
+  expect(race.writes[1]?.reads).toContain("personal/errand-queue");
+  expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
+  expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }] });
+}, 30000);
+
+it("stops after three stale batches and leaves the entry and the checkout where they were", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const { reference } = await h.inbox("project", [entry(one), entry(two, "Second", "Unrelated concern")].join("\n\n"));
+  const race = raceWrites(h.context.store, { on: "every",
+    rival: attempt => saveList(h.other, reference, text => text.replace(/Unrelated concern.*$/mu, `Unrelated concern ${attempt}`)),
+  });
+  const opened = await repairCli(f, openArgs, { store: race.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
+    recommendedPromptText: expect.stringContaining("all 3 attempts") } });
+  expect(race.writes.map(({ landed }) => landed)).toEqual([false, false, false]);
+  expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one, two]);
+  expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe("main");
+}, 30000);
+
+it("reports an unreadable partial marker during a retry and starts in its isolated checkout", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const { reference } = await h.inbox("project", entry(one));
+  const marker = resolveWorktreeMarkerPath(f.cwd);
+  const race = raceWrites(h.context.store, { rival: async () => {
+    await mkdir(dirname(marker), { recursive: true });
+    await writeFile(marker, "{invalid JSON");
+    await saveList(h.other, reference, text => `${text}\n${entry(two, "Independent capture")}\n`);
+  } });
+  const opened = await repairCli(f, [...openArgs, "--isolate"], { store: race.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied", allocation: { kind: "spawned" } },
+    stderr: expect.stringContaining("A partial Errand open in this clone may hold an entry that was written.") });
+  expect(race.writes.map(({ landed }) => landed)).toEqual([false, true]);
+}, 30000);
+
+it("recognizes a landed claim before trying its entry decision again", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const { reference } = await h.inbox("project", entry(one));
+  let attempts = 0;
+  const batch: Store["batch"] = async input => {
+    attempts += 1;
+    const landed = await h.context.store.batch(input);
+    if (landed.status === "refused") return landed;
+    return { status: "refused", refusal: { code: "version-conflict", class: "recoverable", records: [reference],
+      condition: "The inbox version changed.", remedy: { text: "Read the inbox again." } } };
+  };
+  const store = new Proxy(h.context.store, { get(target, key) {
+    return key === "batch" ? batch : Reflect.get(target, key, target) as unknown;
+  } });
+  const opened = await repairCli(f, openArgs, { store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect(attempts).toBe(1);
+  expect(await listed(h.context, "project")).toEqual([]);
+  expect((await listed(h.context, slug)).map(({ id }) => id)).toEqual([one]);
+}, 30000);
+
+it("rereads a queue created at its write boundary and removes the member that just joined", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  await h.inbox("project", [entry(one), entry(two, "Second")].join("\n\n"));
+  const race = raceWrites(h.context.store, { rival: () => seedQueue({ ...h.context, store: h.other },
+    [one, two].map(id => ({ id, inbox: "project" }))) });
+  const opened = await repairCli(f, openArgs, { store: race.store });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect(race.writes.map(({ landed }) => landed)).toEqual([false, true]);
+  expect(race.writes[1]?.reads).toContain("personal/errand-queue");
+  expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
+  expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }] });
+}, 30000);

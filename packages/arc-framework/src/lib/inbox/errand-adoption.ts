@@ -11,50 +11,64 @@ import { guardPrimaries, prepareEntryMove, type PreparedEntryMove } from "./move
 import { listCoordinate, latestRoutingReceipt } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
 import { prepareReceiptRemovals } from "./old-receipts.js";
-import { readQueueState, renderQueueSet } from "./queue-storage.js";
+import { readQueueState, renderQueueSet, type QueueState } from "./queue-storage.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 /** a start reports its exact qualified capture origin. a plan made against a live Errand names that generation's owner
  * UID in `resumes`: the open must resume it, since the plan wrote no description for a new generation. */
 export interface ErrandAdoption { origin: { title: string; sourceDigest: null; executeBound: false; version: string } | null; writes: Mutation[]; closed?: string; resumes?: string }
+/** inputs shared by a capture plan and a free-text description */
+export interface ErrandAdoptionInput { slug: string; from?: string; intent?: string; partial?: boolean; ownerUid?: string }
+
 /** prepare capture adoption or a fresh text description without writing
  * @param input - Errand identity and optional qualified source
  * @param context - invocation's store and identity
  * @returns atomic companion writes and exact origin, or refusal
  */
-export async function prepareErrandAdoption(input: { slug: string; from?: string; intent?: string; partial?: boolean }, context: InboxContext): Promise<InboxOutcome<ErrandAdoption>> {
+export async function prepareErrandAdoption(input: ErrandAdoptionInput, context: InboxContext): Promise<InboxOutcome<ErrandAdoption>> {
   if (input.from === undefined) return prepareTextDescription(input, context);
-  const match = /^(personal|project):([0-9a-f]{8})$/u.exec(input.from);
-  if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.", "Read arc inbox personal or arc inbox project and use its qualified ID.");
-  const inbox = match[1] as "personal" | "project", id = match[2] ?? "";
-  const source = await resolveEntryList(inbox, context);
-  if (source.status === "refused") return source;
-  const capture = await readAdoptedCapture(input.slug, input.from, id, source.result, context);
-  if (capture.status === "refused") return capture;
-  // a partial open neither reads nor claims the stored Errand that holds the entry, so it cannot resume it
-  if (capture.result.kind === "resume") return input.partial ? failure("entry-held", `Entry ${input.from} is held by open Errand ${input.slug}.`,
-    `Resume ${input.slug} in its own checkout.`) : { status: "ok", result: { origin: capture.result.origin, writes: [], ...generation(capture.result.holder) } };
-  const { entry, closed } = capture.result;
+  const read = await readCapture(input.slug, input.from, context);
+  if (read.status === "refused") return read;
+  const { capture, source } = read.result;
+  if (capture.kind === "resume") return input.partial ? failure("entry-held", `Entry ${input.from} is held by open Errand ${input.slug}.`,
+    `Resume ${input.slug} in its own checkout.`) : { status: "ok", result: { origin: capture.origin, writes: [], ...generation(capture.holder) } };
   const queue = await readQueueState(context);
-  if (queue.status === "refused") return queue;
+  return queue.status === "refused" ? queue : planCapture({ ...input, from: input.from }, capture, source, queue.result, context);
+}
+
+async function readCapture(slug: string, from: string, context: InboxContext): Promise<InboxOutcome<{ source: ResolvedEntryList; capture: AdoptedCapture }>> {
+  const match = /^(personal|project):([0-9a-f]{8})$/u.exec(from);
+  if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.", "Read arc inbox personal or arc inbox project and use its qualified ID.");
+  const source = await resolveEntryList(match[1] ?? "", context);
+  if (source.status === "refused") return source;
+  const capture = await readAdoptedCapture(slug, from, match[2] ?? "", source.result, context);
+  return capture.status === "refused" ? capture : { status: "ok", result: { source: source.result, capture: capture.result } };
+}
+
+async function planCapture(input: ErrandAdoptionInput & { from: string }, capture: Extract<AdoptedCapture, { kind: "capture" }>,
+  source: ResolvedEntryList, queue: QueueState, context: InboxContext): Promise<InboxOutcome<ErrandAdoption>> {
+  const { entry, closed } = capture;
+  const { id } = entry, inbox = source.inbox;
   const writes: Mutation[] = [];
   let live: StoreRecord | null = null;
   if (!input.partial) {
-    const prepared = await prepareCaptureMove(input.slug, source.result, entry, context);
+    const destination = await resolveErrandDescription(input.slug, context, input.ownerUid);
+    if (destination.status === "refused") return destination;
+    const prepared = await prepareCaptureMove(destination.result, source, entry, context);
     if (prepared.status === "refused") return prepared;
     writes.push(...prepared.result.writes);
     live = prepared.result.primary;
   }
-  if (queue.result.members.some((member) => member.id === id && member.inbox === inbox)) {
-    const rendered = renderQueueSet(queue.result, queue.result.members.filter((member) => member.id !== id || member.inbox !== inbox), new Map());
-    writes.push({ action: "put", reference: queue.result.reference, content: rendered.content, expected: queue.result.saved?.version ?? null });
+  if (queue.members.some((member) => member.id === id && member.inbox === inbox)) {
+    const rendered = renderQueueSet(queue, queue.members.filter((member) => member.id !== id || member.inbox !== inbox), new Map());
+    writes.push({ action: "put", reference: queue.reference, content: rendered.content, expected: queue.saved?.version ?? null });
   }
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version: entry.version }, writes,
     ...(closed === undefined ? {} : { closed }), ...resuming(live) } };
 }
 
 /** name the live generation a plan was made against; a completed or absent primary plans a fresh Errand */
-function resuming(primary: StoreRecord | null): { resumes?: string } {
+export function resuming(primary: StoreRecord | null): { resumes?: string } {
   return primary === null || primary.placement?.kind === "completed" ? {} : generation(primary.reference);
 }
 
@@ -63,66 +77,66 @@ function generation(reference: RecordReference): { resumes?: string } {
   return owner.type === "work-item" && owner.uid !== undefined ? { resumes: owner.uid } : {};
 }
 
-async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry: InboxRow,
+/** prepare an entry move into the selected Errand description with exact primary guards */
+export async function prepareCaptureMove(destination: ResolvedEntryList, source: ResolvedEntryList, entry: InboxRow,
   context: InboxContext): Promise<InboxOutcome<PreparedEntryMove & { primary: StoreRecord | null }>> {
-  const destination = await descriptionFor(slug, context);
-  if (destination.status === "refused") return destination;
-  const conflict = await entryConflictRefusal(destination.result, entry.id, context);
+  const conflict = await entryConflictRefusal(destination, entry.id, context);
   if (conflict !== null) return conflict;
-  const held = rowsInList(destination.result);
+  const held = rowsInList(destination);
   if (held.status === "refused") return held;
-  if (held.result.some(row => row.id === entry.id)) return failure("id-clash", `Errand ${slug} already holds ID ${entry.id}.`, "Inspect its description before linking this entry.");
-  const prepared = await prepareEntryMove({ source, destination: destination.result, entry, section: "Description" }, context);
+  if (held.result.some(row => row.id === entry.id)) return failure("id-clash", `Errand ${destination.selector} already holds ID ${entry.id}.`, "Inspect its description before linking this entry.");
+  const prepared = await prepareEntryMove({ source, destination: destination, entry, section: "Description" }, context);
   if (prepared.status === "refused") return prepared;
-  const guarded = guardPrimaries(prepared.result.writes, [source, destination.result]);
+  const guarded = guardPrimaries(prepared.result.writes, [source, destination]);
   if (guarded.status === "refused") return guarded;
   const old = await prepareReceiptRemovals(guarded.result, prepared.result.receipts, context);
-  return { status: "ok", result: { ...prepared.result, writes: [...guarded.result, ...old], primary: destination.result.primary } };
+  return { status: "ok", result: { ...prepared.result, writes: [...guarded.result, ...old], primary: destination.primary } };
 }
 
-async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
+/** resolve the existing description or plan one under the supplied fresh owner UID */
+export async function resolveErrandDescription(slug: string, context: InboxContext, ownerUid: string = randomUUID()): Promise<InboxOutcome<ResolvedEntryList>> {
   const existing = await resolveWorkItemList(slug, context);
   if (existing.status === "ok") {
     // a completed holder, an Errand's or a work unit's, is history: the new Errand takes a fresh UID
     const primary = existing.result.primary;
-    if (primary?.placement?.kind === "completed") return historyDescription(slug, [primary.reference], context);
+    if (primary?.placement?.kind === "completed") return historyDescription(slug, [primary.reference], context, ownerUid);
     return existing.result.kind === "work-item/description" ? existing
       : failure("invalid-destination", `${slug} is a design unit.`, "Choose an Errand slug.");
   }
   if (existing.refusal.code === "ambiguous-match") {
     const tie = existing.refusal.provenance;
-    return tie !== undefined && "code" in tie && isCompletedWorkItemTie(tie) ? historyDescription(slug, tie.candidates, context) : existing;
+    return tie !== undefined && "code" in tie && isCompletedWorkItemTie(tie) ? historyDescription(slug, tie.candidates, context, ownerUid) : existing;
   }
   if (existing.refusal.code !== "not-found") return existing;
-  const reference = newDescriptionReference(slug);
+  const reference = newDescriptionReference(slug, ownerUid);
   const read = await context.store.read({ reference });
   if (read.status === "refused" && read.refusal.code !== "not-found") return { status: "refused", refusal: withProvenance(read.refusal) };
   return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: read.status === "ok" ? read.result : null, primary: null, owner: context.identity, state: "open", inbox: null } };
 }
 
 /** every completed work item under the slug is history, unless one still carries conflicts to resolve */
-async function historyDescription(slug: string, named: readonly RecordReference[], context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
+async function historyDescription(slug: string, named: readonly RecordReference[], context: InboxContext, ownerUid: string): Promise<InboxOutcome<ResolvedEntryList>> {
   const history = await readSlugHistory(context.store, slug, named);
   if (history.status === "refused") return { status: "refused", refusal: withProvenance(history.refusal) };
   const conflicts = history.result.flatMap(record => record.conflicts);
-  return conflicts.length === 0 ? freshDescription(slug, context) : failure("record-conflicted",
+  return conflicts.length === 0 ? freshDescription(slug, context, ownerUid) : failure("record-conflicted",
     `The work-item primary has unresolved conflicts: ${conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`,
     "Resolve the named conflict records, then retry the entry command.");
 }
 
-function freshDescription(slug: string, context: InboxContext): InboxOutcome<ResolvedEntryList> {
-  const reference = newDescriptionReference(slug);
+function freshDescription(slug: string, context: InboxContext, ownerUid: string): InboxOutcome<ResolvedEntryList> {
+  const reference = newDescriptionReference(slug, ownerUid);
   return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: null,
     primary: null, owner: context.identity, state: "open", inbox: null } };
 }
 
-function newDescriptionReference(slug: string) {
-  return recordReferences["work-item/description"](OwnerIdentitySchema.parse({ type: "work-item", name: slug, uid: randomUUID() }));
+function newDescriptionReference(slug: string, ownerUid: string): RecordReference {
+  return recordReferences["work-item/description"](OwnerIdentitySchema.parse({ type: "work-item", name: slug, uid: ownerUid }));
 }
 
-async function prepareTextDescription(input: { slug: string; intent?: string; partial?: boolean }, context: InboxContext): Promise<InboxOutcome<ErrandAdoption>> {
+async function prepareTextDescription(input: ErrandAdoptionInput, context: InboxContext): Promise<InboxOutcome<ErrandAdoption>> {
     if (input.partial) return { status: "ok", result: { origin: null, writes: [] } };
-    const destination = await descriptionFor(input.slug, context);
+    const destination = await resolveErrandDescription(input.slug, context, input.ownerUid);
     if (destination.status === "refused") return destination;
     if (destination.result.primary !== null) return { status: "ok", result: { origin: null, writes: [], ...resuming(destination.result.primary) } };
     const rows = rowsInList(destination.result);

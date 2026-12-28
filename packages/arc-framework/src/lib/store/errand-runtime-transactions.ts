@@ -20,6 +20,7 @@ export interface ErrandRuntimeStorageOptions {
   readonly now?: () => string;
   readonly provenanceVerb?: string;
   readonly companionWrites?: readonly Mutation[];
+  readonly planCompanions?: ErrandStoreOptions["planCompanions"];
   /** Owner UID of the Errand generation the command's plan was made against. */
   readonly plannedGeneration?: string;
   readonly rollbackCompanionWrites?: () => Promise<readonly Mutation[]>;

@@ -585,10 +585,10 @@ async function runErrandOpenHandler(
   }
 
   const store = openDefaultStore(cwd, io.exec);
-  const inboxContext = { store, identity, now: () => new Date() };
+  const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
   let adoption: import("./errand-entry-storage.js").HandlerErrandAdoption;
   try {
-    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial" }, inboxContext,
+    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial", fullStart: protection === "full" }, inboxContext,
       () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
   const { origin: inbox, writes: entryWrites, resumes: plannedResume } = adoption;
@@ -609,6 +609,8 @@ async function runErrandOpenHandler(
     const execution = await openOrdinaryErrandAtRuntimeWithDisposition({
       store,
       companionWrites: entryWrites,
+      ownerUid: adoption.ownerUid,
+      planCompanions: adoption.planCompanions,
       ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
       rollbackCompanionWrites: async () => {

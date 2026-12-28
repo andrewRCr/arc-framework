@@ -1,0 +1,125 @@
+/** version-bound entry admission and companion plans for a full start */
+import { attemptDecision } from "./decision.js";
+import { judgeCameBack } from "./came-back.js";
+import { prepareCaptureMove, prepareErrandAdoption, resolveErrandDescription, resuming, type ErrandAdoption } from "./errand-adoption.js";
+import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
+import { openErrandHolding } from "./errand-home.js";
+import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
+import type { EntryVerdict } from "./left-entry.js";
+import { rowsInList } from "./listing.js";
+import type { ResolvedEntryList } from "./lists.js";
+import { findNamedEntry } from "./named-entry.js";
+import { readQueueConflicts } from "./queue-conflicts.js";
+import { readQueueState, renderQueueSet, type QueueState } from "./queue-storage.js";
+import type { QueueReference } from "./queue-ranks.js";
+import { leavingReceipt, listCoordinate } from "./receipts.js";
+import { failure } from "./refusals.js";
+import type { InboxContext, InboxRow } from "./types.js";
+import { writePullNotices } from "../store/pull-consumption.js";
+import type { Mutation, RecordObservation } from "../store/write.js";
+
+/** entry writes and the records they were decided from */
+export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: readonly RecordObservation[] }
+/** the entry and generation named by a full start */
+export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string }
+/** entry admission ready to go again in the claim's transaction, or an existing generation to resume */
+export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>> }
+
+type StartEntry = QueueReference & { expectedVersion?: string };
+type StartRecords = { source: ResolvedEntryList; queue: QueueState; readings: EntryReadings };
+
+/** bind a full start to its capture's version before claim, and carry the same identity and version into each attempt */
+export async function prepareFullErrandStart(input: FullErrandEntryRequest, context: InboxContext): Promise<EntryVerdict<FullErrandEntryAdmission>> {
+  const match = /^(personal|project):([0-9a-f]{8})$/u.exec(input.from);
+  if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.",
+    "Read arc inbox personal or arc inbox project and use its qualified ID.");
+  const entry: StartEntry = { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion: input.expectedVersion };
+  const notices = new Set<string>();
+  const bound = { ...context, writeNotice: (line: string) => {
+    if (!notices.has(line)) writePullNotices([line], context.writeNotice);
+    notices.add(line);
+  } };
+  const read = await readStartRecords(entry, bound);
+  if (read.status === "refused") return read;
+  const checked = await judgeStartEntry(entry, read.result, bound);
+  if (checked.status === "refused") {
+    const rows = rowsInList(read.result.source);
+    if (checked.refusal.errand !== input.slug || input.expectedVersion !== undefined
+      || rows.status !== "ok" || rows.result.some(({ id }) => id === entry.id)) return checked;
+    const resume = await prepareErrandAdoption(input, bound);
+    return resume.status === "refused" ? resume : { status: "ok", result: { ...resume.result, ownerUid: input.ownerUid } };
+  }
+  const destination = await resolveErrandDescription(input.slug, bound, input.ownerUid);
+  if (destination.status === "refused") return destination;
+  const prior = await priorEndedErrand(entry, read.result, bound);
+  if (prior.status === "refused") return prior;
+  const version = checked.result.version;
+  const resumed = resuming(destination.result.primary);
+  return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
+    writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
+    ...(resumed.resumes === undefined ? { planCompanions: () => planFullErrandEntry({ ...entry, expectedVersion: version }, destination.result, bound) } : {}) } };
+}
+
+async function readStartRecords(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<StartRecords>> {
+  const readings = shareEntryReadings(context);
+  const source = await readings.list(entry.inbox);
+  if (source.status === "refused") return source;
+  const queue = await readQueueState(context);
+  return queue.status === "refused" ? queue : { status: "ok", result: { source: source.result, queue: queue.result, readings } };
+}
+
+async function judgeStartEntry({ inbox, id, expectedVersion }: StartEntry, { source, readings }: StartRecords,
+  context: InboxContext): Promise<EntryVerdict<InboxRow>> {
+  const entry = { list: inbox, id, expectedVersion };
+  const found = await findNamedEntry(entry, source, context, readings.receipts, readings.home);
+  if (found.status === "refused") return found;
+  const partial = await readings.partial(), warning = unreadInFlight(partial);
+  if (warning !== null) writePullNotices([warning.reason], context.writeNotice);
+  return leaveInFlight(entry, { row: found.result, inbox }, partial)
+    ?? judgeCameBack(entry, found.result, source, context, readings.receipts, readings.home);
+}
+
+/** retain the existing notice when an inbox survivor's former Errand can be named */
+async function priorEndedErrand(entry: StartEntry, { source, readings }: StartRecords, context: InboxContext): Promise<EntryVerdict<{ closed?: string }>> {
+  const receipts = await readings.receipts();
+  if (receipts.status === "refused") return receipts;
+  const left = leavingReceipt(receipts.result, entry.id, source)?.destination.list;
+  if (left === undefined || left === "personal" || left === "project") return { status: "ok", result: {} };
+  const found = await openErrandHolding(entry.id, listCoordinate(source), context);
+  return found.status === "refused" ? found : { status: "ok", result: { ...(found.result.closed === undefined ? {} : { closed: found.result.closed }) } };
+}
+
+async function planFullErrandEntry(entry: StartEntry, destination: ResolvedEntryList, context: InboxContext): Promise<EntryVerdict<ErrandEntryPlan>> {
+  const attempt = await attemptDecision({
+    entries: [entry],
+    whenLeft: "write-nothing",
+    read: async () => {
+      const read = await readStartRecords(entry, context);
+      return read.status === "refused" ? read : { status: "ok", result: { records: read.result, observed: [read.result.source, read.result.queue] } };
+    },
+    judge: (named, records) => judgeStartEntry(named, records, context),
+    plan: async ([row], { source, queue }) => {
+      if (row === undefined) throw new Error("Expected the entry that passed admission");
+      const move = await prepareCaptureMove(destination, source, row, context);
+      if (move.status === "refused") return move;
+      const drop = await dropStartedQueueMember(queue, entry, context);
+      return { status: "ok", result: { result: null, writes: [...move.result.writes, ...drop] } };
+    },
+  });
+  if (attempt.status === "refused") return attempt;
+  const { planned, left: [left] } = attempt.result;
+  if (left !== undefined) return { status: "refused", refusal: left.refusal };
+  if (planned === null) throw new Error("Expected full start entry writes");
+  return { status: "ok", result: { writes: planned.writes, observations: planned.observations } };
+}
+
+async function dropStartedQueueMember(queue: QueueState, entry: QueueReference, context: InboxContext): Promise<Mutation[]> {
+  const keep = queue.members.filter(({ id, inbox }) => id !== entry.id || inbox !== entry.inbox);
+  if (keep.length === queue.members.length) return [];
+  const settled = new Set((await readQueueConflicts(queue.saved, context))
+    .flatMap(conflict => "entry" in conflict && conflict.entry === entry.id ? [conflict.id] : []));
+  const resolves = (queue.saved?.conflicts ?? []).filter(({ key }) => typeof key === "string" && settled.has(key));
+  const { content } = renderQueueSet(queue, keep, new Map());
+  return [{ action: "put", reference: queue.reference, expected: queue.saved?.version ?? null, content,
+    ...(resolves.length === 0 ? {} : { resolves }) }];
+}

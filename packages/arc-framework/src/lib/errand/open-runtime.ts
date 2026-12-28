@@ -37,6 +37,7 @@ import type { ErrandBranchType } from "./branch-type.js";
 
 export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions {
   readonly cwd: string;
+  readonly ownerUid?: string;
   readonly slug: string;
   readonly type?: ErrandBranchType;
   readonly intent?: string;
@@ -152,7 +153,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
       rollbackClaim: async (record) => {
         if (options.store?.capabilities.stateOffBranch) {
           const companions = await options.rollbackCompanionWrites?.() ?? [];
-          const rolledBack = await transformStoreErrand({ ...options, store: options.store, companionWrites: companions }, record, (basis) => {
+          const rolledBack = await transformStoreErrand({ ...options, store: options.store, companionWrites: companions, planCompanions: undefined }, record, (basis) => {
             const actual = basis.get(record.slug);
             if (actual === undefined) return { kind: "idempotent", value: null };
             if (serializeTransientIdentityRecord(actual) !== serializeTransientIdentityRecord(record)) return { kind: "refused", reason: "Errand generation changed before rollback." };
@@ -175,7 +176,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
       },
       rollbackResume: async (previous, resumed) => {
         const rollback = options.store?.capabilities.stateOffBranch
-          ? await transformStoreErrand({ ...options, store: options.store, companionWrites: [] }, previous, rollbackOrdinaryErrandResumeTransform(previous, resumed))
+          ? await transformStoreErrand({ ...options, store: options.store, companionWrites: [], planCompanions: undefined }, previous, rollbackOrdinaryErrandResumeTransform(previous, resumed))
           : await transactTransientIdentities({
           exec: options.exec,
           execInput: options.execInput,
@@ -228,7 +229,7 @@ function authorizeOpenResume(options: OpenOrdinaryErrandRuntimeOptions, record: 
 
 function planOpenOwnerUid(options: OpenOrdinaryErrandRuntimeOptions): string | undefined {
   if (options.protection !== "full" || !options.store?.capabilities.stateOffBranch) return undefined;
-  return plannedErrandOwnerUid(options.slug.trim(), options.companionWrites) ?? randomUUID();
+  return options.ownerUid ?? plannedErrandOwnerUid(options.slug.trim(), options.companionWrites) ?? randomUUID();
 }
 
 function matchesExpectedResumeGeneration(
