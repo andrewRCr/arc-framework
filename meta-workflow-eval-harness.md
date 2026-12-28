@@ -1,8 +1,8 @@
 # Metadata: workflow-eval-harness
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
+| **State** | **Owner** | **Branch**                   | **Class** | **Priority** |
+| --------- | --------- | ---------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/workflow-eval-harness` | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -11,12 +11,12 @@
 - **Design:** `spec-workflow-eval-harness.md`
 - **Task List:** `tasks-workflow-eval-harness.md`
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** Planned stub created from the release-gates behavioral-evaluation capture.
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 1 — pre-condition gate, once the Owner says to start the build
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `4fe4c5ce63120b4b73b1f633f4eba58cd78fd433`
 - **Commit at Handoff:** `74a6dc28ca56d37767edc65d5f633bb6552bbf4e`
