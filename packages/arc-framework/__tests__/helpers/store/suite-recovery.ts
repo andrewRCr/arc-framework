@@ -1,5 +1,6 @@
 /** exhaustive refusal validation followed by actual successful continuation. */
 
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import { StoreRefusalSchema, PushResultSchema, sameReference, type StoreRefusal, type StoreResult } from "../../../src/lib/store/index.js";
 import { refusalRecoveryTable } from "./recovery.js";
@@ -32,8 +33,11 @@ export function registerRecoveryAssertions(context: SuiteContext): void {
     if (reason) { caseSkip(context, scenario.id, `${name} — ${reason}`); continue; }
     if (!eligible) continue;
     caseTest(context, scenario.id, name, async () => {
-      const fixture = await context.registration.create();
-      const operation = await fixture.produce(scenario.id);
+      const { fixture, operation } = await timeStoreSetup(async () => {
+        const fixture = await context.registration.create();
+        const operation = await fixture.produce(scenario.id);
+        return { fixture, operation };
+      });
       const failure = observedRefusal(await operation.run());
       expect(failure.code).toBe(code);
       expect(failure.class).toBe(scenario.class);
@@ -61,8 +65,11 @@ export function registerRecoveryAssertions(context: SuiteContext): void {
 export function registerCrossSubstrateAssertions(context: SuiteContext): void {
   for (const family of context.registration.declarations.families) {
     assertion(context, family, "atomic-cross-substrate-batch", async (fixture) => {
-      const operation = await fixture.produce("unsupported:cross-substrate-batch");
-      const before = success(await fixture.store.version());
+      const { operation, before } = await timeStoreSetup(async () => {
+        const operation = await fixture.produce("unsupported:cross-substrate-batch");
+        const before = success(await fixture.store.version());
+        return { operation, before };
+      });
       expect(observedRefusal(await operation.run())).toMatchObject({ code: "unsupported", case: "cross-substrate-batch", class: "recoverable" });
       expect(success(await fixture.store.version())).toBe(before);
       await fixture.repair("unsupported:cross-substrate-batch");
@@ -77,7 +84,7 @@ export function registerCrossSubstrateAssertions(context: SuiteContext): void {
 export function registerCoverageAssertions(context: SuiteContext): void {
   for (const family of context.registration.declarations.families) {
     assertion(context, family, "uncovered-record-state-version", async (fixture) => {
-      const operation = await fixture.produce("unsupported:uncovered-state-version");
+      const operation = await timeStoreSetup(() => fixture.produce("unsupported:uncovered-state-version"));
       expect(observedRefusal(await operation.run())).toMatchObject({ code: "unsupported", case: "uncovered-state-version", class: "recoverable" });
       await fixture.repair("unsupported:uncovered-state-version");
       success(await operation.run());

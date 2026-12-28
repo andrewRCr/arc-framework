@@ -92,74 +92,83 @@ async function siblingFixture(layout: "default" | "separate", original: End, cle
 it.each((["default", "separate"] as const).flatMap(layout => scenarios.map(scenario => ({ layout, ...scenario }))))(
   "keeps a later $later after original $original withdrawal in $layout (late: $late, fault: $fault, cleared: $cleared)",
   async ({ layout, original, later, late, fault, cleared }) => {
-    const h = await siblingFixture(layout, original, cleared);
-    const current = success(await h.a.store.read({ reference: h.sibling.reference }));
-    const quarter = original === "archive" ? ownQuarter : ArchiveQuarterSchema.parse("2028-q2");
-    if (later === "archive") {
-      success(await h.a.store.write({ action: "put", reference: current.reference, expected: current.version,
-        content: current.content, placement: { kind: "completed", quarter }, provenance: archive }));
-    } else {
-      success(await h.a.store.batch({ writes: [
-        ...original === "archive" ? [{ action: "put" as const, reference: h.lineage, expected: null, content: h.content }] : [],
-        { action: "remove", reference: current.reference, expected: current.version },
-      ], provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
-    }
-    const laterEnd = (await h.a.git(["rev-parse", h.history])).stdout.trim();
-    if (later === "archive") success(await h.a.store.write({ action: "put", expected: null,
-      reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-end" }),
-      content: "Written after the end.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
-    if (late) {
-      const remote = success(await h.b.store.read({ reference: h.sibling.reference }));
-      const peerLineage = JSON.parse(h.content) as Record<string, unknown>;
-      delete peerLineage.retiredBranches;
-      const competing = JSON.stringify(LineageRecordSchema.parse(peerLineage));
-      success(await h.b.store.batch({ writes: [
-        { action: "put", reference: h.lineage, expected: null, content: competing },
-        { action: "put", reference: remote.reference, expected: remote.version, content: `${remote.content}\nLate edit.\n`, placement: { kind: "active" } },
-        { action: "put", reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "late-only" }),
-          expected: null, content: "Retained late bytes.\n" },
-      ], provenance: { verb: "save", lifecycleAction: "save" } }));
-      success(await h.b.store.push()); success(await h.a.store.pull());
-    }
-    const registry = "refs/arc/project/registry";
-    const metadata = async () => JSON.parse((await h.a.git(["show", `${registry}:metadata-registry.json`])).stdout) as {
-      formats: Record<string, number>; lineage?: Record<string, string>; lineageFormerSlugs?: Record<string, string[]> };
-    const beforeMetadata = await metadata(), beforeLineage = await h.a.store.read({ reference: h.lineage });
-    const conflictReferences = beforeLineage.status === "ok" ? beforeLineage.result.conflicts : [];
-    const beforeFormats = ownedFormats(beforeMetadata.formats, h.uid, conflictReferences);
-    expect(Object.keys(beforeFormats)).toHaveLength((beforeLineage.status === "ok" ? 1 : 0) + conflictReferences.length);
-    const conflictBytes = new Map<string, string>();
-    if (beforeLineage.status === "ok") for (const reference of beforeLineage.result.conflicts) {
-      conflictBytes.set(JSON.stringify(reference), success(await h.a.store.read({ reference })).content);
-    }
-    if (late) {
-      expect(conflictBytes.size).toBeGreaterThan(0);
-      expect((await h.a.git(["ls-tree", "-r", "--name-only", h.history])).stdout).toContain("conflicts/");
-    }
-    const tree = (await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout;
-    const peerA = success(await h.b.store.read({ reference: h.subject.reference }));
-    success(await h.b.store.write({ action: "put", reference: peerA.reference, expected: peerA.version,
-      content: peerA.content, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-    success(await h.b.store.push());
-    if (fault === "end-metadata-published") await publishSiblingEnd(h, laterEnd);
+    const { h, quarter, laterEnd, registry, metadata, beforeMetadata, beforeLineage, conflictReferences, beforeFormats, conflictBytes, tree } = await timeStoreSetup(async () => {
+      const h = await siblingFixture(layout, original, cleared);
+      const current = success(await h.a.store.read({ reference: h.sibling.reference }));
+      const quarter = original === "archive" ? ownQuarter : ArchiveQuarterSchema.parse("2028-q2");
+      if (later === "archive") {
+        success(await h.a.store.write({ action: "put", reference: current.reference, expected: current.version,
+          content: current.content, placement: { kind: "completed", quarter }, provenance: archive }));
+      } else {
+        success(await h.a.store.batch({ writes: [
+          ...original === "archive" ? [{ action: "put" as const, reference: h.lineage, expected: null, content: h.content }] : [],
+          { action: "remove", reference: current.reference, expected: current.version },
+        ], provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
+      }
+      const laterEnd = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+      if (later === "archive") success(await h.a.store.write({ action: "put", expected: null,
+        reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-end" }),
+        content: "Written after the end.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
+      if (late) {
+        const remote = success(await h.b.store.read({ reference: h.sibling.reference }));
+        const peerLineage = JSON.parse(h.content) as Record<string, unknown>;
+        delete peerLineage.retiredBranches;
+        const competing = JSON.stringify(LineageRecordSchema.parse(peerLineage));
+        success(await h.b.store.batch({ writes: [
+          { action: "put", reference: h.lineage, expected: null, content: competing },
+          { action: "put", reference: remote.reference, expected: remote.version, content: `${remote.content}\nLate edit.\n`, placement: { kind: "active" } },
+          { action: "put", reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "late-only" }),
+            expected: null, content: "Retained late bytes.\n" },
+        ], provenance: { verb: "save", lifecycleAction: "save" } }));
+        success(await h.b.store.push()); success(await h.a.store.pull());
+      }
+      const registry = "refs/arc/project/registry";
+      const metadata = async () => JSON.parse((await h.a.git(["show", `${registry}:metadata-registry.json`])).stdout) as {
+        formats: Record<string, number>; lineage?: Record<string, string>; lineageFormerSlugs?: Record<string, string[]> };
+      const beforeMetadata = await metadata(), beforeLineage = await h.a.store.read({ reference: h.lineage });
+      const conflictReferences = beforeLineage.status === "ok" ? beforeLineage.result.conflicts : [];
+      const beforeFormats = ownedFormats(beforeMetadata.formats, h.uid, conflictReferences);
+      expect(Object.keys(beforeFormats)).toHaveLength((beforeLineage.status === "ok" ? 1 : 0) + conflictReferences.length);
+      const conflictBytes = new Map<string, string>();
+      if (beforeLineage.status === "ok") for (const reference of beforeLineage.result.conflicts) {
+        conflictBytes.set(JSON.stringify(reference), success(await h.a.store.read({ reference })).content);
+      }
+      if (late) {
+        expect(conflictBytes.size).toBeGreaterThan(0);
+        expect((await h.a.git(["ls-tree", "-r", "--name-only", h.history])).stdout).toContain("conflicts/");
+      }
+      const tree = (await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout;
+      const peerA = success(await h.b.store.read({ reference: h.subject.reference }));
+      success(await h.b.store.write({ action: "put", reference: peerA.reference, expected: peerA.version,
+        content: peerA.content, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+      success(await h.b.store.push());
+      if (fault === "end-metadata-published") await publishSiblingEnd(h, laterEnd);
+      return { h, quarter, laterEnd, registry, metadata, beforeMetadata, beforeLineage, conflictReferences, beforeFormats, conflictBytes, tree };
+    });
     if (fault) {
-      const object = (await h.a.git(["rev-parse", fault === "quarter" ? `refs/arc/archive/${quarter}^{tree}`
-        : `${laterEnd}:metadata-${h.uid}.json`])).stdout.trim();
-      const type = fault === "quarter" ? "tree" : "blob", scope = h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [];
-      const bytes = (await h.a.ports.rawExec([...scope, "cat-file", type, object], { objectAccess: "local-only" })).stdout;
-      const affected = async () => (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)",
-        h.history, h.live, `refs/arc/archive/${ownQuarter}`,
-        ...fault === "end-metadata-published" ? [expandStoredPath(h.subject.reference).ref,
-          expandStoredPath(h.subject.reference, { history: true }).ref, registry, `refs/arc/archive/${quarter}`] : []])).stdout;
-      let before = await affected(), damaged = false;
-      const racing = createRefStore({ ...h.a.ports, lock: async (ref, wait) => {
-        const release = await h.a.ports.lock(ref, wait);
-        if (!damaged && ref === `refs/arc/archive/${ownQuarter}`) {
-          if (fault === "end-metadata-published") before = await affected();
-          damaged = true; await removeLooseObject(h.a.root, object, h.a.gitDir);
-        }
-        return release;
-      } });
+      const { object, type, scope, bytes, affected } = await timeStoreSetup(async () => {
+        const object = (await h.a.git(["rev-parse", fault === "quarter" ? `refs/arc/archive/${quarter}^{tree}`
+          : `${laterEnd}:metadata-${h.uid}.json`])).stdout.trim();
+        const type = fault === "quarter" ? "tree" : "blob", scope = h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [];
+        const bytes = (await h.a.ports.rawExec([...scope, "cat-file", type, object], { objectAccess: "local-only" })).stdout;
+        const affected = async () => (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)",
+          h.history, h.live, `refs/arc/archive/${ownQuarter}`,
+          ...fault === "end-metadata-published" ? [expandStoredPath(h.subject.reference).ref,
+            expandStoredPath(h.subject.reference, { history: true }).ref, registry, `refs/arc/archive/${quarter}`] : []])).stdout;
+        return { object, type, scope, bytes, affected };
+      });
+      let before = await timeStoreSetup(() => affected()), damaged = false;
+      const racing = timeStoreSetup(() => {
+        const racing = createRefStore({ ...h.a.ports, lock: async (ref, wait) => {
+          const release = await h.a.ports.lock(ref, wait);
+          if (!damaged && ref === `refs/arc/archive/${ownQuarter}`) {
+            if (fault === "end-metadata-published") before = await affected();
+            damaged = true; await removeLooseObject(h.a.root, object, h.a.gitDir);
+          }
+          return release;
+        } });
+        return racing;
+      });
       try {
         const notices = success(await racing.pull()).pulls.flatMap(({ notices }) => notices);
         expect(damaged).toBe(true);
@@ -205,30 +214,33 @@ it.each((["default", "separate"] as const).flatMap(layout => scenarios.map(scena
   }, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("holds an undecodable later lineage conflict and retries its repair in %s", async layout => {
-  const h = await siblingFixture(layout, "retirement", false);
-  const current = success(await h.a.store.read({ reference: h.sibling.reference }));
-  success(await h.a.store.write({ action: "remove", reference: current.reference, expected: current.version,
-    provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
-  const remote = success(await h.b.store.read({ reference: h.sibling.reference }));
-  const competing = JSON.parse(h.content) as Record<string, unknown>;
-  delete competing.retiredBranches;
-  success(await h.b.store.batch({ writes: [
-    { action: "put", reference: h.lineage, expected: null, content: JSON.stringify(LineageRecordSchema.parse(competing)) },
-    { action: "put", reference: remote.reference, expected: remote.version, content: `${remote.content}\nLate edit.\n`, placement: { kind: "active" } },
-  ], provenance: { verb: "save", lifecycleAction: "save" } }));
-  success(await h.b.store.push()); success(await h.a.store.pull());
-  const lineage = success(await h.a.store.read({ reference: h.lineage })), conflict = lineage.conflicts[0];
-  if (!conflict) throw new Error("Expected a natively generated lineage conflict");
-  const healthy = success(await h.a.store.read({ reference: conflict })).content, home = expandStoredPath(conflict);
-  const healthyOid = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-  const subject = success(await h.b.store.read({ reference: h.subject.reference }));
-  success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
-    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-  success(await h.b.store.push());
-  const parent = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
-  await plantRef(h.a.root, home.ref, (await capturedEntries(h.a, home.ref)).map(entry => entry.path === home.path
-    ? { path: entry.path, content: new Uint8Array([0xc3, 0x28]) } : entry), { parents: [parent], gitDir: h.a.gitDir });
-  const before = (await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout.trim();
+  const { h, conflict, healthy, home, healthyOid, before } = await timeStoreSetup(async () => {
+    const h = await siblingFixture(layout, "retirement", false);
+    const current = success(await h.a.store.read({ reference: h.sibling.reference }));
+    success(await h.a.store.write({ action: "remove", reference: current.reference, expected: current.version,
+      provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
+    const remote = success(await h.b.store.read({ reference: h.sibling.reference }));
+    const competing = JSON.parse(h.content) as Record<string, unknown>;
+    delete competing.retiredBranches;
+    success(await h.b.store.batch({ writes: [
+      { action: "put", reference: h.lineage, expected: null, content: JSON.stringify(LineageRecordSchema.parse(competing)) },
+      { action: "put", reference: remote.reference, expected: remote.version, content: `${remote.content}\nLate edit.\n`, placement: { kind: "active" } },
+    ], provenance: { verb: "save", lifecycleAction: "save" } }));
+    success(await h.b.store.push()); success(await h.a.store.pull());
+    const lineage = success(await h.a.store.read({ reference: h.lineage })), conflict = lineage.conflicts[0];
+    if (!conflict) throw new Error("Expected a natively generated lineage conflict");
+    const healthy = success(await h.a.store.read({ reference: conflict })).content, home = expandStoredPath(conflict);
+    const healthyOid = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+    const subject = success(await h.b.store.read({ reference: h.subject.reference }));
+    success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
+      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+    success(await h.b.store.push());
+    const parent = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
+    await plantRef(h.a.root, home.ref, (await capturedEntries(h.a, home.ref)).map(entry => entry.path === home.path
+      ? { path: entry.path, content: new Uint8Array([0xc3, 0x28]) } : entry), { parents: [parent], gitDir: h.a.gitDir });
+    const before = (await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout.trim();
+    return { h, conflict, healthy, home, healthyOid, before };
+  });
   const held = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
   expect(held).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: home.ref,
     condition: expect.stringContaining("lineage conflict"), remedy: { text: expect.stringMatching(/repair.*forward|new commit/iu) } }));
@@ -244,25 +256,28 @@ it.each(["default", "separate"] as const)("holds an undecodable later lineage co
 }, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("keeps a decoded origin disagreement's original restore remedy in %s", async layout => {
-  const h = await siblingFixture(layout, "archive", false);
-  const current = success(await h.a.store.read({ reference: h.sibling.reference }));
-  success(await h.a.store.batch({ writes: [
-    { action: "put", reference: h.lineage, expected: null, content: h.content },
-    { action: "remove", reference: current.reference, expected: current.version },
-  ], provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
-  const home = expandStoredPath(h.lineage), original = success(await h.a.store.read({ reference: h.lineage })).content;
-  const healthyOid = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-  const foreign = "00000000-0000-4000-8000-000000000999";
-  expect(foreign).not.toBe(h.uid);
-  const wrong = JSON.stringify(LineageRecordSchema.parse({ ...JSON.parse(original) as object,
-    origin: { name: h.owner.name, uid: foreign } }));
-  const subject = success(await h.b.store.read({ reference: h.subject.reference }));
-  success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
-    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-  success(await h.b.store.push());
-  const parent = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
-  await plantRef(h.a.root, home.ref, (await capturedEntries(h.a, home.ref)).map(entry => entry.path === home.path
-    ? { path: entry.path, content: wrong } : entry), { parents: [parent], gitDir: h.a.gitDir });
+  const { h, home, original, healthyOid } = await timeStoreSetup(async () => {
+    const h = await siblingFixture(layout, "archive", false);
+    const current = success(await h.a.store.read({ reference: h.sibling.reference }));
+    success(await h.a.store.batch({ writes: [
+      { action: "put", reference: h.lineage, expected: null, content: h.content },
+      { action: "remove", reference: current.reference, expected: current.version },
+    ], provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
+    const home = expandStoredPath(h.lineage), original = success(await h.a.store.read({ reference: h.lineage })).content;
+    const healthyOid = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+    const foreign = "00000000-0000-4000-8000-000000000999";
+    expect(foreign).not.toBe(h.uid);
+    const wrong = JSON.stringify(LineageRecordSchema.parse({ ...JSON.parse(original) as object,
+      origin: { name: h.owner.name, uid: foreign } }));
+    const subject = success(await h.b.store.read({ reference: h.subject.reference }));
+    success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
+      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+    success(await h.b.store.push());
+    const parent = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
+    await plantRef(h.a.root, home.ref, (await capturedEntries(h.a, home.ref)).map(entry => entry.path === home.path
+      ? { path: entry.path, content: wrong } : entry), { parents: [parent], gitDir: h.a.gitDir });
+    return { h, home, original, healthyOid };
+  });
   const held = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
   expect(held).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: home.ref,
     condition: "The terminal owner's retained lineage cannot be decoded.", remedy: { text: expect.stringMatching(/restore|fetch/iu) } }));
@@ -310,38 +325,41 @@ async function cloneSiblingHistory(h: Awaited<ReturnType<typeof siblingFixture>>
 it.each((["default", "separate"] as const).flatMap(layout => (["unparseable", "no-metadata", "slugless"] as const)
   .flatMap(fault => [false, true].map(descendant => ({ layout, fault, descendant })))))(
 "holds $fault sibling end metadata with historical repair in $layout (descendant: $descendant)", async ({ layout, fault, descendant }) => {
-  const h = await siblingFixture(layout, "retirement", false);
-  const sibling = success(await h.a.store.read({ reference: h.sibling.reference }));
-  const quarter = ArchiveQuarterSchema.parse("2028-q2");
-  success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version, content: sibling.content,
-    placement: { kind: "completed", quarter }, provenance: archive }));
-  const end = (await h.a.git(["rev-parse", h.history])).stdout.trim(), path = `metadata-${h.uid}.json`;
-  if (descendant) success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-end" }),
-    content: "Healthy current tip after the original end.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
-  const healthy = (await h.a.git(["rev-parse", h.history])).stdout.trim();
-  const healthyEntries = await capturedEntries(h.a, healthy), endEntries = await capturedEntries(h.a, end);
-  const originalMetadata = JSON.parse((await h.a.git(["show", `${end}:${path}`])).stdout) as { slug?: string };
-  delete originalMetadata.slug;
-  const invalid = fault === "slugless" ? Buffer.from(JSON.stringify(originalMetadata)) : Buffer.from([0xc3, 0x28]);
-  const broken = await cloneSiblingHistory(h, end, fault === "no-metadata" ? endEntries.filter(entry => entry.path !== path)
-    : endEntries.map(entry => entry.path === path ? { path, content: invalid } : entry));
-  if (descendant) await cloneSiblingHistory(h, healthy, healthyEntries, [broken.tip]);
-  const heldTip = (await h.a.git(["rev-parse", h.history])).stdout.trim();
-  const subject = success(await h.b.store.read({ reference: h.subject.reference }));
-  success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
-    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-  expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
-  const subjectHistory = expandStoredPath(h.subject.reference, { history: true }).ref;
-  const subjectTip = (await h.a.git(["rev-parse", subjectHistory])).stdout.trim();
-  const assertHeld = (notices: import("../../src/lib/store/sync.js").PullNotice[]) => {
-    expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: h.history,
-      condition: expect.stringMatching(/metadata/iu), remedy: { text: expect.stringMatching(/^Restore original missing historical objects/iu) } }));
-    expect(notices).not.toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
-    for (const notice of notices) if (notice.kind === "namespace-corrupt" && notice.ref === h.history) {
-      expect(notice.remedy.text).toMatch(/^Restore original missing historical objects/iu);
-    }
-  };
+  const { h, quarter, path, healthy, healthyEntries, invalid, broken, heldTip, subjectHistory, subjectTip, assertHeld } = await timeStoreSetup(async () => {
+    const h = await siblingFixture(layout, "retirement", false);
+    const sibling = success(await h.a.store.read({ reference: h.sibling.reference }));
+    const quarter = ArchiveQuarterSchema.parse("2028-q2");
+    success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version, content: sibling.content,
+      placement: { kind: "completed", quarter }, provenance: archive }));
+    const end = (await h.a.git(["rev-parse", h.history])).stdout.trim(), path = `metadata-${h.uid}.json`;
+    if (descendant) success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-end" }),
+      content: "Healthy current tip after the original end.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
+    const healthy = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+    const healthyEntries = await capturedEntries(h.a, healthy), endEntries = await capturedEntries(h.a, end);
+    const originalMetadata = JSON.parse((await h.a.git(["show", `${end}:${path}`])).stdout) as { slug?: string };
+    delete originalMetadata.slug;
+    const invalid = fault === "slugless" ? Buffer.from(JSON.stringify(originalMetadata)) : Buffer.from([0xc3, 0x28]);
+    const broken = await cloneSiblingHistory(h, end, fault === "no-metadata" ? endEntries.filter(entry => entry.path !== path)
+      : endEntries.map(entry => entry.path === path ? { path, content: invalid } : entry));
+    if (descendant) await cloneSiblingHistory(h, healthy, healthyEntries, [broken.tip]);
+    const heldTip = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+    const subject = success(await h.b.store.read({ reference: h.subject.reference }));
+    success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
+      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+    expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+    const subjectHistory = expandStoredPath(h.subject.reference, { history: true }).ref;
+    const subjectTip = (await h.a.git(["rev-parse", subjectHistory])).stdout.trim();
+    const assertHeld = (notices: import("../../src/lib/store/sync.js").PullNotice[]) => {
+      expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: h.history,
+        condition: expect.stringMatching(/metadata/iu), remedy: { text: expect.stringMatching(/^Restore original missing historical objects/iu) } }));
+      expect(notices).not.toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
+      for (const notice of notices) if (notice.kind === "namespace-corrupt" && notice.ref === h.history) {
+        expect(notice.remedy.text).toMatch(/^Restore original missing historical objects/iu);
+      }
+    };
+    return { h, quarter, path, healthy, healthyEntries, invalid, broken, heldTip, subjectHistory, subjectTip, assertHeld };
+  });
   assertHeld(success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices));
   expect((await h.a.git(["rev-parse", h.history])).stdout.trim()).toBe(heldTip);
   expect((await h.a.git(["rev-parse", subjectHistory])).stdout.trim()).toBe(subjectTip);
@@ -381,34 +399,37 @@ async function reconstructSiblingDescendants(h: Awaited<ReturnType<typeof siblin
 
 it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retirement"] as const).map(later => ({ layout, later }))))(
   "ignores another batch's malformed metadata while preserving a later $later in $layout", async ({ layout, later }) => {
-    const h = await siblingFixture(layout, "retirement", false);
-    const sibling = success(await h.a.store.read({ reference: h.sibling.reference })), quarter = ArchiveQuarterSchema.parse("2028-q2");
-    if (later === "archive") success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version,
-      content: sibling.content, placement: { kind: "completed", quarter }, provenance: archive }));
-    const reference = RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "intermediate" });
-    success(await h.a.store.write({ action: "put", reference, expected: null, content: "First surrounding write.\n",
-      provenance: { verb: "save", lifecycleAction: "save" } }));
-    const intermediateRef = later === "archive" ? h.history : h.live;
-    const intermediate = (await h.a.git(["rev-parse", intermediateRef])).stdout.trim();
-    if (later === "archive") success(await h.a.store.write({ action: "put", expected: null,
-      reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-intermediate" }),
-      content: "Healthy later tip.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
-    else success(await h.a.store.write({ action: "remove", reference: sibling.reference, expected: sibling.version,
-      provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
-    const healthy = (await h.a.git(["rev-parse", h.history])).stdout.trim();
-    const tree = (await h.a.git(["rev-parse", `${healthy}^{tree}`])).stdout.trim(), path = `metadata-${h.uid}.json`;
-    const intermediateBatch = /^Arc-Batch: (.+)$/mu.exec((await h.a.git(["show", "-s", "--format=%B", intermediate])).stdout)?.[1];
-    const endBatch = later === "archive"
-      ? (JSON.parse((await h.a.git(["show", `${healthy}:${path}`])).stdout) as { endBatch: string }).endBatch
-      : /^Arc-Batch: (.+)$/mu.exec((await h.a.git(["show", "-s", "--format=%B", healthy])).stdout)?.[1];
-    expect(intermediateBatch).toBeDefined(); expect(endBatch).toBeDefined(); expect(intermediateBatch).not.toBe(endBatch);
-    const broken = await cloneSiblingHistory(h, intermediate, (await capturedEntries(h.a, intermediate)).map(entry =>
-      entry.path === path ? { path, content: new Uint8Array([0xc3, 0x28]) } : entry));
-    await reconstructSiblingDescendants(h, healthy, intermediate, broken.tip);
-    const subject = success(await h.b.store.read({ reference: h.subject.reference }));
-    success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
-      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-    expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+    const { h, quarter, tree } = await timeStoreSetup(async () => {
+      const h = await siblingFixture(layout, "retirement", false);
+      const sibling = success(await h.a.store.read({ reference: h.sibling.reference })), quarter = ArchiveQuarterSchema.parse("2028-q2");
+      if (later === "archive") success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version,
+        content: sibling.content, placement: { kind: "completed", quarter }, provenance: archive }));
+      const reference = RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "intermediate" });
+      success(await h.a.store.write({ action: "put", reference, expected: null, content: "First surrounding write.\n",
+        provenance: { verb: "save", lifecycleAction: "save" } }));
+      const intermediateRef = later === "archive" ? h.history : h.live;
+      const intermediate = (await h.a.git(["rev-parse", intermediateRef])).stdout.trim();
+      if (later === "archive") success(await h.a.store.write({ action: "put", expected: null,
+        reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-intermediate" }),
+        content: "Healthy later tip.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
+      else success(await h.a.store.write({ action: "remove", reference: sibling.reference, expected: sibling.version,
+        provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
+      const healthy = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+      const tree = (await h.a.git(["rev-parse", `${healthy}^{tree}`])).stdout.trim(), path = `metadata-${h.uid}.json`;
+      const intermediateBatch = /^Arc-Batch: (.+)$/mu.exec((await h.a.git(["show", "-s", "--format=%B", intermediate])).stdout)?.[1];
+      const endBatch = later === "archive"
+        ? (JSON.parse((await h.a.git(["show", `${healthy}:${path}`])).stdout) as { endBatch: string }).endBatch
+        : /^Arc-Batch: (.+)$/mu.exec((await h.a.git(["show", "-s", "--format=%B", healthy])).stdout)?.[1];
+      expect(intermediateBatch).toBeDefined(); expect(endBatch).toBeDefined(); expect(intermediateBatch).not.toBe(endBatch);
+      const broken = await cloneSiblingHistory(h, intermediate, (await capturedEntries(h.a, intermediate)).map(entry =>
+        entry.path === path ? { path, content: new Uint8Array([0xc3, 0x28]) } : entry));
+      await reconstructSiblingDescendants(h, healthy, intermediate, broken.tip);
+      const subject = success(await h.b.store.read({ reference: h.subject.reference }));
+      success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
+        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+      expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+      return { h, quarter, tree };
+    });
     const notices = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
     expect(notices).toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
     expect(notices).not.toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: h.history }));
@@ -419,28 +440,31 @@ it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retir
   }, timeLimit("interim90s"));
 
 it.each(["default", "separate"] as const)("keeps a misplaced sibling folder's placement remedy through withdrawal in %s", async layout => {
-  const h = await siblingFixture(layout, "retirement", false), quarter = ArchiveQuarterSchema.parse("2028-q2");
-  const sibling = success(await h.a.store.read({ reference: h.sibling.reference }));
-  success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version, content: sibling.content,
-    placement: { kind: "completed", quarter }, provenance: archive }));
-  const end = (await h.a.git(["rev-parse", h.history])).stdout.trim();
-  success(await h.a.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-end" }),
-    content: "Current placement is independent of the original end metadata.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
-  const subject = success(await h.b.store.read({ reference: h.subject.reference }));
-  success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
-    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-  expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
-  const home = await publishSiblingEnd(h, end), original = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
-  const entries = await capturedEntries(h.a, home.ref);
-  const metadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { primary: { placement: unknown } };
-  metadata.primary.placement = { kind: "active" };
-  const broken = await plantRef(h.a.root, home.ref, entries.map(entry => entry.path === home.metadataPath
-    ? { path: entry.path, content: JSON.stringify(metadata) } : entry), { parents: [original], gitDir: h.a.gitDir,
-    message: `External placement defect\n\nArc-Actor: ${h.a.carry().actor}\n` });
-  const subjectHistory = expandStoredPath(h.subject.reference, { history: true }).ref;
-  const beforeSubject = (await h.a.git(["rev-parse", subjectHistory])).stdout.trim();
-  const beforeSibling = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+  const { h, quarter, home, entries, broken, subjectHistory, beforeSubject, beforeSibling } = await timeStoreSetup(async () => {
+    const h = await siblingFixture(layout, "retirement", false), quarter = ArchiveQuarterSchema.parse("2028-q2");
+    const sibling = success(await h.a.store.read({ reference: h.sibling.reference }));
+    success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version, content: sibling.content,
+      placement: { kind: "completed", quarter }, provenance: archive }));
+    const end = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+    success(await h.a.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ owner: h.owner, kind: "work-item/companion", key: "after-end" }),
+      content: "Current placement is independent of the original end metadata.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
+    const subject = success(await h.b.store.read({ reference: h.subject.reference }));
+    success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
+      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+    expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+    const home = await publishSiblingEnd(h, end), original = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
+    const entries = await capturedEntries(h.a, home.ref);
+    const metadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { primary: { placement: unknown } };
+    metadata.primary.placement = { kind: "active" };
+    const broken = await plantRef(h.a.root, home.ref, entries.map(entry => entry.path === home.metadataPath
+      ? { path: entry.path, content: JSON.stringify(metadata) } : entry), { parents: [original], gitDir: h.a.gitDir,
+      message: `External placement defect\n\nArc-Actor: ${h.a.carry().actor}\n` });
+    const subjectHistory = expandStoredPath(h.subject.reference, { history: true }).ref;
+    const beforeSubject = (await h.a.git(["rev-parse", subjectHistory])).stdout.trim();
+    const beforeSibling = (await h.a.git(["rev-parse", h.history])).stdout.trim();
+    return { h, quarter, home, entries, broken, subjectHistory, beforeSubject, beforeSibling };
+  });
   const notices = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
   expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: subjectHistory,
     condition: expect.stringMatching(/^The archive folder .* placement is active, not completed\.$/u),
@@ -466,29 +490,32 @@ const lineageAuthorityCases = [
 
 it.each((["default", "separate"] as const).flatMap(layout => lineageAuthorityCases.map(scenario => ({ layout, ...scenario }))))(
   "holds $fault current lineage in $layout ($ended sibling) and retries its repair", async ({ layout, ended, fault }) => {
-    const h = await siblingFixture(layout, "retirement", false), sibling = success(await h.a.store.read({ reference: h.sibling.reference }));
-    if (ended === "terminal") success(await h.a.store.write({ action: "remove", reference: sibling.reference, expected: sibling.version,
-      provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
-    else success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version, content: sibling.content,
-      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2028-q2") }, provenance: archive }));
-    const healthy = success(await h.a.store.read({ reference: h.lineage })).content, home = expandStoredPath(h.lineage);
-    const oid = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-    const tree = (await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout.trim();
-    const subject = success(await h.b.store.read({ reference: h.subject.reference }));
-    success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
-      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
-    expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
-    const foreign = "00000000-0000-4000-8000-000000000999";
-    expect(foreign).not.toBe(h.uid);
-    const invalid = fault === "unparseable" ? Buffer.from([0xc3, 0x28]) : Buffer.from(JSON.stringify(LineageRecordSchema.parse({
-      ...JSON.parse(healthy) as object, origin: { name: h.owner.name, uid: foreign },
-    })));
-    const parent = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
-    const broken = await plantRef(h.a.root, home.ref, (await capturedEntries(h.a, home.ref)).map(entry => entry.path === home.path
-      ? { path: entry.path, content: invalid } : entry), { parents: [parent], gitDir: h.a.gitDir });
-    const condition = ended === "terminal" ? "The terminal owner's retained lineage cannot be decoded."
-      : "The protected sibling's current lineage cannot be decoded.";
-    const remedy = fault === "unparseable" ? /^Repair .*new commit/iu : /^Restore or fetch/iu;
+    const { h, healthy, home, oid, tree, invalid, broken, condition, remedy } = await timeStoreSetup(async () => {
+      const h = await siblingFixture(layout, "retirement", false), sibling = success(await h.a.store.read({ reference: h.sibling.reference }));
+      if (ended === "terminal") success(await h.a.store.write({ action: "remove", reference: sibling.reference, expected: sibling.version,
+        provenance: { verb: "abandon", lifecycleAction: "abandon" } }));
+      else success(await h.a.store.write({ action: "put", reference: sibling.reference, expected: sibling.version, content: sibling.content,
+        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2028-q2") }, provenance: archive }));
+      const healthy = success(await h.a.store.read({ reference: h.lineage })).content, home = expandStoredPath(h.lineage);
+      const oid = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+      const tree = (await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout.trim();
+      const subject = success(await h.b.store.read({ reference: h.subject.reference }));
+      success(await h.b.store.write({ action: "put", reference: subject.reference, expected: subject.version, content: subject.content,
+        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: archive }));
+      expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+      const foreign = "00000000-0000-4000-8000-000000000999";
+      expect(foreign).not.toBe(h.uid);
+      const invalid = fault === "unparseable" ? Buffer.from([0xc3, 0x28]) : Buffer.from(JSON.stringify(LineageRecordSchema.parse({
+        ...JSON.parse(healthy) as object, origin: { name: h.owner.name, uid: foreign },
+      })));
+      const parent = (await h.a.git(["rev-parse", home.ref])).stdout.trim();
+      const broken = await plantRef(h.a.root, home.ref, (await capturedEntries(h.a, home.ref)).map(entry => entry.path === home.path
+        ? { path: entry.path, content: invalid } : entry), { parents: [parent], gitDir: h.a.gitDir });
+      const condition = ended === "terminal" ? "The terminal owner's retained lineage cannot be decoded."
+        : "The protected sibling's current lineage cannot be decoded.";
+      const remedy = fault === "unparseable" ? /^Repair .*new commit/iu : /^Restore or fetch/iu;
+      return { h, healthy, home, oid, tree, invalid, broken, condition, remedy };
+    });
     const notices = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
     expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: home.ref, condition,
       remedy: { text: expect.stringMatching(remedy) } }));

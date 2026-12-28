@@ -1,4 +1,5 @@
 /** Shared atomic read-evidence behavior, including the interim backend's explicit refusal. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import { BatchInputSchema } from "../../../src/lib/store/index.js";
 import { assertion, seed, success, testProvenance, update, mutationOf, type SuiteContext } from "./suite-tools.js";
@@ -6,12 +7,15 @@ import { assertion, seed, success, testProvenance, update, mutationOf, type Suit
 /** Register strict observations without writing or advancing the observed record's history. */
 export function registerObservationAssertions(context: SuiteContext): void {
   assertion(context, "personal", "atomic-read-observations", async fixture => {
-    const observed = await seed(fixture, fixture.reference("personal/document"));
-    const target = await seed(fixture, fixture.reference("personal/document", "two"));
-    success(await fixture.store.write(update(fixture, observed)));
-    const before = await fixture.settle();
-    const input = { writes: [mutationOf(update(fixture, target))], provenance: testProvenance,
-      observations: [{ reference: observed.reference, expected: { version: observed.version, conflicts: observed.conflicts } }] };
+    const { observed, target, before, input } = await timeStoreSetup(async () => {
+      const observed = await seed(fixture, fixture.reference("personal/document"));
+      const target = await seed(fixture, fixture.reference("personal/document", "two"));
+      success(await fixture.store.write(update(fixture, observed)));
+      const before = await fixture.settle();
+      const input = { writes: [mutationOf(update(fixture, target))], provenance: testProvenance,
+        observations: [{ reference: observed.reference, expected: { version: observed.version, conflicts: observed.conflicts } }] };
+      return { observed, target, before, input };
+    });
     expect(await fixture.store.batch(input)).toMatchObject({ status: "refused", refusal: fixture.declarations.stateOffBranch
       ? { code: "version-conflict", records: [observed.reference] }
       : { code: "unsupported", case: "batch-observations" } });
@@ -29,15 +33,18 @@ export function registerObservationAssertions(context: SuiteContext): void {
   });
   for (const basis of ["absent", "present"] as const) {
     assertion(context, "personal", `observation-identity-${basis}`, async fixture => {
-      const observed = await seed(fixture, fixture.reference("personal/document"));
-      const target = await seed(fixture, fixture.reference("project-registry/counter"));
-      const input = BatchInputSchema.parse({ writes: [{ action: "put", reference: target.reference,
-        expected: target.version, content: fixture.content(target.reference, "changed") }], provenance: testProvenance,
-        observations: [{ reference: observed.reference, expected: basis === "absent" ? null
-          : { version: observed.version, conflicts: observed.conflicts } }] });
-      const before = await fixture.settle();
-      const targetHistory = success(await fixture.store.history({ reference: target.reference }));
-      fixture.identity(undefined);
+      const { observed, target, input, before, targetHistory } = await timeStoreSetup(async () => {
+        const observed = await seed(fixture, fixture.reference("personal/document"));
+        const target = await seed(fixture, fixture.reference("project-registry/counter"));
+        const input = BatchInputSchema.parse({ writes: [{ action: "put", reference: target.reference,
+          expected: target.version, content: fixture.content(target.reference, "changed") }], provenance: testProvenance,
+          observations: [{ reference: observed.reference, expected: basis === "absent" ? null
+            : { version: observed.version, conflicts: observed.conflicts } }] });
+        const before = await fixture.settle();
+        const targetHistory = success(await fixture.store.history({ reference: target.reference }));
+        fixture.identity(undefined);
+        return { observed, target, input, before, targetHistory };
+      });
       const unavailable = await fixture.store.read({ reference: observed.reference });
       expect(unavailable).toMatchObject({ status: "refused", refusal: { code: "not-found",
         remedy: { argv: ["git", "config", "arc.identity", observed.reference.owner.name] } } });

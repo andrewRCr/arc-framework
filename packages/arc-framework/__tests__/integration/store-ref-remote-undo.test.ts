@@ -1,4 +1,5 @@
 /** A remote move overtaken inside its switch undoes the switch before its record goes, and a rerun finishes the undo. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -40,12 +41,15 @@ async function expectUndone({ h, during }: Awaited<ReturnType<typeof overtakenIn
 }
 
 it.each(["layout.rename", "layout.designation", "layout.deleted"])("undoes a switch a move back overtook at %s", async boundary => {
-  const overtaken = await overtakenInsideSwitch(boundary);
+  const overtaken = await timeStoreSetup(() => overtakenInsideSwitch(boundary));
   await expectUndone(overtaken, await invokeStoreMigrate([], overtaken.h.ports));
 }, timeLimit("interim60s"));
 
 it.each(["layout.rename", "layout.delete"])("finishes an undo interrupted at its own %s", async boundary => {
-  const overtaken = await overtakenInsideSwitch("layout.designation"), { h } = overtaken;
+  const { overtaken, h } = await timeStoreSetup(async () => {
+    const overtaken = await overtakenInsideSwitch("layout.designation"), { h } = overtaken;
+    return { overtaken, h };
+  });
   await expect(invokeStoreMigrate([], { ...h.ports, migrateStep: pauseAt(boundary) })).rejects.toThrow(`Paused at ${boundary}`);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout.trim()).toBe("refs/arc/tmp/migrate/move");
   await expectUndone(overtaken, await invokeStoreMigrate([], h.ports));
@@ -66,7 +70,10 @@ async function overtakenIntoCode(boundary: string) {
 }
 
 it.each(["remote.switch", "layout.designation", "layout.delete"])("undoes a move into the code repository a move back overtook at %s", async boundary => {
-  const { h, during, foreign } = await overtakenIntoCode(boundary);
+  const { h, during, foreign } = await timeStoreSetup(async () => {
+    const { h, during, foreign } = await overtakenIntoCode(boundary);
+    return { h, during, foreign };
+  });
   const result = await invokeStoreMigrate([], h.ports);
   expect(result.status, JSON.stringify(result)).toBe("ok");
   if (result.status === "ok") expect(result.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining("during its switch") }));

@@ -1,4 +1,5 @@
 /** One UID primary through role changes, exercised only through shared fixture operations. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import { ConflictRecordSchema, RecordReferenceSchema, OwnerIdentitySchema, type RecordReference, type StoreRecord } from "../../../src/lib/store/index.js";
 import type { ConformanceFixture } from "./fixture-contract.js";
@@ -26,13 +27,16 @@ async function primaryCount(fixture: ConformanceFixture, reference: RecordRefere
  */
 export function registerPrimaryRoleAssertions(context: SuiteContext): void {
   assertion(context, "work-item", "primary-role-transition-retains-generation-and-metadata", async (fixture) => {
-    const original = await seed(fixture, fixture.reference("work-item/record"), undefined, { kind: "active" },
-      { branches: [{ repository: "repo", ref: "chore/original", linkedAs: "created" as const, excluded: [] }, { repository: "repo", ref: "feat/promoted", linkedAs: "created" as const, excluded: [] }] });
-    const description = await seed(fixture, RecordReferenceSchema.parse({ ...fixture.reference("work-item/description"), owner: original.reference.owner }));
-    const renamed = RecordReferenceSchema.parse({ ...original.reference, owner: { ...original.reference.owner, name: "promoted" } });
-    success(await fixture.store.write({ ...update(fixture, original), reference: renamed }));
-    const prior = success(await fixture.store.read({ reference: renamed }));
-    const before = await fixture.settle();
+    const { original, description, renamed, prior, before } = await timeStoreSetup(async () => {
+      const original = await seed(fixture, fixture.reference("work-item/record"), undefined, { kind: "active" },
+        { branches: [{ repository: "repo", ref: "chore/original", linkedAs: "created" as const, excluded: [] }, { repository: "repo", ref: "feat/promoted", linkedAs: "created" as const, excluded: [] }] });
+      const description = await seed(fixture, RecordReferenceSchema.parse({ ...fixture.reference("work-item/description"), owner: original.reference.owner }));
+      const renamed = RecordReferenceSchema.parse({ ...original.reference, owner: { ...original.reference.owner, name: "promoted" } });
+      success(await fixture.store.write({ ...update(fixture, original), reference: renamed }));
+      const prior = success(await fixture.store.read({ reference: renamed }));
+      const before = await fixture.settle();
+      return { original, description, renamed, prior, before };
+    });
     const promoted = await promote(fixture, prior);
     const after = await fixture.settle();
     expect(promoted.reference).toEqual(metaRole(renamed));
@@ -71,10 +75,13 @@ export function registerPrimaryRoleAssertions(context: SuiteContext): void {
     }
   });
   assertion(context, "work-item", "primary-role-stale-absence-and-atomic-batch-guards", async (fixture) => {
-    const original = await seed(fixture, fixture.reference("work-item/record"));
-    const promoted = await promote(fixture, original);
-    const before = await fixture.settle();
-    const put = { ...update(fixture, promoted), reference: original.reference };
+    const { original, promoted, before, put } = await timeStoreSetup(async () => {
+      const original = await seed(fixture, fixture.reference("work-item/record"));
+      const promoted = await promote(fixture, original);
+      const before = await fixture.settle();
+      const put = { ...update(fixture, promoted), reference: original.reference };
+      return { original, promoted, before, put };
+    });
     for (const expected of [null, original.version]) {
       expect(await fixture.store.write({ ...put, expected })).toMatchObject({ status: "refused", refusal: { code: "version-conflict" } });
       expect(await fixture.settle()).toBe(before);
@@ -99,15 +106,18 @@ export function registerPrimaryRoleAssertions(context: SuiteContext): void {
     expect(await primaryCount(fixture, original.reference)).toBe(1);
   });
   assertion(context, "work-item", "primary-role-reopen-sync-and-current-side-conflicts", async (fixture) => {
-    const remote = fixture.remote(true);
-    if (remote === undefined) throw new Error("Fixture must provide the configured remote");
-    const original = await seed(fixture, fixture.reference("work-item/record"), undefined, { kind: "active" },
-      { branches: [{ repository: "repo", ref: "chore/original", linkedAs: "created" as const, excluded: [] }] });
-    success(await fixture.store.push());
-    const promoted = await promote(fixture, original);
-    success(await remote.write({ ...update(fixture, original, fixture.content(original.reference, "changed-again")),
-      provenance: { ...testProvenance, verb: "remote-edit" } }));
-    const current = success(await remote.read({ reference: original.reference }));
+    const { remote, original, promoted, current } = await timeStoreSetup(async () => {
+      const remote = fixture.remote(true);
+      if (remote === undefined) throw new Error("Fixture must provide the configured remote");
+      const original = await seed(fixture, fixture.reference("work-item/record"), undefined, { kind: "active" },
+        { branches: [{ repository: "repo", ref: "chore/original", linkedAs: "created" as const, excluded: [] }] });
+      success(await fixture.store.push());
+      const promoted = await promote(fixture, original);
+      success(await remote.write({ ...update(fixture, original, fixture.content(original.reference, "changed-again")),
+        provenance: { ...testProvenance, verb: "remote-edit" } }));
+      const current = success(await remote.read({ reference: original.reference }));
+      return { remote, original, promoted, current };
+    });
     const result = success(await fixture.store.push());
     expect(result.publishes[0]?.status).toBe("reconciled");
     const preserved = success(await fixture.reopen().read({ reference: promoted.reference }));
@@ -131,9 +141,12 @@ export function registerPrimaryRoleAssertions(context: SuiteContext): void {
     expect(await fixture.store.read({ reference: conflictReference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   });
   assertion(context, "work-item", "primary-role-removal-retains-actual-historical-role", async (fixture) => {
-    const original = await seed(fixture, fixture.reference("work-item/record"));
-    const before = await fixture.settle();
-    const promoted = await promote(fixture, original);
+    const { original, before, promoted } = await timeStoreSetup(async () => {
+      const original = await seed(fixture, fixture.reference("work-item/record"));
+      const before = await fixture.settle();
+      const promoted = await promote(fixture, original);
+      return { original, before, promoted };
+    });
     const removed = success(await fixture.store.write({ action: "remove", reference: original.reference,
       expected: promoted.version, provenance: testProvenance }));
     expect(removed.reference).toEqual(promoted.reference);

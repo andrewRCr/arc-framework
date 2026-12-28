@@ -51,23 +51,26 @@ describe.each(["default", "separate"] as const)("withdrawal entry boundaries in 
     it.each([
       { presence: "absent", emptyWrite: false }, { presence: "absent", emptyWrite: true }, { presence: "present empty", emptyWrite: false },
     ] as const)(`restores an originally $presence ${scope} inbox (empty end write: $emptyWrite) and its expected-version basis`, async ({ presence, emptyWrite }) => {
-      const h = await refSyncFixture(layout), made = await start(h, "entry-presence");
-      const reference = RecordReferenceSchema.parse({ owner: scope === "project" ? { type: "project", name: "project" } : { type: "person", name: "andrew" },
-        kind: scope === "project" ? "project-inbox/inbox" : "personal/inbox" });
-      const neighbor = RecordReferenceSchema.parse({ owner: { type: "person", name: "andrew" }, kind: "personal/document", key: "kept" });
-      if (scope === "personal") success(await h.a.store.write({ action: "put", reference: neighbor, expected: null, content: "Keep me.\n", provenance }));
-      if (presence === "present empty") success(await h.a.store.write({ action: "put", reference, expected: null, content: "", provenance }));
-      success(await h.a.store.push()); success(await h.b.store.pull());
-      const primary = success(await h.a.store.read({ reference: made.reference }));
-      const prior = presence === "present empty" ? success(await h.a.store.read({ reference })).version : null;
-      success(await h.a.store.batch({ writes: [
-        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content, placement: { kind: "completed", quarter: ownQuarter } },
-        { action: "put", reference, expected: prior, content: emptyWrite ? "" : document(reference.kind as EntryKind, "End contribution.") },
-      ], provenance }));
-      const remote = success(await h.b.store.read({ reference: made.reference }));
-      success(await h.b.store.write({ action: "put", reference: remote.reference, expected: remote.version, content: remote.content,
-        placement: { kind: "completed", quarter: remoteQuarter }, provenance }));
-      success(await h.b.store.push());
+      const { h, made, reference, neighbor } = await timeStoreSetup(async () => {
+        const h = await refSyncFixture(layout), made = await start(h, "entry-presence");
+        const reference = RecordReferenceSchema.parse({ owner: scope === "project" ? { type: "project", name: "project" } : { type: "person", name: "andrew" },
+          kind: scope === "project" ? "project-inbox/inbox" : "personal/inbox" });
+        const neighbor = RecordReferenceSchema.parse({ owner: { type: "person", name: "andrew" }, kind: "personal/document", key: "kept" });
+        if (scope === "personal") success(await h.a.store.write({ action: "put", reference: neighbor, expected: null, content: "Keep me.\n", provenance }));
+        if (presence === "present empty") success(await h.a.store.write({ action: "put", reference, expected: null, content: "", provenance }));
+        success(await h.a.store.push()); success(await h.b.store.pull());
+        const primary = success(await h.a.store.read({ reference: made.reference }));
+        const prior = presence === "present empty" ? success(await h.a.store.read({ reference })).version : null;
+        success(await h.a.store.batch({ writes: [
+          { action: "put", reference: primary.reference, expected: primary.version, content: primary.content, placement: { kind: "completed", quarter: ownQuarter } },
+          { action: "put", reference, expected: prior, content: emptyWrite ? "" : document(reference.kind as EntryKind, "End contribution.") },
+        ], provenance }));
+        const remote = success(await h.b.store.read({ reference: made.reference }));
+        success(await h.b.store.write({ action: "put", reference: remote.reference, expected: remote.version, content: remote.content,
+          placement: { kind: "completed", quarter: remoteQuarter }, provenance }));
+        success(await h.b.store.push());
+        return { h, made, reference, neighbor };
+      });
       expect(success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
       expect(success(await h.a.store.read({ reference: made.reference })).placement).toMatchObject({ kind: "completed", quarter: remoteQuarter });
       if (presence === "absent") {
@@ -85,26 +88,29 @@ describe.each(["default", "separate"] as const)("withdrawal entry boundaries in 
     });
 
     it.each(["published empty", "later empty", "later entry"] as const)(`retains an independent %s ${scope} document and preserves absence in a whole-record clash`, async independent => {
-      const h = await refSyncFixture(layout), made = await start(h, "entry-created-clash");
-      const kind = scope === "project" ? "project-inbox/inbox" : "personal/inbox";
-      const reference = RecordReferenceSchema.parse({ kind, owner: scope === "project" ? { type: "project", name: "project" } : { type: "person", name: "andrew" } });
-      success(await h.a.store.push()); success(await h.b.store.pull());
-      const primary = success(await h.a.store.read({ reference: made.reference })), after = document(kind, "End contribution.");
-      success(await h.a.store.batch({ writes: [
-        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content, placement: { kind: "completed", quarter: ownQuarter } },
-        { action: "put", reference, expected: null, content: after },
-      ], provenance }));
-      const held = independent === "later entry" ? after + "\n" + document(kind, "Independent.", "22222222").split("\n\n").slice(2).join("\n\n") : "";
-      if (independent !== "published empty") {
-        const record = success(await h.a.store.read({ reference }));
-        success(await h.a.store.write({ action: "put", reference, expected: record.version, content: held, provenance: { verb: "save", lifecycleAction: "capture" } }));
-      }
-      const remote = success(await h.b.store.read({ reference: made.reference }));
-      success(await h.b.store.batch({ writes: [
-        { action: "put", reference: remote.reference, expected: remote.version, content: remote.content, placement: { kind: "completed", quarter: remoteQuarter } },
-        ...independent === "published empty" ? [{ action: "put" as const, reference, expected: null, content: "" }] : [],
-      ], provenance }));
-      success(await h.b.store.push());
+      const { h, reference, after, held } = await timeStoreSetup(async () => {
+        const h = await refSyncFixture(layout), made = await start(h, "entry-created-clash");
+        const kind = scope === "project" ? "project-inbox/inbox" : "personal/inbox";
+        const reference = RecordReferenceSchema.parse({ kind, owner: scope === "project" ? { type: "project", name: "project" } : { type: "person", name: "andrew" } });
+        success(await h.a.store.push()); success(await h.b.store.pull());
+        const primary = success(await h.a.store.read({ reference: made.reference })), after = document(kind, "End contribution.");
+        success(await h.a.store.batch({ writes: [
+          { action: "put", reference: primary.reference, expected: primary.version, content: primary.content, placement: { kind: "completed", quarter: ownQuarter } },
+          { action: "put", reference, expected: null, content: after },
+        ], provenance }));
+        const held = independent === "later entry" ? after + "\n" + document(kind, "Independent.", "22222222").split("\n\n").slice(2).join("\n\n") : "";
+        if (independent !== "published empty") {
+          const record = success(await h.a.store.read({ reference }));
+          success(await h.a.store.write({ action: "put", reference, expected: record.version, content: held, provenance: { verb: "save", lifecycleAction: "capture" } }));
+        }
+        const remote = success(await h.b.store.read({ reference: made.reference }));
+        success(await h.b.store.batch({ writes: [
+          { action: "put", reference: remote.reference, expected: remote.version, content: remote.content, placement: { kind: "completed", quarter: remoteQuarter } },
+          ...independent === "published empty" ? [{ action: "put" as const, reference, expected: null, content: "" }] : [],
+        ], provenance }));
+        success(await h.b.store.push());
+        return { h, reference, after, held };
+      });
       const notices = success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices);
       expect(notices).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
       const record = success(await h.a.store.read({ reference }));
@@ -128,47 +134,50 @@ describe.each(["default", "separate"] as const)("withdrawal entry boundaries in 
     (["missing", "duplicate"] as const).map((problem, variant) => ({ side, problem,
       kind: (Object.keys(ENTRY_CONFIGS) as EntryKind[])[(index * 2 + variant) % 6] as EntryKind })));
   it.each(malformedCases)("preserves complete alternatives for $problem IDs in $side ($kind), then accepts visible repair", async ({ side, problem, kind }) => {
-    const h = await refSyncFixture(layout), made = await start(h, "entry-invalid"), auxiliary = await start(h, "entry-auxiliary");
-    const reference = RecordReferenceSchema.parse({ kind, owner: kind.startsWith("personal/") ? { type: "person", name: "andrew" }
-      : kind.startsWith("project-") ? { type: "project", name: "project" } : auxiliary.reference.owner });
-    const common = document(kind, "Common."), before = document(kind, "Before end."), after = document(kind, "End contribution.");
-    const published = document(kind, "Published."), later = document(kind, "Surrounding local.");
-    const malformed = problem === "missing" ? document(kind, "Malformed.", null)
-      : document(kind, "Malformed.") + "\n" + document(kind, "Duplicate.").split("\n\n").slice(2).join("\n\n");
-    success(await h.a.store.write({ action: "put", reference, expected: null, content: common, provenance }));
-    if (side === "ancestor") await externalDocument(h.a, reference, malformed);
-    const commonValue = success(await h.a.store.read({ reference }));
-    success(await h.a.store.push()); success(await h.b.store.pull());
-    let local = success(await h.a.store.read({ reference }));
-    success(await h.a.store.write({ action: "put", reference, expected: local.version, content: before, provenance }));
-    if (side === "before") await externalDocument(h.a, reference, malformed);
-    local = success(await h.a.store.read({ reference }));
-    const beforeValue = local;
-    const primary = success(await h.a.store.read({ reference: made.reference }));
-    success(await h.a.store.batch({ writes: [
-      { action: "put", reference: primary.reference, expected: primary.version, content: primary.content, placement: { kind: "completed", quarter: ownQuarter } },
-      { action: "put", reference, expected: local.version, content: after },
-    ], provenance }));
-    if (side === "after") await externalDocument(h.a, reference, malformed, true);
-    const afterValue = success(await h.a.store.read({ reference }));
-    if (side === "current") await externalDocument(h.a, reference, malformed);
-    else if (side === "after") {
-      const current = success(await h.a.store.read({ reference }));
-      success(await h.a.store.write({ action: "put", reference, expected: current.version, content: later, provenance: { verb: "save", lifecycleAction: "capture" } }));
-    }
-    const currentValue = success(await h.a.store.read({ reference }));
-    const remote = success(await h.b.store.read({ reference: made.reference })), remoteEntry = success(await h.b.store.read({ reference }));
-    success(await h.b.store.batch({ writes: [
-      { action: "put", reference: remote.reference, expected: remote.version, content: remote.content, placement: { kind: "completed", quarter: remoteQuarter } },
-      { action: "put", reference, expected: remoteEntry.version, content: side === "current" ? common : published },
-    ], provenance }));
-    if (side === "published") await externalDocument(h.b, reference, malformed, true);
-    const neighbor = success(await h.b.store.read({ reference: auxiliary.reference }));
-    success(await h.b.store.write({ action: "put", reference: neighbor.reference, expected: neighbor.version,
-      content: neighbor.content, placement: { kind: "backlog", commitment: "planned" },
-      provenance: { verb: "backlog", lifecycleAction: "backlog" } }));
-    const publishedValue = success(await h.b.store.read({ reference }));
-    success(await h.b.store.push());
+    const { h, made, auxiliary, reference, published, malformed, commonValue, beforeValue, afterValue, currentValue, publishedValue } = await timeStoreSetup(async () => {
+      const h = await refSyncFixture(layout), made = await start(h, "entry-invalid"), auxiliary = await start(h, "entry-auxiliary");
+      const reference = RecordReferenceSchema.parse({ kind, owner: kind.startsWith("personal/") ? { type: "person", name: "andrew" }
+        : kind.startsWith("project-") ? { type: "project", name: "project" } : auxiliary.reference.owner });
+      const common = document(kind, "Common."), before = document(kind, "Before end."), after = document(kind, "End contribution.");
+      const published = document(kind, "Published."), later = document(kind, "Surrounding local.");
+      const malformed = problem === "missing" ? document(kind, "Malformed.", null)
+        : document(kind, "Malformed.") + "\n" + document(kind, "Duplicate.").split("\n\n").slice(2).join("\n\n");
+      success(await h.a.store.write({ action: "put", reference, expected: null, content: common, provenance }));
+      if (side === "ancestor") await externalDocument(h.a, reference, malformed);
+      const commonValue = success(await h.a.store.read({ reference }));
+      success(await h.a.store.push()); success(await h.b.store.pull());
+      let local = success(await h.a.store.read({ reference }));
+      success(await h.a.store.write({ action: "put", reference, expected: local.version, content: before, provenance }));
+      if (side === "before") await externalDocument(h.a, reference, malformed);
+      local = success(await h.a.store.read({ reference }));
+      const beforeValue = local;
+      const primary = success(await h.a.store.read({ reference: made.reference }));
+      success(await h.a.store.batch({ writes: [
+        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content, placement: { kind: "completed", quarter: ownQuarter } },
+        { action: "put", reference, expected: local.version, content: after },
+      ], provenance }));
+      if (side === "after") await externalDocument(h.a, reference, malformed, true);
+      const afterValue = success(await h.a.store.read({ reference }));
+      if (side === "current") await externalDocument(h.a, reference, malformed);
+      else if (side === "after") {
+        const current = success(await h.a.store.read({ reference }));
+        success(await h.a.store.write({ action: "put", reference, expected: current.version, content: later, provenance: { verb: "save", lifecycleAction: "capture" } }));
+      }
+      const currentValue = success(await h.a.store.read({ reference }));
+      const remote = success(await h.b.store.read({ reference: made.reference })), remoteEntry = success(await h.b.store.read({ reference }));
+      success(await h.b.store.batch({ writes: [
+        { action: "put", reference: remote.reference, expected: remote.version, content: remote.content, placement: { kind: "completed", quarter: remoteQuarter } },
+        { action: "put", reference, expected: remoteEntry.version, content: side === "current" ? common : published },
+      ], provenance }));
+      if (side === "published") await externalDocument(h.b, reference, malformed, true);
+      const neighbor = success(await h.b.store.read({ reference: auxiliary.reference }));
+      success(await h.b.store.write({ action: "put", reference: neighbor.reference, expected: neighbor.version,
+        content: neighbor.content, placement: { kind: "backlog", commitment: "planned" },
+        provenance: { verb: "backlog", lifecycleAction: "backlog" } }));
+      const publishedValue = success(await h.b.store.read({ reference }));
+      success(await h.b.store.push());
+      return { h, made, auxiliary, reference, published, malformed, commonValue, beforeValue, afterValue, currentValue, publishedValue };
+    });
     const notices = success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices);
     expect(notices).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
     expect(success(await h.a.store.read({ reference: made.reference })).placement).toMatchObject({ kind: "completed", quarter: remoteQuarter });

@@ -93,47 +93,50 @@ const cases = [
 
 describe.each(["default", "separate"] as const)("generic withdrawal format selection in %s", layout => {
   it.each(cases)("keeps bytes and format coherent for $name", async state => {
-    const f = await setup(layout), { h, a, b, primary, reference, untouched, home } = f;
-    expect(registry["work-item/companion"].entry).toBeUndefined();
-    success(await a.write({ action: "put", reference, expected: null, content: "Common.\n", provenance: capture }));
-    success(await a.push()); success(await b.pull());
-    const publishedBefore = success(await b.read({ reference }));
-    const coordinate = await plantBefore(h.a, reference, state.before);
-    const before = success(await a.read({ reference }));
-    const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-    const unchanged = success(await a.read({ reference: untouched }));
-    expect(before.formatVersion).toBe(2);
-    success(await a.batch({ writes: [
-      { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
-        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
-      { action: "put", reference, expected: before.version, content: state.end },
-    ], provenance }));
-    const end = success(await a.read({ reference }));
-    const endBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-    expect(end.formatVersion).toBe(3);
-    if (state.name === "format-only end") {
-      expect(endBlob).toBe(beforeBlob);
-      expect(end.content).toBe(before.content);
-      expect(end.version).not.toBe(before.version);
-    }
-    let selected = state.selected === "before" ? before : end;
-    let selectedBlob = state.selected === "before" ? beforeBlob : endBlob;
-    if (state.later !== undefined) {
-      const writer = state.later === "format-only" ? createRefStore({ ...h.a.ports, registry: upgraded }) : a;
-      success(await writer.write({ action: "put", reference, expected: end.version,
-        content: state.later === "format-only" ? end.content : state.later, provenance: capture }));
-      selected = success(await writer.read({ reference }));
-      selectedBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-      if (state.later === "format-only") {
-        expect(selectedBlob).toBe(endBlob);
-        expect(selected.version).not.toBe(end.version);
-        expect(selected.formatVersion).toBe(4);
-        // A build supporting the later stored format performs the pull too.
-        f.a = writer;
+    const { f, h, b, reference, untouched, home, coordinate, before, unchanged, selected, selectedBlob } = await timeStoreSetup(async () => {
+      const f = await setup(layout), { h, a, b, primary, reference, untouched, home } = f;
+      expect(registry["work-item/companion"].entry).toBeUndefined();
+      success(await a.write({ action: "put", reference, expected: null, content: "Common.\n", provenance: capture }));
+      success(await a.push()); success(await b.pull());
+      const publishedBefore = success(await b.read({ reference }));
+      const coordinate = await plantBefore(h.a, reference, state.before);
+      const before = success(await a.read({ reference }));
+      const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+      const unchanged = success(await a.read({ reference: untouched }));
+      expect(before.formatVersion).toBe(2);
+      success(await a.batch({ writes: [
+        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
+          placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
+        { action: "put", reference, expected: before.version, content: state.end },
+      ], provenance }));
+      const end = success(await a.read({ reference }));
+      const endBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+      expect(end.formatVersion).toBe(3);
+      if (state.name === "format-only end") {
+        expect(endBlob).toBe(beforeBlob);
+        expect(end.content).toBe(before.content);
+        expect(end.version).not.toBe(before.version);
       }
-    }
-    await publishedEnd(f, state.published);
-    if (state.published === undefined) expect(success(await b.read({ reference }))).toMatchObject({ version: publishedBefore.version, content: "Common.\n", formatVersion: 3 });
+      let selected = state.selected === "before" ? before : end;
+      let selectedBlob = state.selected === "before" ? beforeBlob : endBlob;
+      if (state.later !== undefined) {
+        const writer = state.later === "format-only" ? createRefStore({ ...h.a.ports, registry: upgraded }) : a;
+        success(await writer.write({ action: "put", reference, expected: end.version,
+          content: state.later === "format-only" ? end.content : state.later, provenance: capture }));
+        selected = success(await writer.read({ reference }));
+        selectedBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+        if (state.later === "format-only") {
+          expect(selectedBlob).toBe(endBlob);
+          expect(selected.version).not.toBe(end.version);
+          expect(selected.formatVersion).toBe(4);
+          // A build supporting the later stored format performs the pull too.
+          f.a = writer;
+        }
+      }
+      await publishedEnd(f, state.published);
+      if (state.published === undefined) expect(success(await b.read({ reference }))).toMatchObject({ version: publishedBefore.version, content: "Common.\n", formatVersion: 3 });
+      return { f, h, b, reference, untouched, home, coordinate, before, unchanged, selected, selectedBlob };
+    });
     const withdrawn = await withdrawal(f);
     expect((await h.a.git(["rev-parse", `${withdrawn.commit}:${home.path}`])).stdout.trim()).toBe(selectedBlob);
     expect(withdrawn.metadata.formats[coordinate]).toBe(selected.formatVersion);
@@ -151,37 +154,40 @@ describe.each(["default", "separate"] as const)("generic withdrawal format selec
 
   it.each(["created", "removed", "removed-recreated", "later-removed"] as const)(
     "preserves generic presence and coordinate selection for %s", async transition => {
-      const f = await setup(layout), { h, a, b, primary, reference, home } = f;
-      if (transition !== "created") success(await a.write({ action: "put", reference, expected: null, content: "Common.\n", provenance: capture }));
-      success(await a.push()); success(await b.pull());
-      let coordinate = transition === "created" ? undefined : await plantBefore(h.a, reference, "Before.\n");
-      const before = transition === "created" ? undefined : success(await a.read({ reference }));
-      const beforeBlob = before ? (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim() : undefined;
-      const removing = transition === "removed" || transition === "removed-recreated";
-      if (removing && !before) throw new Error("A removal requires its before record");
-      const write = removing && before ? { action: "remove" as const, reference, expected: before.version }
-        : { action: "put" as const, reference, expected: before?.version ?? null, content: "End.\n" };
-      success(await a.batch({ writes: [
-        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
-          placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
-        write,
-      ], provenance }));
-      if (coordinate === undefined) {
-        const metadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { formats: Record<string, number> };
-        coordinate = storedFormatKey(metadata.formats, reference);
-      }
-      let selected = transition === "removed" ? before : undefined;
-      let selectedBlob = transition === "removed" ? beforeBlob : undefined;
-      if (transition === "removed-recreated") {
-        success(await a.write({ action: "put", reference, expected: null, content: "Recreated.\n", provenance: capture }));
-        selected = success(await a.read({ reference }));
-        selectedBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-      }
-      if (transition === "later-removed") {
-        const end = success(await a.read({ reference }));
-        success(await a.write({ action: "remove", reference, expected: end.version, provenance: capture }));
-      }
-      await publishedEnd(f);
+      const { f, h, a, reference, home, coordinate, selected, selectedBlob } = await timeStoreSetup(async () => {
+        const f = await setup(layout), { h, a, b, primary, reference, home } = f;
+        if (transition !== "created") success(await a.write({ action: "put", reference, expected: null, content: "Common.\n", provenance: capture }));
+        success(await a.push()); success(await b.pull());
+        let coordinate = transition === "created" ? undefined : await plantBefore(h.a, reference, "Before.\n");
+        const before = transition === "created" ? undefined : success(await a.read({ reference }));
+        const beforeBlob = before ? (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim() : undefined;
+        const removing = transition === "removed" || transition === "removed-recreated";
+        if (removing && !before) throw new Error("A removal requires its before record");
+        const write = removing && before ? { action: "remove" as const, reference, expected: before.version }
+          : { action: "put" as const, reference, expected: before?.version ?? null, content: "End.\n" };
+        success(await a.batch({ writes: [
+          { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
+            placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
+          write,
+        ], provenance }));
+        if (coordinate === undefined) {
+          const metadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { formats: Record<string, number> };
+          coordinate = storedFormatKey(metadata.formats, reference);
+        }
+        let selected = transition === "removed" ? before : undefined;
+        let selectedBlob = transition === "removed" ? beforeBlob : undefined;
+        if (transition === "removed-recreated") {
+          success(await a.write({ action: "put", reference, expected: null, content: "Recreated.\n", provenance: capture }));
+          selected = success(await a.read({ reference }));
+          selectedBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+        }
+        if (transition === "later-removed") {
+          const end = success(await a.read({ reference }));
+          success(await a.write({ action: "remove", reference, expected: end.version, provenance: capture }));
+        }
+        await publishedEnd(f);
+        return { f, h, a, reference, home, coordinate, selected, selectedBlob };
+      });
       const withdrawn = await withdrawal(f);
       if (selected) {
         expect((await h.a.git(["rev-parse", `${withdrawn.commit}:${home.path}`])).stdout.trim()).toBe(selectedBlob);
@@ -196,40 +202,43 @@ describe.each(["default", "separate"] as const)("generic withdrawal format selec
 });
 
 it.each(["default", "separate"] as const)("restores an unprotected lineage's format after specialized repair in %s", async layout => {
-  const f = await setup(layout), { h, primary } = f;
-  const owner = f.reference.owner;
-  if (owner.type !== "work-item" || !owner.uid) throw new Error("Expected the genuine auxiliary generation");
-  const olderRegistry = { ...registry, "lineage/transition": { ...registry["lineage/transition"], formatVersion: FormatVersionSchema.parse(2) } };
-  const newerRegistry = { ...olderRegistry, "lineage/transition": { ...olderRegistry["lineage/transition"], formatVersion: FormatVersionSchema.parse(3) } };
-  const older = createRefStore({ ...h.a.ports, registry: olderRegistry });
-  const olderPeer = createRefStore({ ...h.b.ports, registry: olderRegistry });
-  const reference = RecordReferenceSchema.parse({ kind: "lineage/transition", owner });
-  const content = JSON.stringify(LineageRecordSchema.parse({ schemaVersion: 2, origin: { name: owner.name, uid: owner.uid },
-    kind: "abandon", successors: [], incoming: [] }));
-  success(await older.write({ action: "put", reference, expected: null, content, provenance: capture }));
-  success(await older.push()); success(await olderPeer.pull());
-  const before = success(await older.read({ reference }));
-  expect(before.formatVersion).toBe(2);
-  const home = expandStoredPath(reference, { registry: newerRegistry });
-  const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-  const beforeMetadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { formats: Record<string, number> };
-  const coordinate = Object.keys(beforeMetadata.formats).find(key => {
-    const value = JSON.parse(key) as { kind?: string; ownerUid?: string };
-    return value.kind === reference.kind && value.ownerUid === owner.uid;
+  const { f, h, reference, before, home, beforeBlob, coordinate, a } = await timeStoreSetup(async () => {
+    const f = await setup(layout), { h, primary } = f;
+    const owner = f.reference.owner;
+    if (owner.type !== "work-item" || !owner.uid) throw new Error("Expected the genuine auxiliary generation");
+    const olderRegistry = { ...registry, "lineage/transition": { ...registry["lineage/transition"], formatVersion: FormatVersionSchema.parse(2) } };
+    const newerRegistry = { ...olderRegistry, "lineage/transition": { ...olderRegistry["lineage/transition"], formatVersion: FormatVersionSchema.parse(3) } };
+    const older = createRefStore({ ...h.a.ports, registry: olderRegistry });
+    const olderPeer = createRefStore({ ...h.b.ports, registry: olderRegistry });
+    const reference = RecordReferenceSchema.parse({ kind: "lineage/transition", owner });
+    const content = JSON.stringify(LineageRecordSchema.parse({ schemaVersion: 2, origin: { name: owner.name, uid: owner.uid },
+      kind: "abandon", successors: [], incoming: [] }));
+    success(await older.write({ action: "put", reference, expected: null, content, provenance: capture }));
+    success(await older.push()); success(await olderPeer.pull());
+    const before = success(await older.read({ reference }));
+    expect(before.formatVersion).toBe(2);
+    const home = expandStoredPath(reference, { registry: newerRegistry });
+    const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+    const beforeMetadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { formats: Record<string, number> };
+    const coordinate = Object.keys(beforeMetadata.formats).find(key => {
+      const value = JSON.parse(key) as { kind?: string; ownerUid?: string };
+      return value.kind === reference.kind && value.ownerUid === owner.uid;
+    });
+    if (!coordinate) throw new Error("The public lineage write did not produce its format coordinate");
+    const a = createRefStore({ ...h.a.ports, registry: newerRegistry }), b = createRefStore({ ...h.b.ports, registry: newerRegistry });
+    f.a = a; f.b = b; f.reference = reference; f.home = home;
+    success(await a.batch({ writes: [
+      { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
+        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
+      { action: "remove", reference, expected: before.version },
+    ], provenance }));
+    const afterMetadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { formats: Record<string, number> };
+    expect(afterMetadata.formats[coordinate]).toBeUndefined();
+    expect(await a.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    await publishedEnd(f);
+    expect(success(await b.read({ reference }))).toMatchObject({ content: before.content, formatVersion: 2, version: before.version });
+    return { f, h, reference, before, home, beforeBlob, coordinate, a };
   });
-  if (!coordinate) throw new Error("The public lineage write did not produce its format coordinate");
-  const a = createRefStore({ ...h.a.ports, registry: newerRegistry }), b = createRefStore({ ...h.b.ports, registry: newerRegistry });
-  f.a = a; f.b = b; f.reference = reference; f.home = home;
-  success(await a.batch({ writes: [
-    { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
-      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
-    { action: "remove", reference, expected: before.version },
-  ], provenance }));
-  const afterMetadata = JSON.parse((await h.a.git(["show", `${home.ref}:${home.metadataPath}`])).stdout) as { formats: Record<string, number> };
-  expect(afterMetadata.formats[coordinate]).toBeUndefined();
-  expect(await a.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  await publishedEnd(f);
-  expect(success(await b.read({ reference }))).toMatchObject({ content: before.content, formatVersion: 2, version: before.version });
   const withdrawn = await withdrawal(f);
   expect((await h.a.git(["rev-parse", `${withdrawn.commit}:${home.path}`])).stdout.trim()).toBe(beforeBlob);
   expect(withdrawn.metadata.formats[coordinate]).toBe(2);
@@ -240,44 +249,47 @@ it.each(["default", "separate"] as const)("restores an unprotected lineage's for
 
 describe.each(["default", "separate"] as const)("structural withdrawal metadata in %s", layout => {
   it.each(["whole metadata", "nested field", "published companion sibling"] as const)("restores Planning placement with %s publication evidence", async match => {
-    const f = await setup(layout), { h, a, b, primary } = f;
-    const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: f.reference.owner });
-    const common = success(await a.read({ reference }));
-    const home = expandStoredPath(reference, { registry });
-    f.reference = reference; f.home = home;
-    success(await a.push()); success(await b.pull());
-    const commonMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
-    const planning = makeMetaFixture(reference.owner.name, { state: "Planning" });
-    success(await a.write({ action: "put", reference, expected: common.version, content: planning,
-      placement: { kind: "backlog", commitment: "planned" }, provenance: { verb: "promote", lifecycleAction: "promote" } }));
-    const before = success(await a.read({ reference }));
-    const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-    const beforeMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
-    expect(before.placement).toEqual({ kind: "backlog", commitment: "planned" });
-    const extra = RecordReferenceSchema.parse({ kind: "work-item/companion", owner: reference.owner, key: "metadata-end-extra" });
-    success(await a.batch({ writes: [
-      { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
-        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
-      { action: "put", reference, expected: before.version, content: common.content, placement: { kind: "active" } },
-      ...match !== "whole metadata" ? [{ action: "put" as const, reference: extra, expected: null, content: "End-only metadata coordinate.\n" }] : [],
-    ], provenance }));
-    const endMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
-    if (match === "whole metadata") expect(endMetadata).toBe(commonMetadata);
-    else expect(endMetadata).not.toBe(commonMetadata);
-    await publishedEnd(f, undefined, match === "published companion sibling" ? extra : undefined);
-    const publishedMetadata = (await h.b.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
-    const publishedCompanion = match === "published companion sibling" ? success(await b.read({ reference: extra })) : undefined;
-    if (publishedCompanion) {
-      expect(publishedMetadata).toBe(endMetadata);
-      expect(publishedMetadata).not.toBe(commonMetadata);
-      const commonValue = JSON.parse((await h.a.git(["show", commonMetadata])).stdout) as { formats: Record<string, number> };
-      const publishedValue = JSON.parse((await h.b.git(["show", publishedMetadata])).stdout) as { formats: Record<string, number> };
-      const coordinate = storedFormatKey(publishedValue.formats, extra);
-      expect(publishedValue).toEqual({ ...commonValue,
-        formats: { ...commonValue.formats, [coordinate]: registry["work-item/companion"].formatVersion } });
-    } else expect(publishedMetadata).toBe(commonMetadata);
-    expect(beforeMetadata).not.toBe(endMetadata);
-    expect(success(await b.read({ reference }))).toMatchObject({ version: common.version, placement: common.placement });
+    const { f, h, a, reference, home, commonMetadata, before, beforeBlob, beforeMetadata, extra, endMetadata, publishedMetadata, publishedCompanion } = await timeStoreSetup(async () => {
+      const f = await setup(layout), { h, a, b, primary } = f;
+      const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: f.reference.owner });
+      const common = success(await a.read({ reference }));
+      const home = expandStoredPath(reference, { registry });
+      f.reference = reference; f.home = home;
+      success(await a.push()); success(await b.pull());
+      const commonMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
+      const planning = makeMetaFixture(reference.owner.name, { state: "Planning" });
+      success(await a.write({ action: "put", reference, expected: common.version, content: planning,
+        placement: { kind: "backlog", commitment: "planned" }, provenance: { verb: "promote", lifecycleAction: "promote" } }));
+      const before = success(await a.read({ reference }));
+      const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+      const beforeMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
+      expect(before.placement).toEqual({ kind: "backlog", commitment: "planned" });
+      const extra = RecordReferenceSchema.parse({ kind: "work-item/companion", owner: reference.owner, key: "metadata-end-extra" });
+      success(await a.batch({ writes: [
+        { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
+          placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
+        { action: "put", reference, expected: before.version, content: common.content, placement: { kind: "active" } },
+        ...match !== "whole metadata" ? [{ action: "put" as const, reference: extra, expected: null, content: "End-only metadata coordinate.\n" }] : [],
+      ], provenance }));
+      const endMetadata = (await h.a.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
+      if (match === "whole metadata") expect(endMetadata).toBe(commonMetadata);
+      else expect(endMetadata).not.toBe(commonMetadata);
+      await publishedEnd(f, undefined, match === "published companion sibling" ? extra : undefined);
+      const publishedMetadata = (await h.b.git(["rev-parse", `${home.ref}:${home.metadataPath}`])).stdout.trim();
+      const publishedCompanion = match === "published companion sibling" ? success(await b.read({ reference: extra })) : undefined;
+      if (publishedCompanion) {
+        expect(publishedMetadata).toBe(endMetadata);
+        expect(publishedMetadata).not.toBe(commonMetadata);
+        const commonValue = JSON.parse((await h.a.git(["show", commonMetadata])).stdout) as { formats: Record<string, number> };
+        const publishedValue = JSON.parse((await h.b.git(["show", publishedMetadata])).stdout) as { formats: Record<string, number> };
+        const coordinate = storedFormatKey(publishedValue.formats, extra);
+        expect(publishedValue).toEqual({ ...commonValue,
+          formats: { ...commonValue.formats, [coordinate]: registry["work-item/companion"].formatVersion } });
+      } else expect(publishedMetadata).toBe(commonMetadata);
+      expect(beforeMetadata).not.toBe(endMetadata);
+      expect(success(await b.read({ reference }))).toMatchObject({ version: common.version, placement: common.placement });
+      return { f, h, a, reference, home, commonMetadata, before, beforeBlob, beforeMetadata, extra, endMetadata, publishedMetadata, publishedCompanion };
+    });
     const withdrawn = await withdrawal(f);
     expect((await h.a.git(["rev-parse", `${withdrawn.commit}:${home.path}`])).stdout.trim()).toBe(beforeBlob);
     if (publishedCompanion) expect(success(await a.read({ reference: extra }))).toMatchObject({ content: publishedCompanion.content,
@@ -291,38 +303,41 @@ describe.each(["default", "separate"] as const)("structural withdrawal metadata 
 });
 
 it.each(["default", "separate"] as const)("restores the attached manifest with its selected anchored meta in %s", async layout => {
-  const f = await setup(layout), { h, a, b, primary } = f;
-  expect(registry["work-item/meta"].anchorFields).toContain("stateAtHandoff");
-  expect(registry["work-item/meta"].parser).toBeDefined();
-  const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: f.reference.owner });
-  const home = expandStoredPath(reference, { registry }), manifestPath = home.manifestPath.slice(0, -1);
-  f.reference = reference; f.home = home;
-  const S = success(await a.version());
-  const initial = success(await a.read({ reference }));
-  success(await a.write({ action: "put", reference, expected: initial.version,
-    content: makeMetaFixture(reference.owner.name, { stateAtHandoff: S }), placement: { kind: "active" }, provenance: capture }));
-  const common = success(await a.read({ reference }));
-  success(await a.push()); success(await b.pull());
-  const T = success(await a.version());
-  expect(T).not.toBe(S);
-  success(await a.write({ action: "put", reference, expected: common.version,
-    content: makeMetaFixture(reference.owner.name, { stateAtHandoff: T }), placement: { kind: "active" }, provenance: capture }));
-  const before = success(await a.read({ reference }));
-  const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
-  const beforeManifest = (await h.a.git(["rev-parse", `${home.ref}:${manifestPath}`])).stdout.trim();
-  expect(before.fields).toMatchObject({ stateAtHandoff: T });
-  expect(beforeManifest).toBe(T);
-  success(await a.batch({ writes: [
-    { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
-      placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
-    { action: "put", reference, expected: before.version, content: common.content, placement: { kind: "active" } },
-  ], provenance }));
-  const endManifest = (await h.a.git(["rev-parse", `${home.ref}:${manifestPath}`])).stdout.trim();
-  expect(endManifest).toBe(S);
-  await publishedEnd(f);
-  const publishedManifest = (await h.b.git(["rev-parse", `${home.ref}:${manifestPath}`])).stdout.trim();
-  expect(publishedManifest).toBe(S);
-  expect(success(await b.read({ reference }))).toMatchObject({ content: common.content, version: common.version });
+  const { f, h, a, reference, home, manifestPath, S, T, before, beforeBlob, beforeManifest, endManifest, publishedManifest } = await timeStoreSetup(async () => {
+    const f = await setup(layout), { h, a, b, primary } = f;
+    expect(registry["work-item/meta"].anchorFields).toContain("stateAtHandoff");
+    expect(registry["work-item/meta"].parser).toBeDefined();
+    const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: f.reference.owner });
+    const home = expandStoredPath(reference, { registry }), manifestPath = home.manifestPath.slice(0, -1);
+    f.reference = reference; f.home = home;
+    const S = success(await a.version());
+    const initial = success(await a.read({ reference }));
+    success(await a.write({ action: "put", reference, expected: initial.version,
+      content: makeMetaFixture(reference.owner.name, { stateAtHandoff: S }), placement: { kind: "active" }, provenance: capture }));
+    const common = success(await a.read({ reference }));
+    success(await a.push()); success(await b.pull());
+    const T = success(await a.version());
+    expect(T).not.toBe(S);
+    success(await a.write({ action: "put", reference, expected: common.version,
+      content: makeMetaFixture(reference.owner.name, { stateAtHandoff: T }), placement: { kind: "active" }, provenance: capture }));
+    const before = success(await a.read({ reference }));
+    const beforeBlob = (await h.a.git(["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+    const beforeManifest = (await h.a.git(["rev-parse", `${home.ref}:${manifestPath}`])).stdout.trim();
+    expect(before.fields).toMatchObject({ stateAtHandoff: T });
+    expect(beforeManifest).toBe(T);
+    success(await a.batch({ writes: [
+      { action: "put", reference: primary.reference, expected: primary.version, content: primary.content,
+        placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2027-q1") } },
+      { action: "put", reference, expected: before.version, content: common.content, placement: { kind: "active" } },
+    ], provenance }));
+    const endManifest = (await h.a.git(["rev-parse", `${home.ref}:${manifestPath}`])).stdout.trim();
+    expect(endManifest).toBe(S);
+    await publishedEnd(f);
+    const publishedManifest = (await h.b.git(["rev-parse", `${home.ref}:${manifestPath}`])).stdout.trim();
+    expect(publishedManifest).toBe(S);
+    expect(success(await b.read({ reference }))).toMatchObject({ content: common.content, version: common.version });
+    return { f, h, a, reference, home, manifestPath, S, T, before, beforeBlob, beforeManifest, endManifest, publishedManifest };
+  });
   const withdrawn = await withdrawal(f);
   expect((await h.a.git(["rev-parse", `${withdrawn.commit}:${home.path}`])).stdout.trim()).toBe(beforeBlob);
   expect(success(await a.read({ reference }))).toMatchObject({ content: before.content, placement: before.placement,

@@ -13,16 +13,21 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["follow.copied", "follow.recorded", "layout.designation", "layout.delete", "follow.switched", "follow.recopied", "follow.deleted"] as const)(
   "resumes a push follow interrupted at %s without losing writes", async step => {
-    const h = await lateFollowFixture(), follower = h.follower;
-    await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
-      migrateStep: async current => { if (current === step) throw new Error(`Paused ${step}`); },
-    } })).rejects.toThrow(`Paused ${step}`);
-    const pending = RecordReferenceSchema.parse({ ...personal, key: "during-follow.md" });
-    success(await follower.store.write({ action: "put", reference: pending, expected: null, content: "Written while follow paused.\n", provenance }));
+    const { h, follower, pending } = await timeStoreSetup(async () => {
+      const h = await lateFollowFixture(), follower = h.follower;
+      await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
+        migrateStep: async current => { if (current === step) throw new Error(`Paused ${step}`); },
+      } })).rejects.toThrow(`Paused ${step}`);
+      const pending = RecordReferenceSchema.parse({ ...personal, key: "during-follow.md" });
+      success(await follower.store.write({ action: "put", reference: pending, expected: null, content: "Written while follow paused.\n", provenance }));
+      return { h, follower, pending };
+    });
     if (step === "follow.copied") {
-      expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout.trim())
-        .toBe("refs/arc/tmp/migrate/pending-copy/record");
-      await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "update-ref", "-d", "refs/arc/user/beth/personal"]);
+      await timeStoreSetup(async () => {
+        expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout.trim())
+          .toBe("refs/arc/tmp/migrate/pending-copy/record");
+        await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "update-ref", "-d", "refs/arc/user/beth/personal"]);
+      });
       expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
       expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
         migrateStep: async current => {
@@ -30,10 +35,15 @@ it.each(["follow.copied", "follow.recorded", "layout.designation", "layout.delet
         },
       } })).result.status).toBe("ok");
     } else {
-      const record = JSON.parse((await follower.exec("git", ["show", "refs/arc/tmp/migrate/move:move.json"])).stdout);
-      expect(record).toMatchObject({ kind: "follow", answer: "push", source: { fetchUrl: h.origin }, destination: { fetchUrl: h.destinationDirectory } });
+      await timeStoreSetup(async () => {
+        const record = JSON.parse((await follower.exec("git", ["show", "refs/arc/tmp/migrate/move:move.json"])).stdout);
+        expect(record).toMatchObject({ kind: "follow", answer: "push", source: { fetchUrl: h.origin }, destination: { fetchUrl: h.destinationDirectory } });
+      });
       if (step === "follow.recorded") {
-        const before = (await follower.exec("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+        const before = await timeStoreSetup(async () => {
+          const before = (await follower.exec("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+          return before;
+        });
         for (const argv of [["--to", h.destinationDirectory + ".other"], ["--to", h.destinationDirectory, "--trial"]]) {
           expect(await invokeStoreMigrate(argv, follower.ports)).toMatchObject({ status: "refused", refusal: { code: "move-unfinished" } });
           expect((await follower.exec("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(before);
@@ -63,12 +73,15 @@ it.each(["follow.copied", "follow.recorded", "layout.designation", "layout.delet
   }, timeLimit("interim60s"));
 
 it("resumes a push follow interrupted after a copy that left nothing to push", async () => {
-  const h = await lateFollowFixture(), follower = h.follower;
-  await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
-    migrateStep: async current => { if (current === "follow.copied") throw new Error("Paused follow.copied"); },
-  } })).rejects.toThrow("Paused follow.copied");
-  const destination = async () => (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
-  const copied = await destination();
+  const { h, follower, destination, copied } = await timeStoreSetup(async () => {
+    const h = await lateFollowFixture(), follower = h.follower;
+    await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
+      migrateStep: async current => { if (current === "follow.copied") throw new Error("Paused follow.copied"); },
+    } })).rejects.toThrow("Paused follow.copied");
+    const destination = async () => (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+    const copied = await destination();
+    return { h, follower, destination, copied };
+  });
   let recorded: string | undefined;
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
@@ -100,15 +113,18 @@ describe.each([
   { answer: "read", direction: "backing to backing", remote: "backing", steps: ["follow.recorded", "follow.switched"] },
 ] as const)("a $answer follow from $direction", ({ answer, direction, remote, steps }) => {
   it.each(steps)("resumes when interrupted at %s without losing writes", async step => {
-    const h = direction === "backing to code" ? await followBackFixture() : await lateFollowFixture(true, direction === "code to backing" ? "code" : "backing");
-    const follower = h.follower;
-    await expect(invokeStoreRemote([remote, answer, "--json"], { cwd: follower.root, ports: { ...follower.ports,
-      migrateStep: async current => { if (current === step) throw new Error(`Paused ${step}`); },
-    } })).rejects.toThrow(`Paused ${step}`);
-    const pending = RecordReferenceSchema.parse({ ...personal, key: "during-follow.md" });
-    success(await follower.store.write({ action: "put", reference: pending, expected: null, content: "Written while follow paused.\n", provenance }));
-    const recorded = (await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout !== "";
-    expect(recorded).toBe(step !== "follow.copied");
+    const { follower, pending, recorded } = await timeStoreSetup(async () => {
+      const h = direction === "backing to code" ? await followBackFixture() : await lateFollowFixture(true, direction === "code to backing" ? "code" : "backing");
+      const follower = h.follower;
+      await expect(invokeStoreRemote([remote, answer, "--json"], { cwd: follower.root, ports: { ...follower.ports,
+        migrateStep: async current => { if (current === step) throw new Error(`Paused ${step}`); },
+      } })).rejects.toThrow(`Paused ${step}`);
+      const pending = RecordReferenceSchema.parse({ ...personal, key: "during-follow.md" });
+      success(await follower.store.write({ action: "put", reference: pending, expected: null, content: "Written while follow paused.\n", provenance }));
+      const recorded = (await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout !== "";
+      expect(recorded).toBe(step !== "follow.copied");
+      return { follower, pending, recorded };
+    });
     const resumed = recorded ? await invokeStoreMigrate([], follower.ports)
       : (await invokeStoreRemote([remote, answer, "--json"], { cwd: follower.root, ports: follower.ports })).result;
     expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
@@ -136,18 +152,21 @@ it("returns a finished layout move's report before the follow that became due be
 }, timeLimit("interim60s"));
 
 it("reports a follow interrupted between its role writes as unfinished rather than asking for a designation", async () => {
-  const h = await followFixture(), follower = h.follower;
-  await follower.exec("git", ["remote", "add", "first", h.destinationDirectory]);
-  await writeFile(follower.config, "# The state moved back to a code remote.\n");
-  let armed = false, writes = 0;
-  const exec: GitExec = async (command, args, options) => {
-    if (armed && command === "git" && args[0] === "config" && /^remote\..+\.arc-state$/u.test(args[1] ?? "") && ++writes === 2) {
-      throw new Error("Interrupted between role writes");
-    }
-    return follower.ports.exec(command, args, options);
-  };
-  await expect(invokeStoreRemote(["first", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports, exec,
-    migrateStep: async step => { if (step === "follow.switch") armed = true; } } })).rejects.toThrow("Interrupted between role writes");
+  const follower = await timeStoreSetup(async () => {
+    const h = await followFixture(), follower = h.follower;
+    await follower.exec("git", ["remote", "add", "first", h.destinationDirectory]);
+    await writeFile(follower.config, "# The state moved back to a code remote.\n");
+    let armed = false, writes = 0;
+    const exec: GitExec = async (command, args, options) => {
+      if (armed && command === "git" && args[0] === "config" && /^remote\..+\.arc-state$/u.test(args[1] ?? "") && ++writes === 2) {
+        throw new Error("Interrupted between role writes");
+      }
+      return follower.ports.exec(command, args, options);
+    };
+    await expect(invokeStoreRemote(["first", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports, exec,
+      migrateStep: async step => { if (step === "follow.switch") armed = true; } } })).rejects.toThrow("Interrupted between role writes");
+    return follower;
+  });
   const states = success(await follower.store.pull()).states.map(({ status }) => status);
   expect(states).not.toContain("designation-needed");
   expect(states).toContain("move-unfinished");
@@ -159,13 +178,16 @@ it("reports a follow interrupted between its role writes as unfinished rather th
 
 
 it.each(["source", "destination"] as const)("offers a usable escape when a recorded follow cannot read its %s", async failed => {
-  const h = await lateFollowFixture(), follower = h.follower;
-  await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
-    migrateStep: async step => { if (step === "follow.recorded") throw new Error("Paused recorded follow"); },
-  } })).rejects.toThrow("Paused recorded follow");
-  const record = (await follower.exec("git", ["rev-parse", "refs/arc/tmp/migrate/move"])).stdout;
-  const unavailable = failed === "source" ? h.origin : h.destinationDirectory;
-  await rename(unavailable, unavailable + ".offline");
+  const { h, follower, record, unavailable } = await timeStoreSetup(async () => {
+    const h = await lateFollowFixture(), follower = h.follower;
+    await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
+      migrateStep: async step => { if (step === "follow.recorded") throw new Error("Paused recorded follow"); },
+    } })).rejects.toThrow("Paused recorded follow");
+    const record = (await follower.exec("git", ["rev-parse", "refs/arc/tmp/migrate/move"])).stdout;
+    const unavailable = failed === "source" ? h.origin : h.destinationDirectory;
+    await rename(unavailable, unavailable + ".offline");
+    return { h, follower, record, unavailable };
+  });
   try {
     const refused = await invokeStoreMigrate([], follower.ports);
     expect.soft(refused).toMatchObject({ status: "refused", refusal: { code: "store", refusal: { code: "unreachable",

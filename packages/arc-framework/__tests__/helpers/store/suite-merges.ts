@@ -1,5 +1,6 @@
 /** stale-base merging, conflict preservation and explicit resolution. */
 
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import { ConflictRecordSchema, KIND_REGISTRY, type RecordVersion } from "../../../src/lib/store/index.js";
 import { everyKind, seed, success, update, type SuiteContext } from "./suite-tools.js";
@@ -18,11 +19,14 @@ function appendEntry(content: string, id: string, title: string): string {
  */
 export function registerMergeAssertions(context: SuiteContext): void {
   mergingKind(context, "stale-base-clash-conflict-record", async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    const marker = KIND_REGISTRY[reference.kind].merge === "entry" ? "\nfirst" : "\nbase";
-    const current = base.content.replace(marker, "\ncurrent");
-    const incoming = base.content.replace(marker, "\nincoming");
-    success(await fixture.store.write(update(fixture, base, current)));
+    const { base, current, incoming } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      const marker = KIND_REGISTRY[reference.kind].merge === "entry" ? "\nfirst" : "\nbase";
+      const current = base.content.replace(marker, "\ncurrent");
+      const incoming = base.content.replace(marker, "\nincoming");
+      success(await fixture.store.write(update(fixture, base, current)));
+      return { base, current, incoming };
+    });
     const merged = success(await fixture.store.write({ ...update(fixture, base, incoming), provenance: { verb: "edit", lifecycleAction: "edit" } }));
     expect(merged.conflicts).toHaveLength(1);
     const conflict = merged.conflicts[0]!;
@@ -39,10 +43,13 @@ export function registerMergeAssertions(context: SuiteContext): void {
         ? { success: false, error: "Combined edit is invalid." } : { success: true, data: { content } } } }),
   } };
   mergingKind(parsed, "stale-merge-parser-refusal", async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    success(await fixture.store.write(update(fixture, base, "current opening\nbase\nclosing\n")));
-    const current = success(await fixture.store.read({ reference: base.reference }));
-    const before = await fixture.settle();
+    const { base, current, before } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      success(await fixture.store.write(update(fixture, base, "current opening\nbase\nclosing\n")));
+      const current = success(await fixture.store.read({ reference: base.reference }));
+      const before = await fixture.settle();
+      return { base, current, before };
+    });
     expect(await fixture.store.write(update(fixture, base, "opening\nbase\nincoming closing\n")))
       .toMatchObject({ status: "refused", refusal: { code: "record-malformed", rule: "Combined edit is invalid." } });
     expect(await fixture.settle()).toBe(before);
@@ -51,10 +58,13 @@ export function registerMergeAssertions(context: SuiteContext): void {
     expect(success(await fixture.store.read({ reference: base.reference })).content).toBe("repaired\n");
   }, (kind) => kind === "personal/document");
   for (const stale of [false, true]) mergingKind(context, `entry-id-repeat:${stale ? "stale" : "current"}`, async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    if (stale) success(await fixture.store.write(update(fixture, base)));
-    const before = await fixture.settle();
-    const current = success(await fixture.store.read({ reference: base.reference }));
+    const { base, before, current } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      if (stale) success(await fixture.store.write(update(fixture, base)));
+      const before = await fixture.settle();
+      const current = success(await fixture.store.read({ reference: base.reference }));
+      return { base, before, current };
+    });
     expect(await fixture.store.write(update(fixture, base, appendEntry(base.content, "11111111", "Repeated"))))
       .toMatchObject({ status: "refused", refusal: { code: "record-malformed", rule: expect.stringContaining("11111111") } });
     expect(await fixture.settle()).toBe(before);
@@ -62,10 +72,13 @@ export function registerMergeAssertions(context: SuiteContext): void {
     success(await fixture.store.write(update(fixture, current)));
   }, (kind) => KIND_REGISTRY[kind].merge === "entry");
   mergingKind(context, "disjoint-entry-insertions", async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    const current = appendEntry(base.content, "22222222", "Second");
-    const incoming = appendEntry(base.content, "33333333", "Third");
-    success(await fixture.store.write(update(fixture, base, current)));
+    const { base, incoming } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      const current = appendEntry(base.content, "22222222", "Second");
+      const incoming = appendEntry(base.content, "33333333", "Third");
+      success(await fixture.store.write(update(fixture, base, current)));
+      return { base, incoming };
+    });
     const merged = success(await fixture.store.write(update(fixture, base, incoming)));
     const read = success(await fixture.store.read({ reference: base.reference }));
     expect(read.version).toBe(merged.version);
@@ -73,10 +86,13 @@ export function registerMergeAssertions(context: SuiteContext): void {
     expect(merged.conflicts).toEqual([]);
   }, (kind) => KIND_REGISTRY[kind].merge === "entry");
   mergingKind(context, "same-entry-current-and-stored-labelled-conflict", async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    const current = base.content.replace("\nfirst", "\ncurrent");
-    const incoming = base.content.replace("\nfirst", "\nincoming");
-    success(await fixture.store.write(update(fixture, base, current)));
+    const { base, current, incoming } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      const current = base.content.replace("\nfirst", "\ncurrent");
+      const incoming = base.content.replace("\nfirst", "\nincoming");
+      success(await fixture.store.write(update(fixture, base, current)));
+      return { base, current, incoming };
+    });
     const result = success(await fixture.store.write(update(fixture, base, incoming)));
     expect(result.conflicts).toHaveLength(1);
     const read = success(await fixture.store.read({ reference: base.reference }));
@@ -95,11 +111,14 @@ export function registerMergeAssertions(context: SuiteContext): void {
     expect(await fixture.store.read({ reference: result.conflicts[0]! })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   }, (kind) => KIND_REGISTRY[kind].merge === "entry");
   for (const order of ["edit-first", "remove-first"] as const) mergingKind(context, `observed-remove-${order}`, async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    const edited = base.content.replace("\nfirst", "\nedited");
-    const removed = base.content.slice(0, entryStart(base.content));
-    const contents = order === "edit-first" ? [edited, removed] : [removed, edited];
-    success(await fixture.store.write(update(fixture, base, contents[0]!)));
+    const { base, contents } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      const edited = base.content.replace("\nfirst", "\nedited");
+      const removed = base.content.slice(0, entryStart(base.content));
+      const contents = order === "edit-first" ? [edited, removed] : [removed, edited];
+      success(await fixture.store.write(update(fixture, base, contents[0]!)));
+      return { base, contents };
+    });
     const result = success(await fixture.store.write(update(fixture, base, contents[1]!)));
     expect(result.conflicts).toEqual([]);
     expect(success(await fixture.store.read({ reference: base.reference })).content).toContain("edited");
@@ -111,16 +130,22 @@ export function registerMergeAssertions(context: SuiteContext): void {
     expect(record.content.replace(/^.*_Id:_.*\n/gmu, "")).toBe(handWritten);
   }, (kind) => KIND_REGISTRY[kind].merge === "entry");
   mergingKind(context, "disjoint-prose-lines", async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    success(await fixture.store.write(update(fixture, base, "current opening\nbase\nclosing\n")));
+    const base = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      success(await fixture.store.write(update(fixture, base, "current opening\nbase\nclosing\n")));
+      return base;
+    });
     const result = success(await fixture.store.write(update(fixture, base, "opening\nbase\nincoming closing\n")));
     expect(result.conflicts).toEqual([]);
     expect(success(await fixture.store.read({ reference: base.reference })).content).toBe("current opening\nbase\nincoming closing\n");
   }, (kind) => KIND_REGISTRY[kind].merge === "line");
   mergingKind(context, "conflicting-prose-keeps-current-hunk", async (fixture, reference) => {
-    const base = await seed(fixture, reference);
-    const current = "opening\ncurrent\nclosing\n";
-    success(await fixture.store.write(update(fixture, base, current)));
+    const { base, current } = await timeStoreSetup(async () => {
+      const base = await seed(fixture, reference);
+      const current = "opening\ncurrent\nclosing\n";
+      success(await fixture.store.write(update(fixture, base, current)));
+      return { base, current };
+    });
     const result = success(await fixture.store.write(update(fixture, base, "opening\nincoming\nclosing\n")));
     expect(result.conflicts).toHaveLength(1);
     const read = success(await fixture.store.read({ reference: base.reference }));
@@ -133,10 +158,13 @@ export function registerMergeAssertions(context: SuiteContext): void {
   }, (kind) => KIND_REGISTRY[kind].merge === "line");
   for (const side of ["current", "incoming"] as const) for (const [content, count] of [["", 0], ["\n", 1]] as const) {
     mergingKind(context, `hunk-side-line-count:${side}:${count}`, async (fixture, reference) => {
-      const base = await seed(fixture, reference, "base\n");
-      const current = side === "current" ? content : "edited\n";
-      const incoming = side === "incoming" ? content : "edited\n";
-      success(await fixture.store.write(update(fixture, base, current)));
+      const { base, incoming } = await timeStoreSetup(async () => {
+        const base = await seed(fixture, reference, "base\n");
+        const current = side === "current" ? content : "edited\n";
+        const incoming = side === "incoming" ? content : "edited\n";
+        success(await fixture.store.write(update(fixture, base, current)));
+        return { base, incoming };
+      });
       const result = success(await fixture.store.write(update(fixture, base, incoming)));
       expect(result.conflicts).toHaveLength(1);
       const conflict = success(await fixture.store.read({ reference: result.conflicts[0]! }));
@@ -145,19 +173,22 @@ export function registerMergeAssertions(context: SuiteContext): void {
     }, (kind) => KIND_REGISTRY[kind].merge === "line");
   }
   for (const absentBase of [false, true]) mergingKind(context, `pull-hunk-base-version:${absentBase ? "absent" : "shared"}`, async (fixture, reference) => {
-    const remote = fixture.remote(true);
-    if (remote === undefined) throw new Error("The merging fixture requires its independent remote");
-    let expected: RecordVersion | null = null;
-    if (absentBase) {
-      await seed(fixture, reference, "local\n");
-      success(await remote.write({ action: "put", reference, expected: null, content: "remote\n", provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    } else {
-      const base = await seed(fixture, reference, "base\n");
-      expected = base.version;
-      success(await fixture.store.push());
-      success(await fixture.store.write(update(fixture, base, "local\n")));
-      success(await remote.write(update(fixture, base, "remote\n")));
-    }
+    const expected = await timeStoreSetup(async () => {
+      const remote = fixture.remote(true);
+      if (remote === undefined) throw new Error("The merging fixture requires its independent remote");
+      let expected: RecordVersion | null = null;
+      if (absentBase) {
+        await seed(fixture, reference, "local\n");
+        success(await remote.write({ action: "put", reference, expected: null, content: "remote\n", provenance: { verb: "edit", lifecycleAction: "edit" } }));
+      } else {
+        const base = await seed(fixture, reference, "base\n");
+        expected = base.version;
+        success(await fixture.store.push());
+        success(await fixture.store.write(update(fixture, base, "local\n")));
+        success(await remote.write(update(fixture, base, "remote\n")));
+      }
+      return expected;
+    });
     success(await fixture.store.pull());
     const read = success(await fixture.store.read({ reference }));
     expect(read.content).toBe("remote\n");

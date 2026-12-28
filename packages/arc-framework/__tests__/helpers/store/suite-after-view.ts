@@ -1,4 +1,5 @@
 /** Backend-neutral comparison of a pending projection view and the landed write. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import { KIND_MECHANISMS, familyOf, RecordReferenceSchema, sameReference, type KindDefinition, type KindId, type LookupInput, type RecordReference, type StoreRecord } from "../../../src/lib/store/index.js";
 import { createWriteBackAfterView } from "../../../src/lib/store/projection/after-view.js";
@@ -16,13 +17,16 @@ export function registerAfterViewAssertions(context: SuiteContext): void {
     create: () => context.registration.create(parsers),
   } };
   everyKind(checked, "pending-view-agrees-with-landed-write", async (fixture, reference) => {
-    const prior = await seed(fixture, reference);
-    const other = await seed(fixture, fixture.reference("work-item/meta", "lookup"), undefined, { kind: "active" }, {
-      branches: [{ repository: "repo", ref: "feat/pending-view", linkedAs: "created", excluded: [] }],
+    const { prior, other, content, next } = await timeStoreSetup(async () => {
+      const prior = await seed(fixture, reference);
+      const other = await seed(fixture, fixture.reference("work-item/meta", "lookup"), undefined, { kind: "active" }, {
+        branches: [{ repository: "repo", ref: "feat/pending-view", linkedAs: "created", excluded: [] }],
+      });
+      await seed(fixture, fixture.reference("lineage/transition", "lookup"));
+      const content = fixture.content(prior.reference, "changed").replace(entryIds, "");
+      const next = { content, fields: { content } };
+      return { prior, other, content, next };
     });
-    await seed(fixture, fixture.reference("lineage/transition", "lookup"));
-    const content = fixture.content(prior.reference, "changed").replace(entryIds, "");
-    const next = { content, fields: { content } };
     const after = createWriteBackAfterView({ before: fixture.store, reference: prior.reference, prior, next });
     const named = RecordReferenceSchema.parse({ ...prior.reference,
       owner: { type: prior.reference.owner.type, name: prior.reference.owner.name } });

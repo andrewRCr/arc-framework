@@ -1,5 +1,6 @@
 /** record identity, mutation, durability and capability assertions. */
 
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import {
   KIND_REGISTRY, RecordReferenceSchema, OwnerIdentitySchema, ReadPlacementSchema, StoreRecordSchema, type StoreRecord,
@@ -17,9 +18,12 @@ export function registerRecordAssertions(context: SuiteContext): void {
   registerCohortClosePlacement(context);
   for (const key of [".internal/request.json", "work-unit/.internal/checkpoint.json", "scratch/a/.internal/x", "scratch/a/.internal"]) {
     assertion(context, "personal", `reserved-internal-path:${key}`, async (fixture) => {
-      const record = await seed(fixture, fixture.reference("personal/document"));
-      const excluded = RecordReferenceSchema.parse({ ...record.reference, key });
-      const before = await fixture.settle();
+      const { record, excluded, before } = await timeStoreSetup(async () => {
+        const record = await seed(fixture, fixture.reference("personal/document"));
+        const excluded = RecordReferenceSchema.parse({ ...record.reference, key });
+        const before = await fixture.settle();
+        return { record, excluded, before };
+      });
       expect(await fixture.store.write({ action: "put", reference: excluded, expected: null,
         content: fixture.content(record.reference), provenance: testProvenance })).toMatchObject({ status: "refused" });
       expect(await fixture.store.read({ reference: excluded })).toMatchObject({ status: "refused" });
@@ -62,7 +66,7 @@ export function registerRecordAssertions(context: SuiteContext): void {
     });
   }
   everyKind(context, "current-removal", async (fixture, reference) => {
-    const record = await seed(fixture, reference);
+    const record = await timeStoreSetup(() => seed(fixture, reference));
     const removed = success(await fixture.store.write({ action: "remove", reference: record.reference, expected: record.version, provenance: testProvenance }));
     expect(removed.version).toBeUndefined();
     const absent = reference.kind === "project-registry/identity" ? reference : record.reference;
@@ -71,7 +75,7 @@ export function registerRecordAssertions(context: SuiteContext): void {
     expect(recreated.content).toBe(record.content);
   }, (kind) => !kind.endsWith("/conflict-record"));
   everyKind(context, "keyed-independence", async (fixture, reference) => {
-    const first = await seed(fixture, reference);
+    const first = await timeStoreSetup(() => seed(fixture, reference));
     const second = await seed(fixture, RecordReferenceSchema.parse({ ...fixture.reference(reference.kind, "two"), owner: first.reference.owner }));
     if (first.reference.owner.type !== "project") {
       const foreign = fixture.reference(reference.kind, "foreign");
@@ -125,7 +129,7 @@ export function registerRecordAssertions(context: SuiteContext): void {
       expect(listed.records[0]).toMatchObject({ links: {} });
     });
     assertion(context, "work-item", `primary-placement-move-to-completed:${kind}`, async (fixture) => {
-      const record = await seed(fixture, fixture.reference(kind));
+      const record = await timeStoreSetup(() => seed(fixture, fixture.reference(kind)));
       success(await fixture.store.write({ ...update(fixture, record), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }));
       const completed = success(await fixture.store.read({ reference: record.reference }));
       expect(ReadPlacementSchema.safeParse(completed.placement).success).toBe(true);
@@ -142,10 +146,13 @@ export function registerRecordAssertions(context: SuiteContext): void {
   }
   for (const rename of [false, true]) assertion(context, "work-item",
     rename ? "companion-path-key-through-rename" : "companion-path-key", async (fixture) => {
-      const primary = await seed(fixture, fixture.reference("work-item/meta"));
-      const companions: StoreRecord[] = [];
-      for (const key of ["diagram.svg", "sub/notes.md"]) companions.push(await seed(fixture,
-        RecordReferenceSchema.parse({ owner: primary.reference.owner, kind: "work-item/companion", key })));
+      const { primary, companions } = await timeStoreSetup(async () => {
+        const primary = await seed(fixture, fixture.reference("work-item/meta"));
+        const companions: StoreRecord[] = [];
+        for (const key of ["diagram.svg", "sub/notes.md"]) companions.push(await seed(fixture,
+          RecordReferenceSchema.parse({ owner: primary.reference.owner, kind: "work-item/companion", key })));
+        return { primary, companions };
+      });
       let owner = primary.reference.owner;
       if (rename) {
         owner = OwnerIdentitySchema.parse({ ...owner, name: "renamed-companions" });
@@ -164,11 +171,14 @@ export function registerRecordAssertions(context: SuiteContext): void {
       expect(listed.records.map((record) => record.reference.key).sort()).toEqual(["diagram.svg", "sub/notes.md"]);
     });
   assertion(context, "work-item", "rename-and-reopen-onto-live-slug", async (fixture) => {
-    const first = await seed(fixture, fixture.reference("work-item/meta"));
-    const second = await seed(fixture, fixture.reference("work-item/meta", "two"));
-    const renamed = RecordReferenceSchema.parse({ ...first.reference,
-      owner: { ...first.reference.owner, name: second.reference.owner.name } });
-    const before = await fixture.settle();
+    const { first, second, renamed, before } = await timeStoreSetup(async () => {
+      const first = await seed(fixture, fixture.reference("work-item/meta"));
+      const second = await seed(fixture, fixture.reference("work-item/meta", "two"));
+      const renamed = RecordReferenceSchema.parse({ ...first.reference,
+        owner: { ...first.reference.owner, name: second.reference.owner.name } });
+      const before = await fixture.settle();
+      return { first, second, renamed, before };
+    });
     expect(await fixture.store.write({ ...update(fixture, first), reference: renamed })).toMatchObject({
       status: "refused", refusal: { code: "ambiguous-match", candidates: expect.arrayContaining([renamed, second.reference]) },
     });
@@ -189,8 +199,11 @@ export function registerRecordAssertions(context: SuiteContext): void {
     expect(success(await fixture.store.read({ reference: live.reference }))).toEqual(live);
   });
   assertion(context, "work-item", "primary-put-without-placement", async (fixture) => {
-    const record = await seed(fixture, fixture.reference("work-item/meta"));
-    const before = await fixture.settle();
+    const { record, before } = await timeStoreSetup(async () => {
+      const record = await seed(fixture, fixture.reference("work-item/meta"));
+      const before = await fixture.settle();
+      return { record, before };
+    });
     expect(await fixture.store.write({ action: "put", reference: record.reference, expected: record.version,
       content: record.content, provenance: testProvenance })).toMatchObject({ status: "refused", refusal: {
       code: "record-malformed", rule: expect.stringMatching(/placement/iu),
@@ -206,10 +219,13 @@ export function registerRecordAssertions(context: SuiteContext): void {
     expect(record.reference.owner.uid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
   });
   assertion(context, "work-item", "UID-rename-and-generations", async (fixture) => {
-    const record = await seed(fixture, fixture.reference("work-item/meta"));
-    const owner = record.reference.owner;
-    if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected minted work-item owner");
-    const renamed = RecordReferenceSchema.parse({ ...record.reference, owner: OwnerIdentitySchema.parse({ ...owner, name: "renamed-work" }) });
+    const { record, owner, renamed } = await timeStoreSetup(async () => {
+      const record = await seed(fixture, fixture.reference("work-item/meta"));
+      const owner = record.reference.owner;
+      if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected minted work-item owner");
+      const renamed = RecordReferenceSchema.parse({ ...record.reference, owner: OwnerIdentitySchema.parse({ ...owner, name: "renamed-work" }) });
+      return { record, owner, renamed };
+    });
     success(await fixture.store.write({ ...update(fixture, record), reference: renamed }));
     const current = success(await fixture.store.read({ reference: renamed }));
     expect(current.reference.owner).toEqual(renamed.owner);
@@ -225,26 +241,29 @@ export function registerRecordAssertions(context: SuiteContext): void {
  */
 export function registerVersionConflictAssertions(context: SuiteContext): void {
   everyKind(context, "duplicate-creation", async (fixture, reference) => {
-    const record = await seed(fixture, reference);
+    const record = await timeStoreSetup(() => seed(fixture, reference));
     expect(await fixture.store.write({ ...update(fixture, record), expected: null })).toMatchObject({
       status: "refused", refusal: { code: "version-conflict", records: [record.reference] },
     });
   });
   everyKind(context, "stale-writer", async (fixture, reference) => {
-    const record = await seed(fixture, reference);
+    const record = await timeStoreSetup(() => seed(fixture, reference));
     const results = await fixture.race(update(fixture, record), { ...update(fixture, record), content: fixture.content(reference, "changed-again") });
     const failed = results.filter((result) => result.status === "refused");
     expect(failed.length).toBeGreaterThan(0);
     expect(failed[0]).toMatchObject({ refusal: { code: "version-conflict", records: [record.reference] } });
   }, (kind) => KIND_REGISTRY[kind].merge === "single-writer" && !["create-only", "write-once"].includes(KIND_REGISTRY[kind].writerRule));
   everyKind(context, "stale-removal", async (fixture, reference) => {
-    const record = await seed(fixture, reference);
-    success(await fixture.store.write(update(fixture, record)));
+    const record = await timeStoreSetup(async () => {
+      const record = await seed(fixture, reference);
+      success(await fixture.store.write(update(fixture, record)));
+      return record;
+    });
     expect(await fixture.store.write({ action: "remove", reference: record.reference, expected: record.version, provenance: testProvenance }))
       .toMatchObject({ status: "refused", refusal: { code: "version-conflict", records: [record.reference] } });
   }, (kind) => !["create-only", "write-once"].includes(KIND_REGISTRY[kind].writerRule));
   everyKind(context, "create-only-update", async (fixture, reference) => {
-    const record = await seed(fixture, reference);
+    const record = await timeStoreSetup(() => seed(fixture, reference));
     expect(await fixture.store.write(update(fixture, record))).toMatchObject({ status: "refused", refusal: { code: "version-conflict" } });
   }, (kind) => KIND_REGISTRY[kind].writerRule === "create-only");
 }
@@ -254,7 +273,7 @@ export function registerVersionConflictAssertions(context: SuiteContext): void {
  */
 export function registerDurabilityAssertions(context: SuiteContext): void {
   everyKind(context, "reopen-read", async (fixture, reference) => {
-    const record = await seed(fixture, reference);
+    const record = await timeStoreSetup(() => seed(fixture, reference));
     expect(success(await fixture.reopen().read({ reference: record.reference }))).toEqual(record);
   });
 }
@@ -273,15 +292,18 @@ function registerCohortClosePlacement(context: SuiteContext): void {
     create: () => context.registration.create({ "cohort/document": { parser: parseCohortDocument } }),
   } };
   assertion(parsed, "cohort", "cohort-close-placement", async (fixture) => {
-    const quarter = ArchiveQuarterSchema.parse("2026-q4");
-    const document = async (suffix: string, parent?: string) => {
-      const reference = fixture.reference("cohort/document", suffix);
-      return seed(fixture, reference, `# Cohort: ${reference.owner.name}\n\n**Purpose:** Preserve archive placement.\n`
-        + (parent === undefined ? "" : `\n**Parent:** \`${parent}\`\n`));
-    };
-    const prior = await document("prior");
-    success(await fixture.store.write({ ...update(fixture, prior, prior.content), placement: { kind: "completed", quarter } }));
-    const lone = await document("lone");
+    const { quarter, document, lone } = await timeStoreSetup(async () => {
+      const quarter = ArchiveQuarterSchema.parse("2026-q4");
+      const document = async (suffix: string, parent?: string) => {
+        const reference = fixture.reference("cohort/document", suffix);
+        return seed(fixture, reference, `# Cohort: ${reference.owner.name}\n\n**Purpose:** Preserve archive placement.\n`
+          + (parent === undefined ? "" : `\n**Parent:** \`${parent}\`\n`));
+      };
+      const prior = await document("prior");
+      success(await fixture.store.write({ ...update(fixture, prior, prior.content), placement: { kind: "completed", quarter } }));
+      const lone = await document("lone");
+      return { quarter, document, lone };
+    });
     success(await fixture.store.write({ ...update(fixture, lone, lone.content), placement: { kind: "completed", quarter } }));
     const closed = StoreRecordSchema.parse(success(await fixture.reopen().read({ reference: lone.reference })));
     expect(closed.placement).toEqual({ kind: "completed", quarter, sequence: "02", closeout: "a" });

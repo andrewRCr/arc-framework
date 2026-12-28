@@ -158,26 +158,29 @@ async function continueReadableHistory(b: Basis, source: Source, damagedTip: str
 describe.each((["default", "separate"] as const).flatMap(layout =>
   (["structural", "entry", "record"] as const).map(consumer => ({ layout, consumer }))))("withdrawal $consumer metadata decoding in $layout", ({ layout, consumer }) => {
   it.each(consumer === "record" ? ["current", "published"] as const : ["ancestor", "before", "after", "current", "published"] as const)("holds malformed %s metadata atomically and retries from readable evidence", async source => {
-    const b = await basis(layout, source, consumer), { h, home } = b;
-    const beforeMetadata = (await h.a.git(["rev-parse", `${b.beforeTip}:${home.metadataPath}`])).stdout.trim();
-    const afterMetadata = (await h.a.git(["rev-parse", `${b.afterTip}:${home.metadataPath}`])).stdout.trim();
-    expect(beforeMetadata).not.toBe(afterMetadata);
-    expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
-    const damaged = await damage(b, source), badOid = damaged.bad.blobs.get(home.metadataPath);
-    if (!badOid) throw new Error("Expected malformed metadata");
-    if (source === "published" || source === "ancestor") await h.b.git(["push", h.remoteName, `${home.ref}:${home.ref}`]);
-    const observing = observeWithdrawal(b), history = (await h.a.git(["rev-parse", observing.history])).stdout;
-    expect((await h.remote("git", ["rev-parse", observing.history])).stdout).not.toBe(history);
-    const historical = source !== "current" && source !== "published";
-    const assertHeld = (notices: import("../../src/lib/store/sync.js").PullNotice[]) => {
-      expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: home.ref,
-        condition: `The metadata object for ${home.ref} cannot be parsed.`,
-        remedy: { text: expect.stringMatching(historical ? /ancestor|historical|immutable/iu : /^Repair .* forward:/iu) } }));
-      for (const notice of notices) if (notice.kind === "namespace-corrupt" && notice.ref === home.ref) {
-        expect(notice.remedy.text).toMatch(historical ? /ancestor|historical|immutable/iu : /^Repair .* forward:/iu);
-      }
-      expect(notices).not.toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
-    };
+    const { b, h, home, damaged, badOid, observing, history, historical, assertHeld } = await timeStoreSetup(async () => {
+      const b = await basis(layout, source, consumer), { h, home } = b;
+      const beforeMetadata = (await h.a.git(["rev-parse", `${b.beforeTip}:${home.metadataPath}`])).stdout.trim();
+      const afterMetadata = (await h.a.git(["rev-parse", `${b.afterTip}:${home.metadataPath}`])).stdout.trim();
+      expect(beforeMetadata).not.toBe(afterMetadata);
+      expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+      const damaged = await damage(b, source), badOid = damaged.bad.blobs.get(home.metadataPath);
+      if (!badOid) throw new Error("Expected malformed metadata");
+      if (source === "published" || source === "ancestor") await h.b.git(["push", h.remoteName, `${home.ref}:${home.ref}`]);
+      const observing = observeWithdrawal(b), history = (await h.a.git(["rev-parse", observing.history])).stdout;
+      expect((await h.remote("git", ["rev-parse", observing.history])).stdout).not.toBe(history);
+      const historical = source !== "current" && source !== "published";
+      const assertHeld = (notices: import("../../src/lib/store/sync.js").PullNotice[]) => {
+        expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: home.ref,
+          condition: `The metadata object for ${home.ref} cannot be parsed.`,
+          remedy: { text: expect.stringMatching(historical ? /ancestor|historical|immutable/iu : /^Repair .* forward:/iu) } }));
+        for (const notice of notices) if (notice.kind === "namespace-corrupt" && notice.ref === home.ref) {
+          expect(notice.remedy.text).toMatch(historical ? /ancestor|historical|immutable/iu : /^Repair .* forward:/iu);
+        }
+        expect(notices).not.toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
+      };
+      return { b, h, home, damaged, badOid, observing, history, historical, assertHeld };
+    });
     const notices = success(await observing.store.pull()).pulls.flatMap(outcome => outcome.notices);
     assertHeld(notices);
     expect((await h.a.git(["rev-parse", observing.history])).stdout).toBe(history);
@@ -202,14 +205,17 @@ describe.each((["default", "separate"] as const).flatMap(layout =>
 });
 
 it.each(["default", "separate"] as const)("holds malformed original metadata before restoring a metadata-free contribution in %s", async layout => {
-  const b = await basis(layout, "before", "structural"), { h, home } = b;
-  expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
-  await h.remote("git", ["update-ref", "-d", home.ref, b.publishedTip]);
-  const bad = await rewrite(h.a, b.reference, { tip: b.beforeTip, content: badBytes });
-  const message = (await h.a.git(["show", "-s", "--format=%B", b.afterTip])).stdout;
-  const end = await plantRef(h.a.root, home.ref, [], { parents: [bad.tip], message, gitDir: h.a.gitDir });
-  expect((await h.a.git(["ls-tree", "-r", end.tip])).stdout).toBe("");
-  const observing = observeWithdrawal(b), history = (await h.a.git(["rev-parse", observing.history])).stdout;
+  const { b, h, home, bad, message, end, observing, history } = await timeStoreSetup(async () => {
+    const b = await basis(layout, "before", "structural"), { h, home } = b;
+    expect(success(await h.b.store.push()).publishes.every(outcome => outcome.status !== "failed")).toBe(true);
+    await h.remote("git", ["update-ref", "-d", home.ref, b.publishedTip]);
+    const bad = await rewrite(h.a, b.reference, { tip: b.beforeTip, content: badBytes });
+    const message = (await h.a.git(["show", "-s", "--format=%B", b.afterTip])).stdout;
+    const end = await plantRef(h.a.root, home.ref, [], { parents: [bad.tip], message, gitDir: h.a.gitDir });
+    expect((await h.a.git(["ls-tree", "-r", end.tip])).stdout).toBe("");
+    const observing = observeWithdrawal(b), history = (await h.a.git(["rev-parse", observing.history])).stdout;
+    return { b, h, home, bad, message, end, observing, history };
+  });
   const notices = success(await observing.store.pull()).pulls.flatMap(outcome => outcome.notices);
   expect(notices).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: home.ref,
     condition: `The metadata object for ${home.ref} cannot be parsed.`,

@@ -1,4 +1,5 @@
 /** Native follows retain their recorded work when comparison evidence cannot resolve its configured source. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { join, resolve } from "node:path";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { expect, it } from "vitest";
@@ -88,13 +89,16 @@ async function remoteRefs(h: Awaited<ReturnType<typeof followFixture>>) {
 }
 
 it.each(cases)("retains a recorded follow resume after $fault from $source", async ({ source, fault }) => {
-  const h = await followFixture(undefined, source), follower = h.follower;
-  await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
-    migrateStep: async step => { if (step === "follow.recorded") throw new Error("Pause recorded follow"); },
-  } })).rejects.toThrow("Pause recorded follow");
-  const tip = (await follower.exec("git", ["rev-parse", move])).stdout.trim(), before = await remoteRefs(h);
-  const directory = source === "code" ? join(follower.root, ".git") : join(follower.root, ".git", "arc", "store");
-  const broken = await witnessUrlFault(follower.ports, directory, h.sourceName, true, fault);
+  const { h, follower, tip, before, broken } = await timeStoreSetup(async () => {
+    const h = await followFixture(undefined, source), follower = h.follower;
+    await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
+      migrateStep: async step => { if (step === "follow.recorded") throw new Error("Pause recorded follow"); },
+    } })).rejects.toThrow("Pause recorded follow");
+    const tip = (await follower.exec("git", ["rev-parse", move])).stdout.trim(), before = await remoteRefs(h);
+    const directory = source === "code" ? join(follower.root, ".git") : join(follower.root, ".git", "arc", "store");
+    const broken = await witnessUrlFault(follower.ports, directory, h.sourceName, true, fault);
+    return { h, follower, tip, before, broken };
+  });
   const refused = await invokeStoreMigrate([], broken.ports);
   expect(broken.flags).toEqual({ injected: true, validated: true });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "move-unfinished", class: "recoverable",
@@ -110,34 +114,40 @@ it.each(cases)("retains a recorded follow resume after $fault from $source", asy
 it.each((["pointer", "named"] as const).flatMap(candidate =>
   (["persistent", "canceled", "signaled", "untyped"] as const).map(fault => ({ candidate, fault }))))(
   "preserves departed-source fallback policy for $candidate $fault lookup", async ({ candidate, fault }) => {
-  const h = await followFixture(), follower = h.follower, remote = candidate === "pointer" ? "backing" : "next";
-  if (candidate === "named") {
-    await writeFile(follower.config, "# The destination is a code remote.\n");
-    await follower.exec("git", ["remote", "add", remote, h.destinationDirectory]);
-  }
-  const gathering = "refs/arc/tmp/follow/candidate/retained/project/moved";
-  await follower.exec("git", ["fetch", "--no-tags", h.origin, `+refs/arc/project/moved:${gathering}`]);
-  const held = (await follower.exec("git", ["rev-parse", gathering])).stdout.trim();
-  const before = await remoteRefs(h), config = join(follower.root, ".git", "config"), original = await readFile(config);
-  const roles = (await follower.exec("git", ["config", "--get-regexp", "arc-state$"])).stdout;
-  let armed = false, injected = false, validated = false, failure: unknown;
-  const ports: RefStorePorts = { ...follower.ports, exec: async (command, args, options) => {
-    if (armed && !injected && (args.includes("get-url") || args.includes("--get-url"))
-      && args.at(-1) === (candidate === "pointer" ? h.destinationDirectory : remote)) {
-      injected = true;
-      if (fault !== "persistent") {
-        failure = fault === "untyped" ? new Error("Unrelated fallback lookup failure") : makeGitProcessError({ command: "git", args,
-          ...fault === "canceled" ? { isCanceled: true } : { signal: "SIGTERM" }, stderr: "Interrupted fallback lookup" });
-        throw failure;
-      }
-      await writeFile(config, Buffer.concat([original, Buffer.from("\n[unclosed\n")]));
-      try { return await follower.ports.exec(command, args, options); }
-      catch (error) { validated = isGitProcessError(error) && isCompletedGitFailure(error); throw error; }
+  const { h, follower, remote, gathering, held, before, config, original, roles } = await timeStoreSetup(async () => {
+    const h = await followFixture(), follower = h.follower, remote = candidate === "pointer" ? "backing" : "next";
+    if (candidate === "named") {
+      await writeFile(follower.config, "# The destination is a code remote.\n");
+      await follower.exec("git", ["remote", "add", remote, h.destinationDirectory]);
     }
-    try { return await follower.ports.exec(command, args, options); }
-    finally { if (args.includes("fetch") && options?.input?.includes("refs/arc/tmp/follow/source/")) armed = true; }
-  } };
-  await rename(h.origin, h.origin + ".offline");
+    const gathering = "refs/arc/tmp/follow/candidate/retained/project/moved";
+    await follower.exec("git", ["fetch", "--no-tags", h.origin, `+refs/arc/project/moved:${gathering}`]);
+    const held = (await follower.exec("git", ["rev-parse", gathering])).stdout.trim();
+    const before = await remoteRefs(h), config = join(follower.root, ".git", "config"), original = await readFile(config);
+    const roles = (await follower.exec("git", ["config", "--get-regexp", "arc-state$"])).stdout;
+    return { h, follower, remote, gathering, held, before, config, original, roles };
+  });
+  let armed = false, injected = false, validated = false, failure: unknown;
+  const ports = await timeStoreSetup(async () => {
+    const ports: RefStorePorts = { ...follower.ports, exec: async (command, args, options) => {
+      if (armed && !injected && (args.includes("get-url") || args.includes("--get-url"))
+        && args.at(-1) === (candidate === "pointer" ? h.destinationDirectory : remote)) {
+        injected = true;
+        if (fault !== "persistent") {
+          failure = fault === "untyped" ? new Error("Unrelated fallback lookup failure") : makeGitProcessError({ command: "git", args,
+            ...fault === "canceled" ? { isCanceled: true } : { signal: "SIGTERM" }, stderr: "Interrupted fallback lookup" });
+          throw failure;
+        }
+        await writeFile(config, Buffer.concat([original, Buffer.from("\n[unclosed\n")]));
+        try { return await follower.ports.exec(command, args, options); }
+        catch (error) { validated = isGitProcessError(error) && isCompletedGitFailure(error); throw error; }
+      }
+      try { return await follower.ports.exec(command, args, options); }
+      finally { if (args.includes("fetch") && options?.input?.includes("refs/arc/tmp/follow/source/")) armed = true; }
+    } };
+    await rename(h.origin, h.origin + ".offline");
+    return ports;
+  });
   try {
     const observed: unknown = await invokeStoreMigrate([], ports).catch(error => error);
     expect(injected).toBe(true);
@@ -162,9 +172,12 @@ it.each((["pointer", "named"] as const).flatMap(candidate =>
 }, timeLimit("interim60s"));
 
 it.each(cases)("refuses follow judgment after $fault from $source", async ({ source, fault }) => {
-  const h = await followFixture(undefined, source), follower = h.follower, before = await remoteRefs(h);
-  const directory = source === "code" ? join(follower.root, ".git") : join(follower.root, ".git", "arc", "store");
-  const broken = await witnessUrlFault(follower.ports, directory, h.sourceName, true, fault);
+  const { h, follower, before, broken } = await timeStoreSetup(async () => {
+    const h = await followFixture(undefined, source), follower = h.follower, before = await remoteRefs(h);
+    const directory = source === "code" ? join(follower.root, ".git") : join(follower.root, ".git", "arc", "store");
+    const broken = await witnessUrlFault(follower.ports, directory, h.sourceName, true, fault);
+    return { h, follower, before, broken };
+  });
   const refused = await invokeStoreMigrate([], broken.ports);
   expect(broken.flags).toEqual({ injected: true, validated: true });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "move-unfinished", class: "recoverable",
@@ -179,13 +192,16 @@ it.each(cases)("refuses follow judgment after $fault from $source", async ({ sou
 }, timeLimit("interim60s"));
 
 it.each(cases)("retains switched follow cleanup after $fault from $source", async ({ source, fault }) => {
-  const h = await followFixture(undefined, source), follower = h.follower;
-  await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
-    migrateStep: async step => { if (step === "follow.switched") throw new Error("Pause switched follow"); },
-  } })).rejects.toThrow("Pause switched follow");
-  const tip = (await follower.exec("git", ["rev-parse", move])).stdout.trim(), before = await remoteRefs(h);
-  const broken = await witnessUrlFault(follower.ports, join(follower.root, ".git", "arc", "store"), "backing", false, fault);
-  const ports: RefStorePorts = { ...broken.ports, migrateStep: async step => { if (step === "follow.read-destination") broken.arm(); } };
+  const { h, follower, tip, before, broken, ports } = await timeStoreSetup(async () => {
+    const h = await followFixture(undefined, source), follower = h.follower;
+    await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: { ...follower.ports,
+      migrateStep: async step => { if (step === "follow.switched") throw new Error("Pause switched follow"); },
+    } })).rejects.toThrow("Pause switched follow");
+    const tip = (await follower.exec("git", ["rev-parse", move])).stdout.trim(), before = await remoteRefs(h);
+    const broken = await witnessUrlFault(follower.ports, join(follower.root, ".git", "arc", "store"), "backing", false, fault);
+    const ports: RefStorePorts = { ...broken.ports, migrateStep: async step => { if (step === "follow.read-destination") broken.arm(); } };
+    return { h, follower, tip, before, broken, ports };
+  });
   const refused = await invokeStoreMigrate([], ports);
   expect(broken.flags).toEqual({ injected: true, validated: true });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "move-unfinished", class: "recoverable",
@@ -200,12 +216,15 @@ it.each(cases)("retains switched follow cleanup after $fault from $source", asyn
 
 
 it.each(["code", "backing"] as const)("retains a %s follow judgment refusal until code configuration is repaired", async source => {
-  const h = await followFixture(undefined, source), follower = h.follower, before = await remoteRefs(h);
-  const gathering = "refs/arc/tmp/follow/source/project/moved";
-  await follower.exec("git", ["fetch", "--no-tags", h.origin, `+refs/arc/project/moved:${gathering}`]);
-  const held = (await follower.exec("git", ["rev-parse", gathering])).stdout.trim();
-  const directory = join(follower.root, ".git");
-  const broken = await witnessUrlFault(follower.ports, directory, "origin", true, "malformed-config", true);
+  const { h, follower, before, gathering, held, directory, broken } = await timeStoreSetup(async () => {
+    const h = await followFixture(undefined, source), follower = h.follower, before = await remoteRefs(h);
+    const gathering = "refs/arc/tmp/follow/source/project/moved";
+    await follower.exec("git", ["fetch", "--no-tags", h.origin, `+refs/arc/project/moved:${gathering}`]);
+    const held = (await follower.exec("git", ["rev-parse", gathering])).stdout.trim();
+    const directory = join(follower.root, ".git");
+    const broken = await witnessUrlFault(follower.ports, directory, "origin", true, "malformed-config", true);
+    return { h, follower, before, gathering, held, directory, broken };
+  });
   try {
     const observed: unknown = await invokeStoreMigrate([], broken.ports).catch(error => error);
     expect(broken.flags).toEqual({ injected: true, validated: true });
@@ -225,10 +244,13 @@ it.each(["code", "backing"] as const)("retains a %s follow judgment refusal unti
 
 it.each((["code", "backing"] as const).flatMap(source => (["canceled", "signaled", "untyped"] as const)
   .map(kind => ({ source, kind }))))("cleans follow judgment gathering after $source $kind lookup failure", async ({ source, kind }) => {
-  const h = await followFixture(undefined, source), follower = h.follower, gathering = "refs/arc/tmp/follow/source/project/moved";
-  await follower.exec("git", ["fetch", "--no-tags", h.origin, `+refs/arc/project/moved:${gathering}`]);
-  const before = await remoteRefs(h);
-  const broken = await witnessUrlFault(follower.ports, join(follower.root, ".git"), "origin", true, "malformed-config", false, kind);
+  const { h, follower, gathering, before, broken } = await timeStoreSetup(async () => {
+    const h = await followFixture(undefined, source), follower = h.follower, gathering = "refs/arc/tmp/follow/source/project/moved";
+    await follower.exec("git", ["fetch", "--no-tags", h.origin, `+refs/arc/project/moved:${gathering}`]);
+    const before = await remoteRefs(h);
+    const broken = await witnessUrlFault(follower.ports, join(follower.root, ".git"), "origin", true, "malformed-config", false, kind);
+    return { h, follower, gathering, before, broken };
+  });
   const observed: unknown = await invokeStoreMigrate([], broken.ports).catch(error => error);
   expect(broken.flags.injected).toBe(true);
   expect(observed).toBe(broken.failure());

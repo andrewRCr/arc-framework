@@ -1,4 +1,5 @@
 /** Backend-neutral proofs of registered write-check admission and atomic views. */
+import { timeStoreSetup } from "./profile-timing.js";
 import { expect } from "vitest";
 import { HAND_EDIT_VERBS, type BrokenRule, type KindId, type WriteCheck } from "../../../src/lib/store/index.js";
 import { assertion, seed, success, testProvenance, update, type SuiteContext } from "./suite-tools.js";
@@ -23,8 +24,11 @@ export function registerWriteCheckAssertions(context: SuiteContext): void {
   const kind = "personal/document";
   assertion(checked(context, kind, async () => [broken("z.test"), broken("a.test")]), "personal",
     "write-check-refuses-before-publication", async (fixture) => {
-      const reference = fixture.reference(kind);
-      const before = await fixture.settle();
+      const { reference, before } = await timeStoreSetup(async () => {
+        const reference = fixture.reference(kind);
+        const before = await fixture.settle();
+        return { reference, before };
+      });
       expect(await fixture.store.write({ action: "put", reference, expected: null,
         content: fixture.content(reference), provenance: testProvenance })).toMatchObject({
         status: "refused", refusal: { code: "record-malformed", reference, rule: "a.test",
@@ -35,8 +39,11 @@ export function registerWriteCheckAssertions(context: SuiteContext): void {
     }, reason);
   assertion(checked(context, kind, async () => [broken("z.test"), broken("a.test")]), "personal",
     "batch-check-selects-rule-then-record-and-counts-pairs", async (fixture) => {
-      const first = fixture.reference(kind, "two"), second = fixture.reference(kind);
-      const before = await fixture.settle();
+      const { first, second, before } = await timeStoreSetup(async () => {
+        const first = fixture.reference(kind, "two"), second = fixture.reference(kind);
+        const before = await fixture.settle();
+        return { first, second, before };
+      });
       expect(await fixture.store.batch({ writes: [first, second].map((reference) => ({ action: "put", reference,
         expected: null, content: fixture.content(reference) })), provenance: testProvenance })).toMatchObject({
         status: "refused", refusal: { code: "record-malformed", reference: first, rule: "a.test",
@@ -94,8 +101,11 @@ function registerViewAssertions(context: SuiteContext, reason?: string): void {
     }
     return [];
   }), "personal", "stale-write-check-receives-merged-stored-content", async (fixture) => {
-    const base = await seed(fixture, fixture.reference("personal/document"));
-    success(await fixture.store.write(update(fixture, base, "current opening\nbase\nclosing\n")));
+    const base = await timeStoreSetup(async () => {
+      const base = await seed(fixture, fixture.reference("personal/document"));
+      success(await fixture.store.write(update(fixture, base, "current opening\nbase\nclosing\n")));
+      return base;
+    });
     const merged = success(await fixture.store.write(update(fixture, base, "opening\nbase\nincoming closing\n")));
     expect(merged.conflicts).toEqual([]);
     expect(success(await fixture.store.read({ reference: base.reference })).content)

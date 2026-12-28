@@ -1,4 +1,5 @@
 /** Licensed delete rounds leave the departed receiver with its forwarding record alone. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { describe, expect, it } from "vitest";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -34,44 +35,47 @@ it.each(directions)("finishes the move from $source to $destination with only it
 }, timeLimit("interim45s"));
 
 it("keeps both receivers untouched until a follower restores the move, then re-copies unseen identity and history refs", async () => {
-  const h = await switchFixture();
-  success(await h.b.store.pull());
-  const writer = await createRemoteMover(h, h.origin, "unseen-publisher");
-  const beth = createRefStore({ ...writer.ports, identity: async () => SlugSchema.parse("beth") });
-  const unseen = RecordReferenceSchema.parse({ ...personal, owner: { type: "person", name: "beth" }, key: "unseen.md" });
-  success(await beth.write({ action: "put", reference: unseen, expected: null, content: "Beth's only published copy.\n", provenance }));
-  success(await beth.push());
-  const bethTip = (await h.remote("git", ["rev-parse", "refs/arc/user/beth/personal"])).stdout.trim();
-  const ended = success(await writer.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "unseen-history" } }),
-    content: makeMetaFixture("unseen-history"), placement: { kind: "active" }, provenance }));
-  const current = success(await writer.store.read({ reference: ended.reference }));
-  success(await writer.store.write({ action: "put", reference: ended.reference, expected: current.version,
-    content: makeMetaFixture("unseen-history"), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
-    provenance: { verb: "archive", lifecycleAction: "archive" } }));
-  success(await writer.store.push());
-  const history = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/history/"])).stdout.trim();
-  const [historyRef, historyTip] = history.split(" ");
-  expect(historyRef).toMatch(/^refs\/arc\/history\/work\//u);
+  const { h, bethTip, historyRef, historyTip, followerPorts, follower, source } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    success(await h.b.store.pull());
+    const writer = await createRemoteMover(h, h.origin, "unseen-publisher");
+    const beth = createRefStore({ ...writer.ports, identity: async () => SlugSchema.parse("beth") });
+    const unseen = RecordReferenceSchema.parse({ ...personal, owner: { type: "person", name: "beth" }, key: "unseen.md" });
+    success(await beth.write({ action: "put", reference: unseen, expected: null, content: "Beth's only published copy.\n", provenance }));
+    success(await beth.push());
+    const bethTip = (await h.remote("git", ["rev-parse", "refs/arc/user/beth/personal"])).stdout.trim();
+    const ended = success(await writer.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "unseen-history" } }),
+      content: makeMetaFixture("unseen-history"), placement: { kind: "active" }, provenance }));
+    const current = success(await writer.store.read({ reference: ended.reference }));
+    success(await writer.store.write({ action: "put", reference: ended.reference, expected: current.version,
+      content: makeMetaFixture("unseen-history"), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
+      provenance: { verb: "archive", lifecycleAction: "archive" } }));
+    success(await writer.store.push());
+    const history = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/history/"])).stdout.trim();
+    const [historyRef, historyTip] = history.split(" ");
+    expect(historyRef).toMatch(/^refs\/arc\/history\/work\//u);
 
-  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
-    if (step === "remote.switched") throw new Error("Paused after switch");
-  } })).rejects.toThrow("Paused after switch");
-  success(await h.store.pull());
-  const config = join(h.b.root, ".arc", "system", "arc-config.yml");
-  await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
-  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
-  const production = createStoreCommandPorts(h.b.root);
-  const followerPorts = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
-  const follower = createRefStore(followerPorts);
-  success(await follower.pull());
-  await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports: { ...followerPorts,
-    migrateStep: async step => { if (step === "follow.switched") throw new Error("Paused follower before clear"); },
-  } })).rejects.toThrow("Paused follower before clear");
-  success(await follower.pull());
-  const refs = (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
-  for (const ref of refs) await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "update-ref", "-d", ref]);
-  const source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+    await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+      if (step === "remote.switched") throw new Error("Paused after switch");
+    } })).rejects.toThrow("Paused after switch");
+    success(await h.store.pull());
+    const config = join(h.b.root, ".arc", "system", "arc-config.yml");
+    await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
+    await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
+    const production = createStoreCommandPorts(h.b.root);
+    const followerPorts = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
+    const follower = createRefStore(followerPorts);
+    success(await follower.pull());
+    await expect(invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports: { ...followerPorts,
+      migrateStep: async step => { if (step === "follow.switched") throw new Error("Paused follower before clear"); },
+    } })).rejects.toThrow("Paused follower before clear");
+    success(await follower.pull());
+    const refs = (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
+    for (const ref of refs) await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "update-ref", "-d", ref]);
+    const source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+    return { h, bethTip, historyRef, historyTip, followerPorts, follower, source };
+  });
   const refused = await invokeStoreMigrate([], h.ports);
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "move-unfinished", condition: expect.stringContaining("registry commit"), remedy: { argv: ["arc", "store", "migrate"] } } });
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
@@ -93,17 +97,20 @@ it("keeps both receivers untouched until a follower restores the move, then re-c
 }, timeLimit("interim60s"));
 
 it("re-copies a prepared teammate write, new item, and archive that land after the switch", async () => {
-  const h = await switchFixture();
-  const ending = success(await h.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ending" } }),
-    content: makeMetaFixture("ending"), placement: { kind: "active" }, provenance }));
-  success(await h.store.push()); success(await h.b.store.pull());
-  const before = await capturePeerState(h);
-  success(await h.b.store.write({ action: "put", reference: personal, expected: success(await h.b.store.read({ reference: personal })).version,
-    content: "Teammate after copy.\n", provenance }));
-  const created = success(await h.b.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "late-item" } }),
-    content: makeMetaFixture("late-item"), placement: { kind: "active" }, provenance }));
+  const { h, ending, before, created } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    const ending = success(await h.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ending" } }),
+      content: makeMetaFixture("ending"), placement: { kind: "active" }, provenance }));
+    success(await h.store.push()); success(await h.b.store.pull());
+    const before = await capturePeerState(h);
+    success(await h.b.store.write({ action: "put", reference: personal, expected: success(await h.b.store.read({ reference: personal })).version,
+      content: "Teammate after copy.\n", provenance }));
+    const created = success(await h.b.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "late-item" } }),
+      content: makeMetaFixture("late-item"), placement: { kind: "active" }, provenance }));
+    return { h, ending, before, created };
+  });
 
   const moved = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step !== "remote.switched") return;
@@ -125,11 +132,14 @@ it("re-copies a prepared teammate write, new item, and archive that land after t
 }, timeLimit("interim45s"));
 
 it("retries a delete lease lost to a prepared late push and carries that write in its next round", async () => {
-  const h = await switchFixture(); success(await h.b.store.pull());
-  const before = await capturePeerState(h);
-  success(await h.b.store.write({ action: "put", reference: personal, expected: success(await h.b.store.read({ reference: personal })).version,
-    content: "Won the delete lease.\n", provenance }));
-  const after = await capturePeerState(h);
+  const { h, before, after } = await timeStoreSetup(async () => {
+    const h = await switchFixture(); success(await h.b.store.pull());
+    const before = await capturePeerState(h);
+    success(await h.b.store.write({ action: "put", reference: personal, expected: success(await h.b.store.read({ reference: personal })).version,
+      content: "Won the delete lease.\n", provenance }));
+    const after = await capturePeerState(h);
+    return { h, before, after };
+  });
   let rounds = 0;
   const moved = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.delete" && ++rounds === 1) await landPreparedOldPush(h, before, after);
@@ -145,16 +155,19 @@ it("retries a delete lease lost to a prepared late push and carries that write i
 it.each(["listing", "delete"] as const)("retains a failed %s round and completes after native receiver repair", async fault => {
   const h = await switchFixture(), offline = join(h.a.root, "offline-source.git"), hook = join(h.origin, "hooks", "pre-receive");
   let armed = true, source = "";
-  const ports = { ...h.ports, migrateStep: async (step: string) => {
-    if (step !== "remote.switched" || !armed) return;
-    armed = false;
-    source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
-    if (fault === "listing") await rename(h.origin, offline);
-    else {
-      await writeFile(hook, '#!/bin/sh\nwhile read old new ref; do\n  case "$new" in *[!0]*) ;; *) echo "Delete blocked by fixture" >&2; exit 1 ;; esac\ndone\n');
-      await chmod(hook, 0o755);
-    }
-  } };
+  const ports = timeStoreSetup(() => {
+    const ports = { ...h.ports, migrateStep: async (step: string) => {
+      if (step !== "remote.switched" || !armed) return;
+      armed = false;
+      source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+      if (fault === "listing") await rename(h.origin, offline);
+      else {
+        await writeFile(hook, '#!/bin/sh\nwhile read old new ref; do\n  case "$new" in *[!0]*) ;; *) echo "Delete blocked by fixture" >&2; exit 1 ;; esac\ndone\n');
+        await chmod(hook, 0o755);
+      }
+    } };
+    return ports;
+  });
   let result;
   try { result = await invokeStoreMigrate(["--to", h.to], ports); }
   finally { if (!armed) { if (fault === "listing") await rename(offline, h.origin); else await rm(hook, { force: true }); } }
@@ -169,23 +182,26 @@ it.each(["listing", "delete"] as const)("retains a failed %s round and completes
 it("retains a source listing whose gathering transaction fails after its rows and completes on retry", async () => {
   const h = await switchFixture();
   let listing = false, source = "";
-  const ports = { ...h.ports,
-    migrateStep: async (step: string) => {
-      if (step !== "remote.list-source" || source) return;
-      listing = true;
-      source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
-    },
-    exec: async (command: string, args: string[], options?: Parameters<typeof h.ports.exec>[2]) => {
-      if (!listing || !args.includes("fetch")) return h.ports.exec(command, args, options);
-      listing = false;
-      const fetched = await h.ports.exec(command, args, options);
-      const prefix = (options?.input?.split(/\r?\n/u) ?? []).find(arg => arg.startsWith("+refs/arc/work/*:"))?.split(":")[1]?.slice(0, -"work/*".length);
-      if (!prefix) throw new Error("The source listing named no gathering prefix");
-      const gathered = (await h.a.git(["for-each-ref", "--format=%(refname)", prefix])).stdout.split("\n").filter(Boolean);
-      for (const ref of gathered) await h.a.git(["update-ref", "-d", ref]);
-      throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1, stdout: fetched.stdout,
-        stderr: "fatal: gathering transaction failed by fixture" });
-    } };
+  const ports = timeStoreSetup(() => {
+    const ports = { ...h.ports,
+      migrateStep: async (step: string) => {
+        if (step !== "remote.list-source" || source) return;
+        listing = true;
+        source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+      },
+      exec: async (command: string, args: string[], options?: Parameters<typeof h.ports.exec>[2]) => {
+        if (!listing || !args.includes("fetch")) return h.ports.exec(command, args, options);
+        listing = false;
+        const fetched = await h.ports.exec(command, args, options);
+        const prefix = (options?.input?.split(/\r?\n/u) ?? []).find(arg => arg.startsWith("+refs/arc/work/*:"))?.split(":")[1]?.slice(0, -"work/*".length);
+        if (!prefix) throw new Error("The source listing named no gathering prefix");
+        const gathered = (await h.a.git(["for-each-ref", "--format=%(refname)", prefix])).stdout.split("\n").filter(Boolean);
+        for (const ref of gathered) await h.a.git(["update-ref", "-d", ref]);
+        throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1, stdout: fetched.stdout,
+          stderr: "fatal: gathering transaction failed by fixture" });
+      } };
+    return ports;
+  });
   const result = await invokeStoreMigrate(["--to", h.to], ports);
   expect(source).not.toBe("");
   expect(result).toMatchObject({ status: "refused", refusal: { code: "move-unfinished",
@@ -197,10 +213,13 @@ it("retains a source listing whose gathering transaction fails after its rows an
 }, timeLimit("interim45s"));
 
 it("deletes through the recorded push URL after switching away from an upload-only fetch endpoint", async () => {
-  const h = await switchFixture();
-  const fetchUrl = await readOnlyGitEndpoint(h.origin);
-  await h.a.exec("git", ["remote", "set-url", "origin", fetchUrl]);
-  await h.a.exec("git", ["remote", "set-url", "--push", "origin", h.origin]);
+  const { h, fetchUrl } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    const fetchUrl = await readOnlyGitEndpoint(h.origin);
+    await h.a.exec("git", ["remote", "set-url", "origin", fetchUrl]);
+    await h.a.exec("git", ["remote", "set-url", "--push", "origin", h.origin]);
+    return { h, fetchUrl };
+  });
   let recorded: unknown;
   const moved = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.switched") recorded = JSON.parse((await h.a.exec("git", ["show", "refs/arc/tmp/migrate/move:move.json"])).stdout);
@@ -220,11 +239,14 @@ describe.each([
   { source: "backing", destination: "backing", boundaries: ["remote.copy", "remote.copied", "remote.switch", "remote.recopied", "remote.deleted"] },
 ] as const)("a move from $source to $destination", ({ source, destination, boundaries }) => {
   it.each(boundaries)("restarts a complete move interrupted at %s", async boundary => {
-    const h = await switchFixture(source, destination);
-    await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
-      if (step === boundary) throw new Error(`Interrupted ${boundary}`);
-    } })).rejects.toThrow(`Interrupted ${boundary}`);
-    const landed = (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(objectname)", "refs/arc/project/registry"])).stdout.trim();
+    const { h, landed } = await timeStoreSetup(async () => {
+      const h = await switchFixture(source, destination);
+      await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+        if (step === boundary) throw new Error(`Interrupted ${boundary}`);
+      } })).rejects.toThrow(`Interrupted ${boundary}`);
+      const landed = (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(objectname)", "refs/arc/project/registry"])).stdout.trim();
+      return { h, landed };
+    });
     const moved = await invokeStoreMigrate(["--to", h.to], h.ports);
     expect(moved.status, JSON.stringify(moved)).toBe("ok");
     expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
@@ -236,10 +258,13 @@ describe.each([
 });
 
 it("finishes a recorded remote move before applying a setting and retains the completed move report", async () => {
-  const h = await switchFixture();
-  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
-    if (step === "remote.switched") throw new Error("Paused after switch");
-  } })).rejects.toThrow("Paused after switch");
+  const h = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+      if (step === "remote.switched") throw new Error("Paused after switch");
+    } })).rejects.toThrow("Paused after switch");
+    return h;
+  });
   const applied = (await invokeStoreRemote(["origin", "off", "--json"], { cwd: h.a.root, ports: h.ports })).result;
   expect(applied.status, JSON.stringify(applied)).toBe("ok");
   if (applied.status !== "ok") throw new Error("The setting refused");
@@ -250,16 +275,19 @@ it("finishes a recorded remote move before applying a setting and retains the co
 }, timeLimit("interim45s"));
 
 it("keeps a destination reopen live rather than copying the old history namespace back", async () => {
-  const h = await switchFixture();
-  const created = success(await h.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "reopened" } }),
-    content: makeMetaFixture("reopened"), placement: { kind: "active" }, provenance }));
-  success(await h.store.write({ action: "put", reference: created.reference, expected: success(await h.store.read({ reference: created.reference })).version,
-    content: makeMetaFixture("reopened"), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: { verb: "archive", lifecycleAction: "archive" } }));
-  success(await h.store.push());
-  const owner = created.reference.owner;
-  if (owner.type !== "work-item" || !owner.uid) throw new Error("No minted work item");
-  const live = `refs/arc/work/${owner.uid}`, history = HistoryRefSchema.parse(`refs/arc/history/work/${owner.uid}`);
+  const { h, created, live, history } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    const created = success(await h.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "reopened" } }),
+      content: makeMetaFixture("reopened"), placement: { kind: "active" }, provenance }));
+    success(await h.store.write({ action: "put", reference: created.reference, expected: success(await h.store.read({ reference: created.reference })).version,
+      content: makeMetaFixture("reopened"), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: { verb: "archive", lifecycleAction: "archive" } }));
+    success(await h.store.push());
+    const owner = created.reference.owner;
+    if (owner.type !== "work-item" || !owner.uid) throw new Error("No minted work item");
+    const live = `refs/arc/work/${owner.uid}`, history = HistoryRefSchema.parse(`refs/arc/history/work/${owner.uid}`);
+    return { h, created, live, history };
+  });
   const moved = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step !== "remote.switched") return;
     success(await h.store.pull({ history: [history] }));
@@ -274,20 +302,23 @@ it("keeps a destination reopen live rather than copying the old history namespac
 }, timeLimit("interim45s"));
 
 it("merges a re-copy onto a changed destination, retries its lease, and preserves advisory notices", async () => {
-  const h = await switchFixture(); success(await h.b.store.pull());
-  const source = RecordReferenceSchema.parse({ ...personal, key: "source.md" });
-  const destination = RecordReferenceSchema.parse({ ...personal, key: "destination.md" });
-  const raced = RecordReferenceSchema.parse({ ...personal, key: "raced.md" });
-  const before = await capturePeerState(h);
-  success(await h.b.store.write({ action: "put", reference: source, expected: null, content: "Source re-copy.\n", provenance }));
-  const after = await capturePeerState(h), registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
-  const check: WriteCheck = async ({ reference, next, before, after }) => {
-    if (reference.key !== source.key || next?.content !== "Source re-copy.\n") return [];
-    expect(success(await before.read({ reference: destination })).content).toBe("Destination since copy.\n");
-    expect(success(await after.read({ reference: source })).content).toBe("Source re-copy.\n");
-    expect(success(await after.read({ reference: destination })).content).toBe("Destination since copy.\n");
-    return ["copy.one", "copy.two"].map(rule => ({ rule, condition: "The combined state needs correction.", remedy: { text: "Review the combined state." } }));
-  };
+  const { h, source, destination, raced, before, after, registry, check } = await timeStoreSetup(async () => {
+    const h = await switchFixture(); success(await h.b.store.pull());
+    const source = RecordReferenceSchema.parse({ ...personal, key: "source.md" });
+    const destination = RecordReferenceSchema.parse({ ...personal, key: "destination.md" });
+    const raced = RecordReferenceSchema.parse({ ...personal, key: "raced.md" });
+    const before = await capturePeerState(h);
+    success(await h.b.store.write({ action: "put", reference: source, expected: null, content: "Source re-copy.\n", provenance }));
+    const after = await capturePeerState(h), registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
+    const check: WriteCheck = async ({ reference, next, before, after }) => {
+      if (reference.key !== source.key || next?.content !== "Source re-copy.\n") return [];
+      expect(success(await before.read({ reference: destination })).content).toBe("Destination since copy.\n");
+      expect(success(await after.read({ reference: source })).content).toBe("Source re-copy.\n");
+      expect(success(await after.read({ reference: destination })).content).toBe("Destination since copy.\n");
+      return ["copy.one", "copy.two"].map(rule => ({ rule, condition: "The combined state needs correction.", remedy: { text: "Review the combined state." } }));
+    };
+    return { h, source, destination, raced, before, after, registry, check };
+  });
   let race = true;
   const moved = await invokeStoreMigrate(["--to", h.to], { ...h.ports,
     registry: { ...registry, "personal/document": { ...registry["personal/document"], check } }, migrateStep: async step => {
@@ -312,16 +343,19 @@ it("merges a re-copy onto a changed destination, retries its lease, and preserve
 }, timeLimit("interim45s"));
 
 it("keeps the mover's end published after source acquisition when it syncs before the delete round", async () => {
-  const h = await switchFixture();
-  const created = success(await h.store.write({ action: "put", expected: null,
-    reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ended-after-fetch" } }),
-    content: makeMetaFixture("ended-after-fetch"), placement: { kind: "active" }, provenance }));
-  success(await h.store.push());
-  const owner = created.reference.owner;
-  if (owner.type !== "work-item" || !owner.uid) throw new Error("No minted work item");
-  const live = `refs/arc/work/${owner.uid}`, history = `refs/arc/history/work/${owner.uid}`;
-  const trackingRoot = "refs/arc-remotes/origin/";
-  const initialTracking = (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", trackingRoot])).stdout.trim().split("\n").filter(Boolean).map(row => row.slice(trackingRoot.length));
+  const { h, created, live, history, initialTracking } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    const created = success(await h.store.write({ action: "put", expected: null,
+      reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ended-after-fetch" } }),
+      content: makeMetaFixture("ended-after-fetch"), placement: { kind: "active" }, provenance }));
+    success(await h.store.push());
+    const owner = created.reference.owner;
+    if (owner.type !== "work-item" || !owner.uid) throw new Error("No minted work item");
+    const live = `refs/arc/work/${owner.uid}`, history = `refs/arc/history/work/${owner.uid}`;
+    const trackingRoot = "refs/arc-remotes/origin/";
+    const initialTracking = (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", trackingRoot])).stdout.trim().split("\n").filter(Boolean).map(row => row.slice(trackingRoot.length));
+    return { h, created, live, history, initialTracking };
+  });
   let ended = false;
   const moved = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.build" && !ended) {
@@ -345,11 +379,14 @@ it("keeps the mover's end published after source acquisition when it syncs befor
 }, timeLimit("interim45s"));
 
 it("retains the source when corrupt metadata prevents a complete re-copy and resumes after forward repair", async () => {
-  const h = await switchFixture(), ref = "refs/arc/user/andrew/personal";
-  const good = (await h.remote("git", ["ls-tree", "-r", ref])).stdout.trim().split("\n").map(row => {
-    const [header, path] = row.split("\t"), [mode, type, oid] = (header ?? "").split(" ");
-    if (mode !== "100644" || type !== "blob" || !oid || !path) throw new Error("Unexpected stored file entry");
-    return { path, oid, mode } satisfies PlantTreeEntry;
+  const { h, ref, good } = await timeStoreSetup(async () => {
+    const h = await switchFixture(), ref = "refs/arc/user/andrew/personal";
+    const good = (await h.remote("git", ["ls-tree", "-r", ref])).stdout.trim().split("\n").map(row => {
+      const [header, path] = row.split("\t"), [mode, type, oid] = (header ?? "").split(" ");
+      if (mode !== "100644" || type !== "blob" || !oid || !path) throw new Error("Unexpected stored file entry");
+      return { path, oid, mode } satisfies PlantTreeEntry;
+    });
+    return { h, ref, good };
   });
   let broken = "", destination = "";
   const refused = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
@@ -372,13 +409,16 @@ it("retains the source when corrupt metadata prevents a complete re-copy and res
 }, timeLimit("interim45s"));
 
 it("cleans a pre-existing project destination in one accepted atomic source deletion", async () => {
-  const h = await switchFixture(); success(await h.b.store.pull());
-  const other = RecordReferenceSchema.parse({ ...personal, key: "destination-only.md" });
-  success(await h.b.store.write({ action: "put", reference: other, expected: null, content: "Already at the destination.\n", provenance }));
-  const state = await capturePeerState(h);
-  await h.b.exec("git", ["push", "--atomic", "--", h.destinationDirectory, ...[...state].map(([ref, tip]) => `${tip}:${ref}`)]);
-  const hook = join(h.origin, "hooks", "post-receive");
-  await writeFile(hook, "#!/bin/sh\nprintf 'begin\\n' >> migration-receipts\ncat >> migration-receipts\n"); await chmod(hook, 0o755);
+  const { h, other } = await timeStoreSetup(async () => {
+    const h = await switchFixture(); success(await h.b.store.pull());
+    const other = RecordReferenceSchema.parse({ ...personal, key: "destination-only.md" });
+    success(await h.b.store.write({ action: "put", reference: other, expected: null, content: "Already at the destination.\n", provenance }));
+    const state = await capturePeerState(h);
+    await h.b.exec("git", ["push", "--atomic", "--", h.destinationDirectory, ...[...state].map(([ref, tip]) => `${tip}:${ref}`)]);
+    const hook = join(h.origin, "hooks", "post-receive");
+    await writeFile(hook, "#!/bin/sh\nprintf 'begin\\n' >> migration-receipts\ncat >> migration-receipts\n"); await chmod(hook, 0o755);
+    return { h, other };
+  });
   const moved = await invokeStoreMigrate(["--to", h.to], h.ports);
   expect(moved.status, JSON.stringify(moved)).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
@@ -392,15 +432,18 @@ it("cleans a pre-existing project destination in one accepted atomic source dele
 }, timeLimit("interim45s"));
 
 it("resumes its own forwarding with the original copied heads before re-copying a late source push", async () => {
-  const h = await switchFixture(); success(await h.b.store.pull());
-  const before = await capturePeerState(h);
-  success(await h.b.store.write({ action: "put", reference: personal, expected: success(await h.b.store.read({ reference: personal })).version,
-    content: "Landed while the mover was interrupted.\n", provenance }));
-  const after = await capturePeerState(h);
-  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
-    if (step === "remote.forwarded") throw new Error("Interrupted before switch");
-  } })).rejects.toThrow("Interrupted before switch");
-  await landPreparedOldPush(h, before, after);
+  const h = await timeStoreSetup(async () => {
+    const h = await switchFixture(); success(await h.b.store.pull());
+    const before = await capturePeerState(h);
+    success(await h.b.store.write({ action: "put", reference: personal, expected: success(await h.b.store.read({ reference: personal })).version,
+      content: "Landed while the mover was interrupted.\n", provenance }));
+    const after = await capturePeerState(h);
+    await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+      if (step === "remote.forwarded") throw new Error("Interrupted before switch");
+    } })).rejects.toThrow("Interrupted before switch");
+    await landPreparedOldPush(h, before, after);
+    return h;
+  });
   const moved = await invokeStoreMigrate([], { ...h.ports, migrateStep: async step => {
     if (step !== "remote.switched") return;
     expect((await h.a.git(["rev-parse", "refs/arc-remotes/backing/user/andrew/personal"])).stdout.trim()).toBe(h.sourcePersonal);

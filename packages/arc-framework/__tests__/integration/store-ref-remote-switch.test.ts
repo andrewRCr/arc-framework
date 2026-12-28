@@ -1,4 +1,5 @@
 /** Forwarding precedes clone switches across code remotes and backing repositories. */
+import { timeStoreSetup } from "../helpers/store/profile-timing.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -51,23 +52,26 @@ it.each(directions)("forwards before switching from $source to $destination and 
 
 
 it("carries a genuinely pruned history head through a layout-changing switch", async () => {
-  const h = await switchFixture();
-  const created = success(await h.store.write({ action: "put", reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ended" } }),
-    expected: null, content: makeMetaFixture("ended"), placement: { kind: "active" }, provenance }));
-  expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-  success(await h.b.store.pull());
-  success(await h.b.store.write({ action: "put", reference: created.reference, expected: success(await h.b.store.read({ reference: created.reference })).version,
-    content: makeMetaFixture("ended"), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: { verb: "archive", lifecycleAction: "archive" } }));
-  expect(success(await h.b.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-  success(await h.store.pull());
-  const uid = "uid" in created.reference.owner ? created.reference.owner.uid : "";
-  const history = HistoryRefSchema.parse(`refs/arc/history/work/${uid}`);
-  success(await h.b.store.write({ action: "put", reference: created.reference, expected: success(await h.b.store.read({ reference: created.reference })).version,
-    content: makeMetaFixture("ended"), placement: { kind: "active" }, provenance: { verb: "reopen", lifecycleAction: "reopen" } }));
-  expect(success(await h.b.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-  success(await h.store.pull({ history: [history] }));
-  const kept = (await h.a.git(["for-each-ref", "--format=%(objectname)", `refs/arc/tmp/seen/origin/history/work/${uid}`])).stdout.trim();
-  expect(kept).toMatch(/^[0-9a-f]{40}$/u);
+  const { h, created, uid, kept } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    const created = success(await h.store.write({ action: "put", reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ended" } }),
+      expected: null, content: makeMetaFixture("ended"), placement: { kind: "active" }, provenance }));
+    expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
+    success(await h.b.store.pull());
+    success(await h.b.store.write({ action: "put", reference: created.reference, expected: success(await h.b.store.read({ reference: created.reference })).version,
+      content: makeMetaFixture("ended"), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: { verb: "archive", lifecycleAction: "archive" } }));
+    expect(success(await h.b.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
+    success(await h.store.pull());
+    const uid = "uid" in created.reference.owner ? created.reference.owner.uid : "";
+    const history = HistoryRefSchema.parse(`refs/arc/history/work/${uid}`);
+    success(await h.b.store.write({ action: "put", reference: created.reference, expected: success(await h.b.store.read({ reference: created.reference })).version,
+      content: makeMetaFixture("ended"), placement: { kind: "active" }, provenance: { verb: "reopen", lifecycleAction: "reopen" } }));
+    expect(success(await h.b.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
+    success(await h.store.pull({ history: [history] }));
+    const kept = (await h.a.git(["for-each-ref", "--format=%(objectname)", `refs/arc/tmp/seen/origin/history/work/${uid}`])).stdout.trim();
+    expect(kept).toMatch(/^[0-9a-f]{40}$/u);
+    return { h, created, uid, kept };
+  });
   await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.switched") throw new Error("Paused after remote switch");
   } })).rejects.toThrow("Paused after remote switch");
@@ -76,12 +80,15 @@ it("carries a genuinely pruned history head through a layout-changing switch", a
 }, timeLimit("interim45s"));
 
 it("resumes after forwarding without another forwarding push or copy", async () => {
-  const h = await switchFixture();
-  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
-    if (step === "remote.forwarded") throw new Error("Paused after forwarding");
-  } })).rejects.toThrow("Paused after forwarding");
-  const source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
-  const copied = (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+  const { h, source, copied } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+      if (step === "remote.forwarded") throw new Error("Paused after forwarding");
+    } })).rejects.toThrow("Paused after forwarding");
+    const source = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+    const copied = (await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
+    return { h, source, copied };
+  });
   await expect(invokeStoreMigrate([], { ...h.ports, migrateStep: async step => {
     if (step === "remote.switched") throw new Error("Paused after remote switch");
   } })).rejects.toThrow("Paused after remote switch");
@@ -91,8 +98,11 @@ it("resumes after forwarding without another forwarding push or copy", async () 
 }, timeLimit("interim45s"));
 
 it("keeps its forwarded move after a pointer-write refusal and finishes once the file is repaired", async () => {
-  const h = await switchFixture(), original = await readFile(h.config, "utf8");
-  await rm(h.config); await mkdir(h.config);
+  const { h, original } = await timeStoreSetup(async () => {
+    const h = await switchFixture(), original = await readFile(h.config, "utf8");
+    await rm(h.config); await mkdir(h.config);
+    return { h, original };
+  });
   const refused = await invokeStoreMigrate(["--to", h.to], h.ports);
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "move-unfinished", condition: expect.stringContaining("pointer"), remedy: { text: expect.stringContaining("arc-config.yml") } } });
   const forwarded = (await h.remote("git", ["rev-parse", "refs/arc/project/moved"])).stdout.trim();
@@ -107,11 +117,17 @@ it("keeps its forwarded move after a pointer-write refusal and finishes once the
 }, timeLimit("interim45s"));
 
 it("keeps a second worktree's move out while the first retains its copied heads", async () => {
-  const h = await switchFixture(), sibling = join(h.a.root, "sibling");
-  await h.a.exec("git", ["worktree", "add", "--detach", sibling, "HEAD"]);
+  const { h, sibling } = await timeStoreSetup(async () => {
+    const h = await switchFixture(), sibling = join(h.a.root, "sibling");
+    await h.a.exec("git", ["worktree", "add", "--detach", sibling, "HEAD"]);
+    return { h, sibling };
+  });
   let announce: () => void = () => {}, resume: () => void = () => {};
-  const paused = new Promise<void>(resolve => { announce = resolve; });
-  const continued = new Promise<void>(resolve => { resume = resolve; });
+  const { paused, continued } = timeStoreSetup(() => {
+    const paused = new Promise<void>(resolve => { announce = resolve; });
+    const continued = new Promise<void>(resolve => { resume = resolve; });
+    return { paused, continued };
+  });
   const first = invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.copy") { announce(); await continued; }
   } });
@@ -133,17 +149,23 @@ it("keeps a second worktree's move out while the first retains its copied heads"
 }, timeLimit("interim45s"));
 
 it("restarts a second worktree's already-pulled push against the switched remote", async () => {
-  const h = await switchFixture(), sibling = join(h.a.root, "sync-sibling");
-  await h.a.exec("git", ["worktree", "add", "--detach", sibling, "HEAD"]);
-  success(await h.b.store.pull());
-  const incoming = RecordReferenceSchema.parse({ ...personal, key: "incoming.md" });
-  success(await h.b.store.write({ action: "put", reference: incoming, expected: null, content: "Incoming before the switch.\n", provenance }));
-  expect(success(await h.b.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-  const old = (await h.remote("git", ["rev-parse", "refs/arc/user/andrew/personal"])).stdout.trim();
-  const native = createStoreCommandPorts(sibling);
+  const { h, incoming, old, native } = await timeStoreSetup(async () => {
+    const h = await switchFixture(), sibling = join(h.a.root, "sync-sibling");
+    await h.a.exec("git", ["worktree", "add", "--detach", sibling, "HEAD"]);
+    success(await h.b.store.pull());
+    const incoming = RecordReferenceSchema.parse({ ...personal, key: "incoming.md" });
+    success(await h.b.store.write({ action: "put", reference: incoming, expected: null, content: "Incoming before the switch.\n", provenance }));
+    expect(success(await h.b.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
+    const old = (await h.remote("git", ["rev-parse", "refs/arc/user/andrew/personal"])).stdout.trim();
+    const native = createStoreCommandPorts(sibling);
+    return { h, incoming, old, native };
+  });
   let fetched = false, merged = false, held = false, stopped = false, announce: () => void = () => {}, resume: () => void = () => {};
-  const paused = new Promise<void>(resolve => { announce = resolve; });
-  const continued = new Promise<void>(resolve => { resume = resolve; });
+  const { paused, continued } = timeStoreSetup(() => {
+    const paused = new Promise<void>(resolve => { announce = resolve; });
+    const continued = new Promise<void>(resolve => { resume = resolve; });
+    return { paused, continued };
+  });
   const syncing = createRefStore({ ...native, exec: async (command, args, options) => {
     const result = await native.exec(command, args, options);
     if (args.includes("fetch")) fetched = true;
@@ -179,9 +201,12 @@ it("restarts a second worktree's already-pulled push against the switched remote
 }, timeLimit("interim45s"));
 
 it("restarts a lost forwarding lease from a fresh source snapshot", async () => {
-  const h = await switchFixture();
-  success(await h.b.store.pull());
-  const counter = RecordReferenceSchema.parse({ kind: "project-registry/counter", key: "during-copy", owner: { type: "project", name: "project" } });
+  const { h, counter } = await timeStoreSetup(async () => {
+    const h = await switchFixture();
+    success(await h.b.store.pull());
+    const counter = RecordReferenceSchema.parse({ kind: "project-registry/counter", key: "during-copy", owner: { type: "project", name: "project" } });
+    return { h, counter };
+  });
   let first: string | undefined;
   await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.forward" && first === undefined) {
@@ -199,13 +224,16 @@ it("restarts a lost forwarding lease from a fresh source snapshot", async () => 
 }, timeLimit("interim45s"));
 
 it("keeps newer comparison heads when an already-switched move resumes", async () => {
-  const h = await switchFixture("backing", "backing");
-  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
-    if (step === "remote.switched") throw new Error("Paused after remote switch");
-  } })).rejects.toThrow("Paused after remote switch");
-  expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-  const before = (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc-remotes/backing/", "refs/arc/tmp/seen/backing/"])).stdout;
-  expect((await h.a.git(["rev-parse", "refs/arc-remotes/backing/user/andrew/personal"])).stdout.trim()).not.toBe(h.sourcePersonal);
+  const { h, before } = await timeStoreSetup(async () => {
+    const h = await switchFixture("backing", "backing");
+    await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
+      if (step === "remote.switched") throw new Error("Paused after remote switch");
+    } })).rejects.toThrow("Paused after remote switch");
+    expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
+    const before = (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc-remotes/backing/", "refs/arc/tmp/seen/backing/"])).stdout;
+    expect((await h.a.git(["rev-parse", "refs/arc-remotes/backing/user/andrew/personal"])).stdout.trim()).not.toBe(h.sourcePersonal);
+    return { h, before };
+  });
   const resumed = await invokeStoreMigrate([], h.ports);
   expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
   expect((await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc-remotes/backing/", "refs/arc/tmp/seen/backing/"])).stdout).toBe(before);
@@ -227,16 +255,19 @@ it("reports an incomplete layout while a code-to-code switch has both push keys,
   const h = await switchFixture("code", "upstream");
   let during: Awaited<ReturnType<typeof h.store.pull>> | undefined;
   let roles: string[] = [];
-  const exec: typeof h.ports.exec = async (command, args, options) => {
-    const result = await h.ports.exec(command, args, options);
-    if (args.includes("config") && args.includes("remote.upstream.arc-state") && args.at(-1) === "push") {
-      during = await h.store.pull();
-      roles = await Promise.all(["origin", "upstream"].map(async name =>
-        (await h.a.exec("git", ["config", `remote.${name}.arc-state`])).stdout.trim()));
-      throw new Error("Paused between code designation keys");
-    }
-    return result;
-  };
+  const exec = timeStoreSetup(() => {
+    const exec: typeof h.ports.exec = async (command, args, options) => {
+      const result = await h.ports.exec(command, args, options);
+      if (args.includes("config") && args.includes("remote.upstream.arc-state") && args.at(-1) === "push") {
+        during = await h.store.pull();
+        roles = await Promise.all(["origin", "upstream"].map(async name =>
+          (await h.a.exec("git", ["config", `remote.${name}.arc-state`])).stdout.trim()));
+        throw new Error("Paused between code designation keys");
+      }
+      return result;
+    };
+    return exec;
+  });
   await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, exec })).rejects.toThrow("Paused between code designation keys");
   expect(roles).toEqual(["push", "push"]);
   const pulled = success(during!);
