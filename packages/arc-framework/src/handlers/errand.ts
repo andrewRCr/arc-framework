@@ -18,6 +18,7 @@ import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { formatErrandQueueReport } from "./errand-queue-report.js";
+import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
 import { prepareHandlerErrandAdoption, completePartialQueueDrop, prepareHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
 import { prepareErrandReturn } from "../lib/inbox/errand-return.js";
 import { restoreErrandInboxOrigin, type ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
@@ -67,7 +68,6 @@ import {
   openOrdinaryErrandAtRuntimeWithDisposition,
 } from "../lib/errand/open-runtime.js";
 import { ERRAND_SLUG_INPUT_REMEDY } from "../lib/errand/open.js";
-import { ERRAND_BRANCH_TYPES } from "../lib/errand/branch-type.js";
 import { linkOrdinaryErrandAtRuntime } from "../lib/errand/link-runtime.js";
 import { leaveOrdinaryErrandAtRuntime } from "../lib/errand/leave-runtime.js";
 import { prepareMaterializedBranch } from "../lib/errand/materialize-branch.js";
@@ -448,37 +448,6 @@ function formatOverlapLocation(entry: { worktreePath?: string; remoteOnly?: bool
   return entry.worktreePath ?? (entry.remoteOnly === false ? "no worktree" : "remote-only");
 }
 
-/** Options for the `arc errand open` subcommand. */
-export interface ErrandOpenOptions {
-  /** Nature-type for a new ordinary Errand branch; defaults to chore. */
-  type?: string;
-  /** Free-text statement of the errand's concern; defaults to the slug. */
-  intent?: string;
-  /** Emit the producer-validated mutation result without human decoration. */
-  json?: boolean;
-  /**
-   * Qualified ID of the inbox capture to adopt. With full protection, opening moves it into the Errand's
-   * description. With partial protection, opening records its origin for a version- or digest-bound removal
-   * attempt at close. Omit for a free-description launch.
-   */
-  fromInbox?: string;
-  /**
-   * Always provision a transient worktree rather than occupying a free primary,
-   * so the primary stays free for another session. Requires full protection.
-   */
-  isolate?: boolean;
-}
-
-/** Validated input for opening an errand. */
-export const ErrandOpenInputSchema = z.object({
-  slug: SlugSchema,
-  fromInbox: z.string().min(1).optional(),
-  type: z.enum(ERRAND_BRANCH_TYPES).optional(),
-  intent: z.string().min(1).optional(),
-  json: z.boolean().optional(),
-  isolate: z.boolean().optional(),
-}).strict();
-
 /**
  * Open an Errand through the shared identity, allocation, role, and lease
  * composition. Full protection claims the Errand identity before occupying
@@ -504,6 +473,12 @@ export async function handleErrandOpen(
     return;
   }
   const input = parsed.data;
+  const refusal = errandOfferInputRefusal(input);
+  if (refusal !== null) {
+    emitErrandOpenResult(createErrandOperationResult({ outcome: "refused", operation: "errand-open",
+      reason: "invalid-input", recommendedPromptText: refusal }), opts.json === true);
+    return;
+  }
 
   await runErrandEntryHandlerBoundary(
     "errand-open",
@@ -588,7 +563,8 @@ async function runErrandOpenHandler(
   const inboxContext = { store, identity, now: () => new Date(), checkout: { root: cwd, exec: io.exec } };
   let adoption: import("./errand-entry-storage.js").HandlerErrandAdoption;
   try {
-    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial", fullStart: protection === "full" }, inboxContext,
+    adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, protection,
+      expectedVersion: input.expectedVersion, fromOffer: input.fromOffer }, inboxContext,
       () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
   const { origin: inbox, writes: entryWrites, resumes: plannedResume } = adoption;
@@ -1767,6 +1743,8 @@ export const errandCommandInputRegistrations = [
       "option.type": "type",
       "option.intent": "intent",
       "option.from-inbox": "fromInbox",
+      "option.expected-version": "expectedVersion",
+      "option.from-offer": "fromOffer",
       "option.isolate": "isolate",
       "option.json": "json",
     },

@@ -1,13 +1,10 @@
 /** execute-bound queue selection for startup and sibling continuation */
 
+import type { ErrandOffer } from "../inbox/offer-reference.js";
 import type { QueueOfferProblem } from "../inbox/offer.js";
 import { listExecuteBoundInboxEntries } from "./inbox-writer.js";
 
-export type ExecutionNextOffer = {
-  readonly kind: "errand";
-  readonly key: string;
-  readonly parentCheckoutPath: string | null;
-} | null;
+export type ExecutionNextOffer = ErrandOffer | null;
 
 export type ExecutionOfferResolution =
   | { readonly kind: "resolved"; readonly nextOffer: ExecutionNextOffer; readonly leftOut?: QueueOfferProblem[]; readonly skipped?: QueueOfferProblem[] }

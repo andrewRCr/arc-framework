@@ -1158,7 +1158,7 @@ describe("arc errand close", () => {
         outcome: "applied",
         operation: "errand-close",
         recommendedPromptText: expect.stringContaining("without a tracked change"),
-        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", parentCheckoutPath: null },
+        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", version: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), parentCheckoutPath: null },
       });
       expect((await git(tmpDir, ["symbolic-ref", "--quiet", "--short", "HEAD"])).trim()).toBe("main");
       expect((await git(tmpDir, ["branch", "--list", openedBranch(result.results[0])])).trim()).toBe("");
@@ -1224,7 +1224,7 @@ describe("arc errand close", () => {
         generation: expect.stringMatching(/^sha256:/u),
         checkoutPath: tmpDir,
         settlement: { kind: "capture", disposition: "absent", originEntry: null },
-        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", parentCheckoutPath: null },
+        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", version: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), parentCheckoutPath: null },
       });
       expect(settled).not.toHaveProperty("recordId");
       expect(settled).not.toHaveProperty("leaseId");

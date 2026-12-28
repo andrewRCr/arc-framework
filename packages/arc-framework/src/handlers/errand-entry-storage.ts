@@ -25,17 +25,19 @@ export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; write
  * @param legacy - Existing lock-based title reader.
  * @returns Origin and companions.
  */
-export async function prepareHandlerErrandAdoption(input: { slug: string; literal?: string; intent?: string; partial?: boolean; fullStart?: boolean }, context: InboxContext, legacy: () => Promise<ErrandInboxOrigin>): Promise<HandlerErrandAdoption> {
+export async function prepareHandlerErrandAdoption(input: { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
+  expectedVersion?: string; fromOffer?: boolean }, context: InboxContext, legacy: () => Promise<ErrandInboxOrigin>): Promise<HandlerErrandAdoption> {
   const selected = input.literal !== undefined;
   if (!context.store.capabilities.stateOffBranch) return { origin: selected ? await legacy() : null, writes: [] };
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
   writePullNotices(pulled.notices, context.writeNotice);
   if (pulled.kind === "stop") throw new Error(pulled.reason);
   const from = selected ? resolveInboxEntryOperand({ literal: input.literal, stateOffBranch: true }) : undefined;
-  const adopted = input.fullStart && from !== undefined
-    ? await prepareFullErrandStart({ slug: input.slug, from, ownerUid: randomUUID() }, context)
-    : await prepareErrandAdoption({ slug: input.slug, from, intent: input.intent, partial: input.partial }, context);
-  if (adopted.status === "refused") throw new Error(`${adopted.refusal.condition} ${adopted.refusal.remedy.text}`);
+  const { slug, expectedVersion, fromOffer } = input;
+  const adopted = input.protection === "full" && from !== undefined
+    ? await prepareFullErrandStart({ slug, from, ownerUid: randomUUID(), expectedVersion, fromOffer }, context)
+    : await prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
+  if (adopted.status === "refused") throw new Error(`${adopted.refusal.code}: ${adopted.refusal.condition} ${adopted.refusal.remedy.text}`);
   return adopted.result;
 }
 /** Drop partial-start queue references only after the identity-free provision succeeds.

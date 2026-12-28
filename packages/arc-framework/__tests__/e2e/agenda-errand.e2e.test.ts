@@ -66,6 +66,11 @@ describe("agenda Errand entry", () => {
         kind: "workflow", path: ".arc/system/workflows/arc/supplemental/run-errand.md",
       }, args: { mode: "launch", fromInbox: key, isolate: mode === "seed" } });
     }
+    if (mode === "queue") {
+      expect(agenda.steps.at(-1)).toMatchObject({ args: { expectedVersion: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), fromOffer: true } });
+      expect(agenda.steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "render", surface: "errand-next",
+        text: expect.stringMatching(/personal:[0-9a-f]{8} \(version v1:[0-9a-f]{16}\)/u) })]));
+    }
     if (mode === "seed") {
       // A capture is named by its qualified ID; a title seed launches a new concern carrying no capture.
       const titled = (await compile(["--errand", "Captured concern", "--isolate"])).steps.at(-1);

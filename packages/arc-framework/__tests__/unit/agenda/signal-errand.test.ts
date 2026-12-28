@@ -75,11 +75,11 @@ describe("Errand signal entry", () => {
     const agenda = await compile(input);
     expect(agenda.orientation).toEqual({ shape: "subject", subject: { kind: "errand", key: "personal:11111111" } });
     expect(agenda.steps).toEqual(expect.arrayContaining([{
-      type: "render", surface: "errand-next", text: "Next execute-bound Errand: personal:11111111.",
+      type: "render", surface: "errand-next", text: expect.stringMatching(/^Next execute-bound Errand: personal:11111111 \(version v1:[0-9a-f]{16}\)\.$/u),
     }]));
     expect(agenda.steps.at(-1)).toEqual({ type: "fragment", target: {
       kind: "workflow", path: ".arc/system/workflows/arc/supplemental/run-errand.md",
-    }, args: { mode: "launch", fromInbox: "personal:11111111", isolate: true } });
+    }, args: { mode: "launch", fromInbox: "personal:11111111", isolate: true, expectedVersion: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), fromOffer: true } });
   });
 
   it("names every member passed over before the one offered, and stops when none is ready", async () => {
@@ -92,7 +92,7 @@ describe("Errand signal entry", () => {
     const passedOver = [expect.stringMatching(/^Left out personal:11111111: The entry needs a decision/u), expect.stringMatching(/^Left out personal:22222222: The entry waits/u)];
     input.signals = { errand: true, next: true };
     expect(await setQueue(inbox.context, personal("11111111", "22222222", "33333333"))).toMatchObject({ state: "set" });
-    expect(await surface()).toMatchObject({ text: ["Next execute-bound Errand: personal:33333333.", ...passedOver], last: { type: "fragment", args: { fromInbox: "personal:33333333" } } });
+    expect(await surface()).toMatchObject({ text: [expect.stringMatching(/^Next execute-bound Errand: personal:33333333 \(version v1:[0-9a-f]{16}\)\.$/u), ...passedOver], last: { type: "fragment", args: { fromInbox: "personal:33333333" } } });
     expect(await setQueue(inbox.context, personal("11111111", "22222222"))).toMatchObject({ state: "set" });
     expect(await surface()).toMatchObject({ text: ["No queued Errand is ready to start.", ...passedOver], last: { type: "gate", kind: "stop" } });
   });

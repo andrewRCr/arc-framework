@@ -95,7 +95,7 @@ describe("a member that is not ready", () => {
     await seedQueue(h.context, personal(one));
     expect(await offerOf(h.context)).toMatchObject({ nextOffer: null, leftOut: [{ id: one }] });
     await end(h, unit);
-    expect(await offerOf(h.context)).toEqual({ nextOffer: { kind: "errand", key: `personal:${one}`, parentCheckoutPath: null }, leftOut: [], skipped: [] });
+    expect(await offerOf(h.context)).toEqual({ nextOffer: { kind: "errand", key: `personal:${one}`, version: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), parentCheckoutPath: null }, leftOut: [], skipped: [] });
   });
 
   it("is passed over while a partial Errand in this clone works on it", async () => {

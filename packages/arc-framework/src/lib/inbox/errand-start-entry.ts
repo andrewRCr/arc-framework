@@ -5,10 +5,12 @@ import { prepareCaptureMove, prepareErrandAdoption, resolveErrandDescription, re
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
 import { openErrandHolding } from "./errand-home.js";
 import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
-import type { EntryVerdict } from "./left-entry.js";
+import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { rowsInList } from "./listing.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
+import { formatErrandOffer } from "./offer-reference.js";
+import { selectQueueExecutionOffer, type QueueExecutionOffer } from "./offer.js";
 import { readQueueConflicts } from "./queue-conflicts.js";
 import { readQueueState, renderQueueSet, type QueueState } from "./queue-storage.js";
 import type { QueueReference } from "./queue-ranks.js";
@@ -21,11 +23,12 @@ import type { Mutation, RecordObservation } from "../store/write.js";
 /** entry writes and the records they were decided from */
 export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: readonly RecordObservation[] }
 /** the entry and generation named by a full start */
-export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string }
+export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string; fromOffer?: boolean }
 /** entry admission ready to go again in the claim's transaction, or an existing generation to resume */
 export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>> }
 
-type StartEntry = QueueReference & { expectedVersion?: string };
+/** the capture named by an Errand start and any version or offer its caller expects */
+export type StartEntry = QueueReference & { expectedVersion?: string; fromOffer?: boolean };
 type StartRecords = { source: ResolvedEntryList; queue: QueueState; readings: EntryReadings };
 
 /** bind a full start to its capture's version before claim, and carry the same identity and version into each attempt */
@@ -33,15 +36,15 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   const match = /^(personal|project):([0-9a-f]{8})$/u.exec(input.from);
   if (match === null) return failure("invalid-input", "An inbox origin must be personal:<id> or project:<id>.",
     "Read arc inbox personal or arc inbox project and use its qualified ID.");
-  const entry: StartEntry = { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion: input.expectedVersion };
+  const entry: StartEntry = { inbox: match[1] === "personal" ? "personal" : "project", id: match[2] ?? "", expectedVersion: input.expectedVersion, fromOffer: input.fromOffer };
   const notices = new Set<string>();
   const bound = { ...context, writeNotice: (line: string) => {
     if (!notices.has(line)) writePullNotices([line], context.writeNotice);
     notices.add(line);
   } };
-  const read = await readStartRecords(entry, bound);
+  const read = await readErrandStartRecords(entry, bound);
   if (read.status === "refused") return read;
-  const checked = await judgeStartEntry(entry, read.result, bound);
+  const checked = await judgeErrandStartEntry(entry, read.result, bound);
   if (checked.status === "refused") {
     const rows = rowsInList(read.result.source);
     if (checked.refusal.errand !== input.slug || input.expectedVersion !== undefined
@@ -60,15 +63,28 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
     ...(resumed.resumes === undefined ? { planCompanions: () => planFullErrandEntry({ ...entry, expectedVersion: version }, destination.result, bound) } : {}) } };
 }
 
-async function readStartRecords(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<StartRecords>> {
+/** read a start's inbox and queue, and confirm an offered entry is still the queue's selection */
+export async function readErrandStartRecords(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<StartRecords>> {
   const readings = shareEntryReadings(context);
-  const source = await readings.list(entry.inbox);
-  if (source.status === "refused") return source;
   const queue = await readQueueState(context);
-  return queue.status === "refused" ? queue : { status: "ok", result: { source: source.result, queue: queue.result, readings } };
+  if (queue.status === "refused") return queue;
+  if (entry.fromOffer) {
+    const { nextOffer } = await selectQueueExecutionOffer(queue.result, context, null, readings);
+    if (nextOffer?.key !== `${entry.inbox}:${entry.id}`) return offerChanged(nextOffer);
+  }
+  const source = await readings.list(entry.inbox);
+  return source.status === "refused" ? source : { status: "ok", result: { source: source.result, queue: queue.result, readings } };
 }
 
-async function judgeStartEntry({ inbox, id, expectedVersion }: StartEntry, { source, readings }: StartRecords,
+function offerChanged(currentOffer: QueueExecutionOffer["nextOffer"]): LeftVerdict {
+  const condition = currentOffer === null ? "The queue has no current offer." : `The queue now offers ${formatErrandOffer(currentOffer)}.`;
+  const refused = failure("offer-changed", condition,
+    "Read arc errand next --json and decide again. To start the current offer, pass its key and version with --from-offer.");
+  return { status: "refused", refusal: { ...refused.refusal, currentOffer } };
+}
+
+/** check the capture's version, current home and any partial Errand holding it in this clone */
+export async function judgeErrandStartEntry({ inbox, id, expectedVersion }: StartEntry, { source, readings }: StartRecords,
   context: InboxContext): Promise<EntryVerdict<InboxRow>> {
   const entry = { list: inbox, id, expectedVersion };
   const found = await findNamedEntry(entry, source, context, readings.receipts, readings.home);
@@ -94,10 +110,10 @@ async function planFullErrandEntry(entry: StartEntry, destination: ResolvedEntry
     entries: [entry],
     whenLeft: "write-nothing",
     read: async () => {
-      const read = await readStartRecords(entry, context);
+      const read = await readErrandStartRecords(entry, context);
       return read.status === "refused" ? read : { status: "ok", result: { records: read.result, observed: [read.result.source, read.result.queue] } };
     },
-    judge: (named, records) => judgeStartEntry(named, records, context),
+    judge: (named, records) => judgeErrandStartEntry(named, records, context),
     plan: async ([row], { source, queue }) => {
       if (row === undefined) throw new Error("Expected the entry that passed admission");
       const move = await prepareCaptureMove(destination, source, row, context);

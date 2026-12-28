@@ -13,6 +13,7 @@ export const ErrandResultOperationSchema = z.enum([
 ]);
 
 export const ErrandRefusalReasonSchema = z.enum([
+  "invalid-input",
   "primary-occupied",
   "primary-dirty",
   "primary-off-base",

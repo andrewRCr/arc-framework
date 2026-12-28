@@ -4,13 +4,13 @@ import { basename } from "node:path";
 import { resolveArcPath } from "../lib/layout/index.js";
 import { z } from "zod";
 import { openDefaultStore } from "../handlers/lifecycle-shared.js";
+import { ErrandOfferSchema, formatErrandOffer } from "../lib/inbox/offer-reference.js";
 import { resolveQueueExecutionOffer, QueueOfferProblemSchema } from "../lib/inbox/offer.js";
 import { resolveExecutionStartupOffer, type ExecutionStartupOfferResolution } from "../lib/user-sync/execution-offer.js";
 import type { Store } from "../lib/store/contract.js";
 import { withLockedUserInbox, type UserIOContext } from "./user.js";
 
-const ErrandNextOfferSchema = z.strictObject({
-  kind: z.literal("errand"),
+const ErrandNextOfferSchema = ErrandOfferSchema.extend({
   key: z.string().min(1),
   parentCheckoutPath: z.null(),
 });
@@ -93,7 +93,7 @@ export function buildErrandNextResult(
     state: "available",
     nextAction: "open-errand",
     nextOffer: { ...resolution.nextOffer, parentCheckoutPath: null },
-    recommendedPromptText: `Next execute-bound Errand: ${resolution.nextOffer.key}.`,
+    recommendedPromptText: `Next execute-bound Errand: ${formatErrandOffer(resolution.nextOffer)}.`,
   });
 }
 

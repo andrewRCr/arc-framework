@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { SlugSchema } from "../kernel/index.js";
 import {
   LocusIdentityV1Schema,
@@ -36,11 +37,7 @@ const success = {
   identity: LocusIdentityV1Schema.nullable(),
   originEntry: LocusOpaqueTextSchema.nullable(),
   originEntrySourceDigest: LocusDigestSchema.nullable(),
-  nextOffer: z.strictObject({
-    kind: z.literal("errand"),
-    key: LocusOpaqueTextSchema,
-    parentCheckoutPath: LocusAbsolutePathSchema.nullable(),
-  }).nullable(),
+  nextOffer: ErrandOfferSchema.nullable(),
 };
 
 export const ErrandOperationResultSchema = z.discriminatedUnion("outcome", [

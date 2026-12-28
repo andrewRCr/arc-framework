@@ -25,11 +25,7 @@ import {
 export type PartialErrandInboxSettlement =
   | {
       readonly kind: "applied" | "idempotent";
-      readonly nextOffer: {
-        readonly kind: "errand";
-        readonly key: string;
-        readonly parentCheckoutPath: string | null;
-      } | null;
+      readonly nextOffer: Extract<TerminalOperationOutcome, { outcome: "applied" | "idempotent" }>["nextOffer"];
     }
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "error"; readonly message: string };

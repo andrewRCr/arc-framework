@@ -36,7 +36,6 @@ import type { StartOptions } from "./handlers/start.js";
 import type {
   ErrandCheckOptions,
   ErrandNextOptions,
-  ErrandOpenOptions,
   ErrandLinkOptions,
   ErrandMaterializeOptions,
   ErrandLeaveOptions,
@@ -44,6 +43,7 @@ import type {
   ErrandAbandonOptions,
   ErrandPromoteOptions,
 } from "./handlers/errand.js";
+import type { ErrandOpenOptions } from "./lib/errand/open-input.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
 import type {
   BaseDriftOptions,
@@ -886,6 +886,8 @@ errand
   .option("--type <type>", "Errand branch nature-type: fix, chore, refactor, or hotfix (default: chore; full protection only)")
   .option("--intent <text>", "Free-text statement of the errand's concern (default: the slug)")
   .option("--from-inbox <list:id>", "Adopt an inbox entry by personal:<id> or project:<id> from arc inbox")
+  .option("--expected-version <version>", "Require the listed entry version for a full start")
+  .option("--from-offer", "Require the current queue offer for a full start (use with --from-inbox and --expected-version)")
   .option("--isolate", "Always provision a transient worktree, leaving the primary free (full protection only)")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(

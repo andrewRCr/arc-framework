@@ -1,6 +1,7 @@
 /** Public result contract for Errand terminal operations. */
 
 import { z } from "zod";
+import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { QueueOfferProblemSchema } from "../inbox/offer.js";
 
 import { SlugSchema } from "../kernel/index.js";
@@ -34,11 +35,7 @@ const common = {
 };
 const terminalRefusalReason = ErrandRefusalReasonSchema;
 
-const nextOffer = z.strictObject({
-  kind: z.literal("errand"),
-  key: LocusOpaqueTextSchema,
-  parentCheckoutPath: LocusAbsolutePathSchema.nullable(),
-}).nullable();
+const nextOffer = ErrandOfferSchema.nullable();
 const settlement = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("capture"),

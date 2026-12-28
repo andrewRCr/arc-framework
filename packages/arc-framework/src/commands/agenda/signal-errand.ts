@@ -62,10 +62,11 @@ function pickErrand(input: AgendaCompileInput, entries: ErrandCapture[], warning
 
 async function compileQueueHead(input: AgendaCompileInput): Promise<SessionInitAgenda> {
   const result = await resolveErrandNext(input.entry);
-  const key = result.nextOffer?.key ?? null;
+  const key = result.nextOffer?.key ?? null, version = result.nextOffer?.version;
   const tail: AgendaStep = result.state === "available" ? { type: "fragment", target: {
     kind: "workflow", path: RUN_ERRAND_WORKFLOW_PATH,
-  }, args: { mode: "launch", fromInbox: key, isolate: input.signals.isolate === true } }
+  }, args: { mode: "launch", fromInbox: key, isolate: input.signals.isolate === true,
+    ...(version === undefined ? {} : { expectedVersion: version, fromOffer: true }) } }
     : { type: "gate", kind: "stop", autoProceed: false };
   return createSessionInitAgenda(input, { shape: "subject", subject: { kind: "errand", key } }, carryAgendaAnswers(input, [
     ...await compileUniversalReads(input), { type: "render", surface: "errand-next", text: formatErrandQueueReport(result) },
