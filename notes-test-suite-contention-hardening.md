@@ -2078,20 +2078,23 @@ forecast follow.
   platform that no sample measures, such as a helper's, and the item says so for the session's recheck. A floor on each
   would keep every factor up for good, so only the hook defaults carry one (M2). What a stop at one shows is in § 6 and
   § Stated limits.
-- **Hidden cases** (pass 1's F3 and both fix-check rounds). § Stated limits keeps a case hidden behind a listed file or
-  suite failure at its derived limit until the failure's fix lands and the nightlies run it. The list reads that state
-  where it is kept, the checkout's known-failures list, which `readCheckoutKnownFailures` already reads for derivations
-  and replays, beside `isListed`, which matches an entry to a stop: a case under a file or suite failure listed on a
-  platform, with no passing sample there from the nights the nights-read setting selects, which `selectNights` marks as
-  kind `night` and `recordRuns` keeps, is left out, holding its declaration and that platform's factor. A pass from a
-  run that is only named still sizes the case but does not release it, since only the nightlies prove the fix. A pass
-  from a night before the failure began, or the entry's removal with its fix before a nightly runs the case, releases it
-  early, which § Stated limits states: telling when a failure began or when its fix was proven needs history the list
-  does not keep. Set aside: telling a hidden case from the reports read, which three looks found unable to see a failure
-  once its reports leave the window or its shard's report is missing.
-- **A run that changes nothing** (pass 1's F6). `prepareRaises` returns it with the prior record and writes none, as
-  5.3's audit settled, so its lists fall outside the replay; it prints the runs and attempts it read beside its lists,
-  and a session that lowers from them names those runs in its reviewed diff, which rechecks the lowering (1.8).
+- **Hidden cases.** § Stated limits keeps a case hidden behind a listed file or suite failure at its derived limit until
+  the failure's fix lands and the nightlies run it. The list reads that state where it is kept, the checkout's
+  known-failures list, which `readCheckoutKnownFailures` already reads for derivations and replays, beside `isListed`,
+  which matches an entry to a stop: a case under a file or suite failure listed on a platform, with no passing sample
+  there from the nights the nights-read setting selects, which `selectNights` marks as kind `night` and `recordRuns`
+  keeps, is left out, holding its declaration and that platform's factor. A pass from a run that is only named still
+  sizes the case but does not release it, since only the nightlies prove the fix. A pass from a night before the failure
+  began, or the entry's removal with its fix before a nightly runs the case, releases it early, which § Stated limits
+  states: telling when a failure began or when its fix was proven needs history the list does not keep. Set aside:
+  telling a hidden case from the reports read, which cannot see a failure once its reports leave the window or its
+  shard's report is missing.
+- **A run that changes nothing.** `prepareRaises` returns it with the prior record and writes none, as 5.3's audit
+  settled, so its lists fall outside the replay; it prints the runs and attempts it read beside its lists, and a session
+  that lowers from them names those runs in its reviewed diff, which rechecks the lowering (1.8). Not settled: a table
+  edit landing while such a run reads its reports is not checked against them, since one session runs derivations and
+  floors land only in reviewed changes, and a lowering a new floor forbids is refused by the session's reviewed change
+  and stops the next derivation.
 - **The hook bound as a floor** (M2). § 1.5 holds the hook class's effective limit at or above the lifted bound on each
   platform, but only the first planner enforces any of it, and only the setups' part: `finishedSetupBound`, through
   `prepareFirst`, reads `beforeAll` and `aroundAll` with a passing case in scope. A later lower factor could undercut
@@ -2100,6 +2103,9 @@ forecast follow.
   outcomes and records it as a reviewed floor on each hook default with the first derivation's other reviewed inputs,
   and the come-down list lists no factor lowering under it (§ 8.4); no code records it, and 6.3.R tests that the list
   holds it.
+
+Accepted when the amendment's review stopped: its last repairs, which align wording with § 8.4 and cut descriptions
+of built behavior, were checked by a reread rather than a further review.
 
 ---
 
