@@ -46,9 +46,10 @@ const NO_PROGRESS: LaneProgress = { completedPasses: 0, attempts: [] };
  * @param options - The review sources, one local source unless the case names others; the project's ceiling; and
  *   the release interlocks, `manual` for both unless the case sets them.
  */
-export async function fullErrand(options: { sources?: readonly string[]; ceiling?: number; interlocks?: LandingInterlocks } = {}) {
+export async function fullErrand(options: { sources?: readonly string[]; ceiling?: number; interlocks?: LandingInterlocks;
+  registerCleanup?(cleanup: () => Promise<void>): void } = {}) {
   const cwd = await createTempRepo("arc-landing-errand-");
-  onTestFinished(() => cleanupTempDir(cwd));
+  (options.registerCleanup ?? onTestFinished)(() => cleanupTempDir(cwd));
   const run = (...args: string[]) => git(cwd, args);
   const origin = join(cwd, ".git", "fixture-origin.git");
   const url = `https://github.com/${errandRepository}.git`;
@@ -123,10 +124,11 @@ function errandSession(input: { cwd: string; env: NodeJS.ProcessEnv; files: { ti
     ...(input.interlocks === undefined ? {} : { interlocks: input.interlocks }) });
   const gate: { kind: "change-gate" }[] = [];
   /** the lane request at the checkout's head, as the session composes it with the progress it holds */
-  const request = async (errandAct: "push" | "merge" | undefined, progress: LaneProgress, extra: object = {}) => ({
+  const request = async (errandAct: "push" | "merge" | undefined, progress: LaneProgress, extra: object = {},
+    pullRequest = errandAct === "merge" ? errandPull : null) => ({
     schemaVersion: 1, ...(errandAct === undefined ? {} : { errandAct }), lane: "standard", frontlineActive: false,
     standardReview: errandStandardReview, ...progress, ...extra,
-    target: { repository: errandRepository, pullRequest: errandAct === "merge" ? errandPull : null,
+    target: { repository: errandRepository, pullRequest,
       headSha: await input.git(["rev-parse", "HEAD"]) } });
   return Object.assign(d, {
     /** the change gate's asks, which the workflow raises and no result prints */
@@ -137,11 +139,12 @@ function errandSession(input: { cwd: string; env: NodeJS.ProcessEnv; files: { ti
       return d.commit(message);
     },
     /** resolve the lane at the head, the review's entry before the push */
-    lane: async (progress = NO_PROGRESS, extra: object = {}): Promise<Printed> =>
-      d.enter(["review", "resolve", "-"], await request(undefined, progress, extra)),
+    lane: async (progress = NO_PROGRESS, extra: object = {}, exit: number | null = 0, pullRequest?: number): Promise<Printed> =>
+      d.enter(["review", "resolve", "-"], await request(undefined, progress, extra, pullRequest), exit),
     /** resolve the push or the merge at the head, which reads the closure that act owes */
-    act: async (errandAct: "push" | "merge", progress = NO_PROGRESS, extra: object = {}): Promise<Printed> =>
-      d.enter(["review", "resolve", "-"], await request(errandAct, progress, extra)),
+    act: async (errandAct: "push" | "merge", progress = NO_PROGRESS, extra: object = {}, exit: number | null = 0,
+      pullRequest?: number): Promise<Printed> =>
+      d.enter(["review", "resolve", "-"], await request(errandAct, progress, extra, pullRequest), exit),
   });
 }
 

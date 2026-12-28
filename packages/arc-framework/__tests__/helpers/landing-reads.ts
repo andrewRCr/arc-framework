@@ -127,7 +127,7 @@ export function suppliedValues(d: LandingDriver, script: ReadScript) {
           : findingsResult(payload, `read-${String(prepared)}`, script.path, script.severity);
       } else if (path === "criteria.record") supplied[path] = cleanCriteriaValues();
       else if (path === "criteria.dispositions") supplied[path] = [];
-      else if (path === "localCodeReaderUnavailable") supplied[path] = script.localCodeReaderUnavailable;
+      else if (/^(?:launch\.)?localCodeReaderUnavailable$/u.test(path)) supplied[path] = script.localCodeReaderUnavailable;
       else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path, script.severity));
       else if (path === "reply.groupIds") {
         supplied[path] = (result.payload as { ask: { groups: { groupId: string }[] } }).ask.groups.map(group => group.groupId);
@@ -200,64 +200,68 @@ export async function installPassReviewer(directory: string, below: { directory:
   const issue = `repos/${target.repository}/issues/${String(target.pull)}/comments`;
   const url = `https://github.com/${target.repository}/pull/${String(target.pull)}`;
   const deliveries = join(directory, "deliveries.json");
-  const requests = join(directory, "requests");
+  const requests = join(directory, "requests.json");
   const host = join(below.directory, "gh");
   const script = `#!/usr/bin/env node
 const fs = require("node:fs");
-const { execFileSync } = require("node:child_process");
 const args = process.argv.slice(2);
 const print = value => console.log(JSON.stringify(value));
-const forward = () => {
-  try { process.stdout.write(execFileSync(process.execPath, [${JSON.stringify(host)}, ...args], { encoding: "utf8" })); }
-  catch (error) {
-    process.stdout.write(String(error.stdout ?? "")); process.stderr.write(String(error.stderr ?? ""));
-    process.exit(error.status ?? 1);
-  }
-};
 // each request and its answer is a minute after the one before, so every answer follows the request it answers
 const at = (request, second) => new Date(Date.UTC(2026, 11, 24, 10, request, second)).toISOString().replace(".000Z", "Z");
 const delivered = fs.existsSync(${JSON.stringify(deliveries)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(deliveries)}, "utf8")) : [];
+const sent = fs.existsSync(${JSON.stringify(requests)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(requests)}, "utf8")) : [];
+const rabbit = entry => sent[entry.request]?.body.startsWith("@coderabbitai");
 const bot = { user: { id: 199175422 }, performed_via_github_app: { id: 1144995 } };
 if (args[0] === "api" && args[1] === "user") print({ id: 123 });
 else if (args[0] === "api" && args[1] === ${JSON.stringify(issue)} && args.includes("POST")) {
-  const sequence = fs.existsSync(${JSON.stringify(requests)}) ? fs.readFileSync(${JSON.stringify(requests)}, "utf8").length : 0;
-  fs.appendFileSync(${JSON.stringify(requests)}, "r");
-  print({ node_id: "request-comment-" + sequence, html_url: ${JSON.stringify(url)} + "#issuecomment-" + (100 + sequence),
-    body: "@codex review", user: { id: 123 }, created_at: at(sequence, 0), updated_at: at(sequence, 0) });
+  const sequence = sent.length;
+  const body = args.find(arg => arg.startsWith("body="))?.slice(5);
+  const comment = { node_id: "request-comment-" + sequence, html_url: ${JSON.stringify(url)} + "#issuecomment-" + (100 + sequence),
+    body, user: { id: 123 }, created_at: at(sequence, 0), updated_at: at(sequence, 0) };
+  fs.writeFileSync(${JSON.stringify(requests)}, JSON.stringify([...sent, comment]));
+  print(comment);
 }
 else if (args[0] === "api" && args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
-  print([delivered.filter(entry => entry.finding === undefined).map(entry => ({ ...bot, node_id: "review-receipt-" + entry.request,
+  print([[...sent, ...delivered.filter(entry => entry.finding === undefined && !rabbit(entry)).map(entry => ({ ...bot, node_id: "review-receipt-" + entry.request,
     html_url: ${JSON.stringify(url)} + "#issuecomment-" + (500 + entry.request),
     body: "Codex Review: Did not find any major issues\\nReviewed commit: " + entry.head,
-    created_at: at(entry.request, 30), updated_at: at(entry.request, 30) }))]);
+    created_at: at(entry.request, 30), updated_at: at(entry.request, 30) }))]]);
 }
 else if (args[0] === "api" && args[1] === ${JSON.stringify(`${pull}/reviews?per_page=100`)}) {
-  print([delivered.filter(entry => entry.finding !== undefined).map(entry => ({ ...bot, node_id: "review-finding-" + entry.request,
+  const approvals = delivered.filter(entry => rabbit(entry) && entry.finding === undefined).map(entry => ({
+    user: { id: 136622811 }, node_id: "review-receipt-" + entry.request,
+    html_url: ${JSON.stringify(url)} + "#pullrequestreview-" + (500 + entry.request), state: "APPROVED",
+    commit_id: entry.head, submitted_at: at(entry.request, 30), body: "Actionable comments posted: 0",
+  }));
+  print([[...approvals, ...delivered.filter(entry => entry.finding !== undefined).map(entry => ({ ...bot, node_id: "review-finding-" + entry.request,
     html_url: ${JSON.stringify(url)} + "#pullrequestreview-" + (700 + entry.request), state: "COMMENTED", commit_id: entry.head,
     submitted_at: at(entry.request, 30), body: ["<!-- codex-code-review-finding:v1 -->", "### 💡 Codex Review",
       "https://github.com/${target.repository}/blob/" + entry.head + "/" + entry.finding + "#L1",
       "**<sub><sub>![" + entry.priority + " Badge](https://img.shields.io/badge/" + entry.priority + "-orange)</sub></sub> Verify the default**",
-      "The default changes the public result."].join("\\n") }))]);
+      "The default changes the public result."].join("\\n") }))]]);
 }
+else if (args[0] === "api" && args[1]?.includes("/check-runs?filter=all")) print([{ check_runs: [] }]);
+else if (args[0] === "api" && args[1]?.includes("/statuses?per_page")) print([[]]);
 else if (args[0] === "api" && args[1] === "graphql") print({ data: { repository: { pullRequest: { reviewDecision: null,
   reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, latestOpinionatedReviews: { nodes: [] } } } } });
-else forward();
+else require(${JSON.stringify(host)});
 `;
   await writeFile(join(directory, "gh"), script, { mode: 0o755 });
   if (process.platform === "win32") {
     await writeFile(join(directory, "gh.cjs"), script);
     await writeFile(join(directory, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
   }
+  const requestCount = () => readFile(requests, "utf8").then(bytes => (JSON.parse(bytes) as unknown[]).length, () => 0);
   return {
     env: { PATH: `${directory}${delimiter}${below.env.PATH}` },
     /** the requests the reviewer has taken */
-    requests: () => readFile(requests, "utf8").then(text => text.length, () => 0),
+    requests: requestCount,
     /** the reviewer answers its latest request at a head, clean or with one finding on a path, major unless the case grades it P2 */
     async deliver(head: string, finding?: string, priority: "P1" | "P2" = "P1") {
-      const count = await readFile(requests, "utf8").then(text => text.length, () => 0);
+      const count = await requestCount();
       const entries = await readFile(deliveries, "utf8").then(text => JSON.parse(text) as object[], (): object[] => []);
-      entries.push({ request: count - 1, head, ...(finding === undefined ? {} : { finding, priority }) });
-      await writeFile(deliveries, JSON.stringify(entries));
+      const remaining = entries.filter(entry => !("request" in entry) || entry.request !== count - 1);
+      await writeFile(deliveries, JSON.stringify([...remaining, { request: count - 1, head, ...(finding === undefined ? {} : { finding, priority }) }]));
     },
   };
 }
