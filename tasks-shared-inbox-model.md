@@ -279,15 +279,9 @@ refusal fails without the observation wherever the store alone would merge the o
 - _Goal:_ Under partial protection a start that has to refuse does so before it takes the checkout, and an Errand that
   has opened stays open.
 
-    - Check the entry, its version and the offer after the pull and before the marker is written. Those checks are
-      final.
-    - `completePartialQueueDrop` runs on the runner. It takes the Errand's own member off whatever else has changed, and
-      never refuses with `offer-changed`.
-    - Build `test-first` (one behavior at a time):
-        - the offer changed: the start refuses, and leaves no marker
-        - the queue changes after the Errand opens: the Errand stays open and its own member comes off
-        - the entry was not queued when the start began, and is queued while the Errand opens: its member comes off
-        - the queue cannot be written: the Errand stays open, and the message says which member to take off
+- _Outcome:_ `preparePartialErrandStart` judges the entry with a full start's own rules. `dropPartialErrandQueueMember`
+  in `errand-queue-drop.ts` runs on the runner. When the queue cannot be written, the start still succeeds, and its text
+  names the entry to take off.
 
 ### `[ ]` **3.4 Link, abandon and close follow the same rule — D1.1, D1.3, D1.5, D1.10**
 
