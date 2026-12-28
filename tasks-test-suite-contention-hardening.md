@@ -638,7 +638,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           which every reviewed input still lists as unresolved. The live index resolves each new binding to one
           declaration and `CONTROLLER_DEADLINE` to 10,000 ms. Commit `dc94990d54`.
 
-### `[ ]` **5.R4 Credit the project defaults and list time limits outside tests — § 1.4, § 6, § 8.4, § 8.5 (A12)**
+### `[x]` **5.R4 Credit the project defaults and list time limits outside tests — § 1.4, § 6, § 8.4, § 8.5 (A12)**
 
 - _Goal:_ Before the dispatch that locates every case, the tests that check a limit's value no longer keep the project
   defaults from being sized by the cases that inherit them, and each Windows or macOS time limit that ended no test is
@@ -656,7 +656,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           defaults, copying the four checks' reads and adding bare cases in the timing and burst projects, shows each
           inheriting row in all six projects crediting its default once, and both planners sizing it.
 
-    - `[ ]` **5.R4.b List time limits that ended no test**
+    - `[x]` **5.R4.b List time limits that ended no test**
         - `readStops` returns each Windows or macOS run error at a time limit as a `run-error-limit` item in
           `listedRunErrors`, with its run, archive, platform, source, timer, `firstLine` and any `outerLine`, attributed
           to no declaration, case or file. Both planners add the list to every output that carries the stop reading's
