@@ -21,7 +21,6 @@ import { formatErrandQueueReport } from "./errand-queue-report.js";
 import { ErrandOpenInputSchema, errandOfferInputRefusal, type ErrandOpenOptions } from "../lib/errand/open-input.js";
 import { prepareErrandEntryOperation, completePartialQueueDrop, planHandlerErrandReturn, settleStorePartialCapture, reportPriorErrand } from "./errand-entry-storage.js";
 import { ErrandLinkInputSchema, type ErrandLinkOptions } from "../lib/errand/link-input.js";
-import { prepareErrandReturn } from "../lib/inbox/errand-return.js";
 import { restoreErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 
 
@@ -593,11 +592,7 @@ async function runErrandOpenHandler(
       planCompanions: adoption.planCompanions,
       ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
-      rollbackCompanionWrites: async () => {
-        const returned = await prepareErrandReturn(slug, inboxContext);
-        if (returned.status === "refused") throw new Error(`${returned.refusal.condition} ${returned.refusal.remedy.text}`);
-        return returned.result.writes;
-      },
+      planRollbackCompanions: planHandlerErrandReturn(slug, inboxContext),
       cwd,
       slug,
       type: input.type,
@@ -643,7 +638,8 @@ export function formatErrandOpenResult(
     };
   }
   if (result.outcome === "error") {
-    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`, exitCode: 1 };
+    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`
+      + (!("entryRecovery" in result) || result.entryRecovery === undefined ? "" : `\n${result.recommendedPromptText}`), exitCode: 1 };
   }
   if (result.outcome === "refused") {
     return {
@@ -2145,7 +2141,8 @@ export function formatErrandPromoteResult(
     };
   }
   if (result.outcome === "error") {
-    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`, exitCode: 1 };
+    return { stream: "stderr", text: `Error [${result.error.code}]: ${result.error.message}`
+      + (!("entryRecovery" in result) || result.entryRecovery === undefined ? "" : `\n${result.recommendedPromptText}`), exitCode: 1 };
   }
   if (result.outcome === "refused") {
     return { stream: "stderr", text: `Refused [${result.reason}]: ${result.recommendedPromptText}`, exitCode: 1 };

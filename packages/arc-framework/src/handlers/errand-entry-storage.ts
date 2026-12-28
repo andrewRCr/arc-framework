@@ -19,6 +19,7 @@ import { errandErrorCode } from "../lib/errand/result-common.js";
 import type { PartialErrandInboxSettlement } from "../lib/errand/partial-settle-runtime.js";
 import type { EntryVerdict } from "../lib/inbox/left-entry.js";
 import type { InboxContext } from "../lib/inbox/types.js";
+import type { StoreRecord } from "../lib/store/read.js";
 import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
@@ -80,11 +81,11 @@ export async function completePartialQueueDrop(result: ErrandOperationResult, pa
 }
 /** plan a return only once the owning transition has read the current Errand */
 export function planHandlerErrandReturn(slug: string, context: InboxContext,
-  onPlanned: (plan: ErrandReturn) => void): ErrandStoreOptions["planCompanions"] {
+  onPlanned?: (plan: ErrandReturn) => void): ((primary: StoreRecord | null) => Promise<EntryVerdict<ErrandReturn>>) | undefined {
   if (!context.store.capabilities.stateOffBranch) return undefined;
   return async primary => {
     const prepared = await prepareErrandReturn(slug, context, primary ?? undefined);
-    if (prepared.status === "ok") onPlanned(prepared.result);
+    if (prepared.status === "ok") onPlanned?.(prepared.result);
     return prepared;
   };
 }

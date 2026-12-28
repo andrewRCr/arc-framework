@@ -41,12 +41,20 @@ const success = {
   nextOffer: ErrandOfferSchema.nullable(),
 };
 
+const entryRecovery = z.discriminatedUnion("disposition", [
+  z.strictObject({ entry: z.string(), disposition: z.literal("returned"), leftQueue: z.boolean() }),
+  z.strictObject({ entry: z.string(), disposition: z.literal("retained"), errand: SlugSchema,
+    residue: z.string().optional(), returnRefusal: z.strictObject({ reason: z.string(), condition: z.string(),
+      foundVersion: z.string().optional() }).optional() }),
+]).optional();
+
 const ordinaryResult = z.discriminatedUnion("outcome", [
   z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...success }),
-  z.strictObject({ outcome: z.literal("refused"), ...common, reason: ErrandRefusalReasonSchema }),
+  z.strictObject({ outcome: z.literal("refused"), ...common, reason: ErrandRefusalReasonSchema, entryRecovery }),
   z.strictObject({
     outcome: z.literal("error"),
     ...common,
+    entryRecovery,
     error: z.strictObject({ code: ErrandErrorCodeSchema, message: LocusOpaqueTextSchema }),
   }),
 ]);

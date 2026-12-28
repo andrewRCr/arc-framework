@@ -37,6 +37,8 @@ import type { ChangeRequestLifecycleEvidence } from "./change-request-lifecycle.
 import type { ErrandInboxOrigin } from "./inbox-origin.js";
 import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
 import { DEFAULT_ERRAND_BRANCH_TYPE, errandBranch, errandBranchType, type ErrandBranchType } from "./branch-type.js";
+import type { CapturedOpenEntry, OpenClaimRollback } from "./open-rollback.js";
+import { reportFailedOpenEntry, type OpenRollback } from "./open-recovery-report.js";
 import type { SpawnLock } from "../git/worktree-removal.js";
 
 /** accepted slug format and retry guidance shared by core and CLI input refusals */
@@ -86,7 +88,8 @@ export interface OpenOrdinaryErrandDependencies {
     authorization: ResumeAuthorization,
     updatedAt: string,
   ): Promise<ClaimResult>;
-  rollbackClaim(record: OrdinaryErrandRecord): Promise<{ kind: "rolled-back" | "generation-mismatch" }>;
+  capturedEntry?: () => CapturedOpenEntry | undefined;
+  rollbackClaim(record: OrdinaryErrandRecord): Promise<OpenClaimRollback>;
   rollbackResume?: (
     previous: OrdinaryErrandRecord,
     resumed: OrdinaryErrandRecord,
@@ -305,18 +308,18 @@ export async function openOrdinaryErrand(
   } catch (error) {
     // a throw carries no evidence, so what provisioning owns is unknown rather than nothing
     return rollbackAfterFailure(
-      options, record, previousRecord, claimKind, "locus.errand-open.provision", error, null,
+      options, record, previousRecord, claimKind, "locus.errand-open.provision", error, null, proposal.allocation.kind === "spawn",
     );
   }
   if (provisioned.kind === "error") {
     return rollbackAfterFailure(
       options, record, previousRecord, claimKind, "locus.errand-open.provision", provisioned.error,
-      provisioned.evidence,
+      provisioned.evidence, proposal.allocation.kind === "spawn",
     );
   }
   if (provisioned.kind === "refused") {
     return rollbackAfterRefusal(
-      options, record, previousRecord, claimKind, provisioningReason(provisioned.reason), provisioned.evidence,
+      options, record, previousRecord, claimKind, provisioningReason(provisioned.reason), provisioned.evidence, proposal.allocation.kind === "spawn",
     );
   }
   const resultOriginEntry = record?.origin === "inbox" ? record.originEntry : originEntry;
@@ -457,18 +460,18 @@ async function rollbackAfterRefusal(
   claimKind: "applied" | "idempotent" | null,
   reason: LocusAllocationPlanningRefusalReason,
   evidence: ProvisioningEvidence | null,
+  spawned = false,
 ): Promise<ErrandOperationResult> {
   const rollback = await rollbackIdentity(options, record, previousRecord, claimKind, evidence);
   options.dependencies.observeRollbackDisposition?.(
     rollback.kind === "rolled-back" ? "complete" : "retained-or-unknown",
   );
-  if (rollback.kind === "failed") return openError("locus.errand-open.rollback", rollback.message);
-  return openRefusal(
-    reason,
-    rollback.kind === "retained"
-      ? `Errand open refused: ${reason}. The identity claim is retained because provisioning left ${rollback.residue}.`
-      : `Errand open refused: ${reason}.`,
-  );
+  const start = `Errand open refused: ${reason}.`;
+  const result = rollback.kind === "failed" ? openError("locus.errand-open.rollback", rollback.message)
+    : rollback.kind === "return-refused" ? openError("locus.errand-open.rollback", start)
+    : openRefusal(reason, rollback.kind === "retained"
+      ? `${start} The identity claim is retained because provisioning left ${rollback.residue}.` : start);
+  return reportFailedOpenEntry(result, rollback, options.slug, options.dependencies.capturedEntry?.(), spawned);
 }
 
 async function rollbackAfterFailure(
@@ -479,19 +482,17 @@ async function rollbackAfterFailure(
   code: ErrandErrorCode,
   error: unknown,
   evidence: ProvisioningEvidence | null,
+  spawned = false,
 ): Promise<ErrandOperationResult> {
   const rollback = await rollbackIdentity(options, record, previousRecord, claimKind, evidence);
   options.dependencies.observeRollbackDisposition?.(
     rollback.kind === "rolled-back" ? "complete" : "retained-or-unknown",
   );
-  if (rollback.kind === "failed") return openError("locus.errand-open.rollback", rollback.message);
   const message = error instanceof Error ? error.message : String(error);
-  return openError(
-    code,
-    rollback.kind === "retained"
-      ? `${message} — the identity claim is retained because provisioning left ${rollback.residue}`
-      : message,
-  );
+  const result = rollback.kind === "failed" ? openError("locus.errand-open.rollback", rollback.message)
+    : openError(rollback.kind === "return-refused" ? "locus.errand-open.rollback" : code,
+      rollback.kind === "retained" ? `${message} — the identity claim is retained because provisioning left ${rollback.residue}` : message);
+  return reportFailedOpenEntry(result, rollback, options.slug, options.dependencies.capturedEntry?.(), spawned);
 }
 
 /**
@@ -508,16 +509,14 @@ async function rollbackIdentity(
   previousRecord: OrdinaryErrandRecord | null,
   claimKind: "applied" | "idempotent" | null,
   evidence: ProvisioningEvidence | null,
-): Promise<
-  { kind: "rolled-back" } | { kind: "retained"; residue: string } | { kind: "failed"; message: string }
-> {
+): Promise<OpenRollback> {
   if (record === null) return { kind: "rolled-back" };
   const residue = durableResidue(evidence, record.branch);
   if (residue !== null) return { kind: "retained", residue };
   if (claimKind !== "applied") return { kind: "rolled-back" };
   const rollbackResume = options.dependencies.rollbackResume;
   try {
-    let result: { kind: "rolled-back" | "generation-mismatch" };
+    let result: OpenClaimRollback;
     if (previousRecord === null) {
       result = await options.dependencies.rollbackClaim(record);
     } else {
@@ -526,9 +525,8 @@ async function rollbackIdentity(
       }
       result = await rollbackResume(previousRecord, record);
     }
-    return result.kind === "rolled-back"
-      ? { kind: "rolled-back" }
-      : { kind: "failed", message: "The identity claim changed before rollback." };
+    return result.kind === "generation-mismatch"
+      ? { kind: "failed", message: "The identity claim changed before rollback." } : result;
   } catch (error) {
     return { kind: "failed", message: error instanceof Error ? error.message : String(error) };
   }
