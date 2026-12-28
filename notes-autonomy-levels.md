@@ -5,16 +5,49 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** until `review-orchestration-right-sizing` has landed and this spec has been checked against
-  that code. One amendment is expected. The amended spec takes a complete review pass before any task is written, since
-  the spec's own review ended without a clean complete pass. Until then, faults outside the text its last checks read
-  are an accepted risk.
+- **Task generation waits** for the amendment that fits this spec to `review-orchestration-right-sizing`'s code, and for a
+  complete review pass over the amended spec, since the spec's own review ended without a clean complete pass. Until
+  then, faults outside the text its last checks read are an accepted risk. The amendment is worked from that unit's
+  branch, ahead of its landing: the comparison below is against `1d4c0cc257`, and it is finished against the commit that
+  takes in `main`. The build still waits for the landing.
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
 - **The limits' signs are read at each inbox drain** once part 1 has landed (`cohort-approval-flow-refinement.md`, §
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
+
+## The comparison with `review-orchestration-right-sizing`
+
+Every decision in the spec, read against that unit's code at `1d4c0cc257`. The code was read and not run. Every code name
+the spec cites still exists there. Decisions not listed hold as written. Nothing here is in the spec yet.
+
+| Where in the spec             | What the code does now                                                                                       | What the amendment has to say                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| D3.10, criterion 12           | A push and a merge treat an exempt Errand as owing review (`requireErrandActReview`, `readActReviewClosure`) | The third case arises only where review is switched off. Anything else is refused before the ask                 |
+| D2.2, D2.8                    | The ceiling counts complete passes. A read of a fix or of a moved base is not counted                        | The confirmation names those reads, since the change gate that shows the review terms does not come              |
+| D2.4, D3.6                    | `arc errand merge` merges the base into an Errand (`runErrandBaseReconcile`), and `arc base merge` does not  | That command makes the reconcile's act entry. Run again after a landing it only closes, and needs no generation  |
+| D3.2, D3.10                   | Only the merge command learns that a base merge is needed, after the person has approved                     | The `merge` boundary reads that plan first, so a reconcile comes before the ask and the person is asked once     |
+| D2.5, D3.12                   | A confirmed merge closes the Errand (`closeMergedGeneration`)                                                | The close entry and the grant's end are written by whichever command closes                                      |
+| D3.5                          | After a merge the next entry comes from `arc errand next`, since the merge's result carries no offer         | The matching grant is reported there as well as by `arc errand close`                                            |
+| D2.7, D3.7                    | `arc review resolve` answers `act-ready` or `closure-open` for a push and for a merge                        | The boundary is asked after `act-ready`, and takes the merge request from that result                            |
+| D3.9                          | A comparison that cannot run is its own result, with a remedy (`could-not-run`)                              | That is a retry. It breaks out only where the remedy fails                                                       |
+| D3.9                          | A fix that grows past its approval stops at every level                                                      | It joins the break-outs the agent raises                                                                         |
+| D2.11, first limit            | A push also needs a concluded read (`comparisonBlocker`)                                                     | The loss is a read run again. Publishing without it looks closed for a local read, which the amendment confirms  |
+| D4.2, `run-errand`            | 38,811 bytes, so its recorded size is gone and the 39,000-byte limit applies                                 | The text added has to be paid for by text removed: 189 bytes are free                                            |
+| D4.4                          | ADR-051 gives publication and the review terms to the person at the change gate                              | It stands, with a cross-reference to the new record                                                              |
+
+- **What D3.10 loses is a question and not a protection.** An Errand whose review is neither settled nor stopped no longer
+  reaches the merge. With review switched off, the ask still opens by saying so. Whether it also asks if none is needed
+  is open: the confirmation already names the review sources, and a change of sources suspends the grant.
+- **A change that needs no review now takes an accepted stop,** where the session used to call it exempt.
+- **The other stop names agree.** That unit sorts its stops into progress, design, gate and break-out, as D1.2 does.
+- **The inbound entry `3b08a78b`** asks for the kind of stop on every result that waits for a person. Its part about an
+  Errand's publication and merge fits D1.2 and D2.7. Its placement is settled at the entry check.
+- **To check once `main` is in:** `interlock-validation.ts`, which D3.6 relies on, and `sync-records.ts`,
+  `sync-tree.ts` and `write-conflicts.ts`, which D2.3 relies on. All four changed there.
+- **Not landed yet:** the overlap read's repairs (`eaf24b5e`), whose three faults are all still in the code, and the
+  archive reads, of which `baaa3168` is being worked as an Errand.
 
 ## What was cut from the first aim
 
