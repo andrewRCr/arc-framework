@@ -128,3 +128,19 @@
 - _Sequencing:_ with this unit's build. It is no longer an Errand ahead of the prerelease, since the remapping that plan
   assumed does not exist yet. Until this lands the command refuses every amend, as today.
 - _Captured during:_ `autonomy-levels` draft-design, the release-wrappers comparison, 2026-12-22
+
+### `[ ]` **Refuse a branch or mapping passed to `arc release push`, so it cannot reach a protected base**
+
+- _Shapes:_ `The streamlined commands: a push takes no arguments`
+- _Created:_ `2026-12-28`
+- _Id:_ `c36eab6e`
+
+- _Observation:_ under `branch.protection: full`, `arc release push HEAD:refs/heads/main`, run from a feature branch,
+  pushes to `main`. The command supplies `origin <branch>` itself and passes a lone extra argument on to Git, so Git
+  updates both branches. Reproduced against a local remote. The protected-base check looks only at the checked-out
+  branch and where its own push goes.
+
+- _Approach:_ a push that takes no arguments closes this by itself. Keep the case as a test, with both `HEAD:<base>` and
+  a plain `<base>` as the extra argument, so the fixed grammar is shown to refuse it before Git runs.
+
+- _Captured during:_ the change that made `arc release push` check where a push lands.
