@@ -258,22 +258,22 @@ under the boundary.
             - a batch started again does not score a dropped run's trials
             - a stopped batch says which stop fired, and the name it goes on by
 
-### `[ ]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
+### `[x]` **2.4 Score kept trials in a box, with the judge last — D3.1, D3.5, D3.12**
 
 - _Goal:_ A kept trial can be scored any number of times with the same outcome for each scripted check, and scoring lets
   the agent's project touch neither the machine nor what is kept.
 
-    - `[ ]` **2.4.a Keep a trial so that scoring cannot change it**
+    - `[x]` **2.4.a Keep a trial so that scoring cannot change it**
         - The attempt's own project folder is what is kept, complete with what the runner's copy leaves out. `Kept.run`
           gives each command a fresh copy at the path the agent had, and `Kept.session` runs several on one copy.
         - An existing score is never overwritten. A new one is written beside it.
 
-    - `[ ]` **2.4.b Run the project's commands and its Git in a box of their own**
+    - `[x]` **2.4.b Run the project's commands and its Git in a box of their own**
         - Commands run in `sandbox.offline`. A filter there also refuses every connection by system call, because a
           namespace without a network still lets a program reach a socket file on a readable path. Its ARM branch has
           not run.
 
-    - `[ ]` **2.4.c Judge only what a script cannot**
+    - `[x]` **2.4.c Judge only what a script cannot**
         - `judge.grade` makes one call for all of a scorer's items, and `judge.Batch` counts answers in the order they
           return. An item is credited only by a quote of 12 letters or digits or more that the text holds, and a dropped
           quote stays in the score.
