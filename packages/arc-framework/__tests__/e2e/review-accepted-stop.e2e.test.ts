@@ -312,6 +312,8 @@ it("prepares a complete pass with the difference when the ended stop has no earl
   const headSha = await fixture.git("rev-parse", "HEAD");
   const refused = JSON.parse((await resolve(fixture, headSha, "push")).stdout);
   expect(refused.closure.acceptedStop).toMatchObject({ kind: "ended", next: "complete-pass" });
+  expect(refused.closure.blockers).toMatchObject([{ kind: "code-read-owed",
+    laterRead: { kind: "local", source: "delegated-agent" } }]);
   const prepared = await fixture.prepareLocal();
   expect(JSON.parse(prepared.stdout), prepared.stdout + prepared.stderr).toMatchObject({
     state: "ready", payload: { reviewerPayload: { readInput: {
@@ -319,6 +321,27 @@ it("prepares a complete pass with the difference when the ended stop has no earl
       difference: { commits: [fixture.headSha, headSha], trees: refused.closure.comparison.trees, conflictedPaths: [] },
     } } },
   });
+}, caseTimeout);
+
+it("names the hosted reader when a stop ends before any credited read", async () => {
+  const fixture = await hostedCheckout(undefined, 5, "errand", "codex-pr");
+  await accept(fixture);
+  await fixture.git("mv", "change.ts", "renamed.ts");
+  await fixture.git("commit", "-m", "Rename the accepted change");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  await fixture.git("push", "origin", "HEAD");
+  await fixture.reportHead(headSha);
+  const refused = readResult(await resolve(fixture, headSha, "merge"), 0);
+  expect(refused).toMatchObject({ state: "closure-open", closure: {
+    acceptedStop: { kind: "ended", next: "complete-pass" },
+    blockers: [{ kind: "code-read-owed", headSha, remedy: expect.stringContaining("arc review hosted request"),
+      laterRead: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" } }],
+  } });
+  const requested = requestResult(await fixture.request({ target: { ...fixture.action.target, headSha },
+    launch: await fixture.launchInput(headSha) }));
+  await fixture.deliverReceipt({}, headSha);
+  expect(readResult(await fixture.awaitReview(requested.action), 0)).toMatchObject({ state: "clean" });
+  expect(readResult(await resolve(fixture, headSha, "merge"), 0)).toMatchObject({ state: "act-ready" });
 }, caseTimeout);
 
 it("retries an unavailable stop comparison and recovers from the same recorded stop", async () => {

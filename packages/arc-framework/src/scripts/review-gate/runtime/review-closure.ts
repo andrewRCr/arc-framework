@@ -489,11 +489,17 @@ function comparisonActBlockers(input: ClosureInput, routes: Omit<ReviewClosure, 
   if (comparison.kind === "none" && expectsRead && runnableReviewSources(sources, input.localCodeReaderUnavailable).length === 0) {
     return [unreadableFirstLook(headSha)];
   }
+  const laterRead = closureLaterSource(input, sources);
   const blocker = ended?.kind === "ended" && ended.next === "complete-pass"
-    ? { kind: "code-read-owed" as const, headSha,
-      remedy: "Run arc review local prepare for a complete pass at this head, then retry." }
-    : comparisonBlocker(comparison, headSha, expectsRead, closureLaterSource(input, sources));
+    ? firstPassAfterStop(headSha, laterRead)
+    : comparisonBlocker(comparison, headSha, expectsRead, laterRead);
   return blocker === null ? [] : [blocker];
+}
+
+function firstPassAfterStop(headSha: string, laterRead: LaterReviewSource): ReviewClosure["blockers"][number] {
+  return { kind: "code-read-owed", headSha, laterRead, remedy: laterRead.kind === "local"
+    ? "Run arc review local prepare for a complete pass at this head, then retry."
+    : laterReadRemedy(laterRead) };
 }
 
 /** a required first look no configured reader can run, whose only exit is an accepted stop */
