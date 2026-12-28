@@ -80,7 +80,7 @@ function reportDecisions(input: ProposedResponseReportInput): string[] {
     ...(refused === undefined ? [] : [`Hosted completion refused: ${refused.detail} The pass was charged and establishes no coverage.`]),
     ...(complete == null ? [] : [renderCompletePass(complete,
       input.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix"),
-      completePassStage(input.result, input.standardFacts?.published))]),
+      completePassStage(input.result, input.standardFacts?.published, refused))]),
     ...(laneOffer?.closeOnLocalFixReads === true ? ["Close the lane if the local fix reads are clean."] : []),
     ...(input.assessment.recurrenceStops ?? []).map(({ cause, looks }) =>
       `Recurring cause ${cause}: ${looks.map(({ producerId, findingIds }) =>
@@ -152,7 +152,9 @@ const additionalPassCommand = {
   other: "arc review status --ceiling-override",
 } as const;
 
-function completePassStage(result: ReviewResult | undefined, published: boolean | undefined): keyof typeof additionalPassCommand {
+function completePassStage(result: ReviewResult | undefined, published: boolean | undefined,
+  refusedHostedCompletion: RefusedHostedCompletion | undefined): keyof typeof additionalPassCommand {
+  if (refusedHostedCompletion !== undefined) return "other";
   const lineage = result?.admission.lineage;
   if (lineage?.kind !== "head-bound" || (lineage.vehicleKind !== "singleton" && lineage.vehicleKind !== "errand")
     || published === undefined) return "other";
@@ -161,9 +163,9 @@ function completePassStage(result: ReviewResult | undefined, published: boolean 
 }
 
 /** name how to take the pass after finishing the original pending approval */
-export function lateHeldPassRemedy(result: ReviewResult, published: boolean): string {
+export function lateHeldPassRemedy(result: ReviewResult, published: boolean, hosted: ResponseHostedFacts | undefined): string {
   return "This approval is pending without an additional complete pass. Send the first answer again to finish the approval, "
-    + `then take the extra pass via ${additionalPassCommand[completePassStage(result, published)]}.`;
+    + `then take the extra pass via ${additionalPassCommand[completePassStage(result, published, hosted?.refusedHostedCompletion)]}.`;
 }
 
 function renderFixReads({ assessment, proposal, criteria }: ProposedResponseReportInput): string[] {

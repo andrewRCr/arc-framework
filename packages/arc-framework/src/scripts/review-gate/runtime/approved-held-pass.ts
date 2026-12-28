@@ -42,7 +42,7 @@ Promise<{ passHeld?: true }> {
 
 /** read the refusal when a replay would add a held pass to a pending approval */
 export async function readLateHeldPassRemedy(request: Approval, result: ReviewResult,
-  dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "readAnsweredPassHold" | "readPublishedSingleton">):
+  dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "readAnsweredPassHold" | "readPublishedSingleton" | "readProposalHostedFacts">):
 Promise<string | undefined> {
   const pass = request.conditionalNextPassAuthorization;
   if (pass === undefined || dependencies.readAnsweredPassHold === undefined) return undefined;
@@ -52,7 +52,8 @@ Promise<string | undefined> {
   if (node.policyProjectionPending !== true || node.heldPassPending === true) return undefined;
   if (await dependencies.readAnsweredPassHold(result, request.policyRequest.target, pass) === undefined) return undefined;
   const published = request.policyRequest.target.pullRequest !== null || await dependencies.readPublishedSingleton?.(result) === true;
-  return lateHeldPassRemedy(result, published);
+  const hosted = result.kind === "hosted" ? await dependencies.readProposalHostedFacts?.(result) : undefined;
+  return lateHeldPassRemedy(result, published, hosted);
 }
 
 /**

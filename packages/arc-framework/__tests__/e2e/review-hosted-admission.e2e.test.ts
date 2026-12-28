@@ -1057,8 +1057,13 @@ async function completeAfterOlderFailure(fixture: Awaited<ReturnType<typeof host
   const failed = await requestFromOlderAdmission(fixture);
   expect(JSON.parse(failed.stdout)).toMatchObject({ state: "terminal-failure", reason: expect.stringContaining("HTTP 422") });
   expect(await fixture.launches()).toEqual([]);
+  return completeHostedLook(fixture, changes);
+}
+
+async function completeHostedLook(fixture: Awaited<ReturnType<typeof hostedCheckout>>, changes: ReceiptChanges,
+  readerAvailability?: { localCodeReaderUnavailable: true; criteriaReaderUnavailable?: true }) {
   await fixture.deliverReceipt(changes);
-  const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  const request = requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), ...readerAvailability } }));
   const done = await fixture.awaitReview(request.action);
   expect(done.exitCode, done.stdout + done.stderr).toBe(0);
   return { request, finished: HostedAwaitPrintedResultSchema.parse(JSON.parse(done.stdout)) };
@@ -1102,12 +1107,24 @@ it("reports the hosted response at pass two with one complete pass charged", asy
   } });
 }, testTimeout);
 
-it.each(["singleton", "errand"] as const)("carries a refused hosted completion and its ceiling choice on the resumed %s ask", async vehicle => {
-  const fixture = await hostedCheckout(undefined, 1, vehicle);
-  const { finished } = await completeAfterOlderFailure(fixture, { finding: true, baseAfterReceipt: "other-base" });
+it.each([
+  { vehicle: "singleton", ceiling: 1 }, { vehicle: "errand", ceiling: 1 },
+  { vehicle: "singleton", ceiling: 2 }, { vehicle: "errand", ceiling: 2 },
+] as const)("runs the command in the refused hosted ask for $vehicle at ceiling $ceiling", async ({ vehicle, ceiling }) => {
+  const standing = ceiling === 2;
+  const fixture = await hostedCheckout(standing ? "base-advances-cleanly" : undefined, ceiling, vehicle,
+    standing ? "codex-pr, delegated-agent" : "codex-pr");
+  const changes = { finding: true, baseAfterReceipt: "other-base" };
+  if (standing) {
+    if (vehicle === "singleton") await seedSingletonPredecessor(fixture);
+    else await seedConcludedLocalRead(fixture);
+  }
+  const { finished } = standing ? await completeHostedLook(fixture, changes, { localCodeReaderUnavailable: true,
+    ...(vehicle === "singleton" ? { criteriaReaderUnavailable: true } : {}) }) : await completeAfterOlderFailure(fixture, changes);
   if (finished.state !== "findings" || finished.responseSourceRef === undefined) throw new Error(JSON.stringify(finished));
   await fixture.retargetToMain();
-  const request = withReviewReport({ schemaVersion: 1, source: { kind: "hosted", attemptRef: finished.responseSourceRef },
+  const source = { kind: "hosted", attemptRef: finished.responseSourceRef };
+  const request = withReviewReport({ schemaVersion: 1, source,
     proposal: { severityGatingPolicy: { minorGating: "record-only" },
       findings: finished.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
         verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "defer",
@@ -1118,11 +1135,25 @@ it.each(["singleton", "errand"] as const)("carries a refused hosted completion a
   expect(first).toMatchObject({ state: "awaiting-approval", payload: {
     refusedHostedCompletion: { kind: "refused-completion", reason: "pull-request-base-changed", countsPass: true },
     dispositionReportText: expect.stringContaining("Hosted completion refused"),
-    provisionalPassAssessment: { ceilingPassCount: 1, configuredMaxPasses: 1,
-      laneOffer: { completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true } },
+    provisionalPassAssessment: { ceilingPassCount: ceiling, configuredMaxPasses: ceiling,
+      laneOffer: { completePass: { sources: expect.arrayContaining(["codex-pr"]), ceilingOverrideRequired: true }, acceptedStop: true } },
   } });
   const resumed = readResult(await fixture.respond(request), 0);
   expect(resumed).toEqual(first);
+  const point = await readLatestReviewStartingPoint({ ...fixture, owner: fixture.workItem, repositoryId });
+  expect(point).toMatchObject({ kind: "read", startingPoint: standing ? {
+    headSha: fixture.readTarget.headSha, diffBaseSha: fixture.readTarget.diffBaseSha,
+  } : null });
+  expect(first.payload.dispositionReportText).toContain("arc review status --ceiling-override");
+  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source,
+    dispositions: approveDispositionState({ proposed: first.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
+    policyRequest: first.continuation.stdin.reply.policyRequest }));
+  expect(readResult(response, 0)).toMatchObject({ state: "settled" });
+  const override = { target: fixture.action.target, lane: "standard", exhaustedPassCount: ceiling, nextPass: 3 };
+  if (!standing) expect(readResult(await fixture.status(), 0)).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
+    routedObligation: { consequence: override } });
+  const approved = readResult(await fixture.status("--ceiling-override", JSON.stringify(override)), 0);
+  expect(approved.routedObligation, JSON.stringify(approved)).toMatchObject({ state: "review-required" });
 }, laneBarTimeout);
 
 it("requires the reply for a published design fix and its corrected approval", async () => {
