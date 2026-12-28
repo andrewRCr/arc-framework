@@ -229,7 +229,7 @@ async function rereadExpectedMutation(store: Store, slug: string, { reference, m
     const conflict = errandConflict(reread.result);
     if (conflict !== null) return conflict;
     if (agrees(reread.result, content, placement.kind, links)) return { kind: "idempotent", value, tip: null };
-    if (placement.kind === "active" && reread.result.placement?.kind === "completed") return { kind: "refused",
+    if (mutation.expected !== null && placement.kind === "active" && reread.result.placement?.kind === "completed") return { kind: "refused",
       reason: `Errand '${slug}' ended before the requested transition. Choose an open Errand and retry.` };
     if (reread.result.version === mutation.expected) return null;
   } else if (reread.refusal.code === "not-found" && mutation.expected === null) return null;
