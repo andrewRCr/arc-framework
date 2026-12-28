@@ -38,7 +38,7 @@ import {
   type WorktreeMarkerReadResult,
   type WorktreeSubject,
 } from "../git/worktree-marker.js";
-import { checkWorktreeRemoval, type ProjectionRemovalSlots } from "../git/worktree-removal.js";
+import { checkWorktreeRemoval, describeRemovalRefusal, type ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import { readMissingWorktreeFolders } from "./missing-worktree-folders.js";
 import { workUnitTeardownAction, type SessionAction } from "./actions.js";
 import type { WorktreeIdentity } from "../git/worktree-identity.js";
@@ -137,9 +137,11 @@ export type StaleWorktreeReport = (
       stampedBranch: string;
       stamp: DecodedWorktreeHuskStamp;
       completedWorkUnit: string | null;
-      decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" };
+      decision: HuskCleanupDecision | EvidenceUnavailableDecision | { action: "blocked"; reason: "locked" | "unobservable" | "nested-checkout" };
       movedHead?: { stamped: string; current: string };
       unfinishedRelease?: true;
+      /** why the removal check refuses it, in the words a refused removal uses */
+      refusal?: string;
     }) & { actions?: SessionAction[]; teardown?: TeardownCommand };
 
 export type StaleWorktreeSweepResult = z.infer<typeof StaleWorktreeSweepResultSchema>;
@@ -480,7 +482,7 @@ async function inspectHuskRemoval(context: {
   const observed = observedHuskDecision({ marker, removalCheck, head: entry.head, decoded });
   let decision = observed, unfinishedRelease = false;
   const removalBlocked = removalCheck.kind === "refused"
-    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked");
+    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked" || removalCheck.reason === "nested-checkout");
   if (decoded.kind === "current" && !removalBlocked) {
     const evidence = await inspectCurrentHuskEvidence({ entry, marker, stamp, decoded, options, exactBaseOid, warnings });
     if (evidence === "unavailable") {
@@ -509,7 +511,12 @@ async function inspectHuskRemoval(context: {
     decision,
     ...(entry.head === stamp.sha ? {} : { movedHead: { stamped: stamp.sha, current: entry.head } }),
     ...(unfinishedRelease ? { unfinishedRelease } : {}),
+    ...refusalOf(removalCheck),
   };
+}
+
+function refusalOf(check: Awaited<ReturnType<typeof checkWorktreeRemoval>>): { refusal?: string } {
+  return check.kind === "refused" ? { refusal: describeRemovalRefusal(check) } : {};
 }
 
 /** whether a clean husk at its stamped commit had its teardown stop before releasing its projection, with the base this
@@ -533,8 +540,11 @@ async function provesUnfinishedRelease(
 function observedHuskDecision(input: { marker: WorktreeMarkerReadResult; head: string; decoded: DecodedWorktreeHuskStamp;
   removalCheck: Awaited<ReturnType<typeof checkWorktreeRemoval>> }): Extract<StaleWorktreeReport, { kind: "husk" }>["decision"] {
   const { marker, removalCheck, head, decoded } = input;
+  // first, because every way to remove a husk by hand would delete the checkout inside it too
+  if (removalCheck.kind === "refused" && removalCheck.reason === "nested-checkout") return { action: "blocked", reason: removalCheck.reason };
   if (decoded.kind === "manual-only" && decoded.reason === "pre-store-husk") return { action: "blocked", reason: decoded.reason };
-  if (removalCheck.kind === "refused" && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked")) {
+  if (removalCheck.kind === "refused"
+    && (removalCheck.reason === "unobservable" || removalCheck.reason === "locked")) {
     return { action: "blocked", reason: removalCheck.reason };
   }
   return decideHuskCleanup({ marker, clean: removalCheck.kind === "removable", head });

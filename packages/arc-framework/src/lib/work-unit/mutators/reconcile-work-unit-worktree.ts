@@ -126,7 +126,7 @@ export const nodeReconcileWorkUnitWorktreeFs: ReconcileWorkUnitWorktreeFs = {
     try {
       return (await stat(path)).isDirectory();
     } catch (err) {
-      if (isErrnoException(err) && err.code === "ENOENT") return false;
+      if (isErrnoException(err) && (err.code === "ENOENT" || err.code === "ENOTDIR")) return false;
       throw err;
     }
   },

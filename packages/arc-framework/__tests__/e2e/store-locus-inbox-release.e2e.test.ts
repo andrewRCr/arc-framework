@@ -169,7 +169,7 @@ it.skipIf(process.platform === "win32")("refuses a replaced marker generation an
   // The spawned checkout's status is checked after release has captured its marker generation.
   const env = await interruptGit(root, [
     'case "$*" in',
-    '  *"status --porcelain")',
+    '  *"status --porcelain"*)',
     '    if test -f "$ARC_TEST_PENDING" && test -f .arc/system/.internal/worktree-marker.json; then',
     '      mv "$ARC_TEST_PENDING" "$ARC_TEST_MARKER" || exit 1',
     "    fi ;;",

@@ -40,6 +40,7 @@ const PRESENT_MARKER: WorktreeMarkerReadResult = {
  */
 function buildExec(opts: { dirty?: Set<string>; merged?: Set<string> } = {}): GitExec {
   return vi.fn(async (_cmd: string, args: string[], options?: GitExecOptions): Promise<ExecResult> => {
+    if (args[0] === "ls-files") return { stdout: "", stderr: "" };
     if (args[0] === "status") {
       const cwd = options?.cwd ?? "";
       return { stdout: opts.dirty?.has(cwd) ? " M file.ts\n" : "", stderr: "" };
@@ -153,6 +154,7 @@ describe("runBranchGoneRecovery", () => {
           stderr: "",
         };
       }
+      if (args[0] === "ls-files") return { stdout: "", stderr: "" };
       if (args[0] === "status") return { stdout: "", stderr: "" };
       if ((args[0] === "cherry" && args[1] === baseOid && args[2] === "feat/a")
         || (args[0] === "rev-list" && args[1] === "--min-parents=2" && args[2] === "feat/a" && args[3] === `^${baseOid}`)) {
@@ -345,6 +347,7 @@ describe("runBranchGoneRecovery", () => {
           stderr: "",
         };
       }
+      if (args[0] === "ls-files") return { stdout: "", stderr: "" };
       if (args[0] === "status") return { stdout: "", stderr: "" };
       if (args[0] === "cherry") throw new Error("graph failed");
       throw new Error(`unexpected git invocation: ${args.join(" ")}`);

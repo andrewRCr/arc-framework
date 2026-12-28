@@ -17,6 +17,7 @@ const head = "a".repeat(40);
 const subject = { kind: "errand", slug: "repair", claimId: "b".repeat(32) } as const;
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "arc-terminal-")); checkout = join(root, "repair"); await mkdir(checkout);
+  await writeFile(join(checkout, ".git"), "gitdir: elsewhere\n");
   await writeWorktreeMarker(checkout, { spawnedByArc: true, spawningIdentity: "andrew", createdAt: "2026-10-01T00:00:00Z",
     createdFor: subject, provisioning: "ready" });
 });
@@ -38,6 +39,7 @@ async function fixture(options: { dirty?: boolean; absent?: boolean; failedStatu
   };
   const exec: GitExec = async (_command, args) => {
     if (args[0] === "rev-parse") return { stdout: args.includes("--abbrev-ref") ? gitState.branch : gitState.head, stderr: "" };
+    if (args[0] === "ls-files") return { stdout: "", stderr: "" };
     if (args[0] === "status") {
       if (options.failedStatus) throw new Error("status failed");
       return { stdout: options.dirty ? " M changed\n" : "", stderr: "" };
