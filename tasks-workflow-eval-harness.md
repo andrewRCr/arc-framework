@@ -104,38 +104,25 @@ build will meet.
   the tools it is meant to have.
 
     - `[ ]` **1.4.a Start each role in a box of its own**
-        - The outer sandbox mounts a small launcher over the program the runner starts (`_find_bundled_cli`), with the
-          real program beside it. The launcher chooses the box by the folder it is started in.
-        - Build `test-first` (one behavior at a time):
-            - started in the trial's project, it opens the agent's box, and started anywhere else, the person's
-            - where a sandbox cannot start inside another, no batch starts
+        - `launcher.Trial` mounts a launcher over the program inside the SDK. It takes the project's folder as the agent
+          and any other as the person, and gives each its own home, temporary folder and view of processes.
+        - The sandbox's start check covers a sandbox inside a sandbox.
 
     - `[ ]` **1.4.b Show the agent its project and nothing of the runner's**
-        - Build `test-first` (one behavior at a time):
-            - from the agent's shell, no file and no process shows a fact, with the runner's task file, its result file,
-              the person's record and the person's command line all in place
-            - a process the agent leaves running is gone by the person's turn
-            - a second turn finds the first turn's record and temporary files
+        - A real dialog of the runner's shows it: with the task file, a result file, the person's record and the
+          person's command line in place, the agent's shell finds no fact. The result file is a made-up one, because the
+          runner writes its own only after the dialog.
 
     - `[ ]` **1.4.c Show the person none of the project, and offer it no tool**
-        - The launcher adds the empty tool list, since the runner refuses one in its settings.
-        - Build `test-first` (one behavior at a time):
-            - from the person's box, the project is not there
-            - the person's program is offered no tool
+        - The person starts in a temporary folder with no project and no tool.
 
     - `[ ]` **1.4.d Sort every tool a session is offered**
-        - The spec's three groups go in the one file for what differs by coding tool, which 1.5.b completes: approved,
-          removed by name, and offered but not approved. The account's connectors are off for every program in the
-          sandbox.
-        - Build `test-first` (one behavior at a time):
-            - an agent's session is offered the approved tools and none removed by name
-            - after a change to the lock, a tool in no group holds the next batch until it is placed
+        - The groups are in `codingtool.py`. `unplaced_tools` asks the locked program once what it offers, against a
+          stand-in now in `harness/standin.py`, and names any tool in no group. The batch has still to call it (2.3).
 
     - `[ ]` **1.4.e Search a prepared repository for the person's facts**
-        - Build `test-first` (one behavior at a time):
-            - 30 or more characters in a row from a fact, in any file or commit message, refuse the scenario before its
-              first trial
-            - a repository without them passes
+        - `hidden.search_repository` reads every file and every Git object, those no commit reaches included. The batch
+          has still to call it (2.3).
 
 ### `[ ]` **1.5 Run one trial an invocation and read its record — D3.3, D3.8, D3.13**
 
