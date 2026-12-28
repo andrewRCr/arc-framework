@@ -305,16 +305,9 @@ refusal fails without the observation wherever the store alone would merge the o
 
 - _Goal:_ After a failed start a person knows where the entry is and what to do next, and doing it works.
 
-- _Context:_ When the undo itself fails, `rollbackAfterRefusal` and `rollbackAfterFailure` give only the undo's reason,
-  and the return's own message sends the person to an abandon that refuses while there is no branch.
-
-    - The entry returns only when the start was fully undone, through the code an abandon uses (`prepareErrandReturn`).
-    - Follow each case below as its message says until the Errand runs.
-    - Build `test-first` (one behavior at a time):
-        - the checkout step fails and is undone: the entry returns, and the message says that it left the queue
-        - setup leaves a checkout or a marker behind: the Errand keeps its entry, and the message names what was left
-        - an edit brought the entry back to its inbox meanwhile: the Errand keeps its entry, and the message gives both
-          reasons. It says to put the first right and open the Errand again by its name alone
+- _Outcome:_ `open-rollback.ts` undoes the claim and `open-recovery-report.ts` words the result. The entry's place is in
+  the result as `entryRecovery`. After a spawned checkout is left behind, the retry it names carries `--isolate`, without
+  which the same Errand does not open again.
 
 ### `[x]` **3.6 The triage read — D1.8**
 
