@@ -40,3 +40,18 @@
 - _Captured during:_ `projection-team-scale` draft-design, 2026-11-10 (Owner-approved). Also raised to the
   project-manager session for triage, since the store-side costs reach beyond the projection.
 
+### `[ ]` **Correct the authority model expected of `goal-aware-direction`**
+
+- _Shapes:_ `§ Dependencies / Coordination, the goal-aware-direction bullet; per-record authorization.`
+- _Created:_ `2026-12-28`
+- _Id:_ `53840ab9`
+
+- _Observation:_ this draft expects `VECTOR.PROJECT`'s authority model to map onto server-side authorization unchanged.
+  That model was a role-gated write, an owner on each target and a recorded approval of each change, and
+  `goal-aware-direction` builds none of it. Its project document, `DIRECTION.PROJECT`, follows the project inbox's rule:
+  anyone who can push ARC's state can change the order, and the store's history shows who did.
+
+- _Approach:_ treat enforced permission to change a project's direction as a case for this unit's per-record
+  authorization, designed here, with no client-side model to carry over.
+
+- _Captured during:_ `goal-aware-direction` draft-design, the readiness pass.
