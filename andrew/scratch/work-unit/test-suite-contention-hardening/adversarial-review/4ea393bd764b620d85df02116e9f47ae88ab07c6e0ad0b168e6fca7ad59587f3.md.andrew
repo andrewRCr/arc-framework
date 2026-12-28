@@ -1,0 +1,131 @@
+findings:
+  - title: "A fitted factor of 1 can be a fallback with no measured ratio"
+    severity: major
+    locus: "spec-test-suite-contention-hardening.md §§1.1, 8.4 and SC19, Task 6.3.R:814–816, notes § Amendment A13:2069–2071"
+    evidence: >-
+      §1.1 specifies both a measured percentile and Linux's fallback. In packages/arc-framework/src/lib/time-limit-derivation/factors.ts:37–64,
+      `fitFactors` returns fitted with factor 1 for both zero ratios and a measured 1. Only the latter has a chosen
+      sample. In review-probes/a13-cases.mjs, a 400 ms Windows pass paired with a 500 ms Linux pass exactly at the
+      Linux floor contributes no ratio. Both fit a 2,000 ms class at factor 1.
+    rationale: >-
+      The cause is treating fitted status as evidence of measurement. With Windows currently at 2, one reader can
+      offer 1 and another withhold it. Even an absent platform passes the every-case test vacuously. Specify whether
+      a chosen ratio is required and give the withholding reason for an empty fit.
+    fails: "Design-audit mechanism validity and spec-review completeness. The rule cannot guarantee the measured candidate A13 describes."
+
+  - title: "Only a task note requires positive evidence for every affected case"
+    severity: major
+    locus: "Spec §§1.3–1.4, 6, 8.4 and SC19, tasks-test-suite-contention-hardening.md:781–783, 811–818, 982–985"
+    evidence: >-
+      Task 6.3 requires a qualifying pass per case. SC19 checks every passing sample. Under
+      packages/arc-framework/src/lib/time-limit-derivation/, `addRow` (samples.ts:87–111) omits skipped rows and
+      passes without durations, and `sampledPlatforms` (classes.ts:157–166) aggregates available passes. In review-probes/a13-cases.mjs,
+      a suite or default with a 400 ms pass and a skipped member fits 500 ms at margin 1.2. Another fixture fits
+      Windows at 1.5 with no stop hold on a case that failed an assertion there and passed only on Linux.
+    rationale: >-
+      The cause is conflating coverage of available samples with evidence for each case. An implementation can
+      ignore the skipped member or count a Linux pass toward a Windows decrease. Define the minimum evidence in
+      §8.4 and SC19, including whether a factor needs a pass on that platform from each case that ran there.
+    fails: "Spec-review reader independence, binding completeness and coherence with Task 6.3."
+
+  - title: "A hidden case can lose the limit the spec promises to preserve"
+    severity: major
+    locus: "Spec § Stated limits:835–837 against §§1.8, 6, 8.4 and Task 6.3.R:814–818"
+    evidence: >-
+      The stated limit preserves the case's limit until its fix and nightly proof. In
+      packages/arc-framework/src/lib/time-limit-derivation/timeouts.ts:173–190,238–252, `classifyRecord` skips
+      ordinary suite errors and `setApart` handles failed rows only. In review-probes/a13-cases.mjs a listed
+      Windows suite failure with a skipped child yielded no hold. The child's Linux pass fit a lower class.
+      Another case fitted Windows at 1.5, which would cut the hidden child's effective limit from 4,000 to 3,000 ms
+      even with its class unchanged.
+    rationale: >-
+      The cause is treating hidden cases like intentional skips and relying on a rolling window for a promise
+      spanning the success run. Even a local pass requirement for every case that ran misses this child.
+      Say how review protects hidden cases from indirect decreases. Re-read uncertain outcomes and state the
+      limit of any history that cannot be recovered.
+    fails: "Spec-review coherence and design-audit failure coverage. The ran-only rule bypasses the preservation promise."
+
+  - title: "Fixed test timeouts veto factor decreases on every complete whole-suite window"
+    severity: major
+    locus: "Spec §§1.9, 8.4 and SC19, Task 6.3.R:814–816, notes § Amendment A13:2069–2074"
+    evidence: >-
+      packages/arc-framework/__tests__/unit/test-timeout-metadata.test.ts:14–30 unconditionally registers two
+      unscaled cases included by vitest.config.ts:91–112 and .github/actions/full-portability-shard/action.yml:52–59.
+      In packages/arc-framework/src/lib/time-limit-derivation/, `reachOf` (declarations.ts:123–135) lists a checked
+      timer even at a unique location. `checkRows` (mapping-check.ts:49–64) makes listing and mapping mutually
+      exclusive. The synthetic index in review-probes/a13-cases.mjs reproduced a checked listing with no holds.
+    rationale: >-
+      The cause is requiring a class mapping even for a proven fixed timer the factor cannot change. Resolving
+      every ambiguous family would still leave both factors blocked. Missing reports can remove this obstacle.
+      Decide whether a uniquely established fixed timer satisfies the check or complete runs must always
+      withhold factors, and test that choice separately from unknown mappings.
+    fails: "Design-audit efficacy and proportionality. The check forecloses the ordinary reviewed decrease path for a known unaffected timer."
+
+  - title: "Task 5.5 still permits a file-specific exception to A13's all-runs rule"
+    severity: major
+    locus: "Tasks 5.5:680–684, 5.5.b:702–704 and 6.3.R:812–813 against spec §§6, 8.3–8.5 and SC19"
+    evidence: >-
+      The note lets the audit leave verify-integrity.test.ts to post-#1649 runs. Task 5.5.b requires the lifted
+      run. At its head 8bada63965, packages/arc-framework/lifted-run-plan.json:2981–3041 names seven Windows cases
+      from that file. The indexed-strategies case retains its file and full name in
+      packages/arc-framework/__tests__/integration/scripts/verify-integrity.test.ts:67,276. Under
+      packages/arc-framework/src/lib/time-limit-derivation/, `mapRows` (row-mapping.ts:285–302) groups across runs
+      by that identity and `slowestPasses` (slowest.ts:39–48) retains each platform's maximum.
+    rationale: >-
+      The cause is leaving selection open for one file in a mandatory input. A faster remeasurement adds a sample.
+      It cannot retire an older pass with the same key, which can affect both class and factor. Make remeasurement
+      additive or define the exception consistently through selection and replay.
+    fails: "Spec-review coherence and task-audit propagation. The task permits a different sample set from 6.3.R."
+
+  - title: "An unchanged run bypasses the final input check and retains an earlier record for new lists"
+    severity: major
+    locus: "Spec §§6, 8.4–8.6 and SC16, Tasks 6.3:788–795,807 and 6.6:847–848"
+    evidence: >-
+      In packages/arc-framework/src/lib/time-limit-derivation/derive.ts:128–152,367–376, `prepareRaises` returns
+      unchanged before `recordedOutput` and `applyPrepared`. The table is re-read before fetching reports.
+      packages/arc-framework/__tests__/unit/lib/time-limit-derivation/derive.test.ts:243–256 expects no final
+      checkout check and the previous record. `replayDerivation` in replay.ts:37–52 reads that record's runs.
+      Task 6.6 requires an unchanged tree while 6.3 calls for fresh lists and record-only replay.
+    rationale: >-
+      The cause is treating a no-raise result as having no new decision to validate. A fresh 400 ms pass can
+      support a decrease from 2,000 to 500 ms with no raise. A floor increased during the fetch can invalidate
+      it unseen, and replay uses the earlier window. Stop and re-read on input drift before offering decreases.
+      Specify whether unchanged lists are outside the replay guarantee or how their own record reaches replay.
+    fails: "Design-audit failure behavior, proportionality on races and spec-review coherence of the baseline and replay obligations."
+
+  - title: "The first planner's setup maximum cannot establish the full lifted hook floor"
+    severity: minor
+    locus: "notes-test-suite-contention-hardening.md:2075–2081, spec §§1.5, 7, 8.3 and Task 5.5.b:700–701"
+    evidence: >-
+      The notes credit `finishedSetupBound` through `prepareFirst` with enforcing the bound. In
+      packages/arc-framework/src/lib/time-limit-derivation/finished-setups.ts:54–74 it takes only beforeAll and
+      aroundAll in scopes with a passing child. At 8bada63965, packages/arc-framework/lifted-run-plan.json:3198–3219
+      includes a 600,000 ms beforeAll and a 900,000 ms removal-sweep.ts afterAll. Simulating a passing scope
+      returned 600,000 with no listing. The plan alone cannot prove teardown finished.
+    rationale: >-
+      The cause is equating inferred setup completion with every finished phase. A finished 900,000 ms teardown
+      would require that larger floor. This is minor because §1.5 and 5.5.b already require the full bound as a
+      reviewed input. Correcting the claim changes neither obligation. Check the lifted plan and outcomes and
+      re-read inconclusive phases before relying on the number.
+    fails: "Source-grounding behavior check on the amendment's account of the existing planner."
+
+  - title: "The factor rationale overstates which shortened helper stops will be listed"
+    severity: minor
+    locus: "Notes § Amendment A13:2072–2074 against spec §§1.6, 6 and Stated limits"
+    evidence: >-
+      The rationale says a subsequent stop is listed for an evidenced move. Under packages/arc-framework/,
+      __tests__/e2e/true-race.ts:56–68,91 passes a classed timeout to a worker and reports worker failure as an
+      exit code and stderr. `awaitGo` in race-worker.ts:61–68 throws an ordinary error. `timeLimitTimer` in
+      src/lib/portability-check/rule.ts:118–123 cannot identify this as a helper stop.
+    rationale: >-
+      The cause is assuming every shortened timer exposes a classified error. Qualify the rationale to cover
+      recognizable stops in recorded runs. This is minor because the spec already states the loss and correcting
+      the claim changes no task or spec requirement.
+    fails: "Source-grounding behavior check on the claimed follow-up for unmeasured helper limits."
+
+withstood:
+  - "The aggregation can include named runs alongside nights. An 800 ms pass ruled out the 500 ms class a 400 ms pass alone would allow."
+  - "The post-raise baseline and separate trials are coherent. For a 600 ms pass at margin 1.2, 500 × 2 and 1,000 × 1 each cover it. Their combination fails, which justifies §1.8's joint recheck."
+  - "With the floor supplied, synthetic bindings for all three project hook defaults resolved. At 320,000 ms, `protectedBreaches` accepted factor 2 and rejected 1.8 at each 600,000 ms floor."
+
+verdict: "At 8919f91b26, this independent review finds that A13 settles the post-raise comparison and protection of supplied hook floors, but eligibility, the first run's sample set and list-only evidence remain unsettled."
