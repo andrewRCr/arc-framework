@@ -211,6 +211,14 @@ it("commits the independently expected raises and record, then replays the saved
   expect(edited).toContain('])("array each %s", () => {}, timeLimit("interim15s"))');
   expect(edited).toBe(expected);
 
+  expect(readListingLines(writeStdout)[0]).toEqual({
+    category: "what could come down", status: "listed", items: [
+      { kind: "factor-withheld", platform: "darwin", from: 1, fitted: 1, reason: "fit-not-lower" },
+      { kind: "factor-withheld", platform: "win32", from: 2, fitted: 2, reason: "fit-not-lower" },
+      { kind: "factor-withheld", platform: "linux", from: 1, reason: "fixed-linux-factor" },
+    ],
+  });
+
   git("checkout", "--quiet", "--detach", sourceRevision);
   const before = snapshot();
   const replay = run(["--replay", resultFile], replayPort());

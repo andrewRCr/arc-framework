@@ -3,8 +3,8 @@
 import type { TimeLimitTable } from "../test-cost/time-limit.js";
 import type { FactorPlatform } from "./arithmetic.js";
 import type { LimitDeclaration, OrderedLimitPair, PairSide } from "./classes.js";
-import { FIT_PLATFORMS, limitsOf } from "./limits.js";
-import { brokenPairs, type ClassOf } from "./pairs.js";
+import { FIT_PLATFORMS, limitsOf, type PlatformLimits } from "./limits.js";
+import { pairLimitsAt } from "./pairs.js";
 import type { Listed } from "./plan.js";
 import { resolveReference, type DeclarationReference, type Resolved } from "./references.js";
 import type { RowMapping } from "./row-mapping.js";
@@ -60,22 +60,27 @@ export function resolveReview({ floors: reviewedFloors, reviewedInputs }: Pick<D
   return { declarations, pairs, unresolved };
 }
 
+/** a floor or ordered pair broken by a set of effective limits */
+export type ProtectedBreach = Extract<Listed, { kind: "below-floor" | "pair-out-of-order" }>;
+
 /** the protected floors or pairs a table and set of declarations break */
-export function protectedBreaches(table: TimeLimitTable, { declarations, pairs }: ReviewedLimits): Listed[] {
-  const current = new Map(declarations.map(({ id, className }) => [id, className]));
-  const classOf: ClassOf = id => {
-    const name = current.get(id);
-    if (name === undefined) throw new Error(`No time-limit declaration ${id}. Repair the reference and retry.`);
-    return name;
+export function protectedBreaches(table: TimeLimitTable, { declarations, pairs }: Pick<ReviewedLimits, "declarations" | "pairs">,
+  effective: (site: LimitDeclaration) => PlatformLimits = ({ className }) => limitsOf(table, className)): ProtectedBreach[] {
+  const current = new Map(declarations.map(site => [site.id, site]));
+  const limitAt = (id: string, platform: FactorPlatform): number => {
+    const site = current.get(id);
+    if (site === undefined) throw new Error(`No time-limit declaration ${id}. Repair the reference and retry.`);
+    return effective(site)[platform];
   };
   return [
-    ...declarations.flatMap(({ id, className, floors = {} }) =>
-      Object.entries(floors).flatMap(([key, floorMs]): Listed[] => {
+    ...declarations.flatMap(({ id, floors = {} }) =>
+      Object.entries(floors).flatMap(([key, floorMs]): ProtectedBreach[] => {
         const platform = key as FactorPlatform;
-        const currentMs = limitsOf(table, className)[platform];
+        const currentMs = limitAt(id, platform);
         return currentMs >= floorMs ? [] : [{ kind: "below-floor", id, platform, floorMs, currentMs, writtenMs: currentMs }];
       })),
-    ...brokenPairs(table, classOf, pairs.flatMap(pair => (pair.platforms ?? FIT_PLATFORMS).map(platform => ({ pair, platform }))))
-      .map((limits): Listed => ({ kind: "pair-out-of-order", ...limits })),
+    ...pairs.flatMap(pair => (pair.platforms ?? FIT_PLATFORMS).map(platform => pairLimitsAt({ pair, platform }, limitAt)))
+      .filter(({ outerMs, innerMs }) => outerMs <= innerMs)
+      .map((limits): ProtectedBreach => ({ kind: "pair-out-of-order", ...limits })),
   ];
 }

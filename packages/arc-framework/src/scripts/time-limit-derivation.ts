@@ -6,7 +6,7 @@ import { configDefaults } from "vitest/config";
 import { isMainModule } from "../lib/main-module.mjs";
 import { deriveAndWrite, readCheckoutKnownFailures, type DerivationPorts, type WriteOptions } from "../lib/time-limit-derivation/derive.js";
 import { githubDerivationPort } from "../lib/time-limit-derivation/github.js";
-import { listingLines, type DerivationLists } from "../lib/time-limit-derivation/output-lists.js";
+import { canonicalJson, listingLines, type DerivationLists } from "../lib/time-limit-derivation/output-lists.js";
 import type { NamedDerivationRun, RunWindow } from "../lib/time-limit-derivation/runs.js";
 import { describeReading, readDerivation } from "../lib/time-limit-derivation/reading.js";
 import { replayDerivation, type ReplayResult } from "../lib/time-limit-derivation/replay.js";
@@ -102,6 +102,9 @@ function runWrite(args: readonly string[], command: DerivationCommand): number {
   const options = parseOptions(args, true);
   if (options === undefined) return usageError(command);
   const result = listOutcome(() => command.write(options), command);
+  if (result.status === "unchanged") {
+    command.stdout(`${canonicalJson({ category: "runs and attempts read", runs: result.runsRead })}\n`);
+  }
   if (result.status !== "stopped") return 0;
   command.stderr(`${result.reason}\n`);
   return 1;

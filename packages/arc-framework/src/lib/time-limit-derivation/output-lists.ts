@@ -3,6 +3,7 @@
 import { compareText } from "./arithmetic.js";
 
 const categories = [
+  ["comeDown", "what could come down"],
   ["hangs", "suspected hangs"],
   ["stopLimits", "helper and hook limits a stop reached"],
   ["runErrors", "time limits that ended no test"],

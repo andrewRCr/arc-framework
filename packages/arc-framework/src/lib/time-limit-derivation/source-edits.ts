@@ -59,6 +59,8 @@ export interface SourceEdits {
   /** every class an edit names that the table lacks, by Linux value, for the table write to add */
   readonly added: readonly FitClass[];
   readonly listed: readonly EditListing[];
+  /** the calls at which an explicit class now replaces the project default */
+  readonly placedDefaults?: readonly { readonly registration: string; readonly className: string }[];
   /** in first mode, the classes successfully placed at calls that inherit their default */
   readonly placedDefaultClasses?: readonly string[];
   /** in first mode, the IDs of declarations whose own class change could not be written */
@@ -464,11 +466,11 @@ function placements(context: Context, rewrites: readonly Rewritten[]): { readonl
 
 // a file whose added limits do not all read back, beside the other edits in it, keeps none of them nor their import
 function callLimits(context: Context, rewrites: readonly Rewritten[]):
-  { written: Written[]; listed: EditListing[]; classes: string[] } {
+  { written: Written[]; listed: EditListing[]; classes: string[]; placed: NonNullable<SourceEdits["placedDefaults"]>[number][] } {
   const { placed, listed } = placements(context, rewrites);
   const written: Written[] = [];
-  const classes = new Set<string>();
   const unread: EditListing[] = [];
+  const applied: NonNullable<SourceEdits["placedDefaults"]>[number][] = [];
   for (const file of new Set(placed.map(({ edit }) => edit.file))) {
     const own = placed.filter(({ edit }) => edit.file === file);
     const importer = own.find(({ imports }) => imports)?.module;
@@ -476,10 +478,11 @@ function callLimits(context: Context, rewrites: readonly Rewritten[]):
     const edits = [...rewrites, ...added].flatMap(({ edit }) => edit.file === file ? [edit] : []);
     if (readsBack(context, file, edits, own)) {
       written.push(...added);
-      for (const { to } of own) classes.add(to.name);
+      for (const { to, unread: { id: registration } } of own) applied.push({ registration, className: to.name });
     } else unread.push(...own.map(({ unread: listing }) => listing));
   }
-  return { written, listed: [...listed, ...unread], classes: [...classes].sort(compareText) };
+  const classes = [...new Set(applied.map(({ className }) => className))].sort(compareText);
+  return { written, listed: [...listed, ...unread], classes, placed: applied };
 }
 
 // each class the edits name that the table lacks, once by name
@@ -520,6 +523,7 @@ export function planSourceEdits(input: SourceEditInput): SourceEdits {
       || left.start - right.start),
     rewritten: rewrites.map(({ id, to }) => ({ id, className: to.name })),
     added: additions(input.table, written),
+    ...calls.placed.length === 0 ? {} : { placedDefaults: calls.placed },
     ...input.firstDerivation === true ? { placedDefaultClasses: calls.classes, unwritten: refused.map(({ id }) => id) } : {},
     listed: [...refused, ...calls.listed]
       .sort((left, right) => compareText(left.id, right.id) || compareText(left.reason, right.reason)),

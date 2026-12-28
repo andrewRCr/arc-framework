@@ -50,7 +50,7 @@ export function replayDerivation(result: DerivationTableFile, ports: DerivationP
       return stopped(error instanceof Error ? error.message : String(error), reportLists(reading));
     }
     const liftCaps = new Map(runs.flatMap(({ id, liftCapMs }) => liftCapMs === undefined ? [] : [[id, liftCapMs] as const]));
-    const computed = computeDerivation({ table, reading, readAt, locatingRunId, liftCaps }, ports);
+    const computed = computeDerivation({ table, reading, readAt, locatingRunId, liftCaps, knownFailures }, ports);
     if (computed.status === "stopped") return computed;
     const actual = computed.status === "ready" ? computed.output.table.derivation.outputDigest : null;
     const lists = computed.status === "ready" ? computed.output.lists : computed.lists;

@@ -3,9 +3,10 @@
 import { KNOWN_FAILURES_FILE, readKnownFailures, type KnownFailureEntry } from "../portability-known-failures.js";
 import { TIME_LIMIT_LIFT_MULTIPLIER, type TimeLimitTable } from "../test-cost/time-limit.js";
 import { checkFitSettings, FACTOR_PLATFORM, type FactorPlatform, type TimeLimitFitSettings } from "./arithmetic.js";
+import type { ComeDownDeclaration } from "./come-down.js";
 import { scanClassCalls } from "./class-calls.js";
 import { declarationSites, spotId } from "./declarations.js";
-import { collectCaseStopLists, collectPlanLists, reportLists } from "./derivation-lists.js";
+import { collectCaseStopLists, collectComeDownList, collectPlanLists, reportLists } from "./derivation-lists.js";
 import { finishedSetupBound } from "./finished-setups.js";
 import { planFirstDerivation, type FirstDerivationInput, type FirstDerivationListing,
   type FirstDerivationResult, type FirstDerivationSite } from "./first-derivation.js";
@@ -17,8 +18,9 @@ import type { Listed } from "./plan.js";
 import { planRaises } from "./raise.js";
 import { readDerivation, type DerivationReading } from "./reading.js";
 import { outputDigest, recordRuns, type DerivationOutput } from "./record.js";
+import { declarationReference } from "./references.js";
 import { protectedBreaches, resolveReview, type ReviewedLimits } from "./reviewed-limits.js";
-import { mapRows, type RowMapping } from "./row-mapping.js";
+import { mapRows, type MappedDeclaration, type RowMapping } from "./row-mapping.js";
 import type { RunWindow } from "./runs.js";
 import type { CaseKey } from "./slowest.js";
 import type { SourceChanges } from "./source-changes.js";
@@ -56,6 +58,15 @@ export interface DerivationStop {
 
 /** return a stop with the evidence collected by that point */
 export function stopped(reason: string, lists: Readonly<DerivationLists> = {}, conflicts?: readonly unknown[]): DerivationStop {
+  if (lists.comeDown !== undefined || lists.reached?.comeDown !== undefined) {
+    const other = { ...lists };
+    const reached = { ...lists.reached };
+    delete other.comeDown;
+    delete reached.comeDown;
+    if (Object.keys(reached).length > 0) other.reached = reached;
+    else delete other.reached;
+    lists = other;
+  }
   if (conflicts === undefined) return { status: "stopped", reason, lists };
   const withRefusal = lists.conflicts === undefined
     ? { ...lists, reached: { ...lists.reached, conflicts: [...lists.reached?.conflicts ?? [], ...conflicts] } }
@@ -76,6 +87,7 @@ export function readCheckoutKnownFailures(files: Pick<SourceFiles, "read">): rea
 export interface UnchangedDerivation {
   readonly status: "unchanged";
   readonly written: readonly [];
+  readonly runsRead: readonly Pick<DerivationReading["runs"][number], "id" | "attempt">[];
   readonly record: DerivationRecord;
   readonly lists: Readonly<DerivationLists>;
 }
@@ -102,6 +114,7 @@ export interface DerivationInput {
   readonly readAt: string;
   readonly locatingRunId?: string;
   readonly liftCaps?: ReadonlyMap<string, number>;
+  readonly knownFailures?: readonly KnownFailureEntry[];
 }
 
 /** compute the write against a reading and the source, without changing any file */
@@ -135,7 +148,7 @@ interface DerivationContext {
   readonly index: TestSourceIndex;
   readonly reviewed: ReviewedLimits;
   readonly source: TestSourcePort;
-  readonly lists: DerivationLists;
+  readonly lists: ReturnType<typeof reportLists>;
 }
 
 function recordedOutput({ input: { reading, readAt, liftCaps }, mapping, lists }: DerivationContext,
@@ -145,6 +158,42 @@ function recordedOutput({ input: { reading, readAt, liftCaps }, mapping, lists }
   const output = { table: { ...next, derivation }, classes, lists };
   return { status: "ready", output: { ...output,
     table: { ...next, derivation: { ...derivation, outputDigest: outputDigest(output) } } }, edits };
+}
+
+function afterPlacements(site: MappedDeclaration, applied: ComeDownDeclaration,
+  placed: ReadonlyMap<string, string>): ComeDownDeclaration[] {
+  if (site.kind !== "default" || placed.size === 0) return [applied];
+  const explicit: ComeDownDeclaration[] = [];
+  const inherited: CaseKey[] = [];
+  for (const { registration, cases } of site.calls) {
+    const className = placed.get(registration);
+    const [first] = cases;
+    if (className === undefined || first === undefined) inherited.push(...cases);
+    else explicit.push({ id: registration, kind: "case", className, cases,
+      reference: { kind: "call", file: first.file, cases: cases.map(({ fullName }) => fullName) } });
+  }
+  return [{ ...applied, cases: inherited }, ...explicit];
+}
+
+function collectLowerings({ input: { reading, knownFailures = [], table: before }, mapping, lists, settings, index,
+  reviewed }: DerivationContext, table: TimeLimitTable, edits: SourceEdits): void {
+  const rewritten = new Map(edits.rewritten.map(({ id, className }) => [id, className]));
+  const placed = new Map(edits.placedDefaults?.map(({ registration, className }) => [registration, className]));
+  const floors = new Map(reviewed.declarations.map(({ id, floors: limits }) => [id, limits ?? {}]));
+  const declarations = mapping.declarations.flatMap(site => {
+    const className = rewritten.get(site.id);
+    const folded = before.derivation.sourceRevision === null && className !== undefined;
+    const windowsMultiplier = site.nested === undefined || folded ? undefined
+      : site.nested.effectiveMs.win32 / limitsOf(before, site.className).win32;
+    const named = declarationReference(site);
+    const applied = { ...site, className: className ?? site.className, floors: floors.get(site.id) ?? {},
+      ..."reference" in named ? named : {},
+      ...windowsMultiplier === undefined ? {} : { windowsMultiplier },
+    };
+    return afterPlacements(site, applied, placed);
+  });
+  collectComeDownList(lists, { table, settings, declarations, reading, held: lists.held, mapping,
+    knownFailures, index, pairs: reviewed.pairs });
 }
 
 function prepareRaises(context: DerivationContext): PreparedDerivation | UnchangedDerivation | DerivationStop {
@@ -163,7 +212,9 @@ function prepareRaises(context: DerivationContext): PreparedDerivation | Unchang
   const edits = planSourceEdits({ plan, mapping, index, port: source, table: prior, readAt });
   lists.unmapped = [...lists.unmapped ?? [], ...edits.listed];
   if (edits.edits.length === 0 && FIT_PLATFORMS.every(platform => plan.factors[platform] === table.factors[platform])) {
-    return { status: "unchanged", written: [], record: table.derivation, lists };
+    collectLowerings(context, prior, edits);
+    return { status: "unchanged", written: [], record: table.derivation, lists,
+      runsRead: reading.runs.map(({ id, attempt }) => ({ id, attempt })) };
   }
   const rewritten = new Map(edits.rewritten.map(({ id, className }) => [id, className]));
   const after = declarations.map(declaration => ({
@@ -176,6 +227,7 @@ function prepareRaises(context: DerivationContext): PreparedDerivation | Unchang
   if (broken.length > 0 || plan.listed.some(({ kind }) => kind === "class-over-ceiling")) {
     return stopped("The proposed write breaks a floor, pair or ceiling. Repair the listed limits and retry.", lists, broken);
   }
+  collectLowerings(context, toTimeLimitTable(next), edits);
   return recordedOutput(context, next, after.map(({ id, className }) => ({ id, className })), edits);
 }
 
@@ -338,6 +390,7 @@ function prepareFirst(context: DerivationContext): PreparedDerivation | Derivati
   const next = { ...table, classes: { ...final.classes }, factors: final.factors, hookClass };
   const breaches = firstBreaches(next, reviewed, after, retainedNested, settings.ceilingMs);
   if (breaches.length > 0) return stopped(reason, lists, breaches);
+  collectLowerings(context, toTimeLimitTable(next), edits);
   return recordedOutput(context, next, after.map(({ id, className }) => ({ id, className })), edits);
 }
 
@@ -400,11 +453,12 @@ export function deriveAndWrite(options: WriteOptions, ports: DerivationPorts): W
     if (files.read(TABLE_FILE) !== text) return stopped(`The checkout's ${TABLE_FILE} changed during the read. Restore a clean checkout and retry.`);
     const settings = requireTableSettings(table.settings);
     checkFitSettings(toTimeLimitFitSettings(settings));
-    const reading = readDerivation({ ...options, nights: settings.nights }, readCheckoutKnownFailures(files), runs);
+    const knownFailures = readCheckoutKnownFailures(files);
+    const reading = readDerivation({ ...options, nights: settings.nights }, knownFailures, runs);
     const cap = options.liftCapMs;
     const liftCaps = new Map((options.namedRuns ?? []).flatMap(({ id, kind }) =>
       kind === "lifted" && cap !== undefined ? [[id, cap] as const] : []));
-    const computed = computeDerivation({ ...options, table, reading, readAt, liftCaps }, ports);
+    const computed = computeDerivation({ ...options, table, reading, readAt, liftCaps, knownFailures }, ports);
     return computed.status === "ready" ? applyPrepared(computed, ports) : computed;
   } catch (error) {
     return stopped(error instanceof Error ? error.message : String(error));

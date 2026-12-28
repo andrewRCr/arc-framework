@@ -54,6 +54,11 @@ function sitesOf(source: LimitSource): string[] {
 export function referenceOf(id: string, { declarations }: Declarations): Referenced {
   const declaration = declarations.find(item => item.id === id);
   if (declaration === undefined) return { refused: "unnamed" };
+  return declarationReference(declaration);
+}
+
+/** name an already identified declaration across line shifts */
+export function declarationReference(declaration: MappedDeclaration): Referenced {
   const { binding, kind, call, cases } = declaration;
   if (binding !== undefined) return { reference: { kind: "binding", file: binding.file, name: binding.name } };
   if (kind === "hook" || kind === "helper" || kind === "default") return { refused: kind };

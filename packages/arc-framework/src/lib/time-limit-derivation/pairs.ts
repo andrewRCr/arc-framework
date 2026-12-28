@@ -26,15 +26,17 @@ export function pairSideId(side: PairSide): string {
   return typeof side === "string" ? side : side.fixed;
 }
 
-function effectiveMs(table: TimeLimitTable, classOf: ClassOf, side: PairSide, platform: FactorPlatform): number {
-  return typeof side === "string" ? limitsOf(table, classOf(side))[platform] : side.ms;
+/** read a pair's effective limits, including any extra scaling of its classed sides */
+export function pairLimitsAt({ pair: { outer, inner }, platform }: PlatformPair,
+  classLimit: (id: string, platform: FactorPlatform) => number): PairLimits {
+  const effectiveMs = (side: PairSide): number => typeof side === "string" ? classLimit(side, platform) : side.ms;
+  return { outer: pairSideId(outer), inner: pairSideId(inner), platform,
+    outerMs: effectiveMs(outer), innerMs: effectiveMs(inner) };
 }
 
 /** a pair's outer and inner effective limits on its platform */
-export function pairLimits(table: TimeLimitTable, classOf: ClassOf, { pair, platform }: PlatformPair): PairLimits {
-  const { outer, inner } = pair;
-  return { outer: pairSideId(outer), inner: pairSideId(inner), platform,
-    outerMs: effectiveMs(table, classOf, outer, platform), innerMs: effectiveMs(table, classOf, inner, platform) };
+export function pairLimits(table: TimeLimitTable, classOf: ClassOf, entry: PlatformPair): PairLimits {
+  return pairLimitsAt(entry, (id, platform) => limitsOf(table, classOf(id))[platform]);
 }
 
 /** split each pair on each platform by whether its outer limit is above its inner one */

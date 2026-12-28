@@ -95,6 +95,15 @@ it("replays the committed first write from its table and refuses a changed archi
       write: options => deriveAndWrite(options, ports),
     });
     expect(written).toMatchObject({ exit: 0, stderr: "" });
+    expect(readListingLines(written.stdout)[0]).toEqual({
+      category: "what could come down", status: "listed", items: [
+        { kind: "factor-withheld", platform: "win32", from: 2, fitted: 2, reason: "fit-not-lower" },
+        { kind: "declaration", id: `${testFile}:5:39`, from: "derived2000ms", to: "derived1000ms",
+          reference: { kind: "call", file: testFile, cases: ["nested"] } },
+        { kind: "factor-withheld", platform: "darwin", from: 1, reason: "no-measured-ratio" },
+        { kind: "factor-withheld", platform: "linux", from: 1, reason: "fixed-linux-factor" },
+      ],
+    });
     const result = readTableFile(readFileSync(join(checkout, TABLE_FILE), "utf8"));
     // 3000 ms nested on Windows fits 2 × 2000. the 6000 ms capped setup fits 2 × 4000.
     expect(files.read(testFile)).toContain('it("nested", () => {}, timeLimit("derived2000ms"));');

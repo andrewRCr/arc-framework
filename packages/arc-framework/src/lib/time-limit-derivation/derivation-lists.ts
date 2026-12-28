@@ -1,15 +1,16 @@
 /** collect the categories as reports, mapping and planning become available */
 
+import { comeDownItems, type ComeDownInput } from "./come-down.js";
 import type { FirstDerivationCause, FirstDerivationListing } from "./first-derivation.js";
 import type { DerivationLists } from "./output-lists.js";
 import type { Listed } from "./plan.js";
 import type { DerivationReading } from "./reading.js";
 import type { ReviewedLimits } from "./reviewed-limits.js";
 import type { RowMapping } from "./row-mapping.js";
-import { readCaseStops, readStopEvidence } from "./stops.js";
+import { readCaseStops, readStopEvidence, type HeldCase } from "./stops.js";
 
 /** collect listings independent of the source and the plan */
-export function reportLists(reading: DerivationReading): DerivationLists {
+export function reportLists(reading: DerivationReading): DerivationLists & { readonly held: readonly HeldCase[] } {
   const { held, listedRunErrors, listed } = readStopEvidence(reading);
   return { held, runErrors: listedRunErrors, ...listed.length === 0 ? {} : { reached: { stopLimits: listed } } };
 }
@@ -50,4 +51,10 @@ export function collectCaseStopLists(lists: DerivationLists, reading: Derivation
   lists.stopLimits = [...lists.reached?.stopLimits ?? [], ...cases.listed.filter(item => item.kind !== "too-slow")];
   delete lists.reached?.stopLimits;
   lists.conflicts = [...lists.conflicts ?? [], ...cases.listed.filter(item => item.kind === "too-slow")];
+}
+
+
+/** complete the come-down category once the run's final table and classes are known */
+export function collectComeDownList(lists: DerivationLists, input: ComeDownInput): void {
+  lists.comeDown = comeDownItems(input);
 }

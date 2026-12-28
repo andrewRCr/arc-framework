@@ -29,13 +29,13 @@ const runError = { kind: "run-error-limit", platform: "Windows", runId: "200",
   firstLine: "Test timed out in 5000ms." };
 
 function listed(runErrors: readonly unknown[] = []): DerivationLists {
-  return { hangs: [], stopLimits: [], runErrors, conflicts: [], unmapped: [], held: [], defaults: [], other: [] };
+  return { comeDown: [], hangs: [], stopLimits: [], runErrors, conflicts: [], unmapped: [], held: [], defaults: [], other: [] };
 }
 
 function writing(expected: WriteOptions, status: "written" | "unchanged", lists: DerivationLists): DerivationCommand["write"] {
   return options => {
     if (!isDeepStrictEqual(options, expected)) throw new Error(`Unexpected write options: ${JSON.stringify(options)}`);
-    return status === "written" ? { status, record, written: ["changed.ts"], lists } : { status, record, written: [], lists };
+    return status === "written" ? { status, record, written: ["changed.ts"], lists } : { status, record, written: [], lists, runsRead: [] };
   };
 }
 
@@ -71,9 +71,12 @@ it.each([
   });
 
   expect(actual).toMatchObject({ exit: 0, stderr: "" });
-  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed", categories: {
-    "time limits that ended no test": { items: [runError] },
-  } }));
+  expect(readListingLines(actual.stdout)).toEqual([
+    ...expectedListingLines({ defaultStatus: "listed", categories: {
+      "time limits that ended no test": { items: [runError] },
+    } }),
+    ...status === "unchanged" ? [{ category: "runs and attempts read", runs: [] }] : [],
+  ]);
 });
 
 it("accepts --write alone and leaves the window length to the table", () => {
@@ -82,17 +85,21 @@ it("accepts --write alone and leaves the window length to the table", () => {
   });
 
   expect(actual).toMatchObject({ exit: 0, stderr: "" });
-  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed" }));
+  expect(readListingLines(actual.stdout)).toEqual([
+    ...expectedListingLines({ defaultStatus: "listed" }),
+    { category: "runs and attempts read", runs: [] },
+  ]);
 });
 
 it.each([{ flags: ["--write"] }, { flags: ["--write", "--first"] }])(
   "prints a write stop's categories and remedy for $flags", ({ flags }) => {
     const reason = "Restore the source revision and retry.";
     const conflicts = [{ kind: "tree", files: ["vitest.config.ts"] }];
-    const actual = run(flags, { write: () => ({ status: "stopped", reason, lists: { ...listed(), conflicts } }) });
+    const actual = run(flags, { write: () => stopped(reason, { ...listed(), conflicts }) });
 
     expect(actual).toMatchObject({ exit: 1, stderr: `${reason}\n` });
     expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed", categories: {
+      "what could come down": { status: "unavailable" },
       "cases too slow for the ceiling and changes the script could not make consistent": { items: conflicts },
     } }));
   });

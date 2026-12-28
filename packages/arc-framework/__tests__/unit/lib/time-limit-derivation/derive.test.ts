@@ -152,6 +152,15 @@ const unmappedUnknown = {
 };
 
 const emptyLists = { hangs: [], stopLimits: [], runErrors: [], conflicts: [], unmapped: [], held: [], defaults: [], other: [] };
+const fixedLinux = { kind: "factor-withheld", platform: "linux", from: 1, reason: "fixed-linux-factor" };
+const fittedWindows = { kind: "factor-withheld", platform: "win32", from: 2, fitted: 2, reason: "fit-not-lower" };
+const noMacRatio = { kind: "factor-withheld", platform: "darwin", from: 1, reason: "no-measured-ratio" };
+const lowerOuter = { kind: "declaration", id: `${testPath}:4:15`, from: "derived2000ms", to: "derived1000ms",
+  reference: { kind: "binding", file: testPath, name: "OUTER" } };
+const lowerInner = { kind: "declaration", id: `${testPath}:7:38`, from: "derived2000ms", to: "derived1000ms",
+  reference: { kind: "call", file: testPath, cases: ["inner"] } };
+const lowerMac = { kind: "factor", platform: "darwin", from: 1, to: 0.5,
+  note: "Shortens every classed limit on this platform that no sample measures, including helper limits." };
 
 it.each(["later", "first", "replay"])("keeps report and mapping evidence at a reviewed-reference stop in %s", mode => {
   const reference = { kind: "binding", file: testPath, name: "MISSING" } as const;
@@ -381,6 +390,20 @@ it("lists an unlocated row and leaves the exact table bytes and previous record 
   expect(files.get(tablePath)).toBe(original);
 });
 
+it("prints the runs and attempts read by an unchanged write beside its categories", () => {
+  const { ports, files, writes } = fixture();
+  const result = runCommand(["--write", "--run", "120"], ports);
+
+  expect(result).toMatchObject({ exit: 0, stderr: "" });
+  expect(readListingLines(result.stdout).at(-1)).toEqual({
+    category: "runs and attempts read", runs: [
+      { id: "90", attempt: 1 }, { id: "80", attempt: 1 }, { id: "120", attempt: 1 },
+    ],
+  });
+  expect(writes).toEqual([]);
+  expect(files.get(tablePath)).toBe(writeTableFile(prior));
+});
+
 it.each([
   { description: "the newest night", locatingRunId: undefined, expectedLocator: "90" },
   { description: "the requested dispatch", locatingRunId: "120", expectedLocator: "120" },
@@ -412,7 +435,7 @@ it.each([
       outputDigest: null,
     } };
   const reportRuns = ["110", "120", "90"];
-  const lists = { ...emptyLists,
+  const lists = { ...emptyLists, comeDown: [fixedLinux, fittedWindows, noMacRatio],
     unmapped: [{ ...unmappedUnknown,
       origins: reportRuns.flatMap(runId => unmappedUnknown.origins.map(origin => ({ ...origin, runId }))) }],
     held: [{ ...heldUnknown,
@@ -477,6 +500,7 @@ it("prints the completed conflicts with both a plan item and the checkout refusa
   const result = runCommand(["--write"], { ...ports, tree: { ...ports.tree, differences: () => [changedFile] } });
 
   expect(result).toMatchObject({ exit: 1, stderr: expect.stringContaining("Restore a clean checkout") });
+  expect(readListingLines(result.stdout)[0]).toEqual({ category: "what could come down", status: "unavailable", items: [] });
   expect(readListingLines(result.stdout)).toContainEqual({
     category: "cases too slow for the ceiling and changes the script could not make consistent", status: "listed",
     items: expect.arrayContaining([
@@ -639,10 +663,11 @@ it.each([
 
 it.each([
   { mode: "later", args: ["--write"], make: () => fixture(prior, testSource, 3000), evidence: {
+    "what could come down": { items: [fittedWindows, noMacRatio, fixedLinux] },
     "rows it could not map": { items: [unmappedUnknown] }, "cases held off the come-down list": { items: [heldUnknown] },
   } },
   { mode: "first", args: ["--write", "--first", "--lifted", "110", "--lift-cap", "6000"], make: () => firstFixture(),
-    evidence: {} },
+    evidence: { "what could come down": { items: [fittedWindows, lowerOuter, lowerInner, lowerMac, fixedLinux] } } },
 ])("prints the expected $mode lists and replays them from a saved record with reversed archives", ({ args, make, evidence }) => {
   const { ports, files } = make();
   const original = new Map(files);
@@ -716,8 +741,9 @@ it("writes the complete ladder, every site's class and the cap with the first re
         archives: [archive(windowsReport)], liftCapMs: 6000 },
     ] },
   };
-  expect(result.lists).toEqual(emptyLists);
-  const digest = outputDigest({ table: expected, lists: emptyLists, classes: [
+  const lists = { ...emptyLists, comeDown: [lowerInner, fixedLinux, fittedWindows, lowerMac] };
+  expect(result.lists).toEqual(lists);
+  const digest = outputDigest({ table: expected, lists, classes: [
     { id: `${testPath}:4:15`, className: "derived4000ms" },
     { id: `${testPath}:7:38`, className: "derived2000ms" },
     { id: `${testPath}:8:19`, className: "derived4000ms" },

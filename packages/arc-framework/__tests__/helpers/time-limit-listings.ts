@@ -9,6 +9,7 @@ export function expectedListingLines({ defaultStatus, categories = {} }: {
   readonly categories?: Partial<Record<string, { readonly status?: ListingStatus; readonly items?: readonly unknown[] }>>;
 }): unknown[] {
   return [
+    "what could come down",
     "suspected hangs",
     "helper and hook limits a stop reached",
     "time limits that ended no test",

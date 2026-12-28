@@ -42,6 +42,7 @@ const reordered: DerivationOutput = {
   table: { ...table, factors: { darwin: 1, win32: 2, linux: 1 }, classes: { slow: 200, quick: 100 } },
 };
 const categoryFixture = [
+  '{"category":"what could come down","status":"unavailable","items":[]}',
   '{"category":"suspected hangs","status":"listed","items":[]}',
   '{"category":"helper and hook limits a stop reached","status":"unavailable","items":[]}',
   '{"category":"time limits that ended no test","status":"unavailable","items":[]}',
@@ -72,7 +73,7 @@ it("serializes the table’s own output digest as null before hashing", () => {
 });
 
 it("matches the SHA-256 of the fixed canonical UTF-8 output", () => {
-  expect(outputDigest(output)).toBe("sha256:60d2c350b23e85dbfb1169ca9c0cf68399cb367984ab075c4b0b7bbc64aee811");
+  expect(outputDigest(output)).toBe("sha256:deb65953320bac6783d276a473b931b349037c10b37f77469705101d056c041f");
 });
 
 it("keeps the output digest stable when keys and listings are reordered", () => {
@@ -90,6 +91,7 @@ it.each([
     { id: "105", attempt: 1, headSha: revision, kind: "night", platforms: ["Linux"], archives: [linuxArchive] },
   ] } } }],
   ["a listing", { lists: { ...output.lists, other: [...output.lists.other ?? [], "another notice"] } }],
+  ["come-down items", { lists: { ...output.lists, comeDown: [{ kind: "factor", platform: "win32", from: 2, to: 1 }] } }],
   ["a category's availability", { lists: { other: output.lists.other ?? [] } }],
   ["a listing's category", { lists: { hangs: output.lists.other ?? [], other: [] } }],
 ] satisfies [string, Partial<DerivationOutput>][])("changes the output digest when %s changes", (_, change) => {
