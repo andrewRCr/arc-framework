@@ -1,0 +1,121 @@
+findings:
+  - id: F1
+    title: "A logged merge answer can be reused for a different pull request or base"
+    severity: critical
+    locus: "Spec D2.4 and Tasks 4.1–4.2, logged merge target"
+    evidence: "Probed validateErrandMergeBinding in review-probes/source-behavior.mjs. A newly composed request for a different pull request and base at the same head passes live binding, while the old request fails. Traced packages/arc-framework/src/scripts/integration/errand-merge.ts:53–70, 764–817 and 1121–1147, .arc/system/workflows/arc/supplemental/run-errand.md:362–376, and host-policy-evidence D7. Task 4.1 names only head and method in the logged stop."
+    rationale: "A fresh request can accurately identify a replacement or retargeted pull request at the same head and method. The live comparison proves the request is current. The logged comparison still needs to prove the person approved that target, including after the grant has ended."
+    fails: "Closure and new failure, prior F1. The repair specifies two comparison fields and leaves approval for the full merge target unverified."
+
+  - id: F2
+    title: "The failed-resume test does not specify how rollback restores clone authority"
+    severity: major
+    locus: "Task 2.3 and spec D2.3, in context of Tasks 4.3 and 5.2.c"
+    evidence: "Traced packages/arc-framework/src/lib/errand/store-runtime.ts:70–83 for the forward resume batch and packages/arc-framework/src/lib/errand/open-runtime.ts:152–188 for the two rollback paths. rollbackResume restores the prior identity through transformStoreErrand with empty companionWrites."
+    rationale: "The new test can pass if the failed destination keeps the grant and a later resume rewrites it again. The task leaves ownership, generation and log state immediately after rollback undefined, including when an intervening stop or end must survive."
+    fails: "Closure and propagation, prior F5. A successful retry does not establish the rollback transition."
+
+  - id: F3
+    title: "The first span has no durable starting commit for a resumed run"
+    severity: major
+    locus: "Spec D2.2 and Tasks 2.5.d and 5.2.a"
+    evidence: "Traced packages/arc-framework/src/lib/errand/open-runtime.ts:192–205 and packages/arc-framework/src/lib/locus/provisioning-runtime.ts:179–213. The base can move after the claim. The provisioning receipt carries the branch head and creation flag in provisioning-types.ts:102–113, but lib/errand/open.ts:320–343 returns neither. The ordinary claim has no opening base in identity-record.ts:20–58, and identity-transitions.ts:350–372 clears the saved leave head on resume."
+    rationale: "Leaving the starting commit empty at claim time avoids pinning the wrong base. The plan still needs to say when and where the real branch point is recorded. A current merge base can advance after a reconcile, and clone-local creation evidence is unavailable after a move. A resumed session still owes the original range."
+    fails: "Closure and propagation, prior F7. The repair specifies the range without identifying a durable source for it."
+
+  - id: F4
+    title: "The older build decodes Errand companions but does not lay them out"
+    severity: major
+    locus: "Spec D2.1, Rollout and compatibility, and D4.5's state-storage register requirement"
+    evidence: "Probed decodeCompanion and errandPath in review-probes/source-behavior.mjs. With schema stand-ins, the proposed companion references get no path in an own, other or completed Errand projection. Traced packages/arc-framework/src/lib/store/ref/path-decode.ts:26–43 and 62–64, packages/arc-framework/src/lib/store/identity.ts:67, and packages/arc-framework/src/lib/store/projection/desired-paths.ts:189–218."
+    rationale: "The rollout says a pre-registration build places editable grant and log files. This checkout's Errand projector assigns paths for live descriptions and inbound records, and for completed descriptions. The stated edit-and-save path cannot begin from the files described in the repair."
+    fails: "Behavioral grounding and propagation, approved compatibility change with no earlier finding."
+
+  - id: F5
+    title: "An offer marker does not bind the approval that the offer actually carried"
+    severity: major
+    locus: "Task 5.3 and spec D3.5, automatic next open"
+    evidence: "Traced packages/arc-framework/src/lib/inbox/offer.ts:18–40, which returns the qualified entry ID and parent path. packages/arc-framework/src/handlers/errand-entry-storage.ts:26–35 pulls before preparing the invocation. packages/arc-framework/src/lib/inbox/errand-adoption.ts:25–53 recognizes an already adopted entry before reading the queue and removes the queue member on a fresh start."
+    rationale: "An entry can be edited or its grant replaced and then validly reapproved under the same ID before an old continuation runs. A mode marker and a current queue check can let that old continuation start the replacement. Conversely, a successful start removes the member, so a retry can fail a fresh-offer check precisely when Task 5.2.a says to resume the same Errand."
+    fails: "Closure, prior F12. The repair distinguishes offered and named opens while leaving the original observation and replay comparison unspecified."
+
+  - id: F6
+    title: "The per-pass guard still treats a persisted launch intent as admission"
+    severity: major
+    locus: "Tasks 3.1 and 3.2, placement of the admission write"
+    evidence: "Probed hostedLaunchWriter in review-probes/source-behavior.mjs. A reservation failure followed by retry produced publish, reserve, reserve. Traced packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:755–800, which derives pass and coverage during settlement, publishes intent, then admits and records the preparation. hosted-launch-admission.ts:94–117 likewise publishes before reserve and can retry without republishing."
+    rationale: "Review's own count prevents duplicate log entries from spending the cap. The check at command entry still lacks the resolved pass identity needed to distinguish a last-slot retry from a new spend. Writing at either named publication site can record admission before a reservation that fails."
+    fails: "Closure and behavioral grounding, prior F13. The plan leaves the admission point and retry decision undefined."
+
+  - id: F7
+    title: "Review can charge the chosen pass while still owing it"
+    severity: major
+    locus: "Spec D3.7 and Task 3.2, consumption of the logged choice"
+    evidence: "Probed countLaunchedProducerPasses and launchedPassConclusion in review-probes/source-behavior.mjs. After a complete pass and a fix read, logical pass 3 uses complete-pass slot 2. A refused hosted completion spends a slot and fails the held-pass conclusion check. Traced packages/arc-framework/src/lib/store/kinds/review/launch/access.ts:76–105, review/outcome/counts.ts:6–9 and review/decision/held-additional-pass.ts:33–50 and 75–89 under lib/store/kinds."
+    rationale: "D3.7 withdraws the refusal once review counts the pass. Review itself keeps a stored choice owed after a refused completion. Applying the spending count to the log-only choice can clear it too early, while comparing a logical pass number with that total can keep the choice open after a successful read."
+    fails: "Closure and behavioral grounding, prior F14 at the seam with F13. The log-only path needs evidence that the exact chosen pass concluded or was ended by an applicable recorded stop."
+
+  - id: F8
+    title: "An ordered stop list can deadlock on a held commit"
+    severity: critical
+    locus: "Tasks 1.3, 2.5.a and 3.1, spec D2.4–D2.5 and D3.6"
+    evidence: "Probed chooseEntries in review-probes/source-behavior.mjs. Both independent stops survive in either merge order. Traced packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–47, D2.3's late-stop rule, and Task 2.5.a's sequential questions. Task 3.1 and the interlock-release-refinement draft at lines 59–63 require a held commit's answer to ride on its commit call."
+    rationale: "If the first owed question is a held commit, the call can carry its answer but a second unanswered stop still holds the commit. The boundary keeps returning the first question, whose answer cannot be recorded separately. Releasing the commit on that one answer would instead act past the second stop."
+    fails: "New failure and propagation, interaction of prior F15 and F26. The plan needs a rule for settling both questions."
+
+  - id: F9
+    title: "Deferring advance merge leaves a mixed terminal criterion"
+    severity: major
+    locus: "Task 5.5 note and 5.5.a, Tasks Success Criteria rows for 29 and 35, and Task 7.1"
+    evidence: "Traced the final task checkboxes. The row for 35 combines mandatory logging with deferred advance-merge checks and omits the change-gate no-offer rule. That rule's test sits in 5.5.a, inside the task being moved. The errand-merge-release draft assigns the conditional transfer of the queue step. packages/arc-framework/arc/system/methods/validate-criteria.md:44–46 and 76–85 require one disposition for each immutable task-list criterion."
+    rationale: "The standalone row for 29 can be deferred. The mixed row for 35 has one marker, so marking it deferred also defers its logging assertion, while marking it met includes the unbuilt merge assertion. The note says logging and the change-gate rule stay here, but gives them no separate terminal evidence."
+    fails: "Closure and propagation, prior F22, with prior F17's change-gate coverage."
+
+  - id: F10
+    title: "A clean advance merge can close without reporting a deferred discovery"
+    severity: major
+    locus: "Tasks 2.4.a, 4.1, 4.3 and 5.5.b, spec D3.9"
+    evidence: "Traced. Task 2.4.a logs a proposal without creating a stop. Task 4.1 surfaces it in a merge ask. Task 4.3 places its only new closing-report assertion under the no-change case, while Task 5.5.b's ask-free landing names the decision record. packages/arc-framework/src/scripts/integration/errand-merge.ts:296–328 and 1088 closes a landed Errand from the merge command."
+    rationale: "A run can change code, find an ordinary unrelated concern, and merge on its advance approval without any ask. That path reaches neither of the planned report cases. The person can miss the routing proposal that D3.9 requires in the closing report."
+    fails: "Closure and propagation, prior F18."
+
+  - id: F11
+    title: "The specification still describes a failed Git setting read as a default"
+    severity: major
+    locus: "Spec D1.5 and D2.8 versus Task 1.5"
+    evidence: "Probed resolveGitConfigOverride with injected Git results and a read-only Git invocation in review-probes/source-behavior.mjs. An invalid scalar falls back, a present empty value selects the same default, and a failed read propagates. Traced packages/arc-framework/src/lib/config/resolve-override.ts:74–76, 93–107 and 133, and packages/arc-framework/src/lib/git/exec.ts:393–413."
+    rationale: "Task 1.5 distinguishes invalid text from a failed read, but D1.5 still says an unreadable value resolves like an absent one. The task also leaves the explicitly set empty case implicit. The ordinary resolver collapses it into the default, while the grant rule must recognize it as present and withhold."
+    fails: "Behavioral grounding and propagation, prior F20."
+
+  - id: F12
+    title: "The log-write fixture can pass without exercising the sibling refreshes it claims"
+    severity: major
+    locus: "Task 1.1.a–b, spec D2.10 and criterion 17"
+    evidence: "Probed gitStarts and eligibleTarget in review-probes/source-behavior.mjs. The former counts outer Git starts. The latter can skip a registered sibling awaiting reprojection. Traced packages/arc-framework/src/lib/store/projection/fan-out-binding.ts:52–62 and fan-out.ts:142–156, 169–192 and 233–244 in that directory. The existing count helper carries no archived-object read data."
+    rationale: "Fresh fixtures and a successful write plus one refresh can still miss the two or four sibling refreshes whose cost the task claims to measure. Total process, object and byte counts at two sizes also leave room for a constant read of a forbidden blob. The exit needs evidence from each intended sibling and a direct assertion against reads of the non-subject archived grant and log blobs."
+    fails: "Closure and behavioral grounding, prior F11."
+
+  - id: F13
+    title: "An acknowledged recovery stop can escape the log through fresh-session re-entry"
+    severity: major
+    locus: "Tasks 4.5 and 6.2.c–d, spec D2.9 and criterion 35"
+    evidence: "Traced packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-recover.md:17–21 and 27–36. A person's fresh acknowledgement can authorize fresh-session re-entry with recovery still unverified. packages/arc-framework/src/lib/recover/page.ts:56–88 renders the current audit. Task 4.5 requires a standing read at session start, while Task 6.2.c logs when a stopped recovery becomes ready."
+    rationale: "The replacement session can find the grant and its still-clean log even though the audit that stopped never became ready. The failed-to-ready test covers a different path and leaves no instruction for carrying the stop and answer through the acknowledged re-entry."
+    fails: "Closure and propagation, prior F27."
+
+  - id: F14
+    title: "The launch check did not previously precede every queued open"
+    severity: minor
+    locus: "Spec D3.9 and Task 5.2.d, with Task 5.3's continuation"
+    evidence: "Traced .arc/system/workflows/arc/supplemental/run-errand.md:69–94 and 515–525. Launch runs arc errand check before opening. Complete opens the next Errand directly after the applicable choice."
+    rationale: "The new order is implementable. Calling it today's order for every start hides a workflow change, since the automatic continuation in Complete also needs the pre-open check."
+    fails: "Behavioral grounding and propagation, prior F9."
+
+withstood:
+  - "Prior F3. Probed checkRecordObservations in review-probes/source-behavior.mjs and traced packages/arc-framework/src/lib/store/ref/write.ts:134–153 and 170–189. Strict observations reject a changed version or conflict set even when the log append alone could merge."
+  - "Prior F2. Traced openOrdinaryErrand and recoverOpenIdentityBranch in packages/arc-framework/src/lib/errand/open.ts:168–192 and open-runtime.ts:244–281. The revised plan refuses a plain foreign raise and uses existing open recovery to get the checkout for an explicit move when the branch is locally available and preserved."
+  - "Prior F8 and F10. Traced entryForDestination and prepareCaptureMove in packages/arc-framework/src/lib/inbox/entry-text.ts:17–23 and errand-adoption.ts:66–76. The revised baseline uses the converted description and preserves the approved concern. Probed readConfigSettings with a synthetic ceiling row. The invalid scalar passes through without a warning, and the failed file read warns and defaults."
+  - "Prior F16. Traced the commit and push sites in run-errand, code-review and the Errand handoff template. The revised workflow tasks reach fix commits and pushes to open pull requests, and the checkpoint exception agrees with the handoff's raw commit."
+  - "Prior F19 and F21. Traced the replay comparison in packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts:2528–2534 and 2572–2601, and the late reconcile in packages/arc-framework/src/scripts/integration/errand-merge.ts:760–765. The plan keeps generation out of stored replay identity and assigns a fresh ask after a late base merge changes the head. The probe also confirmed that the specification's numbered success criteria are byte-identical across the kept versions."
+
+verdict: "Andrew, no. The repairs still leave exact merge approval, stop resolution and retry behavior unsettled at c8cdf18f03. Fold scope, independent runner, no session files loaded."
