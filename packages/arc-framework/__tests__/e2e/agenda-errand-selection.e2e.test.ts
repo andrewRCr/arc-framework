@@ -5,12 +5,18 @@ import { assertSessionInitAgenda } from "../../src/commands/agenda/schema.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { capture, errandRepository, ERRAND_TIMEOUT_MS, listCapture, personalInbox, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { runArcNoTty, type RunResult } from "./helpers.js";
 
 const id = "12345678", key = `personal:${id}`;
 const personal = (title: string): string => `## Errand\n\n${capture(title, id)}`;
 
+function run(repo: ErrandRepository, args: string[]): Promise<RunResult> {
+  // keep projection timing notices on stderr so the result remains JSON
+  return runArcNoTty(["--no-input", ...args], repo.root, { env: { FORCE_COLOR: undefined } });
+}
+
 async function compile(repo: ErrandRepository, args: string[]) {
-  const agenda = resultJson(await repo.arc(args));
+  const agenda = resultJson(await run(repo, args));
   assertSessionInitAgenda(agenda);
   return agenda.steps.at(-1);
 }
@@ -55,7 +61,7 @@ it("refuses an older pick after newer edits arrive, then shows and starts the up
   expect((await repo.read(personalInbox)).content).toContain("Edited before recompile");
   await peerEdit("Updated concern");
 
-  expect(resultJson(await repo.arc(staleOpen), 1)).toMatchObject({
+  expect(resultJson(await run(repo, staleOpen), 1)).toMatchObject({
     outcome: "refused", reason: "changed-entry", foundVersion: expect.any(String),
     remedy: { text: expect.stringContaining("arc inbox personal") },
   });
@@ -63,6 +69,6 @@ it("refuses an older pick after newer edits arrive, then shows and starts the up
   const current = (await listCapture(repo, "personal")).version;
   expect(current).not.toBe(version);
   const currentOpen = await openArgs(repo, await pick(repo, "Updated concern"), current);
-  expect(resultJson(await repo.arc(currentOpen))).toMatchObject({ outcome: "applied", identity: { originEntry: key } });
+  expect(resultJson(await run(repo, currentOpen))).toMatchObject({ outcome: "applied", identity: { originEntry: key } });
   expect((await repo.read(personalInbox)).content).not.toContain("Updated concern");
 }, 2 * ERRAND_TIMEOUT_MS);

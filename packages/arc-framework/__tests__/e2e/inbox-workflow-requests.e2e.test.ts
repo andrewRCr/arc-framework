@@ -6,22 +6,29 @@ import { expect, it } from "vitest";
 import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { ProjectInboxResultSchema } from "../../src/lib/inbox/project-inbox.js";
 import { ProjectReviewResultSchema } from "../../src/lib/inbox/project-review.js";
+import { EntryRemoveResultSchema, type EntryRemovalRequest } from "../../src/lib/inbox/remove.js";
 import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
+import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { RouteSetResultSchema } from "../../src/lib/inbox/route-request.js";
 import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { InboxTriageResultSchema } from "../../src/lib/inbox/triage.js";
+import { InboxResultSchema, type InboxRow } from "../../src/lib/inbox/types.js";
+import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
+import { splitEntryText } from "../../src/lib/store/kinds/entry-fields.js";
 import {
   capture, ERRAND_TIMEOUT_MS, errandQueue, errandRepository, listCapture, personalInbox, projectInbox, resultJson,
   type ErrandRepository,
 } from "../helpers/store-errand-fixture.js";
+import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { runArcNoTty, runArcWithStdin } from "./helpers.js";
 
 const drain = "drain-inbox";
 const choose = "choose-errands";
 const first = "11111111", second = "22222222", third = "33333333", fourth = "44444444";
+type WorkflowCheckout = Pick<ErrandRepository, "root">;
 const cliOptions = { env: { FORCE_COLOR: undefined } };
 
-async function workflow(repo: ErrandRepository, name: string): Promise<string> {
+async function workflow(repo: WorkflowCheckout, name: string): Promise<string> {
   return readFile(join(repo.root, ".arc/system/workflows/arc/supplemental", `${name}.md`), "utf8");
 }
 
@@ -45,24 +52,24 @@ function batch(entries: readonly unknown[]): string {
   return JSON.stringify({ schemaVersion: 1, entries });
 }
 
-function run(repo: ErrandRepository, args: string[], stdin?: string) {
+function run(repo: WorkflowCheckout, args: string[], stdin?: string) {
   const argv = ["--no-input", ...args];
   return stdin === undefined ? runArcNoTty(argv, repo.root, cliOptions) : runArcWithStdin(argv, repo.root, stdin, cliOptions);
 }
 
-async function readQueue(repo: ErrandRepository, text: string) {
+async function readQueue(repo: WorkflowCheckout, text: string) {
   const read = command(text, /`arc (errand queue --json)`/u);
   const result = ErrandQueueResultSchema.parse(resultJson(await run(repo, read)));
   if (result.state !== "listed") throw new Error(JSON.stringify(result));
   return result;
 }
 
-async function setQueue(repo: ErrandRepository, text: string, input: string, exit = 0) {
+async function setQueue(repo: WorkflowCheckout, text: string, input: string, exit = 0) {
   const set = command(text, /`arc (errand queue set <file \| ->)`/u, { "<file | ->": "-" });
   return ErrandQueueResultSchema.parse(resultJson(await run(repo, set, input), exit));
 }
 
-async function route(repo: ErrandRepository, text: string, input: string, exit = 0) {
+async function route(repo: WorkflowCheckout, text: string, input: string, exit = 0) {
   return RouteSetResultSchema.parse(resultJson(await run(repo,
     command(text, /`arc (route --file <file \| ->)`/u, { "<file | ->": "-" }), input), exit));
 }
@@ -72,7 +79,7 @@ function entryWrite(text: string, verb: "edit" | "remove"): string[] {
   return command(text, pattern, { "<file | ->": "-" });
 }
 
-async function stub(repo: ErrandRepository, text: string, slug: string): Promise<void> {
+async function stub(repo: WorkflowCheckout, text: string, slug: string): Promise<void> {
   const result = await run(repo, [
     ...command(text, /`arc (stub)`/u), slug, "--commitment", "planned", "--priority", "P2", "--class", "Light",
   ]);
@@ -402,4 +409,587 @@ it("links only the version the Errand compared and leaves the queued entry on re
     outcome: "applied", operation: "errand-link", allocation: null, identity: { originEntry: `project:${first}` },
   });
   expect((await readQueue(repo, guide)).members).toEqual([]);
+}, ERRAND_TIMEOUT_MS);
+
+const oldDate = "2020-01-01";
+const priorReview = "2020-02-01";
+const today = (): string => localCalendarDate(new Date());
+const opening = "Readers miss stale index rows.";
+const labels = { Kind: "Fix", Area: "index" };
+const capturer = { "Captured by": "test-user" };
+
+function datedCapture(title: string, id: string, fields: Record<string, string> = {}): string {
+  return capture(title, id).replace("2026-01-01", oldDate).replace("\n\nCapture", () =>
+    `${Object.entries({ ...capturer, ...fields }).map(([key, value]) => `\n- _${key}:_ \`${value}\``).join("")}\n\nCapture`);
+}
+
+async function triageRead(repo: WorkflowCheckout, guide: string) {
+  const result = InboxTriageResultSchema.parse(resultJson(await run(repo, command(guide, /`arc (inbox personal --triage --json)`/u))));
+  if (result.state !== "read") throw new Error(result.reason);
+  return result;
+}
+
+async function reviewRead(repo: WorkflowCheckout, guide: string) {
+  const result = ProjectReviewResultSchema.parse(resultJson(await run(repo, command(guide, /`arc (inbox project --review --json)`/u))));
+  if (result.state !== "read") throw new Error(result.reason);
+  return result;
+}
+
+async function entriesIn(repo: WorkflowCheckout, guide: string, list: string) {
+  const args = list === "project" ? command(guide, /`arc (inbox project --json)`/u)
+    : command(guide, /`arc (inbox <list> --json)`/u, { "<list>": list });
+  const json = resultJson(await run(repo, args));
+  const result = list === "project" ? ProjectInboxResultSchema.parse(json) : InboxResultSchema.parse(json);
+  if (result.state === "refused") throw new Error(result.reason);
+  return result.entries;
+}
+
+function byId<T extends { id?: string | undefined }>(rows: readonly T[], id: string): T {
+  const row = rows.find(candidate => candidate.id === id);
+  if (row === undefined) throw new Error(`Missing ${id} among ${rows.map(item => item.id).join(", ")}`);
+  return row;
+}
+
+function expectEntry(row: Pick<InboxRow, "id" | "title" | "fields" | "raw">, expected: {
+  id: string; title: string; prose: string; created: string; reviewed?: string; fields: Record<string, string>;
+}): void {
+  expect(row).toMatchObject({ id: expected.id, title: expected.title, fields: { Created: expected.created, ...expected.fields } });
+  expect(row.fields.Reviewed).toBe(expected.reviewed);
+  expect(splitEntryText(row.raw).text.trim()).toBe(expected.prose);
+}
+
+async function removeEntries(repo: WorkflowCheckout, guide: string, entries: EntryRemovalRequest[], exit = 0) {
+  return EntryRemoveResultSchema.parse(resultJson(await run(repo, entryWrite(guide, "remove"), batch(entries)), exit));
+}
+
+async function queuePicks(repo: WorkflowCheckout, guide: string, picks: Pick<InboxRow, "id" | "version">[]) {
+  const queue = await readQueue(repo, guide);
+  expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: queue.version,
+    members: [...queue.members.map(({ inbox, id }) => ({ inbox, id })),
+      ...picks.map(({ id, version }) => ({ inbox: "project", id, expectedVersion: version }))] }))).toMatchObject({ state: "set" });
+}
+
+function namedStart(guide: string, slug: string, key: string): string[] {
+  return command(guide, /`arc (errand open <slug> --from-inbox <personal\|project>:<id> --json)`/u,
+    { "<slug>": slug, "<personal|project>:<id>": key });
+}
+
+it.each(["full", "partial"] as const)("carries a capture through choosing, starting, abandoning and a review under %s protection", async protection => {
+  const repo = await errandRepository(protection);
+  const guide = await workflow(repo, drain), choosing = await workflow(repo, choose), running = await workflow(repo, "run-errand");
+  const captureMethod = await readFile(join(repo.root, ".arc/system/methods/route-discovered-work.md"), "utf8");
+  const intake = command(captureMethod, /`arc (route --to personal --section <"Work Unit" \| Errand>)`/u, {
+    '<"Work Unit" | Errand>': "Errand",
+  });
+  const title = "Restore index rows", prose = "Index records vanish after refresh.";
+  const captured = RouteResultSchema.parse(resultJson(await run(repo, intake, `### **${title}**\n\n${prose}\n`)));
+  if (captured.state !== "routed") throw new Error(JSON.stringify(captured));
+  const id = captured.entryId;
+  const currentPersonal = await repo.read(personalInbox);
+  const todayCapture = byId((await triageRead(repo, guide)).undecided, id);
+  expectEntry(todayCapture, { id, title, prose, created: today(), fields: {} });
+  expect(todayCapture.fields).not.toHaveProperty("Captured by");
+
+  // seed the same capture as a historical entry to exercise age-based review with the real clock
+  await repo.put(personalInbox, currentPersonal.content.replace(todayCapture.fields.Created ?? "", oldDate), currentPersonal.version);
+  const historical = byId((await triageRead(repo, guide)).undecided, id);
+  const original = { id, title, created: oldDate };
+  expectEntry(historical, { ...original, prose, fields: {} });
+  // all four record questions are no, and triage places this Errand without an answer
+  expect(await route(repo, guide, batch([{ id, from: "personal", expectedVersion: historical.version, to: "project",
+    kind: "Fix", area: "index", opening }]))).toMatchObject({ entries: [{ id, outcome: "routed" }] });
+  expect((await triageRead(repo, guide)).undecided).toEqual([]);
+  const placed = { ...original, prose: `${opening}\n\n${prose}`, fields: { ...labels, ...capturer } };
+  const shown = byId(await entriesIn(repo, choosing, "project"), id);
+  expectEntry(shown, placed);
+  await queuePicks(repo, choosing, [shown]);
+  const otherTitle = "Keep search fast";
+  const beforeOther = await repo.read(projectInbox);
+  await repo.put(projectInbox, `${beforeOther.content.trimEnd()}\n\n${datedCapture(otherTitle, second)}`, beforeOther.version);
+  const other = byId(await entriesIn(repo, choosing, "project"), second);
+  await queuePicks(repo, choosing, [other]);
+  expect((await readQueue(repo, choosing)).members.map(row => row.id)).toEqual([id, second]);
+  expect(byId(await entriesIn(repo, choosing, "project"), id)).toMatchObject({ version: shown.version, raw: shown.raw });
+  expect((await reviewRead(repo, guide)).entries.map(row => row.id)).not.toContain(id);
+
+  const next = command(choosing, /`arc-session (--errand --next)`/u);
+  expect(resultJson(await run(repo, ["agenda", "session-init", ...next, "--json"]))).toMatchObject({
+    steps: expect.arrayContaining([expect.objectContaining({ type: "fragment",
+      args: { mode: "launch", fromInbox: `project:${id}`, expectedVersion: shown.version, fromOffer: true, isolate: false },
+    })]),
+  });
+  const slug = "restore-index-rows";
+  const open = command(running, /`arc (errand open <slug> --from-inbox <nextOffer.key> --expected-version <nextOffer.version> --from-offer --json)`/u,
+    { "<slug>": slug, "<nextOffer.key>": `project:${id}`, "<nextOffer.version>": shown.version });
+  expect(resultJson(await run(repo, open))).toMatchObject({ outcome: "applied",
+    identity: protection === "full" ? { originEntry: `project:${id}` } : null });
+  expect((await readQueue(repo, choosing)).members.map(row => row.id)).toEqual([second]);
+  const during = await entriesIn(repo, choosing, "project");
+  if (protection === "full") {
+    expect(during.map(row => row.id)).toEqual([second]);
+    const description = await entriesIn(repo, running, slug);
+    expect(description).toHaveLength(1);
+    expectEntry(byId(description, id), placed);
+  } else {
+    expectEntry(byId(during, id), placed);
+    expect(byId(during, id)).toMatchObject({ version: shown.version, setApart: [{ kind: "in-flight", errand: slug }] });
+  }
+  const openReview = await reviewRead(repo, guide);
+  expect(openReview.entries).toEqual([]);
+  expect(openReview.setApart.map(row => row.id)).toEqual(protection === "full" ? [] : [id]);
+
+  const abandon = command(running, /`arc (errand abandon <slug> --json)`/u, { "<slug>": slug });
+  expect(resultJson(await run(repo, abandon))).toMatchObject({ outcome: "applied", operation: "errand-abandon" });
+  expect((await readQueue(repo, choosing)).members.map(row => row.id)).toEqual([second]);
+  expectEntry(byId(await entriesIn(repo, choosing, "project"), id), placed);
+  const due = await reviewRead(repo, guide);
+  expect(due).toMatchObject({ entries: [{ id, group: "long-overdue", pastRemovals: [] }], setApart: [],
+    reports: { movement: { arrived: 1, left: 0, comparedWith: { version: "first" } }, declinedByOthers: [], waitingOnUnstarted: { count: 0 } } });
+  const pending = byId(due.entries, id);
+  expectEntry(pending, placed);
+
+  // the person keeps the still-reproducible defect
+  expect(resultJson(await run(repo, entryWrite(guide, "edit"), batch([
+    { id, in: "project", expectedVersion: pending.version, decided: true },
+  ])))).toMatchObject({ entries: [{ id, outcome: "edited" }] });
+  const kept = byId(await entriesIn(repo, choosing, "project"), id);
+  expectEntry(kept, { ...placed, reviewed: today() });
+  expect(await reviewRead(repo, guide)).toMatchObject({ entries: [], setApart: [] });
+
+  if (protection === "partial") {
+    const finalSlug = "verify-restored-index";
+    expect(resultJson(await run(repo, namedStart(running, finalSlug, `project:${id}`))))
+      .toMatchObject({ outcome: "applied" });
+    expectEntry(byId(await entriesIn(repo, choosing, "project"), id), { ...placed, reviewed: today() });
+    await writeFile(join(repo.root, "index-regression.txt"), "Index rows remain after refresh.\n");
+    await repo.git(["add", "index-regression.txt"]);
+    await repo.git(["commit", "-m", "Record the index regression check"]);
+    await repo.git(["push", "origin", "main"]);
+    const close = command(running, /`arc (errand close <slug> --json)`/u, { "<slug>": finalSlug });
+    expect(resultJson(await run(repo, close))).toMatchObject({ outcome: "applied", operation: "errand-close",
+      settlement: { disposition: "removed", originEntry: `project:${id}` } });
+  } else {
+    // at the next choosing pass the person confirms the repair already covers it
+    const remove = command(choosing, /`arc (entry remove <id> --from project --expected-version <shown-version> --as <done \| declined> --reason <text>)`/u,
+      { "<id>": id, "<shown-version>": kept.version, "<done | declined>": "done", "<text>": "The refresh repair covers it" });
+    const result = await run(repo, remove);
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  }
+  expect(await entriesIn(repo, choosing, "project")).toMatchObject([{ id: second, version: other.version, raw: other.raw }]);
+  expect((await readQueue(repo, choosing)).members.map(row => row.id)).toEqual([second]);
+  const history = await run(repo, command(running, /`arc (entry removals <id>)`/u, { "<id>": id }));
+  expect(history.stdout).toContain(protection === "partial" ? "verify-restored-index" : "The refresh repair covers it");
+}, ERRAND_TIMEOUT_MS);
+
+it("carries the dates and capturer through a backlog list and labels the entry in the project inbox", async () => {
+  const repo = await errandRepository();
+  const guide = await workflow(repo, drain);
+  const unit = "index-planning", title = "Index policy";
+  await stub(repo, guide, unit);
+  const seed = datedCapture(title, first, { ...labels, "Waits on": "Previous format", Reviewed: priorReview })
+    .replace("`Previous format`", "Previous format");
+  await repo.put(personalInbox, `## Work Unit\n\n${seed}`, (await repo.read(personalInbox)).version);
+  const initial = byId((await triageRead(repo, guide)).undecided, first);
+  const original = { id: first, title, created: oldDate, reviewed: priorReview, prose: `Capture prose for ${title}.` };
+  expectEntry(initial, { ...original, fields: { ...capturer, ...labels, "Waits on": "Previous format" } });
+
+  // the policy can wait for the planned index work without changing current reports
+  expect(await route(repo, guide, batch([{ id: first, from: "personal", expectedVersion: initial.version, to: unit, shapes: "Index policy" }])))
+    .toMatchObject({ entries: [{ id: first, outcome: "routed" }] });
+  expect((await triageRead(repo, guide)).undecided).toEqual([]);
+  const inbound = byId(await entriesIn(repo, guide, unit), first);
+  expectEntry(inbound, { ...original, fields: { ...capturer, Shapes: "Index policy" } });
+  for (const field of ["Kind", "Area", "Waits on"]) expect(inbound.fields).not.toHaveProperty(field);
+  const waiting = await reviewRead(repo, guide);
+  expect(waiting.reports.waitingOnUnstarted).toMatchObject({ count: 1, oldestDate: priorReview, oldestAgeDays: expect.any(Number) });
+
+  // the person takes up backlog re-triage; project-wide applicability now makes this a clear project entry
+  expect(await route(repo, guide, batch([{ id: first, from: unit, expectedVersion: inbound.version, to: "project",
+    kind: "Improve", area: "index", waitsOn: "Next index format" }]))).toMatchObject({ entries: [{ id: first, outcome: "routed" }] });
+  expect(await entriesIn(repo, guide, unit)).toEqual([]);
+  const project = await entriesIn(repo, guide, "project");
+  expectEntry(byId(project, first), { ...original, fields: { ...capturer, Kind: "Improve", Area: "index", "Waits on": "Next index format" } });
+  expect(await reviewRead(repo, guide)).toMatchObject({ entries: [{ id: first, fields: { Reviewed: priorReview } }], setApart: [],
+    reports: { movement: { arrived: 0, left: 0, comparedWith: { version: "first" } }, waitingOnUnstarted: { count: 0 }, declinedByOthers: [] } });
+  expect((await readQueue(repo, guide)).members).toEqual([]);
+}, ERRAND_TIMEOUT_MS);
+
+it("reviews only the older triage entry that went ahead without asking", async () => {
+  const repo = await errandRepository();
+  const guide = await workflow(repo, drain);
+  const automatic = "Restore label spelling", answered = "Decide the index owner";
+  await repo.put(personalInbox, `## Errand\n\n${datedCapture(automatic, first)}\n## Work Unit\n\n${datedCapture(answered, second, { Reviewed: priorReview })}`,
+    (await repo.read(personalInbox)).version);
+  const initial = await triageRead(repo, guide);
+  const row = (id: string) => byId(initial.undecided, id);
+  const original = (id: string) => ({ id, title: row(id).title, created: oldDate, prose: `Capture prose for ${row(id).title}.`, fields: capturer });
+  expectEntry(row(first), original(first));
+  expectEntry(row(second), { ...original(second), reviewed: priorReview });
+  const projectMove = (id: string) => ({ id, from: "personal", expectedVersion: row(id).version, to: "project", area: "index" });
+
+  // the spelling fix is an Errand with four No answers; send it before asking about the ownership decision
+  expect(await route(repo, guide, batch([{ ...projectMove(first), kind: "Fix" }])))
+    .toMatchObject({ entries: [{ id: first, outcome: "routed" }] });
+  expect(byId((await triageRead(repo, guide)).undecided, second)).toMatchObject({ version: row(second).version, raw: row(second).raw });
+  expectEntry(byId(await entriesIn(repo, guide, "project"), first), { ...original(first), fields: { ...capturer, ...labels } });
+
+  // the person answers that ownership belongs in the project inbox
+  expect(await route(repo, guide, batch([{ ...projectMove(second), kind: "Decide", decided: true }])))
+    .toMatchObject({ entries: [{ id: second, outcome: "routed" }] });
+  expect((await triageRead(repo, guide)).undecided).toEqual([]);
+  const project = await entriesIn(repo, guide, "project");
+  expectEntry(byId(project, first), { ...original(first), fields: { ...capturer, ...labels } });
+  expectEntry(byId(project, second), { ...original(second), reviewed: today(), fields: { ...capturer, Kind: "Decide", Area: "index" } });
+  expect(await reviewRead(repo, guide)).toMatchObject({ entries: [{ id: first, fields: { Created: oldDate } }], setApart: [],
+    reports: { movement: { arrived: 1, left: 0, comparedWith: { version: "first" } }, declinedByOthers: [], waitingOnUnstarted: { count: 0 } } });
+  expect((await readQueue(repo, guide)).members).toEqual([]);
+}, ERRAND_TIMEOUT_MS);
+
+it("makes one triage ask, places the clear homes, and leaves a changed entry and all unanswered stops", async () => {
+  const repo = await errandRepository("partial");
+  const guide = await workflow(repo, drain), running = await workflow(repo, "run-errand");
+  const unit = "index-follow-up", startedUnit = "report-pagination";
+  await stub(repo, guide, unit);
+  await seedWorkUnit(repo.root, startedUnit, { identity: "test-user", meta: { state: "Planning", owner: "test-user", currentWorkflow: "draft-design" } });
+  const stops = [
+    ["00000001", "Decision between formats"], ["00000002", "Unclear home"], ["00000003", "New unit"],
+    ["00000004", "Split the immediate fix from the policy"], ["00000005", "Fold into the draft"],
+    ["00000006", "Held for the next release"], ["00000007", "Decline obsolete work"],
+    ["00000008", "Remove work already done"], ["00000009", "Merge duplicates"],
+    ["0000000a", "Waiting for planning costs customers"], ["0000000b", "Tell the active unit"],
+    ["0000000c", "Run now"], ["0000000d", "Late edit could drop routed work"],
+  ] as const;
+  const flight = "0000000e", queued = "0000000f", backlog = "00000010", stale = "00000011", clear = "00000012", started = "00000013";
+  const personal = await repo.read(personalInbox);
+  await repo.put(personalInbox, `## Errand\n\n${[
+    ...stops.map(([id, title]) => datedCapture(title, id, id === "00000006" ? { Hold: "true" } : id === "0000000a" ? { WU_Target: unit } : {})),
+    datedCapture("Already running", flight), datedCapture("Already picked", queued),
+    datedCapture("Fix stale rows", clear), datedCapture("Changed while planning", stale),
+  ].join("\n")}\n## Work Unit\n\n${datedCapture("Document indexing limits", backlog, { WU_Target: unit })}\n${datedCapture("Specify pagination bounds", started, { WU_Target: startedUnit })}`, personal.version);
+
+  const lateId = "0000000d";
+  const beforeLate = await triageRead(repo, guide);
+  expect(await route(repo, guide, batch([{ id: lateId, from: "personal", expectedVersion: byId(beforeLate.undecided, lateId).version,
+    to: "project", opening: "Report readers lose their index selections." }]))).toMatchObject({ entries: [{ outcome: "routed" }] });
+  const afterLateMove = await repo.read(personalInbox);
+  await repo.put(personalInbox, afterLateMove.content.replace("## Errand\n", `## Errand\n\n${datedCapture("Late edit could drop routed work", lateId)}`),
+    afterLateMove.version);
+  const beforeQueue = await triageRead(repo, guide);
+  const queue = await readQueue(repo, guide);
+  expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: queue.version,
+    members: [{ id: queued, inbox: "personal", expectedVersion: byId(beforeQueue.undecided, queued).version }] }))).toMatchObject({ state: "set" });
+  expect(resultJson(await run(repo, namedStart(running, "already-running", `personal:${flight}`)))).toMatchObject({ outcome: "applied" });
+
+  const triage = await triageRead(repo, guide);
+  expect(triage.setApart).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: flight, reasons: [{ kind: "in-flight", errand: "already-running" }] }),
+    expect.objectContaining({ id: queued, reasons: [{ kind: "queued" }] }),
+    expect.objectContaining({ id: lateId, reasons: [{ kind: "survivor", home: { list: "project", section: "Inbox" } }] }),
+  ]));
+  expect(byId(triage.undecided, "00000006").fields.Hold).toBe("true");
+  expect(triage.units).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: unit, entries: ["0000000a", backlog] }),
+    expect.objectContaining({ name: startedUnit, entries: [started], items: [expect.objectContaining({ state: "planning" })] }),
+  ]));
+  const projectBefore = await entriesIn(repo, guide, "project");
+
+  // a second session edits after the plan was read; the current text makes the original plan unclear
+  expect(resultJson(await run(repo, entryWrite(guide, "edit"), batch([
+    { id: stale, in: "personal", expectedVersion: byId(triage.undecided, stale).version, text: "The refresh failure spans two units." },
+  ])))).toMatchObject({ entries: [{ id: stale, outcome: "edited" }] });
+  const status = command(guide, /`arc (status <slug> --json)`/u, { "<slug>": startedUnit });
+  expect(resultJson(await run(repo, status))).toMatchObject({ scopeWindow: { window: "open" } });
+  const move = await route(repo, guide, batch([
+    { id: started, from: "personal", expectedVersion: byId(triage.undecided, started).version, to: startedUnit, shapes: "Pagination contract" },
+    { id: clear, from: "personal", expectedVersion: byId(triage.undecided, clear).version, to: "project", kind: "Fix", area: "index" },
+    { id: backlog, from: "personal", expectedVersion: byId(triage.undecided, backlog).version, to: unit, shapes: "Limits" },
+    { id: stale, from: "personal", expectedVersion: byId(triage.undecided, stale).version, to: "project" },
+  ]), 1);
+  expect(move).toMatchObject({ state: "settled", entries: [
+    { id: started, outcome: "routed" }, { id: clear, outcome: "routed" }, { id: backlog, outcome: "routed" },
+    { id: stale, outcome: "left", code: "changed-entry", foundVersion: expect.any(String), remedy: { text: expect.stringContaining("arc inbox personal") } },
+  ] });
+  // the clear fix is an Errand, and the docs can wait for the backlog work without affecting readers now
+  // one ask contains every other plan, including the grouped Hold and the late edit; the person leaves them all
+  const after = await triageRead(repo, guide);
+  const asks = [[...stops.map(([id]) => id), stale].map(id => byId([...after.undecided, ...after.setApart], id).id)];
+  expect(asks).toEqual([[...stops.map(([id]) => id), stale]]);
+  expect(after.undecided.map(row => row.id)).toEqual([...stops.filter(([id]) => id !== lateId).map(([id]) => id), stale]);
+  expect(after.setApart).toEqual(triage.setApart.map(row => expect.objectContaining({ id: row.id, raw: row.raw, reasons: row.reasons })));
+  expect(after.queue).toEqual(triage.queue);
+  for (const [id] of stops.filter(([id]) => id !== lateId)) {
+    expect(byId(after.undecided, id)).toMatchObject({ raw: byId(triage.undecided, id).raw, version: byId(triage.undecided, id).version });
+  }
+  const changed = byId(after.undecided, stale);
+  expectEntry(changed, { id: stale, title: "Changed while planning", prose: "The refresh failure spans two units.", created: oldDate, fields: capturer });
+  expect(move).toMatchObject({ entries: [{ id: started }, { id: clear }, { id: backlog }, { id: stale, foundVersion: changed.version }] });
+  const project = await entriesIn(repo, guide, "project");
+  expect(project).toMatchObject([...projectBefore.map(({ id, raw, version }) => ({ id, raw, version })), { id: clear }]);
+  expectEntry(byId(project, clear), { id: clear, title: "Fix stale rows", prose: "Capture prose for Fix stale rows.", created: oldDate,
+    fields: { ...capturer, ...labels } });
+  expectEntry(byId(await entriesIn(repo, guide, unit), backlog), { id: backlog, title: "Document indexing limits",
+    prose: "Capture prose for Document indexing limits.", created: oldDate, fields: { ...capturer, Shapes: "Limits" } });
+  expectEntry(byId(await entriesIn(repo, guide, startedUnit), started), { id: started, title: "Specify pagination bounds",
+    prose: "Capture prose for Specify pagination bounds.", created: oldDate, fields: { ...capturer, Shapes: "Pagination contract" } });
+}, ERRAND_TIMEOUT_MS);
+
+it("reports a refused fold removal with a known inbox and without a receipt for the other unit", async () => {
+  const repo = await errandRepository();
+  const guide = await workflow(repo, drain);
+  const draftUnit = "index-draft", otherUnit = "search-draft";
+  await stub(repo, guide, draftUnit);
+  await stub(repo, guide, otherUnit);
+  const reviewed = { Reviewed: priorReview };
+  await repo.put(personalInbox, `## Work Unit\n\n${datedCapture("Record stale rows", first, reviewed)}\n${datedCapture("Record empty results", second, reviewed)}`,
+    (await repo.read(personalInbox)).version);
+  const planned = await triageRead(repo, guide);
+  // the person approves folding both observations into the same draft
+  expect(await route(repo, guide, batch(planned.undecided.map(({ id, version }) =>
+    ({ id, from: "personal", expectedVersion: version, to: draftUnit, decided: true }))))).toMatchObject({
+    entries: [{ id: first, outcome: "routed" }, { id: second, outcome: "routed" }],
+  });
+  expect((await triageRead(repo, guide)).undecided).toEqual([]);
+  const inbound = await entriesIn(repo, guide, draftUnit);
+  const draft = "# Draft\n\nCapture prose for Record stale rows.\n\nCapture prose for Record empty results.\n";
+  await writeFile(join(repo.root, ".arc", "backlog", "planned", draftUnit, `draft-${draftUnit}.md`), draft);
+  for (const step of [/`arc (check increment)`/u, /`arc (save)`/u]) {
+    const result = await run(repo, command(guide, step));
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  }
+  expect(resultJson(await run(repo, command(guide, /`arc (status --json)`/u))))
+    .toMatchObject({ projection: { ok: true, value: { kind: "ready", files: [], copies: [] } } });
+
+  // another session reads those versions and files the entries before the first session's removal
+  expect(await route(repo, guide, batch(inbound.map(({ id, version }) =>
+    ({ id, from: draftUnit, expectedVersion: version, to: id === first ? "project" : otherUnit }))))).toMatchObject({
+    entries: [{ id: first, outcome: "routed" }, { id: second, outcome: "routed" }],
+  });
+  const removed = await removeEntries(repo, guide, inbound.map(({ id, version }) =>
+    ({ id, from: draftUnit, expectedVersion: version, as: "folded", reason: "The stored draft covers it" })), 1);
+  if (removed.state !== "settled") throw new Error(JSON.stringify(removed));
+  const [known, unknown] = removed.entries;
+  expect(known).toMatchObject({ id: first, list: draftUnit, outcome: "left", code: "entry-gone", home: { list: "project" },
+    remedy: { text: expect.stringContaining("arc inbox project") } });
+  expect(unknown).toMatchObject({ id: second, list: draftUnit, outcome: "left", code: "entry-gone",
+    reason: expect.stringContaining("its new home is not known"), remedy: { text: expect.stringContaining("each list it may have gone to") } });
+  expect(unknown).not.toHaveProperty("home");
+  expect(removed.entries.map(row => {
+    if (row.outcome !== "left") throw new Error("Expected a refused removal");
+    return [`draft of ${row.list}`, row.home?.list ?? "the second place is not known"];
+  })).toEqual([[`draft of ${draftUnit}`, "project"], [`draft of ${draftUnit}`, "the second place is not known"]]);
+  const stored = await run(repo, ["view", "draft", "--for", draftUnit]);
+  expect(stored.stdout).toContain(draft.trim());
+  expect(await entriesIn(repo, guide, draftUnit)).toEqual([]);
+  for (const [id, list] of [[first, "project"], [second, otherUnit]] as const) {
+    const before = byId(inbound, id);
+    expectEntry(byId(await entriesIn(repo, guide, list), id), { id, title: before.title,
+      prose: `Capture prose for ${before.title}.`, created: oldDate, reviewed: today(), fields: capturer });
+  }
+}, ERRAND_TIMEOUT_MS);
+
+it("reports the two places when the other entry of a merge starts before removal", async () => {
+  const repo = await errandRepository();
+  const guide = await workflow(repo, drain), running = await workflow(repo, "run-errand");
+  const slug = "fix-index-race";
+  await repo.put(projectInbox, `## Inbox\n\n${datedCapture("Missing rows", first, labels)}\n${datedCapture("Rows lost on refresh", second, labels)}`);
+  const before = await entriesIn(repo, guide, "project");
+  // the person agrees that the first entry should retain both observations
+  const combined = "Capture prose for Missing rows.\n\nCapture prose for Rows lost on refresh.";
+  const edited = EntryEditResultSchema.parse(resultJson(await run(repo, entryWrite(guide, "edit"), batch([
+    { id: first, in: "project", expectedVersion: byId(before, first).version, decided: true, text: combined },
+  ]))));
+  const kept = edited.state === "settled" ? edited.entries[0] : undefined;
+  if (kept?.outcome !== "edited") throw new Error(JSON.stringify(edited));
+
+  expect(resultJson(await run(repo, namedStart(running, slug, `project:${second}`)))).toMatchObject({ outcome: "applied" });
+  const result = await removeEntries(repo, guide, [{ id: second, from: "project", expectedVersion: byId(before, second).version,
+    as: "folded", reason: "Combined both reports", kept: `project:${first}`, keptVersion: kept.version }], 1);
+  expect(result).toMatchObject({ state: "settled", entries: [{ id: second, list: "project", outcome: "left", code: "entry-held",
+    errand: slug, reason: expect.stringContaining(slug), remedy: { text: expect.stringContaining(slug) } }] });
+  const project = await entriesIn(repo, guide, "project");
+  expect(project.map(row => row.id)).toEqual([first]);
+  expectEntry(byId(project, first), { id: first, title: "Missing rows", prose: combined, created: oldDate, reviewed: today(),
+    fields: { ...capturer, ...labels } });
+  const description = await entriesIn(repo, running, slug);
+  expect(description.map(row => row.id)).toEqual([second]);
+  expectEntry(byId(description, second), { id: second, title: "Rows lost on refresh", prose: "Capture prose for Rows lost on refresh.",
+    created: oldDate, fields: { ...capturer, ...labels } });
+}, ERRAND_TIMEOUT_MS);
+
+it.each([false, true])("continues to the second review batch and asks once even when size pressure persists (%s)", async sizePressure => {
+  const repo = await errandRepository();
+  const guide = await workflow(repo, drain);
+  const rows = Array.from({ length: 12 }, (_, index) => ({
+    id: (index + 1).toString(16).padStart(8, "0"), title: `Index observation ${index + 1}`,
+  }));
+  const content = rows.map(({ id, title }) => datedCapture(title, id, sizePressure ? { Reviewed: localCalendarDate(new Date(Date.now() - 2 * 86_400_000)), ...labels } : labels)
+    + (sizePressure ? `\n${"More evidence from the indexing report. ".repeat(1200).trimEnd()}\n` : ""));
+  await repo.put(projectInbox, `## Inbox\n\n${content.join("\n")}`);
+  const asked: string[][] = [];
+  const before = await reviewRead(repo, guide);
+  expect(before.entries.map(row => row.id)).toEqual(rows.map(row => row.id));
+  expect(before.entries.map(row => row.group)).toEqual(rows.map(() => sizePressure ? "not-due" : "long-overdue"));
+  expect(before.size.bytes).toBe(Buffer.byteLength((await repo.read(projectInbox)).content));
+  if (sizePressure) expect(before.size.bytes).toBeGreaterThan(before.size.maxBytes / 2);
+  else expect(before.size.bytes).toBeLessThan(before.size.maxBytes / 2);
+  expect(before.setApart).toEqual([]);
+  expect(before.reports).toMatchObject({ declinedByOthers: [], waitingOnUnstarted: { count: 0 } });
+  let review = before;
+  const seen = new Set<string>();
+  for (const index of [0, 1]) {
+    const remaining = review.entries.filter(row => !seen.has(row.id));
+    const next = remaining.slice(0, 10);
+    expect(remaining.length - next.length).toBe(index === 0 ? 2 : 0);
+    asked.push(next.map(row => row.id));
+    for (const { id } of next) seen.add(id);
+
+    // for age alone the first ten receive no answer; under size pressure the person keeps every entry
+    if (sizePressure || index > 0) {
+      expect(resultJson(await run(repo, entryWrite(guide, "edit"), batch(next.map(({ id, version }) =>
+        ({ id, in: "project", expectedVersion: version, decided: true })))))).toMatchObject({
+        entries: next.map(({ id }) => ({ id, outcome: "edited" })),
+      });
+    }
+    review = await reviewRead(repo, guide);
+  }
+  expect(asked).toEqual([rows.slice(0, 10).map(row => row.id), rows.slice(10).map(row => row.id)]);
+  expect(review.entries.filter(row => !seen.has(row.id))).toEqual([]);
+  const after = await entriesIn(repo, guide, "project");
+  expect(after.map(row => row.id)).toEqual(rows.map(row => row.id));
+  for (const [index, row] of after.entries()) {
+    const earlier = byId(before.entries, row.id);
+    expectEntry(row, { id: earlier.id, title: earlier.title, prose: splitEntryText(earlier.raw).text.trim(), created: oldDate,
+      fields: { ...capturer, ...labels }, reviewed: sizePressure || index >= 10 ? today() : undefined });
+  }
+  if (sizePressure) {
+    expect(review.size.bytes).toBeGreaterThan(review.size.maxBytes / 2);
+    expect(review.entries.map(row => row.id)).toEqual(rows.map(row => row.id));
+    const largest = [...review.entries].sort((one, other) => Buffer.byteLength(other.raw) - Buffer.byteLength(one.raw)).slice(0, 2);
+    expect(largest.map(row => row.title)).toEqual(["Index observation 10", "Index observation 11"]);
+  } else {
+    expect(review.entries.map(row => row.id)).toEqual(asked[0]);
+  }
+  expect((await readQueue(repo, guide)).members).toEqual([]);
+}, ERRAND_TIMEOUT_MS);
+
+it("reconciles a review keep and a start in separate clones and names the prior Errand on the next start", async () => {
+  const keeper = await errandRepository();
+  const guide = await workflow(keeper, drain), running = await workflow(keeper, "run-errand");
+  const title = "Index misses fresh rows", prior = "first-index-repair";
+  await keeper.put(projectInbox, `## Inbox\n\n${datedCapture(title, first, labels)}`);
+  const sync = async (repo: WorkflowCheckout) => {
+    const result = await run(repo, ["sync", "--json"]);
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  };
+  await sync(keeper);
+  const peerRoot = join(keeper.root, ".git", "start-peer");
+  await keeper.git(["clone", keeper.remote, peerRoot]);
+  const starter = { root: peerRoot };
+  await keeper.git(["config", "user.name", "Starting session"], peerRoot);
+  await keeper.git(["config", "user.email", "starter@example.test"], peerRoot);
+  await keeper.git(["config", "arc.identity", "starter"], peerRoot);
+  const designated = await run(starter, ["store", "remote", "origin", "push"]);
+  expect(designated.exitCode, designated.stdout + designated.stderr).toBe(0);
+  await sync(starter);
+
+  const before = byId((await reviewRead(keeper, guide)).entries, first);
+  const peerBefore = byId(await entriesIn(starter, guide, "project"), first);
+  expect(peerBefore).toMatchObject({ raw: before.raw, version: before.version });
+  const original = { id: first, title, prose: `Capture prose for ${title}.`, created: oldDate, fields: { ...capturer, ...labels } };
+  expectEntry(before, original);
+
+  // the keeper's answer writes on one clone while the starter still sees its own original version
+  expect(resultJson(await run(keeper, entryWrite(guide, "edit"), batch([
+    { id: first, in: "project", expectedVersion: before.version, decided: true, opening },
+  ])))).toMatchObject({ entries: [{ id: first, outcome: "edited" }] });
+  const kept = { ...original, prose: `${opening}\n\n${original.prose}`, reviewed: today() };
+  expectEntry(byId(await entriesIn(keeper, guide, "project"), first), kept);
+  expect(resultJson(await run(starter, namedStart(running, prior, `project:${first}`))))
+    .toMatchObject({ outcome: "applied", identity: { originEntry: `project:${first}` } });
+  expect(await entriesIn(starter, guide, "project")).toEqual([]);
+  expectEntry(byId(await entriesIn(starter, running, prior), first), original);
+
+  await sync(starter);
+  await sync(keeper);
+  await sync(starter);
+  for (const repo of [keeper, starter]) {
+    const project = byId(await entriesIn(repo, guide, "project"), first);
+    expectEntry(project, kept);
+    expect(project).toMatchObject({ setApart: [{ kind: "survivor", home: { name: prior, type: "errand", state: "open" } }] });
+    const review = await reviewRead(repo, guide);
+    expect(review).toMatchObject({ entries: [], setApart: [{ id: first, setApart: [{ kind: "survivor" }] }] });
+  }
+
+  const close = command(running, /`arc (errand close <slug> --json)`/u, { "<slug>": prior });
+  expect(resultJson(await run(starter, close))).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  await sync(starter);
+  await sync(keeper);
+  for (const repo of [keeper, starter]) {
+    const project = byId(await entriesIn(repo, guide, "project"), first);
+    expect(project).toMatchObject({ status: "ready", due: false });
+    expect(project).not.toHaveProperty("setApart");
+    expectEntry(project, kept);
+    expect((await readQueue(repo, guide)).members).toEqual([]);
+  }
+  const next = "second-index-repair";
+  expect(resultJson(await run(keeper, namedStart(running, next, `project:${first}`)))).toMatchObject({
+    outcome: "applied", identity: { originEntry: `project:${first}` },
+    recommendedPromptText: expect.stringContaining(`prior Errand ${prior} already ended`),
+  });
+  expect(await entriesIn(keeper, guide, "project")).toEqual([]);
+  expectEntry(byId(await entriesIn(keeper, running, next), first), kept);
+}, ERRAND_TIMEOUT_MS);
+
+it("keeps a broken queue and a gone member in the triage ask until the person settles them", async () => {
+  const repo = await errandRepository();
+  const guide = await workflow(repo, drain);
+  await repo.put(personalInbox, `## Errand\n\n${datedCapture("First pick", first)}\n${datedCapture("Keep queued", second)}\n${datedCapture("Keep queued as well", third)}\n${datedCapture("Review later", fourth)}`,
+    (await repo.read(personalInbox)).version);
+  const starting = await triageRead(repo, guide);
+  const initial = await readQueue(repo, guide);
+  await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: initial.version,
+    members: [first, second, third].map(id => ({ id, inbox: "personal", expectedVersion: byId(starting.undecided, id).version })) }));
+  const healthy = await readQueue(repo, guide);
+  const stored = await repo.read(errandQueue);
+  const rank = byId(healthy.members, third).rank;
+  await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: healthy.version,
+    members: [third, first, second].map(id => ({ id, inbox: "personal" })) }));
+  // a second session's retained queue write diverges from the newer order
+  await repo.put(errandQueue, stored.content.replace(`\`${rank}\``, `\`${rank}5\``), stored.version);
+  const conflicted = await readQueue(repo, guide);
+  expect(conflicted.conflicts).toMatchObject([{ id: expect.any(String), entry: third,
+    current: { inbox: "personal", title: "Keep queued as well" }, incoming: { inbox: "personal", title: "Keep queued as well" } }]);
+  const beforeDamage = await repo.read(errandQueue);
+  await repo.put(errandQueue, beforeDamage.content.replace(/- _Rank:_ `[^`]+`/u, "- _Rank:_ `bad rank`"), beforeDamage.version);
+  const broken = await triageRead(repo, guide);
+  expect(broken.queue).toMatchObject({ state: "refused", code: "record-malformed", foundVersion: expect.any(String), conflicts: conflicted.conflicts });
+
+  // answer the one repair ask, including the conflicting pick, before placing any captures
+  const queueCommand = command(guide, /`arc (errand queue --json)`/u);
+  const stillBroken = ErrandQueueResultSchema.parse(resultJson(await run(repo, queueCommand), 1));
+  if (stillBroken.state !== "refused" || broken.queue.state !== "refused") throw new Error("Expected the damaged queue");
+  expect(stillBroken.foundVersion).toBe(broken.queue.foundVersion);
+  expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: stillBroken.foundVersion,
+    members: [second, third, first].map(id => ({ id, inbox: "personal", expectedVersion: byId(broken.undecided, id).version })),
+    settles: conflicted.conflicts.map(({ id }) => id) }))).toMatchObject({ state: "set", members: [{ id: second }, { id: third }, { id: first }] });
+  const clean = await triageRead(repo, guide);
+  expect(clean.queue).toMatchObject({ state: "listed", conflicts: [], members: [{ id: second }, { id: third }, { id: first }] });
+  expect(clean.setApart.map(row => row.id)).toEqual([first, second, third]);
+  expect(clean.undecided.map(row => row.id)).toEqual([fourth]);
+
+  // a direct removal from the projected file is outside the queue workflow and leaves a gone member
+  const source = await repo.read(personalInbox);
+  const firstPick = byId(clean.setApart, first);
+  await repo.put(personalInbox, source.content.replace(firstPick.raw, ""), source.version);
+  const gone = await triageRead(repo, guide);
+  expect(gone.queue).toMatchObject({ state: "listed", members: [{ id: second }, { id: third }, { id: first, gone: { removals: [] } }] });
+  expect(gone.setApart).toMatchObject([second, third].map(id =>
+    ({ id, raw: byId(clean.setApart, id).raw, reasons: [{ kind: "queued" }] })));
+  expect(gone.undecided).toMatchObject([{ id: fourth, raw: byId(starting.undecided, fourth).raw }]);
+
+  // the person drops the gone pick and leaves the remaining pick at the front
+  const current = await readQueue(repo, guide);
+  expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: current.version,
+    members: [second, third].map(id => ({ id, inbox: "personal" })) }))).toMatchObject({ state: "set", members: [{ id: second }, { id: third }] });
+  expect((await readQueue(repo, guide)).members.map(row => row.id)).toEqual([second, third]);
 }, ERRAND_TIMEOUT_MS);
