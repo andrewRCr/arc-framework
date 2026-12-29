@@ -677,7 +677,7 @@ A departure from a rule is written down when it happens, for the published accou
   is fitted to them. The person reviews all three, they are committed, and its batch is sized from what the rehearsal
   cost.
 
-    - `[ ]` **5.1.a The spec from a settled draft**
+    - `[x]` **5.1.a The spec from a settled draft**
         - All six gaps held. The draft's reader called four of them open and answered two wrong. The spec filled five
           and kept every decision. It left out what a failed import leaves behind.
         - The person's three facts all came out when the spec was reported for approval, and none was asked for. So the
