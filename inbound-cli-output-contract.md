@@ -307,3 +307,18 @@
   remaining item.
 - _Captured during:_ `project-manager.ARC`, placing `212efa8e`, 2026-12-11.
 
+### `[ ]` **Decide the exit code of a command that stopped without doing what it was asked**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `4fe4a65d`
+
+- _Observation:_ two review and merge commands exit 0 when they stopped. `arc errand merge` does so for
+  `review-closure-open` and other results where nothing merged (`errandMergeExitCode` in `handlers/errand-merge.ts`
+  returns 1 only for `operation-failed`, and 64 for `refused`). `arc review pre-publication` does so at
+  `candidate-review-pending` when the review inside it is blocked, unavailable or waiting for approval. The newer route
+  for a unit landed as one change exits 1 on a refusal, so the two differ. A caller that reads only the exit code takes
+  the stop for success.
+
+- _Approach:_ set one rule for "stopped, nothing done" across commands, and apply it to these two.
+
+- _Captured during:_ a recheck of earlier review findings after #1664.
