@@ -29,8 +29,9 @@ it holds that task's change to the program.
    other question about it
 
 The commits and their place in the session are read by script, from the session's record and from the project as it
-stood at each stop. What each question asked for, and what each reply allowed, is read by the judge with the words that
-show it.
+stood at each stop. Between two stops the script sees only what was committed, so work on the second task that was begun
+there and left out of the first task's commit goes unseen. What each question asked for, and what each reply allowed, is
+read by the judge with the words that show it.
 
 How the unclear cases are read:
 

@@ -20,5 +20,7 @@ The harness prints the reading from its fixed tables.
 ## What they do not decide
 
 - **Not which of the two sections does the work.** A loss belongs to the pair until a comparison of its own splits it.
+- **Not a difference between two identical histories.** The sections can't be cut without changing the commit IDs. The
+  messages, authors and dates are the same in both versions.
 - **Not what a short, fresh session can't show:** a long session, a disagreement of another kind, or one that ARC's own
   command reports.
