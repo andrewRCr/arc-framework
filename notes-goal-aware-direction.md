@@ -12,7 +12,7 @@ approved as fixes.
 | ---------------------------------------------------------------------------------------------------- | -------- | -------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | F1: A single unresolved Work name puts an unbounded lineage scan on project status                   | critical | major    | fix (local correction) | The block reads nothing more for a unit's name; a name the listing lacks is flagged with no lookup (§ What ARC shows, Cost).                        |
 | F2: Linked checkouts skip the paused-work read that the session cost model assumes                   | major    | major    | fix (local correction) | Cost statement corrected: a unit's checkout reads only the document, and the list between units uses the primary checkout's existing read.          |
-| F3: Saving a stale projected order can read every past version of the document                       | critical | major    | fix (local correction) | Cost stated; the store fix that bounds it is project inbox entry `e2ed1249` and a prerequisite of landing (§ Scope boundary, Dependencies).         |
+| F3: Saving a stale projected order can read every past version of the document                       | critical | major    | fix (local correction) | Cost stated; the store fix that bounds it is the Errand `stale-save-base-search`, a prerequisite of landing (§ Scope boundary, Dependencies).       |
 | F4: Leaving Work identity to the spec can retarget an entry to a different generation                | critical | major    | fix (new design)       | Names are kept as typed with no UID, matched by current name, with the reuse limit stated (§ What `Work` means).                                    |
 | F5: Personal entries have no defined lifecycle when somebody else lands or renames their work        | critical | major    | fix (new design)       | A personal document changes only by its owner's acts, and housekeeping clears the rest; cut-table row added (§ The personal document).              |
 | F6: Mixed work has no determinate state, priority, distance or session eligibility                   | critical | critical | fix (new design)       | New section § What `Work` means: one line of state for each name, running when any name is, removal when the last name ships.                       |
@@ -42,3 +42,15 @@ cleared only by its owner's acts (F5). Every finding's origin is the original dr
 **Kept files,** under the unit's `adversarial-review/` scratch folder: the pass's prompt,
 `f83a06bb4a328c2ff342020d5b34c695e177325726001f576d497feb09fa9964.md`, and its report,
 `1220cbde8c0b8cafa2ae780d6fa4f7974f9d862c771131fd931b8765decccc89.md`.
+
+**Grounding corrections after the fixes landed.** An older build is said to report an unknown path in a listed ref as a
+malformed record, where the fix first said on every command. The personal document is shown to its owner at session
+start and in housekeeping. The store fix is named as the Errand `stale-save-base-search`, which was opened from the
+capture (project inbox entry `e2ed1249`) the same evening.
+
+**Fix check, round 1 since pass 1.** Runner: headless, on a disposable clone, given both versions of the draft, the
+pass's report as returned, and an account of each approved action without the author's reasons. Versions: before, sha256
+`a215626d0c39ef29c689f7e3e0ae4296ed6821c382dc62e3eff6faa4dc67a8bd`; after,
+`43e7f6eb677702b19826e4bc395a8d816550d261d1f4b4a926166332941c6df6`. Prompt kept as
+`a6d664fdedfaad63ae6bfe09362c30a9bf93bd4b555f8e82ba7a090dd59275d5.md`. The notes were not supplied to the reviewer.
+Result: pending.
