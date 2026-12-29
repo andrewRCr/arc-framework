@@ -378,3 +378,15 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
 - **The two units folded into it.** `errand-autonomous-advance` (`f1934491-a788-4243-ac1a-b479fd8fb27e`) and
   `lifecycle-advancement-provenance` (`586e784b-fefd-40b3-a3ec-b83f891187ed`) were abandoned after their text was
   placed. Each is readable under `refs/arc/history/work/<UID>`, in the commit before the abandon.
+
+## The task list's review, while it runs
+
+- **Pass 1 of 3:** 1 critical, 20 major and 6 minor. 26 are fixed. F4, a second lookup that also ignores forks, is left,
+  since the first search would have to miss a fork's request that the second then finds.
+- **Two causes behind most of them:** rules the spec states that the list left out (F1, F15 to F18, F21 to F25, F27),
+  and claims about the code that were wrong or thin (F2, F3, F7, F8, F10, F11, F13, F19, F20).
+- **Also fixed:** what D2.1 says of a build that has the new record kinds, and what an older build does.
+- **Next:** one fix check of these edits, then pass 2.
+- **Kept files,** in this unit's scratch folder under `adversarial-review/`: prompt
+  `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md`, report
+  `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`.
