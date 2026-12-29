@@ -641,7 +641,7 @@ and each of the five measures has its file.
   dropped, because no record says what they were about, and no trial had been scored by it yet. The new wording for the
   simulated person and the slip check has not met a model, so the first trial of each job has to show whether it holds.
 
-### `[ ]` **4.8 Check every scenario, key and measure together** — validate exit criterion at segment scope
+### `[x]` **4.8 Check every scenario, key and measure together** — validate exit criterion at segment scope
 
 - _Goal:_ Nothing the spec names is missing its files, and each scenario is known to run before a token is spent on it.
 
