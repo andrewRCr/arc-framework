@@ -68,8 +68,8 @@ holds until it ships.
   gate, the merge command checks the conditions at the exact head, and a decision record covers the merge given ahead in
   both its steps. The conditions are: a code review settled at that head with no finding open, required checks green, no
   conflict with the base, no review the host requires missing, no file in the paths the project names, at most the size
-  the project sets, the merge method the person was shown (A8), and an overlap read that is complete and clean. Until it
-  lands, D3.11 is not built here and moves to that change as its last step.
+  the project sets, the merge method the person was shown when they first gave it (A8), and an overlap read that is
+  complete and clean. Until it lands, D3.11 is not built here and moves to that change as its last step.
 - **An Errand's merge ask after its base merge and its checks** (`host-policy-evidence`; A5). Asked about a merge, `arc
   review resolve` makes the merge command's own decision. A base merge that the change needs, and its checks, then come
   before the ask, and the result carries the base merge's command. Until it lands, the ask comes first, as today: a base
@@ -459,8 +459,8 @@ A run moves in one of two ways:
   does not carry over. Log entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
 
 **An end in the log ends the grant it names,** whichever version of the grant a sync keeps. A merge given ahead and then
-taken back is checked against the log too (D3.11; A8). A new raise logs the end of the grant it replaces. So nothing
-brings an ended or a replaced grant back.
+taken back stays back for that grant, and only a new raise gives it again (D3.11; A10). A new raise logs the end of the
+grant it replaces. So nothing brings an ended or a replaced grant back.
 
 **A sync that finds two versions of a grant** keeps the published one and stores the other beside it
 (`reconcileSyncRecords`). A move of the second kind can cause that, and so can two clones that both resumed one left
@@ -549,9 +549,8 @@ The rest of the log's rules:
 - **A run that closed with no ask is not counted among the stops.** Its close entry names the merge's record, or the
   proof that nothing changed, and is written before the claim is retired.
 - **An entry's text is at most 2,000 characters.** The log is for what happened, and never a second transcript.
-- **An Errand that never had a grant writes no log here.** The shape of a stop and its answer needs no grant, so the
-  always-on commit command can keep the answers it records for such an Errand in the same list. A log alone is therefore
-  no sign of a grant: its `change` entries are.
+- **A log alone is no sign of a grant:** its `change` entries are. The always-on commit command can keep the answers of
+  an Errand that never had one in the same list.
 
 The log is the evidence for calibrating levels, and the substitute for the stops a grant removes. Without it a wide span
 asks a person to take it on trust.
@@ -575,7 +574,8 @@ asks a person to take it on trust.
 - **`answer` admits only the answers its stop offered,** which the stop's own result lists as commands. A break-out
   offers going on under the same grant or ending it, and the continuation says which applies. A held act offers its
   approval, a riding decision its confirmation or reversal, and a suspension its resume. Any of them may end the grant.
-  It takes no merge and no promotion in an answer that reverses a decision, and no merge ahead after one (D2.5).
+  It takes no merge and no promotion in an answer that reverses a decision, and no merge ahead after one (D2.5) or once
+  it was taken back or left out (D3.11).
 
 #### D2.7 — What a boundary returns
 
@@ -598,21 +598,19 @@ Its `state` is one of three:
 request from those two results. Neither reads the host itself. The one exception is an Errand that still owes its change
 gate, where `publish` gives that ask whenever it is called (below).
 
-**What a granted run does with any other answer,** from that command or from the merge command. It follows the remedy
-that the result carries, whatever the result is called. These cases say when it stops:
+**What a granted run does with any other answer,** from whichever command gives it (A9). It takes a step the result asks
+for only where D3.2 covers that step, such as a push the change request waits for, and then asks again. So:
 
-- **Review is still open** (`closure-open`). The run does what the result names, a read or a response not yet finished,
-  and asks again. Findings take their own ask (D3.7). Where the remedy is a base merge, the branch conflicts with its
-  base, so that merge is made by hand, before publication too. Where no reader can run, or what was reviewed cannot be
-  compared, D3.9 applies.
-- **The base has to come in, and merges cleanly** (`reconcile-base`). The run makes that merge with no stop (D3.6). The
-  new head is checked, published and given any read it owes, and the run asks again.
-- **The base has to come in by hand,** for a conflict or for generated files (`reconcile-regenerable`). That breaks out
-  (D3.9).
-- **Checks are still running when the wait ends, or the host cannot be read.** The run halts and keeps its command, as
-  today. That is a stall (D1.3) and not a stop: it is logged, no answer is owed, and nothing repeats the call by itself.
-- **Anything else keeps the merge from going ahead,** such as a failed check or a review the host requires. What can be
-  corrected inside the concern is corrected, and the run goes on. The rest breaks out (D3.9).
+- **It finishes the review,** with a read or a response still owed (D3.7), and fetches what a comparison lacks. Findings
+  take their own ask.
+- **It has `arc errand merge` bring the base in,** where that command offers to (D3.6). The new head is checked,
+  published and given any read it owes.
+- **It corrects, inside the concern,** what keeps the change from going ahead, such as a failed check.
+- **It halts and keeps its command,** as today, where checks are still running when the wait ends or the host cannot be
+  read. That is a stall (D1.3) and not a stop: it is logged, no answer is owed, and nothing repeats the call by itself.
+
+**Anything else breaks out (D3.9),** whatever the result is called and whatever remedy it prints. A base merge made any
+other way is one, a clean one too, and before publication as well as after it.
 
 **With no grant standing, an act that takes a person's approval today goes ahead only on one they gave for it.** The
 commit, the review and the publication take the change gate's answer or a look's, as today. The merge takes its own
@@ -736,10 +734,10 @@ stored grant or log, which `arc autonomy show` prints, or in the record of the a
   session is told to launch it again (`replayReadyLocalAdmission`). The loss is one more evaluator run, as happens today
   without a grant. It closes where ARC launches the evaluator itself. Where the person left the Errand with a review
   still pending and resumed it in another clone, that clone has the launch and not its progress
-  (`in-flight-state-store.ts`), and review asks it for the same launch again (`readPendingLook`). It cannot merge
-  without one, and it publishes without one only where review comes after publication (`readActReviewClosure`; A2). That
-  closes where pending review state is stored and synced. **Sign:** two review acts in one log that name one launch, or
-  a move in the log after a review act with no result.
+  (`in-flight-state-store.ts`), and review asks it for the same launch again (`readPendingLook`). A hosted launch it
+  then refuses is a break-out (D3.9). It cannot merge without one, and it publishes without one only where review comes
+  after publication (`readActReviewClosure`; A2). That closes where pending review state is stored and synced. **Sign:**
+  two review acts in one log that name one launch, or a move in the log after a review act with no result.
 - **A run moved, or ended from another clone, while its own clone still works.** That clone learns of it at its next
   sync (D2.3), so this takes a session still running there when the person moves or ends the run elsewhere. The loss is
   a look run twice or published past, or an act under a grant already replaced or ended. An act admitted only once the
@@ -922,7 +920,8 @@ is spent.
 - a pass the policy does not owe, or any pass past the cap;
 - a comparison of what was reviewed with what would now land that still cannot run after the remedy its result names
   (A3);
-- a review source that is unavailable or ambiguous, where the choice changes cost or coverage.
+- a review source that is unavailable or ambiguous, where the choice changes cost, coverage or whether the change is
+  published before its first review.
 
 **The agent raises these** with `arc autonomy note --break-out`:
 
@@ -930,6 +929,7 @@ is spent.
 - an approved fix that grows past what was approved (A3);
 - a base merge made by hand, shown before its commit with each alternative set aside (A3), or any failure with no typed
   remedy inside the concern;
+- a hosted review that was launched and can no longer be resumed. The run asks for no second one at that head (A9);
 - a change outside the checkout whose result is uncertain;
 - work that would reach a wider audience than the confirmation showed, such as a repository made public during the run;
 - a step that needs the person to accept a remaining risk, decline a review the change owes, or give any assurance the
@@ -996,19 +996,21 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 **The merge command checks the shipped conditions at the exact head,** and three more:
 
 - nothing is owed (D2.5), so no provisional decision still waits for an answer;
-- the log holds no reversal (D2.5), and neither a stop nor the taking back of a merge that was not in it when this merge
-  was given (A8);
+- the log holds no reversal (D2.5), nothing that takes this grant's merge back, and no answer to a stop under this grant
+  that leaves the merge out (A10);
 - the paths and the size limit the project sets are the ones the confirmation showed. A later change to either, looser
   or stricter, brings the merge ask.
 
 An accepted stop is not a settled review, so a head that has only that brings the merge ask.
 
 **A stop ends the merge given ahead,** and says so. The person may repeat it in the same answer, for after what they
-just decided, unless a decision has been reversed (D2.5). Leaving the Errand is no stop (`arc errand leave`): the log
-goes with it (D2.3), so the merge still stands when the Errand resumes. While review is still open the run reads on, and
-a stall halts it, and the merge given ahead stands through both (D2.7; A3). A base merge made by hand, a failed check
-the run cannot correct and a review the host requires each break out as in any run, which ends it. Any other failed
-condition brings the merge ask, with the condition named.
+just decided, unless a decision has been reversed (D2.5) or the merge was taken back or left out before. Repeated, it
+keeps the terms it was first given on, so a merge method, a path or a size limit changed since then brings the merge ask
+(A8, A10). Leaving the Errand is no stop (`arc errand leave`): the log goes with it (D2.3), so the merge still stands
+when the Errand resumes. While review is still open the run reads on, and a stall halts it, and the merge given ahead
+stands through both (D2.7; A3). A base merge made by hand, a failed check the run cannot correct and a review the host
+requires each break out as in any run, which ends it. Any other failed condition brings the merge ask, with the
+condition named.
 
 **This is the run with no ask at all.** The word given ahead is the span's closing approval. The merge records that word
 and the evidence for each condition, and the log's close entry names that record. A merge given at a change gate needs
@@ -1294,12 +1296,14 @@ pays for finding none. Session start and status on any other checkout do nothing
 - **The merge ask:** each review answer in D3.10, and review switched off after a look that still counts, with and
   without something riding.
 - **Every answer that is not `act-ready` (A3):** a clean base merge, one that leaves a read owed, and one made by hand,
-  before publication, after it, and with an approved fix still unread; review still open; a wait that ends and a host
-  that cannot be read; and a failed check. Each is run with a merge given ahead and without one.
+  clean and in conflict, before publication, after it, with an approved fix still unread, and asked for by the command
+  that opens the change request; a remedy outside the list; review still open; a wait that ends and a host that cannot
+  be read; and a failed check. Each is run with a merge given ahead and without one.
 - **A merge given ahead:** each condition failed in turn; a path, the size limit or the merge method changed after the
-  confirmation; one taken back in another clone, before it is given again and after; one given at a change gate, with no
-  log and with the log of an ended grant; and one given again after a reversal, at the next stop and at a change gate,
-  before the correction and after it, each refused.
+  confirmation, also with the merge repeated at a stop since; one taken back, where a sync keeps the copy of the grant
+  that says so and where it drops it; one that a stop's answer left out, offered at no later stop; one given at a change
+  gate, with no log and with the log of an ended grant; and one given again after a reversal, at the next stop and at a
+  change gate, before the correction and after it, each refused.
 - **Whole runs,** end to end against a test host: a `determinate` Errand from an approved entry, a `judgment` Errand
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
@@ -1404,6 +1408,12 @@ term.
 28. (A7) While only the commit command is always on, a grant releases commits by D3.6's rule and pushes by its interim.
 29. (A8) A merge given ahead and taken back in one clone gives no merge in another after a sync, also once a conflict on
     the grant is discarded. A merge method other than the one the confirmation showed brings the merge ask.
+30. (A9, in place of 23) On a granted Errand a base merge that `arc errand merge` makes adds no stop, and one made any
+    other way stops before its commit, a clean one too. A run that cannot read the host, or whose wait for checks ends,
+    halts with its command kept and no answer owed. One whose hosted review can no longer be resumed stops, and asks for
+    no second at that head.
+31. (A10) A merge given ahead that was taken back, or left out of a stop's answer, is offered at no later stop under
+    that grant. One repeated at a stop holds only on the terms it was first given on.
 
 This design alone does not make every granted Errand run without a stop. Two later changes do: the release of review
 rounds that have findings, and the commit command that is always on. From the same sample, up to about 4 in 10 granted
@@ -1435,5 +1445,9 @@ None blocks the build. Each is implementation detail this design leaves open.
   _Trigger:_ F15 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A8** — 2026-12-28 — design: a merge given ahead ends if taken back or its method changes. _Supersedes:_ D2.3; D3.11.
   _Trigger:_ F3, F12 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A9** — 2026-12-28 — design: a run takes only the steps D3.2 covers, whatever a result asks for. _Supersedes:_ D2.7;
+  D3.9; criterion 23. _Trigger:_ F2, F3 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A10** — 2026-12-28 — design: CUT, a merge taken back or left out stays out for that grant. _Supersedes:_ D2.3; D2.6;
+  D3.11. _Trigger:_ F1, F5 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
