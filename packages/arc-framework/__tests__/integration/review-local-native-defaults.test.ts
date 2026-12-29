@@ -51,6 +51,7 @@ import { closureStepWithReturn, continueAfterResolve, ReviewResolvePrintedEnvelo
 import { projectReviewResolveCommandResult } from "../../src/scripts/review-gate/review-resolve-envelope.js";
 import { resolveReviewPolicy, StandardReviewPolicyCommandRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { firstReviewNextPassContext } from "../fixtures/review-next-pass.js";
+import { readCriteriaCompanion } from "../../src/scripts/review-gate/runtime/response-look-facts.js";
 
 async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   const h = await createReviewRepositoryHarness();
@@ -645,8 +646,11 @@ it("supersedes unadmitted intent when only the observed base tip changed", async
   expect(await invoke(handleReviewLocalPrepare, request)).toMatchObject({ state: "ready", payload: {
     operationId: prepared.payload.operationId, reviewerPayload: { design: prepared.payload.reviewerPayload.design },
   } });
-  await invoke(handleReviewLocalAttest, { ...localReviewResult(prepared.payload, "replacement-review", []),
+  const finding = { findingId: "replacement-finding", severity: "minor",
+    locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
+  await invoke(handleReviewLocalAttest, { ...localReviewResult(prepared.payload, "replacement-review", [finding]),
     operationRef: prepared.payload.operationRef });
+  expect(await readCriteriaCompanion({ ...h.native, workItem: owner }, prepared.payload.operationId)).toBe(effective.id);
   const beforeMergeBase = vi.fn(async () => {});
   const { repositoryId, headSha, diffBaseSha } = prepared.payload.target;
   expect(await readLatestReviewStartingPoint({ ...h.native, store, owner, outcomes, repositoryId, beforeMergeBase }))
