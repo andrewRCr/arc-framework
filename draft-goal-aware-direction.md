@@ -7,8 +7,8 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **maturing**: a check of the second review's fixes found more, not yet settled in this
-  text (§ Continuity).
+- **State:** Draft. Readiness: **maturing**: the answers to the last check of its review are applied, and the readiness
+  read is ahead (§ Continuity).
 
 ---
 
@@ -16,8 +16,9 @@
 
 - **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
   dispositions), and the recommender has left for `next-work-recommender`. Two reviews have read this draft. The first
-  ended with a return to shaping on when ARC changes a document by itself. The second found more, and this text carries
-  its answers. A check of those answers found more again, listed in the unit's notes and not yet settled here.
+  ended with a return to shaping on when ARC changes a document by itself. The second, with one check of its answers,
+  ended as accepted and not as converged: no independent look has read the last answers, and one major finding stands as
+  a stated limit (§ Where the documents are stored, a checkout that goes back to an older build).
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
@@ -40,15 +41,13 @@
     - order and reasons live here, waits and exclusions in `work-item-relations` (§ Boundary with
       `work-item-relations`);
     - `Priority` stays as it is, and an entry names whole units;
-    - each document is stored on a ref of its own, where a build without this unit neither stops nor warns (§ Where the
-      documents are stored);
-    - the store paths that read a record's versions are accepted as a stated exception to the cost rule (§ What ARC
-      shows, Cost).
-- **Open:** the answers to the 13 findings of the check of the second review's fixes, proposed and not yet decided (the
-  unit's notes list them). Three bear on decisions above: whether ARC checks for split-off work before it removes a
-  delivered entry, what is promised to a checkout that goes back to an older build, and how the cost exception is
-  stated.
-- **Next:** settle those answers, then `create-spec`.
+    - each document is stored on a ref of its own, which a build without this unit does not read (§ Where the documents
+      are stored);
+    - what the store's reads of a record's history cost for these two records is accepted as a stated exception to the
+      cost rule (§ What ARC shows, Cost).
+- **Open:** nothing that would change a decision here. What the spec settles is under § For the spec, and its review
+  reads the storage and cost claims again, with the reports of this draft's four looks.
+- **Next:** the readiness read, then `create-spec`.
 
 ---
 
@@ -177,10 +176,10 @@ aside: one name to an entry,** which would split those eight entries.
 - **A session that resumes or starts a unit gets one line:** the entry that names the unit, its place, and its reason,
   or that no entry names it.
 - **A session that opens with no work item as its subject gets a short list:** the first three units that are planned,
-  not started and held by no recorded dependency, each once and under its first entry, with how many entries it passed
-  over. Such a session opens only in the primary checkout, and this draft calls it between units. The list has a name of
-  its own, not "Next". With a personal document, the person's own units come first, and the three are counted across
-  both documents.
+  not started and held by no recorded dependency, each once and under its first entry. This draft calls such a session
+  between units. The list is shown only in the primary checkout, and such a session anywhere else gets none. The list
+  has a name of its own, not "Next". With a personal document, the person's own units come first, and the three are
+  counted across both documents.
 - **ARC ranks nothing and suggests nothing.** Each line is the written order, filtered by recorded facts. Choosing among
   them is the recommender's (§ Scope boundary).
 - **Each entry carries Now, Next or Later,** and each outcome prints how many of each it holds (§ Distance).
@@ -224,16 +223,18 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
   and `probeDormantSessionState` gets no identity elsewhere), so it adds no read. A dependency that listing lacks counts
   as unmet there, and `arc status --project` says why.
 - **At a landing, a rename or a split:** one read of each document the act may change, and at most one write to each. A
-  landing takes each name's state from the listing the archive step already reads (`readArchiveInventory`). Before it
-  removes an entry, it reads the cut-map history of each unit the entry names (§ When ARC changes a document by itself),
-  which grows with that unit's own splits. None of this grows with finished work.
-- **An exception to the cost rule, accepted.** Each document gains a stored version at every change, a landing's removal
-  included, and three store paths read a record's versions:
-    - **A save from a stale copy** finds the copy's base among them (`readRefHistoryDetails`). The Errand
-      `stale-save-base-search` bounds that reading to how far the copy is behind, and this unit does not land before it
-      (§ Scope boundary, Dependencies). Git still lists every version, and a base the store cannot find costs one read
-      of them all, with the edit kept. The project inbox's list held 318 versions after four weeks, and reading every
-      one took 0.07 s.
+  landing takes each name's state from the listing the archive step already reads (`readArchiveInventory`). None of this
+  grows with finished work.
+- **An exception to the cost rule, accepted.** Each document is a stored record like any entry list, and it gains a
+  stored version at every change, a landing's removal included. Whatever in the store reads or carries a record's
+  history does so for these two as well. This unit adds no such reading of its own to the commands the cost rule names.
+  The paths known today:
+    - **A save or a projection refresh from a stale copy** finds the copy's base among the versions
+      (`readRefHistoryDetails` at a save, `readHistoricalBaseContent` at a refresh). The Errand `stale-save-base-search`
+      bounds that search at a save to how far the copy is behind, and its record names the refresh as the same search;
+      this unit does not land before it (§ Scope boundary, Dependencies). Git still lists every version, and a base the
+      store cannot find costs one read of them all, with the edit kept. The project inbox's list held 318 versions after
+      four weeks, and reading every one took 0.07 s.
     - **A sync of two changed copies** reads each side's versions since the copies parted, to label the two sides
       (`readSyncRecordLabel`). How far they have parted is its bound.
     - **A sync that withdraws an ended unit,** when two clones ended it differently and one was offline, walks the whole
@@ -242,6 +243,8 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
       withdrawn act touched, which leaves it only for a withdrawn act that changed the document, and this unit does not
       wait for it. This repository's clone holds 656 refs under `refs/arc` today, and the walk of the project inbox's
       ref, 324 commits, takes 5 ms.
+    - **A clone's first fetch** brings the whole history of the project document's ref, once, as it does for every
+      project ref (`fetchRefRemote`).
 - **No one-time step.** The first entry's write creates the record, and nothing is migrated.
 - **The count test.** If the added read moves a row of the test that counts store reads for these commands, the raise
   goes to the Owner at build, with both counts.
@@ -279,7 +282,6 @@ stored in no document, so changing one rewrites nothing a person wrote.
 ## How an entry leaves, and where its past goes
 
 - **Delivered.** When the last unit an entry names ships, ARC removes the entry and records it as done. Nobody is asked.
-  First it checks that no work split from those units is left out (§ When ARC changes a document by itself).
   `shared-inbox-model` does the same for the entry a partial Errand closes (`spec-shared-inbox-model.md` § D1.7).
 - **A landing never waits on the document.** If the removal cannot be made, the landing stands, nothing tries again by
   itself, and the block flags the entry as all shipped (§ Keeping it true). The flag's command, or housekeeping, then
@@ -294,12 +296,12 @@ stored in no document, so changing one rewrites nothing a person wrote.
   by hand in the file has neither, as in the project inbox, and a search for past removals does not find it.
 - **No log in the document.** It holds what is ahead, each entry with its current reason.
 - **The past stays in the store.** This unit adds its two lists to `shared-inbox-model`'s removal search, which gives a
-  removed entry's title, kind, reason, date and people. It also adds one small reader for an entry's history: for each
-  stored version that changed the entry, the date, the author the store recorded, and what changed from the version it
-  was made from, a removed entry's text included. A change is reported once, under the version that made it, and a sync
-  that only brings changes together reports none of its own. The reader reports what the store recorded and guesses at
-  no one's intent, so a swap shows as two entries that changed place. It runs only on request. Its cost grows with the
-  document's history and falls on none of the commands the cost rule names.
+  removed entry's title, kind, reason, date and people. It also adds one small reader for the history of an entry or an
+  outcome heading: for each stored version that changed it, the date, the author the store recorded, and what changed
+  from the version it was made from, a removed entry's text included. A change is reported once, under the version that
+  made it, and a sync that only brings changes together reports none of its own. The reader reports what the store
+  recorded and guesses at no one's intent, so a swap shows as two entries that changed place. It runs only on request.
+  Its cost grows with the document's history and falls on none of the commands the cost rule names.
 
 **Why removal is ARC's act and not a prompt.** It is the bound on the cost above. A document that waits for a person to
 clear delivered entries grows with finished work wherever people stop tidying.
@@ -315,38 +317,43 @@ A person writes these documents, so each change ARC makes to one by itself is na
    renamed. At a split it adds every unit the work went to, new or existing, to each entry that names the origin, and
    puts them in the origin's place when the split retires it. The split's preview shows the change.
 2. **No act waits on a document.** A landing, a rename and a split each go on whatever state a document is in, readable
-   or not. ARC makes its change when it can. When it cannot, the act's result says what was not updated, and what was
-   missed is found later: an entry whose work has all shipped is flagged (§ How an entry leaves), a renamed unit's old
-   name is flagged as one that fits no unit, and a missed split is caught by the check below.
-3. **Before ARC removes an entry as delivered, it checks for split-off work.** It reads each named unit's own record of
-   finished splits. When work went to a unit that the entry does not name and that has not shipped, ARC leaves the entry
-   and flags it, and the flag's command offers the name. The check runs wherever ARC removes a delivered entry: at a
-   landing, by the flag's command and at housekeeping.
-4. **A personal document changes only by its owner's own acts,** and ARC's own changes write nothing about its entries
+   or not. ARC makes its change when it can. When it cannot, the act's result says what was not updated. Most of what
+   was missed is found later: an entry whose work has all shipped is flagged (§ How an entry leaves), and a renamed
+   unit's old name, or the name of an origin that a split retired, is flagged as one that fits no unit. A missed split
+   that kept its origin is not found (Limits, below).
+3. **A personal document changes only by its owner's own acts,** and ARC's own changes write nothing about its entries
    anywhere shared (§ The personal document).
-5. **In doubt, ARC changes nothing and flags it** (§ Keeping it true). Doubt is a name that fits no unit or more than
-   one; split-off work that an entry does not name; any conflict in the document that is not yet settled, during which
-   no landing removes anything; an order that both copies of a merge changed, of entries or of outcomes; and an outcome
-   that one copy removed while another added work under it. In the last two the merge keeps every entry and marks the
-   order unconfirmed, and a person's confirmation clears the mark.
+4. **In doubt, ARC changes nothing and flags it** (§ Keeping it true). Doubt is a name that fits no unit or more than
+   one; any conflict in the document that is not yet settled, during which no landing removes anything; an order that
+   both copies of a merge changed, of entries or of outcomes; and an outcome that one copy removed while another added
+   work under it. In the last two the merge keeps every entry and marks the order unconfirmed, and a person's
+   confirmation clears the mark.
 
-**Why a check, and no refusal.** Two ordinary cases leave an entry naming only a split's origin, and refusing a split
-that cannot update a document catches neither. A checkout on an older build makes the split and knows no document to
-update. Or an entry naming the origin is added in one copy while another copy makes the split, and the two merge side by
-side with no conflict (`chooseEntries`). The origin's own records catch both. A unit keeps the history of its cut map,
-and the map of each finished extraction is in it with every unit the work went to; `readDecomposeLandedExtraction` reads
-the latest of them today, and only its new units. A split that retires its origin needs no check: the origin's name then
-fits no unit and is flagged. Adding the names at the split still matters, because until the origin lands it is what
-shows the split-off work under the entry.
+**Why no refusal, and no check.** Two ordinary cases leave an entry naming only a split's origin. A checkout on an older
+build makes the split and knows no document to update. Or an entry naming the origin is added in one copy while another
+copy makes the split, and the two merge side by side with no conflict (`chooseEntries`). Refusing a split that cannot
+update a document catches neither. A check before removal was drafted and withdrawn: it read each named unit's finished
+splits and held an entry back when split-off work was not named. An entry held back that way reads as all shipped from
+then on, and telling it from any other such entry takes a read of a shipped unit's records, which a clone may not hold
+(`resolveArchivedReferences`). Nor can a check tell a missed update from a name a person took out, and most units are in
+no entry. Adding the names at the split still matters, because it is what shows the split-off work under the entry.
 
 **Limits.**
 
-- **A landing that sync later withdraws.** The removal is a write of its own, made after the landing, so it is not
-  undone when sync withdraws the landing because another clone ended the unit differently
-  (`withdrawUnpublishedRefEnds`). The entry is gone and nothing flags it. The history reader shows it.
+- **A split whose update missed an entry.** When the split kept its origin, the entry still names only the origin. When
+  the origin ships, ARC removes the entry and records it as done, though the split-off work is open. Nothing flags it.
+  Until that work starts it is one of the ready units that no entry names, and once it starts the block lists it as work
+  running that no entry names. The split's result says what it did not update, when the build that made the split knows
+  the documents, and the history reader shows the entry that left. For a personal document, a split someone else makes
+  is always such a miss.
+- **An act that sync later withdraws.** ARC's change to a document is a write of its own, made after the act, so it is
+  not undone when sync withdraws a landing or a split because another clone ended the unit differently
+  (`withdrawUnpublishedRefEnds`). After a withdrawn landing the entry is gone and nothing flags it; the history reader
+  shows it. After a withdrawn split the entry keeps the names the split gave it, and one that no longer fits a unit is
+  flagged.
 - **An outcome that a merge brings back** returns as its heading alone, without its reason, date or test, as
   `retainEntrySections` restores a section today. The order is marked unconfirmed, and a person retypes them from the
-  entry's history.
+  heading's history (§ How an entry leaves).
 
 **Set aside.** ARC changing nothing by itself, with a person clearing delivered entries: it gives up the third success
 signal (§ Alternatives). A flag at a split in place of the added names: the entry would not show the split-off work
@@ -361,23 +368,25 @@ Three guards, the first two of which need nobody to do anything:
    entry is shown. This is what failed in the hand-kept file.
 2. **ARC flags what it can detect, where it shows the document.** Each flag in the Direction block names the command
    that fixes it:
-    - listed work that has all shipped, which reaches the block when the removal at landing could not be made, when ARC
-      held the removal back because split-off work is not named, when the entry was added afterwards, or when a merge or
-      a withdrawn sync brought back an entry that had been removed (`chooseEntries`);
+    - listed work that has all shipped, which reaches the block when the removal at landing could not be made, when the
+      entry was added afterwards, or when a merge or a withdrawn sync brought back an entry that had been removed
+      (`chooseEntries`);
     - a name that fits no open unit and has not shipped, or that fits more than one. The flag's command says what the
       records show about the name, on request, and offers the edit;
     - a `By` date that has passed;
     - work running that no entry names;
     - an order marked unconfirmed, or a conflict not yet settled (§ When ARC changes a document by itself).
 3. **Housekeeping asks about what only a person knows.** After the project-inbox review that `shared-inbox-model` adds,
-   a third step first removes the entries whose work has all shipped, without asking (§ When ARC changes a document by
-   itself). It then puts the other flagged entries to the person in one ask, each with a recommendation. Last, when no
+   a third step first removes the entries whose work has all shipped, without asking. Where a flag's command returns one
+   checkable repair, such as a former name that now belongs to exactly one unit, the session makes it and reports it.
+   The step then puts the other flagged entries to the person in one ask, each with a recommendation. Last, when no
    person has changed or confirmed the order in 30 days, or the order is marked unconfirmed, it shows the whole order
-   once and asks whether it still holds. A confirmation answers for the order as it was shown: if the document has
-   changed since, the order is shown again. It is stored once for the document and changes no entry, so it cannot bring
-   back an entry that has left: a merge keeps an entry that one copy removed and the other edited (`chooseEntries`). The
-   30 is fixed, with no setting until there is a case for one: the confirmation can be asked for at any time by its
-   command, so only a longer interval is out of reach.
+   once and asks whether it still holds. A confirmation covers only the order it was given for, in any copy: if the
+   document has changed since it was shown, the order is shown again, and an order that arrives from another copy beside
+   a confirmation given for a different one stays unconfirmed. Confirming changes no entry, so it cannot bring back an
+   entry that has left: a merge keeps an entry that one copy removed and the other edited (`chooseEntries`). The 30 is
+   fixed, with no setting until there is a case for one: the confirmation can be asked for at any time by its command,
+   so only a longer interval is out of reach.
 
 **Not caught.** An order that changed in someone's head before anything started. No record contradicts the document, so
 it stays wrong until the confirmation comes round. The nearer guard is the session-start line: a session that starts a
@@ -417,21 +426,21 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
   place it publishes to can read it, earlier versions included."
 - **It changes only by its owner's own acts.** Their own landing, rename or split updates it, as it updates the
   project's (§ When ARC changes a document by itself). For work someone else ships, renames or splits, their next
-  housekeeping removes the entries whose work has all shipped, without asking and after the same check for split-off
-  work, and flags a name it no longer finds. Until then such an entry stays, and session start, which lists only open
-  work, passes over it. The store reads another person's records as absent (`otherIdentityRef`), so no one else's act
-  can do this.
+  housekeeping removes the entries whose work has all shipped, without asking, and flags a name it no longer finds.
+  Until then such an entry stays, and session start, which lists only open work, passes over it. The store reads another
+  person's records as absent (`otherIdentityRef`), so no one else's act can do this.
 - **ARC's own changes write nothing about a personal entry anywhere shared.** Its title, and the reason it left, stay in
-  the person's own records. A person who removes a shared entry as a duplicate of their own personal one names it
-  themselves, as `shared-inbox-model`'s removal records it.
+  the person's own records. A person's own removal cannot put one there either: `shared-inbox-model` refuses a removal
+  from a shared list that names a personal entry as the one that stays (`spec-shared-inbox-model.md` § D1.7), and a
+  personal direction entry falls under that rule.
 - **In a session on a unit,** the personal document's entry for that unit gets a line of its own at session start.
 - **A commitment others rely on** belongs in the project document.
 - **It does not restate the Errand queue,** which stays the one ordered list of a person's Errands.
 
 ## Where the documents are stored
 
-Both are placed so that a build without this unit neither stops nor warns. Each checkout runs its own build against one
-store (ADR-047), so the first entry reaches older builds at once.
+Both are placed where a build without this unit does not read them. Each checkout runs its own build against one store
+(ADR-047), so the first entry reaches older builds at once.
 
 - **Each document has a ref of its own,** in the family `FAMILY_REGISTRY` already reserves for it (`project-vector`,
   `user-vector`). An older build reads neither ref, so nothing stored there reaches it: not the document, a conflict on
@@ -440,24 +449,37 @@ store (ADR-047), so the first entry reaches older builds at once.
   (`decodeCapturedEntry`). A conflict that names a kind they lack stops them reading every record beside it
   (`establishConflicts`). And `shared-inbox-model`'s build reports as unread a removal record for a list it does not
   know (`readRefPastRemovals`, on that unit's branch).
-- **No older build is ever handed a reference to a direction record.** A checkout's projection index names each record
-  with its kind, and a save refreshes sibling checkouts whatever build each runs (`eligibleTarget`). So each checkout
-  projects the documents with its own build, never a sibling's.
+- **No build hands a direction record to a sibling checkout.** A checkout's projection index names each record with its
+  kind, and a save refreshes sibling checkouts whatever build each runs (`eligibleTarget`). So each checkout projects
+  the documents with its own build, never a sibling's. The first limit below is what an older build does with such an
+  entry.
 - **The personal document's ref is the person's own,** beside their personal ref and under a name older builds do not
   fetch. Publishing and fetching each gain a line for it.
 - **An older build shows no direction and leaves both documents as they are.** It publishes neither ref and does not
   disturb either on a remote. It fetches a copy of the project document's ref and makes no local ref from it, and it
   does not fetch the personal one. So a clone on an older build neither publishes nor fetches the personal document.
   This unit adds these rows to the storage-coupling register.
-- **ADR-047's way back needs nothing more.** No older build stops or freezes, and removing a document with a current
-  build undoes the write.
+- **A limit: a checkout that goes back to an older build.** Its projection index still names the direction file, with a
+  kind that build lacks. The older build works until that file changes. Then every command fails with an error that
+  names nothing, and putting the file back does not clear it. Returning to the newer build does. So does removing the
+  checkout's projection index, which the next command rebuilds; the file stays on disk, owned by no record. Project
+  inbox entry `ec80aa05` would have a build refuse such an entry and not fail, in every build from that fix on, and this
+  unit does not wait for it.
+- **A limit: a state remote moved by a clone on an older build.** The move copies the refs its build knows and leaves
+  both documents on the old remote (`readGatheringRefs`). A clone on a current build that holds a document publishes it
+  to the new remote at its next sync, and for the personal document that is its owner's clone.
+- **ADR-047's way back.** A clone that has only run older builds did not stop or warn in the probe below, and removing a
+  document with a current build undoes the write.
 
-A probe of the build at `49137131f9`, on a disposable copy of this repository, showed this, and the build keeps the
-probe as a test. Both refs were present, each holding a document, a conflict record naming a kind that build lacks, and
-a removal record it cannot decode, and a remote held a different version of each. `arc status`, the project view,
-session start, `arc inbox personal`, `arc save` and two syncs ran as they did without the refs, and neither ref moved on
-either side. Not probed, and owed by that test: a newer build saving beside an older checkout, and
-`shared-inbox-model`'s build beside the refs.
+Three probes of the build at `49137131f9`, each on a disposable copy of this repository, showed this, and the build
+keeps them as tests. In the first, both refs were present, each holding a document, a conflict record naming a kind that
+build lacks, and a removal record it cannot decode, and a remote held a different version of each. `arc status`, the
+project view, session start, `arc inbox personal`, `arc save` and two syncs ran as they did without the refs, and
+neither ref moved on either side. The second gave that build one index entry of a kind it lacks: every command ran while
+the entry's file was as projected, and each failed once the file changed, where the store looks up the kind
+(`readRefRecord`). In the third, a ref was deleted on a remote the clone had synced with, and the next sync published it
+again. Not probed, and owed by those tests: a newer build saving beside an older checkout, and `shared-inbox-model`'s
+build beside the refs.
 
 **Set aside: the personal document inside the personal ref,** at a path older builds already admit as a personal
 document. It would need no line for publishing or fetching. But an older build would merge two changed copies of it by
@@ -527,34 +549,36 @@ in a ref they list.
 and why. The recommender is what left, for `next-work-recommender`: the goals half comes first. Every other row was put
 to the Owner as a cut or a change, and agreed.
 
-| No longer here                                                                                                                                                                                                  | Action                                       | Where it goes                                                                                                                                | What the project loses, and until when                                                                                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The recommender this unit was created for, with the critical path, cohort-completion pull and unblock leverage it reads, its capacity mode, the Errand-queue arm, the on-demand command and session-start picks | SPLIT, done                                  | `next-work-recommender`: planned, after `work-item-relations` and this unit, in no cohort. Its draft holds the design                        | ARC shows the order and suggests nothing. The first two questions in § Problem stay answered by hand until that unit lands                                                                                                 |
-| Offering paused work that can resume, and pauses open to takers                                                                                                                                                 | SPLIT, with it                               | `next-work-recommender`                                                                                                                      | As the row above                                                                                                                                                                                                           |
-| A stance on what to favor, a limit on units at once, lanes for Errands                                                                                                                                          | Not held                                     | `next-work-recommender`'s capacity mode                                                                                                      | They stay in the hand-kept plan until that unit lands                                                                                                                                                                      |
-| Typed Now, Next and Later bands on outcome-only targets, with more detail required nearer and a cap on Now                                                                                                      | CUT as typed                                 | The labels are kept, worked out by ARC (§ Distance)                                                                                          | With the row for a planned start date: nothing typed says ready, but not yet                                                                                                                                               |
-| An outcome inside an outcome, and must-have bands inside one                                                                                                                                                    | CUT                                          | Nowhere: one level of headings, with order and words beneath                                                                                 | A plan that nests says so in titles and reasons                                                                                                                                                                            |
-| A done test on every entry                                                                                                                                                                                      | CUT for work, kept for outcomes              | Nowhere                                                                                                                                      | A piece of work counts as delivered when its units land                                                                                                                                                                    |
-| Retiring the hand-kept plan as the done signal                                                                                                                                                                  | CHANGE                                       | Narrowed to: the plan's order and reasons live in ARC                                                                                        | A hand-kept list of waits and capacity stays beside ARC until `work-item-relations` and `next-work-recommender` land                                                                                                       |
-| A reminder at session start when the document goes stale                                                                                                                                                        | CHANGE                                       | The block's flags and housekeeping's confirmation (§ Keeping it true)                                                                        | A project that never housekeeps is never asked whether its order holds                                                                                                                                                     |
-| Waits not recorded as dependencies                                                                                                                                                                              | Not held                                     | `work-item-relations`, whose D4 sorts each                                                                                                   | ARC calls such work ready until that unit lands                                                                                                                                                                            |
-| Exclusions                                                                                                                                                                                                      | Not held                                     | `work-item-relations`, handed the whole question by its inbound entry `06c70087`: its D5 defers it and names nobody to watch                 | Nothing new: they are prose today                                                                                                                                                                                          |
-| A hold nobody recorded as a pause                                                                                                                                                                               | Not held as a fact                           | The entry's place and reason, in words                                                                                                       | ARC shows the unit as in design or ready. A started unit's owner can pause it; a unit not started is held by its place                                                                                                     |
-| Open decisions                                                                                                                                                                                                  | Not held                                     | With no unit: the project inbox's `Decide` kind (`shared-inbox-model`). Shaping a unit: nowhere                                              | A decision that shapes a unit sits on that unit's inbound list, which has no kind, so nothing lists it as open                                                                                                             |
-| A planned start date                                                                                                                                                                                            | CUT                                          | Nowhere; an optional not-before date if its lack proves a problem                                                                            | Counted with the bands: it is words in a reason, and nothing checks it                                                                                                                                                     |
-| An entry for part of a unit                                                                                                                                                                                     | CUT                                          | Nowhere                                                                                                                                      | ARC shows the whole unit's state                                                                                                                                                                                           |
-| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT                                          | `arc-coordination-service` (provisional) for enforced permission; its inbound entry `53840ab9` corrects the model its draft expects          | § Who may change it. No date: that unit is provisional, and nothing schedules it                                                                                                                                           |
-| Goals read from a tracker                                                                                                                                                                                       | Non-goal                                     | `external-pm-composition` decides the mapping (its inbound entry `6f2232d4`). No unit builds the reading yet                                 | A project whose tracker holds its goals keeps them in two places, or uses one                                                                                                                                              |
-| How the order is drawn on the roadmap view                                                                                                                                                                      | Non-goal                                     | `roadmap-tooling` (its inbound entry `25680869`)                                                                                             | `arc status --project` is the one place the order appears                                                                                                                                                                  |
-| Any change to `Priority`                                                                                                                                                                                        | Non-goal                                     | Nowhere here. Whether a direction signal should weaken `Priority` is `next-work-recommender`'s (its draft, § Priority interaction)           | The block prints both and reconciles neither                                                                                                                                                                               |
-| A kind and a reason on every removed entry                                                                                                                                                                      | CUT for an entry deleted by hand in the file | Nowhere: a file edit has no place to ask, as in the project inbox                                                                            | The reason for a hand deletion, and finding it in a search for past removals. Its text stays in history                                                                                                                    |
-| ARC clearing a delivered entry from a personal document, whoever ships the work                                                                                                                                 | CUT to its owner's own acts                  | Nowhere: no one else's act can write a person's document (§ The personal document)                                                           | On a team, a personal entry for work someone else shipped stays until its owner's next housekeeping. A person working alone loses nothing                                                                                  |
-| Naming a cohort in an entry's `Work`                                                                                                                                                                            | CUT                                          | `next-work-recommender`'s planning pass, which decides from the document in use whether an entry may name one (its inbound entry `fca2f91f`) | One line cannot stand for a cohort, and an entry that lists a cohort's members by name leaves when those ship, even if a unit that joined later is still open. An outcome heading groups such work until that unit decides |
+| No longer here                                                                                                                                                                                                  | Action                                       | Where it goes                                                                                                                                | What the project loses, and until when                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The recommender this unit was created for, with the critical path, cohort-completion pull and unblock leverage it reads, its capacity mode, the Errand-queue arm, the on-demand command and session-start picks | SPLIT, done                                  | `next-work-recommender`: planned, after `work-item-relations` and this unit, in no cohort. Its draft holds the design                        | ARC shows the order and suggests nothing. The first two questions in § Problem stay answered by hand until that unit lands                                                                                                    |
+| Offering paused work that can resume, and pauses open to takers                                                                                                                                                 | SPLIT, with it                               | `next-work-recommender`                                                                                                                      | As the row above                                                                                                                                                                                                              |
+| A stance on what to favor, a limit on units at once, lanes for Errands                                                                                                                                          | Not held                                     | `next-work-recommender`'s capacity mode                                                                                                      | They stay in the hand-kept plan until that unit lands                                                                                                                                                                         |
+| Typed Now, Next and Later bands on outcome-only targets, with more detail required nearer and a cap on Now                                                                                                      | CUT as typed                                 | The labels are kept, worked out by ARC (§ Distance)                                                                                          | With the row for a planned start date: nothing typed says ready, but not yet                                                                                                                                                  |
+| An outcome inside an outcome, and must-have bands inside one                                                                                                                                                    | CUT                                          | Nowhere: one level of headings, with order and words beneath                                                                                 | A plan that nests says so in titles and reasons                                                                                                                                                                               |
+| A done test on every entry                                                                                                                                                                                      | CUT for work, kept for outcomes              | Nowhere                                                                                                                                      | A piece of work counts as delivered when its units land                                                                                                                                                                       |
+| Retiring the hand-kept plan as the done signal                                                                                                                                                                  | CHANGE                                       | Narrowed to: the plan's order and reasons live in ARC                                                                                        | A hand-kept list of waits and capacity stays beside ARC until `work-item-relations` and `next-work-recommender` land                                                                                                          |
+| A reminder at session start when the document goes stale                                                                                                                                                        | CHANGE                                       | The block's flags and housekeeping's confirmation (§ Keeping it true)                                                                        | A project that never housekeeps is never asked whether its order holds                                                                                                                                                        |
+| Waits not recorded as dependencies                                                                                                                                                                              | Not held                                     | `work-item-relations`, whose D4 sorts each                                                                                                   | ARC calls such work ready until that unit lands                                                                                                                                                                               |
+| Exclusions                                                                                                                                                                                                      | Not held                                     | `work-item-relations`, handed the whole question by its inbound entry `06c70087`: its D5 defers it and names nobody to watch                 | Nothing new: they are prose today                                                                                                                                                                                             |
+| A hold nobody recorded as a pause                                                                                                                                                                               | Not held as a fact                           | The entry's place and reason, in words                                                                                                       | ARC shows the unit as in design or ready. A started unit's owner can pause it; a unit not started is held by its place                                                                                                        |
+| Open decisions                                                                                                                                                                                                  | Not held                                     | With no unit: the project inbox's `Decide` kind (`shared-inbox-model`). Shaping a unit: nowhere                                              | A decision that shapes a unit sits on that unit's inbound list, which has no kind, so nothing lists it as open                                                                                                                |
+| A planned start date                                                                                                                                                                                            | CUT                                          | Nowhere; an optional not-before date if its lack proves a problem                                                                            | Counted with the bands: it is words in a reason, and nothing checks it                                                                                                                                                        |
+| An entry for part of a unit                                                                                                                                                                                     | CUT                                          | Nowhere                                                                                                                                      | ARC shows the whole unit's state                                                                                                                                                                                              |
+| Role-gated writes, an owner on each entry, a recorded approval                                                                                                                                                  | CUT                                          | `arc-coordination-service` (provisional) for enforced permission; its inbound entry `53840ab9` corrects the model its draft expects          | § Who may change it. No date: that unit is provisional, and nothing schedules it                                                                                                                                              |
+| Goals read from a tracker                                                                                                                                                                                       | Non-goal                                     | `external-pm-composition` decides the mapping (its inbound entry `6f2232d4`). No unit builds the reading yet                                 | A project whose tracker holds its goals keeps them in two places, or uses one                                                                                                                                                 |
+| How the order is drawn on the roadmap view                                                                                                                                                                      | Non-goal                                     | `roadmap-tooling` (its inbound entry `25680869`)                                                                                             | `arc status --project` is the one place the order appears                                                                                                                                                                     |
+| Any change to `Priority`                                                                                                                                                                                        | Non-goal                                     | Nowhere here. Whether a direction signal should weaken `Priority` is `next-work-recommender`'s (its draft, § Priority interaction)           | The block prints both and reconciles neither                                                                                                                                                                                  |
+| A kind and a reason on every removed entry                                                                                                                                                                      | CUT for an entry deleted by hand in the file | Nowhere: a file edit has no place to ask, as in the project inbox                                                                            | The reason for a hand deletion, and finding it in a search for past removals. Its text stays in history                                                                                                                       |
+| ARC clearing a delivered entry from a personal document, whoever ships the work                                                                                                                                 | CUT to its owner's own acts                  | Nowhere: no one else's act can write a person's document (§ The personal document)                                                           | On a team, a personal entry for work someone else shipped stays until its owner's next housekeeping. A person working alone loses nothing                                                                                     |
+| Naming a cohort in an entry's `Work`                                                                                                                                                                            | CUT                                          | `next-work-recommender`'s planning pass, which decides from the document in use whether an entry may name one (its inbound entry `fca2f91f`) | One line cannot stand for a cohort, and an entry that lists a cohort's members by name leaves when those ship, even if a unit that joined later is still open. An outcome heading groups such work until that unit decides    |
+| ARC checking for split-off work before it removes a delivered entry                                                                                                                                             | CUT to a stated limit                        | Nowhere, and nothing planned closes it (§ When ARC changes a document by itself, Limits)                                                     | When a split's update missed an entry, the entry is removed and recorded as done when the origin ships, though split-off work is open. Until that work starts it appears only in the count of ready units that no entry names |
 
 **Dependencies.** `shared-inbox-model` (§ Unknowns and Assumptions), and the Errand `stale-save-base-search`, which
-bounds a stale save's base search (§ What ARC shows, Cost): this unit lands after both. Project inbox entry `cbbf243b`
-would narrow a cost this unit accepts and is not a prerequisite. `work-item-relations` and `history-policy` are
-neighbors, not prerequisites.
+bounds a stale save's base search (§ What ARC shows, Cost): this unit lands after both. Two project inbox entries would
+each narrow something this unit accepts, and neither is a prerequisite: `cbbf243b`, the walk when sync withdraws an
+ended unit, and `ec80aa05`, the failure of a checkout that goes back to an older build. `work-item-relations` and
+`history-policy` are neighbors, not prerequisites.
 
 **Entries this unit sent,** each to the inbound list of the unit named:
 
@@ -572,15 +596,15 @@ What `next-work-recommender` takes on is in its draft, § What this unit takes o
 
 - **One new ADR, ADR-059, delivered by this unit:** direction is an authored order, and everything shown beside it is
   worked out. It records these decisions together, since each rests on the others: two documents in one shape as stored
-  records, each on a ref of its own that no build without this unit reads, with no older build handed a reference to
-  either; an entry as an ordered piece of work under an outcome heading or in the last list, its `Work` naming design
-  units as typed with no UID behind them; the order kept through a merge by ranks ARC stores; state, waits and the Now,
-  Next and Later labels read from the records and never typed; the three changes ARC makes to a document by itself, that
-  no act waits on a document, and that in doubt ARC changes nothing and flags it; an entry leaving when delivered or
-  dropped, with no log in the document; the whole order confirmed by a person, asked at housekeeping or by its command
-  and never at session start; anyone who can push ARC's state changing the order, with the store's history as the record
-  of who changed what; and order and reasons here, with waits in `work-item-relations`, which also holds the open
-  question of exclusions.
+  records, each on a ref of its own that no build without this unit reads, with no build handing a direction record to a
+  sibling checkout; an entry as an ordered piece of work under an outcome heading or in the last list, its `Work` naming
+  design units as typed with no UID behind them; the order kept through a merge by ranks ARC stores; state, waits and
+  the Now, Next and Later labels read from the records and never typed; the three changes ARC makes to a document by
+  itself, that no act waits on a document, and that in doubt ARC changes nothing and flags it; an entry leaving when
+  delivered or dropped, with no log in the document; the whole order confirmed by a person, asked at housekeeping or by
+  its command and never at session start; anyone who can push ARC's state changing the order, with the store's history
+  as the record of who changed what; and order and reasons here, with waits in `work-item-relations`, which also holds
+  the open question of exclusions.
 - **`none`, as first settings expected to change** (a temporary or experimental choice): the by-outcome rule for the
   labels, the 30 days, how much of the order the block prints, which entries session start lists between units, and what
   the last list is called.
@@ -644,16 +668,18 @@ the project view, session orientation and housekeeping. Nothing in it is invente
   refreshes a sibling.
 - The name of the command a flag points to, and what it prints for each kind of name: a former name, an abandoned unit,
   a cohort, two holders, a unit retired by a split, and a unit whose record cannot be read. It says so when the records
-  are incomplete.
+  are incomplete. It also says which repairs it returns as checkable.
 - What the block says about a `Work` line typed on an outcome heading.
 - How many entries an outcome prints before "N more", and the block's JSON form.
 - Where the Direction line sits in `ORIENTATION_SURFACE_ORDER`.
-- Where on the document the confirmation date and the unconfirmed mark are kept.
+- Where on the document the confirmation date and the unconfirmed mark are kept, and how a confirmation stays tied to
+  the order it was given for through a merge.
 - How each of ARC's own changes is written, so that none can stop its act. A batch gives one provenance to every ref it
   changes (`prepareRefCommits`), so each document's change is a write to its own ref.
 - What an act's result says when it could not update a document.
-- How the check reads a unit's finished splits: every finished extraction in its cut-map history and every destination,
-  new or existing, for a unit that has shipped as well as one that is landing.
+- Which destinations of a split are added to an entry: a cut map can send work to a cohort's coordination document,
+  which is no unit.
+- Whether the Errand's bound reaches the search at a refresh as well as at a save.
 - What the reason on a delivered entry's removal holds: a removal reason takes at most 300 characters
   (`RemovalReasonSchema`, on `shared-inbox-model`'s branch).
 - How the reader compares a merge with its parents and shows a change of place, and the date and author the store's
