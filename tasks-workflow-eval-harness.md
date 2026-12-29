@@ -511,35 +511,20 @@ and each of the five measures has its file.
 - _Goal:_ Two reviewers of one case differ in nothing but their brief, and neither can see how any fault was settled.
 
     - `[ ]` **4.1.a Prepare a code case**
-        - The case names its base and head commits. Its repository is the project at that head with the history before
-          it, and no installed dependencies.
-        - Build `test-first` (one behavior at a time):
-            - no later commit, other branch, tag or stored record of the project is in the repository, by any ref or
-              loose object
-            - a base or head this repository lacks is refused before a model call
+        - `evals/harness/reviewcase.py` builds the repository from the case's commits with only the objects they reach.
+          A missing commit is refused before a model call.
 
     - `[ ]` **4.1.b Prepare a plan case from its stored text**
-        - The case names each document by its unit's UID, its kind and a SHA-256 of the text, and the commit it was
-          reviewed against. It also holds the neutral pointers to key files. The script looks through the saved versions
-          of that record, under `refs/arc/work/` for a live unit and `refs/arc/history/work/` for a finished one.
-        - Build `test-first` (one behavior at a time):
-            - a plan is found by its hash in a live unit's record and in a finished one's
-            - a version that is missing, or a text that does not match, is refused before a model call, with the
-              record's name and the command that fetches its history
-            - a plan kept in this repository's own history is found by commit and path
+        - A plan is found by its hash among the saved versions of a live or finished unit's record, or by commit and
+          path in this repository. A refusal names the record and the command that fetches its history.
 
     - `[ ]` **4.1.c Put each reviewer's brief together**
-        - For a plan, the commit under test gives the prompt template in `adversarial-review.md`, the rubrics
-          `planning-review.md` names with every ARC text they apply, and `AGENT-BRIEF.ARC.md`. The case gives
-          `AGENT-BRIEF.PROJECT.md`, as its repository holds it, and the pointers to key files.
-        - For code, the commit under test gives the instructions its CLI composes (`localReviewerInstructions`).
-        - No `arc` command prints those instructions without admitting a review. A script calls the code that composes
-          them (`publishLocalReviewPreparation`) in the clone 1.2.a built, with stores held in memory.
-        - Build `test-first` (one behavior at a time):
-            - what each reviewer is given matches every row of the spec's table, for a plan and for code
-            - a project brief that differs between the case and the commit under test reaches the reviewer as the case
-              has it
-            - a commit that cannot supply its part is refused before any trial
+        - `evals/reviews/brief.py` fills ARC's prompt template for a plan with the three rubrics, the four texts they
+          have a reviewer apply and both briefs. For code it calls the code that composes the CLI's own instructions.
+        - A rubric that mentions any other text is refused unless the script names it as one a reviewer doesn't apply.
+
+- _Outcome:_ A plan's brief is about 8,570 words and a code change's about 990. The first trials' plan reviewers had 377
+  words and read three rubrics in the checkout, so those trials stand beside later ones as a lead only.
 
 ### `[ ]` **4.2 Audit and freeze the four first-batch keys — D1.7**
 
