@@ -531,26 +531,23 @@ and each of the five measures has its file.
 - _Goal:_ Every fault in the first batch's keys stands under one rule, so that the share of them a review finds means
   something.
 
-- _Approach:_ Each key starts as its trials were scored with, in `harness/key.json` in the unit's runs folder. Each
-  entry is traced to the pass that accepted it, then held against every clause of the rule. What is dropped is listed
-  with its reason, and an accepted choice the review's record shows is listed too.
-
-- **Additional Context:** `notes-workflow-eval-harness.md` § The review keys
-
     - `[ ]` **4.2.a Pull request #1475**
-        - Five entries. Two are known to fall: what a first repair left of another entry's fault, and a test for a hold
-          that a repair added.
+        - Three faults, from five. One was what a first repair had left of another fault, and one was a test for a hold
+          that a repair had added.
 
     - `[ ]` **4.2.b Pull request #1549**
-        - Seven entries. Two credit opposite outcomes for one case, and a second describes an outcome that a later fix
-          reversed.
+        - Four faults, from seven. Two rested on fixes that a later one reversed, and one described the later policy.
 
     - `[ ]` **4.2.c Pull request #1562**
-        - Eight entries. The one on a recapture command that names an unreachable commit does not stand as written.
+        - Seven faults, from eight. The recapture entry's fix was reversed, and two that overlapped were drawn again.
 
     - `[ ]` **4.2.d The `test-suite-contention-hardening` specification**
-        - Twenty-four entries, measured against the specification as it was approved. An entry whose truth rests on
-          anything outside the case's repository is dropped.
+        - Twenty-five faults, from twenty-four. Four entries held two faults each. One fix was withdrawn later, and two
+          rested on something outside the repository.
+        - Fifteen more that later reviews accepted are listed as dropped, because they came after the specification's
+          approval.
+
+- _Outcome:_ Trials scored with the old keys keep the reading they had.
 
 ### `[ ]` **4.3 Choose two more plans, and write and freeze their keys — D1.7**
 
