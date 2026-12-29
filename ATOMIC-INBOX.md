@@ -3098,24 +3098,6 @@
   coverage, how fresh the refs are, and both probes reading one tip.
 - _Captured during:_ `autonomy-levels` draft-readiness review.
 
-### `[ ]` **Read only folder metadata when a diverged archive quarter is merged**
-
-- _Created:_ `2026-12-23`
-- _Id:_ `14bc02d5`
-
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-
-- _Observation:_ the same repair as `baaa3168`, in a second reader. When an archive quarter's ref has diverged,
-  `mergeArchiveTree` (`lib/store/ref/sync-archive.ts`) loads every blob of up to three quarter trees (base, local and
-  incoming) before it selects folders. The cost is bounded by the quarter and grows with each item finished in it. The
-  current quarter held 1,814 blobs and 46.7 MB on 2026-12-23.
-- _Approach:_ build it with `baaa3168`, as one Errand. `readEndSnapshots` (`lib/store/ref/changes-ends.ts`) already
-  reads only metadata files, and says folders decode from those alone. Check what the merge needs of the folders it
-  keeps, and keep today's refusals. Test that the blobs read stay the same as unrelated finished items are added.
-- _Related:_ `autonomy-levels` part 1 relies on both.
-- _Captured during:_ `autonomy-levels` draft-readiness review.
-
 ### `[ ]` **Prove that a merge names the head and method it was approved for**
 
 - _Created:_ `2026-12-23`
@@ -3589,30 +3571,6 @@
 - _Do with it:_ `14b4df78`, the same misleading result for tracked Markdown that isn't staged. One Errand.
 
 - _Captured during:_ `autonomy-levels` create-spec, 2026-12-24.
-
-### `[ ]` **Read only folder metadata when a projection refresh follows a close**
-
-- _Created:_ `2026-12-24`
-- _Id:_ `6b9c5287`
-
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-
-- _Observation:_ a third reader with the shape of `baaa3168` and `14bc02d5`. When an archive ref has moved, which every
-  close does, a projection refresh asks for the changes since it last ran (`refreshProjectionRoot`,
-  `lib/store/projection/refresh.ts`) and names no records. `scanEndRefs` (`lib/store/ref/changes-ends.ts`) then reads
-  the archive's change window with no path limit, and `captureChangeWindow` (`lib/store/ref/changes-graph.ts`) loads
-  every object in the tree of each revision in the window and of its parents. So one close reads the whole quarter
-  before `readEndSnapshots` narrows to metadata. It grows with every item finished in the quarter, in a command that
-  `DEV-RULES.PROJECT` § Cost at scale names. Traced in the code and not measured.
-- _Approach:_ build it with `baaa3168` and `14bc02d5`, as one Errand. Read the folders' metadata first, then only the
-  folders that changed, and keep today's refusals. Test that the objects and bytes read by a refresh after one close
-  stay the same as unrelated finished items are added; a count of processes would not show it.
-- _Also:_ a full rebuild reads finished items' records too. `planProjectionRebuild` lists every work item at the saved
-  state, and `captureRefViewState` (`lib/store/ref/view-state.ts`) then loads every stored object, records that no
-  checkout lays as a file included. Have it load only folder metadata and what it lays or compares, with the same test.
-- _Related:_ `autonomy-levels` part 1 archives two more records for each Errand and relies on all three.
-- _Captured during:_ `autonomy-levels` specification review.
 
 ### `[ ]` **Take in remote state before `arc archive` writes**
 
