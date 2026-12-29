@@ -215,9 +215,11 @@ describe("locus methodology contracts", () => {
       expect(drainInbox).toContain("`arc errand queue --json`");
       expect(drainInbox).toContain("`arc errand queue set <file | ->`");
       expect(drainInbox).toContain('"members":[{"inbox":"personal","id":"<queued-id>"}');
-      expect(drainInbox).toMatch(softWrappedProse("keeping its members in order and appending each newly approved"));
+      expect(drainInbox).toMatch(softWrappedProse("keep its members in order, and add each chosen entry once at the end"));
       expect(drainInbox).not.toContain("inbox-mark-execute-bound");
-      expect(drainInbox).not.toContain("orderedTitles");
+      expect(drainInbox).toContain('"expectedVersion":"<queue-version>"');
+      expect(drainInbox).toContain('"expectedVersion":"<entry-version>"');
+      expect(drainInbox).toMatch(softWrappedProse("another session changed the queue. Read it again, make the same change to what it lists now, and set again."));
     }
   });
 

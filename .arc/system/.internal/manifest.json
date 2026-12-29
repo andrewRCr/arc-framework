@@ -290,7 +290,7 @@
     },
     "system/.internal/skills/arc-housekeep/SKILL.md": {
       "classification": "Framework",
-      "pristine_hash": "90022c7b3915e70faa7f6fbc68fbe47b32e184fee42af3cab6e91845965d7b38"
+      "pristine_hash": "136b9b2c61f3a4205f6285838b6768a6b929330ce2c34515594650ea7a3ae1a3"
     },
     "system/.internal/skills/arc-inbox/SKILL.md": {
       "classification": "Framework",
@@ -614,7 +614,7 @@
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
-      "pristine_hash": "8c5bd40d02daf9eb73c00762e3a9eb1b98df25240c87b244e8574f38304a48ea"
+      "pristine_hash": "9f819057575c207406e7d57bfa1b628e8db905a7acb643450489a7d1b52e6224"
     },
     "system/workflows/arc/supplemental/integrate-external-content.md": {
       "classification": "Framework",

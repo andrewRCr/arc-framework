@@ -166,7 +166,7 @@ describe("routing workflow contract", () => {
 
   it("gets the source owner's edit for changed Shapes and split residuals in a foreign stub", async () => {
     const routes = section(await shipped(method), "- **Routes:**", "- **Removal:**");
-    const pickedStub = section(await shipped(drain), "**Picked-stub re-triage.**", "### 5.");
+    const pickedStub = section(await shipped(drain), "**A backlog unit's own list**", "## Review");
     const h = createInboxHarness();
     const raw = entry().replace("\n\n", "\n- _Shapes:_ Source decision\n\n");
     const source = await h.workUnit("source", "alice", "backlog", raw, "Planning");
@@ -189,8 +189,7 @@ describe("routing workflow contract", () => {
 
     expect.soft(routes, "A changed Shapes value needs the source owner's save before moving").toMatch(
       /\bowner\b[^.]*\bsave\b/iu);
-    expect.soft(pickedStub, "A split residual needs the source owner's save").toMatch(
-      /\b(?:split|residual)\b[^.]*\bowner\b[^.]*\bsave\b/iu);
+    expect(pickedStub).toMatch(softWrappedProse("Only its owner edits or splits one there, so ask them."));
   });
 
   it("routes at the relisted version only when the row matches the approved Shapes edit", async () => {
@@ -235,65 +234,71 @@ describe("routing workflow contract", () => {
     expect.soft(removal).toMatch(/`changed-entry`[^.]*\bre-?list\b[^.]*\bcompar\w+\b[^.]*\balready\b/iu);
   });
 
-  it("drains the personal inbox as store writes with no grooming pull request", async () => {
+  it("triages from one read and keeps disposition separate from execution", async () => {
     const workflow = await shipped(drain);
-
-    expect(workflow).toContain("`arc inbox personal --json`");
+    const read = section(workflow, "### 1. Read the inbox", "### 2.");
+    const plan = section(workflow, "### 2. Plan a place", "### 3.");
+    const close = section(workflow, "### 7. Report and hand on");
+    expect(read).toContain("Read `arc inbox personal --triage --json` once.");
+    for (const field of ["undecided", "setApart", "queue", "units", "warnings"]) {
+      expect(read).toContain(`- \`${field}\`:`);
+    }
+    expect(read).toMatch(/\| `in-flight` \| Leave it with the Errand named, which takes it out when it closes/u);
+    expect(plan).toMatch(softWrappedProse("Count the answers against the entries, since a lookup can come back short, and repeat any that is missing."));
+    expect(plan).toContain("four record questions for every entry");
+    expect(plan).toMatch(softWrappedProse("compare the entry with those in its area that `arc inbox project --json` lists, and with the open Errands"));
+    expect(plan).toMatch(softWrappedProse("commitment level, priority and cohort, and its `Class` when it is planned"));
+    expect(plan).toContain("arc errand check --target <path>... --json");
     expect(workflow).toMatch(softWrappedProse("no branch, pull request, or merge carries it"));
-    expect(workflow).toContain("`retriage` offer `arc inbox <list> --json` reports");
-    expect(workflow).toContain("`arc errand queue set <file | ->`");
-    expect(workflow).toMatch(softWrappedProse("pass the confirmed member's qualified selector unchanged"));
-    for (const retired of ["arc review planning-grooming resolve", "arc review planning-lane", "gh pr", "arc merge lock",
-      "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "INBOX.PROJECT", "INBOX.USER",
-      "owner-adoption", "named wait", "--inbox-entry-file"]) {
-      expect(workflow).not.toContain(retired);
-    }
+    expect(close).toMatch(softWrappedProse("qualified ID as `fromInbox` and its version"));
+    expect(close).toContain("`arc-session --errand --next`");
+    expect(close).toContain("`plan.scratch.advisories`");
   });
 
-  it("explains who can write and read personal captures when retaining or adding them", async () => {
-    const [workflow, capture] = await Promise.all([shipped(drain), shipped(inboxSkill)]);
-    const retention = section(workflow, "- **Retain (escape-hatch)**", "- **Execute-now atomic**");
-    const writing = section(capture, "3. Write the entry.");
-
-    expect.soft(retention).not.toContain("private-until-vetted");
-    expect.soft(writing).not.toMatch(softWrappedProse("The personal inbox is yours alone"));
-    expect.soft(retention, "Retention defers routing").toMatch(/\b(?:defer|postpone)\w* routing\b/iu);
-    for (const instructions of [retention, writing]) {
-      expect.soft(instructions, "ARC restricts writes to the inbox identity")
-        .toMatch(/\bARC\b[^.]*\bwrit\w*\b[^.]*\bonly\b[^.]*\bidentity\b/iu);
-      expect.soft(instructions, "State remote readers can read published entries")
-        .toMatch(/\bread access\b[^.]*\bstate (?:remote|repository)\b[^.]*\bread\b[^.]*\bpublish\w*\b/iu);
-    }
-  });
-
-  it("preserves a queued personal capture while planning routes for new ones", async () => {
+  it("asks once about decisions and records only the answers as decided", async () => {
     const workflow = await shipped(drain);
-    const reads = section(workflow, "### 1. Read the inbox", "### 2.");
-    const dispatch = section(workflow, "### 5. Execution transition", "### 6.");
-    const h = createInboxHarness();
-    await h.inbox("personal", entry("11223344", "Previously queued"));
-    const members = personal("11223344");
-    expect(await setQueue(h.context, members)).toMatchObject({ state: "set", members });
-    const added = await routeEntry({ to: "personal", section: "Errand", content: "### **New capture**\n\nProse" }, h.context);
-    expect(await listInbox({ list: "personal" }, h.context))
-      .toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ id: "11223344" }),
-        expect.objectContaining({ id: added.state === "routed" ? added.entryId : null, title: "New capture" })]) });
-    expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members });
-
-    expect.soft(reads, "Read the queue before classifying captures").toContain("`arc errand queue --json`");
-    expect.soft(reads).toMatch(/queue[^.]*\binbox\b[^.]*\bID\b/iu);
-    expect.soft(reads).toMatch(/\bqueued\b[^.]*\b(?:triaged|classif\w+)\b/iu);
-    expect.soft(dispatch).toMatch(/\b(?:remove|replace|update)\b[^.]*\breference\b[^.]*\b(?:confirmed|approved)\b/iu);
+    const ask = section(workflow, "### 3. Ask once", "### 4.");
+    const route = section(workflow, "### 4. Carry it out", "## Review");
+    const report = section(workflow, "### 7. Report and hand on");
+    expect(ask).toMatch(softWrappedProse("all four record questions are clearly No and the entry was filed as an Errand"));
+    expect(ask).toMatch(softWrappedProse("the entry was filed as spec-worthy, and the unit's `scopeWindow.window` is `open`"));
+    expect(ask).toMatch(softWrappedProse("when you can say why nothing is lost by waiting"));
+    expect(ask).toMatch(softWrappedProse("entries that still carry `Hold`, asked once about them as a group"));
+    expect(ask).toMatch(softWrappedProse("Put all of it in one ask, grouped by design unit or by cause"));
+    expect(ask).toMatch(softWrappedProse("When they asked to see every move first, put both."));
+    expect(ask).toMatch(softWrappedProse("show the `retriage` offer that `arc inbox <list> --json` reports, with the unit's UID"));
+    expect(route).toMatch(softWrappedProse("Just before a move to a started unit, read `arc status <slug> --json` again"));
+    expect(route).toMatch(softWrappedProse("Under `pm.mode: external`, decided work goes where the project's convention says"));
+    expect(route).toMatch(softWrappedProse("each move and edit the person answered about, and no other"));
+    expect(route).toMatch(softWrappedProse("stays as it is, undecided, and comes up at the next triage"));
+    expect(report).toMatch(softWrappedProse("each move made without asking, with its four answers and whose list it joined"));
+    expect(report).toMatch(softWrappedProse("for an unstarted unit why nothing is lost by waiting"));
   });
 
-  it("leaves an entry a running partial Errand holds out of classification and completion", async () => {
+  it("explains who can write and read when adding personal captures", async () => {
+    const writing = section(await shipped(inboxSkill), "3. Write the entry.");
+    expect(writing).toMatch(/\bARC\b[^.]*\bwrit\w*\b[^.]*\bonly\b[^.]*\bidentity\b/iu);
+    expect(writing).toMatch(/\bread access\b[^.]*\bstate (?:remote|repository)\b[^.]*\bread\b[^.]*\bpublish\w*\b/iu);
+  });
+
+  it("reviews the project inbox in batches after personal triage", async () => {
     const workflow = await shipped(drain);
-    const classify = section(workflow, "### 2. First-pass classification", "**Method fire-point**");
-    expect(classify).toMatch(softWrappedPattern(/running\s+partial\s+Errand[^.]*`arc locus --json`[^.]*`origin\.entry`/u));
-    expect(section(workflow, "### 6. Confirm the drain is complete", "---")).toMatch(softWrappedPattern(/\*\*in\s+flight\*\*[^.]*partial\s+Errand's\s+origin/u));
-    expect(classify).toMatch(softWrappedPattern(/`sourceDigest`\s+instead\s+of\s+a\s+`version`[^:]*:\s+leave\s+out\s+the\s+entry\s+with\s+that\s+title[^.]*ask\s+the\s+Owner/u));
-    const route = section(workflow, "### 4. Route", "Before removing the capture");
-    expect(route).toMatch(softWrappedPattern(/just\s+before\s+each\s+concern's\s+first\s+write[^:]*`arc locus --json`[^:]*:[^.]*partial\s+Errand\s+now\s+holds[^.]*skip\s+its\s+write/iu));
+    const review = section(workflow, "### 5. Review the project inbox", "## Close");
+    const report = section(workflow, "### 7. Report and hand on");
+    expect(workflow.indexOf("## Review")).toBeGreaterThan(workflow.indexOf("## Triage"));
+    expect(review).toContain("Read `arc inbox project --review --json`");
+    expect(review).toMatch(softWrappedProse("Take ten at a time. Check each against the code, and recommend by the first row that fits"));
+    expect(review).toMatch(softWrappedProse("say how many remain; await the person's answers before writing"));
+    expect(review).toMatch(softWrappedProse("Add an `opening` when the entry has none"));
+    expect(review).toContain('"clear":["Waits on"]');
+    expect(review).toMatch(softWrappedProse("stays due. Nothing leaves without an answer."));
+    expect(review).toMatch(softWrappedProse("Go on to the next ten while entries remain that this run has not asked about"));
+    expect(review).toMatch(softWrappedProse("Ask about each at most once in a run."));
+    expect(review).toMatch(softWrappedProse("back under half, the person stops, or all have been asked about"));
+    expect(review).toMatch(softWrappedProse("say so and name the largest entries"));
+    expect(report).toContain("four reports, from `reports` and `setApart`");
+    expect(report).toContain("Then offer [`choose-errands`][choose-errands]");
+    expect(await shipped(housekeepSkill)).toMatch(softWrappedProse("then reviews the project inbox: ten due entries at a time"));
   });
 
   it("confirms a drafting pass's edits are stored before it removes an inbound entry", async () => {
@@ -329,60 +334,39 @@ describe("routing workflow contract", () => {
     expect(activation).toContain("\n[create-spec-rerun]: ../create-spec.md#rerun-on-amendment\n");
   });
 
-  it("confirms a fold or mint is stored, checked, and conflict-free before removing its capture", async () => {
-    const route = section(await shipped(drain), "### 4. Route", "Split a capture");
-    expect(route).toMatch(softWrappedPattern(/before\s+removing\s+the\s+capture\s+of\s+a\s+fold\s+or\s+a\s+mint[^.]*`arc check increment`/iu));
-    expect(route).toMatch(softWrappedPattern(/moves\s+and\s+removals\s+the\s+verbs\s+write\s+need\s+no\s+increment\s+check/iu));
-    expect(route).toMatch(softWrappedPattern(/`arc status --json`[^.]*no\s+`files`\s+or\s+`copies`[^.]*conflict\s+blocks/u));
-    expect(route).toMatch(softWrappedPattern(/retry[^.]*already\s+landed[^.]*outstanding\s+work/iu));
+  it("moves a fold before saving its text and removes only after storage is confirmed", async () => {
+    const fold = section(await shipped(drain), "**A fold**", "- **A merge**");
+    const steps = ["moves the entry to the unit's list first", "work its text into the draft", "`arc check increment`",
+      "`arc save`", "`arc status --json`", "Only then remove"].map(step => fold.replace(/\s+/gu, " ").indexOf(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(fold).toMatch(softWrappedProse("ready projection with no `files` or `copies` for that record"));
+    expect(fold).toContain("as `folded`");
   });
 
-  it("binds a split's hand edit to the row the Owner reviewed", async () => {
-    const split = section(await shipped(drain), "Split a capture", "- **Survivor**");
-    expect(split).toMatch(softWrappedPattern(/before\s+the\s+edit[^.]*ID,\s+section,\s+and\s+version[^.]*approved\s+source/iu));
-    expect(split).toMatch(softWrappedPattern(/changed\s+after\s+the\s+Owner\s+reviewed\s+it[^.]*new\s+decision/u));
-  });
-
-  it("keeps a remedy that writes early or changes the approved effect for its own decision", async () => {
+  it("reports both copies when the last removal in a fold or merge refuses", async () => {
     const workflow = await shipped(drain);
-    const reads = section(workflow, "### 1. Read the inbox", "### 2.");
-    expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
-    expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
-    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+changed\s+the\s+queue[^.]*instead\s+of\s+writing/iu));
-    expect(reads).toMatch(softWrappedPattern(/refuses\s+with\s+a\s+`foundVersion`\s+other\s+than\s+the\s+one\s+the\s+confirmed\s+repair\s+was\s+read\s+at[^.]*bring\s+it\s+back\s+to\s+the\s+Owner/u));
-    expect(reads).toMatch(softWrappedPattern(/pass\s+that\s+unchanged\s+`foundVersion`\s+as\s+the\s+repair's\s+`expectedVersion`/u));
-    const split = section(workflow, "Split a capture", "- **Survivor**");
-    expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
+    const merge = section(workflow, "**A merge**", "- **A late edit**");
+    const report = section(workflow, "### 7. Report and hand on");
+    expect(merge).toMatch(softWrappedProse("Then remove the other as `folded`, with `kept` as the one that stays and `keptVersion` as the version the edit returned."));
+    expect(merge).toMatch(softWrappedProse("If the edit is refused, remove nothing."));
+    expect(report).toMatch(softWrappedProse("the two places that now hold the text, or that the second is not known. Ask which one keeps it."));
+    expect(report).toMatch(softWrappedProse("When the entry that was to stay has changed or gone, say that the other keeps its place"));
   });
 
-  it("guards a queue set with the version of the listing its members came from", async () => {
-    const dispatch = section(await shipped(drain), "### 5. Execution transition", "For a refused read");
-    expect(dispatch).toMatch(softWrappedPattern(/queue\s+read\s+taken\s+just\s+before\s+the\s+set[^.]*`version`\s+as\s+`expectedVersion`/u));
-    expect(dispatch).toMatch(softWrappedPattern(/`queue-changed`[^.]*another\s+session[^:]*:\s+read\s+it\s+again[^.]*keeping\s+that\s+session's\s+changes/u));
-    expect(dispatch).toContain('"expectedVersion":"<listed-version>"');
-  });
-
-  it("dispatches a repaired project member by its own selector and resumes the queue at its head", async () => {
-    const dispatch = section(await shipped(drain), "For each **execute-now** atomic", "**The drain does not wait");
-    expect(dispatch).toMatch(softWrappedPattern(/qualified\s+selector\s+unchanged[^.]*`project:<id>`/u));
-    expect(dispatch).not.toMatch(softWrappedProse("pass `personal:<id>` to `run-errand` as its `--from-inbox` selector"));
-    expect(dispatch).toMatch(softWrappedProse("resume each via `arc-session --errand --next` later"));
-  });
-
-  it("continues after a reported remedy performs the refused queue read or write", async () => {
+  it("keeps a read-only remedy in triage and asks before writing a repair", async () => {
     const workflow = await shipped(drain);
-    const reads = section(workflow, "### 1. Read the inbox", "### 2.");
-    const dispatch = section(workflow, "### 5. Execution transition", "### 6.");
-
-    expect.soft(reads).toMatch(/\bremedy\b[\s\S]*\b(?:use|continue)\b[^.]*\b(?:provides|supplies|done|result)\b/iu);
-    expect.soft(dispatch).toMatch(/\bremedy\b[\s\S]*\b(?:continue|dispatch)\b[^.]*\b(?:settles|completes|done)\b/iu);
-    expect(dispatch).not.toMatch(/\bcontinue only from `set`/iu);
+    const read = section(workflow, "### 1. Read the inbox", "### 2.");
+    const queue = section(workflow, "### 6. Queue what runs next", "### 7.");
+    expect(read).toMatch(softWrappedProse("Run a remedy that only reads at once. One that writes belongs in the ask"));
+    expect(queue).toMatch(softWrappedProse("if it now lists, or is refused at another `foundVersion`, take it back to them"));
+    expect(queue).toMatch(softWrappedProse("pass that `foundVersion` as `expectedVersion`, and give every member its entry's version"));
   });
 
   it("reconciles qualified queue members when moves and removals landed before an interrupted drain", async () => {
     const workflow = await shipped(drain);
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
-    const dispatch = section(workflow, "### 5. Execution transition", "### 6.");
+    const dispatch = section(workflow, "### 6. Queue what runs next", "### 7.");
     const h = createInboxHarness();
     const ids = ["11223344", "55667788", "aabbccdd"];
     await h.inbox("personal", ids.map(id => entry(id, `Capture ${id}`)).join("\n\n"));
@@ -406,12 +390,9 @@ describe("routing workflow contract", () => {
       status: "ok", result: { leftOut: [{ inbox: "personal", id: removed.id }] },
     });
 
-    expect.soft(reads, "Reconcile members missing from their named inbox before classification").toMatch(
-      /\bmissing\b[^.]*\b(?:inbox|source)\b[^.]*\b(?:check|inspect|read)\b/iu);
-    expect.soft(reads, "Include interrupted changes and unresolved evidence at the confirmation stop").toMatch(
-      /\b(?:interrupted|earlier)\b[\s\S]*\b(?:confirm|Owner)\w*\b/iu);
-    expect.soft(dispatch, "Repair the queue even when only a prior change landed").toMatch(
-      /\b(?:interrupted|earlier)\b[^.]*\b(?:landed|settled|completed)\b/iu);
+    expect(reads).toMatch(softWrappedProse("A member with `gone` has left its inbox, and `gone` says where it went, when that is known."));
+    expect(section(workflow, "### 3. Ask once", "### 4.")).toContain("a queue member to drop because its entry has gone");
+    expect(dispatch).toMatch(softWrappedProse("Write the queue only when it changes: work the person chose to run, a conflict they settled, or a member to drop."));
 
     const repaired = [{ inbox: "project" as const, id: moved.id }, ...personal(kept.id)];
     expect(await setQueue(h.context, repaired)).toMatchObject({ state: "set", members: repaired });
@@ -423,7 +404,7 @@ describe("routing workflow contract", () => {
   it("carries a queued survivor to its backlog home and withholds a second execution offer", async () => {
     const workflow = await shipped(drain);
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
-    const carry = section(workflow, "- **Survivor**", "- **Existing-stub home**");
+    const carry = section(workflow, "- **A late edit**", "- **An entry the person leaves**");
     const h = createInboxHarness();
     const id = "11223344";
     const saved = await h.inbox("personal", entry(id));
@@ -447,9 +428,8 @@ describe("routing workflow contract", () => {
     expect.soft(await resolveQueueExecutionOffer(h.context)).toMatchObject({ status: "ok", result: { nextOffer: null,
       leftOut: [{ ...member, reason: expect.stringContaining(to), remedy: { text: expect.stringContaining("arc route") } }] } });
     expect.soft(section(await shipped(method), "- **Survivors:**", "- **Capture vehicles:**"), "The carry names the copy it replaces").toContain("`--home-version <version>`");
-    expect.soft(reads, "The carry takes priority even for a queued row").toMatch(/`survivor`[^.]*\b(?:even|regardless)\b[^.]*\bqueue\w*\b/iu);
-    expect.soft(carry, "Take the entry off the queue before the carry").toMatch(
-      /\boff\s+the\s+queue\b[^.]*\bbefore\b[^.]*\bcarry/iu);
+    expect(reads).toMatch(/\| `survivor` +\| It was edited after it moved/u);
+    expect(carry).toMatch(softWrappedProse("Take a queued entry off the queue first"));
 
     const [copy] = await rows(h, to);
     const carried = { ...move, expectedVersion: survivor.version, homeVersion: copy?.version };
@@ -460,86 +440,6 @@ describe("routing workflow contract", () => {
     expect(await rows(h, to)).toMatchObject([{ id, raw: expect.stringContaining("Surviving field notes") }]);
     expect(await resolveQueueExecutionOffer(h.context))
       .toMatchObject({ status: "ok", result: { nextOffer: null, leftOut: [], skipped: [] } });
-  });
-
-  it("keeps exactly one accepted split part and leaves the refused part available to resume", async () => {
-    const workflow = section(await shipped(drain), "### 4. Route", "### 5.");
-    const split = section(workflow, "Split a capture", "- **Survivor**");
-    const h = createInboxHarness();
-    const source = { list: "personal" } as const;
-    const first = (await h.workUnit("first")).reference.owner.name;
-    const closed = (await h.workUnit("closed", "test-user", "completed")).reference.owner.name;
-    const repaired = (await h.workUnit("available")).reference.owner.name;
-    const original = await h.inbox("personal", entry("aabbccdd", "Two concerns", "Check the index. Update the guide."));
-
-    expect.soft(split, "Save the parts in the source before any move").toMatch(
-      /\breplac\w+\b[^.]*\bsource\b[^.]*\barc save\b[^.]*\bbefore\b[^.]*\b(?:mov|dispatch)\w*\b/iu);
-    expect.soft(split, "Use the persisted identities and versions on a restart").toMatch(
-      /\bID[s]?\b[\s\S]*\bversion[s]?\b[\s\S]*\b(?:restart|resum\w+)\b/iu);
-
-    success(await h.context.store.write({ action: "put", reference: original.reference, expected: original.version,
-      content: `## Work Unit\n\n${entry("aabbccdd", "Check the index")}\n\n${entry("55667788", "Update the guide")}\n`,
-      provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    const persisted = await listInbox(source, h.context);
-    if (persisted.state === "refused") throw new Error(persisted.reason);
-    const [accepted, pending] = persisted.entries;
-    if (!accepted || !pending) throw new Error("Expected two persisted split parts");
-    const move = { from: source.list, entryId: accepted.id, expectedVersion: accepted.version, to: first };
-    const remaining = { from: source.list, entryId: pending.id, expectedVersion: pending.version, to: closed };
-    expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed" });
-    expect(await routeEntry(remaining, h.context)).toMatchObject({ state: "refused", code: "destination-refused" });
-    expect(await listInbox(source, h.context)).toMatchObject({ entries: [{ id: pending.id, version: pending.version }] });
-    expect(await routeEntry(move, h.context)).toMatchObject({ state: "already-home" });
-    expect(await routeEntry({ ...remaining, to: repaired }, h.context)).toMatchObject({ state: "routed" });
-    expect(await listInbox(source, h.context)).toMatchObject({ entries: [] });
-    expect(await listInbox({ list: first }, h.context)).toMatchObject({ entries: [{ id: accepted.id }] });
-  });
-
-  it("checks the routed whole before dispatching a split that survived a concurrent move", async () => {
-    const workflow = await shipped(drain);
-    const split = section(workflow, "Split a capture", "- **Survivor**");
-    const carry = section(workflow, "- **Survivor**", "- **Existing-stub home**");
-    const h = createInboxHarness();
-    const whole = "Check the index. Update the guide.";
-    const saved = await h.inbox("personal", entry("aabbccdd", "Two concerns", whole));
-    const home = await h.workUnit("home", "test-user", "backlog", "", "Planning");
-    const { owner } = home.reference;
-    if (owner.type !== "work-item" || !owner.uid) throw new Error("Expected a backlog UID");
-    const to = owner.uid;
-    const [original] = await rows(h, "personal");
-    if (!original) throw new Error("Expected the original capture");
-
-    const move = { from: "personal", to, entryId: original.id, expectedVersion: original.version };
-    expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed" });
-    const parts = [entry(original.id, "Check the index", "Check the index."), entry("55667788", "Update the guide", "Update the guide.")];
-    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-      content: `## Work Unit\n\n${parts.join("\n\n")}\n`, provenance: { verb: "save", lifecycleAction: "edit" } }));
-    const [narrowed, other] = await rows(h, "personal");
-    if (!narrowed || !other) throw new Error("Expected both parts to persist");
-    expect([narrowed.raw.trim(), other.raw.trim()]).toEqual(parts);
-    expect(narrowed.survivor).toMatchObject({ home: { list: to } });
-    expect(await rows(h, to)).toMatchObject([{ id: original.id, raw: expect.stringContaining(whole) }]);
-
-    expect.soft(split, "A matching split with a survivor is not ready to dispatch").toMatch(
-      /`survivor`[^.]*\b(?:stop|pause)\b[^.]*\b(?:dispatch|rout|carry)\w*\b/iu);
-    expect.soft(split, "Read the already routed whole and reconcile before proceeding").toMatch(
-      /`survivor\.home`[^.]*\bwhole\b[\s\S]*\bOwner\b/iu);
-    expect.soft(carry, "A later drain must also check whether a carry drops already routed work").toMatch(
-      /\b(?:narrow|drop|discard)\w*\b[^.]*\b(?:work|concern)\w*\b/iu);
-
-    for (const part of [narrowed, other]) {
-      expect(await removeListed(h.context, "personal", part.id)).toMatchObject({ entries: [{ outcome: "removed" }] });
-    }
-    expect(await rows(h, "personal")).toEqual([]);
-    expect(await rows(h, to)).toMatchObject([{ id: original.id, title: "Two concerns", raw: expect.stringContaining(whole) }]);
-  });
-
-  it("hands a same-session partial Errand off to the returned primary checkout on base", async () => {
-    const handoff = section(await shipped(drain), "- **Same session**", "- **Fresh session**");
-
-    expect.soft(handoff).toContain("`allocation.checkoutPath`");
-    expect.soft(handoff).toMatch(/\bpartial protection\b[^.]*\bprimary\b[^.]*\bbase\b/iu);
-    expect.soft(handoff).not.toContain("`chore/<slug>`");
   });
 
   it("uses the agreed launch intent for a partial Errand without an inbox origin", async () => {
