@@ -721,7 +721,7 @@ the session's. So the grant records `relayed` and claims no more. A better witne
   vouches for it, and no advance word covers that. `session-recover.md` states it. It is a rule for the session, since
   no record tells the CLI on every harness that a recovery is pending. An unattended run then waits for the person. The
   stop is an ask like any other (D2.5): the session that stopped logs it before the person sees it, and logs the answer
-  before anything goes on, there or in a fresh session. Where it cannot write the log, it tells the person so, and that
+  before anything goes on, there or in a fresh session. Where it cannot write the stop, it tells the person so, and that
   a merge given ahead still stands.
 - **`arc status` shows the line** for the current Errand when it has a grant or something is owed.
 - **Every stop and completion report names the level** in its header.
@@ -1128,6 +1128,8 @@ rewrite, and an inbox capture for that rewrite records the change.
 - **`drain-inbox`:** when it sets the queue, it offers the approval of the queued entries as a decision of its own.
 - **`session-recover`:** a recovery stop holds under every grant and is logged by the session that stopped, and a
   granted Errand's plan and open span are read before it resumes (D2.9).
+- **`session-handoff`:** its finalize pass closes an Errand that was merged outside the workflow, and shows the closing
+  text as `run-errand` does (D3.9).
 - **`init-design-unit`:** the ask before a promotion carries what an Errand's log still owes, and what was done about
   each reversal (D3.12).
 - **`strategy-session-operations`,** **`strategy-workflow-authoring`** and **`strategy-work-organization`:** the levels
