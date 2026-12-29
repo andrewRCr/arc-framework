@@ -31,13 +31,16 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
 question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
-Three known reads still load every file of every finished item, so the step is switched on only once they are narrowed
-(project inbox `725e88ea` and `f9354e0e`) and the cost test finds no other. That is a condition for switching on and not
-for building: the step ships switched off and writes no log until then.
+Four costs that grow with finished Errands are known: three reads that load every file of every finished item (project
+inbox `725e88ea` and `f9354e0e`), and sync's scan of an archive quarter once for each folder (`3f4ee1e2`). The list grew
+by one three times, so the draft now states the project's cost rule and lets the build's test decide what breaks it, and
+the step is switched on only when that test finds nothing but the names themselves. That is a condition for switching on
+and not for building: the step ships switched off and writes no log until then.
 
-The merge's own record is the ending the merge command writes to the log as it admits the merge, so a merge made this
-way adds no second record to the archive. An older build lays no file for an Errand's log, so no word can be written
-there by hand.
+The merge's own record is the entry the merge command writes to the log for each attempt, so a merge made this way adds
+no second record to the archive. An attempt's entry ends nothing: making it an ending needed an exception for a retry of
+the same merge, and then a rule for which later ending barred the retry. Every run now reads the log for an ending and
+checks every condition afresh. An older build lays no file for an Errand's log, so no word can be written there by hand.
 
 ## Review history
 
@@ -59,20 +62,18 @@ This heading holds the draft review's state while it runs, and is cut back to it
 - **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, the base branch's tip, with no
   session files loaded. It was given the draft, its upstream chain, the project inbox and loop 1's report as that
   loop's context. It could not read the live inbound list from that clone; the author's own read shows it empty.
-- **Kept files,** in the same folder: the prompt,
-  `a647f0e765a56bf4cc95af74fe23c04366f2e62120dfde4ed39f320f94263cad.md`, and the report,
-  `fef76ce222e0c006b78e69841941a6b40c53aef00c637fef647fef6044e98268.md`.
+- **Kept files,** in the same folder: the prompt, `a647f0e765a56bf4cc95af74fe23c04366f2e62120dfde4ed39f320f94263cad.md`,
+  and the report, `fef76ce222e0c006b78e69841941a6b40c53aef00c637fef647fef6044e98268.md`.
 - **Reviewed versions,** kept until the loop ends: the draft,
   `a838c7b5a498756e5312de99e0d649ac4cf6977aa6af8122aa49b4adab50d914`, and these notes,
   `3bf93c5a5d654a9d530eb907f26998acdfed5f3f0bb91f2ffcf4620e628ac3fa`.
 - **Result:** 12 findings, all verified at source, none refuted. Verified grades: 9 major and 3 minor (the reviewer
   graded 2 critical, 9 major and 1 minor).
-- **Status:** dispositions proposed, every one a fix tagged as a local correction, and not yet approved. Nothing is
-  folded.
+- **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded, and round 1 of their fix check is approved and not yet back.
 
-Proposed dispositions:
+Approved dispositions:
 
-| Finding | Grade | Cause          | What it found                                                                       | Proposed fix                                                |
+| Finding | Grade | Cause          | What it found                                                                       | Fix                                                         |
 | ------- | ----- | -------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | F1      | major | `word-ending`  | a withdrawal published after the merge command's fetch is not seen                  | narrow the claim to the fetch; name the window as a limit   |
 | F2      | minor | `word-witness` | the word names no pull request                                                      | say it names the branch and the base branch, and no request |
