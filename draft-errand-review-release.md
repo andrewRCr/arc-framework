@@ -34,10 +34,9 @@
 ## Problem / Motivation
 
 Under part 1's grant an Errand still stops at every review round with findings. Each such stop also ends a merge given
-ahead unless the person repeats it there. Part 1's rule is in `spec-autonomy-levels.md`, D3.7, and the merge given
-ahead's in `draft-errand-merge-release.md`. In a sample of 53 Errand asks, 19 were review rounds, and in a two-day
-sample of 19 such rounds the person approved every one as proposed (§ Review rounds under an Errand's grant, what the
-policy rests on).
+ahead. Part 1's rules are in `spec-autonomy-levels.md`, D3.7 and D3.11. In a sample of 53 Errand asks, 19 were review
+rounds, and in a two-day sample of 19 such rounds the person approved every one as proposed (§ Review rounds under an
+Errand's grant, what the policy rests on).
 
 ## Success Signal
 
