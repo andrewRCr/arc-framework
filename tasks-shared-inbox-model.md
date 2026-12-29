@@ -418,49 +418,27 @@ review.
 
 - _Goal:_ No entry stays out of sight in a personal inbox because someone once said "not now".
 
-- _Note:_ `main` is merged before this task, once `review-orchestration-right-sizing` lands. That brings in #1642, whose
-  notice says how to settle a queue change that a pull set aside. Correct the notice then. Git shows no conflict there.
-  `describeSettlement` in `lib/store/conflict-diagnostics.ts` says to set the order with `arc errand queue set`, but
-  since 3.1 a set refuses until its `settles` names every open conflict.
-    - Say to take each conflict's `id` from `arc errand queue --json` and name it in `settles`. The notice shows a
-      longer token, `<family>/<owner type>/<owner>/<id>`, which a set refuses as no longer open. Make plain which is
-      which. `arc sync --json` gives the same text under `state.notices`.
-    - `store-ref-filed-conflict-notices.test.ts` passes either way, because it looks only for `arc errand queue set`.
-      Make it check for `settles`, and add a case where following the notice settles the conflict.
-
-- _Note:_ `inbox-state.test.ts` expects `Hold` to keep an entry out of the count. That changes with the design.
-
     - `[ ]` **4.5.a `Hold` no longer hides an entry or reminds about it**
-        - `queuedInboxState` counts an entry that carries `Hold` as undecided. `Hold` no longer causes a reminder, and
-          `Remind` works as it does now.
-        - `extractReminderEntries` also serves state kept in checkout files, which keeps its present behavior.
+        - A stored inbox counts a held entry like any other. State kept in checkout files keeps its behavior.
 
     - `[ ]` **4.5.b The picker lists every personal Errand entry**
-        - `projectErrandCaptures` lists every entry in the `Errand` section, whether or not it carries a flag, apart
-          from those marked as edited after they moved.
-        - The picker hands on the version it showed, as `--expected-version`. A pick compiles the agenda a second time
-          with the entry's key alone (`pickErrand`, `resolveErrandCapture`), so carry the version through that step to
-          the launch.
-        - Build `test-first` (one behavior at a time):
-            - an entry with no flag is listed and can be started
-            - the start's pull changed the entry: the start refuses, and picking again shows the new text
+        - The pick carries the version it showed to the launch: the agenda takes `--expected-version` with a named entry.
+        - An entry edited after it moved is left out while its new home is open. Where session start has not already
+          found those entries, the picker reads the routing receipts itself, and only when someone opens it.
+
+- _Outcome:_ The notice about a queue change that a pull set aside names the IDs a queue set needs, and following it
+  settles the conflict.
 
 ### `[ ]` **4.6 The short-list workflow — D2.6**
 
 - _Goal:_ A person picks a session's Errands from five to ten candidates that have just been checked against the code.
 
     - `[ ]` **4.6.a Write `choose-errands.md`**
-        - Load `strategy-workflow-authoring.md` first. The steps: take ready entries and those whose wait looks over;
-          prefer defects that still bite, work that unblocks other work, and groups; check each candidate against the
-          code; present each with its sentence, its reason and a rough size; queue the picks in the person's order.
-        - Queue each pick at the version that was shown. Under `external`, start a pick by its name and do not queue it.
-          Draft a missing opening sentence and show it, without saving it.
-        - Recommend removing a candidate that is no longer true, and leave the removal to the person.
+        - It stops once, before any write, for the picks and for any removal it recommends.
 
     - `[ ]` **4.6.b Reach it from the Errand picker**
-        - The picker that `arc-session --errand` shows when no work is named (`pickErrand`) gains the choice "Pick from
-          the project inbox", which opens this workflow. No kind in `OfferChoiceSchema` leads to a workflow, so the
-          choice compiles an agenda that hands this one on, as a launch does `run-errand.md`.
+        - The choice compiles `arc agenda session-init --errand --project-inbox`, whose last step opens the workflow. It
+          carries `isolate`, so a pick started from there still gets its own checkout.
 
 ## **Phase 5:** Triage and review
 
