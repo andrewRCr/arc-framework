@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-29)
 
 Replaces one clause of [ADR-037][adr-037] and two of [ADR-042][adr-042], named under Decision items 5 and 6.
 
