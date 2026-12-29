@@ -26,3 +26,13 @@ it("hides both underlying batch operations and still caches individual reads", a
   expect(lookupSlugs).not.toHaveBeenCalled();
   expect(read).toHaveBeenCalledExactlyOnceWith(input);
 });
+
+it("holds a record's whole history even when the first read could have stopped early", async () => {
+  const fixture = createReferenceFixture();
+  const record = await seed(fixture, fixture.reference("personal/document"), "Observed once.\n");
+  const history = vi.spyOn(fixture.store, "history");
+  const cached = decomposeReadCache(fixture.store);
+  await cached.history({ reference: record.reference, through: { version: record.version } });
+  await cached.history({ reference: record.reference });
+  expect(history).toHaveBeenCalledExactlyOnceWith({ reference: record.reference });
+});
