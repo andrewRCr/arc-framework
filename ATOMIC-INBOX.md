@@ -4169,6 +4169,9 @@
 - _Created:_ `2026-12-29`
 - _Id:_ `ec80aa05`
 
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+
 - _Observation:_ when a checkout's projection index names a record of a kind the running build lacks, the build works
   until that entry's file changes. Then `arc status`, `arc save`, `arc sync` and `arc inbox` each fail with an uncaught
   `TypeError`, thrown where the store looks up the kind's registry entry (`malformedKeyProblem`, reached from
