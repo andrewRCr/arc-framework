@@ -19,7 +19,7 @@ export const FixAuthorizationFieldsSchema = z.strictObject({
   oldHeadSha: GitObjectIdSchema,
   dispositionSetId: CanonicalDigestSchema,
   authorizedFindingIds: z.array(ReviewFindingIdentitySchema).min(1),
-  approvedVerification: CandidateVerificationApplicabilitySchema,
+  approvedVerification: CandidateVerificationApplicabilitySchema.optional(),
   authorizedBy: IdentifierSchema,
   authorizedAt: z.iso.datetime({ offset: true }),
 });

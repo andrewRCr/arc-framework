@@ -24,6 +24,7 @@ import {
   composeDeliveryReviewObligation,
   composeSingletonReviewObligation,
   ReviewStatusResultSchema,
+  projectReviewStatusCommandResult,
   ReviewStatusWorkUnitInputSchema,
   RoutedReviewObligationSchema,
   resolveReviewStatus,
@@ -266,6 +267,23 @@ describe("review status", () => {
           "--head-sha", oid("f"),
         ],
       },
+    });
+  });
+
+  it("offers a local read at a checkout proven ahead of the observed remote", async () => {
+    const action = { schemaVersion: 1 as const, operationId: "local-review/prior" };
+    const observation = {
+      actualHeadSha: oid("f"),
+      localRead: { headSha: target.headSha, required: true },
+      requiredChecks: "unavailable" as const,
+      routedObligation: { state: "review-required" as const, scope: "singleton" as const,
+        detail: "Local findings remain open.", localResumeAction: action },
+    };
+    await expect(resolveReviewStatus({ target }, port(observation))).resolves.toMatchObject({
+      target,
+      state: "review-required",
+      nextAction: "review-local-resume",
+      action,
     });
   });
 
@@ -840,7 +858,7 @@ describe("review status", () => {
     });
   });
 
-  it("reports logical and complete member-pass counts independently", () => {
+  it("reports complete member passes against the ceiling in the status result", async () => {
     const discharge = {
       ...deliveryDischarge({
         discharged: false,
@@ -856,11 +874,13 @@ describe("review status", () => {
       discharges: [discharge],
     });
 
-    expect(obligation).toMatchObject({
-      conjunction: {
-        members: [{ progress: { completedPasses: 2, completePasses: 1 } }],
-      },
-    });
+    const status = await resolveReviewStatus({ target }, port({ routedObligation: obligation }));
+    const result = projectReviewStatusCommandResult(status);
+    expect(result.routedObligation).toMatchObject({ conjunction: {
+      members: [{ progress: { completePasses: 1, passCeiling: 2, attempts: [] } }],
+    } });
+    expect(result.routedObligation).not.toHaveProperty("conjunction.members.0.progress.completedPasses");
+    expect(result).not.toHaveProperty("deliveryCursor.currentMember.progress.completedPasses");
   });
 
   it("binds a ceiling stop to one submit-ready exact member terminus offer", async () => {

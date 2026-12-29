@@ -1,11 +1,10 @@
 /** Default status and delivery admission bind native authority selected by production vehicle lookup. */
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { expect, it } from "vitest";
 import { createNativeDeliveryReviewRepository } from "../helpers/store/native-delivery-repository.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
-import { ChangeRequestResolveResultSchema } from "../../src/scripts/review-gate/change-request.js";
 import { ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
-import { LocalPrepareEnvelopeSchema, LocalResumeEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { parseNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
 import { handleReviewChangeRequestResolve, handleReviewStatus, handleReviewTerminusAccept, handleReviewLocalPrepare,
   handleReviewLocalResume, handleReviewLocalAttest, handleReviewResolve } from "../../src/handlers/review.js";
@@ -22,16 +21,19 @@ import { createIntegrationCheckpointDependencies } from "../../src/scripts/integ
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ReviewResolveEnvelopeSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
-import { hostedOutcome } from "../fixtures/review-outcome.js";
+import { hostedOutcome, localOutcome } from "../fixtures/review-outcome.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { createFixAuthorization, consumeFixAuthorization } from "../../src/scripts/review-gate/core/fix-authorization.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
+import { ChangeRequestResolvePrintedResultSchema } from "../../src/scripts/review-gate/change-request-continuations.js";
+import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
 
 async function invokeLocal(h: Awaited<ReturnType<typeof fixture>>,
   handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalResume | typeof handleReviewLocalAttest, request: unknown,
@@ -48,14 +50,14 @@ async function invokeLocal(h: Awaited<ReturnType<typeof fixture>>,
 async function completeMember(h: Awaited<ReturnType<typeof fixture>>, runId: string, member = 0) {
   const status = await h.status(undefined, {}, member);
   if (status.nextAction !== "review-local-prepare") throw new Error(JSON.stringify(status));
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invokeLocal(h, handleReviewLocalPrepare, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invokeLocal(h, handleReviewLocalPrepare, { schemaVersion: 1,
     evaluatorIdentity: "independent-delivery-reviewer", deliveryAdmission: status.action,
     routingFacts: { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
       ownership: "self", surfaceAuthority: "ordinary" } }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const result = await invokeLocal(h, handleReviewLocalAttest,
     { ...localReviewResult(prepared.payload, runId, []), operationRef: prepared.payload.operationRef });
-  expect(LocalAttestEnvelopeSchema.parse(result).state).toBe("attested-current");
+  expect(LocalAttestCommandEnvelopeSchema.parse(result).state).toBe("attested-current");
   return prepared.payload.operationId;
 }
 
@@ -74,8 +76,11 @@ async function fixture(errand = false, targetMember = 0, source = "delegated-age
   await handleReviewChangeRequestResolve({ headRef: h.branches[targetMember]!, headSha: h.heads[targetMember]!, requireRemote: true }, undefined,
     { resolveRoot: () => h.cwd, write: text => { output += text; }, setExitCode: code => exits.push(code) });
   expect(exits, output).toEqual([]);
-  const resolved = ChangeRequestResolveResultSchema.parse(JSON.parse(output));
+  const printed: unknown = JSON.parse(output);
+  const resolved = ChangeRequestResolvePrintedResultSchema.parse(printed);
   if (resolved.state !== "open") throw new Error(JSON.stringify(resolved));
+  expect(resolved).toHaveProperty("continuation");
+  expect(createProductionSchemaRegistry().get("review-change-request-resolve-result")?.parse(printed)).toEqual(printed);
   const status = async (workItem?: OwnerIdentity, grants: { ceilingOverride?: string; additionalPass?: string } = {}, member = targetMember) => {
     let output = "";
     await handleReviewStatus({ target: JSON.stringify({ ...resolved.targetRef, headRef: h.branches[member], headSha: h.heads[member] }),
@@ -202,7 +207,7 @@ it.each(["reference", "raw"] as const)("reopens the queried converged member wit
       expect(await invokeLocal(h, handleReviewLocalPrepare, request(invalid), [1])).toHaveProperty("error");
     }
   }
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invokeLocal(h, handleReviewLocalPrepare, request(admission)));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invokeLocal(h, handleReviewLocalPrepare, request(admission)));
   expect(prepared.state).toBe("ready");
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   expect(prepared.payload.target.headSha).toBe(h.policyTarget.headSha);
@@ -229,7 +234,8 @@ it("records a native Errand judgment and relays its key through default status w
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
 }, 60_000);
 
-it("reuses a recorded ceiling override for complete hosted offers after a native Errand's minor fix", async () => {
+it.each([false, true])("reuses an Errand ceiling override after a minor fix with a historical failed attempt %s", async launched => {
+  const nextPass = launched ? 3 : 2;
   const h = await fixture(true, 0, "codex-pr", 1);
   const branch = h.branches[0]!, claimId = "1".repeat(32);
   await h.git("switch", branch);
@@ -245,11 +251,19 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
     ownership: "self", surfaceAuthority: "ordinary", assurance: { workContext: "errand", workClass: "none" },
     activity: { selfReview: true } }).decision);
   const outcome = ReviewOutcomeSchema.parse(hostedOutcome({ repositoryId: h.projectId, provider: "codex-pr",
-    target: h.policyTarget, reviewTarget: oldTarget, standardReview,
+    target: h.policyTarget, reviewTarget: oldTarget, standardReview, logicalPass: launched ? 2 : 1,
     vehicle: { kind: "errand", key: "repair", claimId, branch, sources: ["codex-pr"], standardReview },
     outcome: "findings", findings: [{ findingId: "minor-one", severity: "minor", sourceOrdinal: 1,
       origin: "review-body", reviewId: "minor-review", fingerprint: "minor-one", settlement: "not-applicable",
       locus: "member-1.ts:1", url: "https://example.invalid/minor-review", body: "Correct the reviewed value." }] }));
+  if (launched) {
+    await ports.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({
+      target: oldTarget, lineage: outcome.lineage, vehicle: { kind: "errand", identity: "repair", claimId },
+      outcome: "terminal-failure",
+    })));
+  }
+  if (outcome.hosted === undefined) throw new Error("Expected the launched hosted request");
+  await seedHostedReviewLaunch(h.reference.store, selected.reference.owner, outcome.hosted.admission, outcome.endedAt);
   await ports.outcomes.create(outcome);
   const approval = reviewEvidenceFixture(outcome, "fix");
   const authorization = createFixAuthorization({ oldTarget, dispositionState: { schemaVersion: 2,
@@ -276,17 +290,17 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
     write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined,
     { store: h.reference.store, projectId: createProjectIdentityReader(h.reference.store) });
     expect(exits, output).toEqual([]);
-    return ReviewResolveEnvelopeSchema.parse(JSON.parse(output));
+    return ReviewResolvePrintedEnvelopeSchema.parse(JSON.parse(output));
   };
   const refused = await resolve();
   expect(refused).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
-    payload: { consequence: { exhaustedPassCount: 1, nextPass: 2 } } });
+    payload: { consequence: { exhaustedPassCount: 1, nextPass } } });
   expect(await h.status()).toMatchObject({ state: "approval-required" });
   expect(await ports.decisions.list()).toMatchObject({ status: "complete", records: [] });
   if (refused.state !== "approval-required") throw new Error(JSON.stringify(refused));
   const recorded = await resolve(refused.payload.consequence);
   expect(recorded).toMatchObject({ state: "ready", nextAction: "hosted-request",
-    payload: { pass: 2, coverage: "complete", ceilingOverrideApplied: true } });
+    payload: { pass: nextPass, coverage: "complete", ceilingOverrideApplied: true } });
   const listing = await ports.decisions.list();
   if (listing.status !== "complete") throw new Error(listing.reason);
   expect(listing.records).toHaveLength(1);
@@ -296,10 +310,10 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
     headSha: newTarget.headSha }, choice: { kind: "extra-pass", passCount: 1, precondition: { kind: "ceiling" } } });
   const rerun = await resolve();
   expect(rerun).toMatchObject({ state: "ready", nextAction: "hosted-request",
-    payload: { sourceId: "codex-pr", pass: 2, coverage: "complete", ceilingOverrideApplied: true } });
+    payload: { sourceId: "codex-pr", pass: nextPass, coverage: "complete", ceilingOverrideApplied: true } });
   expect(await h.status()).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
     action: { target, provider: "codex-pr", coverage: "complete", ceilingOverride: {
-      target, lane: "standard", exhaustedPassCount: 1, nextPass: 2, decisionKey: key } } });
+      target, lane: "standard", exhaustedPassCount: 1, nextPass, decisionKey: key } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await ports.decisions.list()).toEqual(listing);
 }, 60_000);
@@ -336,7 +350,7 @@ it("prepares and resumes the explicit delivery vehicle emitted by default native
     expect(exits, output).toEqual([]);
     return JSON.parse(output) as unknown;
   };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
     evaluatorIdentity: "independent-delivery-reviewer", deliveryAdmission: status.action,
     routingFacts: { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
       ownership: "self", surfaceAuthority: "ordinary" } }));
@@ -344,7 +358,7 @@ it("prepares and resumes the explicit delivery vehicle emitted by default native
   expect(prepared.payload).toMatchObject({ target: { kind: "delivery-member", headSha: status.action.vehicle.head } });
   if (prepared.state !== "ready" || prepared.payload.operationRef === undefined) throw new Error(JSON.stringify(prepared));
   expect(parseNativeReviewOperationReference(prepared.payload.operationRef).workItem).toEqual(h.primary.reference.owner);
-  expect(LocalResumeEnvelopeSchema.parse(await invoke(handleReviewLocalResume, { schemaVersion: 1,
+  expect(LocalResumeCommandEnvelopeSchema.parse(await invoke(handleReviewLocalResume, { schemaVersion: 1,
     operationId: prepared.payload.operationId, operationRef: prepared.payload.operationRef }))).toMatchObject({
     state: "suspended", payload: { operationId: prepared.payload.operationId } });
 }, 60_000);
@@ -361,6 +375,12 @@ it("resolves the branch-linked native work unit through default status without a
   const h = await fixture(false, 1);
   expect(await h.status()).toMatchObject({ nextAction: "review-local-prepare",
     target: { headRef: "member-2", headSha: h.heads[1] } });
+}, 60_000);
+
+it("states the level the delivery reservation's terms set on a stack member's owed status", async () => {
+  const h = await fixture(false, 1);
+  expect(h.obligation.obligation).not.toBe("exempt");
+  expect(await h.status()).toMatchObject({ nextAction: "review-local-prepare", obligationLevel: h.obligation.obligation });
 }, 60_000);
 
 async function prepareCorrectiveDeliveryStatus(h: Awaited<ReturnType<typeof fixture>>) {

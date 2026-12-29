@@ -18,6 +18,10 @@ const paths = {
     "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     ".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
   ],
+  preparation: [
+    "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
+    ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
+  ],
 } as const;
 
 async function copies(kind: keyof typeof paths): Promise<readonly [string, string]> {
@@ -94,11 +98,13 @@ describe("hosted review fan-out workflow", () => {
       .toBeGreaterThan(packaged.indexOf("arc delivery land prepare -"));
   });
 
-  it("keeps package/project parity and typed progression in the integration workflow", async () => {
-    const [packaged, project] = await copies("integration");
+  it("keeps package/project parity and typed progression through integration's member reviews", async () => {
+    const [integration, installedIntegration] = await copies("integration");
+    expect(installedIntegration).toBe(integration);
+    const [packaged, project] = await copies("preparation");
     expect(project).toBe(packaged);
     const entryDispatch = reviewSection(
-      packaged,
+      integration,
       "Dispatch only on the returned route.",
       "Resolve the branch head",
     );
@@ -145,10 +151,10 @@ describe("hosted review fan-out workflow", () => {
     );
     expect(section).toMatch(/terminus[\s\S]*never[\s\S]*(?:clean|converged)/iu);
     const deliveryResume = section.indexOf("`resolve-delivery-status`");
-    const singletonResume = section.indexOf("`continue-pre-publication-review`", deliveryResume);
+    const otherActions = section.indexOf("Every other boundary action stops", deliveryResume);
     expect(deliveryResume).toBeGreaterThanOrEqual(0);
-    expect(singletonResume).toBeGreaterThan(deliveryResume);
-    const publicDeliveryResume = section.slice(deliveryResume, singletonResume);
+    expect(otherActions).toBeGreaterThan(deliveryResume);
+    const publicDeliveryResume = section.slice(deliveryResume, otherActions);
     expect(section).toMatch(softWrappedProse("selects the first outstanding retained member"));
     expect(publicDeliveryResume).toContain("integrationBoundary.nextAction.command");
     expect(publicDeliveryResume).not.toContain("arc review pre-publication");

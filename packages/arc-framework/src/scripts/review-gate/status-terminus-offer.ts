@@ -16,7 +16,7 @@ export interface DeliveryTerminusOfferBinding {
 function hasCompletedCompleteReviewPass(
   member: z.infer<typeof DeliveryReviewConjunctionMemberSchema>,
 ): boolean {
-  return member.progress.completedPasses > 0 && member.progress.attempts.some((attempt) => (
+  return (member.progress.completedPasses ?? 0) > 0 && member.progress.attempts.some((attempt) => (
     (attempt.outcome === "clean"
       || attempt.outcome === "findings"
       || attempt.outcome === "settled-findings")
@@ -44,6 +44,8 @@ export function projectDeliveryTerminusOffer(
     }
     return undefined;
   }
+  const { completedPasses } = member.progress;
+  if (completedPasses === undefined) return undefined;
   if (!isCeiling && !uncheckedFixes && !hasCompletedCompleteReviewPass(member)) return undefined;
   return DeliveryReviewTerminusAcceptanceActionSchema.parse({
     schemaVersion: 1,
@@ -57,7 +59,7 @@ export function projectDeliveryTerminusOffer(
       candidateSubjectDigest: binding.candidateSubjectDigest,
       target: member.target,
       vehicle: member.vehicle,
-      completedPasses: member.progress.completedPasses,
+      completedPasses,
       interactionText: "Accept the standard-review terminus for this exact delivery member without claiming a "
         + "clean or converged pass."
         + (uncheckedFixes ? " The approved material fixes have not been re-examined." : ""),

@@ -10,7 +10,6 @@ import { canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
 import { hostedGhRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
 import type { HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
@@ -30,6 +29,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const repository = "owner/repo";
 const pullRequest = 42;
@@ -210,7 +210,7 @@ async function approveFinding(fixture: Errand, disposition: "defer" | "fix") {
       write: text => output.push(text), setExitCode: code => exits.push(code) }, undefined,
     { exec: fixture.gitExec });
     expect(exits, output.join("")).toEqual([]);
-    return RespondEnvelopeSchema.parse(JSON.parse(output.join("")));
+    return printedRespond(JSON.parse(output.join("")));
   };
   const proposed = await respond({
     schemaVersion: 1, source, proposal: {
@@ -258,12 +258,17 @@ describe("Errand review status with an empty source list", () => {
     });
   });
 
-  it.each([
-    ["a pending hosted pass", "pending"],
-    ["unanswered hosted findings", "findings"],
-  ] as const)("settles the exact head with %s", async (_case, outcome) => {
+  it("awaits an acknowledged hosted request at the exact head with review off", async () => {
     const fixture = await errand();
-    await recordHostedPass(fixture, outcome);
+    await recordHostedPass(fixture, "pending");
+    expect(await fixture.status()).toMatchObject({ nextAction: "review-hosted-await", action: {
+      handle: { provider, target: { repository, pullRequest, headSha: fixture.headSha } },
+    } });
+  });
+
+  it("settles the exact head with unanswered hosted findings", async () => {
+    const fixture = await errand();
+    await recordHostedPass(fixture, "findings");
     expect((await fixture.status()).routedObligation).toEqual(settledWithReviewOff);
   });
 
@@ -307,8 +312,12 @@ describe("Errand review status with an empty source list", () => {
       .toEqual(settledWithReviewOff);
   });
 
-  it("blocks before reading an obligation when the exact pull request is absent", async () => {
+  it("reads the checkout's own unpublished head with review off and refuses the same target from another branch", async () => {
     const fixture = await errand();
+    expect(await fixture.status({ open: false })).toMatchObject({
+      state: "local-review-current", routedObligation: { state: "settled", detail: "Standard review is off." },
+    });
+    await fixture.git("switch", "-c", "chore/another-errand");
     expect(await fixture.status({ open: false })).toMatchObject({
       state: "blocked", routedObligation: {
         state: "blocked", detail: expect.stringContaining("The exact target has no reusable open change request"),

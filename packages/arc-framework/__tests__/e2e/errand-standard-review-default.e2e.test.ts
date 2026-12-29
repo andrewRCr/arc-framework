@@ -4,6 +4,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored, runArcWithStdin } from "./helpers.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { attachOriginWithoutPr, ORIGIN_WITHOUT_PR_REPOSITORY } from "./origin-without-pr.js";
 
 it("admits a complete local review for a changed full-protection Errand with the installed defaults", async () => {
@@ -36,7 +37,7 @@ it("admits a complete local review for a changed full-protection Errand with the
     assurance: { workContext: "errand", workClass: "none" }, activity: { selfReview: true },
   });
   const target = { repository: ORIGIN_WITHOUT_PR_REPOSITORY, pullRequest: null, headSha };
-  const resolved = await runArcWithStdin(["review", "resolve", "-"], repository, JSON.stringify({
+  const resolved = await runArcWithStdin(["review", "resolve", "-", "--json"], repository, JSON.stringify({
     schemaVersion: 1, lane: "standard", target, attempts: [], completedPasses: 0,
     scopeSelection: { mode: "whole-target", target }, standardReview: projectStandardReviewObligation(routing.decision),
   }), { env });
@@ -45,8 +46,16 @@ it("admits a complete local review for a changed full-protection Errand with the
     state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent", pass: 1 },
   });
 
-  const prepared = await runArcWithStdin(["review", "local", "prepare", "-"], repository, JSON.stringify({
-    schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts,
+  const prepareArgs = ["review", "local", "prepare", "-", "--json"];
+  const request = { schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts };
+  const refused = await runArcWithStdin(prepareArgs, repository, JSON.stringify(request), { env });
+  expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
+  expect(JSON.parse(refused.stdout)).toMatchObject({ error: { message: expect.stringMatching(/changeset resolve.*local prepare/u) } });
+  const sized = await runArcWithStdin(["review", "changeset", "resolve", "-"], repository,
+    JSON.stringify({ schemaVersion: 1, forLaunch: true }), { env });
+  expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
+  const prepared = await runArcWithStdin(prepareArgs, repository, JSON.stringify({
+    ...request, launch: { schemaVersion: 1, ...launchSizing(JSON.parse(sized.stdout)), purpose: "follow-up", marks: [] },
   }), { env });
   expect(prepared.exitCode, JSON.stringify(prepared)).toBe(0);
   const admission = JSON.parse(prepared.stdout);

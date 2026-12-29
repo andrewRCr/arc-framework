@@ -3,10 +3,13 @@ import { checkInvocationLabel } from "../../lib/checks/runner/parent.js";
 import type { DeclaredCheckResult, RunDeclaredChecksResult } from "./run.js";
 import { checkVerification } from "./report.js";
 import { CHECK_REQUEST_SCHEMA_VERSION } from "../../lib/checks/usage.js";
+import type { CheckForm, CheckGate } from "../../lib/checks/request.js";
 
 export { CHECK_REQUEST_SCHEMA_VERSION };
+type CheckReportRequest = { form: Exclude<CheckForm["kind"], "gate"> | `gate-${CheckGate}`; dryRun: boolean; scoped: boolean };
 /** A request exposes either its result or its failure. */
-export type DeclaredCheckEnvelope = { schemaVersion: typeof CHECK_REQUEST_SCHEMA_VERSION; result: Extract<RunDeclaredChecksResult, { kind: "result" }>["result"] }
+export type DeclaredCheckEnvelope = { schemaVersion: typeof CHECK_REQUEST_SCHEMA_VERSION; request?: CheckReportRequest;
+  result: Extract<RunDeclaredChecksResult, { kind: "result" }>["result"] }
   | { schemaVersion: typeof CHECK_REQUEST_SCHEMA_VERSION; error: Extract<RunDeclaredChecksResult, { kind: "error" }>["error"] };
 
 /**
@@ -18,10 +21,10 @@ export type DeclaredCheckEnvelope = { schemaVersion: typeof CHECK_REQUEST_SCHEMA
  * @returns A newline-terminated payload
  */
 export function renderDeclaredChecks(outcome: RunDeclaredChecksResult, json: boolean,
-  reported?: ReadonlySet<DeclaredCheckResult>): string {
+  reported?: ReadonlySet<DeclaredCheckResult>, request?: CheckReportRequest): string {
   if (json) {
     const envelope: DeclaredCheckEnvelope = outcome.kind === "result"
-      ? { schemaVersion: CHECK_REQUEST_SCHEMA_VERSION, result: outcome.result }
+      ? { schemaVersion: CHECK_REQUEST_SCHEMA_VERSION, ...(request === undefined ? {} : { request }), result: outcome.result }
       : { schemaVersion: CHECK_REQUEST_SCHEMA_VERSION, error: outcome.error };
     return `${JSON.stringify(envelope)}\n`;
   }

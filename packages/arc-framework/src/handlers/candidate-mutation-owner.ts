@@ -12,6 +12,7 @@ import { StoreRefusalError } from "../lib/store/refusal-error.js";
 import { ReviewOwnerSelectionError } from "../lib/store/kinds/review/errors.js";
 import { readCandidateRecord } from "../lib/store/kinds/review/candidate/access.js";
 import { readReviewWorkUnitByRef } from "../lib/store/review-work-unit.js";
+import { readMarkedDeliveryWorkItem } from "../lib/store/delivery-review-fix-input.js";
 import type { Store } from "../lib/store/contract.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import type { GitExec } from "../lib/git/exec.js";
@@ -23,6 +24,18 @@ import {
 } from "../lib/work-unit/candidate-mutation-owner.js";
 import { runDerivedLocusStateProbe } from "./derived-locus-state-probe.js";
 import { resolveUserIdentity } from "./shared.js";
+
+/** select the checkout's exact named generation without projecting its Candidate */
+export async function readCandidateCheckoutOwner(input: {
+  cwd: string; store: Store; exec: GitExec; projectId?: () => Promise<string>; workItem?: OwnerIdentity;
+}, name: string): Promise<OwnerIdentity | undefined> {
+  if (input.workItem?.name === name) return input.workItem;
+  const marked = await readMarkedDeliveryWorkItem(input.store, input.cwd, name);
+  if (marked !== undefined) return marked;
+  const { stdout } = await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: input.cwd, objectAccess: "local-only" });
+  const linked = await readReviewWorkUnitByRef(input, stdout.trim());
+  return linked?.name === name ? linked.record.reference.owner : undefined;
+}
 
 /**
  * Resolve the entering checkout's Candidate mutation owner from fresh locus evidence.

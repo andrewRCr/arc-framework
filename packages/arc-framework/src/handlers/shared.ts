@@ -119,11 +119,11 @@ export function isHandledError(err: unknown): boolean {
 // --- Identity ---
 
 /**
- * Resolve identity for user commands. Requires arc.identity to be set.
+ * Resolve the configured or fallback identity for user commands.
  * Throws UserFacingError if identity is not configured.
  */
-export async function resolveUserIdentity(exec: GitExec): Promise<string> {
-  const identity = await resolveIdentity({ exec });
+export async function resolveUserIdentity(exec: GitExec, readIdentity = () => resolveIdentity({ exec })): Promise<string> {
+  const identity = await readIdentity();
   if (!identity) {
     throw new UserFacingError({
       code: "IDENTITY_MISSING",

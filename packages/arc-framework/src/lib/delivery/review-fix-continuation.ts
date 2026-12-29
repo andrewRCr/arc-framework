@@ -39,8 +39,7 @@ type PendingDeliveryReviewFixAuthority =
       readonly dispositionSetId: CanonicalDigest;
       readonly authorizedFindingIds: readonly string[];
       readonly authorizedFindingLoci: readonly string[];
-      readonly approvedVerification:
-        NonNullable<ApprovedDispositionLineageNode["fixAuthorization"]>["approvedVerification"];
+      readonly approvedVerification: CandidateVerificationApplicability;
       readonly operationId: string;
       readonly repositoryId: string;
       readonly source: ApprovedDispositionRecord["source"];
@@ -278,7 +277,7 @@ export function selectPendingDeliveryReviewFixAuthority(input: {
   const selected = pending[0];
   if (selected?.deliveryMember === null || selected?.deliveryMember === undefined) return { status: "none" };
   const current = currentApprovedDispositionNode(selected);
-  if (current.fixAuthorization === null) {
+  if (current.fixAuthorization === null || current.fixAuthorization.approvedVerification === undefined) {
     return { status: "refused", reason: "review-fix-response-invalid" };
   }
   return {

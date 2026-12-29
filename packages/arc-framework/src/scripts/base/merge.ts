@@ -2,7 +2,10 @@
 
 import { z } from "zod";
 
-import { SpineRemedySchema, spineRemedy } from "../integration/spine-refusal.js";
+import { spineRemedy } from "../integration/spine-refusal.js";
+import { ReviewContinuationSchema } from "../review-gate/core/review-continuation.js";
+import { ErrandApprovalAskedAgainSchema } from "../integration/merge-approval-measure.js";
+import { OverlappingReconcileSchema, performedReconcile, skippedReconcile } from "./reconcile-measure.js";
 
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
 
@@ -24,7 +27,7 @@ const BaseMergeCoordinatesSchema = z.strictObject({
   actualHead: ObjectIdSchema.nullable(),
 });
 const BaseMergeContinuationSchema = z.union([
-  z.strictObject({ kind: z.literal("remedy"), remedy: SpineRemedySchema }),
+  z.strictObject({ kind: z.literal("remedy"), remedy: ReviewContinuationSchema }),
   z.strictObject({ kind: z.literal("terminal-explanation"), terminalExplanation: DetailSchema }),
 ]);
 /** Lockfiles not named `*.lock`, whose change means installed dependencies may no longer match the checkout. */
@@ -50,22 +53,27 @@ const BaseMergeNonSuccessCommon = {
   continuation: BaseMergeContinuationSchema,
 };
 
+export const MergedBaseResultSchema = z.strictObject({
+  ...BaseMergeResultCommon,
+  state: z.literal("merged"),
+  nextAction: z.literal("run-quality-gates"),
+  expectedBase: ObjectIdSchema,
+  expectedHead: ObjectIdSchema,
+  actualHead: ObjectIdSchema,
+  dependencyChange: DependencyChangeSchema,
+  overlappingReconcile: OverlappingReconcileSchema.optional(),
+  approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
+});
+
 export const BaseMergeResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({
-    ...BaseMergeResultCommon,
-    state: z.literal("merged"),
-    nextAction: z.literal("run-quality-gates"),
-    expectedBase: ObjectIdSchema,
-    expectedHead: ObjectIdSchema,
-    actualHead: ObjectIdSchema,
-    dependencyChange: DependencyChangeSchema,
-  }),
+  MergedBaseResultSchema,
   z.strictObject({
     ...BaseMergeResultCommon,
     state: z.literal("skipped-clean"),
     nextAction: z.literal("continue-reconcile"),
     expectedBase: ObjectIdSchema,
     expectedHead: ObjectIdSchema,
+    overlappingReconcile: OverlappingReconcileSchema.optional(),
   }),
   z.strictObject({
     ...BaseMergeNonSuccessCommon,
@@ -106,6 +114,7 @@ export const BaseMergeResultSchema = z.discriminatedUnion("state", [
     expectedHead: ObjectIdSchema,
     actualBase: ObjectIdSchema,
     actualHead: ObjectIdSchema,
+    conflictedPaths: z.array(z.string().min(1)).min(1).optional(),
   }),
   z.strictObject({
     ...BaseMergeNonSuccessCommon,
@@ -127,7 +136,7 @@ export interface BaseMergePort {
   isAncestor(ancestorOid: string, descendantOid: string): Promise<boolean>;
   mergeAppendOnly(baseOid: string, headOid: string): Promise<
     | { status: "merged"; headOid: string }
-    | { status: "conflict"; detail: string }
+    | { status: "conflict"; detail: string; conflictedPaths?: string[] }
     | { status: "head-moved"; actualHead: string }
   >;
   changedPaths(fromOid: string, toOid: string): Promise<string[]>;
@@ -200,8 +209,21 @@ function endpointMovement(
   return null;
 }
 
-/** Merge only the base revision approved by the preceding checkpoint. */
-export async function mergeExpectedBase(
+/**
+ * Merge only the base revision approved by the preceding checkpoint. Its result names the endpoints of a reconcile it
+ * performed; the plan that called for the reconcile is not among its inputs, so the overlap it answers is the caller's.
+ */
+export async function mergeExpectedBase(input: BaseMergeInput, port: BaseMergePort): Promise<BaseMergeResult> {
+  const result = await mergeExactBase(input, port);
+  if (result.state === "skipped-clean") {
+    return { ...result, overlappingReconcile: skippedReconcile("arc base merge", result.expectedBase, result.expectedHead) };
+  }
+  return result.state !== "merged" ? result : { ...result, overlappingReconcile: performedReconcile("arc base merge",
+    { base: result.expectedBase, head: result.expectedHead, mergedHead: result.actualHead }, undefined,
+    "This merge is given its two commits and not the plan that called for it, so the overlap it answers is not observed here.") };
+}
+
+async function mergeExactBase(
   input: BaseMergeInput,
   port: BaseMergePort,
 ): Promise<BaseMergeResult> {
@@ -314,9 +336,17 @@ export async function mergeExpectedBase(
       expectedBase: request.expectedBase,
       expectedHead: request.expectedHead,
       actualHead: actualHead.data,
-      dependencyChange: await absorbedDependencyChange(port, request.expectedHead, actualHead.data),
+      dependencyChange: await readBaseMergeDependencyChange(port, request.expectedHead, actualHead.data),
     };
   }
+  return projectBaseMergeConflict(request, observation, outcome);
+}
+
+function projectBaseMergeConflict(
+  request: BaseMergeInput,
+  observation: EndpointObservation,
+  outcome: { detail: string; conflictedPaths?: string[] },
+): BaseMergeResult {
   return {
     schemaVersion: 1,
     mode: "base-merge",
@@ -328,6 +358,7 @@ export async function mergeExpectedBase(
     actualBase: observation.actualBase,
     actualHead: observation.actualHead,
     detail: sanitizeBaseMergeDetail(outcome.detail),
+    ...(outcome.conflictedPaths === undefined ? {} : { conflictedPaths: outcome.conflictedPaths }),
     coordinates: coordinates(request, observation),
     continuation: {
       kind: "terminal-explanation",
@@ -336,7 +367,8 @@ export async function mergeExpectedBase(
   };
 }
 
-async function absorbedDependencyChange(
+/** report lockfiles changed by an append-only base merge */
+export async function readBaseMergeDependencyChange(
   port: BaseMergePort,
   fromOid: string,
   toOid: string,
@@ -394,7 +426,7 @@ export function blockedBaseMergeResult(input: {
   expectedHead: string | null;
   actualBase?: string | null;
   actualHead?: string | null;
-}): BaseMergeResult {
+}): Extract<BaseMergeResult, { state: "blocked" }> {
   const observation = { actualBase: input.actualBase ?? null, actualHead: input.actualHead ?? null };
   return {
     schemaVersion: 1,

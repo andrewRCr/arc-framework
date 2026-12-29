@@ -17,6 +17,7 @@ export const ReviewPrePublicationRefusalCodeSchema = z.enum([
   "attestation-ordering-conflict",
   "post-attest-judgment-mismatch",
   "review-in-progress",
+  "review-closure-open",
   "scope-judgment-required",
   "delivery-member-local-review",
 ]);

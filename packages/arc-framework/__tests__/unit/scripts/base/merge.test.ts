@@ -81,6 +81,8 @@ describe("base merge", () => {
       state: "merged",
       nextAction: "run-quality-gates",
       expectedBase: oid("a"),
+      overlappingReconcile: { producer: "arc base merge", status: "unavailable",
+        endpoints: { base: oid("a"), head: oid("c"), mergedHead: oid("d") } },
     });
     expect(state.history.slice(0, published.length)).toEqual(published);
     expect(state.history.at(-1)).toBe(oid("a"));
@@ -147,6 +149,7 @@ describe("base merge", () => {
       state: "skipped-clean",
       nextAction: "continue-reconcile",
       expectedBase: oid("a"),
+      overlappingReconcile: { status: "observed", value: 0, endpoints: { base: oid("a"), head: oid("c"), mergedHead: null } },
     });
     expect(state.history).toEqual(before);
   });

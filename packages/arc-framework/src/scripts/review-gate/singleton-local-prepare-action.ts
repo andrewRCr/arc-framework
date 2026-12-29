@@ -1,4 +1,5 @@
 /** Unstored instructions for ordinary local prepare on a published singleton's branch. */
+import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import { z } from "zod";
 import { projectReviewCeilingJudgment } from "./policy/review-ceiling-override.js";
 import { projectReviewAdditionalPassJudgment } from "./policy/review-additional-pass.js";
@@ -7,9 +8,14 @@ import { HostedTargetSchema, type HostedRequestEnvelope } from "./hosted/request
 import { ReviewLaneJudgmentSchema, type ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { StandardReviewObligationProjectionSchema, type StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 
+const SingletonLocalLineageSchema = z.union([
+  z.strictObject({ workUnitId: SlugSchema, candidateId: CanonicalDigestSchema }),
+  z.strictObject({ workUnitId: SlugSchema, ownerUid: z.uuid(), headSha: GitObjectIdSchema }),
+]);
+
 export const SingletonLocalPrepareActionSchema = z.strictObject({
   schemaVersion: z.literal(1), sourceId: z.literal("delegated-agent"), target: HostedTargetSchema,
-  lineageBoundary: z.strictObject({ workUnitId: SlugSchema, candidateId: CanonicalDigestSchema }),
+  lineageBoundary: SingletonLocalLineageSchema,
   standardReview: StandardReviewObligationProjectionSchema,
   request: z.strictObject({ schemaVersion: z.literal(1), policyJudgment: ReviewLaneJudgmentSchema.optional() }),
 });
@@ -28,7 +34,7 @@ export function singletonNeedsLocalPrepare(input: {
 /** Compose ordinary prepare input while keeping the exact target and Candidate boundary visible. */
 export function projectSingletonLocalPrepareAction(input: {
   readonly target: z.input<typeof HostedTargetSchema>;
-  readonly lineageBoundary: { readonly workUnitId: string; readonly candidateId: string };
+  readonly lineageBoundary: { workUnitId: string; candidateId: string } | { workUnitId: string; ownerUid: string; headSha: string };
   readonly standardReview: StandardReviewObligationProjection;
   readonly judgment: Pick<HostedRequestEnvelope, "invocation" | "ceilingOverride" | "additionalPassAuthorization">;
 }): SingletonLocalPrepareAction {

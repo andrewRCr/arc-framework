@@ -7,6 +7,7 @@ import { RespondEnvelopeSchema } from "../core/review-command-envelope.js";
 import type { ErrandReviewBinding } from "../core/advisory-records.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
+import { fixCheckCommand } from "../core/fix-not-performed-envelope.js";
 
 /** A response producer's Errand claim is not active on the current branch. */
 export class ErrandResponseContextError extends Error {
@@ -43,6 +44,7 @@ interface StaleErrandResponseInput {
   errand: ErrandReviewBinding;
   result: ReviewResult;
   record: ApprovedDispositionRecord | null;
+  checkedFix?: boolean;
 }
 type ApprovalState = "missing" | "pending-fix" | "recorded" | "incompatible";
 const TARGET_COORDINATES = ["baseRef", "diffBaseSha", "diffBaseTree", "headSha", "headTree"] as const;
@@ -74,13 +76,18 @@ function missingApprovalGuidance(input: StaleErrandResponseInput, baseDrift: boo
     + "submit the verified-fix response.";
 }
 
-function recordedApprovalGuidance(state: Exclude<ApprovalState, "missing">): string {
+function recordedApprovalGuidance(state: Exclude<ApprovalState, "missing">, input: StaleErrandResponseInput): string {
   if (state === "incompatible") return "The stored response does not match this producer and active Errand claim. "
     + "Preserve the record and obtain Owner direction for its incompatible binding; no initial-response or "
     + "verified-fix retry is available here.";
   if (state === "recorded") return "An approved response is already recorded, but it has no available pending FIX "
     + "continuation. Preserve the record and obtain Owner direction to restore the exact reviewed target and replay "
     + "or continue the recorded response. Do not submit another initial response.";
+  if (input.checkedFix === true) {
+    return "An approved FIX response is already recorded. Preserve the committed work and complete the entire approved set. "
+      + `At the fix head, run ${fixCheckCommand(input.attemptedTarget.headSha)} and replay the exact approved response `
+      + "with the JSON as verifiedFix.checkResult.";
+  }
   return "An approved FIX response is already recorded. After completing the approved fix, its verification and "
     + "commit, replay the exact approved response with verifiedFix, using its approved verification scope and actual "
     + "evidence. Preserve the committed fix; do not restore HEAD to repeat initial approval.";
@@ -92,11 +99,12 @@ export function staleErrandResponseEnvelope(input: StaleErrandResponseInput): Re
   const changed = TARGET_COORDINATES.filter(field => attemptedTarget[field] !== currentTarget[field]);
   const coordinates = changed.map(field => `${field}: ${attemptedTarget[field]} -> ${currentTarget[field]}`).join("; ");
   const baseDrift = changed.some(field => field === "baseRef" || field === "diffBaseSha" || field === "diffBaseTree");
-  const baseGuidance = baseDrift ? "Preserve committed work and obtain Owner direction to restore the reviewed base "
+  const state = approvalState(input);
+  const baseGuidance = baseDrift && !(state === "pending-fix" && input.checkedFix === true)
+    ? "Preserve committed work and obtain Owner direction to restore the reviewed base "
     + "context, then reconfirm its coordinates before continuing. Restoring HEAD alone does not repair this base "
     + "change. Keep the same Errand claim active and stay on its attached branch. " : "";
-  const state = approvalState(input);
-  const guidance = state === "missing" ? missingApprovalGuidance(input, baseDrift) : recordedApprovalGuidance(state);
+  const guidance = state === "missing" ? missingApprovalGuidance(input, baseDrift) : recordedApprovalGuidance(state, input);
   return RespondEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-respond", diagnostics: [],
     state: "stale-target", nextAction: "stop", payload: { operationId, attemptedTarget, currentTarget, errand,
       detail: `Changed target coordinates: ${coordinates}. ${baseGuidance}${guidance}` } });

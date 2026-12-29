@@ -4,6 +4,20 @@ import { terminusDecision, extraPassDecision, approvedFixDecision } from "../../
 import { hostedOutcome } from "../../../../../../fixtures/review-outcome.js";
 import { ReviewOutcomeSchema } from "../../../../../../../src/lib/store/kinds/review/outcome/schema.js";
 
+it("round-trips the Owner's accepted stop with the exact offer and answer", () => {
+  const headSha = "a".repeat(40);
+  const pair = { headSha, diffBaseSha: "b".repeat(40) };
+  const fix = { kind: "criteria", pass: 2, findingIds: ["F1"] };
+  const offer = { repositoryId: "repository", owner: { type: "work-item", name: "example", uid: "11111111-1111-4111-8111-111111111111" },
+    vehicle: "singleton", branch: "topic/example", baseRef: "main", baseTipSha: "c".repeat(40), pair,
+    passCount: 0, fixes: [fix], withdrawals: [{ ...fix, findingIds: ["F2"] }], heldPass: `sha256:${"d".repeat(64)}` };
+  const decision = { ...terminusDecision(), subject: { lineage: { kind: "head-bound", vehicleKind: "singleton",
+    vehicleIdentity: "example", headSha }, headSha, subjectDigest: null },
+  basis: { passCount: 0 }, choice: { kind: "accepted-stop", pair, offer,
+    covers: "Unconfirmed criteria for F1.", reason: "  I accept this risk.  " } };
+  expect(parseReviewDecision(JSON.stringify(decision))).toEqual(decision);
+});
+
 describe("review decision envelopes", () => {
   const base = terminusDecision();
   it.each([base, extraPassDecision(), extraPassDecision("additional"),

@@ -19,7 +19,8 @@ import {
 } from "../e2e/helpers.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { seedStore } from "./store/seed-store.js";
-import { integrateAttestedWorkUnit } from "./store/integrating-work-unit.js";
+import { seedIntegratingSingleton } from "./store/integrating-work-unit.js";
+import { withClosedVerificationPhase } from "../fixtures/verification-task.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "./store/seed-work-unit.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
@@ -197,20 +198,12 @@ async function setupOrientFixture(state: MutableFixture): Promise<void> {
     branch: "feat/heavy-widget",
     workClass: "Heavy",
     taskList: "tasks-heavy-widget.md",
-  }, TASKS.replace("`[ ]`", "`[x]`"));
+  }, withClosedVerificationPhase(TASKS.replace("`[ ]`", "`[x]`"), 2));
   await writeFile(join(linked, "heavy-widget.txt"), "In-flight fixture work\n");
   await git(linked, ["add", "heavy-widget.txt"]);
   await git(linked, ["commit", "-m", "feat: add in-flight fixture"]);
 
-  const attested = await runArcNoTty(["attest", "heavy-widget", "--json"], linked);
-  if (attested.exitCode !== 0) {
-    throw new Error(`arc attest failed: ${attested.stderr || attested.stdout}`);
-  }
-  // Integrating, with the attested Candidate's publication pending at its idempotent push.
-  await integrateAttestedWorkUnit(linked, "heavy-widget", {
-    identity: "test-user",
-    publicationPending: true,
-  });
+  await seedIntegratingSingleton(linked, "heavy-widget");
 }
 
 async function setupActiveResumeFixture(state: MutableFixture): Promise<string> {
@@ -435,6 +428,10 @@ export function normalizeSessionEnvelope(
       for (const property of Object.keys(record)) {
         if (property === "loadSetSize") zeroLoadSetSize(record[property]);
         record[property] = visit(record[property]);
+      }
+      if (record.schemaVersion === 3 && record.mode === "integration-boundary" && typeof record.headSha === "string") {
+        const index = /^<OID_(\d+)>$/u.exec(record.headSha)?.[1];
+        if (index !== undefined) record.headSha = Number(index).toString(16).padStart(40, "0");
       }
     }
     return value;

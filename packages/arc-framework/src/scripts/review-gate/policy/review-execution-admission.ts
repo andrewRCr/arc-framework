@@ -1,5 +1,6 @@
 /** Live standard-lane capacity admission at a producer effect boundary. */
 
+import { additionalPassBasis, projectAdditionalPassBasis, sameAdditionalPassBasis } from "./review-additional-pass.js";
 import {
   ReviewCeilingOverrideSchema,
   ReviewLaneJudgmentSchema,
@@ -25,6 +26,8 @@ interface StandardExecutionInput {
   readonly maxPasses: number;
   readonly expectedSourceId: string;
   readonly expectedNextAction: "local-prepare" | "hosted-request";
+  readonly passNumbers?: ReviewPolicyRequest["passNumbers"];
+  readonly heldAdditionalPass?: ReviewPolicyRequest["heldAdditionalPass"];
   readonly judgment?: ReviewLaneJudgment;
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
@@ -36,6 +39,7 @@ export class ReviewDriverAdmissionError extends Error {
   readonly state: ReviewResolveEnvelope["state"];
   readonly nextAction: ReviewResolveEnvelope["nextAction"];
   readonly diagnostics: ReviewResolveEnvelope["diagnostics"];
+  readonly laterRead: ReviewResolveEnvelope["laterRead"];
   /** Why the driver refused a supplied override, when that is its answer. */
   readonly reason: string | null;
   /** The policy request the driver evaluated, when the refusing producer composed one. */
@@ -47,6 +51,7 @@ export class ReviewDriverAdmissionError extends Error {
     this.state = resolution.state;
     this.nextAction = resolution.nextAction;
     this.diagnostics = resolution.diagnostics;
+    this.laterRead = resolution.laterRead;
     this.reason = resolution.state === "invalid-override" ? resolution.payload.reason : null;
     this.request = request ?? null;
   }
@@ -82,7 +87,7 @@ function sameAdditionalPassAuthority(
   targetless: NonNullable<ReviewLaneJudgment["additionalPassAuthorization"]>,
 ): boolean {
   return full.target.headSha === targetless.headSha
-    && full.precedingProducerId === targetless.precedingProducerId
+    && sameAdditionalPassBasis(additionalPassBasis(full), additionalPassBasis(targetless))
     && full.completedPasses === targetless.completedPasses
     && full.nextPass === targetless.nextPass;
 }
@@ -132,7 +137,7 @@ export function bindJudgment(input: Pick<StandardExecutionInput, "target" | "jud
     ? undefined : {
         target: { ...input.target, headSha: additional.headSha },
         lane: "standard" as const,
-        precedingProducerId: additional.precedingProducerId,
+        ...projectAdditionalPassBasis(additional),
         completedPasses: additional.completedPasses,
         nextPass: additional.nextPass,
         ...(additional.decisionKey === undefined ? {} : { decisionKey: additional.decisionKey }),
@@ -159,6 +164,8 @@ export function assertStandardReviewExecutionAdmission(
     frontlineActive: input.frontlineActive,
     standardReview: input.standardReview,
     completedPasses: input.completedPasses,
+    ...(input.passNumbers === undefined ? {} : { passNumbers: input.passNumbers }),
+    ...(input.heldAdditionalPass === undefined ? {} : { heldAdditionalPass: input.heldAdditionalPass }),
     nextPassContext: input.nextPassContext,
     chosenCoverage: input.chosenCoverage,
     attempts: input.attempts,

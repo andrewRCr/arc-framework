@@ -647,7 +647,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/system/.internal/candidates/**'
     shards:
-      count: 4
+      count: 8
       argument: --shard={index}/{count}
   # The hosted Windows/macOS job divides the tier among shards balanced by each platform's own recorded durations, or
   # by the integration durations until a full run has saved them; the Linux job runs it whole. Outside a pull request,

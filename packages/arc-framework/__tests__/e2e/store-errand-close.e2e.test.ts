@@ -159,11 +159,11 @@ it.each(["full", "partial"] as const)("preserves %s close state while the queue 
   expect(await repo.git(["branch", "--show-current"])).toBe("main");
 }, ERRAND_TIMEOUT_MS);
 
-async function mergedHost(repo: ErrandRepository, branch: string, head: string, landing: string): Promise<NodeJS.ProcessEnv> {
+async function mergedHost(repo: ErrandRepository, branch: string, head: string, landing: string | null): Promise<NodeJS.ProcessEnv> {
   const origin = "https://github.com/owner/repo.git";
   await repo.git(["remote", "set-url", "origin", origin]);
   await repo.git(["config", `url.${pathToFileURL(repo.remote).href}.insteadOf`, origin]);
-  const bin = join(repo.root, ".git", "host-bin");
+  const bin = join(repo.root, ".git", landing === null ? "unconfirmed-host-bin" : "host-bin");
   await mkdir(bin);
   const gh = join(bin, "gh");
   const exact = { baseRefName: "main", headRefName: branch, headRefOid: head };
@@ -175,6 +175,9 @@ async function mergedHost(repo: ErrandRepository, branch: string, head: string, 
     `  "pr list --repo owner/repo --state merged --head ${branch} --limit 2 --json baseRefName,headRefName,headRefOid") printf '%s\\n' '${JSON.stringify([exact])}' ;;`,
     `  "${prefix}number,state,baseRefName,headRefName,headRefOid,reviewDecision,mergeCommit") printf '%s\\n' '${JSON.stringify([{ ...lifecycle, mergeCommit: { oid: landing } }])}' ;;`,
     `  "${prefix}number,url,state,baseRefName,headRefName,headRefOid") printf '%s\\n' '${JSON.stringify([{ ...exact, number: 1, state: "MERGED", url: "https://github.com/owner/repo/pull/1" }])}' ;;`,
+    // the merge confirms the landing commit of a request it reads as merged, and its close records that commit
+    `  "api repos/owner/repo/pulls/1") printf '%s\\n' '${JSON.stringify({ number: 1, merged: true, merge_commit_sha: landing,
+      base: { ref: "main" }, head: { ref: branch, sha: head } })}' ;;`,
     '  *) printf "unexpected gh invocation: %s\\n" "$*" >&2; exit 2 ;;',
     "esac",
     "",
@@ -220,9 +223,19 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
   await writeFile(request, JSON.stringify({
     schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
     approvedTarget: { repository: "owner/repo", pullRequest: 1, baseRef: "main", headRef: branch, headSha: head },
-    lane: "auto", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
+    lane: "reviewed", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
   }));
   const merge = ["errand", "merge", slug, request, "--json"];
+  const unconfirmedHost = await mergedHost(repo, branch, head, null);
+  const readUnconfirmedMerge = () => runArcAnchoredSequence([merge], repo.root, { env: unconfirmedHost });
+  const unconfirmed = await readUnconfirmedMerge();
+  expect(unconfirmed.exitCode, unconfirmed.stdout + unconfirmed.stderr).toBe(0);
+  expect(unconfirmed.results[0]).toMatchObject({ state: "merged", nextAction: "retry", providerMergeId: null,
+    close: { state: "not-run", detail: "The host did not report the Errand's landing commit." } });
+  expect(await repo.read(active.reference)).toEqual(active);
+  expect(await readFile(markerPath(repo.root), "utf8")).toBe(marker);
+  expect(await repo.git(["show-ref", "--heads"])).toBe(refs);
+  expect(await repo.git(["worktree", "list", "--porcelain"])).toBe(roster);
   const claims = "refs/arc/user/test-user/claims";
   const claim = recordReferences["claims/groom"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }), "groom-topic");
   const now = "2026-01-01T00:00:00Z";
@@ -244,11 +257,12 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
     const brokenTree = execFileSync("git", ["mktree"], { cwd: repo.root, input: `${broken.entries.join("\n")}\n`, encoding: "utf8" }).trim();
     const brokenTip = await repo.git(["commit-tree", brokenTree, "-p", goodTip, "-m", `Claims with ${broken.label}`]);
     await repo.git(["update-ref", claims, brokenTip, goodTip]);
+    // the host already merged, so the merge reports it, and the close it runs stops on the unreadable claims
     const blockedMerge = await mergeCommand();
     expect(blockedMerge.exitCode, blockedMerge.stdout + blockedMerge.stderr).toBe(0);
     expect(blockedMerge.results[0], blockedMerge.stdout + blockedMerge.stderr).toMatchObject({
-      state: "invalidated", reason: "identity-moved", nextAction: "request-approval",
-      detail: expect.stringContaining(broken.diagnostic),
+      state: "merged", close: { state: "blocked", detail: expect.stringContaining(broken.diagnostic),
+        remedy: { argv: ["arc", "errand", "merge", slug, "-", "--json"] } },
     });
     const blockedClose = await closeCommand();
     expect(blockedClose.exitCode, blockedClose.stdout + blockedClose.stderr).toBe(1);
@@ -268,16 +282,22 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
     expect(await repo.read(claim)).toEqual(goodClaim);
   }
 
+  // once the claims read again, the merge closes the landed generation on its own answer, and a later close finds it done
   const merged = await mergeCommand();
   expect(merged.exitCode, merged.stdout + merged.stderr).toBe(0);
-  expect(merged.results[0], merged.stdout + merged.stderr).toMatchObject({ state: "merged" });
+  expect(merged.results[0], merged.stdout + merged.stderr).toMatchObject({ state: "merged", providerMergeId: landing,
+    close: { state: "closed", outcome: "applied" } });
   const closed = await closeCommand();
   expect(closed.exitCode, closed.stdout + closed.stderr).toBe(0);
-  expect(closed.results[0], closed.stdout + closed.stderr).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  expect(closed.results[0], closed.stdout + closed.stderr).toMatchObject({ outcome: "idempotent", operation: "errand-close" });
   const completed = await repo.read(active.reference);
   expect(completed.placement?.kind).toBe("completed");
   expect(completed.links?.landingCommit).toEqual({ repository: projectId, sha: landing });
   expect((await repo.read(description.reference)).content).toBe(description.content);
+  const replay = await readUnconfirmedMerge();
+  expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
+  expect(replay.results[0]).toMatchObject({ state: "merged", nextAction: "complete", providerMergeId: null,
+    close: { state: "closed", outcome: "idempotent" } });
   await expect(access(markerPath(repo.root))).rejects.toMatchObject({ code: "ENOENT" });
   expect(await repo.git(["branch", "--show-current"])).toBe("main");
   expect(await repo.git(["branch", "--list", branch])).toBe("");

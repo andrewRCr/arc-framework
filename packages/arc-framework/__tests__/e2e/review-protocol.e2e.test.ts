@@ -1,3 +1,4 @@
+import { installReviewScenarioHost } from "../helpers/review-closure-e2e.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { join } from "node:path";
@@ -14,7 +15,8 @@ import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { removeStoreRecord } from "../helpers/store/seed-store.js";
+import { readStoreRecord, removeStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { boundaryV2Fixture } from "../fixtures/review-boundary.js";
 
 import {
   cleanupTempDir,
@@ -34,6 +36,7 @@ import {
   type LocalPreparePayload,
   type ReductionFindingsPayload,
 } from "../helpers/review-protocol.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const roots: string[] = [];
 
@@ -88,7 +91,7 @@ describe("built review protocol", () => {
       locus: "candidate-review-pending",
     });
 
-    const result = await runArc(["review", "status", "--work-unit", "review-protocol"], root);
+    const result = await runArc(["review", "status", "--work-unit", "review-protocol", "--json"], root);
 
     expect(result.exitCode).toBe(64);
     const refusal = JSON.parse(result.stdout) as { remedy: { text: string } };
@@ -106,7 +109,7 @@ describe("built review protocol", () => {
     expect(refusal.remedy.text).not.toContain("Resolve the operational failure");
 
     await writeFile(boundaryPath, "not JSON", "utf8");
-    const unreadable = await runArc(["review", "status", "--work-unit", "review-protocol"], root);
+    const unreadable = await runArc(["review", "status", "--work-unit", "review-protocol", "--json"], root);
     expect(unreadable.exitCode).toBe(1);
     expect(JSON.parse(unreadable.stdout)).toMatchObject({
       state: "blocked",
@@ -118,7 +121,7 @@ describe("built review protocol", () => {
     });
 
     await rm(boundaryPath);
-    const missing = await runArc(["review", "status", "--work-unit", "review-protocol"], root);
+    const missing = await runArc(["review", "status", "--work-unit", "review-protocol", "--json"], root);
     expect(missing.exitCode).toBe(1);
     expect(JSON.parse(missing.stdout)).toMatchObject({
       state: "blocked",
@@ -132,7 +135,28 @@ describe("built review protocol", () => {
 
   it("distinguishes the singleton status route from a missing boundary record", async () => {
     const root = await fixture();
-    const command = ["review", "status", "--work-unit", "review-protocol"];
+    const command = ["review", "status", "--work-unit", "review-protocol", "--json"];
+    const identity = SlugSchema.parse("test-user");
+    const primary = await readStoreRecord(root, identity, recordReferences["work-item/meta"](
+      OwnerIdentitySchema.parse({ type: "work-item", name: "review-protocol" })));
+    const reference = recordReferences["review/integration-boundary"](primary.reference.owner);
+    await seedStore(root, identity, [{ reference, content: JSON.stringify({ ...boundaryV2Fixture(), workUnit: "review-protocol" }) }]);
+    const older = await runArc(command, root);
+    expect(older.exitCode).toBe(1);
+    const refusal = JSON.parse(older.stdout) as { remedy: { argv: string[] } };
+    const remedy = ["arc", "review", "pre-publication", "review-protocol"];
+    expect(refusal).toMatchObject({ detail: expect.stringContaining("has an older publication boundary"),
+      remedy: { argv: remedy } });
+    const origin = join(root, ".git", "review-base.git"), repository = "owner/repo";
+    const url = `https://github.com/${repository}.git`;
+    const host = await installReviewScenarioHost({ directory: join(root, ".git", "scenario-host"),
+      origin, repository, branch: "feat/review-protocol", pull: 42 });
+    await git(root, ["remote", "add", "origin", url]);
+    await git(root, ["config", `url.${origin}.insteadOf`, url]);
+    await git(root, ["fetch", "origin", "main"]);
+    const prepared = await runArc(withResultJson(refusal.remedy.argv.slice(1)), root, { env: host.env });
+    expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
+    expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
 
     const result = await runArc(command, root);
 
@@ -145,8 +169,7 @@ describe("built review protocol", () => {
       remedy: { argv: ["arc", "review", "status", "--help"] },
     });
 
-    await removeStoreRecord(root, SlugSchema.parse("test-user"), recordReferences["review/integration-boundary"](
-      OwnerIdentitySchema.parse({ type: "work-item", name: "review-protocol" })));
+    await removeStoreRecord(root, identity, reference);
     const missing = await runArc(command, root);
     expect(missing.exitCode).toBe(1);
     expect(JSON.parse(missing.stdout)).toMatchObject({
@@ -172,7 +195,7 @@ describe("built review protocol", () => {
       "review",
       "status",
       "--target",
-      JSON.stringify(target),
+      JSON.stringify(target), "--json",
     ], root);
 
     expect(result.exitCode).toBe(1);
@@ -191,12 +214,12 @@ describe("built review protocol", () => {
     const prepared = await prepareLocal(root);
 
     await expect(access(prepared.reviewerPayload.reviewRoot)).resolves.toBeUndefined();
-    await expect(invoke(root, ["review", "local", "resume", "-"], {
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "suspended", nextAction: "wait" });
 
-    const attested = await invoke(root, ["review", "local", "attest", "-"], {
+    const attested = await invoke(root, ["review", "local", "attest", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
       result: localResult(prepared, "clean"),
@@ -206,18 +229,18 @@ describe("built review protocol", () => {
 
     await expect(invoke(
       root,
-      ["review", "local", "prepare", "-"],
+      ["review", "local", "prepare", "-", "--json"],
       localPrepareRequest(),
     )).resolves.toMatchObject({
       state: "review-complete",
       nextAction: "reduce",
       payload: { operationId: prepared.operationId },
     });
-    await expect(invoke(root, ["review", "local", "resume", "-"], {
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "review-complete", nextAction: "reduce" });
-    await expect(invoke(root, ["review", "reduce", "-"], {
+    await expect(invoke(root, ["review", "reduce", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "advisory-complete", nextAction: "none" });
@@ -227,45 +250,43 @@ describe("built review protocol", () => {
     const root = await fixture();
     const prepared = await prepareLocal(root);
     const request = { schemaVersion: 1, ...continuation(prepared) };
-    const cancelled = await invoke(root, ["review", "local", "cancel", "-"], request);
+    const cancelled = await invoke(root, ["review", "local", "cancel", "-", "--json"], request);
     expect(cancelled).toMatchObject({ state: "cancelled", nextAction: "rerun-review" });
     expect(cancelled.payload).not.toHaveProperty("result");
     expect(cancelled.payload).not.toHaveProperty("receiptRef");
     await expect(access(prepared.reviewerPayload.reviewRoot)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(invoke(root, ["review", "local", "cancel", "-"], request)).resolves.toMatchObject({
-      state: "terminal-operation", nextAction: "resume-review",
+    const late = await runArcWithStdin(["review", "local", "attest", "-", "--json"], root, JSON.stringify({
+      ...request, result: localResult(prepared, "clean"),
+    }));
+    expect(late.exitCode, late.stdout + late.stderr).toBe(1);
+    expect(JSON.parse(late.stdout)).toMatchObject({ error: { message: expect.stringContaining("arc review local cancel") } });
+    await expect(invoke(root, ["review", "local", "cancel", "-", "--json"], request)).resolves.toMatchObject({
+      state: "cancelled", nextAction: "rerun-review", payload: { outcome: "already-ended" },
     });
-    await expect(invoke(root, ["review", "local", "resume", "-"], request)).resolves.toMatchObject({
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], request)).resolves.toMatchObject({
       state: "terminal-operation", nextAction: "rerun-review",
     });
-    await expect(invoke(root, ["review", "local", "attest", "-"], {
-      ...request, result: localResult(prepared, "clean"),
-    })).resolves.toMatchObject({ state: "terminal-operation", nextAction: "rerun-review" });
 
-    const fresh = await invoke(root, ["review", "local", "prepare", "-"], {
-      ...localPrepareRequest(), evaluatorIdentity: "reviewer-2",
-    });
-    expect(fresh).toMatchObject({ state: "ready", nextAction: "launch-review" });
-    const replacement = fresh.payload as LocalPreparePayload;
+    const replacement = await prepareLocal(root, undefined, "reviewer-2");
     expect(replacement.operationId).not.toBe(prepared.operationId);
     expect(replacement.target).toEqual(prepared.target);
     expect(replacement.request.evaluatorIdentity).toBe("reviewer-2");
-    await expect(invoke(root, ["review", "local", "attest", "-"], {
+    await expect(invoke(root, ["review", "local", "attest", "-", "--json"], {
       schemaVersion: 1, ...continuation(replacement), result: localResult(replacement, "clean"),
     })).resolves.toMatchObject({ state: "attested-current", nextAction: "reduce" });
-    await expect(invoke(root, ["review", "local", "cancel", "-"], {
+    await expect(invoke(root, ["review", "local", "cancel", "-", "--json"], {
       schemaVersion: 1, ...continuation(replacement),
     })).resolves.toMatchObject({ state: "terminal-operation", nextAction: "resume-review" });
-    await expect(invoke(root, ["review", "local", "resume", "-"], {
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], {
       schemaVersion: 1, ...continuation(replacement),
     })).resolves.toMatchObject({ state: "review-complete", nextAction: "reduce" });
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-  });
+  }, 180_000);
 
   it("settles local findings and replays the approved disposition through public verbs", async () => {
     const root = await fixture();
     const prepared = await prepareLocal(root);
-    await expect(invoke(root, ["review", "local", "attest", "-"], {
+    await expect(invoke(root, ["review", "local", "attest", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
       result: localResult(prepared, "findings"),
@@ -273,14 +294,14 @@ describe("built review protocol", () => {
 
     await expect(invoke(
       root,
-      ["review", "local", "prepare", "-"],
+      ["review", "local", "prepare", "-", "--json"],
       localPrepareRequest(),
     )).resolves.toMatchObject({
       state: "review-complete",
       nextAction: "reduce",
       payload: { operationId: prepared.operationId },
     });
-    const reduced = await invoke(root, ["review", "reduce", "-"], {
+    const reduced = await invoke(root, ["review", "reduce", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
     });
@@ -292,15 +313,15 @@ describe("built review protocol", () => {
       policyRequest: await responsePolicyRequest(root, responseSource),
       dispositions: await approvedRejection(root, responseSource),
     };
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport(request)))
+    await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport(request)))
       .resolves.toMatchObject({ state: "settled", nextAction: "reduce" });
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport(request)))
+    await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport(request)))
       .resolves.toMatchObject({ state: "already-settled", nextAction: "reduce" });
-    await expect(invoke(root, ["review", "local", "resume", "-"], {
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "review-complete", nextAction: "reduce" });
-    await expect(invoke(root, ["review", "reduce", "-"], {
+    await expect(invoke(root, ["review", "reduce", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "settled", nextAction: "none" });
@@ -313,8 +334,8 @@ describe("built review protocol", () => {
     const request = { schemaVersion: 1, ...continuation(prepared) };
 
     const resumed = await Promise.all([
-      invoke(root, ["review", "local", "resume", "-"], request),
-      invoke(root, ["review", "local", "resume", "-"], request),
+      invoke(root, ["review", "local", "resume", "-", "--json"], request),
+      invoke(root, ["review", "local", "resume", "-", "--json"], request),
     ]);
 
     expect(resumed).toEqual([
@@ -334,18 +355,18 @@ describe("built review protocol", () => {
     const expired = await prepareLocal(root, 1);
     await new Promise((resolve) => setTimeout(resolve, 10));
 
-    await expect(invoke(root, ["review", "local", "resume", "-"], {
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(expired),
     })).resolves.toMatchObject({ state: "expired", nextAction: "rerun-review" });
 
     const renewed = await prepareLocal(root, 60_000);
     expect(renewed.operationId).toBe(expired.operationId);
-    await expect(invoke(root, ["review", "local", "resume", "-"], {
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(renewed),
     })).resolves.toMatchObject({ state: "suspended", nextAction: "wait" });
-    await expect(invoke(root, ["review", "local", "attest", "-"], {
+    await expect(invoke(root, ["review", "local", "attest", "-", "--json"], {
       schemaVersion: 1,
       ...continuation(renewed),
       result: localResult(renewed, "clean"),
@@ -363,7 +384,7 @@ describe("built review protocol", () => {
 
     const [renewed, resumed] = await Promise.all([
       prepareLocal(root, 60_000),
-      invoke(root, ["review", "local", "resume", "-"], request),
+      invoke(root, ["review", "local", "resume", "-", "--json"], request),
     ]);
 
     expect(renewed.operationId).toBe(expired.operationId);
@@ -376,7 +397,7 @@ describe("built review protocol", () => {
       "--verify",
       `refs/arc/review/local/${renewed.operationId}`,
     ])).resolves.toContain(renewed.operationId);
-    await expect(invoke(root, ["review", "local", "resume", "-"], request))
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], request))
       .resolves.toMatchObject({ state: "suspended", nextAction: "wait" });
   });
 
@@ -390,8 +411,8 @@ describe("built review protocol", () => {
     });
 
     const results = await Promise.all([
-      runArcWithStdin(["review", "local", "attest", "-"], root, `${JSON.stringify(request("clean"))}\n`),
-      runArcWithStdin(["review", "local", "attest", "-"], root, `${JSON.stringify(request("findings"))}\n`),
+      runArcWithStdin(["review", "local", "attest", "-", "--json"], root, `${JSON.stringify(request("clean"))}\n`),
+      runArcWithStdin(["review", "local", "attest", "-", "--json"], root, `${JSON.stringify(request("findings"))}\n`),
     ]);
 
     expect(results.map((result) => result.exitCode).sort()).toEqual([0, 1]);

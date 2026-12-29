@@ -6,20 +6,23 @@
  * a host that answers, which is what this fixture builds.
  */
 
+import { launchSizing } from "../helpers/review-protocol.js";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join, sep } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { createTempRepo, git, runArc } from "./helpers.js";
+import { createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   advanceBase,
@@ -33,6 +36,20 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { makeGitExec } from "../helpers/integration.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
+import { seedCriteriaWalk, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { readStoredSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { writeCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
+import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import type { OwnerIdentity } from "../../src/lib/store/identity.js";
+import { withResultJson } from "../helpers/review-result-reading.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -61,10 +78,10 @@ afterEach(async () => {
 
 const META = `${makeMetaFixture(WORK_UNIT, {
   owner: "test-user", branch: HEAD_REF, workClass: "Light", priority: "P2",
-  taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
+  design: [`spec-${WORK_UNIT}.md`], taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
   nextAction: "verification complete",
 })}\n## Completion Notes\n\nAdded one surface and its verification.\n`;
-const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
+const TASKS = verificationTaskList("x");
 
 /** Whether the running case is on the store, which holds the work unit's records off the branch, rather than on the
  * in-repo store, which keeps them as tracked files a case commits. */
@@ -88,88 +105,87 @@ async function installHost(
   // The host remembers its own merge: exact confirmation re-reads the pull request and requires it to report
   // merged, so a stub that always answers "open" would fail the confirmation rather than the behaviour under test.
   const mergedFile = join(repository, ".arc-fixture", "merged-sha");
-  const listed = `[{"number":${String(PULL_REQUEST)},`
-    + `"url":"https://example.test/pull/${String(PULL_REQUEST)}",`
-    + `"state":"%s","baseRefName":"main","headRefName":"${HEAD_REF}","headRefOid":"%s"}]`;
-  // The host proves exact mergeability with a test-merge commit whose parents are the requested base and head.
-  // Its object id is the host's to invent; the parents the stub reports for it are the repository's real ones.
+  const candidate = { number: PULL_REQUEST, url: `https://example.test/pull/${PULL_REQUEST}`,
+    state: "OPEN", baseRefName: "main", headRefName: HEAD_REF };
   const testMerge = "a".repeat(40);
-  const pull = `{"number":${String(PULL_REQUEST)},"state":"open","merged":false,"draft":false,`
-    + `"merge_commit_sha":"${testMerge}","mergeable":%s,`
-    + `"head":{"ref":"${HEAD_REF}","sha":"%s","repo":{"full_name":"${REPOSITORY}"}},`
-    + `"base":{"ref":"main","sha":"%s","repo":{"full_name":"${REPOSITORY}"}}}`;
-  const mergedPull = `{"number":${String(PULL_REQUEST)},"state":"closed","merged":true,"draft":false,`
-    + `"head":{"ref":"${HEAD_REF}","sha":"%s","repo":{"full_name":"${REPOSITORY}"}},`
-    + `"base":{"ref":"main","sha":"%s","repo":{"full_name":"${REPOSITORY}"}},`
-    + `"merge_commit_sha":"%s","mergeable":null}`;
-  const landed = predecessor === null ? null : JSON.stringify([{
-    number: predecessor.number,
-    url: `https://example.test/pull/${String(predecessor.number)}`,
-    state: "MERGED",
-    baseRefName: "main",
-    headRefName: predecessor.ref,
-    headRefOid: predecessor.head,
-  }]);
-  const settings = '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}';
-  const repositoryView = `{"nameWithOwner":"${REPOSITORY}","defaultBranchRef":{"name":"main"}}`;
+  const landed = predecessor === null ? null : {
+    number: predecessor.number, url: `https://example.test/pull/${predecessor.number}`,
+    state: "MERGED", baseRefName: "main", headRefName: predecessor.ref, headRefOid: predecessor.head,
+  };
   await mkdir(bin, { recursive: true });
   const basePath = process.env.PATH ?? "";
-  const shellPath = (file: string) => quoteShellArgument(file.split(sep).join("/"));
-  const realGit = shellPath(resolveRealProgram("git", basePath));
-  const body = [
-    `head=$(cat ${shellPath(headFile)})`,
-    // the host reads the live remote so that every advance is visible
-    `base=$(${realGit} --git-dir=${shellPath(remote)} rev-parse refs/heads/main)`,
-    `merged=$(cat ${shellPath(mergedFile)} 2>/dev/null || true)`,
-    `mergeable=$(cat ${shellPath(join(repository, ".arc-fixture", "mergeable"))} 2>/dev/null || printf true)`,
-    `test_base=$(cat ${shellPath(join(repository, ".arc-fixture", "test-base"))} 2>/dev/null || printf '%s' "$base")`,
-    'case "$1:$2" in',
-    `  repo:view) printf '%s\\n' '${repositoryView}' ;;`,
-    "  pr:ready) exit 0 ;;",
-    "  pr:list)",
-    ...(landed === null ? [] : [
-      '    case "$*" in',
-      `      *"--head ${predecessor?.ref ?? ""}"*) printf '%s\\n' '${landed}'; exit 0 ;;`,
-      "    esac",
-    ]),
-    `    if [ -n "$merged" ]; then listed=MERGED; else listed=OPEN; fi`,
-    `    printf '${listed}\\n' "$listed" "$head" ;;`,
-    "  pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
-    `  api:repos/${REPOSITORY}) printf '%s\\n' '${settings}' ;;`,
-    `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)})`,
-    `    if [ -n "$merged" ]; then printf '${mergedPull}\\n' "$head" "$base" "$merged";`,
-    `    else printf '${pull}\\n' "$mergeable" "$head" "$base"; fi ;;`,
-    `  api:repos/${REPOSITORY}/branches/main) printf '%s\\n' '{}' ;;`,
-    `  api:repos/${REPOSITORY}/commits/${testMerge})`,
-    `    printf '{"parents":[{"sha":"%s"},{"sha":"%s"}]}\\n' "$test_base" "$head" ;;`,
-    ...(predecessor === null ? [] : [
-      `  api:repos/${REPOSITORY}/pulls/${String(predecessor.number)})`,
-      `    printf '%s\\n' '{"number":${String(predecessor.number)},"state":"closed","merged":true,"draft":false,`
-        + `"merge_commit_sha":"${predecessor.head}","mergeable":true,`
-        + `"head":{"ref":"${predecessor.ref}","sha":"${predecessor.head}","repo":{"full_name":"${REPOSITORY}"}},`
-        + `"base":{"ref":"main","sha":"'"$base"'","repo":{"full_name":"${REPOSITORY}"}}}' ;;`,
-    ]),
-    "  api:--paginate) printf '%s\\n' '[[]]' ;;",
-    // Landing the change request really moves the base, so everything downstream of the merge reads a
-    // repository in the state the host claims rather than a response with nothing behind it.
-    `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)}/merge)`,
-    `    if [ -f ${shellPath(join(repository, ".arc-fixture", "refuse-merge"))} ]; then`,
-    "      echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1; fi",
-    `    ${realGit} --git-dir=${shellPath(remote)} update-ref refs/heads/main "$head"`,
-    `    printf '%s' "$head" > ${shellPath(mergedFile)}`,
-    `    printf '{"sha":"%s","merged":true,"message":"merged"}\\n' "$head"`,
-    "    ;;",
-    '  *) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
-    "esac",
-    "",
-  ].join("\n");
-  const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath, body });
+  const body = `const fs = require("node:fs");
+const git = ${JSON.stringify(resolveRealProgram("git", basePath))};
+const runGit = (...args) => require("node:child_process").execFileSync(git,
+  ["--git-dir", ${JSON.stringify(remote)}, ...args], { encoding: "utf8" }).trim();
+const args = process.argv.slice(2);
+const command = args.slice(0, 2).join(" ");
+const read = file => fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+// every host read, one line each, so a case can count what one command asked of the host
+fs.appendFileSync(${JSON.stringify(join(repository, ".arc-fixture", "host-calls"))}, command + "\\n");
+const head = read(${JSON.stringify(headFile)});
+const base = runGit("rev-parse", "refs/heads/main");
+const mergedFile = ${JSON.stringify(mergedFile)};
+const merged = read(mergedFile);
+const repository = ${JSON.stringify(REPOSITORY)};
+const headCoordinate = (ref, sha) => ({ ref, sha, repo: { full_name: repository } });
+const baseCoordinate = headCoordinate("main", base);
+const landed = ${JSON.stringify(landed)};
+const print = value => console.log(JSON.stringify(value));
+if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
+else if (command === "pr ready") process.exitCode = 0;
+else if (command === "pr list") {
+  const flag = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+  const listed = [landed, { ...${JSON.stringify(candidate)}, headRefOid: head, state: merged === "" ? "OPEN" : "MERGED" }].filter(Boolean);
+  print(listed.filter(pr => (flag("--head") === undefined || flag("--head") === pr.headRefName)
+    && (flag("--search") === undefined || flag("--search") === pr.headRefOid)));
+}
+else if (command === "pr checks") {
+  const bucket = process.env.ARC_TEST_CHECK_BUCKET ?? "pass";
+  print([{ name: "CI", state: { pass: "SUCCESS", fail: "FAILURE", pending: "PENDING" }[bucket], bucket, link: "" }]);
+}
+else if (command === "api repos/${REPOSITORY}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
+else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}") {
+  const mergeable = read(${JSON.stringify(join(repository, ".arc-fixture", "mergeable"))}) !== "false";
+  print({ number: ${PULL_REQUEST}, state: merged === "" ? "open" : "closed", merged: merged !== "", draft: false,
+    head: headCoordinate(${JSON.stringify(HEAD_REF)}, head), base: baseCoordinate,
+    merge_commit_sha: merged || ${JSON.stringify(testMerge)}, mergeable: merged === "" ? mergeable : null });
+}
+else if (command === "api repos/${REPOSITORY}/branches/main") print({});
+else if (command === "api repos/${REPOSITORY}/commits/${testMerge}") {
+  const testBase = read(${JSON.stringify(join(repository, ".arc-fixture", "test-base"))}) || base;
+  print({ parents: [{ sha: testBase }, { sha: head }] });
+}
+else if (landed !== null && command === "api repos/${REPOSITORY}/pulls/" + landed.number)
+  print({ number: landed.number, state: "closed", merged: true, draft: false, mergeable: true,
+    merge_commit_sha: landed.headRefOid, head: headCoordinate(landed.headRefName, landed.headRefOid), base: baseCoordinate });
+else if (command === "api --paginate") print([[]]);
+else if (command === "api graphql") {
+  const decision = read(${JSON.stringify(join(repository, ".arc-fixture", "review-decision"))});
+  print({ data: { repository: { pullRequest: { reviewDecision: decision === "" ? null : decision,
+    latestOpinionatedReviews: { nodes: decision === "CHANGES_REQUESTED" ? [{ fullDatabaseId: "77", state: "CHANGES_REQUESTED",
+      submittedAt: "2026-12-01T00:00:00Z", author: { login: "reviewer" }, commit: { oid: head } }] : [] } } } } });
+}
+else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}/merge") {
+  if (process.env.ARC_TEST_HOST_REFUSAL === "1" || fs.existsSync(${JSON.stringify(join(repository, ".arc-fixture", "refuse-merge"))})) {
+    console.error("gh: Merge refused (HTTP 405)");
+    process.exit(1);
+  }
+  runGit("update-ref", "refs/heads/main", head);
+  fs.writeFileSync(mergedFile, head);
+  print({ sha: head, merged: true, message: "merged" });
+}
+else { console.error("Unexpected host invocation:", ...args); process.exitCode = 1; }
+`;
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "node", basePath, body });
   return { PATH, headFile };
 }
 
 interface LandingFixture {
   readonly repository: string;
   readonly env: Record<string, string>;
+  readonly publication: unknown;
+  readonly readiness: unknown;
   /** The branch's first commit, which a bound delivery plan reads as the terminal member's base. */
   readonly implementationHead: string;
   /** The landed predecessor member's head, present only when the fixture built one. */
@@ -188,6 +204,10 @@ async function publishedAtLanding(
     readonly predecessor?: boolean;
     readonly archiveCadence?: "manual" | "with-integration";
     readonly sharedSurface?: boolean;
+    readonly reviewed?: boolean;
+    readonly acceptedStop?: boolean;
+    readonly humanPublication?: boolean;
+    readonly legacyBoundary?: boolean;
   } = {},
 ): Promise<LandingFixture> {
   const repository = await createTempRepo("arc-integrate-movement-");
@@ -197,8 +217,12 @@ async function publishedAtLanding(
   // the archive runs, never how the base is read, and the base gate is evaluated ahead of it either way.
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nreview.standard_sources: []\n`,
+    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`
+      + (options.reviewed === true || options.acceptedStop === true ? "review.standard_sources: [delegated-agent]\n" : "review.standard_sources: []\n"),
   );
+  if (options.acceptedStop === true) await writeFile(join(repository, ".arc", "system", "arc-checks.yml"), JSON.stringify({
+    checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
+  }));
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");
   if (options.sharedSurface === true) {
@@ -237,12 +261,15 @@ async function publishedAtLanding(
 
   await git(repository, ["checkout", "-b", HEAD_REF]);
   const store = onStore();
+  let owner: OwnerIdentity | undefined;
   if (store) {
     // The store holds the work unit, its task list beside it, bound to this checkout, where `arc init` never ran.
     await seedProjectIdentity(repository, SlugSchema.parse("test-user"));
-    await seedWorkUnit(repository, WORK_UNIT, {
-      identity: "test-user", content: META, taskList: TASKS, branch: HEAD_REF, bind: repository,
+    const seeded = await seedWorkUnit(repository, WORK_UNIT, {
+      identity: "test-user", content: META, taskList: TASKS + "\n## Success Criteria\n\n- [x] The example is present.\n",
+      branch: HEAD_REF, bind: repository, records: [{ kind: "work-item/spec", content: "# Example\n" }],
     });
+    owner = seeded.meta.reference.owner;
     await writeFile(join(repository, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", {
       flag: "a",
     });
@@ -282,19 +309,27 @@ async function publishedAtLanding(
     GIT_TERMINAL_PROMPT: "0",
   };
 
-  expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
+  if (!store) expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
+  if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
+  else if (owner !== undefined) await seedCriteriaWalk(repository, owner, options.acceptedStop === true
+    ? [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "owner-accepted" }] : undefined);
+  if (options.acceptedStop === true) await acceptReviewStop(repository);
   const reviewed = await runArc(
-    ["review", "pre-publication", WORK_UNIT, "--self-review", "settled"],
+    ["review", "pre-publication", WORK_UNIT, "--self-review", "settled", "--json"],
     repository,
     { env },
   );
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
+  if (!store) await git(repository, ["commit", "-m", "record publication readiness"]);
   const published = await runArc(
-    ["publish", WORK_UNIT, "--action", "open the PR", "--json"],
+    ["publish", WORK_UNIT, "--action", "open the PR", ...(options.humanPublication === true ? [] : ["--json"])],
     repository,
     { env },
   );
   expect(published.exitCode, published.stdout + published.stderr).toBe(0);
+  if (owner !== undefined && (options.predecessor === true || options.legacyBoundary === true)) {
+    await retainLegacyPublication(repository, owner);
+  }
 
   // Publication leaves the push to the caller, and on the in-repo store its lifecycle edit staged too; readiness
   // reads the committed tree, so the boundary is only reachable once both have happened. The store's records need no
@@ -306,7 +341,43 @@ async function publishedAtLanding(
   await publishHead();
   await git(repository, ["push", "-u", "origin", HEAD_REF]);
 
-  return { repository, env, implementationHead, predecessorHead };
+  return { repository, env, implementationHead, predecessorHead,
+    publication: options.humanPublication === true ? published.stdout + published.stderr
+      : options.acceptedStop === true ? JSON.parse(published.stdout) as unknown : undefined,
+    readiness: options.acceptedStop === true ? JSON.parse(reviewed.stdout) as unknown : undefined };
+}
+
+async function seedLandingRead(cwd: string, owner: OwnerIdentity) {
+  const exec = makeGitExec(cwd);
+  const { family, store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
+  if (family.mode !== "stored") throw new Error("Expected the native review store");
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact design unit");
+  const target = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId: await projectId() });
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({
+    target, lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: target.headSha },
+    vehicle: { kind: "work-unit", identity: WORK_UNIT }, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
+    reasons: ["unknown-change-set"],
+  }));
+  await seedCriteriaWalk(cwd, owner, [{ read: "criteria", reason: "no-reader" }]);
+  await family.ports.outcomes.create(outcome);
+  await seedLocalReviewLaunch(store, owner, outcome);
+}
+
+async function retainLegacyPublication(cwd: string, owner: OwnerIdentity): Promise<void> {
+  const exec = makeGitExec(cwd);
+  const { store } = createReviewCompositionContext({ cwd, exec, workItem: owner });
+  const access = { store, owner };
+  const target = await collectCandidateSubjectTarget({ cwd, name: WORK_UNIT, baseBranch: "main", exec });
+  const { subject } = target;
+  const attestation = createCandidateAttestation({ workUnit: WORK_UNIT, subject, baseRevision: target.revision,
+    attestedBy: "test-user", attestedAt: "2026-10-20T12:00:00Z", verificationEvidenceRef: "test://verified" });
+  await writeCandidateRecord(cwd, WORK_UNIT, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    subject, attestation, transitions: [], lineageAttestations: [] }, null, access);
+  const saved = await readStoredSubmissionBoundaryVersioned(cwd, WORK_UNIT, access);
+  const legacy = projectPublicationBoundary({ workUnit: WORK_UNIT, branch: HEAD_REF,
+    candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest,
+    reservation: null, terminus: null, readinessBinding: null, changeRequest: null }, 2);
+  await writeSubmissionBoundary(cwd, legacy, saved.version, access);
 }
 
 /**
@@ -374,7 +445,7 @@ async function runCheckpoint(
   fixture: LandingFixture,
   env: Record<string, string> = fixture.env,
 ): Promise<Record<string, unknown>> {
-  const run = await runArc(["integrate", "checkpoint", WORK_UNIT], fixture.repository, { env });
+  const run = await runArc(["integrate", "checkpoint", WORK_UNIT, "--json"], fixture.repository, { env });
   expect(run.stdout, run.stderr).not.toBe("");
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
@@ -388,14 +459,81 @@ async function mintHandle(fixture: LandingFixture): Promise<string> {
   return handle;
 }
 
-async function runMerge(fixture: LandingFixture, handle: string): Promise<Record<string, unknown>> {
+async function runMerge(fixture: LandingFixture, handle: string, env = fixture.env): Promise<Record<string, unknown>> {
   const run = await runArc(
-    ["integrate", "merge", WORK_UNIT, "--checkpoint", handle],
+    ["integrate", "merge", WORK_UNIT, "--checkpoint", handle, "--json"],
     fixture.repository,
-    { env: fixture.env },
+    { env },
   );
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
+
+it.runIf(onStore())("runs singleton gates and honors checks and host refusal with an accepted stop", async () => {
+  const fixture = await publishedAtLanding({ acceptedStop: true });
+  const checkpoint = await runCheckpoint(fixture);
+  const tree = await git(fixture.repository, ["rev-parse", "HEAD^{tree}"]);
+  const mergeGate = { state: "passed", tree, checks: [{ id: "verification", outcome: expect.stringMatching(/passed|reused/u) }] };
+  expect.soft(fixture.publication).toMatchObject({ mergeGate });
+  expect.soft(checkpoint).toMatchObject({ state: "ready", payload: { mergeGate } });
+  const { checkpointHandle } = checkpoint.payload as { checkpointHandle: string };
+  const veto = { ...fixture.env, ARC_TEST_HOST_REFUSAL: "1" };
+  expect.soft(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "pending" }))
+    .toMatchObject({ state: "awaiting-checks", reason: "checks-pending" });
+  expect.soft(await runMerge(fixture, checkpointHandle, veto))
+    .toMatchObject({ state: "blocked", reason: "host-refused" });
+  expect(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "fail" }))
+    .toMatchObject({ state: "invalidated", reason: "checks-failed" });
+}, 120_000);
+
+it.runIf(onStore())("discloses accepted risk from readiness through a singleton merge", async () => {
+  const fixture = await publishedAtLanding({ acceptedStop: true });
+  const acceptedRisk = { outcome: "accepted-risk", reason: "Accept publication risk.", acceptedPassCount: 0,
+    laterHostedFindings: "excluded", anotherCompletePass: "available" };
+  const closure = { acceptedStop: { kind: "holds", risk: acceptedRisk } };
+  expect.soft(fixture.readiness).toMatchObject({ closure });
+  expect.soft(fixture.publication).toMatchObject({ closure });
+  const checkpoint = await runCheckpoint(fixture);
+  expect.soft(checkpoint).toMatchObject({ state: "ready", payload: { closure, interlockSurface: { machineEvidence: {
+    state: "exceptions", text: expect.stringMatching(/accepted review risk.*Accept publication risk\./isu),
+  } } } });
+  const { checkpointHandle } = checkpoint.payload as { checkpointHandle: string };
+  await advanceFor(fixture, "disjoint");
+  expect(await runMerge(fixture, checkpointHandle)).toMatchObject({ state: "merged", payload: { acceptedRisk } });
+}, 120_000);
+
+it.runIf(onStore())("prints the accepted risk when publishing in human mode", async () => {
+  const fixture = await publishedAtLanding({ acceptedStop: true, humanPublication: true });
+  expect(fixture.publication).toMatch(/accepted review risk.*Accept publication risk\./isu);
+  expect(fixture.publication).toMatch(/later hosted findings.*outside this review.*another complete pass/isu);
+  expect(fixture.publication).not.toMatch(/clean review/iu);
+}, 120_000);
+
+it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and again after merge approval", async () => {
+  const fixture = await publishedAtLanding();
+  const handle = await mintHandle(fixture);
+  const { repository, env } = fixture;
+  const invoke = async (argv: string[], input: unknown) => {
+    const result = await runArcWithStdin(["review", ...withResultJson(argv), "-"], repository, JSON.stringify(input) + "\n", { env });
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    return JSON.parse(result.stdout);
+  };
+  const [headSha, diffBaseSha] = await Promise.all([git(repository, ["rev-parse", "HEAD"]), git(repository, ["rev-parse", "main"])]);
+  const sizing: unknown = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha } });
+  const launchId = (await invoke(["launch"], { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk",
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] })).payload.launch.id as string;
+  const expected = { reason: "review-closure-open", payload: {
+    closure: { blockers: [{ kind: "criteria-read-unfinished", launchId }] },
+  } };
+  expect.soft(await runCheckpoint(fixture)).toMatchObject(expected);
+  const merged = await runMerge(fixture, handle);
+  expect.soft(merged).toMatchObject(expected);
+  if (merged.state === "merged") return;
+  const { artifacts, codeHead, ...criteria } = adversarialPassFixture("criteria");
+  void artifacts; void codeHead;
+  expect(await invoke(["adversarial", "record"], { ...criteria, workUnit: WORK_UNIT, launchId })).toMatchObject({ state: "recorded" });
+  expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+}, 120_000);
 
 /**
  * Take the continuation a refusal recommends, exactly as it names it.
@@ -412,7 +550,7 @@ async function takeContinuation(
   const argv = remedy?.argv;
   expect(argv, JSON.stringify(result)).toBeDefined();
   expect(argv?.[0]).toBe("arc");
-  const run = await runArc([...(argv ?? []).slice(1)], fixture.repository, { env: fixture.env });
+  const run = await runArc(withResultJson((argv ?? []).slice(1)), fixture.repository, { env: fixture.env });
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
 
@@ -425,7 +563,58 @@ async function advanceFor(
   await advanceBase({ cwd: fixture.repository, paths: movementPaths(kind, WORK_UNIT).base, landing });
 }
 
+it.runIf(onStore())("guards checkpoint, publication and approved merge replay against replacement objects", async () => {
+  const fixture = await publishedAtLanding();
+  const { repository, env } = fixture;
+  const handle = await mintHandle(fixture);
+  const head = await git(repository, ["rev-parse", "HEAD"]);
+  const base = await git(repository, ["rev-parse", "origin/main"]);
+  const merge = ["integrate", "merge", WORK_UNIT, "--checkpoint", handle, "--json"];
+  const checkpoint = ["integrate", "checkpoint", WORK_UNIT, "--json"];
+  const publish = ["publish", WORK_UNIT, "--json"];
+  await git(repository, ["replace", base, head]);
+  for (const argv of [merge, checkpoint, publish]) {
+    const result = await runArc(argv, repository, { env });
+    expect.soft(result.exitCode, result.stdout + result.stderr).toBe(1);
+    expect.soft(result.stdout).toContain("git replace -d");
+  }
+  await git(repository, ["replace", "-d", base]);
+
+  for (const argv of [merge, checkpoint, publish]) {
+    const result = await runArc(argv, repository, { env: { ...env, GIT_REPLACE_REF_BASE: "" } });
+    expect.soft(result.exitCode, result.stdout + result.stderr).toBe(1);
+    expect.soft(result.stdout).toContain("Unset GIT_REPLACE_REF_BASE");
+  }
+  expect(await runCheckpoint(fixture)).toMatchObject({ state: "ready" });
+  expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+  const replay = await runArc(merge, repository, { env: { ...env, GIT_REPLACE_REF_BASE: "" } });
+  expect(replay.stdout).toContain("Unset GIT_REPLACE_REF_BASE");
+  expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+}, 120_000);
+
 describe("the window between a minted handle and the merge that consumes it", () => {
+  it.runIf(onStore())("asks for the base deletion at the approved head and keeps its handle", async () => {
+    const fixture = await publishedAtLanding({ reviewed: true, branchPaths: ["src/other.ts"] });
+    const { repository } = fixture;
+    const handle = await mintHandle(fixture);
+    const head = await git(repository, ["rev-parse", "HEAD"]);
+    const base = await git(repository, ["rev-parse", "origin/main"]);
+    const deletion = await git(repository, ["commit-tree", `${base}^{tree}`, "-p", fixture.implementationHead,
+      "-m", "Remove adopted change"]);
+    await git(repository, ["push", "origin", `${deletion}:main`]);
+    const result = await runMerge(fixture, handle);
+    expect(result).toMatchObject({
+      state: "blocked", nextAction: "retry", reason: "review-closure-open",
+      coordinates: { approvedTarget: { headSha: head }, observedBaseOid: deletion },
+      remedy: { argv: ["arc", "integrate", "merge", WORK_UNIT, "--checkpoint", handle] },
+      payload: { closure: { comparison: { kind: "difference", startingHeadSha: head, currentHeadSha: head } } },
+    });
+    expect(await runMerge(fixture, handle)).toMatchObject({
+      reason: "review-closure-open", coordinates: { observedBaseOid: deletion },
+      payload: { closure: { comparison: { kind: "difference" } } },
+    });
+  }, 120_000);
+
   it.each(["current", "lagging"] as const)(
     "merges the approved head after a path-disjoint advance under a %s host test merge", async (testMerge) => {
       const fixture = await publishedAtLanding();
@@ -445,7 +634,7 @@ describe("the window between a minted handle and the merge that consumes it", ()
       // ruling out a host that reports `merged` without being asked to merge, not proving what the base carries.
       expect(await git(fixture.repository, ["--git-dir", remote, "rev-parse", "refs/heads/main"]))
         .not.toBe(baseBefore);
-    },
+    }, 60_000,
   );
 });
 
@@ -467,11 +656,11 @@ describe("the checkpoint's own base read", () => {
         },
       },
     });
-    // The refusal now names the conflicting paths and sends the reader at the drift read rather than at a
-    // re-run of the checkpoint that produced it.
-    expect(result["remedy"], JSON.stringify(result)).toMatchObject({
-      argv: ["arc", "base", "drift", "--json"],
-    });
+    // a singleton's stop names the merge by hand, which the checkpoint re-enters at; a Candidate's sends the reader to
+    // the drift read
+    expect(result["remedy"], JSON.stringify(result)).toMatchObject(onStore()
+      ? { text: expect.stringContaining("into the branch without rebasing"), argv: ["arc", "integrate", "checkpoint", WORK_UNIT] }
+      : { argv: ["arc", "base", "drift", "--json"] });
   });
 
   it("reaches approval across a disjoint advance while the host test merge lags, without changing the head", async () => {
@@ -503,11 +692,19 @@ describe("the checkpoint's own base read", () => {
 
     const result = await runCheckpoint(fixture);
 
-    expect(result, JSON.stringify(result)).toMatchObject({
-      state: "reconcile", nextAction: "reconcile-base",
-      payload: { observation: { movement: "overlapping", integrationEvidenceComplete: landing === "merge" } },
-    });
-    expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
+    if (onStore()) {
+      // a singleton's checkpoint makes the merge itself and leaves it unpushed for the new-head check
+      expect(result, JSON.stringify(result)).toMatchObject({
+        state: "reconciled", nextAction: "run-quality-gates", payload: { merge: "made" },
+        overlappingReconcile: { status: "observed", value: 1 },
+      });
+    } else {
+      expect(result, JSON.stringify(result)).toMatchObject({
+        state: "reconcile", nextAction: "reconcile-base",
+        payload: { observation: { movement: "overlapping", integrationEvidenceComplete: landing === "merge" } },
+      });
+      expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
+    }
     await git(fixture.repository, ["merge-base", "--is-ancestor", "origin/main", "HEAD"]);
   });
 
@@ -532,7 +729,7 @@ describe("the checkpoint's own base read", () => {
       state: "ready",
       nextAction: "request-approval",
     });
-  });
+  }, 60_000);
 });
 
 describe("the checkpoint's base read under a bound delivery plan", () => {
@@ -549,7 +746,7 @@ describe("the checkpoint's base read under a bound delivery plan", () => {
       nextAction: "request-approval",
       payload: { mergeMethod: { stackPosition: "top" } },
     });
-  });
+  }, 60_000);
 
   it("refuses a conflicting advance even under a bound delivery plan", async () => {
     const paths = movementPaths("overlapping-substantive", WORK_UNIT);
@@ -598,11 +795,11 @@ describe("regenerable base movement over the in-repo store", () => {
       .toBe(baseBefore);
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
     expect(await takeContinuation(fixture, result)).toMatchObject({
-      state: "reconcile", nextAction: "reconcile-regenerable",
+      state: "blocked", reason: "conflict", remedy: { argv: ["arc", "integrate", "checkpoint", WORK_UNIT] },
     });
   });
 
-  it("offers a reconcile for an advance over the regenerable projection alone", async () => {
+  it("offers a hand reconcile for an unplanned unit's regenerable projection", async () => {
     const paths = movementPaths("overlapping-regenerable-only", WORK_UNIT);
     const fixture = await publishedAtLanding({ branchPaths: paths.branch });
     await advanceFor(fixture, "overlapping-regenerable-only");
@@ -611,9 +808,10 @@ describe("regenerable base movement over the in-repo store", () => {
     const result = await runCheckpoint(fixture);
 
     expect(result, JSON.stringify(result)).toMatchObject({
-      state: "reconcile",
-      nextAction: "reconcile-regenerable",
-      reason: "regenerable-reconcile-required",
+      state: "blocked",
+      nextAction: "stop",
+      reason: "conflict",
+      remedy: { argv: ["arc", "integrate", "checkpoint", WORK_UNIT] },
       payload: {
         observation: {
           movement: "disjoint",
@@ -677,26 +875,72 @@ describe("the archive that follows the merge under the default cadence", () => {
 
       await rm(refusal);
       const handle = await mintHandle(fixture);
-      const merged = { state: "merged", nextAction: "complete", payload: { landingLink: { state: "written" } } };
-      expect(await runMerge(fixture, handle)).toMatchObject(merged);
+      const landed = { state: "merged", payload: { landingLink: { state: "written" }, closeout: { state: "closed-out", planIds: [] } } };
+      // the confirmed merge closes the unit out and names the archive that follows it
+      const merged = await runMerge(fixture, handle);
+      expect(merged, JSON.stringify(merged)).toMatchObject({ ...landed, nextAction: "archive",
+        continuation: { argv: ["arc", ...archive] } });
       expect(await readLanding(fixture, "dependent")).toEqual(waiting);
 
       const off = await runArc(["store", "remote", "origin", "off"], repository, { env });
       expect(off.exitCode, off.stdout + off.stderr).toBe(0);
-      const archived = await runArc(archive, repository, { env });
+      const archived = await runArc((merged["continuation"] as { argv: string[] }).argv.slice(1), repository, { env });
       expect(archived.exitCode, archived.stdout + archived.stderr).toBe(0);
       expect(await readLanding(fixture, "dependent")).toEqual({ state: "shipped", shipped: true, landed: true });
-      // the archive keeps the landing link, so replaying the merge still confirms the same landing
-      expect(await runMerge(fixture, handle)).toMatchObject(merged);
+      // the archive keeps the landing link, so replaying the merge still confirms the same landing, and names no archive again
+      expect(await runMerge(fixture, handle)).toMatchObject({ ...landed, nextAction: "complete" });
     }, 120_000);
 });
 
-/**
- * An archived single-request work unit whose base then moved over a path its branch also changed.
- *
- * The typed base merge combines the two cleanly, so the Candidate still accounts for the merged subject, but the
- * publication its archive carried binds the subject from before the merge.
- */
+describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () => {
+  it("merges the overlapping base, re-enters at the unpushed merge, reads it before its push, and asks approval anew", async () => {
+    const fixture = await publishedAtLanding({ sharedSurface: true });
+    const { repository, env } = fixture;
+    const stale = await mintHandle(fixture);
+    const published = await git(repository, ["rev-parse", "HEAD"]);
+    await advanceBase({ cwd: repository, paths: [SHARED_SURFACE], landing: "merge",
+      contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) } });
+    const base = await git(repository, ["rev-parse", "origin/main"]);
+
+    const made = await runCheckpoint(fixture);
+    const merged = await git(repository, ["rev-parse", "HEAD"]);
+    expect(made, JSON.stringify(made)).toMatchObject({ state: "reconciled", nextAction: "run-quality-gates",
+      continuation: { argv: ["arc", "check", "new-head", "--from", published] },
+      payload: { expectedBase: base, expectedHead: published, mergedHead: merged, merge: "made" } });
+    expect((await git(repository, ["rev-list", "--parents", "-n", "1", merged])).split(" ").slice(1)).toEqual([published, base]);
+
+    // a release the session never reached finds the same merge, and makes no second one
+    const again = await runCheckpoint(fixture);
+    expect(again, JSON.stringify(again)).toMatchObject({ state: "reconciled", payload: { mergedHead: merged, merge: "unpublished" } });
+    expect(await git(repository, ["rev-parse", "HEAD"])).toBe(merged);
+
+    const review = (again["payload"] as { release: { review: string[] } }).release.review;
+    const read = await runArc(withResultJson(review.slice(1)), repository, { env });
+    expect(read.exitCode, read.stdout + read.stderr).toBe(0);
+    expect(JSON.parse(read.stdout), read.stdout).toMatchObject({ locus: "publication-claimed", headSha: merged });
+    await pushHead(fixture);
+
+    await markAgain(fixture);
+    expect(await runMerge(fixture, stale), "the approval for the earlier head does not carry").toMatchObject({ state: "invalidated" });
+    await writeFile(join(repository, ".arc-fixture", "review-decision"), "CHANGES_REQUESTED");
+    const calls = join(repository, ".arc-fixture", "host-calls");
+    await writeFile(calls, "");
+    const ready = await runCheckpoint(fixture);
+    const asked = (await readFile(calls, "utf8")).split("\n");
+    expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", reviewFacts: {
+      closure: { state: "closed" }, landingFixes: { state: "read", fixes: [] },
+      hostReview: { state: "changes-requested", blockingReviews: [{ reviewId: 77, author: "reviewer", commitSha: merged }] } } });
+    expect({ checks: asked.filter(call => call === "pr checks").length, review: asked.filter(call => call === "api graphql").length },
+      "one observation of the head's checks and the host's review").toEqual({ checks: 1, review: 1 });
+    const handle = (ready["payload"] as { checkpointHandle: string }).checkpointHandle;
+    await writeFile(calls, "");
+    expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+    expect((await readFile(calls, "utf8")).split("\n").filter(call => call === "pr checks"), "the merge reads the checks once")
+      .toHaveLength(1);
+  }, 120_000);
+});
+
+/** create an archived publication whose base merge advances the head past its boundary */
 async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture; stale: Record<string, unknown> }> {
   const fixture = await publishedAtLanding({ archiveCadence: "with-integration", sharedSurface: true });
   const { repository, env } = fixture;
@@ -710,18 +954,36 @@ async function shippedAfterOverlappingMerge(): Promise<{ fixture: LandingFixture
     cwd: repository, paths: [SHARED_SURFACE], landing: "merge",
     contents: { [SHARED_SURFACE]: sharedSurface({ last: "moved" }) },
   });
-  const reconcile = await runCheckpoint(fixture);
-  expect(reconcile, JSON.stringify(reconcile)).toMatchObject({ state: "reconcile", nextAction: "reconcile-base" });
-  expect(await takeContinuation(fixture, reconcile)).toMatchObject({ state: "merged" });
+  const reconciled = await runCheckpoint(fixture);
+  expect(reconciled, JSON.stringify(reconciled)).toMatchObject({ state: "reconciled", nextAction: "run-quality-gates",
+    payload: { merge: "made", mergedHead: await git(repository, ["rev-parse", "HEAD"]) } });
   await pushHead(fixture);
+  await markAgain(fixture);
   const stale = await runCheckpoint(fixture);
   expect(stale, JSON.stringify(stale)).toMatchObject({
-    state: "candidate-publication-required",
+    state: "publication-required",
     nextAction: "resume-pre-publication",
-    reason: "candidate-publication-stale",
-    payload: { attestArgv: ["arc", "attest", WORK_UNIT, "--json"] },
+    reason: "publication-boundary-stale",
+    remedy: { argv: ["arc", "review", "pre-publication", WORK_UNIT] },
   });
   return { fixture, stale };
+}
+
+/** mark every criterion again at the current head, as the checkpoint asks once a base merge moved it with review off */
+async function markAgain(fixture: LandingFixture): Promise<void> {
+  const owed = await runCheckpoint(fixture);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ state: "blocked", reason: "review-closure-open",
+    payload: { closure: { blockers: [{ kind: "criteria-marks-owed" }] } } });
+  const { repository, env } = fixture;
+  const review = async (args: readonly string[], request: object) => {
+    const run = await runArcWithStdin(["review", ...args, "-"], repository, JSON.stringify(request), { env });
+    expect(run.exitCode, run.stdout + run.stderr).toBe(0);
+    return JSON.parse(run.stdout) as unknown;
+  };
+  const { sizedAt } = launchSizing(await review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true }));
+  expect(await review(["launch", "--json"], { schemaVersion: 1, purpose: "marks-only", sizedAt,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:src/example.ts", deviation: null }] }))
+    .toMatchObject({ state: "recorded" });
 }
 
 async function pushHead(fixture: LandingFixture): Promise<void> {
@@ -730,58 +992,46 @@ async function pushHead(fixture: LandingFixture): Promise<void> {
 }
 
 async function runJson(fixture: LandingFixture, args: readonly string[]): Promise<Record<string, unknown>> {
-  const run = await runArc([...args], fixture.repository, { env: fixture.env });
+  const run = await runArc(withResultJson(args), fixture.repository, { env: fixture.env });
   expect(run.stdout, run.stderr).not.toBe("");
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
 
-function attestArgvOf(result: Record<string, unknown>): readonly string[] {
-  const argv = (result["payload"] as { attestArgv?: readonly string[] } | undefined)?.attestArgv;
-  expect(argv, JSON.stringify(result)).toBeDefined();
-  return (argv ?? []).slice(1);
-}
+it.runIf(onStore())("upgrades a previously published version-two boundary through checkpoint's continuation", async () => {
+  const fixture = await publishedAtLanding({ legacyBoundary: true });
+  const stale = await runCheckpoint(fixture);
+  expect(stale).toMatchObject({ state: "publication-required", reason: "publication-boundary-stale",
+    remedy: { argv: ["arc", "review", "pre-publication", WORK_UNIT] } });
+  const { argv } = stale["remedy"] as { argv: string[] };
+  const refreshed = await runJson(fixture, argv.slice(1));
+  expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
+  expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
+}, 60_000);
 
 describe("a shipped singleton whose publication an overlapping base merge left stale", () => {
-  it("keeps publication through attesting the same Candidate, then merges", async () => {
+  it("refreshes the published head through the checkpoint continuation, then merges", async () => {
     const { fixture, stale } = await shippedAfterOverlappingMerge();
-
-    const refreshed = await runJson(fixture, attestArgvOf(stale));
-
-    expect(refreshed, JSON.stringify(refreshed)).toMatchObject({
-      status: "unchanged", locus: { locus: "publication-pending" },
-    });
+    const { argv } = stale["remedy"] as { argv: string[] };
+    const refreshed = await runJson(fixture, argv.slice(1));
+    expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-  });
+  }, 60_000);
 
-  it("keeps the Candidate over unrelated staged work, then resumes publication from readiness after a deliberate re-root",
-    async () => {
-      const { fixture, stale } = await shippedAfterOverlappingMerge();
-      await writeFile(join(fixture.repository, "src", "unrelated.ts"), "export const unrelated = true;\n");
-      await git(fixture.repository, ["add", "src/unrelated.ts"]);
-
-      const blocked = await runJson(fixture, attestArgvOf(stale));
-
-      expect(blocked, JSON.stringify(blocked)).toMatchObject({ status: "blocked", nextAction: "establish-new-root" });
-      const reRoot = (blocked["continuation"] as { argv: readonly string[] }).argv;
-      expect(reRoot).toEqual(expect.arrayContaining(["--new-root", "--expected-candidate", blocked["candidateId"]]));
-      // The guarded re-root succeeds only against the Candidate it names, so it also shows the refresh replaced nothing.
-      const reRooted = await runJson(fixture, reRoot.slice(1));
-      expect(reRooted, JSON.stringify(reRooted)).toMatchObject({
-        status: "attested", operation: "re-root", locus: { locus: "candidate-review-pending" },
-      });
-      await git(fixture.repository, ["commit", "-m", "unrelated surface"]);
-      await pushHead(fixture);
-      const reviewed = await runArc(
-        ["review", "pre-publication", WORK_UNIT, "--self-review", "settled"], fixture.repository, { env: fixture.env },
-      );
-      expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
-
-      const published = await runJson(fixture, ["publish", WORK_UNIT, "--json"]);
-
-      expect(published, JSON.stringify(published)).toMatchObject({
-        status: "unchanged", boundary: { locus: "publication-pending" },
-      });
-      expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-    });
+  it("recomposes readiness after unrelated staged work becomes a new committed head", async () => {
+    const { fixture, stale } = await shippedAfterOverlappingMerge();
+    const { argv } = stale["remedy"] as { argv: string[] };
+    await writeFile(join(fixture.repository, "src", "unrelated.ts"), "export const unrelated = true;\n");
+    await git(fixture.repository, ["add", "src/unrelated.ts"]);
+    const staged = await runJson(fixture, argv.slice(1));
+    expect(staged, JSON.stringify(staged)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
+    const refused = await runCheckpoint(fixture);
+    expect(refused, JSON.stringify(refused)).toMatchObject({ state: "blocked" });
+    await git(fixture.repository, ["commit", "-m", "unrelated surface"]);
+    await pushHead(fixture);
+    const refreshed = await runJson(fixture, argv.slice(1));
+    expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
+    await markAgain(fixture);
+    expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
+  }, 120_000);
 });

@@ -3,6 +3,9 @@ import type { PromoteOrdinaryErrandRuntimeOptions } from "./promote-runtime.js";
 import { createStorePromotionSteps, type StorePromotionCheckoutResult } from "./promote-store.js";
 import { promoteOrdinaryErrand, type PromotionFrameReceipt, type PromotionFrameResult } from "./promote.js";
 import { createErrandPromotionResult, type ErrandPromotionResult } from "./promotion-result.js";
+import { basename } from "node:path";
+import { openOrdinaryErrandAtRuntime } from "./open-runtime.js";
+import type { PromotionReentryEvidence } from "./change-request-lifecycle.js";
 import { authorizeErrandTerminal } from "./terminal-authority.js";
 import { createProjectIdentityReader, resolveProjectIdentity } from "../store/project-identity.js";
 import { createLocusPorts } from "../locus/lifecycle-ports.js";
@@ -28,14 +31,38 @@ export async function promoteStoreErrandAtRuntime(options: PromoteOrdinaryErrand
   const frame = await options.readFrame();
   if (frame.entering.kind !== "selected") return refused("The entering checkout could not be resolved.");
   const bound = { ...options, store };
-  const steps = createStorePromotionSteps({ ...bound, repository: project.id,
+  const cwd = frame.entering.row.checkout.path;
+  const primaryPath = frame.primaryAvailability.checkoutPath ?? cwd;
+  const reentry = options.reentry === undefined ? undefined : {
+    cwd,
+    run: (record: OrdinaryErrandRecord, evidence: PromotionReentryEvidence, uid: string) =>
+      reenterForPromotion(bound, { cwd, primaryPath }, record, evidence, uid),
+  };
+  const steps = createStorePromotionSteps({ ...bound, repository: project.id, reentry,
     checkout: (record, mode, uid) => selectCheckout(bound, record, mode, uid) });
-  return promoteOrdinaryErrand({ ...options, dependencies: { ...steps,
+  return promoteOrdinaryErrand({ ...options, allowAwaitingMerge: reentry !== undefined, dependencies: { ...steps,
     settleInbox: (receipt) => Promise.resolve({ ...receipt, originEntry: null, originEntrySourceDigest: null }), settleOccupancy } });
 }
+async function reenterForPromotion(options: StoreRuntimeOptions, paths: { cwd: string; primaryPath: string }, source: OrdinaryErrandRecord,
+  evidence: PromotionReentryEvidence, uid: string): Promise<StorePromotionCheckoutResult> {
+  if (options.reentry === undefined || source.state !== "awaiting-merge") {
+    return { kind: "refused", reason: "promotion-source-invalid", message: "Promotion re-entry requires the exact awaiting Errand." };
+  }
+  const result = await openOrdinaryErrandAtRuntime({
+    ...options, ...options.reentry, type: undefined, cwd: paths.cwd, inbox: null, syncBase: false,
+    createdAt: new Date().toISOString(), repo: basename(paths.primaryPath),
+    promotionReentry: evidence,
+    plannedResume: uid, expectedResumeGeneration: { claimId: source.claimId, expectedHead: source.changeRequest.headSha },
+  });
+  if (result.outcome === "refused") return { kind: "refused", reason: result.reason, message: result.recommendedPromptText };
+  if (result.outcome === "error") return { kind: "error", message: result.error.message };
+  if (result.allocation === null) return { kind: "refused", reason: "checkout-missing", message: result.recommendedPromptText };
+  return selectCheckout(options, source, "replaceFrame", uid, result.allocation.checkoutPath);
+}
+
 async function selectCheckout(options: StoreRuntimeOptions, record: OrdinaryErrandRecord,
-  mode: "replaceFrame" | "recoverPromoted", uid: string): Promise<StorePromotionCheckoutResult> {
-  const frame = await options.readFrame();
+  mode: "replaceFrame" | "recoverPromoted", uid: string, checkoutPath?: string): Promise<StorePromotionCheckoutResult> {
+  const frame = await options.readFrame(checkoutPath);
   const branch = `${options.type}/${options.name}`;
   const selected = mode === "recoverPromoted" ? selectRecoveryCheckout(frame, record, uid, branch)
     : await selectTerminalCheckout(options, record, frame);

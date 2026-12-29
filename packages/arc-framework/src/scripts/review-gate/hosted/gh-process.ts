@@ -276,11 +276,25 @@ export class GhHostedReviewPort implements HostedGitHubPort, HostedReviewDismiss
   }
 
   async readHead(target: HostedTarget, options?: { signal?: AbortSignal }): Promise<string> {
+    const value = await this.readPullRequest(target, options);
+    return string(record(value.head, "pull-request.head").sha, "pull-request.head.sha");
+  }
+
+  /** observe both coordinates from the same pull request response */
+  async readPullRequestCoordinates(target: HostedTarget): Promise<{ pullRequestHeadSha: string; pullRequestBase: string }> {
+    const value = await this.readPullRequest(target);
+    return {
+      pullRequestHeadSha: string(record(value.head, "pull-request.head").sha, "pull-request.head.sha"),
+      pullRequestBase: string(record(value.base, "pull-request.base").ref, "pull-request.base.ref"),
+    };
+  }
+
+  private async readPullRequest(target: HostedTarget, options?: { signal?: AbortSignal }) {
     const value = record(parse(
       await this.read([apiPath(target, `pulls/${target.pullRequest}`)], options),
       "pull-request",
     ), "pull-request");
-    return string(record(value.head, "pull-request.head").sha, "pull-request.head.sha");
+    return value;
   }
 
   async createIssueComment(target: HostedTarget, body: string): Promise<HostedGitHubWriteResult> {
