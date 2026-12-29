@@ -1,0 +1,63 @@
+findings:
+
+  - title: F1. The review-first rule still reaches the postapproval Errand base merge
+    severity: major
+    locus: Spec D4, D8, A1 and criterion 14. Tasks 5.1.a, 5.3 and matching criterion.
+    evidence: D4 and Task 5.1.a place a postapproval base merge ahead of open review. D4 then says a clean base merge runs only after review settles, and criterion 14 requires `closure-open` without limiting that expectation to the merge act. The shipped `DEV-RULES.ARC.md:87–109` limits its exception to settled review, and Task 5.3 extends those terms without naming the postapproval boundary. `packages/arc-framework/src/scripts/integration/errand-merge.ts:760–765` returns a reconcile before reading closure. `packages/arc-framework/__tests__/unit/scripts/integration/errand-merge.test.ts:305–320` pins that order with a review owed.
+    rationale: The repaired command order and the acceptance criterion give opposite answers for the same case. A builder following Task 5.1.a will return the base merge, while a builder following criterion 14 or applying the shipped rule literally will stop for review on the old head.
+    fails: Closure, propagation and completeness.
+    trigger: Seen in the current unit fixture. In normal concurrent work, an overlapping base advance after approval can require a clean reconcile while a review is owed.
+
+  - title: F2. An early checkpoint read failure preserves approval but still directs the session to re-checkpoint
+    severity: major
+    locus: Spec D7’s early-read exception and criterion 8. Tasks 3.2.a and 3.3.
+    evidence: `packages/arc-framework/src/scripts/integration/checkpoint-store.ts:205–224` puts the head and digest in the handle and stores the stack position inside the checkpoint. `merge.ts:1239–1272` in the same directory returns `blocked / stop` for a storage exception, with the remedy at `merge.ts:225–228` directing the caller to re-checkpoint. The fixture at `packages/arc-framework/__tests__/unit/scripts/integration/merge.test.ts:391–403` exercises that exception. The shipped `integrate-design-unit.md:434–446` tells the session to render the stop’s remedy. Task 3.3 adds a recovery rule for retry results and leaves this stop on that route.
+    rationale: Keeping the early result preserves delivery compatibility. For a singleton, the printed route composes a fresh checkpoint while D7 says the original approval still applies. A direct reducer test can prove the old handle works after storage recovers while the shipped workflow still leads to a fresh ask.
+    fails: Propagation and completeness.
+    trigger: Seen in the storage-failure fixture. Unusual in use, when checkpoint storage temporarily fails and the session follows the printed remedy.
+
+  - title: F3. Branch-aware merge validation can reject a fresh Errand approval until Phase 5
+    severity: major
+    locus: Tasks 1.6, 5.1.b and 5.2. Spec D6 and Order of work.
+    evidence: Task 1.6 makes the Errand merge read branch policy while keeping a bare resolver call repository-only. The shipped `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:341–344` uses the bare call until Task 5.2. `packages/arc-framework/src/scripts/review-gate/merge-method.ts:106–108` fingerprints the full allowed-method set. `packages/arc-framework/src/scripts/integration/errand-merge.ts:665–685` compares that fingerprint until Task 5.1.b removes the comparison. An isolated probe of `resolveMergeMethod` kept `rebase` valid in both reads and produced different fingerprints when the branch removed merge commits from the allowed set.
+    rationale: An intermediate increment can validate the configured method, ask for approval, and reject every fresh request from the shipped workflow as `merge-method-moved`. A permissive fixture misses the failure. The plan needs a consistent fingerprint contract or a task order that brings the producer and consumer changes into effect together.
+    fails: New failure, propagation and completeness.
+    trigger: Normal use on an intermediate build where the branch forbids an unchosen method that the repository allows.
+
+  - title: F4. A provisional base-movement reason can count a new approval on an unchanged head
+    severity: major
+    locus: Task 3.2.e and the D7 lock-restoration count.
+    evidence: `packages/arc-framework/src/scripts/integration/merge.ts:1066–1069,1148–1151` calls `restoreIntegrationMergeLock` with `drift-reconcile` before reobserving a moved base. If the hold fails, lines 676–693 retain that reason as `invalidationReason`. `merge-approval-measure.ts:119–146` maps it to a changed head. An isolated probe returned one for that lock failure and zero for `base-observation-changed`. The successful reobservation fixture at `packages/arc-framework/__tests__/unit/scripts/integration/merge.test.ts:667–723` merges on the same handle.
+    rationale: Task 3.2.e tells the builder to count the change named by `invalidationReason`, but this reason can describe a provisional reobservation path. A disjoint base move can leave the approval intact. Keeping the current reason-to-count mapping would record a new ask solely because the compensating hold failed.
+    fails: Closure, behavioral grounding and new failure.
+    trigger: Unusual. The base moves during refusal classification, compensating lock restoration fails, and the fresh plan would allow the approved head. The reobservation path is covered by a fixture and the combined count was reproduced in isolation.
+
+  - title: F5. The workflows still treat every lock retry as preserving the approval
+    severity: major
+    locus: Spec D7’s concurrent-failure limit and criteria 8 and 15. Tasks 3.3, 5.1.b and 5.2.
+    evidence: Task 3.2.e now preserves the count for an invalidation named through a lock failure. Task 3.3 says only base reconciliation breaks approval on a retry, Task 5.2 says every retry runs under the same approval, and the criteria require a successful same-approval retry and a zero count for every D7 row. `packages/arc-framework/src/scripts/integration/merge.ts:640–693` can carry a proven invalidation while printing a lock remedy. `errand-merge.ts:466–489,880–894` can replace a known target change with a lock failure. `packages/arc-framework/src/scripts/review-gate/merge-lock.ts:287–314` also shows that a hold pinned to the last observed head refuses if that head advanced.
+    rationale: Restoring the lock and deciding whether the merge can resume are separate steps. The workflow needs a route after the hold succeeds, and after it reports a stale head, that either honors an already reported invalidation or lets the next merge attempt classify the binding. The current tasks and criteria can instead retain an approval already reported as ended, or leave the session repeating a hold that can never succeed for the old SHA.
+    fails: Closure, propagation and completeness.
+    trigger: Seen in the design-unit lifecycle-plus-hold-failure fixture at `packages/arc-framework/__tests__/unit/scripts/integration/merge.test.ts:1021–1051`. Unusual in operation, when an approval binding changes and lock restoration also fails.
+
+  - title: F6. The default merge wait can print a retry while hiding the other findings
+    severity: major
+    locus: Task 2.2 and Spec D4’s failed-wait reporting rule.
+    evidence: `packages/arc-framework/src/cli.ts:2060–2077` enables text-first output for the wait, and `lib/command-input/interaction-context.ts:179–183` selects that format unless `--json` is passed. `handlers/review.ts:1307–1317,1344–1360` enriches the result and writes it without a facts renderer. `handlers/command-result-reading.ts:143–165` prints the continuation but does not project the verdict, findings or log paths. An isolated renderer probe with all those fields printed the failed state and rerun command alone.
+    rationale: The revised schema and a test that runs the printed command can both pass while the default invocation omits the simultaneous review or thread hold that the fix was meant to surface. Task 2.2 needs coverage of the actual text result as well as the structured result.
+    fails: Closure, propagation and completeness.
+    trigger: Normal use when someone runs `arc review checks await --for-merge` without `--json` and a required check fails alongside another host hold.
+
+withstood:
+
+  - The preapproval Errand retry now requires preservation of the full reconciliation submission, including at the handler boundary. That addresses the drop from a reconciliation envelope to its nested direct-merge request in `handleErrandMerge`. The same rule covers the conflict continuations that `runErrandBaseReconcile` already retries with their full input.
+  - Delivery remedies remain repository-only. The revised resolver uses branch policy only with `--base`, and the retained bare remedies reach the same repository settings through `createGhMergeMethodPolicyPort`.
+  - The failed-check diagnostic is bounded to evidence the existing reading carries. `countRow` and `reduceCheck` preserve a witness for a qualifying pull-request run and can return a failed push check with only its name and state. Tasks 3.1.a and 5.1.a no longer require inventing a run or attempt.
+  - The corrected evidence identifies the ordinary status, hosted wait and singleton checkpoint paths through `observePublishedHead`. Both merge commands use the checks-only observation.
+
+unchecked:
+
+  - Live GitHub behavior was outside the source and isolated probes checked here. This includes bypass-account verdicts, classic protection and queue visibility, draft and merge-state timing, and whether suitable open pull requests will be available for live validation.
+  - The proposed implementation does not exist in this clone and dependencies are absent. The probes exercised extracted source functions, and no test suites ran.
+
+verdict: Andrew, the fixes leave material closure, propagation and implementation-order gaps at `fold` scope for the task list, specification and supporting evidence. Runner `independent`. No session files loaded.
