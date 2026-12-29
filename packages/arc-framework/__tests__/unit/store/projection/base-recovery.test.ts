@@ -152,4 +152,20 @@ describe("a command's history memo", () => {
     await memo.read(reference, { version: first });
     expect(reads()).toBe(1);
   });
+
+  it("asks again for a state another search could not reach, and holds a refusal for the same search", async () => {
+    const [first, second] = await versions("one\n", "two\n");
+    if (first === undefined || second === undefined) throw new Error("expected two versions");
+    let reads = 0;
+    const memo = createHistoryMemo({ history: input => {
+      reads += 1;
+      return input.through !== undefined && "version" in input.through && input.through.version === second ? store.history({ reference })
+        : Promise.resolve({ status: "refused", refusal: { code: "state-unresolvable", class: "recoverable", reference, historyRefs: [],
+          condition: "An old version is unreadable.", remedy: { text: "Restore it." } } });
+    } });
+    expect(await memo.read(reference, { version: first })).toMatchObject({ status: "refused" });
+    expect(await memo.read(reference, { version: first })).toMatchObject({ status: "refused" });
+    expect(reads).toBe(1);
+    expect(await memo.read(reference, { version: second })).toMatchObject({ status: "ok" });
+  });
 });

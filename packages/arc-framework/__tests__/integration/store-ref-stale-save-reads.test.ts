@@ -2,28 +2,16 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { objectsRead } from "../helpers/store/objects-read.js";
 import { createAdoptionFixture } from "../helpers/store/projection/adoption-fixture.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
-import { createRefStore } from "../../src/lib/store/create.js";
 import { OwnerIdentitySchema, recordReferences, type Store } from "../../src/lib/store/index.js";
 import { endProjection, startProjection } from "../../src/lib/store/projection/engine.js";
-
-type Fixture = Awaited<ReturnType<typeof createAdoptionFixture>>;
 
 function inbox(observations: readonly string[]): string {
   const entries = observations.map((observation, at) =>
     `### \`[ ]\` **Entry ${String(at)}**\n\n- _Id:_ \`abc0000${String(at)}\`\n\n- _Observation:_ ${observation}\n`);
   return `# User Inbox\n\n## Errand\n\n${entries.join("\n")}\n## Work Unit\n\n---\n`;
-}
-
-/** count the objects a step reads through git's batch reader, through a store of its own so nothing is held from before */
-async function objectsRead(h: Fixture, step: (store: Store) => Promise<unknown>): Promise<number> {
-  let objects = 0;
-  await step(createRefStore({ ...h.f.ports, rawExec: (args, options) => {
-    if (args.includes("--batch")) objects += Buffer.from(options?.input ?? "").toString("utf8").split("\n").filter(Boolean).length;
-    return h.f.ports.rawExec(args, options);
-  } }));
-  return objects;
 }
 
 /** what each kind of stale save reads, for an inbox that already has the given number of versions */
@@ -49,7 +37,7 @@ async function staleSaves(versions: number) {
   /** save a file's text and let the next command take it in beside what others changed */
   const save = async (text: string, mine: string): Promise<number> => {
     await writeFile(file, text);
-    const objects = await objectsRead(h, refresh);
+    const objects = await objectsRead(h.f.ports, refresh);
     await reread();
     expect(record.content).toContain(mine);
     return objects;
@@ -57,7 +45,7 @@ async function staleSaves(versions: number) {
 
   const direct = record;
   await changeElsewhere(1, "changed elsewhere");
-  const written = await objectsRead(h, async store => success(await store.write(update(h.f, direct, direct.content.replace("first 5", "written directly")))));
+  const written = await objectsRead(h.f.ports, async store => success(await store.write(update(h.f, direct, direct.content.replace("first 5", "written directly")))));
   await reread();
   const edited = await save((await readFile(file, "utf8")).replace("first 6", "edited on disk"), "edited on disk");
   await refresh();
@@ -75,10 +63,10 @@ async function staleSaves(versions: number) {
   const conflicting = await readFile(file, "utf8");
   await changeElsewhere(4, "their wording");
   await writeFile(file, conflicting.replace("first 4", "my wording"));
-  const conflicted = await objectsRead(h, refresh);
+  const conflicted = await objectsRead(h.f.ports, refresh);
   expect(await readFile(file, "utf8")).toMatch(/<<<<<<<[^]*wording[^]*>>>>>>>/u);
   await changeElsewhere(8, "changed beside the conflict");
-  const besideConflict = await objectsRead(h, refresh);
+  const besideConflict = await objectsRead(h.f.ports, refresh);
   expect(await readFile(file, "utf8")).toMatch(/<<<<<<<[^]*changed beside the conflict/u);
   return { written, edited, fromEditor, captured, conflicted, besideConflict };
 }

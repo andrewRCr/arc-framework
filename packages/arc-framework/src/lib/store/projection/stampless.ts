@@ -57,7 +57,7 @@ export async function readStamplessFile(input: StamplessReadInput): Promise<Stor
   if (inProgress === null) return read({ kind: "edit", base: entry.base, replaces: null });
   // A recorded take-in distinguishes the person's revert from old bytes left by an interrupted replacement.
   if (blob === inProgress.replaces.blob && entry.persisted?.stamp !== inProgress.replaces.blob) return read({ kind: "unedited", current: false });
-  const history = await input.memo.read(entry.reference);
+  const history = await input.memo.read(entry.reference, { version: entry.base.version });
   if (history.status === "refused") {
     // Taking either version unread could write old content over the newer one.
     return history.refusal.code === "state-unresolvable" ? read({ kind: "pending", refusal: history.refusal }) : history;

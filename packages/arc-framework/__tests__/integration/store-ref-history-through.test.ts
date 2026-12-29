@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
+import { objectsRead } from "../helpers/store/objects-read.js";
 import { damageLooseObject } from "../helpers/store/ref-plant.js";
 import { seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
 import { renderStoreCommitMessage } from "../../src/lib/store/commit-provenance.js";
@@ -21,7 +22,7 @@ async function land(f: RefConformanceFixture, record: StoreRecord, history: read
     data(renderStoreCommitMessage({ ...testProvenance, lifecycleAction: name }, record.reference, randomUUID())),
     ...parents.map((parent, index) => `${index === 0 ? "from" : "merge"} ${marks.get(parent) ?? first}\n`),
     `M 100644 inline test-user/${String(record.reference.key)}.test-user\n`, data(content)].join(""));
-  await f.ports.rawExec(["fast-import", "--quiet", "--force"], { cwd: f.root, input: Buffer.from(commits.join("\n")) });
+  await f.ports.rawExec(["-c", "fastimport.unpackLimit=1000", "fast-import", "--quiet", "--force"], { cwd: f.root, input: Buffer.from(commits.join("\n")) });
   await f.ports.exec("git", ["update-ref", ref, "refs/heads/planted"], { cwd: f.root });
 }
 
@@ -78,4 +79,33 @@ it("lands stale writes from near and far behind when a much older version is dam
   success(await f.store.write(update(f, { ...base, version: far.version }, far.content.replace("middle", "changed from far behind"))));
   expect(success(await f.store.read({ reference })).content).toBe("changed from the stale copy\n\nchanged from far behind\n\nversion 20\n");
   expect(await f.store.write(update(f, oldest, "changed from the oldest copy\n\nmiddle\n\noldest\n"))).toMatchObject({ status: "refused" });
+}, 60_000);
+
+/** clones that each changed the record before any of them synced, then merged one after another, and a last plain change */
+function mergesInTurn(clones: number): Landed[] {
+  const names = Array.from({ length: clones }, (_, at) => String(at));
+  return [{ name: "published", content: "published\n", parents: ["first"] },
+    ...names.map(at => ({ name: `clone-${at}`, content: `clone ${at}\n`, parents: ["first"] })),
+    ...names.map((at, index) => ({ name: `merge-${at}`, content: `merge ${at}\n`, parents: [`clone-${at}`, index === 0 ? "published" : `merge-${String(index - 1)}`] })),
+    { name: "latest", content: "latest\n", parents: [`merge-${String(clones - 1)}`] }];
+}
+
+it("reads as little for a recent state behind a long run of merges, and none of what those merges brought together", async () => {
+  const counts = [];
+  for (const clones of [10, 20]) {
+    const f = await createRefFixture(), record = await seed(f, f.reference("personal/document"), "first\n"), { reference } = record;
+    await land(f, record, mergesInTurn(clones));
+    const whole = success(await f.store.history({ reference }));
+    expect(whole.slice(0, 3).map(entry => entry.content)).toEqual(["latest\n", `merge ${String(clones - 1)}\n`, `merge ${String(clones - 2)}\n`]);
+    await damageLooseObject(f.root, gitBlobId(`clone ${String(clones - 1)}\n`, "sha1"));
+    const version = whole[1]?.version;
+    if (!version) throw new Error("The last merge has no version");
+    counts.push(await objectsRead(f.ports, async store => {
+      const recent = success(await store.history({ reference, through: { version } }));
+      expect(recent).toEqual(whole.slice(0, recent.length));
+      expect(recent.length).toBeGreaterThan(1);
+    }));
+    expect(await f.store.history({ reference })).toMatchObject({ status: "refused" });
+  }
+  expect(counts[1]).toBe(counts[0]);
 }, 60_000);

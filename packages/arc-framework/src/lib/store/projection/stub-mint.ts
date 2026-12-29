@@ -100,7 +100,7 @@ export async function readMintedProjectionBasis(root: MintedBasisRoot, receipt: 
   if (!sameReference(current.result.reference, receipt.reference)) return refused("The minted metadata no longer has its created role.",
     `Inspect the work item's current role and reproject or repair the metadata, then run arc save from ${root.checkout}.`);
   if (current.result.version === receipt.version) return { kind: "basis", record: current.result, content: current.result.content };
-  const history = await (root.context.memo ?? createHistoryMemo(root.store)).read(receipt.reference);
+  const history = await (root.context.memo ?? createHistoryMemo(root.store)).read(receipt.reference, { version: receipt.version });
   if (history.status === "refused") return refusedRead(history.refusal, root.context.verb);
   const content = history.result.find(entry => entry.version === receipt.version)?.content;
   return content === undefined || content === null ? { ...refused("The minted metadata version is not readable.",

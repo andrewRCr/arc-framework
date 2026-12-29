@@ -1,4 +1,5 @@
 /** Base-stamp recovery: the base a file whose stamp was lost merges from, found by content, reading `history` sparingly. */
+import { isDeepStrictEqual } from "node:util";
 import { diffComm } from "node-diff3";
 import type { HistoryEnd, HistoryEntry, Store } from "../contract.js";
 import { isHistoryEnd } from "../history-end.js";
@@ -9,7 +10,7 @@ import type { RecordEntry } from "./index-schema.js";
 
 import { unfinishedRecordingRefusal } from "./recording-state.js";
 
-/** One command's `history` answers, one per record, shared with the worktrees its fan-out visits. */
+/** one command's `history` answers, whole or partial, shared with the worktrees its fan-out visits */
 export interface HistoryMemo {
   /** the record's `history`, read once until its entry is dropped: whole, or down to the state the caller looks for */
   read(reference: RecordReference, through?: HistoryEnd): Promise<StoreResult<HistoryEntry[]>>;
@@ -29,7 +30,7 @@ export function createHistoryMemo(store: Pick<Store, "history">): HistoryMemo {
     async read(reference, through) {
       for (const held of answers.filter((candidate) => sameReference(candidate.reference, reference))) {
         const answer = await held.answer;
-        if (answer.status === "refused" || servesHistoryRead(answer.result, held.through, through)) return answer;
+        if (answer.status === "refused" ? isDeepStrictEqual(held.through, through) : servesHistoryRead(answer.result, held.through, through)) return answer;
       }
       const answer = store.history({ reference, ...through === undefined ? {} : { through } });
       answers.push({ reference, through, answer });

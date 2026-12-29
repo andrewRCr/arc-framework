@@ -85,7 +85,9 @@ export async function readRefHistoryDetails(context: RefBackendContext, referenc
   const rows = orderHistoryCommits(parseHistoryRows(graph.result)), snapshots = new Map<string, HistoricalSnapshot>();
   for (let count = wanted.length ? FIRST_SEARCH_COMMITS : rows.length; ; count *= 2) {
     const newest = rows.slice(0, count), complete = newest.length === rows.length;
-    const unread = [...new Set(newest.flatMap((row) => [row.revision, ...row.parents]))].filter((revision) => !snapshots.has(revision));
+    // a partial read compares a merge with the state before it in the list, so what the merge brought together stays unread
+    const needed = newest.flatMap((row) => complete || row.parents.length < 2 ? [row.revision, ...row.parents] : [row.revision]);
+    const unread = [...new Set(needed)].filter((revision) => !snapshots.has(revision));
     const read = await readHistorySnapshots(context, reference, home, unread, paths, evidence, ended, tip, current);
     if (read.status === "refused") return read;
     for (const [revision, snapshot] of read.result) snapshots.set(revision, snapshot);
@@ -102,15 +104,20 @@ function landedDetail(revision: string, after: HistoricalSnapshot, before: Histo
 
 function historyDetails(newestFirst: readonly HistoryCommit[], snapshots: ReadonlyMap<string, HistoricalSnapshot>, complete: boolean): RefHistoryDetail[] {
   const entries: RefHistoryDetail[] = [];
+  let last: HistoricalSnapshot["state"] | undefined;
   for (const row of [...newestFirst].reverse()) {
     const merge = row.parents.length > 1;
-    // a merge is compared with the state listed before it, which a partial read knows only once it has listed one
-    if (merge && !complete && entries.length === 0) continue;
     const after = snapshots.get(row.revision);
     if (!after) throw new Error("A historical commit has no captured state");
     const parent = row.parents[0] ? snapshots.get(row.parents[0])?.state : undefined;
-    const before = merge ? entries.at(-1)?.entry ?? parent : parent;
-    if (after.state.version !== (before?.version ?? null)) entries.push(landedDetail(row.revision, after, before));
+    const before = merge ? last ?? parent : parent;
+    // what a merge changed is unknown while a partial read has no state before it, but the next merge compares with it
+    if (merge && !complete && last === undefined) last = after.state;
+    else if (after.state.version !== (before?.version ?? null)) {
+      const detail = landedDetail(row.revision, after, before);
+      entries.push(detail);
+      last = detail.entry;
+    }
   }
   return entries.reverse();
 }
