@@ -324,7 +324,7 @@ refusal fails without the observation wherever the store alone would merge the o
         - `readNamedUnits` in `named-units.ts` covers every well-formed entry, queued and set-apart ones too. A cohort
           and a partial Errand have no owner on record, so theirs is `null`.
 
-### `[ ]` **3.7 A triage while captures and starts run** — validate exit criterion at segment scope
+### `[x]` **3.7 A triage while captures and starts run** — validate exit criterion at segment scope
 
 - _Goal:_ Triage, capture and starting work can go on at the same time in one clone, shown by one run of all three.
 
