@@ -559,17 +559,17 @@ _Exit criterion:_ A search of the shipped text finds no use of the terms the des
 table of changed text is done, and every entry in this repository's project inbox reads with its opening sentence, kind,
 area and any wait.
 
-### `[ ]` **6.1 The strategies, rules and settings that still teach the old places — D2.1**
+### `[x]` **6.1 The strategies, rules and settings that still teach the old places — D2.1**
 
 - _Goal:_ A reader of any shipped text learns the same five places, each defined once.
 
-    - `[ ]` **6.1.a Define the places once**
+    - `[x]` **6.1.a Define the places once**
         - `strategy-session-operations.md` § INBOX.USER holds the table of places, the terms and the labels.
 
-    - `[ ]` **6.1.b The project inbox serves every mode except `external`**
+    - `[x]` **6.1.b The project inbox serves every mode except `external`**
         - After a change to `external`, entries already there stay usable until they are started, moved or declined.
 
-    - `[ ]` **6.1.c The capture skill, the reference and the settings**
+    - `[x]` **6.1.c The capture skill, the reference and the settings**
         - Both quick references now say that a close gives the same versioned offer as `arc errand next`. The re-triage
           setting's comment says that its age counts from the last answer.
 
