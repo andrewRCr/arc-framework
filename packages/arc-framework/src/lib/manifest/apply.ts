@@ -15,7 +15,7 @@ import { UserFacingError } from "../errors.js";
 
 import type { FileChangePlan, PlannedMerge } from "./plan.js";
 import { hashContent } from "./hash.js";
-import { findRecordedText, previousTextKey } from "./recorded-text.js";
+import { findRecordedText, previousTextKey, toLf } from "./recorded-text.js";
 import { mergeFileContents } from "./merge.js";
 import type { FileMergeFn } from "./merge.js";
 import { ensureDir } from "../template/index.js";
@@ -307,7 +307,7 @@ async function applyMerge(entry: PlannedMerge, context: {
 
   // with no stored baseline, the update stands in as the base, so the merge keeps the local content
   const effectiveBase = entry.pristineContent ?? updated;
-  const keptLocal = entry.pristineContent === undefined && current !== updated;
+  const keptLocal = entry.pristineContent === undefined && toLf(current) !== toLf(updated);
 
   const merged = await mergeFileContents(mergeFn, current, effectiveBase, updated);
 

@@ -50,16 +50,18 @@ function buildIO(opts: {
 describe("runDiff", () => {
   const CWD = resolve("/fake/project");
 
-  it("leaves out a file whose comparison finds no difference", async () => {
-    const converted = FILE_CONTENT.replaceAll("\n", "\r\n");
+  it.each([
+    { name: "with its stored text", store: { "system/arc-config.yml": FILE_CONTENT } },
+    { name: "with no stored text", store: {} },
+  ])("leaves out an unedited file whose line endings Git converted, $name", async ({ store }) => {
     const path = "system/arc-config.yml";
     const io = buildIO({
       manifest: buildManifest({ files: { [path]: { classification: "Configurable", pristine_hash: FILE_HASH } } }),
       files: {
-        [join(CWD, ".arc", path)]: converted,
-        [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify({ [path]: converted }),
+        [join(CWD, ".arc", path)]: FILE_CONTENT.replaceAll("\n", "\r\n"),
+        [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify(store),
       },
-      diffOutput: "",
+      diffOutput: "old mode 100644\nnew mode 100755\n",
     });
 
     expect(await runDiff({ cwd: CWD, io })).toMatchObject({ totalChanged: 0, diffs: [], errors: [] });

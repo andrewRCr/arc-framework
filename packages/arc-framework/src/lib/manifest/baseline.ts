@@ -14,7 +14,7 @@
 
 import { readConfigurableCopy, renderTemplate, type RenderContext } from "./apply.js";
 import type { FileChangePlan, PlannedMerge } from "./plan.js";
-import { findRecordedText } from "./recorded-text.js";
+import { findRecordedText, toLf } from "./recorded-text.js";
 import { UserFacingError } from "../errors.js";
 import type { ReadFileFn } from "../template/index.js";
 import type { Manifest } from "../types.js";
@@ -79,7 +79,7 @@ async function resolveBaseline(
   if (stored !== undefined) return { baseline: stored, edited: false };
   const updated = await renderUpdate();
   const baseline = installedHash === undefined ? undefined : findRecordedText([current, updated], installedHash);
-  return { baseline, edited: baseline === undefined && current !== updated };
+  return { baseline, edited: baseline === undefined && toLf(current) !== toLf(updated) };
 }
 
 /**

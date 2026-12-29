@@ -10,10 +10,15 @@
 
 import { hashContent } from "./hash.js";
 
+/** give text plain line endings, since Git may have converted the ones it was stored with */
+export function toLf(text: string): string {
+  return text.replaceAll("\r\n", "\n");
+}
+
 /** compare text with a recorded hash, allowing for line endings Git converted */
 export function matchesRecordedHash(text: string, recordedHash: string): boolean {
   if (hashContent(text) === recordedHash) return true;
-  const lfText = text.replaceAll("\r\n", "\n");
+  const lfText = toLf(text);
   return hashContent(lfText) === recordedHash || hashContent(lfText.replaceAll("\n", "\r\n")) === recordedHash;
 }
 

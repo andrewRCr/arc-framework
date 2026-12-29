@@ -99,6 +99,22 @@ describe("an update undone where Git writes Windows line endings", () => {
     expect(await p.update(rules("one", "two"))).toMatchObject({ updated: 1, conflicts: [] });
     expect(await p.read()).toBe(merged);
   });
+
+  it("takes a file that already holds the new text, with no base left to compare", async () => {
+    const p = await project(rules("one", "one"), crlf(rules("one", "two")));
+    await p.store("not the installed text\n");
+
+    expect(await p.update(rules("one", "two"))).toMatchObject({ unchanged: 1, conflicts: [], pristineRebuilt: [] });
+    expect(await p.read()).toBe(crlf(rules("one", "two")));
+  });
+
+  it("changes only its own line in a file with mixed endings", async () => {
+    const mixed = rules("ours", "one").replace("First: ours\n", "First: ours\r\n");
+    const p = await project(rules("one", "one"), mixed);
+
+    expect(await p.update(rules("one", "two"))).toMatchObject({ updated: 1, conflicts: [] });
+    expect(await p.read()).toBe(mixed.replace("Last: one", "Last: two"));
+  });
 });
 
 /** the command's own I/O, with its check for uncommitted changes always finding none */

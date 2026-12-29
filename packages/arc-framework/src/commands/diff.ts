@@ -13,8 +13,7 @@ import { join } from "node:path";
 import { writeFile as fsWriteFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
-import { hashContent } from "../lib/manifest/index.js";
-import { findRecordedText, previousTextKey } from "../lib/manifest/recorded-text.js";
+import { findRecordedText, matchesRecordedHash, previousTextKey } from "../lib/manifest/recorded-text.js";
 import { manifestMissingError } from "../lib/errors.js";
 import { INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME, PRISTINE_FILENAME } from "../lib/constants.js";
 import type { Manifest, ReadIO } from "../lib/types.js";
@@ -132,7 +131,7 @@ export async function runDiff(options: DiffOptions): Promise<DiffResult> {
     }
 
     // Skip unmodified files (hash comparison is cheaper than git diff)
-    if (hashContent(currentContent) === entry.pristine_hash) {
+    if (entry.pristine_hash !== undefined && matchesRecordedHash(currentContent, entry.pristine_hash)) {
       continue;
     }
 
@@ -164,9 +163,6 @@ export async function runDiff(options: DiffOptions): Promise<DiffResult> {
     } finally {
       await rm(tempDir, { recursive: true, force: true }).catch(() => {});
     }
-
-    // the file's line endings alone differ from what the manifest records
-    if (diffOutput === "") continue;
 
     result.diffs.push({ path: relativePath, diff: diffOutput });
     result.totalChanged++;
