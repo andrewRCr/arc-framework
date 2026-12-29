@@ -7,15 +7,16 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **maturing** while its review runs (§ Continuity).
+- **State:** Draft. Readiness: **maturing**, back in shaping on one question (§ Continuity).
 
 ---
 
 ## Continuity
 
 - **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
-  dispositions), and the recommender has left for `next-work-recommender`. The planning review is running, and its first
-  pass's fixes are in.
+  dispositions), and the recommender has left for `next-work-recommender`. The first review loop ended with a return to
+  shaping on one question (Open, below). Its first pass's fixes are in this text. Its fix check's answers are not: the
+  unit's notes list them, and the rewrite that follows shaping carries them.
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
@@ -38,8 +39,13 @@
     - `Priority` stays as it is, and an entry names whole units and cohorts;
     - each document is stored where a build without this unit neither stops nor warns (§ Where the documents are
       stored).
-- **Open:** nothing that would change a decision here. What the spec settles is under § For the spec.
-- **Next:** the review's fix check and second pass, then `create-spec`.
+- **Open:** when ARC changes a direction document by itself, and what it does when it cannot be sure (§ How an entry
+  leaves, § Keeping it true, § The personal document). Shaping starts from this rule: ARC changes a document only when
+  the records leave no doubt, in a write of its own after the act, and otherwise leaves the entry and flags it. What a
+  split does to an entry is the open part. Decided and not yet in this text: `Work` names design units only, so every
+  mention of a cohort name below is to be cut. What the spec settles is under § For the spec.
+- **Next:** settle that question, rewrite this draft to its decisions with how the code carries them out under § For the
+  spec, re-assess readiness, then a fresh review, then `create-spec`.
 
 ---
 
