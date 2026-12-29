@@ -4195,6 +4195,8 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `e1a824e5`
+- _Kind:_ Fix
+- _Area:_ Storage and sync
 
 - _Observation:_ when a conflict arrives for a file ARC projects, the swap records the conflict's markers in the index
   before it puts the marked file in place (`swapBatch` in `lib/store/projection/swap.ts`). If the command dies between
