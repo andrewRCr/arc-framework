@@ -191,3 +191,9 @@ request can be retargeted. A later check does not close them.
 - The merge gate checks the checkout's files, not the commit. It is matched to the head's tree, but an edit made while
   it runs is not seen, so a local pass can name content the head does not hold. The pull request's checks and the base
   branch's run catch that.
+
+**Amendment (2026-12-29):** [ADR-054](adr-054-use-the-host-merge-verdict.md) governs merge approvals outside stacked
+deliveries. An approval binds the pull request, its target branch, the exact head and the chosen merge method. It also
+binds the design unit's record, lifecycle version and saved review settlement, or the Errand's claim and lane. ARC asks
+again when one of these changes, when the saved settlement no longer matches its target or when the host forbids the
+chosen method. A policy change that still permits the chosen method leaves the approval in force.
