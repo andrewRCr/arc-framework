@@ -4174,3 +4174,22 @@
   build a request from an operation the same way. The test runs the printed request as printed in a repository with native
   storage.
 - _Captured during:_ publishing the `adr-number-clash` and `state-remote-naming` Errands
+
+### `[ ]` **Have `arc health` recognize files whose line endings Git converted**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `3a2e7ea0`
+
+- _Kind:_ Fix
+- _Area:_ Setup and config
+- _Waits on:_ `update-merge-base`, which adds the helper this uses
+
+- _Observation:_ `arc health` compares each file with the manifest byte for byte. Where Git gives files Windows line
+  endings, as Git for Windows often does with `core.autocrlf=true`, it lists nearly every ARC file as modified when
+  nobody has edited one.
+
+- _Reproduced:_ on a fresh install checked out with `core.autocrlf=true`, it reported 156 of 158 files as modified.
+
+- _Approach:_ use `matchesRecordedHash` from `lib/manifest/recorded-text.ts`, as `arc update` and `arc diff` do.
+
+- _Files:_ the tracked-file loop in `packages/arc-framework/src/commands/health.ts`
