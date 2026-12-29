@@ -564,23 +564,14 @@ area and any wait.
 - _Goal:_ A reader of any shipped text learns the same five places, each defined once.
 
     - `[ ]` **6.1.a Define the places once**
-        - `strategy-session-operations.md` § INBOX.USER defines the places and each term. Its retain flag goes.
-        - `DEV-RULES.ARC.md` § Discovered Work Routing says where a decided entry goes.
+        - `strategy-session-operations.md` § INBOX.USER holds the table of places, the terms and the labels.
 
     - `[ ]` **6.1.b The project inbox serves every mode except `external`**
-        - Change `strategy-planning-module.md` and its line in `STRATEGY-INDEX.md`, `strategy-work-planning.md`,
-          `strategy-team-coordination.md`, `strategy-session-operations.md` § INBOX.USER, `README.md`,
-          `01_verify-and-configure.md` and the `pm.mode` comment in `arc-config.yml`. Roadmap and backlog conventions
-          stay with `arc-in-git`.
-        - Say what happens to entries already in the project inbox after a change to `external`.
+        - After a change to `external`, entries already there stay usable until they are started, moved or declined.
 
     - `[ ]` **6.1.c The capture skill, the reference and the settings**
-        - The `arc-inbox` skill names the new commands and fields. It lets a session that has already decided with its
-          person add an entry to the project inbox.
-        - Read `QUICK-REFERENCE`, command help and `arc-config.yml` through once for every new command, field and
-          setting.
-        - Advise citing an entry by its ID rather than by its inbox, and running housekeeping before someone leaves a
-          project.
+        - Both quick references now say that a close gives the same versioned offer as `arc errand next`. The re-triage
+          setting's comment says that its age counts from the last answer.
 
 ### `[x]` **6.2 The decision record and its two pointers**
 
