@@ -50,7 +50,7 @@ import { parseReviewSourceIds, resolveConfiguredLanePolicy } from "./policy/lane
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
-import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
+import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute, readOpenErrandLook } from "./runtime/errand-act-closure.js";
 import { projectStatusClosure, readAcceptedStopStatus, readStatusClosure } from "./status-singleton.js";
 import { producerReviewTerms } from "./runtime/owed-complete-pass.js";
 import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
@@ -843,6 +843,8 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     if (intervention !== undefined) return intervention;
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
     if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
+    const look = await readOpenErrandLook({ ...input, exec, owner: selected.workItem, repositoryId });
+    if (look !== undefined) return projectStatusClosure(look, { state: "settled", detail: look.remedy }, "errand");
     const standing = family.mode === "stored" && selected.workItem !== undefined
       ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
         outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })

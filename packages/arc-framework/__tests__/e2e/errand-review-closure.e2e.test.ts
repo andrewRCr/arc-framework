@@ -50,9 +50,14 @@ it("passes on what the close it ran left behind", async () => {
   expect(close.notice).toContain(`Review cleanup left 1 clone-local review record(s) for ${slug}`);
 }, scenarioTimeout);
 
+/** read what review status names next for the Errand at one head */
+async function statusAt(f: Fixture, headSha: string) {
+  return readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+}
+
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
 async function checksAtAsk(f: Fixture, headSha: string) {
-  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+  const status = await statusAt(f, headSha);
   const waited = readResult(await f.cli(["review", "checks", "await", "--repository", repository,
     "--pull-request", String(pullRequest), "--head-sha", headSha, "--json"]), 0);
   return { status: { requiredChecks: status.requiredChecks, requiredChecksDetail: status.requiredChecksDetail }, waited };
@@ -148,7 +153,7 @@ it.each([false, true])("requires the configured reads for Errand acts even with 
     if (!reviewOff) await checkMergeBlocked(f, await approval(f), { blockers });
   }, scenarioTimeout);
 
-it("blocks both Errand asks and the approved merge until a pending look concludes", async () => {
+it("blocks both Errand asks and the approved merge until a pending look concludes, and names it in status", async () => {
   const f = await errand();
   const approved = await approval(f);
   await checkReady(f, approved);
@@ -161,9 +166,13 @@ it("blocks both Errand asks and the approved merge until a pending look conclude
   })]) };
   await checkAsks(f, f.head, closure, true);
   await checkMergeBlocked(f, approved, closure);
+  // status names the step the merge just did
+  expect(await statusAt(f, f.head)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "review-look-open",
+    routedObligation: { openLook: { kind: "code-read-pending", headSha: f.head } } });
   expect(await records(f)).toEqual(before);
   await attestRead(f.review, pending, "errand-pending");
   await checkAsks(f, f.head, { blockers: [] }, false);
+  expect(await statusAt(f, f.head)).not.toHaveProperty("routedObligation.openLook");
   expect(await f.decisions()).toMatchObject({ status: "complete", records: expect.arrayContaining([
     expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({ kind: "local-result-confirmed" }) }) }),
   ]) });
