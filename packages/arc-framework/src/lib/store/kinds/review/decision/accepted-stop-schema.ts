@@ -1,13 +1,14 @@
 /** the exact offer and Owner answer carried by an accepted stop */
 import { z } from "zod";
 import { OwnerIdentitySchema } from "../../../identity.js";
+import { ReviewFindingIdentitySchema } from "../../../../../scripts/review-gate/core/finding-records.js";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from
   "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../../../../../scripts/review-gate/core/review-pass.js";
 import { ReviewLaunchPostPublicationFixesSchema } from "../launch/schema.js";
 import { ReviewLaunchCriterionIdentitySchema } from "../launch/criteria.js";
 
-const findingIds = z.array(ReviewIdentifierSchema).min(1).refine(ids => new Set(ids).size === ids.length,
+const findingIds = z.array(ReviewFindingIdentitySchema).min(1).refine(ids => new Set(ids).size === ids.length,
   "Each finding can be named once");
 const FixSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("code"), dispositionSetId: ReviewCanonicalDigestSchema, findingIds }),

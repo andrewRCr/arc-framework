@@ -87,7 +87,7 @@ async function checkout(standardSources = "delegated-agent", publication: "none"
 
 type Fixture = Awaited<ReturnType<typeof checkout>>;
 type Read = "criteria" | "code";
-const finding = { findingId: "report:F1", severity: "minor" as const, locus: `${reviewed}:1`, evidenceUrlOrId: "review:report:F1" };
+const finding = { findingId: "report F1", severity: "minor" as const, locus: `${reviewed}:1`, evidenceUrlOrId: "review:report-F1" };
 
 function readerBarrier() {
   let release!: () => void;

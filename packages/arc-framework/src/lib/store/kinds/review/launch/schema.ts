@@ -1,6 +1,7 @@
 /** immutable inputs for one review launch */
 import { z } from "zod";
 import type { AdmittedHostedReviewRequest } from "../../../../git/hosted-review-starting-point.js";
+import { ReviewFindingIdentitySchema } from "../../../../../scripts/review-gate/core/finding-records.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { StandardReviewSourceIdSchema } from "../../../../../scripts/review-gate/policy/review-source-id.js";
 import { CanonicalDigestSchema } from "../../../../kernel/index.js";
@@ -46,7 +47,7 @@ const header = {
 const [errand, singleton] = ReviewLaunchBindingSchema.options;
 
 export const ReviewLaunchPostPublicationFixesSchema = z.array(z.strictObject({
-  fixId: ReviewIdentifierSchema,
+  fixId: ReviewFindingIdentitySchema,
   shippedOutcomeChanged: z.boolean(),
   addsDeferral: z.boolean(),
 })).min(1).refine(answers => new Set(answers.map(answer => answer.fixId)).size === answers.length,
