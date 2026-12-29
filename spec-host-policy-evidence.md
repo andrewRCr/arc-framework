@@ -254,7 +254,8 @@ stop ends the attempt. Only D7's list ends the approval.
 bounds. It goes on while an unfinished check, as D3 defines it, is the only thing left, or while the host cannot be read
 or is still computing. A failed check that holds the merge gives today's `failed / stop` with its logs, and a changed
 head or pull request gives today's result for that. Everything else ends it as `settled / complete`, with the verdict
-and findings, and the next command decides. `run-errand.md` passes the option both times. After the approval, `settled`
+and findings, and the next command decides. `run-errand.md` passes the option both times, and `integrate-design-unit.md`
+passes it where it waits before the checkpoint. After the approval, `settled`
 leads to the merge command. Any other result, `failed / stop` included, keeps the approved request, unless it shows a
 change that ends the approval under D7, such as a new head. Without it the command reports checks exactly as it does
 today, which is how `code-review.md` uses it.
@@ -298,8 +299,8 @@ is allowed only when all of these allow it:
 A merge queue on the branch gives `blocked / stop` with the new reason `merge-queue`. That stop says to add the pull
 request to the queue on GitHub, marked ready first where it is a draft, and what ARC closes afterwards, as D4 does for a
 missing review. Rules that cannot be read give `policy-unreadable`, as an unreadable repository does today. `arc review
-merge-method resolve` gains `--base <branch>`, which defaults to `branch.base`. Delivery's call passes no branch and
-reads the repository's settings as today.
+merge-method resolve` gains `--base <branch>`, which defaults to `branch.base`, or to no branch with a delivery's
+`--stack-position`. Delivery's own call passes no branch and reads the repository's settings as today.
 
 **The fingerprint no longer decides.** `policyFingerprint` digests every allowed method, so today a change to one nobody
 chose ends an approval. Outside a delivery, both merge commands stop comparing it. They already compare the repository,
@@ -356,11 +357,11 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   retries that keep the approval, and the instruction D2 removes), `run-errand.md` (what the merge act's read before the
   ask can now answer, the base merge and the wait that it can call for, `merge-not-ready`, the release-only route for a
   missing review, what follows the wait after the approval, and retries that keep the approval), `code-review.md` (the
-  wait without the option only reports), `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` §
-  Review-Increment Invariant (its terms for a clean base reconcile also cover an Errand; one resolved by hand keeps its
-  approval first), and `strategy-concurrent-work.md` (ARC stops at a merge queue, and a person adds the pull request to
-  it). In `integrate-design-unit.md` the edits apply to a design unit delivered as one change, and one with a Delivery
-  Plan keeps today's steps.
+  wait without the option only reports), `strategy-integration.md` (host admission, and what a merge approval covers),
+  `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms for a clean base reconcile also cover an Errand; one
+  resolved by hand keeps its approval first), and `strategy-concurrent-work.md` (ARC stops at a merge queue, and a
+  person adds the pull request to it). In `integrate-design-unit.md` the edits apply to a design unit delivered as one
+  change, and one with a Delivery Plan keeps today's steps.
 - **Reference:** `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate, and the help of the two commands that gain an
   option.
 - **ADR-054,** new, records four decisions and one reason: the host's merge verdict decides and ARC's readings only
@@ -370,6 +371,7 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   `observeGitMergeFeasibility` now does for the exact pair. The history evidence counts every squashed, rebased or
   directly pushed commit outside an archived design unit as unexplained, so the rule refused sound merges and caught
   nothing the test does not.
+- **ADR-051** gains a dated amendment. It says that a merge approval also binds the host's merge policy, which D6 ends.
 - **No ADR:** the merge method follows the branch's rules, which is a fuller read behind an existing check and is plain
   from the code. The new port, module, option and reason names are tactical choices. The closure read before an Errand's
   base merge follows the checkpoint's existing rule, and the count follows D7.
@@ -462,10 +464,10 @@ Everything else keeps the approval, and the result carries the same checkpoint h
     base merge. Once the review is settled, it gets the base merge (A1).
 15. No row of D7's table, and no base merge on an Errand before its ask, gives a result that counts an approval asked
     again. A base merge that a merge command calls for after the approval counts one (A2).
-16. A design unit's approval and an Errand's, each refused once because something it covers changed, go through once that
-    change is undone. Where the read before the lock is put back fails, the result says that the pull request may still
-    be unlocked, and gives the command that locks it. A changed meta is reported as `record-moved`, and that result, one
-    for a changed lifecycle and one for a changed settlement each count one approval asked again (A3).
+16. A design unit's approval and an Errand's, each refused once because something it covers changed, go through once
+    that change is undone. Where the read before the lock is put back fails, the result says that the pull request may
+    still be unlocked, and gives the command that locks it. A changed meta is reported as `record-moved`, and that
+    result, one for a changed lifecycle and one for a changed settlement each count one approval asked again (A3).
 
 ## Open Questions
 
