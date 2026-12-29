@@ -23,14 +23,13 @@ GitHub shows for them.
 
 - _Goal:_ From here on, a change to what a stacked delivery reads, in what order, or what it returns fails a test.
 
-- _Note:_ These tests are written against the code as it stands and stay as written. One that has to change later is a
-  finding, not an update.
-
-    - A runner that records every `gh` request covers a member's review status, a delivery's own review status, its
-      checkpoint, `mergeIntegration` at stack position `top`, and the `resolveMergeMethod` call in
-      `handlers/delivery-execution.ts`. Each case holds the requests in order and the result, with its
-      `policyFingerprint` where it has one.
-    - `checkpoint-delivery-composition.test.ts` and `delivery-member-checks.test.ts` have fixtures to start from.
+    - `stacked-delivery-host-requests.test.ts` runs the production status, checkpoint, merge and landing-preparation
+      paths over a two-member delivery. Ten cases compare every `gh` argument list in order and the whole result: a
+      member's review status and the delivery's own, each with green, pending and failed checks; its checkpoint; the
+      top merge with green and failed checks; and the intermediate member's prepared landing. The policy fingerprints
+      are literal, and a request that bypasses the recorder fails the case.
+    - `__tests__/helpers/stacked-delivery-github.ts` holds the scripted GitHub answers.
+    - These cases stay as written. One that a later task would have to change is a finding, not an update.
 
 ### `[ ]` **1.2 The host's verdict and what it decides — D1, D2**
 
@@ -67,22 +66,13 @@ GitHub shows for them.
 - _Goal:_ One read says what a branch's rules require, however they were set up and whatever the account can see, and
   says so where it cannot tell.
 
-- **Additional Context:** `notes-host-policy-evidence.md` § What GitHub reports about a branch and § What an account
-  that may bypass the rules sees
-
-    - A provider-neutral result and port in `scripts/review-gate/branch-rules.ts`, and `readGhBranchRules` in
-      `hosts/github/branch-rules.ts`. It takes the required-check answer from `readGhRequiredStatusPolicy` and shares
-      that function's ruleset request and parser. That function's requests and result stay as they are.
-    - Build `test-first` (one behavior at a time):
-        - whether a required status check is named: by a ruleset, by classic protection, by neither, or not known after
-          a failed read
-        - whether threads must be resolved, from either kind of rule
-        - a merge queue on the branch, set up either way
-        - the methods allowed: every `pull_request` rule's list applies, a rule without a list allows all, and linear
-          history from either kind rules out a merge commit
-        - the names of the branch's other rules
-        - classic protection comes from `branchProtectionRule` where the account can see it, so an account that may
-          bypass a rule still gets it, and from `refUpdateRule` otherwise
+    - `scripts/review-gate/branch-rules.ts` holds `BranchRules` and `BranchRulesPort`; `readGhBranchRules` in
+      `hosts/github/branch-rules.ts` fills them from the two REST reads that `readGhRequiredStatusPolicy` makes and one
+      GraphQL query for classic protection and the merge queue. That function's requests and result are unchanged.
+    - A failed or malformed source is named in `unread`, and what the others showed is kept. Each merge method is
+      allowed, forbidden or unknown on its own, so a rule that was read still forbids a method when another read fails.
+    - `otherRules` leaves out rules that cannot hold a pull request's merge, such as branch creation and deletion and
+      the repository-level ones, and the check and review rules, which are explained elsewhere.
 
 ### `[ ]` **1.4 Why the host holds a merge — D3**
 
