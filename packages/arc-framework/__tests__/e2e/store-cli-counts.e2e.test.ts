@@ -2,9 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compareStoreLatencyCounts, storeLatencyBounds, unmeasuredStoreLatencyCountRows, type StoreLatencyRun,
 } from "../../src/lib/store/projection/latency-bounds.js";
+import { ErrandNextResultSchema } from "../../src/commands/errand-next.js";
+import { InboxResultSchema, InboxTriageResultSchema, ProjectInboxResultSchema, RouteResultSchema } from "../../src/lib/inbox/index.js";
 import { createDefaultRefStorePorts, createRefStore, recordReferences } from "../../src/lib/store/index.js";
 import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
 import { invocations, type Invocation, type TimingFixture } from "../helpers/store/cli-invocations.js";
+import { measuredJson } from "../helpers/store/cli-output-evidence.js";
+import {
+  inboxCountReceiptStates, inboxCountSizes, moveId, namedUnit, readyId, seedInboxCountWorkload, waitingId,
+} from "../helpers/store/inbox-count-fixture.js";
 import { requireProjectionCatchUp, requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
 import { measureStoreCli, type MeasuredStoreCli } from "../helpers/store/measure-cli.js";
 import {
@@ -43,9 +49,12 @@ function templateFor(fixture: TimingFixture, size: Location["size"]): PreparedRe
   return size === "small" ? fixture.baseline : fixture.archive;
 }
 
-async function prepareCountCopy(template: PreparedRepositoryTemplate): Promise<PreparedCopyRecord> {
+async function prepareCountCopy(
+  template: PreparedRepositoryTemplate, prepare?: (root: string) => Promise<void>,
+): Promise<PreparedCopyRecord> {
   const root = await copyProjectionTimingRepository(template);
   try {
+    await prepare?.(root);
     // preserve the bytes of Git and projection state that commands may rewrite in place
     return await recordPreparedCopy(root, {
       copied: path => (path.startsWith(".git/") && !path.startsWith(".git/objects/"))
@@ -87,7 +96,7 @@ async function measureCase(
     else requireProjectionStart(run);
     if (refs) requireStatePull(run, refs);
     invocation.requireOutput(run, fixture, root);
-    return { ...location, gitStarts: run.gitStarts.length, events: run.events };
+    return { ...location, gitStarts: run.gitStarts.length, events: run.events.filter(event => event.channel !== "object-read") };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`${location.command} (${location.case}, ${location.size}) — ${detail}`, { cause: error });
@@ -155,4 +164,105 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
     }, 2 * FIXTURE_COPY_BUDGET_MS);
     registerCases("caught-up", copies);
   });
+});
+
+type InboxCountCommand = { label: string; args: readonly string[]; check: (run: MeasuredStoreCli, root: string) => void | Promise<void> };
+
+const inboxCountCommands: readonly InboxCountCommand[] = [
+  { label: "arc inbox project --json", args: ["inbox", "project", "--json"], check(run: MeasuredStoreCli) {
+    const result = ProjectInboxResultSchema.parse(measuredJson(run, "project inbox"));
+    expect(result).toMatchObject({ state: "listed", entries: [
+      { id: waitingId, status: "waiting", wait: { values: [{ value: namedUnit, state: "open",
+        found: [{ type: "work-unit", name: namedUnit }] }] } },
+      { id: readyId, status: "ready" },
+    ] });
+  } },
+  { label: "arc errand next --json", args: ["errand", "next", "--json"], check(run: MeasuredStoreCli) {
+    const result = ErrandNextResultSchema.parse(measuredJson(run, "queue offer"));
+    expect(result).toMatchObject({ state: "available", nextOffer: { key: `project:${readyId}` },
+      leftOut: [{ inbox: "project", id: waitingId, reason: expect.stringContaining(namedUnit) }] });
+  } },
+  { label: "arc route personal to project", args: ["route", moveId, "--from", "personal", "--to", "project"],
+    async check(run: MeasuredStoreCli, root: string) {
+      const result = RouteResultSchema.parse(measuredJson(run, "move between inboxes"));
+      expect(result).toMatchObject({ state: "routed", entryId: moveId, destination: { list: "project" } });
+      expect(await inboxCountReceiptStates(root)).toEqual(["not-found", "not-found"]);
+    } },
+  { label: "arc inbox personal --triage --json", args: ["inbox", "personal", "--triage", "--json"], check(run: MeasuredStoreCli) {
+    const result = InboxTriageResultSchema.parse(measuredJson(run, "triage read"));
+    expect(result).toMatchObject({ state: "read", undecided: [{ id: moveId }],
+      units: [{ name: namedUnit, entries: [moveId], state: "open", items: [{ type: "work-unit", name: namedUnit }] }] });
+  } },
+];
+
+function inboxWorkCounts(run: MeasuredStoreCli) {
+  return {
+    gitStarts: run.gitStarts.length,
+    objectsRead: run.events.reduce((total, event) => total + (event.channel === "object-read" ? event.payload.count : 0), 0),
+    decodes: run.events.filter(({ channel }) => channel === "decode").length,
+    metadataParses: run.events.filter(({ channel }) => channel === "metadata-parse").length,
+    contentParses: run.events.filter(({ channel }) => channel === "content-parse").length,
+  };
+}
+
+const inboxMeasureOptions = { warmUp: false, timeout: CLI_RUN_TIMEOUT_MS,
+  channels: ["object-read", "decode", "metadata-parse", "content-parse", "projection-start"] } as const;
+
+async function prepareInboxCountRoot(root: string): Promise<string> {
+  await seedInboxCountWorkload(root);
+  expect(await inboxCountReceiptStates(root)).toEqual(["ok", "ok"]);
+  // settle projection before counting a write, which cannot be its own warm-up
+  const run = await measureStoreCli(["inbox", "personal", "--json"], { cwd: root, ...inboxMeasureOptions });
+  const listed = InboxResultSchema.parse(measuredJson(run, "personal inbox"));
+  const version = listed.state === "listed" ? listed.entries.find(({ id }) => id === moveId)?.version : undefined;
+  if (version === undefined) throw new Error("The entry to move was not listed");
+  return version;
+}
+
+async function measureInboxCount(
+  { args, check }: InboxCountCommand, template: PreparedRepositoryTemplate, prepared: PreparedCopyRecord,
+) {
+  // Git refreshes the timestamps on existing objects during a write; discard that copy instead of resetting it
+  const move = args[0] === "route";
+  const root = move ? await copyProjectionTimingRepository(template) : prepared.root;
+  try {
+    if (!move) await resetPreparedCopy(prepared);
+    const argv = move ? [...args, "--expected-version", await prepareInboxCountRoot(root)] : args;
+    const run = await measureStoreCli(argv, { cwd: root, ...inboxMeasureOptions });
+    requireProjectionStart(run);
+    await check(run, root);
+    const counts = inboxWorkCounts(run);
+    expect(counts.objectsRead, "Objects acquired from Git").toBeGreaterThan(0);
+    return counts;
+  } finally {
+    if (move) await removeGitBackedDir(root);
+  }
+}
+
+describe.skipIf(process.platform !== "linux").sequential("inbox CLI counts as finished work grows", () => {
+  const copies = new Map<Location["size"], PreparedCopyRecord>();
+  let fixture: TimingFixture | undefined;
+  beforeAll(async () => {
+    fixture = await createProjectionTimingTemplates(inboxCountSizes);
+    for (const size of ["small", "large"] as const) {
+      copies.set(size, await prepareCountCopy(templateFor(fixture, size), async root => {
+        await prepareInboxCountRoot(root);
+      }));
+    }
+  }, TEMPLATE_BUILD_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await removeGitBackedDirs([...copies.values()].flatMap(({ root, snapshot }) => [root, snapshot]));
+    await fixture?.cleanup();
+  }, 2 * FIXTURE_COPY_BUDGET_MS);
+
+  it.each(inboxCountCommands)("$label", async command => {
+    const smallCopy = copies.get("small"), largeCopy = copies.get("large");
+    if (!fixture || !smallCopy || !largeCopy) throw new Error("Inbox count copies did not build");
+    const [small, large] = await Promise.all([
+      measureInboxCount(command, fixture.baseline, smallCopy),
+      measureInboxCount(command, fixture.archive, largeCopy),
+    ]);
+    expect(large, command.label).toEqual(small);
+  }, CAUGHT_UP_TEST_TIMEOUT_MS);
 });

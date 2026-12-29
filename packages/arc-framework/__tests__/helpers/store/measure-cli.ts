@@ -8,12 +8,13 @@ import { execFileWithTimeLimit } from "../exec-file-with-time-limit.js";
 import { recordCliInvocationForCurrentTest } from "../test-cost-timeout.js";
 import { TestTimeLimitError } from "../test-time-limit-error.js";
 import type {
-  ContentParseEvent, DecodeEvent, MetadataParseEvent, ProjectionStartEvent, PullEvent,
+  ContentParseEvent, DecodeEvent, MetadataParseEvent, ObjectReadEvent, ProjectionStartEvent, PullEvent,
 } from "../../../src/lib/store/diagnostics.js";
 
 const preload = new URL("./measure-cli-preload.mjs", import.meta.url).href;
 
 interface StoreEvents {
+  "object-read": ObjectReadEvent;
   "decode": DecodeEvent;
   "metadata-parse": MetadataParseEvent;
   "content-parse": ContentParseEvent;
