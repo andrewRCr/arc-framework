@@ -248,9 +248,9 @@ others.
   clause, were both set aside.
 - **Moving the merge given with a queue's approval to `errand-merge-release`.** It rests on this design's grant and log.
 - **A return to drafting for the grant's rules,** offered twice. Each time the replacement removed more than it added.
-- **Moving the merge given with a queue's approval to `errand-review-release`,** which would have let no granted
-  Errand merge without an ask until that unit lands. Ending it at any stop closed the same gaps and keeps it for a run that never
-  stops.
+- **Moving the merge given with a queue's approval to `errand-review-release`,** which would have let no granted Errand
+  merge without an ask until that unit lands. Ending it at any stop closed the same gaps and keeps it for a run that
+  never stops.
 - **A third complete look at the amended spec.** See § Risks accepted.
 
 ## Risks accepted
