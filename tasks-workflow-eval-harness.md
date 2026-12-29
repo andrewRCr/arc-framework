@@ -381,17 +381,17 @@ written after it, in 5.1.
         - a trial whose setting changed nothing fails
         - anything else that moved is reported by name
 
-### `[ ]` **3.3 Add the design conversation, with a second request — D1.2, D1.3, D1.5, D2.1**
+### `[x]` **3.3 Add the design conversation, with a second request — D1.2, D1.3, D1.5, D2.1**
 
 - _Goal:_ The held rule on the length of the design conversation can be read on a second request, one that can tell the
   versions apart on every fact.
 
-    - `[ ]` **3.3.a Bring in the first request as a case**
+    - `[x]` **3.3.a Bring in the first request as a case**
         - The case `reminders` holds the first batch's request, facts and three versions, word for word.
         - A fact earns its credit only with a quote from the finished design. Anything built is found on every branch,
           in the index and in the working tree.
 
-    - `[ ]` **3.3.b Write the second request and the person's facts for it**
+    - `[x]` **3.3.b Write the second request and the person's facts for it**
         - The case `history` asks what someone has borrowed over the years. Its five facts are what is shown, the order,
           two names for one person, loans never marked returned, and a book borrowed twice.
         - A plain agent that is told to ask can reach all five. Then the rule can only fire or give a lead, and it says
