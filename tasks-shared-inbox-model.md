@@ -513,7 +513,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
     - `[x]` **5.4.c An Errand or a design unit**
         - The agent settles four clear answers that match how the entry was filed.
 
-### `[ ]` **5.5 The Errand workflow checks an entry before it opens — D1.4, D2.7**
+### `[x]` **5.5 The Errand workflow checks an entry before it opens — D1.4, D2.7**
 
 - _Goal:_ No Errand opens on work that is already done, and a session whose start was refused knows its next step.
 
