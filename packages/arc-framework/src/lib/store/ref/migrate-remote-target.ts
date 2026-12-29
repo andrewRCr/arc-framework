@@ -1,10 +1,11 @@
 /** Capture transport targets independently of later clone-local designation changes. */
+import { displayRemoteAddress } from "../remote-address.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefRemoteDesignation } from "./designation.js";
 import type { MoveRemote } from "./migrate-record.js";
 import { readRefRepository } from "./repository.js";
 import { MigrationRefusal, MigrationTransportRefusal } from "./migrate-refusal.js";
-import { EffectiveTransportError, readNamedTransport, readRemoteTransports, resolveLiteralTransport, resolveTransport, selectLiteralTransport } from "./effective-transport.js";
+import { EffectiveTransportError, multiplePushAddresses, readNamedTransport, readRemoteTransports, resolveLiteralTransport, resolveTransport, selectLiteralTransport } from "./effective-transport.js";
 
 /** The reserved backing target names only the tracked pointer; other targets keep caller-specific admission. */
 export function resolveBackingTarget(target: string, pointer: string | null): string {
@@ -20,8 +21,10 @@ export async function captureMoveRemote(context: RefBackendContext, code: RefBac
   const physical = remote.repository === "backing" ? await readRefRepository(context) : code;
   const actual = await resolveTransport(remote.name, "push", () => readRemoteTransports(physical, remote.name)).catch(migrationTransportRefusal);
   const pushUrls = [...new Set(actual.pushUrls)];
+  if (pushUrls.length > 1) throw new MigrationRefusal({ code: "store",
+    refusal: multiplePushAddresses(remote.name, pushUrls, physical.repository?.gitDir) });
   if (pushUrls.length !== 1) throw new MigrationRefusal({ code: "role-conflict", class: "recoverable",
-    condition: `Remote ${remote.name} has multiple effective push destinations; a state move needs one receiver.`,
+    condition: `Remote ${remote.name} has no effective push address.`,
     remedy: { text: `Configure one push URL for ${remote.name}, then retry the migration.` } });
   return { name: remote.name, repository: remote.repository, url: remote.url, fetchUrl: actual.fetchUrl, pushUrl: pushUrls[0] ?? "" };
 }
@@ -38,8 +41,10 @@ export async function captureObservedMoveRemote(context: RefBackendContext, code
 /** Resolve fresh raw aliases before they become recorded effective endpoints. */
 export async function captureLiteralMoveRemote(code: RefBackendContext, url: string): Promise<MoveRemote> {
   const fetchUrl = (await resolveTransport(url, "fetch", () => resolveLiteralTransport(code, url, "fetch")).catch(migrationTransportRefusal))[0];
-  const pushUrl = (await resolveTransport(url, "push", () => resolveLiteralTransport(code, url, "push")).catch(migrationTransportRefusal))[0];
-  if (!fetchUrl || !pushUrl) throw new Error(`Git did not resolve the target URL ${url}. Repair the URL configuration and retry.`);
+  const pushUrls = [...new Set(await resolveTransport(url, "push", () => resolveLiteralTransport(code, url, "push")).catch(migrationTransportRefusal))];
+  if (pushUrls.length > 1) throw new MigrationRefusal({ code: "store", refusal: multiplePushAddresses(url, pushUrls) });
+  const [pushUrl] = pushUrls;
+  if (!fetchUrl || !pushUrl) throw new Error(`Git did not resolve the target URL ${displayRemoteAddress(url)}. Repair the URL configuration and retry.`);
   return { name: "backing", repository: "backing", url, fetchUrl, pushUrl };
 }
 

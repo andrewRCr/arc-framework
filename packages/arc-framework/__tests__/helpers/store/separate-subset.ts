@@ -58,6 +58,7 @@ export const separatePerChangeSubset: NonNullable<ConformanceRuns["subset"]> = {
   ],
   14: [
     "command-line-capacity",
+    "multiple-push-addresses",
     "unreachable",
     "refused",
     "retries-exhausted",

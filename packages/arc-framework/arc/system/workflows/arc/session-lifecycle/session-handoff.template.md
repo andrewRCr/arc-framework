@@ -39,7 +39,7 @@ arc status --session-handoff --json
 | `pushability`            | Pushability pre-check matrix for the worktree push leg                                                               |
 | `restateCandidates`      | Structured payload backing the session-context restate filter, measured from the last `State at Handoff`             |
 | `pathSet`                | Absolute paths (`null` when N/A); `workingMemory` names `WORKING-MEMORY.md`. Do not re-derive from conventions       |
-| `recommendedSummaryLine` | Pre-composed top-of-Confirm-Handoff line (`**Reconcile required:** ...` / `**Worktree:** N unpushed ...` / `null`)   |
+| `recommendedSummaryLine` | Pre-composed line: `**Reconcile required:** ...` / `**Worktree:** N unpushed ...` / `null`; sync adds `**State:**`   |
 
 **Slot freshness contract.** Refresh after a subject driver or tracked-state mutation, before consuming affected
 slots. Carry unchanged slots forward only while the checkout and subject both stay the same. When either changes,
