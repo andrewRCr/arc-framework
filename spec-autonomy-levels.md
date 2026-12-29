@@ -68,7 +68,8 @@ holds until it ships.
 - **A chosen complete pass stored inside the ceiling too,** a fix of its own to review (A15). Where a findings ask
   offers another complete pass inside the ceiling, review keeps no record that the person chose it (`offeredCeiling`),
   and the next local read covers only the fixes unless its request asks for complete coverage (`coverageAdmission`).
-  Until it lands, the session makes that request from the log's answer (D3.7).
+  Review then stores the choice and keeps it open until that pass is made, as it does past the ceiling
+  (`readHeldPassState`). Until it lands, no command launches a review under a grant (D3.7; A16).
 - **The merge given ahead, first step** (`errand-merge-release`). A person gives one Errand's merge ahead at its change
   gate, the merge command checks the conditions at the exact head, and a decision record covers the merge given ahead in
   both its steps. The conditions are: a code review settled at that head with no finding open, required checks green, no
@@ -306,9 +307,10 @@ wherever the level is: "merge-ready autonomy · commits held".
 `manual` (`DEFAULT_COMMIT_INTERLOCK`, `DEFAULT_PUSH_INTERLOCK`). An absent setting is set by no one, so it does not
 withhold what a grant releases: the grant is the person's later and more specific word. A chosen `manual` withholds
 every commit or push the setting covers (D3.6), and a chosen trigger set withholds whatever it leaves out. Only an
-absent setting counts as set by no one. A present value that cannot be read resolves today to the default, with the same
-source as an absent one (`resolveGitConfigOverride`), so this rule reads whether the setting is present, and an
-unreadable value withholds and is named. D3.6 says when this rule takes effect.
+absent setting counts as set by no one. A present value that is invalid or empty resolves today to the default, with the
+same source as an absent one (`resolveGitConfigOverride`), and a failed read is an error (`gitConfigGet`). So this rule
+reads whether the setting is present, and one that is invalid, empty or unreadable withholds and is named. D3.6 says
+when this rule takes effect.
 
 **The project ceiling.** `autonomy.ceiling` in `arc-config.yml` bounds every work item's level. It has two values in
 this design, `task` and `merge-ready`, and defaults to `merge-ready`. `task` turns grants off for the project. The key
@@ -368,9 +370,8 @@ Two consequences:
 | `work-item/autonomy-log`   | work item | `autonomy-log-<uid>.md`                 | what happened under it (D2.5)                  |
 | `personal/autonomy-grant`  | person    | `<person>/autonomy-grants/<entry>.json` | a grant given for a queue entry not yet opened |
 
-- **On a build that has these kinds, no checkout lays any of the three as a file,** as none lays the Errand queue, so a
-  level cannot be raised by editing one. The CLI shows them (D2.9). § Rollout and compatibility says what an older build
-  does.
+- **No checkout lays any of the three as a file,** as none lays the Errand queue, so a level cannot be raised by editing
+  one. The CLI shows them (D2.9).
 - **The two grants are single-writer records, and the log is a list that merges entry by entry** (`KIND_MECHANISMS`), as
   an Errand's description is (`mergeEntryText`).
 - **The first two live with the work item,** under its UID, and archive with it. The third is in the giver's personal
@@ -434,7 +435,8 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
 - **An approved override of a rule is not a level.** It takes no rung, and a later design may add named waivers to this
   record in place of a second mechanism.
 - **A grant that came through a start names no starting commit.** Its claim is written before the branch exists, and the
-  base may be updated in between. Its first span starts where the Errand's branch does.
+  base may be updated in between. Its first span is the branch's commits that neither the local base nor the fetched one
+  holds, which any clone can work out, also after a base merge.
 - **It binds a claim and not a head.** Commits and approved fixes leave it standing. A review and a merge approval that
   bind an exact head stay exact under it.
 
@@ -496,7 +498,8 @@ cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and h
     - While a stop is unanswered it refuses (D2.5), apart from a commit call that carries that stop's own answer (D3.6).
       The merge command also refuses while a provisional decision has no answer, and refuses a merge given ahead that
       D3.11 rules out. Once the log shows that an Errand has had a grant, its merge goes ahead only on the logged answer
-      to the merge ask for that exact head and merge method, or on a merge given ahead that D3.11 admits.
+      to the merge ask for that exact merge request, or on a merge given ahead that D3.11 admits. The stop holds the
+      request it asked about: the change request, its base branch, the head and the merge method.
     - Given a generation, it refuses unless that is the generation of a grant in force that names this clone.
     - Given none, it refuses while a grant stands, usable or not (D2.3). Where none stands it runs on the person's
       approval for that act (D2.7).
@@ -899,7 +902,8 @@ The boundary and the commit command take the rule from one place, so the switch 
 
 **Who takes the answer to a held commit.** Until the commit command is always on, `arc autonomy answer` records it and
 the `commit` boundary then releases the commit. Once it is, the commit call carries the answer, writes it to the log and
-commits in one step, so nothing comes before it.
+commits in one step, so nothing comes before it. Where another stop is open too, `arc autonomy answer` takes this one's
+answer as well, and the commit then goes ahead on the logged answer.
 
 **Two commits are outside the commit setting,** as they are today: a handoff's checkpoint, since the person invoked the
 handoff, and the merge commit of a clean base merge. `arc errand merge` makes the second, given the base merge that its
@@ -916,9 +920,8 @@ result names (`runErrandBaseReconcile`; A4). It reads the grant and writes an ac
   with its answer (D2.5), and the run then goes on under the same grant. A provisional decision taken before it leads
   that ask.
 - **A complete pass the policy does not owe takes one exact approval,** in the ask review gives for it, logged in the
-  same way, and the run then goes on. The answer names the pass, and the next look is that pass in whichever session
-  makes it, whether or not review stored the choice (A15). Until review has counted that pass, a launch that asks for
-  less is refused with the request for it.
+  same way, and the run then goes on. The answer names the pass. Review stores the choice, and the next look is that
+  pass in whichever session makes it (A16).
 - **Publication is asked at its own boundary.** A clean run publishes under the grant. A change request from any branch
   but the Errand's own is never taken as this Errand's, and the run stops there. The command that opens the request
   checks the head's repository for this, which its lookup does not read today (`listByHead`).
@@ -968,8 +971,8 @@ is spent.
 
 **What the overlap read could not settle is never read as no overlap.** It is read again at each boundary, shown in the
 merge ask while it stands, in D3.10's order, and does not stop the run. The check at launch comes before the open for
-every start, as today. Where the Errand then opens with a grant, an overlap that check found breaks out before anything
-is built, so it has a log to stop in. With no grant it stays advice.
+every start, one at another Errand's close included. Where the Errand then opens with a grant, an overlap that check
+found breaks out before anything is built, so it has a log to stop in. With no grant it stays advice.
 
 An Errand has no task plan to name its paths, so overlap is the only path signal, and whether a path belongs to the
 concern is the agent's to classify and log.
@@ -1290,9 +1293,8 @@ Every refusal names what was found, whether the run can go on, and the command t
 | an act with no grant and no approval for it                                                | the boundary, which asks for it as today                                         |
 | an act, a log entry or a raise in a clone the grant does not name                          | leaving the Errand there and resuming it here, or moving it on the person's word |
 | an act while a stop is unanswered                                                          | that stop, with the answers it offers                                            |
-| a review launch that asks for less than the complete pass the person chose                 | the request for that pass                                                        |
 | a merge or a promotion while a provisional decision is owed                                | that decision, to confirm or reverse                                             |
-| a merge with no answer to its ask for that head and method, once there has been a grant    | the `merge` boundary, which asks                                                 |
+| a merge with no answer to its ask for that exact request, once there has been a grant      | the `merge` boundary, which asks                                                 |
 | a merge given ahead that D3.11 rules out                                                   | any correction a reversal still needs, and then the merge ask                    |
 | a merge or a promotion in an answer that reverses a decision                               | the correction, and then that ask again                                          |
 | a grant this build cannot read                                                             | updating the CLI                                                                 |
@@ -1334,8 +1336,8 @@ pays for finding none. Session start and status on any other checkout do nothing
   withdrawn between the start's read and its claim, an approval that gains a conflict there, and a queue reordered or an
   entry edited between a close and the start.
 - **The merge ask:** each review answer in D3.10, and review switched off after a look that still counts, with and
-  without something riding; and the merge command run with no such ask, or on an answer for another head or another
-  method.
+  without something riding; and the merge command run with no such ask, or on an answer for another change request, base
+  branch, head or method.
 - **Every answer that is not `act-ready` (A3):** a clean base merge, one that leaves a read owed, and one made by hand,
   clean and in conflict, before publication, after it, with an approved fix still unread, and asked for by the command
   that opens the change request; a remedy outside the list; review still open; a wait that ends and a host that cannot
@@ -1366,10 +1368,10 @@ Windows and macOS run the changed tests at each phase's close.
 - **An older build knows none of this, and nothing here guards against one.** The kinds are registered first, so a clone
   on that build syncs grants it does not use. If it takes over a granted Errand, it shows today's stops and logs none of
   them, so a merge given ahead can outlast a stop made there. That takes one Errand worked on two versions of ARC during
-  one run. Only updating the older one closes it, since it cannot record what it does not know. It also lays the
-  Errand's grant and log as files of the work item (D2.1), and an edit to the grant's file there is saved into the
-  grant. End the grant before running a granted Errand on an older build. The state-storage register's rows for the new
-  kinds say so.
+  one run. Only updating the older one closes it, since it cannot record what it does not know. It reads an Errand's
+  grant and log as plain documents (D2.1), so a sync there merges two versions of either line by line. It gives them no
+  file (`errandPath`), as it would for a design unit, which gets a grant only from a later part. End the grant before
+  running a granted Errand on an older build. The state-storage register's rows for the new kinds say so.
 - **Both new settings are optional.** `autonomy.ceiling` allows grants by default, since each still takes a person's
   confirmation. `arc.diffCommand` defaults to a plain `git diff`.
 
@@ -1520,5 +1522,8 @@ None blocks the build. Each is implementation detail this design leaves open.
   31, 32. _Trigger:_ F2 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A15** — 2026-12-28 — design: a log answer names a chosen pass; tasks may precede the landing. _Supersedes:_ §
   Prerequisites; D2.6; D3.7. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A16** — 2026-12-29 — design: review alone keeps a chosen pass, so the build waits for that. _Supersedes:_ §
+  Prerequisites; D3.7. _Trigger:_ fix check F7 review. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
 
 ---
