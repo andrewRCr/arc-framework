@@ -303,16 +303,11 @@ A person writes these documents, so each change ARC makes to one by itself is na
    renamed. At a split it adds every unit the work went to, new or existing, to each entry that names the origin, and
    puts them in the origin's place when the split retires it. The split's preview shows the change.
 2. **A landing never waits on the document; a rename or a split does.** A removal that cannot be made leaves the landing
-   standing and a flag in the block (§ How an entry leaves). A rename or a split updates the document as part of the
-   act, as each updates `Depends On` today (`planRenameReferences`, `registerDestinations`), and is refused with a
-   remedy when it cannot. An update missed at an extraction could not be found later, and one rule serves both acts.
-3. **A personal document changes only by its owner's own acts,** and nothing about one of its entries is written
-   anywhere shared (§ The personal document).
-4. **In doubt, ARC changes nothing and flags it** (§ Keeping it true). Doubt is a name that fits no unit or more than
-   one; any conflict in the document that is not yet settled, during which no landing removes anything; an order that
-   both copies of a merge changed, of entries or of outcomes; and an outcome that one copy removed while another added
-   work under it. In the last two the merge keeps every entry and marks the order unconfirmed, and a person's
-   confirmation clears the mark.
+standing and a flag in the block (§ How an entry leaves). A rename or a split updates the document as part of the act,
+as each updates `Depends On` today (`planRenameReferences`, `registerDestinations`), and is refused with a remedy when
+it cannot. That reaches only a document that names the unit, in its text or in either side of an unsettled conflict; any
+other document is left alone, whatever its state. An update missed at an extraction could not be found later, and one
+rule serves both acts.
 
 **Why a split adds names and does not only flag.** What the store records decides it. A rename, and a split that retires
 its origin, each leave a record ARC reads again later (`LineageRecordSchema`'s `rename` and `decompose` kinds, read by
