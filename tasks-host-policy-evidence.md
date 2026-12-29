@@ -136,8 +136,9 @@ GitHub shows for them.
       commands pass it outside a delivery. A delivery passes none, and reads and digests what it does today.
     - `arc review merge-method resolve` gains `--base <branch>`, with its help text. Without it, the command reads only
       the repository's settings, as today, and a delivery's printed command stays that way. Outside a delivery, every
-      such command that ARC prints gives it: from `mergeMethodRemedy`, from the `merge-method-blocked` and
-      `merge-method-moved` remedies, and from `handlers/review.ts` where the call had it.
+      such command that ARC prints gives it: the `merge-method-blocked` and `merge-method-moved` remedies, the
+      `mergeMethod` hint in `errandMergeContinuation`, and, where the call had it, `mergeMethodRemedy` and
+      `handlers/review.ts`.
     - The helpers that script GitHub's answers for whole landings (`review-closure-e2e.ts`, `hosted-checkpoint-e2e.ts`)
       and the end-to-end tests that script their own answer the new reads from here on: the branch's rules, and the
       merge state that later tasks read. Their default is a host that allows the merge. No existing result changes in
@@ -183,8 +184,9 @@ that then lands under that approval or says what holds it.
 
     - `arc review checks await` gains `--for-merge`, with its help text. With it, the wait polls `readHostMerge` inside
       `boundedWait`, under today's limits. `ChecksAwaitResultSchema` gains `settled / complete`, which carries the
-      verdict and the findings. The command `continueChecksAwait` prints keeps the option, and so does the one that
-      `handlers/review.ts` builds when the wait itself fails.
+      verdict and the findings, and its `failed` result can carry them too, with the command. The command
+      `continueChecksAwait` prints keeps the option, and so does the one that `handlers/review.ts` builds when the wait
+      itself fails.
     - It is given no branch, so it reads the rules for the branch the verdict names.
     - Build `test-first` (one behavior at a time):
         - it goes on while an unfinished check is alone, or while the host is computing or cannot be read
