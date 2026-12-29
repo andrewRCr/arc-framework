@@ -489,7 +489,7 @@ written after it, in 5.1.
 
 - _Outcome:_ No trial of the pair has run in this harness. Its shown state rests on the first trials' comparison.
 
-### `[ ]` **3.8 Add the task list from a settled spec, by the README's steps alone — D1.2, D1.8, D3.1**
+### `[x]` **3.8 Add the task list from a settled spec, by the README's steps alone — D1.2, D1.8, D3.1**
 
 - _Goal:_ A scenario is added by someone who has only the README, with no file changed that was there before.
 
