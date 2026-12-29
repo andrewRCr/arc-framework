@@ -519,9 +519,9 @@ stops and goes on again after a review with findings, a suspension and a compact
     - The close entry names the merge's record, or the proof that nothing changed (`closeOrdinaryErrand`).
     - Every command that closes the Errand gives the proposed route of each concern no ask has shown, in the text the
       session relays: the close's `notice` after a merge, and `recommendedPromptText` after a close or an abandon. The
-      notices already there go the same way (`cleanTerminalErrandReview`). A `notice` holds 4,096 characters, and a
-      longer one would fail the result of a merge that has landed, so what does not fit is given as a count with `arc
-      autonomy show`.
+      notices already there go the same way (`cleanTerminalErrandReview`). Each text has a length limit in its schema
+      (`DetailSchema`, `LocusOpaqueTextSchema`), and one over it would fail the result of a merge or a close that has
+      already happened. So what does not fit is given as a count with `arc autonomy show`.
     - Build `test-first` (one behavior at a time):
         - a merge by the command, a merge made outside the run and then closed, and a close that changed nothing, whose
           report says so, each with a concern no ask has shown, and the first with more of them than its `notice` holds
