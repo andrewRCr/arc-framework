@@ -901,13 +901,13 @@ async function replayFreshPendingAdmission(
 ) {
   const { repositoryId, target, lineage } = context;
   const laneLock = { lane: "standard" as const, repositoryId, headSha: target.headSha, lineage };
-  const ownerLock = request.launch === undefined && request.launchReplay === undefined && dependencies.readComparisonOrder === undefined
+  const ownerLock = request.launch === undefined && request.launchId === undefined && dependencies.readComparisonOrder === undefined
     ? undefined : dependencies.operationStore.withReviewAdmissionLock;
   const withAdmissionLocks = <T>(action: () => Promise<T>): Promise<T> =>
     dependencies.withLaneOperationLock(laneLock, () => ownerLock === undefined
       ? dependencies.withLocalReviewLock(action) : ownerLock(() => dependencies.withLocalReviewLock(action)));
-  const pendingReplay = request.launch === undefined ? await withAdmissionLocks(() => replayPendingLocalAdmission({
-    request,
+  const pendingReplay = request.launch === undefined ? await withAdmissionLocks(async () => replayPendingLocalAdmission({
+    request: await bindLocalLaunchReplay(request, dependencies.launches),
     dependencies,
     ...context,
   })) : null;
@@ -922,7 +922,10 @@ export async function prepareLocalReview(
   const request = LocalPrepareRequestSchema.parse(requestInput);
   requireNativeReviewDecisionReferences(() => dependencies.operationStore.stateOffBranch === true, request.policyJudgment, request.deliveryAdmission);
   try {
-    return await prepareLocalReviewRequest(request, bindLocalPrepareObservation(dependencies));
+    const observed = bindLocalPrepareObservation(dependencies);
+    const ended = request.launchId === undefined ? null : await observed.withLocalReviewLock(async () =>
+      replayEndedLocalLaunch(await bindLocalLaunchReplay(request, observed.launches), observed));
+    return ended ?? await prepareLocalReviewRequest(request, observed);
   } catch (error) {
     if (error instanceof ReviewDriverAdmissionError && error.laterRead !== undefined && error.laterRead.kind !== "local") {
       return unavailableLocalPreparation(error.diagnostics.map(({ message }) => message), error.laterRead);
@@ -939,9 +942,6 @@ async function prepareLocalReviewRequest(
   request: LocalPrepareRequest,
   dependencies: LocalPrepareDependencies,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
-  request = await bindLocalLaunchReplay(request, dependencies.launches);
-  const ended = await replayEndedLocalLaunch(request, dependencies);
-  if (ended !== null) return ended;
   request = await dependencies.resolvePassJudgments?.(request) ?? request;
   const stableReplay = request.launch === undefined || request.launchId !== undefined ? await retryLaneOwnerConflicts(() => resolveStableLocalReplay(
     request, dependencies, DEFAULT_LOCAL_REVIEW_FRESHNESS_MS, (context) => replayPendingLocalAdmission({ ...context, dependencies }),
@@ -1016,8 +1016,8 @@ async function prepareLocalReviewRequest(
       throw new LocalPrepareCommandError("local review target does not match its delivery admission");
     }
   }
-  const settled = await retryLaneOwnerConflicts(() => withAdmissionLocks(() => settleLocalPreparation({
-    request,
+  const settled = await retryLaneOwnerConflicts(() => withAdmissionLocks(async () => settleLocalPreparation({
+    request: await bindLocalLaunchReplay(request, dependencies.launches),
     dependencies,
     repositoryId,
     target,

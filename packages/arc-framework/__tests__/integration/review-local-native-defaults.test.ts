@@ -589,6 +589,26 @@ it("requires the exact launch ID when fresh preparation would duplicate unadmitt
   expect((await listReviewLaunches(h.reference.store, owner)).map(record => record.value.id)).toEqual([launchId]);
 }, 60_000);
 
+it("refuses a local retry whose launch was superseded before it acquired the review locks", async () => {
+  const fixture = await launchableLocalReview();
+  const { h, owner, git, base, invoke, request, launch } = fixture;
+  const first = await interruptAfterLaunch(fixture);
+  const dependencies = createLocalPrepareDependencies(await resolveLocalReviewInvocation(h.native));
+  await expect(prepareLocalReview({ ...request, launchId: first.id }, {
+    ...dependencies,
+    withLaneOperationLock: async (lock, action) => {
+      const tree = await git("rev-parse", `${base}^{tree}`);
+      const tip = await git("commit-tree", tree, "-p", base, "-m", "Advance the observed base");
+      await git("update-ref", "refs/remotes/origin/main", tip);
+      expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: first.id, launch })).toMatchObject({ state: "ready" });
+      return dependencies.withLaneOperationLock(lock, action);
+    },
+  })).rejects.toThrow("the local request was superseded; use the new launch to retry preparation");
+  const active = (await listReviewLaunches(h.reference.store, owner)).at(-1)?.value;
+  expect(active).toMatchObject({ supersedes: first.id });
+  expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: active?.id })).toMatchObject({ state: "ready" });
+}, 60_000);
+
 it("supersedes unadmitted intent when only the observed base tip changed", async () => {
   const fixture = await launchableLocalReview();
   const { h, owner, git, base, invoke, request, launch, outcomes } = fixture;

@@ -15,6 +15,7 @@ import {
   readAdmittedLocalLaneAttempt, readLaneProgressOwner, readLaneProgressOwnerVersioned, recordLaneAttempt,
 } from "../lane-progress.js";
 import type { LocalPrepareDependencies, LocalPrepareRequest } from "./local-prepare.js";
+import { bindLocalLaunchReplay } from "./local-launch-admission.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
 import { reviewAttemptLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 
@@ -201,6 +202,7 @@ export async function resolveStableLocalReplay<T>(
   );
   const lock = { lane: "standard" as const, repositoryId, headSha, lineage };
   return dependencies.withLaneOperationLock(lock, () => dependencies.withLocalReviewLock(async () => {
+    request = await bindLocalLaunchReplay(request, dependencies.launches);
     const { state: owner, version: ownerVersion } = await readLaneProgressOwnerVersioned(dependencies.operationStore, lock);
     const pending = owner?.attempts.filter((attempt) => attempt.outcome === "pending"
       && attempt.local !== undefined && matchesLocalLaunchReplay(request, attempt)) ?? [];
