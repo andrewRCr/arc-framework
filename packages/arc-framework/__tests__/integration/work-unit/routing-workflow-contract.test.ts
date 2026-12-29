@@ -461,13 +461,62 @@ describe("routing workflow contract", () => {
     expect(workflow).toMatch(/under full protection[^.]*\bdescription\b[^.]*\bgoal\b[^.]*`arc inbox <list> --json`/iu);
     expect(workflow).toMatch(softWrappedProse("Other returnable entries go to the abandoner's personal inbox"));
     expect(workflow).toMatch(softWrappedProse("Neither puts it back on the queue"));
-    expect(complete).toMatch(softWrappedProse("It removes nothing from an inbox"));
-    expect(complete).toMatch(softWrappedProse("removes its origin entry by its ID at the version observed at open"));
-    expect(complete).toMatch(softWrappedProse("exact head of the Errand queue"));
+    expect(complete).toMatch(softWrappedProse("nothing leaves an inbox here, since the start already moved the entry into the description"));
+    expect(complete).toMatch(softWrappedProse("removes the origin entry at the version observed at open"));
+    expect(complete).toMatch(softWrappedProse("the first in the queue that is ready now that this Errand has ended"));
+    expect(complete).toMatch(softWrappedProse("check the entry as Launch step 1 does"));
+    expect(complete).toMatch(softWrappedProse("A member under `finished` was done with this Errand and needs nothing."));
     for (const retired of ["route-only", "--inbox-title-file", "<exact-entry-title>", "execute-bound", "SESSION-NOTES",
       "planning-grooming", "arc review planning-lane", "auto-merge"]) {
       expect(workflow).not.toContain(retired);
     }
+  });
+
+  it("checks whether work is still open and carries the chosen version into an Errand start or link", async () => {
+    const workflow = await shipped(errand);
+    const launch = section(workflow, "## Launch", "## Execute");
+    const check = section(launch, "1. **Check the entry", "2. **Check for foreign overlap");
+    expect(check).toMatch(softWrappedProse("However the work was chosen, check the entry against the code first."));
+    expect(check).toMatch(softWrappedProse("When it is already resolved, open no Errand: show what resolved it and ask to remove the entry with `arc entry remove`, as `done`."));
+    expect(launch).toMatch(softWrappedProse("add `--expected-version <version> --from-offer`; for an entry picked from a listing, the version alone; for one the person only named, neither."));
+    expect(launch).toContain("`arc errand link <slug> --from-inbox <personal|project>:<id> --expected-version <version> --json`");
+    expect(launch).toMatch(softWrappedProse("with the version you compared"));
+    expect(launch).toMatch(softWrappedProse("the start refuses an entry that changed since that version or while the start ran"));
+    expect(launch).toMatch(softWrappedProse("own member off the queue even when it was re-ranked"));
+    expect(launch).toMatch(softWrappedProse("the Errand stays open: take off the member the error names, and go on."));
+  });
+
+  it.each([
+    ["offer-changed", "show the current offer, if there is one, and start it only when the person accepts it"],
+    ["changed-entry", "read and check the entry again. Show the person a change to one they picked, then start at the version found"],
+    ["entry-gone", "go by the home named, or find why with `arc entry removals <id>`"],
+    ["entry-held", "name the Errand that holds it, and ask before continuing there"],
+    ["entry-in-flight", "name the Errand that holds it, and ask before continuing there"],
+    ["entry-moved", "carry the edit to its home with the command given, or remove this copy"],
+  ])("gives the next action after an Errand start refuses with %s", async (reason, action) => {
+    const refusals = section(await shipped(errand), "**A refused start", "**A start that failed");
+    const item = refusals.split(/\n +- /u).find(line => line.includes(`\`${reason}\``));
+    expect(item).toBeDefined();
+    expect(item).toMatch(softWrappedProse(action));
+  });
+
+  it("gives a distinct continuation for each failed start after the entry moved", async () => {
+    const recovery = section(await shipped(errand), "**A start that failed", "In Launch mode, execute subsequent commands");
+    expect(recovery).toMatch(softWrappedProse("If it was undone, the entry is back in its inbox"));
+    expect(recovery).toMatch(softWrappedProse("put the cause right, then start or queue it again"));
+    expect(recovery).toMatch(softWrappedProse("If a checkout or marker stayed behind, follow its remedy and open the same Errand again."));
+    expect(recovery).toMatch(softWrappedProse("If the entry could not go back, the Errand keeps it"));
+    expect(recovery).toMatch(softWrappedProse("open the Errand again by its name alone, without `--from-inbox`"));
+  });
+
+  it("describes a start's entry and queue effects in the same clone and between clones", async () => {
+    const strategy = await shipped("reference/strategies/arc/strategy-work-organization.md");
+    const entryPath = section(strategy, "### Entry path", "\n### ");
+    expect(entryPath).toMatch(softWrappedProse("In the same clone, a start refuses an entry that changed after it was read."));
+    expect(entryPath).toMatch(softWrappedProse("the edited version stays in its inbox and the Errand holds the version the start read"));
+    expect(entryPath).toMatch(softWrappedProse("the inbox marks that copy while the Errand is open"));
+    expect(entryPath).toMatch(softWrappedProse("the start makes the same checks before it takes the checkout"));
+    expect(entryPath).toMatch(softWrappedProse("takes its own reference off even when it was re-ranked meanwhile; one re-ranked in another clone stays queued."));
   });
 
   it("captures through the routing verb and routes now without an Errand", async () => {

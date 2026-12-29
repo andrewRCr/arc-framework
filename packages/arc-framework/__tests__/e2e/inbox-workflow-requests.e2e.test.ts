@@ -28,7 +28,7 @@ async function workflow(repo: ErrandRepository, name: string): Promise<string> {
 function command(text: string, pattern: RegExp, values: Record<string, string> = {}): string[] {
   const example = text.match(pattern)?.[1];
   if (example === undefined) throw new Error(`Workflow command missing: ${pattern}`);
-  return (example.match(/<[^>]+>|\S+/gu) ?? []).map(token => values[token] ?? token);
+  return (example.match(/(?:<[^>]+>|[^\s<])+/gu) ?? []).map(token => values[token] ?? token);
 }
 
 function request(text: string, key: string, values: Record<string, string | null>): string {
@@ -273,8 +273,7 @@ it("moves persisted split parts and carries a late edit only after its queue mem
 it("runs the drain's overlap and scratch reports in the current repository", async () => {
   const repo = await errandRepository();
   const text = await workflow(repo, drain);
-  const overlap = command(text, /^ +arc (errand check --target <path>\.\.\. --json)$/mu, { "<path>": "src/index.ts" })
-    .filter(arg => arg !== "...");
+  const overlap = command(text, /^ +arc (errand check --target <path>\.\.\. --json)$/mu, { "<path>...": "src/index.ts" });
   expect(resultJson(await run(repo, overlap))).toMatchObject({ overlaps: [] });
   const scratch = command(text, /`arc (user reconcile-references --json)`/u);
   expect(resultJson(await run(repo, scratch))).toMatchObject({ plan: { scratch: { advisories: [] } } });
@@ -335,4 +334,72 @@ it("binds the planning move and its Shapes change to the approved source version
   expect(resultJson(await settle(reviewed.version), 1)).toMatchObject({ entries: [{ outcome: "left", code: "changed-entry" }] });
   expect(resultJson(await settle(inbound.version))).toMatchObject({ entries: [{ outcome: "removed" }] });
   expect(resultJson(await run(repo, ["inbox", name, "--json"]))).toMatchObject({ entries: [] });
+}, ERRAND_TIMEOUT_MS);
+
+it("rechecks an accepted offer using the completion command and takes only that member", async () => {
+  const repo = await errandRepository();
+  const text = await workflow(repo, "run-errand");
+  const guide = await workflow(repo, choose);
+  await repo.put(projectInbox, `## Inbox\n\n${capture("Initially offered", first)}\n${capture("Reordered first", second)}\n${capture("Already done", third)}`);
+  const before = await listCapture(repo, "project", first);
+  const next = await listCapture(repo, "project", second);
+  const set = async (order: typeof before[]) => {
+    const queue = await readQueue(repo, guide);
+    await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: queue.version,
+      members: order.map(row => ({ inbox: "project", id: row.id, expectedVersion: row.version })) }));
+  };
+  const launch = (row: typeof before, slug: string) => command(text,
+    /`arc (errand open <slug> --from-inbox <nextOffer.key> --expected-version <nextOffer.version> --from-offer --json)`/u,
+    { "<slug>": slug, "<nextOffer.key>": `project:${row.id}`, "<nextOffer.version>": row.version });
+  const done = await listCapture(repo, "project", third);
+  const removed = await run(repo, ["entry", "remove", done.id, "--from", "project", "--expected-version", done.version,
+    "--as", "done", "--reason", "The existing index already covers it", "--json"]);
+  expect(resultJson(removed)).toMatchObject({ entries: [{ id: third, outcome: "removed" }] });
+  const byName = command(text, /`arc (errand open <slug> --from-inbox <personal\|project>:<id> --json)`/u, {
+    "<slug>": "gone", "<personal|project>:<id>": `project:${third}`,
+  });
+  expect(resultJson(await run(repo, byName), 1)).toMatchObject({ outcome: "refused", reason: "entry-gone" });
+  const history = await run(repo, command(text, /`arc (entry removals <id>)`/u, { "<id>": third }));
+  expect(history.exitCode, history.stdout + history.stderr).toBe(0);
+  expect(history.stdout).toContain("The existing index already covers it");
+
+  await set([before, next]);
+  await set([next, before]);
+  const refused = await run(repo, launch(before, "old-offer"));
+  expect(resultJson(refused, 1)).toMatchObject({ outcome: "refused", reason: "offer-changed",
+    currentOffer: { key: `project:${second}`, version: next.version } });
+  expect((await readQueue(repo, guide)).members.map(row => row.id)).toEqual([second, first]);
+  const opened = await run(repo, launch(next, "new-offer"));
+  expect(resultJson(opened)).toMatchObject({ outcome: "applied", operation: "errand-open",
+    allocation: { checkoutPath: repo.root }, identity: { originEntry: `project:${second}` } });
+  expect((await readQueue(repo, guide)).members.map(row => row.id)).toEqual([first]);
+}, ERRAND_TIMEOUT_MS);
+
+it("links only the version the Errand compared and leaves the queued entry on refusal", async () => {
+  const repo = await errandRepository();
+  const text = await workflow(repo, "run-errand");
+  const guide = await workflow(repo, drain);
+  const direct = command(text, /`arc (errand open <slug> --intent <text> --json)`/u, {
+    "<slug>": "link-capture", "<text>": "Check index updates",
+  });
+  expect(resultJson(await run(repo, direct))).toMatchObject({ outcome: "applied" });
+  await repo.put(projectInbox, `## Inbox\n\n${capture("Before link", first)}`);
+  const listed = await listCapture(repo, "project", first);
+  const queue = await readQueue(repo, guide);
+  await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: queue.version,
+    members: [{ inbox: "project", id: first, expectedVersion: listed.version }] }));
+  const source = await repo.read(projectInbox);
+  await repo.put(projectInbox, source.content.replaceAll("Before link", "Revised before link"), source.version);
+  const current = await listCapture(repo, "project", first);
+  const link = (version: string) => command(text,
+    /`arc (errand link <slug> --from-inbox <personal\|project>:<id> --expected-version <version> --json)`/u,
+    { "<slug>": "link-capture", "<personal|project>:<id>": `project:${first}`, "<version>": version });
+  expect(resultJson(await run(repo, link(listed.version)), 1)).toMatchObject({
+    outcome: "refused", reason: "changed-entry", foundVersion: current.version,
+  });
+  expect((await readQueue(repo, guide)).members.map(row => row.id)).toEqual([first]);
+  expect(resultJson(await run(repo, link(current.version)))).toMatchObject({
+    outcome: "applied", operation: "errand-link", allocation: null, identity: { originEntry: `project:${first}` },
+  });
+  expect((await readQueue(repo, guide)).members).toEqual([]);
 }, ERRAND_TIMEOUT_MS);

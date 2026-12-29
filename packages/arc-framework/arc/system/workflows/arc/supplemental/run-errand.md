@@ -15,21 +15,19 @@ arc:
 
 # Workflow: Run Errand
 
-**Session-init entry:** Launch receives `mode: "launch"`, an optional `seed` or `fromInbox`, and `isolate`. Use the
-seed as the concern and pass a supplied `fromInbox` selector unchanged to adoption. Resume receives `mode: "resume"`,
-`subjectKind`, `subjectKey`, and `generation` for the exact checkout session-init selected.
+**Session-init entry:** Launch receives `mode: "launch"`, an optional `seed` or `fromInbox`, and `isolate`. Use the seed
+as the concern and pass a supplied `fromInbox` selector unchanged to adoption, with the `expectedVersion` and
+`fromOffer` that came with it. Resume receives `mode: "resume"`, `subjectKind`, `subjectKey`, and `generation` for the
+exact checkout session-init selected.
 
-Execution body for an **errand** — a single **atomic** concern (one indivisible unit of work, bounded to one
-session) — entered warm from an active session via the `arc-errand` skill, cold via `arc-session` (`--errand`, or
-adopted from session-init's discovery arm), or from a [`drain-inbox`][drain-inbox] hand-off. For the
-boundary between Errands and design units, see [§ Errand Work Class][errand-class].
+An **errand** is one **atomic** concern: an indivisible unit of work bounded to one session. It is entered warm through
+the `arc-errand` skill, cold through `arc-session`, or handed over by [`drain-inbox`][drain-inbox] or
+[`choose-errands`][choose-errands]. [§ Errand Work Class][errand-class] sets its boundary with design units.
 
-**Typically one review increment, often one commit** — but neither bounds the character: a determinate sweep may
-land in several commits, and a large one may be reviewed in a bounded few **in-session** passes (an _extended
-errand_), each its own gate. No task list, no `process-task-loop`. The phases — Launch → Execute → Integrate — are
-re-enterable through the Errand's exact identity and checkout. A full-mode interruption or review tail retains that
-exact identity and checkout without a meta or task list; partial mode must complete, promote, or explicitly abandon
-in the current session.
+It is typically one review increment and often one commit. A determinate sweep may land in several commits, and a large
+one may take a bounded few **in-session** passes (an _extended errand_), each its own gate. No task list, no
+`process-task-loop`. A full-mode interruption or review tail retains the exact identity and checkout; partial mode must
+complete, promote, or explicitly abandon in the current session.
 
 Every state-touching Errand command uses `--json`. For `open` / `materialize`, consume `operation`, `subject`, the
 non-null `allocation` and its exact `checkoutPath`, optional `parentCheckoutPath`, identity/origin settlement
@@ -41,13 +39,12 @@ consume the exact updated subject and identity/origin evidence. For terminal `cl
   in `restorationCheckoutPath`. Only an absence-proving `idempotent` result may have null `subject` and `generation`.
 - On `confirmation-required`, bind the named `operation`, exact `subject`, `generation`, `checkoutPath`, and
   `destructiveEffect`; surface the effect and the retry command from `recommendedPromptText`, then stop. On explicit
-  approval, invoke only that verb-owned retry. The verb re-derives fresh evidence and the supplied generation
-  authorizes only that named act in that request.
+  approval, invoke only that verb-owned retry.
 - On `refused` / `error`, render `recommendedPromptText` and stop.
 
-Promotion is one write owned by [`init-design-unit`][promote-errand]. Consume the typed result rather than
-inspecting the work branch, meta, identity, or marker: continue only from the exact `subject` and `generation` with
-`settlement.state: settled`. Render `recommendedPromptText` and stop on `confirmation-required`, `refused`, or `error`.
+Promotion is one write owned by [`init-design-unit`][promote-errand]. Continue only from the exact `subject` and
+`generation` with `settlement.state: settled`. Render `recommendedPromptText` and stop on `confirmation-required`,
+`refused`, or `error`.
 
 Never reconstruct allocation, terminal authority, preservation, cleanup, or continuation from Git branch shape.
 
@@ -57,13 +54,13 @@ session at that checkout and stop before execution.
 
 ## Launch
 
-1. **Classify — errand vs. design unit.** Apply [classify-design-unit][classify-design-unit] boundary test 1. Show all
-   four record answers for the Owner's call only when one is Yes. Confirm the work is a single **self-evident**
-   concern fitting one session. The design-unit tell is **spec-worthiness**: design worth recording, or a
-   determinate concern large enough to need a durable cross-session plan — route those through
-   [`init-design-unit`][init-design-unit]. A determinate sweep stays an errand however many commits, or in-session
-   passes, it takes. (Execute's promote primer handles scope that _crosses a floor_ mid-execution.) See
-   [§ Errand Work Class][errand-class] for the boundary.
+1. **Check the entry, then classify — errand vs. design unit.** However the work was chosen, check the entry against the
+   code first. When it is already resolved, open no Errand: show what resolved it and ask to remove the entry with
+   `arc entry remove`, as `done`. A queued entry comes off the queue first. Then apply
+   [classify-design-unit][classify-design-unit] boundary test 1. Show all four record answers for the Owner's call only
+   when one is Yes. Confirm the work is a single **self-evident** concern fitting one session. Route work with a design
+   worth recording, or that needs a durable cross-session plan, through [`init-design-unit`][init-design-unit]. A
+   determinate sweep stays an errand however many commits, or in-session passes, it takes.
 
 2. **Check for foreign overlap — apply [`assess-parallel-fit`][assess-parallel-fit] (overlap read only).** Run the
    overlap check against the paths the errand will touch:
@@ -72,30 +69,45 @@ session at that checkout and stop before execution.
    arc errand check --target <path>... --json
    ```
 
-   It emits `{overlaps, reachable}` — which in-flight work items touch the same paths, across worktrees
-   and machines, fresher here than at capture. Apply the method's overlap read (the rubric and the all-owner gate:
-   foreign-owned → coordinate); an errand has no design stage, so the design-load read does not apply. **Advisory,
-   never a gate:** surface any overlap, coordinate or sequence after the other unit integrates, then proceed. If
-   the remote is unreachable the check degrades to local refs and says so.
+   It lists the in-flight work items that touch the same paths, across worktrees and machines. Apply the method's
+   overlap read (the rubric and the all-owner gate: foreign-owned → coordinate). **Advisory, never a gate:** surface any
+   overlap, coordinate or sequence after the other unit integrates, then proceed.
 
 3. **Open or resume the Errand checkout.**
 
    - **Launch mode:** invoke `arc errand open <slug> --intent <text> --json`. Pass a supplied `fromInbox` unchanged as
-     `--from-inbox <personal|project>:<id>`. Render `recommendedPromptText` and use `allocation.checkoutPath`.
-     A warm entry preserves the session home and its design-unit checkout.
-     - **Full protection:** allocate the free primary or a transient and mint the v3 identity. The opening batch
-       takes the inbox version read into the description and drops its queue reference, if any. An edit made
-       after the read stays in the inbox.
+     `--from-inbox <personal|project>:<id>`. For the queue's offer, add `--expected-version <version> --from-offer`; for
+     an entry picked from a listing, the version alone; for one the person only named, neither. Render
+     `recommendedPromptText` and use `allocation.checkoutPath`. A warm entry preserves the session home and its
+     design-unit checkout.
+     - **Full protection:** allocate the free primary or a transient and mint the v3 identity. The opening batch moves
+       the entry into the description and takes its member off the queue.
      - **Partial protection:** occupy the safe free primary without a branch or portable identity. The inbox entry
-       stays until close. If the post-open queue write is refused, ARC reports an error and leaves the Errand open
-       and the reference queued.
-     - **Either mode:** queue removal uses the version read at start. A reference re-ranked afterward stays queued.
-   - **Isolate posture:** when the session was started with `--isolate`, or the developer asks to keep the primary
-     free, add `--isolate` to this and every later `arc errand open` the session makes. Each Errand then gets its
-     own provisioned transient and the primary stays free for another session; partial protection refuses it.
+       stays until close. If the queue write that follows is refused, the Errand stays open: take off the member the
+       error names, and go on.
+     - **Either mode:** the start refuses an entry that changed since that version or while the start ran, and takes its
+       own member off the queue even when it was re-ranked.
+   - **Isolate posture:** when the session was started with `--isolate`, or the developer asks to keep the primary free,
+     add `--isolate` to this and every later `arc errand open` the session makes. Each Errand then gets its own
+     transient checkout; partial protection refuses it.
    - **Resume mode:** consume only the exact current checkout, `subjectKind`, `subjectKey`, and `generation` selected
      by session-init.
      Its derived transient role is the re-entry authority; do not open or materialize another checkout here.
+
+   **A refused start opened nothing.** Follow the remedy in its result:
+
+   - `offer-changed`: show the current offer, if there is one, and start it only when the person accepts it.
+   - `changed-entry`: read and check the entry again. Show the person a change to one they picked, then start at the
+     version found.
+   - `entry-gone`: go by the home named, or find why with `arc entry removals <id>`.
+   - `entry-held` or `entry-in-flight`: name the Errand that holds it, and ask before continuing there.
+   - `entry-moved`: carry the edit to its home with the command given, or remove this copy.
+
+   **A start that failed after its entry moved** says which of three it is. If it was undone, the entry is back in its
+   inbox and off the queue: put the cause right, then start or queue it again. If a checkout or marker stayed behind,
+   follow its remedy and open the same Errand again. If the entry could not go back, the Errand keeps it: put the
+   first cause right and open the Errand again by its name alone, without `--from-inbox`. An abandon refuses until it
+   has a branch.
 
    In Launch mode, execute subsequent commands from `allocation.checkoutPath`; in Resume mode, remain in the selected
    checkout. Retain `parentCheckoutPath` when present as the warm-return parent; terminal results own restoration.
@@ -103,28 +115,25 @@ session at that checkout and stop before execution.
    slug as the list selector, and for `personal` or `project` use the Errand's work-item UID. Under partial protection,
    use the inbox origin entry when one was adopted, or the seed or intent agreed at launch for a direct Errand.
 
-4. **Late inbox adoption, when needed.** If an in-flight ordinary full-mode Errand acquires a matching capture
-   after open, run `arc errand link <slug> --from-inbox <personal|project>:<id> --json`. It moves that entry into the
-   Errand's description and adds the one exact origin back-pointer an otherwise linkable v3 claim takes. Conflicts,
+4. **Late inbox adoption, when needed.** If an in-flight ordinary full-mode Errand acquires a matching capture after
+   open, run `arc errand link <slug> --from-inbox <personal|project>:<id> --expected-version <version> --json`, with the
+   version you compared. It refuses by the codes above. It moves that entry into the Errand's description, takes its
+   member off the queue, and adds the one exact origin back-pointer an otherwise linkable v3 claim takes. Conflicts,
    legacy records, missing captures, and partial mode refuse; never edit the identity or inbox by hand.
 
 ## Execute
 
-Honor the [Review-Increment Invariant][dev-rules-arc]: each review increment's change **accumulates uncommitted**,
-is **reviewed once at its gate**, and is committed only **after** approval — never commit-then-review.
+Honor the [Review-Increment Invariant][dev-rules-arc]: each review increment's change **accumulates uncommitted**, is
+**reviewed once at its gate**, and is committed only **after** approval.
 
-**Most errands are one pass.** Make the change, request `arc check increment`, review, and commit.
+**Extended errand (the exception).** A _determinate_ concern too large to review in one window may be staged into a
+**bounded few in-session passes** — but only when it crosses **neither floor** (no design to author, no durable
+cross-session plan). Propose the split and get approval first; then run each pass as its own increment, tracked
+in-session only, never a task list.
 
-**Extended errand (the exception).** A _determinate_ concern too large to review in one window may be staged into
-a **bounded few in-session passes** — but only when it crosses **neither floor** (no design to author, no durable
-cross-session plan). Propose the split and get approval first ("this is ~N passes — gate at each?"); then run each
-pass as its own increment, tracked in-session only, never a task list. Staging review for ergonomics is not a
-design-unit signal; needing a _durable plan_ is.
-
-**Spec-worthy → promote.** Once any answer in [classify-design-unit][classify-design-unit] boundary test 1 flips
-Yes, stop and continue through the [Promote Errand path][promote-errand]. Design worth recording or a durable
-cross-session plan crosses the floor; that path owns the floor judgment, generation-checked conversion, and capture
-settlement. Do not promote inline.
+**Spec-worthy → promote.** Once any answer in [classify-design-unit][classify-design-unit] boundary test 1 flips Yes,
+stop and continue through the [Promote Errand path][promote-errand], which owns the floor judgment, generation-checked
+conversion, and capture settlement. Do not promote inline.
 
 **A discovered concern** runs the Errand route-to-home door before placement:
 
@@ -148,15 +157,14 @@ undecided; `dismiss` writes nothing.
 
 **Explicit abandon.** On explicit direction to discard a safely preserved generation, invoke
 `arc errand abandon <slug> --json`. A full identity and its local review tail abandon only when the verb proves
-provenance, cleanliness, exact refs, and host disposition. A partial Errand abandons only while its clean primary is
-at the freshly pushed base. On full abandon, an entry held by another open Errand stays with that holder. Report each
-holding Errand and entry ID given in `recommendedPromptText`. Returnable entries go back to the project inbox or
-the abandoner's personal inbox if they came from there. Other returnable entries go to the abandoner's personal
-inbox. A partial abandon leaves its entry in the inbox. Neither puts it back on the queue. Never simulate
-abandonment by deleting a branch, marker, or identity. Consume the typed terminal result above with `subject.kind`
-for the exact full or partial authority and `settlement` for the return disposition.
+provenance, cleanliness, exact refs, and host disposition. A partial Errand abandons only while its clean primary is at
+the freshly pushed base. On full abandon, an entry held by another open Errand stays with that holder. Report each
+holding Errand and entry ID given in `recommendedPromptText`. Returnable entries go back to the project inbox or the
+abandoner's personal inbox if they came from there. Other returnable entries go to the abandoner's personal inbox. A
+partial abandon leaves its entry in the inbox. Neither puts it back on the queue. Consume the typed terminal result
+above with `subject.kind` for the exact full or partial authority and `settlement` for the return disposition.
 
-Run each review increment (one for a typical errand; a few for an extended one):
+Run each review increment:
 
 1. **Build** the change and request `arc check increment` once over its final edits.
 
@@ -490,13 +498,11 @@ On exact no-tracked-change proof or a merge made outside this workflow (full), o
 `arc errand close <slug> --json` and consume the typed terminal result above. Its exact `subject` / `generation`,
 checkout paths, and `settlement` are the sole closure evidence.
 
-- **Full protection** — the verb proves either merged-change-request preservation or an unchanged clean base
-  generation, finalizes the exact v3 identity tail, and reaps refs and any retained checkout safely. It removes
-  nothing from an inbox: the start already moved the entry into the description. A foreign checkout requires the exact
-  generation returned by the verb's confirmation result; no bypass overrides preservation or host/base evidence.
-- **Partial protection** — the completion arm verifies the direct-base result, pops the exact partial role, and
-  removes its origin entry by its ID at the version observed at open, leaving an entry edited since in place and
-  reporting it. It creates no branch, PR, or portable identity.
+- **Full protection** — nothing leaves an inbox here, since the start already moved the entry into the description. A
+  foreign checkout requires the exact generation returned by the verb's confirmation result; no bypass overrides
+  preservation or host/base evidence.
+- **Partial protection** — the verb removes the origin entry at the version observed at open. An entry edited since
+  stays, and is reported.
 
 **Report the landing** from the results you saved and this session's transcript. Count each measure's `identity` once,
 and give an unavailable one its reason in place of a zero. A partial Errand has no review or merge result, so it reports
@@ -510,19 +516,19 @@ the transcript's measures and marks those about reviews as not applicable.
   twice.
 
 Report each supplied `leftOut` and `skipped` queue member by inbox and entry ID with its reason and remedy. Report
-these diagnostics even when `nextOffer` is null.
+these diagnostics even when `nextOffer` is null. A member under `finished` was done with this Errand and needs nothing.
 
 When the current conversation has already agreed one exact next Errand, that named target takes precedence over
-`nextOffer` and needs no additional completion offer. From `restorationCheckoutPath`, confirm a branch-safe `<slug>` and
-run `arc errand open <slug> --from-inbox <personal|project>:<id> --json`. Add `--isolate` under the session's isolate
-posture. Consume the allocation as the new locus. Stop if the target is missing or ambiguous.
+`nextOffer` and needs no additional completion offer. From `restorationCheckoutPath`, check its entry as Launch step 1
+does, confirm a branch-safe `<slug>` and run `arc errand open <slug> --from-inbox <personal|project>:<id> --json`.
+Consume the allocation as the new locus. Stop if the target is missing or ambiguous.
 
-Otherwise, offer only the exact head of the Errand queue in `nextOffer`.
+Otherwise, offer only the entry in `nextOffer`: the first in the queue that is ready now that this Errand has ended.
 
-On acceptance, derive and confirm a branch-safe `<slug>` and run `arc errand open <slug> --from-inbox <nextOffer.key> --json`
-from `restorationCheckoutPath`. Add `--isolate` under the session's isolate posture. Consume the allocation as the new locus.
-On decline, return to the restoration checkout. If the destination is absent, resolve it through `arc locus` before
-continuing. Never substitute or reorder the queue.
+On acceptance, check the entry as Launch step 1 does, derive and confirm a branch-safe `<slug>`, and run
+`arc errand open <slug> --from-inbox <nextOffer.key> --expected-version <nextOffer.version> --from-offer --json` from
+`restorationCheckoutPath`. Consume the allocation as the new locus. On decline, return to the restoration checkout. If
+the destination is absent, resolve it through `arc locus` before continuing. Never substitute or reorder the queue.
 
 **Post-leave merge.** If the merge lands after the session ends, the [finalize pass][finalize-pass] or next session
 re-enters through the identity's owning open or materialize driver, then invokes `arc errand close`. Exact replay is
@@ -535,6 +541,7 @@ idempotent and may return the queue's next offer.
 [finalize-pass]: ../session-lifecycle/session-handoff.md#same-session-finalize-pass
 [dev-rules-arc]: ../../../../system/rules/DEV-RULES.ARC.md
 [drain-inbox]: drain-inbox.md
+[choose-errands]: choose-errands.md
 [init-design-unit]: ../design-unit-lifecycle/planning/init-design-unit.md
 [promote-errand]: ../design-unit-lifecycle/planning/init-design-unit.md#promote-errand-to-design-unit-path
 [commit-format]: ../../../methods/commit-format.md

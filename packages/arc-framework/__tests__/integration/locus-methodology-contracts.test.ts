@@ -200,7 +200,7 @@ describe("locus methodology contracts", () => {
 
       expect(runErrand).toContain("derive and confirm a branch-safe `<slug>`");
       expect(runErrand).toContain(
-        "`arc errand open <slug> --from-inbox <nextOffer.key> --json`",
+        "`arc errand open <slug> --from-inbox <nextOffer.key> --expected-version <nextOffer.version> --from-offer --json`",
       );
     }
   });

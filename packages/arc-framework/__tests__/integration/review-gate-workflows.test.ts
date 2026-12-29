@@ -603,9 +603,15 @@ describe("trusted review-gate workflows", () => {
 
     const complete = sectionBetween(packaged, "### Complete");
     expect(complete).toMatch(softWrappedProse("`closed` is done, so run no second close"));
-    expect(complete).toMatch(
-      softWrappedPattern(/arc errand close <slug> --json[\s\S]*finalizes\s+the\s+exact\s+v3\s+identity\s+tail[\s\S]*reaps\s+refs[\s\S]*removes\s+nothing\s+from\s+an\s+inbox/iu),
-    );
+    expect(complete).toMatch(softWrappedProse(
+      "invoke `arc errand close <slug> --json` and consume the typed terminal result above.",
+    ));
+    expect(complete).toMatch(softWrappedProse(
+      "Its exact `subject` / `generation`, checkout paths, and `settlement` are the sole closure evidence.",
+    ));
+    expect(complete).toMatch(softWrappedProse(
+      "nothing leaves an inbox here, since the start already moved the entry into the description.",
+    ));
     expect(complete).toMatch(
       softWrappedPattern(/conversation[\s\S]*exact\s+next\s+Errand[\s\S]*takes\s+precedence\s+over\s+`nextOffer`[\s\S]*no\s+additional\s+completion\s+offer/iu),
     );

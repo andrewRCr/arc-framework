@@ -1032,35 +1032,36 @@ the free primary and refuses when that checkout is unavailable. Allocation prese
 
 ### Entry path
 
-The [run-errand][run-errand] workflow uses the primary or spawned transient locus returned by the entry verb.
-A full-protection Errand starts with a description for the concern or takes an entry from an inbox. Inbox entry
-moves into the description in the same store batch as the new Errand and removal of the starter's matching queue
-reference. If the entry is edited after the start reads it, the edited version stays in its inbox and the Errand holds
-the version the start read.
+The [run-errand][run-errand] workflow uses the primary or spawned transient locus returned by the entry verb. A
+full-protection Errand starts with a description for the concern or takes an entry from an inbox. Inbox entry moves into
+the description in the same store batch as the new Errand and removal of the starter's matching queue reference. In the
+same clone, a start refuses an entry that changed after it was read. If the entry was edited in another clone meanwhile,
+the edited version stays in its inbox and the Errand holds the version the start read; the inbox marks that copy while
+the Errand is open.
 
-In partial protection the entry stays in its inbox while the Errand runs. Once entry succeeds, ARC drops the
-starter's matching queue reference in its own write. If that write is refused, the Errand stays open, the reference
-stays queued, and ARC reports the error. For entry by ID, close removes the originating entry only at the version
-recorded at start. It leaves and reports an entry edited since start and reports an entry that is already gone.
-Abandon leaves the entry in the inbox.
+In partial protection the start makes the same checks before it takes the checkout, and the entry stays in its inbox
+while the Errand runs. Once entry succeeds, ARC drops the starter's matching queue reference in its own write. If that
+write is refused, the Errand stays open, the reference stays queued, and ARC reports the error. For entry by ID, close
+removes the originating entry only at the version recorded at start. It leaves and reports an entry edited since start
+and reports an entry that is already gone. Abandon leaves the entry in the inbox.
 
-In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries. A
-reference re-ranked after a start reads the queue stays queued. `arc errand queue` lists the references in rank order.
-`arc errand queue set` replaces the whole queue. It refuses, and changes nothing, when the queue is not as it was listed
-or when an entry that joins has changed, moved or started since it was seen. Two clones that place one entry differently
-leave a conflict at their next sync. The listing shows it with both versions, and a set settles it only by naming it.
+In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries. A start
+takes its own reference off even when it was re-ranked meanwhile; one re-ranked in another clone stays queued.
+`arc errand queue` lists the references in rank order. `arc errand queue set` replaces the whole queue. It refuses, and
+changes nothing, when the queue is not as it was listed or when an entry that joins has changed, moved or started since
+it was seen. Two clones that place one entry differently leave a conflict at their next sync. The listing shows it with
+both versions, and a set settles it only by naming it.
 
 ### Batch execution — the sequential drain
 
-A slate of Errands — a housekeep drain, an approved cleanup sweep — executes **sequentially, under one session**:
-the operator scopes and approves the slate up front, then a single agent works it entry by entry, each Errand
-still closing its own review increment, in lockstep to completion. The session uses the main worktree when it is
+A slate of Errands — the entries chosen at a housekeep drain, an approved cleanup sweep — executes **sequentially, under
+one session**: the operator scopes and approves the slate up front, then a single agent works it entry by entry, each
+Errand still closing its own review increment, in lockstep to completion. The session uses the main worktree when it is
 available and an ephemeral worktree when the main worktree is occupied or isolation is preferred. Attention is the
-bottleneck a batch actually contends with — the human is the serial approval gate — so parallel errand execution
-buys little wall-clock while multiplying the tracking burden. Dispatching errand executions to concurrent
-sub-sessions is not the default, and a session per errand is an anti-pattern (the concurrency posture:
-[Concurrent Work Strategy][concurrent-work]). When a drain feels slow, tighten per-errand overhead rather than
-adding parallelism.
+bottleneck a batch actually contends with — the human is the serial approval gate — so parallel errand execution buys
+little wall-clock while multiplying the tracking burden. Dispatching errand executions to concurrent sub-sessions is not
+the default, and a session per errand is an anti-pattern (the concurrency posture: [Concurrent Work
+Strategy][concurrent-work]). When a drain feels slow, tighten per-errand overhead rather than adding parallelism.
 
 ---
 
