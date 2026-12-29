@@ -1,5 +1,6 @@
 /** Observe unopened archive corrections and their repair route without admitting any authored content. */
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { renderRemedyArgument } from "../../../scripts/integration/spine-refusal.js";
 import type { AdoptionObservationRoot } from "./adoption-verdict.js";
 import { inspectProjectionAdoption } from "./adoption-verdict.js";
@@ -9,7 +10,7 @@ import { isExcludedProjectionPath } from "./discovery-exclusions.js";
 import { isProjectionEntryUnsettled } from "./index-file.js";
 import type { FileStat, ProjectionIndex, RecordEntry, RefusedMark } from "./index-schema.js";
 import { pendingFileRequest } from "./pending-request.js";
-import type { ProjectionRootState } from "./process-state.js";
+import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
 import { observeProjectionProtection } from "./protection.js";
 import { gateRead, type ReadGateVerdict } from "./read-gate.js";
 import { isArchivedPath } from "./paths.js";
@@ -35,6 +36,13 @@ export function unopenedArchiveEditMark(checkout: string, path: string, entry: P
   return openingMark(checkout, path, reason);
 }
 
+/** report an archived file's mark, once however many of the command's steps observe the same one */
+export function reportArchiveMark(root: ProjectionRootState, path: string, mark: RefusedMark): void {
+  const diagnostic = { path, copy: null, mark };
+  if (projectionProcessState().diagnostics.some(each => isDeepStrictEqual(each, diagnostic))) return;
+  root.context.report?.(diagnostic);
+}
+
 /**
  * leave an unopened archived file's edit where it is, neither sent nor written over, and report how to keep it. A file
  * that holds no settled edit, such as a missing or emptied one, is left to the ordinary replacement.
@@ -47,7 +55,7 @@ export async function leaveUnopenedArchiveEdit(root: ProjectionRootState, path: 
   const request = pendingFileRequest(root.checkout, path, entry);
   if ((await captureWriteBackFile(root.context, request)).kind !== "read") return false;
   if (await readUnchangedProjectionFile(root.context, request) !== null) return false;
-  root.context.report?.({ path, copy: null, mark: await root.rights?.(request) ?? openingMark(root.checkout, path, EDITED_UNOPENED) });
+  reportArchiveMark(root, path, await root.rights?.(request) ?? openingMark(root.checkout, path, EDITED_UNOPENED));
   return true;
 }
 

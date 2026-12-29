@@ -121,6 +121,17 @@ it("merges an unopened archive edit with a change to the file's own record", asy
   expect(await h.stored()).toMatchObject({ content: "a local opening\nbase\na stored closing\n", conflicts: [] });
 });
 
+it.each([["attachment", "andrew"], ["Markdown file", "andrew"], ["conflicted file", "andrew"], ["attachment", "riley"]] as const)(
+  "has one sync warn once about an unopened edit to an archived %s of %s's, in its refresh and its archive check alike", async (kind, owner) => {
+    const h = await archivedFile(kind, owner), before = await h.stored();
+    await h.edit(); await h.changeItem();
+    const { diagnostics } = await projectionCommand(h.input, ["sync"]);
+    expect(diagnostics.split(`projection: ${h.path}: `)).toHaveLength(2);
+    expect(diagnostics).toContain(owner === "andrew" ? `Run arc edit ${h.path}` : owner);
+    expect(await h.stored()).toEqual(before);
+    expect(await readFile(h.file, "utf8")).toBe(h.edited);
+  });
+
 it("names the owner of another person's archived file edited without opening it", async () => {
   const h = await archivedFile("Markdown file", "bob"), before = await h.stored();
   await h.edit(); await h.changeItem();
