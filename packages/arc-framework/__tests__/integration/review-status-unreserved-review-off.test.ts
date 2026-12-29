@@ -1,15 +1,25 @@
+import { randomUUID } from "node:crypto";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
+import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { recordApprovedAdversarialPass } from "../../src/scripts/review-gate/runtime/adversarial-record-command.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
-import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewPrePublication } from "../../src/handlers/review.js";
+import {
+  handleReviewChunkingResolve, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewPrePublication,
+} from "../../src/handlers/review.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
-import { readSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
-import {
-  LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema,
-} from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { readStoredSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { hostedGhRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
 import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
@@ -18,9 +28,11 @@ import { localReviewResult } from "../helpers/in-process-review.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { cleanupTempDir, DEFAULT_PROMPTS, makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
-const workUnit = "example";
+const workUnit = SlugSchema.parse("example");
 const headRef = "feat/example";
 const repository = "owner/repo";
 const pullRequest = 42;
@@ -38,7 +50,7 @@ function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }
 
-async function candidate(sources: "" | "delegated-agent") {
+async function singleton(sources: "" | "delegated-agent") {
   const cwd = await initInTempRepo(DEFAULT_PROMPTS);
   onTestFinished(() => cleanupTempDir(cwd));
   const gitExec = makeGitExec(cwd);
@@ -61,17 +73,17 @@ async function candidate(sources: "" | "delegated-agent") {
   await git("switch", "-c", headRef);
   const { meta } = await seedWorkUnit(cwd, workUnit, { identity: "test-user", branch: headRef, bind: cwd,
     content: makeMetaFixture(workUnit, { owner: "test-user", branch: headRef, workClass: "Light",
-      priority: "P2", taskList: "tasks-example.md", lastCompleted: "verification",
+      priority: "P2", taskList: "tasks-example.md", lastCompleted: "verification", design: ["spec-example.md"],
       nextTask: "Task 1.1 — Verification complete", nextAction: "verification complete" }),
-    taskList: "# Task List: Example\n\n### `[x]` **1.1 Verification complete**\n",
+    taskList: "# Task List: Example\n\n- **Design:** spec-example.md\n\n### `[x]` **1.1 Verification complete**\n"
+      + "\n## Success Criteria\n\n- [x] The example exports its value.\n",
+    records: [{ kind: "work-item/spec", content: "# Example\n" }],
   });
   await mkdir(join(cwd, "src"), { recursive: true });
   await writeFile(join(cwd, "src", "example.ts"), "export const example = true;\n");
   await git("add", "-A");
   await git("commit", "-m", "Implement example");
   const headSha = await git("rev-parse", "HEAD");
-  const attested = await runHandlerAt(cwd, () => handleAttest(workUnit, { json: true }, machineContext()));
-  expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
   let open = false;
   const host = hostAt({ baseSha, headSha, isOpen: () => open });
   const exec: GitExec = (command, args, options) => command === "gh" ? host(args) : gitExec(command, args, options);
@@ -81,7 +93,7 @@ async function candidate(sources: "" | "delegated-agent") {
     await git("push", "origin", headRef);
     open = true;
   };
-  return { cwd, configure, exec, publishHead, status, owner: meta.reference.owner };
+  return { cwd, configure, exec, publishHead, status, baseSha, headSha, owner: meta.reference.owner };
 }
 
 function hostAt({ baseSha, headSha, isOpen }: { baseSha: string; headSha: string; isOpen: () => boolean }) {
@@ -95,6 +107,11 @@ function hostAt({ baseSha, headSha, isOpen }: { baseSha: string; headSha: string
       head: { ref: headRef, sha: headSha, repo }, base: { ref: "main", sha: baseSha, repo } },
     [`api:repos/${repository}/branches/main`]: { protected: false },
     [`api:repos/${repository}/rules/branches/main?per_page=100`]: [[]],
+    [`api:repos/${repository}/actions/runs?head_sha=${headSha}&per_page=100`]: [{
+      workflow_runs: [{ id: 1, workflow_id: 1, name: "Verify", event: "pull_request", head_sha: headSha,
+        repository: { id: 1, ...repo }, pull_requests: [{ number: pullRequest, head: { sha: headSha }, base: { repo: { id: 1 } } }],
+        run_number: 1, run_attempt: 1, status: "completed", conclusion: "success" }],
+    }],
     [`api:repos/${repository}/commits/${headSha}/check-runs?filter=all&per_page=100`]: [{ check_runs: [] }],
     [`api:repos/${repository}/commits/${headSha}/statuses?per_page=100`]: [[]],
     "api:graphql": { data: { repository: { pullRequest: { reviewDecision: null,
@@ -109,8 +126,9 @@ function hostAt({ baseSha, headSha, isOpen }: { baseSha: string; headSha: string
   };
 }
 
-async function retainLocalAttempt({ cwd, configure, exec }: Awaited<ReturnType<typeof candidate>>) {
-  const invoke = async (handle: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest, request: unknown) => {
+async function retainLocalAttempt({ cwd, configure, exec, baseSha, headSha }: Awaited<ReturnType<typeof singleton>>) {
+  const invoke = async (handle: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest
+    | typeof handleReviewChunkingResolve, request: unknown) => {
     const output: string[] = [];
     const exits: number[] = [];
     await handle("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
@@ -118,34 +136,80 @@ async function retainLocalAttempt({ cwd, configure, exec }: Awaited<ReturnType<t
     expect(exits, output.join("")).toEqual([]);
     return JSON.parse(output.join("")) as unknown;
   };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
+  const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: baseSha, headSha } });
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, {
     schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts,
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", criteriaReaderUnavailable: true,
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] },
   }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const attempt = localReviewResult(prepared.payload, "clean-review", []);
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
     { ...attempt, operationRef: prepared.payload.operationRef }));
   expect(attested).toMatchObject({ state: "attested-current", nextAction: "reduce" });
   await configure("");
+}
+
+async function publishUnreserved(fixture: Awaited<ReturnType<typeof singleton>>) {
+  const reviewed = await runHandlerAt(fixture.cwd, () => handleReviewPrePublication(workUnit,
+    { selfReview: "settled", changeSet: "-" },
+    { readText: async () => JSON.stringify({ changeSetState: "known", ...routingFacts }) },
+    machineContext(), { exec: fixture.exec }));
+  expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
+  expect(JSON.parse(reviewed.stdout)).toMatchObject({ locus: "publication-ready", reservation: null });
+  expect(await readStoredSubmissionBoundary(fixture.cwd, workUnit, { owner: fixture.owner }))
+    .toMatchObject({ locus: "publication-ready", reservation: null });
+  await fixture.publishHead();
 }
 
 it.each([
   ["without a local attempt", false],
   ["with a retained local attempt", true],
 ] as const)("keeps unreserved design-unit status settled after pre-publication with review off, %s", async (_case, retained) => {
-  const fixture = await candidate(retained ? "delegated-agent" : "");
+  const fixture = await singleton(retained ? "delegated-agent" : "");
   if (retained) await retainLocalAttempt(fixture);
-  const reviewed = await runHandlerAt(fixture.cwd, () => handleReviewPrePublication(workUnit,
-    { selfReview: "settled", changeSet: "-" },
-    { readText: async () => JSON.stringify({ changeSetState: "known", ...routingFacts }) },
-    machineContext(), { exec: fixture.exec }));
-  expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
-  expect(JSON.parse(reviewed.stdout)).toMatchObject({ locus: "candidate-publish-ready", reservation: null });
-  expect(await readSubmissionBoundary(fixture.cwd, workUnit, { owner: fixture.owner }))
-    .toMatchObject({ locus: "candidate-publish-ready", reservation: null });
-
-  await fixture.publishHead();
-  expect(await fixture.status()).toMatchObject({
+  else await seedCriteriaWalk(fixture.cwd, fixture.owner);
+  await publishUnreserved(fixture);
+  const status = await fixture.status();
+  expect(status, JSON.stringify(status)).toMatchObject({
     state: "settled", routedObligation: { state: "settled", detail: "No hosted review was reserved across publication." },
   });
-});
+}, 60_000);
+
+it.each(["criteria", "local receipt"] as const)("reports unfinished %s on an unreserved publication until recovery", async interrupted => {
+  const f = await singleton("");
+  const walk = await seedCriteriaWalk(f.cwd, f.owner);
+  await publishUnreserved(f);
+  const context = createReviewCompositionContext({ ...f, workItem: f.owner });
+  const { store, family } = context;
+  if (family.mode !== "stored" || !("artifacts" in walk.value) || f.owner.type !== "work-item" || f.owner.uid === undefined) {
+    throw new Error("Expected a stored singleton review");
+  }
+  const target = await deriveLocalReviewTarget({ ...f, baseRef: "main", repositoryId: await context.projectId() });
+  const { headSha, repositoryId, diffBaseSha } = target;
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target, vehicle: { kind: "work-unit", identity: workUnit },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: f.owner.uid, headSha } }));
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null) throw new Error("Expected a local launch request");
+  const launchId = randomUUID();
+  await createReviewLaunch(store, f.owner, { ...walk.value, id: launchId,
+    recordedAt: new Date(Date.parse(walk.value.recordedAt) + 1).toISOString(), repositoryId, skippedReads: undefined,
+    ...(interrupted === "criteria" ? { criteriaRead: { diffBaseSha, baseTipSha: diffBaseSha } }
+      : { codeRead: { kind: "local", requestId, orderedRead: null, logicalPass: 1, retryGeneration: 0, baseTipSha: diffBaseSha } }),
+  }, []);
+  if (interrupted === "local receipt") await family.ports.outcomes.create(outcome);
+  const pending = await f.status();
+  const expected = interrupted === "criteria" ? { kind: "criteria-read-unfinished", remedy: expect.stringContaining("record it after") }
+    : { kind: "code-read-pending", remedy: expect.stringContaining("arc review local resume") };
+  expect(pending).toMatchObject({ state: "blocked", reason: "review-look-open",
+    routedObligation: { closureBlocker: { launchId, ...expected } } });
+  if (interrupted === "criteria") {
+    const { rubric, pass, report } = adversarialPassFixture("criteria");
+    await recordApprovedAdversarialPass({ schemaVersion: 1, activity: "criteria", workUnit, launchId, rubric, pass, report,
+      stopReason: null, dispositions: [], approvedBy: "test-user", approvedAt: new Date().toISOString() }, { ...f, workItem: f.owner });
+  } else {
+    await recordLocalResultConfirmation(store, f.owner, outcome, new Date().toISOString());
+  }
+  expect(await f.status()).toMatchObject({ state: "settled" });
+}, 60_000);

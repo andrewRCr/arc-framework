@@ -113,9 +113,8 @@ async function measure(scaled: boolean) {
     expect(counted.count({ operation: "history", input: { reference: record.reference } })).toBe(record.reference.kind === "work-item/cut-map" ? 1 : 0);
   }
   for (const record of tracked) {
-    const omitted = record.reference.owner.name === "member-b" && record.reference.kind === "work-item/draft";
     const executorRead = record.reference.owner.name === "origin" && record.reference.kind === "work-item/meta" ? 1 : 0;
-    expect(readCount(record), `${record.reference.kind}:${record.reference.owner.name}`).toBe(acquiredReads(record) + executorRead + (omitted ? 0 : 1));
+    expect(readCount(record), `${record.reference.kind}:${record.reference.owner.name}`).toBe(acquiredReads(record) + executorRead + 1);
   }
   return { additive: summarize(additive, owners), preview: summarize(preparation, owners), apply: summarize(counted.observations(), owners) };
 }

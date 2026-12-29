@@ -53,25 +53,26 @@ it.each((["complete", "incremental"] as const).flatMap(coverage =>
         coverage: "fix-check", outcome: "findings" })) }) });
   expect(projected).toMatchObject({ admittedLogicalPass: logicalPass, ceilingPassCount: 2,
     capPosition: chainAdequate ? "at-ceiling" : "below-ceiling" });
-  const position = `Standard code review — ${coverage === "complete" ? "pass 2"
-    : "fix check, round 4 since pass 2"}${chainAdequate ? " (limit reached)" : ""}, Codex (hosted)`;
+  const position = `Standard code review — ${coverage === "complete" ? "" : "fix check, round 4, "}complete passes 2 of ${ceiling}`
+    + `${chainAdequate ? " (limit reached)" : ""}, Codex (hosted)`;
   expect(projected.summaryText).toContain(`${position}. `);
   expect(projected.summaryText).not.toContain(`pass ${logicalPass}`);
-  expect(projected.summaryText).toContain(!chainAdequate ? "needs standard complete pass 3"
-    : coverage === "complete" ? "needs a fix check, round 1 since pass 2" : "needs a fix check, round 5 since pass 2");
+  expect(projected.summaryText).toContain(!chainAdequate ? "needs another standard complete pass"
+    : coverage === "complete" ? "needs a fix check, round 1" : "needs a fix check, round 5");
   expect(projected.positionText).toBe(position);
-  expect(projected.nextActivityText).toBe(!chainAdequate ? "standard complete pass 3"
-    : `fix check, round ${coverage === "complete" ? 1 : 5} since pass 2, where its chain is proven`);
+  expect(projected.nextActivityText).toBe(!chainAdequate ? "another standard complete pass"
+    : `fix check, round ${coverage === "complete" ? 1 : 5}, where its chain is proven`);
 });
 
-it("marks a pass past the configured limit as over it without naming the limit", () => {
-  const result = findingsHostedResult(["major"]);
+it("marks a pass past the configured limit as over it with the count against the ceiling", () => {
+  const original = findingsHostedResult(["major"]);
+  const result = { ...original, admission: { ...original.admission, logicalPass: 12 } };
   const approved = approvedRecord(result, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
   const proposal = proposeDispositionSet(approved.approvedDispositionLineage[0]!.approvedDisposition.dispositionSet);
   const projected = projectProvisionalPassAssessment({ proposal, result, lane: "standard",
     admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: 2,
     standardFacts: provisionalPassFactsFixture({ completePasses: 3, ceiling: 2 }) });
   expect(projected.capPosition).toBe("above-ceiling");
-  expect(projected.positionText).toBe("Standard code review — pass 3 (over limit), Codex (hosted)");
-  expect(projected.summaryText).not.toMatch(/ of \d|limit 2/u);
+  expect(projected.positionText).toBe("Standard code review — complete passes 3 of 2 (over limit), Codex (hosted)");
+  expect(projected.summaryText).not.toMatch(/pass (?:12|13)\b/u);
 });

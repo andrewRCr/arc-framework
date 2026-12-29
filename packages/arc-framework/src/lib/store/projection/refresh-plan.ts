@@ -4,7 +4,7 @@ import { loadFormerProjectionOwner, planOwnerRefresh } from "./refresh-owners.js
 import type { HistoryEntry } from "../contract.js";
 import { recordReferences, sameOwner, sameReference, type OwnerIdentity, type RecordReference, type StateVersion } from "../identity.js";
 import type { StoreRecord } from "../read.js";
-import { isClaimedProjectionOwner, projectionRecordPath } from "./desired-paths.js";
+import { isClaimedPrimary, projectionRecordPath } from "./desired-paths.js";
 import { familyOf } from "../catalog.js";
 import { projectionListingComplete, projectionListingDiagnostics } from "./inventory.js";
 import { planProjectionRebuild } from "./refresh-rebuild.js";
@@ -108,7 +108,7 @@ async function planChangedRecord(input: ProjectionRefreshPlanInput, plan: Projec
     return true;
   }
   const primary = located.result;
-  const own = primary?.placement?.kind === "active" && isClaimedProjectionOwner(input.root, primary.reference.owner) ? primary.reference.owner : null;
+  const own = primary?.placement?.kind === "active" && isClaimedPrimary(input.root, primary.reference) ? primary.reference.owner : null;
   if (routedToOwnerRefresh(input, owners, primary, own)) return false;
   // A paused item stays out of the view even while the index still holds one of its records.
   const visible = primary !== null && Object.values(input.index.entries).some(entry => entry.kind === "record"

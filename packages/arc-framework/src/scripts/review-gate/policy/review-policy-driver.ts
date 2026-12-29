@@ -2,11 +2,6 @@
 
 import { z } from "zod";
 
-import {
-  GitObjectIdSchema,
-  ReviewCanonicalDigestSchema,
-  ReviewIdentifierSchema,
-} from "../core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
 import { ReviewScopeModeSchema } from "../core/review-primitives.js";
 import {
@@ -16,18 +11,23 @@ import {
 import {
   VerifiedTerminalReviewSignalSchema,
   InternalVerifiedTerminalReviewSignalSchema,
+  isMaterialSeverity,
+  projectReviewLaneOffer,
+  ReviewLaneOfferSchema,
   type VerifiedTerminalReviewSignal,
 } from "../core/review-convergence.js";
 import {
   ReviewAdditionalPassAuthorizationSchema,
   ReviewPolicyTargetSchema,
   invalidAdditionalPassReason,
+  ReviewAdditionalPassJudgmentSchema,
   isConvergedFixCheckCompleteSuccessor,
   verifiedAdditionalPassPredecessor,
 } from "./review-additional-pass.js";
 export { ReviewAdditionalPassAuthorizationSchema } from "./review-additional-pass.js";
 export type { ReviewAdditionalPassAuthorization } from "./review-additional-pass.js";
-import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema, StandardReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema, StandardReviewCeilingOverrideSchema,
+  projectedCeilingPass } from "./review-ceiling-override.js";
 export { ReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 export type { ReviewCeilingOverride } from "./review-ceiling-override.js";
 import {
@@ -37,7 +37,8 @@ import {
 } from "./review-terminus.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 import { HostedRequestActionSchema } from "../hosted/request.js";
-import { changeRequestContinuation, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
+import { changeRequestContinuation, LaterReviewSourceSchema, REVIEW_SOURCE_CAPABILITIES, selectReviewSources,
+  sourceAwaitingPullRequest, sourceDiagnostic } from "./review-source-eligibility.js";
 export { sourceDiagnostic } from "./review-source-eligibility.js";
 import { ReviewNextPassContextSchema, incrementalNextPass, nextLookCoverage, validateReviewNextPassContext,
   withCeilingFixCheck } from "./review-next-pass-schema.js";
@@ -67,17 +68,26 @@ interface ReviewPassProgressInput {
   completedPasses: number;
   attempts: readonly ReviewAttempt[];
   scopeSelection?: { mode: z.infer<typeof ReviewScopeModeSchema> };
-  additionalPassAuthorization?: { precedingProducerId: string };
+  additionalPassAuthorization?: { precedingProducerId?: string };
   verifiedTerminalSignal?: VerifiedTerminalReviewSignal;
+  heldAdditionalPass?: true;
+  terminus?: unknown;
+}
+
+function hasHeadBoundStop(request: ReviewPassProgressInput): boolean {
+  const { terminus } = request;
+  return typeof terminus === "object" && terminus !== null && "owner" in terminus && terminus.owner !== undefined;
 }
 
 function lastEligibleAttempt(request: ReviewPassProgressInput): ReviewAttempt | undefined {
   const predecessor = verifiedAdditionalPassPredecessor(request);
   if (predecessor !== undefined) return predecessor;
   const scope = request.scopeSelection?.mode ?? "whole-target";
+  const ignoreStale = hasHeadBoundStop(request) || request.heldAdditionalPass === true;
   for (let index = request.attempts.length - 1; index >= 0; index -= 1) {
     const attempt = request.attempts[index];
     if (attempt !== undefined
+      && !(ignoreStale && attempt.outcome === "stale-target")
       && sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest, "stored-attempt") === null) {
       return attempt;
     }
@@ -245,9 +255,14 @@ export const ReviewPolicyCommandRequestSchema = z.strictObject({
 }).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
 export type ReviewPolicyCommandRequest = z.infer<typeof ReviewPolicyCommandRequestSchema>;
 
+/** choose one Errand act or omit it for ordinary lane routing */
+export const ErrandReviewActSchema = z.enum(["push", "merge"]);
+
 /** Live resolve requests carry the standard lane. Stored requests use the shared schema. */
 export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
+  errandAct: ErrandReviewActSchema.optional(),
+  localCodeReaderUnavailable: z.literal(true).optional(),
   lane: z.literal("standard"),
   invocation: StandardReviewSourceInvocationSchema.optional(),
   attempts: z.array(StandardReviewAttemptSchema).readonly(),
@@ -281,13 +296,7 @@ export const ReviewLaneJudgmentSchema = z.strictObject({
   scopeMode: ReviewScopeModeSchema.optional(),
   invocation: StandardReviewSourceInvocationSchema.optional(),
   ceilingOverride: ReviewCeilingJudgmentSchema.optional(),
-  additionalPassAuthorization: z.strictObject({
-    headSha: GitObjectIdSchema,
-    precedingProducerId: ReviewIdentifierSchema,
-    completedPasses: CompletedReviewPassCountSchema,
-    nextPass: ReviewPassSchema,
-    decisionKey: ReviewCanonicalDigestSchema.optional(),
-  }).readonly().optional(),
+  additionalPassAuthorization: ReviewAdditionalPassJudgmentSchema.optional(),
   terminus: OwnerAcceptedReviewTerminusJudgmentSchema.optional(),
 }).readonly();
 export type ReviewLaneJudgment = z.infer<typeof ReviewLaneJudgmentSchema>;
@@ -300,6 +309,7 @@ function validateConfiguredAttempts(
   const scope = request.scopeSelection?.mode ?? "whole-target";
   const predecessor = verifiedAdditionalPassPredecessor(request);
   for (const [attemptIndex, attempt] of request.attempts.entries()) {
+    if ((hasHeadBoundStop(request) || request.heldAdditionalPass === true) && attempt.outcome === "stale-target") continue;
     const sourceIndex = request.sources.indexOf(attempt.sourceId);
     const diagnostic = sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest);
     const historicalScopeAttempt = diagnostic?.code === "source-scope-ineligible"
@@ -345,12 +355,22 @@ export const ReviewPolicyRequestSchema = z.strictObject({
   verifiedTerminalSignal: InternalVerifiedTerminalReviewSignalSchema.optional(),
   nextPassContext: ReviewNextPassContextSchema.optional(),
   chosenCoverage: z.enum(["complete", "incremental"]).optional(),
+  localCodeReaderUnavailable: z.literal(true).optional(),
+  laterReadSource: ReviewSourceIdSchema.optional(),
   /** Repository-proven settlement of the terminal findings response; never a command input. */
   terminalResponseSettled: z.literal(true).optional(),
   /** Backend context supplied by the owning composition; never a command input. */
   stateOffBranch: z.literal(true).optional(),
   /** Repository-proven: the invoking checkout is the subject's own Errand; never a command input. */
   errandVehicle: z.literal(true).optional(),
+  /** An outstanding additional pass read from the owning change's review decisions. */
+  heldAdditionalPass: z.literal(true).optional(),
+  /** attempt identities derived from the owning review inventory */
+  passNumbers: z.strictObject({
+    next: ReviewPassSchema,
+    current: ReviewPassSchema.optional(),
+    terminal: ReviewPassSchema.optional(),
+  }).optional(),
 }).superRefine((request, context) => {
   validatePolicyCommandInput(request, context);
   validateVerifiedTerminalSignal(request, context);
@@ -373,7 +393,7 @@ export const ReviewPolicyRequestSchema = z.strictObject({
         message: "explicit selection must name a configured standard-review source",
         path: ["invocation", "sourceId"], params: { reviewPolicySourceSelection: "unconfigured" },
       });
-    } else if (selectedSourceIndex < previousSourceIndex
+    } else if (request.heldAdditionalPass !== true && selectedSourceIndex < previousSourceIndex
       && !request.attempts.some((attempt) => attempt.sourceId === selectedSourceId)) {
       context.addIssue({
         code: "custom",
@@ -388,6 +408,8 @@ export type ReviewPolicyRequest = z.infer<typeof ReviewPolicyRequestSchema>;
 const ReviewResolveHeaderShape = {
   schemaVersion: z.literal(1),
   mode: z.literal("review-resolve"),
+  laterRead: LaterReviewSourceSchema.optional(),
+  laneOffer: ReviewLaneOfferSchema.optional(),
   diagnostics: z.array(z.strictObject({
     code: z.string().min(1),
     message: z.string().min(1),
@@ -642,9 +664,41 @@ function ownerAcceptedEnvelope(
  * @returns A strict transition envelope naming the next allowed action.
  */
 export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
-  const request = ReviewPolicyRequestSchema.parse(input);
+  const parsed = ReviewPolicyRequestSchema.parse(input);
+  const request: ReviewPolicyRequest = parsed.heldAdditionalPass !== true ? parsed : { ...parsed, chosenCoverage: "complete",
+    ...(parsed.nextPassContext === undefined ? {} : { nextPassContext: { ...parsed.nextPassContext, incremental: null } }) };
   const scope = request.scopeSelection?.mode ?? "whole-target";
   const lastAttempt = lastEligibleAttempt(request);
+  const result = reviewPolicyGuard(request, scope, lastAttempt)
+    ?? projectReviewAttemptPolicy(request, scope, lastAttempt)
+    ?? (request.terminus === undefined || request.heldAdditionalPass === true
+      ? resolveNextReviewPass(request, scope) : ownerAcceptedEnvelope(request, scope));
+  if (request.heldAdditionalPass === true || result.state === "owner-accepted" || result.state === "no-op") return result;
+  const offer = terminalLaneOffer(request, result.state) ?? request.nextPassContext?.successorOffer;
+  return offer === undefined ? result : { ...result, laneOffer: offer };
+}
+
+function terminalLaneOffer(request: ReviewPolicyRequest, state: ReviewResolveEnvelope["state"]) {
+  const signal = request.verifiedTerminalSignal;
+  if (signal === undefined || state === "invalid-override" || request.nextPassContext?.endsOnResponse === true) return undefined;
+  const { critical, major } = request.nextPassContext?.codeBar ?? signal.materialFindings ?? {
+    critical: signal.maxConfirmedSeverity === "critical" ? 1 : 0, major: signal.maxConfirmedSeverity === "major" ? 1 : 0,
+  };
+  const sources = request.nextPassContext?.completePassSources ?? (request.configuredSources ?? request.sources)
+    .filter(source => sourceDiagnostic(source, "standard", "whole-target", request.target.pullRequest) === null);
+  const route = request.nextPassContext?.laterRead === undefined ? undefined : selectReviewSources(request).laterRead;
+  const localFixRead = request.nextPassContext?.codeBar?.localFixReads === true
+    || (request.nextPassContext?.laterRead === "fix" && route?.kind === "local");
+  return projectReviewLaneOffer({ critical, major, sources, localFixRead, retrigger: request.standardReview.retrigger,
+    atCeiling: ceilingPassCount(request) >= request.maxPasses,
+    requiredHostedRead: request.nextPassContext?.laterRead === "fix" && route?.kind === "hosted",
+    refusedCompletion: route?.kind === "local" && request.heldAdditionalPass !== true ? undefined : signal.refusedCompletion });
+}
+
+type PolicyScope = z.infer<typeof ReviewScopeModeSchema>;
+
+function reviewPolicyGuard(request: ReviewPolicyRequest, scope: PolicyScope, lastAttempt: ReviewAttempt | undefined):
+ReviewResolveEnvelope | undefined {
   if (request.scopeSelection !== undefined
     && !sameTarget(request.scopeSelection.target, request.target)) {
     return resolveEnvelope({
@@ -661,7 +715,8 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: "The selected review scope does not belong to the current target.",
     }]);
   }
-  if (request.sources.length === 0 || request.standardReview.obligation === "exempt") {
+  const headBoundStop = hasHeadBoundStop(request);
+  if ((request.sources.length === 0 && !headBoundStop) || request.standardReview.obligation === "exempt") {
     return resolveEnvelope({
       state: "no-op",
       nextAction: "none",
@@ -674,14 +729,16 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
     });
   }
   const invalidOverrideReason = resolveInvalidOverrideReason(request)
-    ?? invalidAdditionalPassReason({
+    ?? (request.heldAdditionalPass === true ? null : invalidAdditionalPassReason({
       target: request.target,
       completedPasses: request.completedPasses,
       authorization: request.additionalPassAuthorization,
+      nextLogicalPass: request.passNumbers?.next,
       terminal: lastAttempt,
       signal: request.verifiedTerminalSignal,
+      carriedPredecessor: request.nextPassContext?.carriedPredecessor,
       successor: request,
-    });
+    }));
   if (invalidOverrideReason !== null) {
     return resolveEnvelope({
       state: "invalid-override",
@@ -698,9 +755,12 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `The review ceiling override is invalid: ${invalidOverrideReason}.`,
     }]);
   }
-  const ceilingOverrideApplied = !incrementalNextPass(request) && (request.ceilingOverride !== undefined
-    || (request.additionalPassAuthorization !== undefined
-      && ceilingPassCount(request) >= request.maxPasses));
+  return undefined;
+}
+
+function projectReviewAttemptPolicy(request: ReviewPolicyRequest, scope: PolicyScope, lastAttempt: ReviewAttempt | undefined):
+ReviewResolveEnvelope | undefined {
+  const headBoundStop = hasHeadBoundStop(request);
   if (lastAttempt?.outcome === "partial" && scope === "chunked") {
     return resolveEnvelope({
       state: "chunk-pending",
@@ -709,14 +769,16 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
         lane: request.lane,
         scope,
         sourceId: lastAttempt.sourceId,
-        pass: request.completedPasses + 1,
+        pass: request.passNumbers?.current ?? request.completedPasses + 1,
         completedPasses: request.completedPasses,
         consumedPass: false,
         attemptedSources: request.attempts,
       },
     });
   }
-  if (lastAttempt !== undefined && isBlockingReviewOutcome(lastAttempt.outcome)) {
+  if (lastAttempt !== undefined && isBlockingReviewOutcome(lastAttempt.outcome)
+    && !(headBoundStop && lastAttempt.outcome === "terminal-failure"
+      && REVIEW_SOURCE_CAPABILITIES[lastAttempt.sourceId]?.requiresPullRequest === true)) {
     return resolveEnvelope({
       state: "blocked",
       nextAction: "stop",
@@ -733,72 +795,71 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `Review source '${lastAttempt.sourceId}' returned ${lastAttempt.outcome}.`,
     }]);
   }
-  if (lastAttempt !== undefined
-    && (lastAttempt.outcome === "clean" || lastAttempt.outcome === "findings")) {
-    const pass = request.completedPasses;
-    const signal = request.verifiedTerminalSignal;
-    if (signal === undefined) {
-      throw new Error("terminal attempt requires a verified terminal signal");
-    }
-    if (!signal.coverageAdequate && request.terminus !== undefined && request.nextPassContext?.responseDue === false) {
-      return ownerAcceptedEnvelope(request, scope);
-    }
-    if (!signal.coverageAdequate
-      && !(request.additionalPassAuthorization !== undefined && isConvergedFixCheckCompleteSuccessor(request))) {
-      return resolveEnvelope({
-        state: "coverage-required",
-        nextAction: "select-coverage",
-        payload: {
-          lane: request.lane,
-          scope,
-          sourceId: lastAttempt.sourceId,
-          pass,
-          completedPasses: request.completedPasses,
-          consumedPass: true,
-          attemptedSources: request.attempts,
-          verifiedTerminalSignal: projectTerminalSignal(signal),
-          responseRequired: request.nextPassContext?.responseDue ?? lastAttempt.outcome === "findings",
-        },
-      });
-    }
-    const materialFix = lastAttempt.outcome === "findings" && signal.materialFix;
-    if (materialFix && !request.terminalResponseSettled) {
-      return resolveEnvelope({
-        state: "findings",
-        nextAction: "respond",
-        payload: {
-          lane: request.lane,
-          scope,
-          sourceId: lastAttempt.sourceId,
-          pass,
-          completedPasses: request.completedPasses,
-          consumedPass: true,
-          attemptedSources: request.attempts,
-          verifiedTerminalSignal: projectTerminalSignal(signal),
-          postResponseAction: "resolve-next-pass",
-        },
-      });
-    }
-    if (request.additionalPassAuthorization === undefined
-      && !(materialFix && request.terminalResponseSettled)) {
-      return resolveEnvelope({
-        state: "pass-complete",
-        nextAction: "none",
-        payload: {
-          lane: request.lane,
-          scope,
-          sourceId: lastAttempt.sourceId,
-          pass,
-          completedPasses: request.completedPasses,
-          consumedPass: true,
-          attemptedSources: request.attempts,
-          verifiedTerminalSignal: projectTerminalSignal(signal),
-        },
-      });
-    }
+  if (lastAttempt?.outcome === "clean" || lastAttempt?.outcome === "findings") {
+    return projectConcludedAttempt(request, scope, lastAttempt, headBoundStop);
   }
-  if (request.terminus !== undefined) return ownerAcceptedEnvelope(request, scope);
-  const selection = selectReviewSources(withCeilingFixCheck(request, ceilingPassCount(request) >= request.maxPasses));
+  return undefined;
+}
+
+function projectConcludedAttempt(request: ReviewPolicyRequest, scope: PolicyScope,
+  lastAttempt: Extract<ReviewAttempt, { reviewOperationId: string }>, headBoundStop: boolean): ReviewResolveEnvelope | undefined {
+  const signal = request.verifiedTerminalSignal;
+  if (signal === undefined) throw new Error("terminal attempt requires a verified terminal signal");
+  if (request.heldAdditionalPass === true) return undefined;
+  const responseDue = request.nextPassContext?.responseDue ?? lastAttempt.outcome === "findings";
+  if (!signal.coverageAdequate && request.terminus !== undefined && request.nextPassContext?.responseDue === false) {
+    return ownerAcceptedEnvelope(request, scope);
+  }
+  const freshRead = signal.refusedCompletion === true || request.nextPassContext?.laterRead !== undefined;
+  if (freshRead && (!responseDue || request.terminalResponseSettled)) return undefined;
+  const payload = { lane: request.lane, scope, sourceId: lastAttempt.sourceId, consumedPass: true as const,
+    pass: request.passNumbers?.terminal ?? request.completedPasses, completedPasses: request.completedPasses,
+    attemptedSources: request.attempts, verifiedTerminalSignal: projectTerminalSignal(signal) };
+  if (needsCoverageSelection(request, signal)) return resolveEnvelope({
+    state: "coverage-required", nextAction: "select-coverage", payload: { ...payload, responseRequired: responseDue },
+  });
+  const missedBar = missesFullFinalBar(request, signal);
+  if (responseBlocksSuccessor(request, lastAttempt, signal, missedBar, responseDue)) return resolveEnvelope({
+    state: "findings", nextAction: "respond", payload: { ...payload, postResponseAction: "resolve-next-pass" },
+  });
+  if (missedBar || signal.materialFix || request.additionalPassAuthorization !== undefined) return undefined;
+  return headBoundStop ? ownerAcceptedEnvelope(request, scope)
+    : resolveEnvelope({ state: "pass-complete", nextAction: "none", payload });
+}
+
+function needsCoverageSelection(request: ReviewPolicyRequest, signal: NonNullable<ReviewPolicyRequest["verifiedTerminalSignal"]>) {
+  return !signal.coverageAdequate && signal.refusedCompletion !== true
+    && !(request.additionalPassAuthorization !== undefined && isConvergedFixCheckCompleteSuccessor(request));
+}
+
+function missesFullFinalBar(request: ReviewPolicyRequest, signal: NonNullable<ReviewPolicyRequest["verifiedTerminalSignal"]>) {
+  const { codeBar: bar, endsOnResponse } = request.nextPassContext ?? {};
+  return request.standardReview.retrigger === "full-final" && endsOnResponse !== true
+    && (bar === undefined ? isMaterialSeverity(signal.maxConfirmedSeverity) : bar.critical + bar.major > 0);
+}
+
+function responseBlocksSuccessor(request: ReviewPolicyRequest, attempt: ReviewAttempt,
+  signal: NonNullable<ReviewPolicyRequest["verifiedTerminalSignal"]>, missedBar: boolean, responseDue: boolean) {
+  return attempt.outcome === "findings" && !request.terminalResponseSettled
+    && (signal.materialFix || (responseDue && (missedBar || signal.refusedCompletion === true)));
+}
+
+function resolveNextReviewPass(request: ReviewPolicyRequest, scope: PolicyScope): ReviewResolveEnvelope {
+  const selection = selectReviewSources(request.nextPassContext?.laterRead === undefined
+    ? withCeilingFixCheck(request, ceilingPassCount(request) >= request.maxPasses) : request);
+  const selected = selection.laterRead?.kind === "hosted" || request.verifiedTerminalSignal?.refusedCompletion === true
+    ? { ...request, chosenCoverage: selection.laterRead?.kind === "local" ? "incremental" as const : "complete" as const }
+    : selection.laterRead?.kind === "local" && request.chosenCoverage === undefined
+      ? { ...request, chosenCoverage: "incremental" as const } : request;
+  const result = resolveSelectedReviewPass(selected, scope, selection);
+  return selection.laterRead === undefined ? result : { ...result, laterRead: selection.laterRead };
+}
+
+function resolveSelectedReviewPass(request: ReviewPolicyRequest, scope: PolicyScope,
+  selection: ReturnType<typeof selectReviewSources>): ReviewResolveEnvelope {
+  const ceilingOverrideApplied = !incrementalNextPass(request) && (request.ceilingOverride !== undefined
+    || ((request.additionalPassAuthorization !== undefined || request.heldAdditionalPass === true)
+      && ceilingPassCount(request) >= request.maxPasses));
   if (selection.refusal !== null) return sourceSelectionRefusal(request, scope, selection.refusal);
   if (ceilingPassCount(request) >= request.maxPasses
     && !incrementalNextPass(request) && !ceilingOverrideApplied) {
@@ -814,7 +875,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
           target: request.target,
           lane: request.lane,
           exhaustedPassCount: request.completedPasses,
-          nextPass: request.completedPasses + 1,
+          nextPass: nextLookPass(request),
         },
       },
     }, [{
@@ -822,34 +883,15 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `The ${request.lane} lane has exhausted its configured pass ceiling.`,
     }]);
   }
-  const selectedSourceId = request.invocation?.mode === "force"
-    ? request.invocation.sourceId
-    : undefined;
+  return resolveSelectedReviewSource(request, scope, selection, ceilingOverrideApplied);
+}
+
+function resolveSelectedReviewSource(request: ReviewPolicyRequest, scope: PolicyScope,
+  selection: ReturnType<typeof selectReviewSources>, ceilingOverrideApplied: boolean): ReviewResolveEnvelope {
+  const selectedSourceId = request.invocation?.mode === "force" ? request.invocation.sourceId : undefined;
+  const refused = forcedSourceRefusal(request, scope, selectedSourceId);
+  if (refused !== undefined) return refused;
   const effectiveSources = selection.sources;
-  const selectedSourceDiagnostic = selectedSourceId === undefined
-    ? null
-    : sourceDiagnostic(selectedSourceId, request.lane, scope, request.target.pullRequest);
-  if (selectedSourceId !== undefined
-    && selectedSourceDiagnostic !== null
-    && selectedSourceDiagnostic.code !== "source-awaits-change-request") {
-    return resolveEnvelope({
-      state: "unavailable",
-      nextAction: "stop",
-      payload: {
-        lane: request.lane,
-        scope,
-        consumedPass: false,
-        attemptedSources: request.attempts,
-        ineligibleSources: [selectedSourceId],
-      },
-    }, [
-      selectedSourceDiagnostic,
-      {
-        code: "selected-source-ineligible",
-        message: `Explicitly selected review source '${selectedSourceId}' cannot satisfy this review request.`,
-      },
-    ]);
-  }
   const sourceDiagnostics = new Map(effectiveSources.map((sourceId) => [
     sourceId,
     sourceDiagnostic(sourceId, request.lane, scope, request.target.pullRequest),
@@ -861,17 +903,9 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   const safelyAttempted = new Set(request.attempts
     .filter((attempt) => isSafeUnavailable(attempt.outcome))
     .map((attempt) => attempt.sourceId));
-  const reservedHostedSource = scope === "whole-target"
-    && request.target.pullRequest === null
-    ? effectiveSources.find((sourceId) =>
-        !safelyAttempted.has(sourceId)
-        && REVIEW_SOURCE_CAPABILITIES[sourceId]?.requiresPullRequest === true)
-    : undefined;
-  const firstAvailableSource = effectiveSources.find((sourceId) =>
-    !safelyAttempted.has(sourceId) && sourceDiagnostics.get(sourceId) === null);
-  if (reservedHostedSource !== undefined
-    && (firstAvailableSource === undefined
-      || effectiveSources.indexOf(reservedHostedSource) < effectiveSources.indexOf(firstAvailableSource))) {
+  const reservedHostedSource = sourceAwaitingPullRequest({ sources: effectiveSources, passedOver: safelyAttempted,
+    lane: request.lane, scope, pullRequest: request.target.pullRequest });
+  if (reservedHostedSource !== undefined) {
     return resolveEnvelope({
       state: "awaiting-change-request",
       nextAction: "open-change-request",
@@ -882,8 +916,8 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
         attemptedSources: request.attempts,
         waitingSources: [reservedHostedSource],
       },
-    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource), request.completedPasses,
-      selectedSourceId === reservedHostedSource ? selectedSourceId : undefined));
+    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource),
+      { headSha: request.target.headSha, sourceId: reservedHostedSource }));
   }
   if (ineligibleSources.length === effectiveSources.length) {
     return resolveEnvelope({
@@ -935,7 +969,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       lane: request.lane,
       scope,
       sourceId,
-      pass: request.completedPasses + 1,
+      pass: nextLookPass(request),
       maxPasses: request.maxPasses,
       ...(coverage === null ? {} : { coverage }),
       consumedPass: false,
@@ -946,8 +980,23 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   }, diagnostics);
 }
 
+function forcedSourceRefusal(request: ReviewPolicyRequest, scope: PolicyScope, sourceId: string | undefined) {
+  if (sourceId === undefined) return undefined;
+  const diagnostic = sourceDiagnostic(sourceId, request.lane, scope, request.target.pullRequest);
+  if (diagnostic === null || diagnostic.code === "source-awaits-change-request") return undefined;
+  return resolveEnvelope({
+    state: "unavailable", nextAction: "stop",
+    payload: { lane: request.lane, scope, consumedPass: false, attemptedSources: request.attempts, ineligibleSources: [sourceId] },
+  }, [diagnostic, { code: "selected-source-ineligible",
+    message: `Explicitly selected review source '${sourceId}' cannot satisfy this review request.` }]);
+}
+
 function ceilingPassCount(request: ReviewPolicyRequest): number {
   return request.nextPassContext?.completePasses ?? 0;
+}
+
+function nextLookPass(request: ReviewPolicyRequest): number {
+  return request.passNumbers?.next ?? request.completedPasses + 1;
 }
 
 function resolveInvalidOverrideReason(
@@ -963,11 +1012,13 @@ function resolveInvalidOverrideReason(
   const terminalPassRecorded = lastAttempt !== undefined
     && (lastAttempt.outcome === "clean" || lastAttempt.outcome === "findings")
     && (scope !== "chunked" || lastAttempt.chunkSeriesComplete === true);
-  const overrideBasePasses = request.completedPasses - (terminalPassRecorded ? 1 : 0);
-  if (override.exhaustedPassCount !== overrideBasePasses) return "pass-count-mismatch";
-  if (override.nextPass !== overrideBasePasses + 1) return "next-pass-mismatch";
-  const terminalComplete = terminalPassRecorded
-    && request.verifiedTerminalSignal?.effectiveCoverage === "complete";
+  // a grant given after the recorded pass is for the next one, and an earlier grant was spent on the recorded pass
+  const spent = terminalPassRecorded && override.exhaustedPassCount < request.completedPasses;
+  if (override.exhaustedPassCount !== request.completedPasses - (spent ? 1 : 0)) return "pass-count-mismatch";
+  if (override.nextPass !== projectedCeilingPass({ completedPasses: request.completedPasses, nextLogicalPass: request.passNumbers?.next,
+    terminalLogicalPass: request.passNumbers?.terminal }, override.exhaustedPassCount)) return "next-pass-mismatch";
+  const terminalComplete = spent
+    && (request.verifiedTerminalSignal?.effectiveCoverage === "complete" || request.verifiedTerminalSignal?.refusedCompletion === true);
   if (ceilingPassCount(request) - (terminalComplete ? 1 : 0) < request.maxPasses) return "ceiling-not-exhausted";
   return null;
 }

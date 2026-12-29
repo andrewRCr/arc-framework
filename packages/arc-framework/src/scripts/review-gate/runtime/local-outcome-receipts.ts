@@ -7,6 +7,9 @@ import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js
 import type { ForwardReceiptLedger, ForwardReviewReceiptStore, ReviewOperationStateStore, ReviewOutcomePort } from "../core/ports.js";
 import type { LocalReviewState } from "../core/operation-state-schema.js";
 import type { ReviewReceiptV2 } from "../core/gate-contract-v2-schema.js";
+import type { Store } from "../../../lib/store/contract.js";
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import { recordLocalResultConfirmation } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 
 /** Selected local receipt access and its admitted execution owner. */
 interface LocalReceiptPublicationContext {
@@ -37,4 +40,16 @@ export async function readLocalReviewReceipts(context: { receiptStore: Pick<Forw
   if (listing.status !== "complete") throw listing.refusal === undefined ? new LocalReceiptStoreError(listing.reason) : reviewFactListingError(listing);
   return { ledgerVersion: 0, receipts: listing.records.flatMap(({ value }) =>
     value.target.targetId === targetId && value.local?.receipt !== undefined ? [value.local.receipt] : []) };
+}
+
+/** capture a command's post-receipt target check against the selected native outcome */
+export function bindLocalResultConfirmation(input: { store: Store; workItem?: OwnerIdentity }, outcomes?: ReviewOutcomePort):
+((operationId: string) => Promise<void>) | undefined {
+  const { store, workItem } = input;
+  if (workItem === undefined || outcomes === undefined) return undefined;
+  return async operationId => {
+    const outcome = await outcomes.read(operationId);
+    if (outcome?.value.local?.receipt === undefined) throw new Error("Restore the terminal local receipt, then retry confirmation.");
+    await recordLocalResultConfirmation(store, workItem, outcome.value, new Date().toISOString());
+  };
 }

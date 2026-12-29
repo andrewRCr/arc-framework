@@ -39,9 +39,12 @@ export const StandardReviewCeilingOverrideSchema = z.strictObject({
 
 /** Remove a finished pass's ceiling authority when composing a fresh successor, preserving unspent grants. */
 export function omitSpentReviewCeilingOverride<Request extends {
-  completedPasses: number; ceilingOverride?: { nextPass: number };
-}>(request: Request): Request {
-  return request.ceilingOverride !== undefined && request.ceilingOverride.nextPass <= request.completedPasses
+  completedPasses: number; ceilingOverride?: { nextPass: number; exhaustedPassCount: number };
+}>(request: Request, launchedCount?: number): Request {
+  const grant = request.ceilingOverride;
+  const spent = grant !== undefined && (launchedCount === undefined ? grant.nextPass <= request.completedPasses
+    : grant.exhaustedPassCount < launchedCount);
+  return spent
     ? { ...request, ceilingOverride: undefined } : request;
 }
 
@@ -50,4 +53,11 @@ export function projectReviewCeilingJudgment(ceiling: ReviewCeilingOverride): Om
   return { exhaustedPassCount: ceiling.exhaustedPassCount, nextPass: ceiling.nextPass,
     ...(ceiling.conditionalPassAuthorizationId === undefined ? {} : { conditionalPassAuthorizationId: ceiling.conditionalPassAuthorizationId }),
     ...(ceiling.decisionKey === undefined ? {} : { decisionKey: ceiling.decisionKey }) };
+}
+
+/** resolve the admitted terminal ordinal for a spent ceiling grant, or the next allocation for a live one */
+export function projectedCeilingPass(input: { completedPasses: number; nextLogicalPass?: number; terminalLogicalPass?: number },
+  exhaustedPassCount: number): number {
+  const logicalPass = exhaustedPassCount < input.completedPasses ? input.terminalLogicalPass : input.nextLogicalPass;
+  return logicalPass ?? exhaustedPassCount + 1;
 }

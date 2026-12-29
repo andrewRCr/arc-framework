@@ -1,4 +1,5 @@
-/** Ordinary next-look composition retains the selected Candidate history. */
+import { boundaryV2Fixture } from "../../fixtures/review-boundary.js";
+/** ordinary next-look composition stops at a retired singleton boundary */
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import { recordReferences } from "../../../src/lib/store/identity.js";
 import { candidateFixture } from "../../helpers/store/tracked-write-fixture.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
+import { reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { readCandidateRecordVersioned, writeCandidateRecord } from "../../../src/lib/store/kinds/review/candidate/access.js";
 import { createReviewEvidencePort } from "../../../src/lib/store/kinds/review/evidence/access.js";
 import { serializeCandidateManagedRecord, createCandidateAttestation } from "../../../src/lib/work-unit/candidate-attestation.js";
@@ -18,7 +20,7 @@ import { RepositoryGitCommonStatePublisher } from "../../../src/lib/git-common-s
 import { resolveRepositoryIdentity } from "../../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { readResolveNextPassContext } from "../../../src/handlers/review-next-pass-context.js";
 
-it("counts an inherited complete look from stored Candidate history without a Candidate file", async ({ onTestFinished }) => {
+it("refuses to count inherited Candidate looks for a singleton with an older boundary", async ({ onTestFinished }) => {
   const older = candidateFixture();
   const harness = createLifecycleHarness();
   const meta = await harness.seedMeta("example", { branch: null }, { kind: "active" }, { branches: [{
@@ -36,6 +38,10 @@ it("counts an inherited complete look from stored Candidate history without a Ca
   const options = { store: fixture.harness.store, owner: fixture.owner };
   const prior = await readCandidateRecordVersioned("/unavailable", "example", options);
   await writeCandidateRecord("/unavailable", "example", current, prior.version, options);
+  await harness.seed(recordReferences["review/integration-boundary"](fixture.owner), JSON.stringify({
+    ...boundaryV2Fixture(), candidateId: current.attestation.candidateId,
+    candidateSubjectDigest: current.subject.subjectDigest,
+  }));
   const root = await mkdtemp(join(tmpdir(), "review-next-context-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, ".arc", "active"), { recursive: true });
@@ -43,9 +49,9 @@ it("counts an inherited complete look from stored Candidate history without a Ca
   if (fixture.producer.kind !== "attested-local") throw new Error("Expected local producer");
   const target = fixture.producer.target;
   const exec = scriptGitExec([
+    ...reviewBaseTipScript(target.diffBaseSha, [target.headSha]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "main" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: target.headSha }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: target.diffBaseSha }] },
     { match: { prefix: ["cat-file", "-t"] }, responses: [{ stdout: "commit" }] },
     { match: { prefix: ["status"] }, responses: [{ stdout: "" }] },
     { match: ["merge-base", "--all", target.diffBaseSha, target.headSha], responses: [{ stdout: target.diffBaseSha }] },
@@ -64,12 +70,23 @@ it("counts an inherited complete look from stored Candidate history without a Ca
     store: fixture.harness.store, workItem: fixture.owner, projectId: async () => target.repositoryId,
     operationStore: fixture.fixture.dependencies.operationStore, resultReader: fixture.fixture.resultReader,
     dispositionStore: createReviewEvidencePort(fixture.harness.store, fixture.owner) };
-  expect(await readResolveNextPassContext(input)).toMatchObject({ completePasses: 1, convergence: "converged", responseDue: false });
+  const read = harness.store.read.bind(harness.store);
+  const candidateReads: string[] = [];
+  harness.store.read = request => {
+    if (request.reference.kind === "review/candidate") {
+      candidateReads.push(request.reference.kind);
+      throw new Error("Unexpected Candidate read");
+    }
+    return read(request);
+  };
+  const retired = { remedy: { argv: ["arc", "review", "pre-publication", "example"] } };
+  await expect(readResolveNextPassContext(input)).rejects.toMatchObject(retired);
   const terminalRequest = ReviewPolicyCommandRequestSchema.parse({ ...request,
     attempts: [{ sourceId: "delegated-agent", outcome: "clean", reviewOperationId: producer.producerId }] });
   const unavailable = new ProjectIdentityError({ status: "unavailable", reason: "Project identity record is missing.",
     remedy: { text: "Restore the authoritative project identity." } });
   await expect(readResolveNextPassContext({ ...input, request: terminalRequest,
     projectId: async () => { throw unavailable; } })).rejects.toMatchObject({ failure: unavailable.failure });
-  expect(await readResolveNextPassContext({ ...input, request: terminalRequest })).toMatchObject({ completePasses: 1 });
+  await expect(readResolveNextPassContext({ ...input, request: terminalRequest })).rejects.toMatchObject(retired);
+  expect(candidateReads).toEqual([]);
 });

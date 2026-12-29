@@ -1,6 +1,6 @@
 /** One command's projection bindings, shared by stores constructed at different call sites. */
 import type { Slug } from "../../kernel/index.js";
-import type { ActiveLayoutContext } from "../../layout/index.js";
+import type { ProjectionCheckoutContext } from "../checkout-layout.js";
 import { onCheckoutChange } from "../../git/checkout-change.js";
 import { canonicalCheckoutSync } from "./checkout-identity.js";
 import type { Store } from "../contract.js";
@@ -109,7 +109,7 @@ export interface ProjectionProcessState {
   readonly capabilities: Map<string, boolean>;
   readonly composedCapabilities: Map<string, boolean>;
   readonly engineCapabilityRoots: Set<string>;
-  readonly layoutContexts: Map<string, Promise<ActiveLayoutContext>>;
+  readonly layoutContexts: Map<string, Promise<ProjectionCheckoutContext>>;
   readonly configurations: Map<string, Promise<ProjectionConfiguration>>;
   readonly fanOutRounds: Set<string>;
   readonly notices: string[];

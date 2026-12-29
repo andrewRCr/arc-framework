@@ -61,6 +61,14 @@ it("selects a delta check from the complete configuration despite a historical p
     payload: { sourceId: "delegated-agent" } });
 });
 
+it("offers a complete hosted read after a performed fix when no local reader is configured", () => {
+  const base = request();
+  const policy = resolveReviewPolicy({ ...base, sources: ["codex-pr"],
+    nextPassContext: { ...base.nextPassContext, laterRead: "fix" } });
+  expect(policy).toMatchObject({ state: "ready", nextAction: "hosted-request",
+    payload: { sourceId: "codex-pr", scope: "whole-target", coverage: "complete", pass: 2 } });
+});
+
 describe("fix check after a converged look", () => {
   // A new head after a converged look whose minor fixes were approved for full verification.
   function offered(pullRequest: number | null = 42, maxPasses = 4) {

@@ -86,3 +86,12 @@ export function attestConvergenceArgv(
 export function attestNewRootArgv(workUnit: string): readonly string[] {
   return ["arc", "attest", workUnit, "--new-root"];
 }
+
+/** confirm the branch's base before joining histories that share no ancestor */
+export function checkpointUnrelatedBaseRemedy(baseOid: string): SpineRemedy {
+  return spineRemedy(
+    "Base movement can be proved only between revisions with a common ancestor.",
+    "Confirm the branch is on the base it belongs to, then give the two one common ancestor and re-run",
+    ["git", "merge", "--allow-unrelated-histories", baseOid],
+  );
+}

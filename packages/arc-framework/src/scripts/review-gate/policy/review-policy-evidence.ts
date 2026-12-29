@@ -15,6 +15,7 @@ import { validateApprovedDispositionRecordForResult } from
 import type { ReviewResult } from "../core/review-result.js";
 import type { ReviewScopeMode, ReviewSeverity } from "../core/review-primitives.js";
 import {
+  countVerifiedMaterialFindings,
   fixesMaterialFinding,
   isMaterialSeverity,
   type InternalVerifiedTerminalReviewSignal,
@@ -38,7 +39,7 @@ import {
 import { projectReviewPolicyCommandRequest } from "./review-policy-command-projection.js";
 import { requireDriverAdmission } from "./review-execution-admission.js";
 import { reconcileReviewFallbackAttempts, reconcileReviewSourceInvocation } from "./review-policy-fallbacks.js";
-import { omitSpentReviewCeilingOverride } from "./review-ceiling-override.js";
+import { omitSpentReviewCeilingOverride, projectedCeilingPass } from "./review-ceiling-override.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 
 /** Trusted inputs needed to bind one command request to immutable producer evidence. */
@@ -49,6 +50,10 @@ export interface EvidenceBoundReviewPolicyDependencies {
   readonly maxPasses: number;
   readonly nextPassContext?: ReviewNextPassContext;
   readonly chosenCoverage?: ReviewPolicyRequest["chosenCoverage"];
+  readonly localCodeReaderUnavailable?: true;
+  readonly laterReadSource?: string;
+  readonly completedTerminalPasses?: number;
+  readonly passNumbers?: ReviewPolicyRequest["passNumbers"];
   readonly resultReader: ReviewResultReader;
   readonly dispositionStore: ApprovedDispositionRecordReader;
   readonly confirmTarget: (attemptedTarget: ReviewResult["target"])
@@ -70,6 +75,7 @@ export interface EvidenceBoundReviewPolicyDependencies {
   readonly stateOffBranch?: true;
   /** The owning composition proved the invoking checkout is the subject's own Errand. */
   readonly errandVehicle?: boolean;
+  readonly heldAdditionalPass?: true;
 }
 
 function parseEvidenceBoundInput(input: unknown, dependencies: EvidenceBoundReviewPolicyDependencies): ReviewPolicyBoundRequest {
@@ -164,15 +170,17 @@ function compatibleTerminalGrants(
   request: Pick<ReviewPolicyCommandRequest, "ceilingOverride" | "additionalPassAuthorization">,
   lane: ReviewPolicyCommandRequest["lane"],
   completedPasses: number,
+  passNumbers?: ReviewPolicyRequest["passNumbers"],
 ): Pick<ReviewPolicyCommandRequest, "ceilingOverride" | "additionalPassAuthorization"> {
   const { ceilingOverride, additionalPassAuthorization } = request;
   return {
     ...(ceilingOverride?.lane === lane
-      && ceilingOverride.exhaustedPassCount === completedPasses - 1
-      && ceilingOverride.nextPass === completedPasses ? { ceilingOverride } : {}),
+      && [completedPasses - 1, completedPasses].includes(ceilingOverride.exhaustedPassCount)
+      && ceilingOverride.nextPass === projectedCeilingPass({ completedPasses, nextLogicalPass: passNumbers?.next,
+        terminalLogicalPass: passNumbers?.terminal }, ceilingOverride.exhaustedPassCount) ? { ceilingOverride } : {}),
     ...(additionalPassAuthorization?.lane === lane
       && additionalPassAuthorization.completedPasses === completedPasses
-      && additionalPassAuthorization.nextPass === completedPasses + 1 ? { additionalPassAuthorization } : {}),
+      && additionalPassAuthorization.nextPass === (passNumbers?.next ?? completedPasses + 1) ? { additionalPassAuthorization } : {}),
   };
 }
 
@@ -180,6 +188,8 @@ function correctedTerminalRequest(
   result: ReviewResult,
   request: ReviewPolicyBoundRequest,
   configuredSources: readonly string[],
+  completedPasses: number,
+  passNumbers?: ReviewPolicyRequest["passNumbers"],
 ): ReviewPolicyCommandRequest {
   const lane = "standard";
   const scope = resultScope(result);
@@ -203,13 +213,13 @@ function correctedTerminalRequest(
   return ReviewPolicyCommandRequestSchema.parse({
     ...retained,
     lane,
-    completedPasses: result.admission.logicalPass,
+    completedPasses,
     attempts,
     scopeSelection: { mode: scope, target: request.scopeSelection?.target ?? request.target },
     standardReview: standardProjection(result),
     ...(correctedInvocation === undefined ? {} : { invocation: correctedInvocation }),
     ...(terminus?.schemaVersion === 1 ? { terminus } : {}),
-    ...compatibleTerminalGrants({ ceilingOverride, additionalPassAuthorization }, lane, result.admission.logicalPass),
+    ...compatibleTerminalGrants({ ceilingOverride, additionalPassAuthorization }, lane, completedPasses, passNumbers),
   });
 }
 
@@ -241,7 +251,7 @@ function validateTerminalResult(
   request: ReviewPolicyBoundRequest,
   currentTargetInput: ReviewResult["target"],
   operationId: string,
-  dependencies: Pick<EvidenceBoundReviewPolicyDependencies, "sources" | "maxPasses" | "historicalProducerId">,
+  dependencies: Pick<EvidenceBoundReviewPolicyDependencies, "sources" | "maxPasses" | "historicalProducerId" | "completedTerminalPasses" | "passNumbers">,
 ): void {
   const currentTarget = validateReviewTarget(currentTargetInput);
   validateReviewTarget(result.target);
@@ -260,14 +270,17 @@ function validateTerminalResult(
   if (result.admission.policyVersion !== result.requirement.policyVersion) {
     throw new Error("review producer policy or rubric does not match the policy request");
   }
-  const correctedRequest = correctedTerminalRequest(result, request, dependencies.sources);
+  const completedPasses = dependencies.completedTerminalPasses ?? result.admission.logicalPass;
+  const correctedRequest = correctedTerminalRequest(result, request, dependencies.sources, completedPasses, dependencies.passNumbers);
   if (correctedRequest.lane !== request.lane || producerSource(result) !== request.attempts.at(-1)?.sourceId) {
     throw new ReviewTerminalAttemptInputError("review producer source does not match the terminal attempt",
       `Set lane to ${correctedRequest.lane} and terminal attempt sourceId to ${producerSource(result)}`, correctedRequest);
   }
-  if (result.admission.logicalPass !== request.completedPasses) {
-    throw new ReviewTerminalAttemptInputError("review producer logical pass does not match completed progress",
-      `Set completedPasses to ${result.admission.logicalPass}, including the completed terminal pass`, correctedRequest);
+  if (completedPasses !== request.completedPasses) {
+    const mismatch = dependencies.completedTerminalPasses === undefined
+      ? "review producer logical pass does not match completed progress" : "review producer completed count does not match completed progress";
+    throw new ReviewTerminalAttemptInputError(mismatch,
+      `Set completedPasses to ${completedPasses}, including the completed terminal pass`, correctedRequest);
   }
   if (result.originalOutcome !== request.attempts.at(-1)?.outcome) {
     throw new ReviewTerminalAttemptInputError("review producer outcome does not match the terminal attempt",
@@ -304,6 +317,7 @@ export async function readIncrementalPredecessorResponseEvidence(
   readResponsePerformance?: (
     predecessor: ReviewResult,
   ) => Promise<LaneResponsePerformance | null>,
+  repairsOnly = false,
 ): Promise<IncrementalPredecessorResponseEvidence> {
   if (predecessor.originalOutcome === "clean") {
     return { status: "performed", hasFix: false, requiredFindings: [] };
@@ -316,12 +330,12 @@ export async function readIncrementalPredecessorResponseEvidence(
   const node = currentApprovedDispositionNode(approved);
   const dispositions = node.approvedDisposition.dispositionSet.findings;
   const requiredFindings = dispositions
-    .filter(({ sourceVerification, verifiedSeverity }) => sourceVerification === "verified"
-      && isMaterialSeverity(verifiedSeverity))
+    .filter(({ sourceVerification, verifiedSeverity, disposition }) => sourceVerification === "verified"
+      && (repairsOnly ? disposition === "fix" : isMaterialSeverity(verifiedSeverity)))
     .map(({ findingId }) => {
       const finding = predecessor.findings.find((candidate) => candidate.findingId === findingId);
       if (finding === undefined) {
-        throw new Error("approved material finding has no immutable producer finding");
+        throw new Error("approved disposition has no immutable producer finding");
       }
       return { producerId: predecessor.producerId, findingId, locus: finding.locus };
     });
@@ -353,23 +367,30 @@ async function deriveVerifiedTerminalSignal(
   dependencies: Pick<
     EvidenceBoundReviewPolicyDependencies,
     "resultReader" | "dispositionStore" | "confirmIncrementalApplicability" | "readResponsePerformance"
-      | "allowUnapprovedFindings"
+      | "allowUnapprovedFindings" | "nextPassContext"
   >,
 ): Promise<InternalVerifiedTerminalReviewSignal> {
-  const coverageAdequate = result.requirement.retrigger === "full-final"
-    ? result.admission.effectiveCoverage === "complete"
-    : (await resolveIncrementalCoverageBasis(result, {
-    resultReader: dependencies.resultReader,
-    confirmApplicability: dependencies.confirmIncrementalApplicability
-      ?? ((predecessor, current) => Promise.resolve(
-        predecessor.target.headSha === current.target.headSha ? "applicable" : "unavailable",
-      )),
-    readResponseEvidence: (predecessor) => readIncrementalPredecessorResponseEvidence(
-      predecessor,
-      dependencies.dispositionStore,
-      dependencies.readResponsePerformance,
-    ),
-  })).status === "adequate";
+  const lineage = result.admission.lineage;
+  const refusedCompletion = result.kind === "hosted" ? result.refusedCompletion : undefined;
+  const boundedFindings = result.workItem !== undefined && lineage.kind === "head-bound"
+    && (lineage.vehicleKind === "singleton" || lineage.vehicleKind === "errand") ? true : undefined;
+  const coverageAdequate = dependencies.nextPassContext?.codeBar?.throughProducerId === operationId
+    || (result.requirement.retrigger === "full-final"
+      ? result.admission.effectiveCoverage === "complete"
+      : (await resolveIncrementalCoverageBasis(result, {
+        resultReader: dependencies.resultReader,
+        boundedFindings,
+        confirmApplicability: dependencies.confirmIncrementalApplicability
+          ?? ((predecessor, current) => Promise.resolve(
+            predecessor.target.headSha === current.target.headSha ? "applicable" : "unavailable",
+          )),
+        readResponseEvidence: (predecessor) => readIncrementalPredecessorResponseEvidence(
+          predecessor,
+          dependencies.dispositionStore,
+          dependencies.readResponsePerformance,
+          boundedFindings,
+        ),
+      })).status === "adequate");
   if (result.originalOutcome === "clean") {
     return {
       reviewOperationId: operationId,
@@ -378,6 +399,7 @@ async function deriveVerifiedTerminalSignal(
       materialFix: false,
       effectiveCoverage: result.admission.effectiveCoverage,
       coverageAdequate,
+      refusedCompletion,
     };
   }
   const record = await dependencies.dispositionStore.readDispositionRecord(operationId);
@@ -392,6 +414,7 @@ async function deriveVerifiedTerminalSignal(
         materialFix: false,
         effectiveCoverage: result.admission.effectiveCoverage,
         coverageAdequate,
+        refusedCompletion,
       };
     }
     throw new Error("terminal findings producer has no approved disposition record");
@@ -413,20 +436,27 @@ async function deriveVerifiedTerminalSignal(
     materialFix: fixesMaterialFinding(findings),
     effectiveCoverage: result.admission.effectiveCoverage,
     coverageAdequate,
+    refusedCompletion,
+    materialFindings: countVerifiedMaterialFindings(findings),
   };
 }
 
 /** The repository-proven subject facts the owning composition supplied, as reducer request fields. */
 function provenSubjectFacts(
   dependencies: EvidenceBoundReviewPolicyDependencies,
-): Pick<ReviewPolicyRequest, "stateOffBranch" | "errandVehicle" | "nextPassContext" | "selectionSources" | "configuredSources" | "chosenCoverage"> {
+): Pick<ReviewPolicyRequest, "stateOffBranch" | "errandVehicle" | "nextPassContext" | "selectionSources" | "configuredSources"
+  | "chosenCoverage" | "passNumbers" | "heldAdditionalPass" | "localCodeReaderUnavailable" | "laterReadSource"> {
   return {
+    ...(dependencies.passNumbers === undefined ? {} : { passNumbers: dependencies.passNumbers }),
     ...(dependencies.selectionSources === undefined ? {} : { selectionSources: dependencies.selectionSources }),
     ...(dependencies.configuredSources === undefined ? {} : { configuredSources: dependencies.configuredSources }),
     ...(dependencies.nextPassContext === undefined ? {} : { nextPassContext: dependencies.nextPassContext }),
     ...(dependencies.chosenCoverage === undefined ? {} : { chosenCoverage: dependencies.chosenCoverage }),
+    ...(dependencies.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}),
+    ...(dependencies.laterReadSource === undefined ? {} : { laterReadSource: dependencies.laterReadSource }),
     ...(dependencies.stateOffBranch === true ? { stateOffBranch: true } : {}),
     ...(dependencies.errandVehicle === true ? { errandVehicle: true } : {}),
+    ...(dependencies.heldAdditionalPass === true ? { heldAdditionalPass: true } : {}),
   };
 }
 
@@ -569,7 +599,8 @@ export async function bindReviewPolicyContinuationEvidence(
     },
   };
   const producer = terminalOperationId === undefined ? undefined : await resultReader.readResult(terminalOperationId);
-  const terminalRequest = producer === undefined ? omitSpentReviewCeilingOverride(request) : ReviewPolicyBoundRequestSchema.parse({
+  const terminalRequest = producer === undefined
+    ? omitSpentReviewCeilingOverride(request, dependencies.completedTerminalPasses) : ReviewPolicyBoundRequestSchema.parse({
     ...request,
     scopeSelection: { mode: producer.admission.scopeMode, target: request.target },
     ceilingOverride: undefined,
@@ -580,6 +611,10 @@ export async function bindReviewPolicyContinuationEvidence(
     resultReader,
   });
   const terminal = resolveReviewPolicy(boundTerminal);
+  if (boundTerminal.heldAdditionalPass === true && terminal.state === "ready" && producer !== undefined) {
+    return ReviewPolicyRequestSchema.parse({ ...boundTerminal, scopeSelection: request.scopeSelection,
+      additionalPassAuthorization: request.additionalPassAuthorization });
+  }
   const additionalPass = request.additionalPassAuthorization === undefined
     ? null
     : resolveReviewPolicy({
@@ -601,17 +636,26 @@ export async function bindReviewPolicyContinuationEvidence(
     currentResponsePerformed, coverageSelected: response.coverageSelected === true,
     nextPassContext: dependencies.nextPassContext, retrigger: request.standardReview.retrigger,
   });
-  if (choice === "terminal") return boundTerminal;
-  if (choice === "additional" && additionalPass !== null) return {
+  const refused = boundTerminal.verifiedTerminalSignal?.refusedCompletion === true
+    && (terminalAttempt?.outcome === "clean" || currentResponsePerformed);
+  const missed = boundTerminal.verifiedTerminalSignal?.coverageAdequate === true
+    && request.standardReview.retrigger === "full-final" && terminal.laneOffer !== undefined
+    && terminal.laneOffer.critical + terminal.laneOffer.major > 0
+    && (terminalAttempt?.outcome === "clean" || currentResponsePerformed);
+  if (choice === "terminal" && !refused && !missed) return boundTerminal;
+  if ((choice === "additional" && additionalPass !== null) || (missed && additionalPass?.state === "ready")) return {
     ...boundTerminal, scopeSelection: request.scopeSelection,
     additionalPassAuthorization: request.additionalPassAuthorization,
   };
   return ReviewPolicyRequestSchema.parse({
-    ...omitSpentReviewCeilingOverride(request),
+    ...omitSpentReviewCeilingOverride(request, dependencies.completedTerminalPasses),
     attempts: [],
     sources: dependencies.sources,
     maxPasses: dependencies.maxPasses,
     ...provenSubjectFacts(dependencies),
+    ...(dependencies.nextPassContext === undefined || terminal.laneOffer === undefined ? {} : {
+      nextPassContext: { ...dependencies.nextPassContext, successorOffer: terminal.laneOffer },
+    }),
   });
 }
 

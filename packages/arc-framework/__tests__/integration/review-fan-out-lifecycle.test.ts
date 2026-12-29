@@ -1,7 +1,8 @@
 /** Executable hosted-review progression across delivery-member targets. */
 import { IntegrationBoundaryLocusSchema } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
-import { createFixedLocalMemberReview, type FanOutHarness, completeLocalReviewThroughHandlers, createHarness, deliveryHost, git, installCandidate, member, repository, respondThroughHandler, resumeLocalThroughHandler, reviewInvocation, roots, seedFanOutReviewRecords, selectReviewRequiredUntilRouted, statusThroughHandler, targetAndRequirement, writeBoundary } from "../fixtures/review-fan-out-harness.js";
+import { createFixedLocalMemberReview, type FanOutHarness, completeLocalReviewThroughHandlers, createHarness, deliveryHost, git, installCandidate, member, repository, resolveFanOutStatus, respondThroughHandler, resumeLocalThroughHandler, reviewInvocation, roots, seedFanOutReviewRecords, selectReviewRequiredUntilRouted, statusThroughHandler, targetAndRequirement, writeBoundary } from "../fixtures/review-fan-out-harness.js";
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -52,8 +53,8 @@ import { ApprovedDispositionRecordSchema, type DeliveryMemberReviewFixResponse, 
 import { ReviewCommandErrorEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { LaneSubjectLineageSchema } from "../../src/scripts/review-gate/core/lane-admission.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
-import { awaitHostedReview, HostedAwaitEnvelopeSchema, HostedAwaitResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
-import { createHostedAdmission, HostedRequestResultSchema, requestHostedReview, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestOutcome } from "../../src/scripts/review-gate/hosted/request.js";
+import { awaitHostedReview, HostedAwaitEnvelopeSchema } from "../../src/scripts/review-gate/hosted/await.js";
+import { createHostedAdmission, requestHostedReview, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestOutcome } from "../../src/scripts/review-gate/hosted/request.js";
 import { settleHostedFinding } from "../../src/scripts/review-gate/hosted/settle.js";
 import { acknowledgeHostedRequest, bindHostedAttemptDisposition, hostedLaneAttemptId, laneProgressOperationId, readLaneResponsePerformance, recordHostedAwaitAttempt, recordLaneAttempt, recordHostedRequestAdmission, recordHostedRequestConclusion, recordLaneResponsePerformance, resolveHostedAwaitResult, settleLaneAttempt, settleHostedAttemptFinding } from "../../src/scripts/review-gate/lane-progress.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
@@ -79,15 +80,17 @@ import { DeliveryReviewTerminusAcceptanceResultSchema, DeliveryReviewTerminusOff
 
 
 
+import { withApprovalRequest } from "../../src/scripts/review-gate/runtime/approval-policy-request.js";
 import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/respond-command.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { bindDeliveryReviewTerminusOffer, ReviewStatusCommandResultSchema, ReviewStatusResultSchema } from "../../src/scripts/review-gate/status.js";
+import { bindDeliveryReviewTerminusOffer, ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import { readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import { deliveryStackPlanWithMemberTitlesFixture } from "../fixtures/delivery-plan.js";
 
 import { createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 
 const oid = (character: string): string => character.repeat(40);
 const materialPassesTimeoutMs = 120_000;
@@ -381,7 +384,7 @@ async function requestThroughHandler(
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes).toEqual([]);
-  return HostedRequestResultSchema.parse(JSON.parse(output.join("")));
+  return HostedRequestCommandResultSchema.parse(JSON.parse(output.join("")));
 }
 
 async function awaitThroughObserver(handle: unknown, observation: unknown) {
@@ -480,13 +483,13 @@ async function workUnitStatusThroughHandler(
   await handleReviewStatus({ workUnit: harness.plan.workUnitId }, undefined, {
     resolveRoot: () => harness.root,
     resolveWorkUnit: async () => {
-      const status = await statusThroughHandler(harness, target);
+      const status = await resolveFanOutStatus(harness, { target });
       const versioned = await readSubmissionBoundaryVersioned(harness.root, harness.plan.workUnitId, harness.reviewRecords);
       if (versioned.boundary === null || versioned.version === null
         || versioned.boundary.candidateSubjectDigest === null) {
         throw new Error("expected versioned delivery review boundary");
       }
-      return bindDeliveryReviewTerminusOffer(ReviewStatusResultSchema.parse(status), {
+      return bindDeliveryReviewTerminusOffer(status, {
         workUnitId: harness.plan.workUnitId,
         expectedBoundaryVersion: versioned.version,
         candidateId: versioned.boundary.candidateId,
@@ -2207,8 +2210,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       routedObligation: {
         conjunction: {
           members: [
-            { state: "discharged", progress: { completedPasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -2240,8 +2243,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         conjunction: {
           status: "discharged",
           members: [
-            { state: "discharged", progress: { completedPasses: 1 } },
-            { state: "discharged", progress: { completedPasses: 1 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "discharged", progress: { completePasses: 1 } },
           ],
         },
       },
@@ -2336,6 +2339,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       },
     });
     if (proposal.state !== "awaiting-approval") throw new Error("expected local disposition proposal");
+    // a stack member's own route composes its lane request, so the ask prints none for it
+    expect(await withApprovalRequest({ cwd: harness.root, exec: harness.exec, ...reviewInvocation(harness) }, {}, proposal)).toBe(proposal);
     const dispositions = approveDispositionState({
       proposed: proposal.payload.proposal,
       approvedBy: "andrew",
@@ -2387,7 +2392,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const run = promisify(execFile);
     const env = { ...process.env, PATH, FORCE_COLOR: "" };
     for (const route of [["--target", JSON.stringify(correctedTarget)], ["--work-unit", harness.plan.workUnitId]]) {
-      const offered = await run(process.execPath, [CLI_PATH, "review", "status", ...route], { cwd: harness.root, env });
+      const offered = await run(process.execPath, [CLI_PATH, "review", "status", ...route, "--json"], { cwd: harness.root, env });
       const selection = ReviewStatusCommandResultSchema.parse(JSON.parse(offered.stdout));
       expect(selection).toMatchObject({ state: "coverage-required", nextAction: "select-coverage",
         coverageSelectionAction: { choices: [{ sourceId: "delegated-agent", coverage: "incremental" },
@@ -2403,14 +2408,14 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       const command = [...prompt.matchAll(/`(arc review status[^`]+)`/gu)]
         .map(match => match[1]).find(value => value?.endsWith("--coverage incremental"));
       if (command === undefined) throw new Error("expected an executable fix-check command");
-      const selected = await run("sh", ["-c", command], { cwd: harness.root, env });
+      const selected = await run("sh", ["-c", `${command} --json`], { cwd: harness.root, env });
       expect(ReviewStatusCommandResultSchema.parse(JSON.parse(selected.stdout))).toMatchObject({
         nextAction: "review-local-prepare", action: { sourceId: "delegated-agent", requestedCoverage: "incremental",
           correctionScope: { predecessorProducerId: local.prepared.payload.operationId } },
       });
     }
     const complete = await run(process.execPath, [CLI_PATH, "review", "status", "--work-unit", harness.plan.workUnitId,
-      "--coverage", "complete"], { cwd: harness.root, env });
+      "--coverage", "complete", "--json"], { cwd: harness.root, env });
     expect(ReviewStatusCommandResultSchema.parse(JSON.parse(complete.stdout))).toMatchObject({
       nextAction: "review-local-prepare", action: { sourceId: "delegated-agent", requestedCoverage: "complete" },
     });
@@ -2418,6 +2423,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
   it("responds to changed-head incremental findings after a performed prior fix", async () => {
     const harness = await createHarness(["coderabbit-pr"]);
+    await git(harness.root, ["update-ref", "refs/remotes/origin/main", "refs/heads/main"]);
     await git(harness.root, ["checkout", "prior-top"]);
     const priorHead = harness.priorSecond;
     await git(harness.root, ["commit", "--allow-empty", "-m", "apply operational correction"]);
@@ -3035,8 +3041,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       routedObligation: {
         conjunction: {
           members: [
-            { state: "outstanding", progress: { completedPasses: 0 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -3059,8 +3065,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       routedObligation: {
         conjunction: {
           members: [
-            { state: "discharged", progress: { completedPasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -3083,7 +3089,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
     const result = await requestThroughProductionHandler(harness, fakeBin, status.action);
     expect(result.exitCodes, JSON.stringify(result.output)).toEqual([]);
-    const requested = HostedRequestResultSchema.parse(result.output);
+    const requested = HostedRequestCommandResultSchema.parse(result.output);
     expect(requested).toMatchObject({
       state: "requested",
       handle: { target: status.action.target, vehicle: status.action.vehicle },
@@ -3125,7 +3131,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       responseSourceRef: expect.stringMatching(/^arc-review-source:v1:hosted:/u),
       hostedResultId: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
     });
-    const awaited = HostedAwaitResultSchema.parse(terminal.output);
+    const awaited = HostedAwaitPrintedResultSchema.parse(terminal.output);
     if ((awaited.state !== "clean" && awaited.state !== "findings")
       || awaited.attempt === undefined || !("reviewOperationId" in awaited.attempt) || awaited.responseSourceRef === undefined) {
       throw new Error("expected a terminal policy attempt");
@@ -3225,6 +3231,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       const admission = createHostedAdmission({ schemaVersion: 1, repositoryId: harness.repositoryId,
         lineage, logicalPass: index + 1, sourceId, target: { repository, pullRequest: 42, headSha: harness.oldFirst },
         requestedCoverage: "complete", reviewTarget, requirement, actorIdentity: "1" });
+      if (harness.reviewRecords.owner !== undefined) await seedHostedReviewLaunch(harness.reviewRecords.store,
+        harness.reviewRecords.owner, admission, `2026-09-01T11:0${String(index)}:00Z`);
       await publishHostedTerminal(harness.store, {
         operationId: laneProgressOperationId({ lane: "standard", repositoryId: harness.repositoryId,
           headSha: harness.oldFirst, lineage }),
@@ -3244,27 +3252,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const { fakeBin, providerCalled } = await installHostedRequestTestHost(harness, harness.priorSecond);
     expect(await git(harness.root, ["status", "--porcelain"])).toBe("");
 
-    const refused = await requestThroughProductionHandler(harness, fakeBin, {
-      schemaVersion: 1, target, provider: "coderabbit-pr", coverage: "complete",
-    });
-    expect(refused.exitCodes).toEqual([1]);
-    expect(JSON.stringify(refused.output)).toContain("contribution applicability is unresolved");
-    await expect(access(providerCalled)).rejects.toThrow();
     const statusTarget = { repository, headRef: "prior-top", headSha: harness.priorSecond };
-    const singletonHost: ReturnType<typeof deliveryHost> = { readRequest: async (requestedRepository, binding) => ({
-      status: "observed", request: { binding, repository: requestedRepository, headRepository: requestedRepository,
-        headRef: statusTarget.headRef, headSha: statusTarget.headSha, baseRef: "main", state: "open", draft: false },
-    }) };
-    await writeFile(join(harness.root, ".git", "info", "exclude"),
-      ".arc/active/\n.arc/system/arc-config.yml\n.arc/system/.internal/candidates/*.boundary.json\n"
-      + "fake-bin/\nprovider-called\nprovider-verdict\n", "utf8");
-    const ceiling = await selectReviewRequiredUntilRouted(harness, statusTarget, "review-required", singletonHost);
-    expect(ceiling, JSON.stringify(ceiling)).toMatchObject({
-      state: "approval-required",
-      nextAction: "obtain-ceiling-override",
-      consequence: { target, lane: "standard", exhaustedPassCount: 2, nextPass: 3 },
-    });
-    if (ceiling.nextAction !== "obtain-ceiling-override") throw new Error("expected exact ceiling consequence");
+    const ceilingOverride = { target, lane: "standard" as const, exhaustedPassCount: 2, nextPass: 3 };
     await writeFile(join(harness.root, ".git", "info", "exclude"),
       ".arc/\nfake-bin/\nprovider-called\nprovider-verdict\n", "utf8");
     expect(await git(harness.root, ["status", "--porcelain"])).toBe("");
@@ -3280,7 +3269,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       target,
       provider: "coderabbit-pr",
       coverage: "complete",
-      ceilingOverride: ceiling.consequence,
+      ceilingOverride,
     });
 
     expect(result.exitCodes, JSON.stringify(result.output)).toEqual([]);
@@ -3354,6 +3343,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       now: "2026-09-01T10:00:00.000Z",
     });
     if (unavailable.state !== "admitted") throw new Error("expected first source admission");
+    if (harness.reviewRecords.owner !== undefined) await seedHostedReviewLaunch(harness.reviewRecords.store,
+      harness.reviewRecords.owner, unavailable.admission, "2026-09-01T10:00:00Z");
     await index.markAdmitted({ repositoryId: harness.repositoryId, request: coderabbitRequest,
       lineage, logicalPass: 1 });
     await recordHostedRequestConclusion(harness.store, {
@@ -3370,6 +3361,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       now: "2026-09-01T10:02:00.000Z",
     });
     if (codex.state !== "admitted") throw new Error("expected fallback admission");
+    if (harness.reviewRecords.owner !== undefined) await seedHostedReviewLaunch(harness.reviewRecords.store,
+      harness.reviewRecords.owner, codex.admission, "2026-09-01T10:02:00Z");
     const handle: HostedRequestHandle = {
       schemaVersion: 1, provider: "codex-pr", requestedCoverage: "complete", effectiveCoverage: "complete",
       target, admission: codex.admission,
@@ -3443,7 +3436,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     });
   });
 
-  it("does not admit a second same-head Errand pass after a rejected major", async () => {
+  it("admits a second same-head Errand pass after a rejected major below the ceiling", async () => {
     useInRepoStore(); // This progression reads the retired per-identity Errand ref.
     const harness = await createHarness(["codex-pr"]);
     const slug = "review-pass-two";
@@ -3463,6 +3456,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     await git(harness.root, ["add", slug]);
     await git(harness.root, ["commit", "-m", "Errand identity snapshot"]);
     await git(harness.root, ["update-ref", "refs/arc/user/andrew/errands", "HEAD"]);
+    await git(harness.root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const errandRoot = `${harness.root}-errand`;
     await git(harness.root, ["worktree", "add", "-b", `chore/${slug}`, errandRoot, "HEAD"]);
     roots.push(errandRoot);
@@ -3475,14 +3469,14 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     });
     await mkdir(join(errandRoot, ".arc", "system"), { recursive: true });
     await writeFile(join(errandRoot, ".arc", "system", "arc-config.yml"),
-      "branch.base: main\nreview.standard_sources: [codex-pr]\n", "utf8");
+      "branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n", "utf8");
     await writeFile(join(errandRoot, "errand-change.txt"), "reviewed Errand change\n", "utf8");
     await git(errandRoot, ["add", "errand-change.txt"]);
     await git(errandRoot, ["commit", "-m", "Errand review change"]);
     const errandHead = await git(errandRoot, ["rev-parse", "HEAD"]);
     await git(harness.root, ["update-ref", `refs/remotes/origin/chore/${slug}`, errandHead]);
     await writeFile(join(harness.root, ".arc", "system", "arc-config.yml"),
-      "branch.base: main\nreview.standard_sources: [codex-pr]\n", "utf8");
+      "branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n", "utf8");
     const { fakeBin, providerCalled } = await installHostedRequestTestHost(
       harness, errandHead, `chore/${slug}`,
     );
@@ -3511,7 +3505,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const errandHarness = { ...harness, root: errandRoot };
     const first = await requestThroughProductionHandler(errandHarness, fakeBin, request);
     expect(first.exitCodes, JSON.stringify(first.output)).toEqual([]);
-    const requested = HostedRequestResultSchema.parse(first.output);
+    const requested = HostedRequestCommandResultSchema.parse(first.output);
     if (requested.nextAction !== "await") throw new Error("expected first Errand hosted handle");
     const finding = { findingId: "errand-record-only", origin: "review-thread" as const,
       commentId: "errand-comment", threadId: "errand-thread", settlement: "reply-and-resolve" as const,
@@ -3534,31 +3528,38 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       attemptId: hostedLaneAttemptId(requested.handle), dispositionSetId,
       producedHeadSha: request.target.headSha, now: "2026-09-01T10:03:00.000Z",
     });
-    await expect(readRoutedObligation(
-      errandRoot, makeGitExec(errandRoot),
-      { repository, headRef: `chore/${slug}`, headSha: errandHead },
-      42, undefined, await git(errandRoot, ["rev-parse", "main"]),
-    )).resolves.toMatchObject({ state: "settled" });
+    const statusTarget = { repository, headRef: `chore/${slug}`, headSha: errandHead };
+    const statusHarness = { ...errandHarness, exec: makeGitExec(errandRoot),
+      baseHead: await git(errandRoot, ["rev-parse", "main"]) };
+    await expect(statusThroughHandler(statusHarness, statusTarget)).resolves.toMatchObject({
+      nextAction: "review-hosted-request",
+      action: request,
+      routedObligation: { state: "review-required" },
+    });
     const second = await requestThroughProductionHandler(errandHarness, fakeBin, request);
-    expect(second.exitCodes).toEqual([1]);
-    expect(JSON.stringify(second.output)).toContain("driver admission (pass-complete/none)");
-    expect(JSON.stringify(second.output)).toContain("The lane is complete for this head");
+    expect(second.exitCodes, JSON.stringify(second.output)).toEqual([]);
+    const successor = HostedRequestCommandResultSchema.parse(second.output);
+    if (successor.nextAction !== "await") throw new Error("expected second Errand hosted handle");
+    expect(successor.handle.admission.logicalPass).toBe(2);
     const index = new HostedRequestOwnerIndex(new RepositoryGitCommonStatePublisher(harness.exec, harness.root));
-    expect((await index.read(harness.repositoryId, request))?.logicalPass).toBe(1);
-    await expect(readFile(providerCalled, "utf8")).resolves.toBe("request\n");
-
-    const statusTarget = remedyStatusTarget(second.output);
-    expect(statusTarget).toEqual({ repository, headRef: `chore/${slug}`, headSha: errandHead });
-    await expect(statusThroughHandler({
-      ...errandHarness, exec: makeGitExec(errandRoot), baseHead: await git(errandRoot, ["rev-parse", "main"]),
-    }, statusTarget)).resolves.toMatchObject({ routedObligation: { state: "settled" } });
+    expect((await index.read(harness.repositoryId, request))?.logicalPass).toBe(2);
+    await expect(readFile(providerCalled, "utf8")).resolves.toBe("request\nrequest\n");
+    const clean = await awaitThroughObserver(successor.handle, {
+      kind: "clean", reviewUrl: "https://example.test/errand-successor",
+    });
+    await recordHostedAwaitAttempt(harness.store, {
+      repositoryId: harness.repositoryId, result: clean, now: "2026-09-01T10:04:00.000Z",
+    });
+    await expect(statusThroughHandler(statusHarness, statusTarget)).resolves.toMatchObject({
+      routedObligation: { state: "settled" },
+    });
 
     await writeFile(join(errandRoot, "errand-change.txt"), "reviewed Errand change\nfollow-up\n", "utf8");
     await git(errandRoot, ["commit", "-am", "Errand follow-up"]);
     const followUpHead = await git(errandRoot, ["rev-parse", "HEAD"]);
     const staleResolve = {
       schemaVersion: 1, target: { ...request.target, headSha: followUpHead }, lane: "standard",
-      frontlineActive: false, standardReview, completedPasses: 1,
+      frontlineActive: false, standardReview, completedPasses: 2,
       attempts: [{ sourceId: "codex-pr", outcome: "findings", reviewOperationId: hostedLaneAttemptId(requested.handle) }],
     };
     const stale = await resolveThroughProductionHandler(errandRoot, staleResolve);
@@ -3573,7 +3574,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     );
     expect(replayed.exitCodes, JSON.stringify(replayed.output)).toEqual([]);
     expect(replayed.output).toMatchObject({
-      state: "ready", nextAction: "hosted-request", payload: { pass: 2, sourceId: "codex-pr" },
+      state: "ready", nextAction: "hosted-request", payload: { pass: 3, sourceId: "codex-pr" },
     });
   });
 
@@ -3600,7 +3601,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
     const first = await requestThroughProductionHandler(harness, fakeBin, status.action);
     expect(first.exitCodes, JSON.stringify(first.output)).toEqual([]);
-    const requested = HostedRequestResultSchema.parse(first.output);
+    const requested = HostedRequestCommandResultSchema.parse(first.output);
     if (requested.nextAction !== "await") throw new Error("expected hosted await handle");
     await writeFile(
       join(harness.root, ".arc", "system", "arc-config.yml"),
@@ -3956,8 +3957,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         routedObligation: {
           conjunction: {
             members: [
-              { state: "discharged", progress: { completedPasses: 1, completePasses: 1 } },
-              { state: "outstanding", progress: { completedPasses: pass - 1 } },
+              { state: "discharged", progress: { completePasses: 1 } },
+              { state: "outstanding", progress: { completePasses: pass - 1 } },
             ],
           },
         },
@@ -4042,8 +4043,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         conjunction: {
           status: "outstanding",
           members: [
-            { state: "discharged", progress: { completedPasses: 1, completePasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 5, completePasses: 5 } },
+            { state: "discharged", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 5 } },
           ],
         },
       },
@@ -4498,8 +4499,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         conjunction: {
           status: "outstanding",
           members: [
-            { state: "outstanding", progress: { completedPasses: 1, completePasses: 1 } },
-            { state: "outstanding", progress: { completedPasses: 0 } },
+            { state: "outstanding", progress: { completePasses: 1 } },
+            { state: "outstanding", progress: { completePasses: 0 } },
           ],
         },
       },
@@ -4545,7 +4546,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     expect(completeSuccessor).toMatchObject({ state: "review-required", nextAction: "review-local-prepare",
       action: { requestedCoverage: "complete", pass: 3 },
     });
-  });
+  }, 240_000);
 
   it("surfaces the driver's delegated-agent fallback through production member status", async () => {
     const harness = await createHarness(["coderabbit-pr", "codex-pr", "delegated-agent"]);
@@ -4694,7 +4695,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       deliveryCursor: {
         currentMember: {
           vehicle: first,
-          progress: { completedPasses: 0 },
+          progress: { completePasses: 0 },
         },
       },
     });

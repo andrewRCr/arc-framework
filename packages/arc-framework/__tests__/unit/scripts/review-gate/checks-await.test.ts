@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateChecks,
   awaitRequiredChecks,
+  HEAD_CHECKS_UNREPORTED_NOTE,
   observeRequiredChecks,
   type RequiredCheck,
   type RequiredChecksPort,
@@ -333,6 +334,22 @@ describe("required-checks await", () => {
       timeoutMs: 2_000,
       pollIntervalMs: 500,
     }, { port: port([...checks]), clock: clock() })).resolves.toMatchObject({ state, nextAction });
+  });
+
+  it.each([
+    ["a later poll", 2_000],
+    ["the deadline's observation", 500],
+  ])("notes a head no run reports for once %s rereads it", async (_label, timeoutMs) => {
+    let reads = 0;
+    const unreportedPort: RequiredChecksPort = { ...port([]), emptyRollupRequiresReport: true,
+      readRequiredChecks: async () => { reads += 1; return []; } };
+    await expect(awaitRequiredChecks({
+      repository: "owner/repo", pullRequest: 42, headSha, timeoutMs, pollIntervalMs: 500,
+    }, { port: unreportedPort, clock: clock() })).resolves.toEqual({
+      schemaVersion: 1, mode: "review-checks-await", repository: "owner/repo", pullRequest: 42, headSha,
+      state: "unreported", nextAction: "complete", checks: [], detail: HEAD_CHECKS_UNREPORTED_NOTE,
+    });
+    expect(reads).toBe(2);
   });
 
   it("returns pending at the deadline instead of classifying the yield as failure", async () => {

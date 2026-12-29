@@ -11,7 +11,7 @@ import type { Store } from "./contract.js";
 import { RecordReferenceSchema, type RecordVersion, type StateVersion } from "./identity.js";
 import { listLifecycleIndex, type LifecycleEntry, type LifecycleIndexOutcome } from "./lifecycle-index.js";
 import type { StoreResult } from "./refusal.js";
-import { resolveCheckoutLayoutContext } from "./checkout-layout.js";
+import { resolveCheckoutContext } from "./checkout-layout.js";
 
 /** One lifecycle version and its record-backed filesystem projection. */
 export interface StoreLifecycleSnapshot {
@@ -78,9 +78,11 @@ export async function workItemLayoutPlacement(checkoutRoot: string, slug: string
   readPlacement: z.infer<typeof WorkUnitReadPlacementSchema>, cohort: string | null): Promise<WorkUnitPlacement> {
   const placement = flatWorkItemLayoutPlacement(readPlacement, cohort);
   if (placement.kind !== "active") return placement;
-  const context = await resolveCheckoutLayoutContext(checkoutRoot);
+  const context = await resolveCheckoutContext(checkoutRoot);
   if (context === undefined) return placement;
-  const location = context.claim === slug ? { kind: "own" as const, claim: context.claim, layoutActive: context.layoutActive }
+  const { layout: { claim, layoutActive }, claimKind } = context;
+  // only a design unit is placed here, so an Errand's claim on the same slug leaves it in flight
+  const location = claim === slug && claimKind === "work-unit" ? { kind: "own" as const, claim, layoutActive }
     : { kind: "another" as const, item: "design-unit" as const };
   return { kind: "active", scope: { kind: "project", location } };
 }

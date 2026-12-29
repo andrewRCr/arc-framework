@@ -17,6 +17,7 @@ export async function createReviewCheckout<T extends ReturnType<typeof createLif
   let branch: string | null = "main";
   const identity = options.identity ?? "test-user";
   const scripted = scriptGitExec([...(options.script ?? []),
+    { match: ["replace", "--list", "--format=short"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--git-common-dir"], responses: [{ stdout: commonDir }] },
     { match: ["worktree", "list", "--porcelain", "-z"], responses: [() => ({
       stdout: `worktree ${cwd}\0HEAD ${"a".repeat(40)}\0${branch === null ? "detached" : `branch refs/heads/${branch}`}\0\0`,
@@ -40,4 +41,17 @@ export async function createReviewCheckout<T extends ReturnType<typeof createLif
     },
     cleanup: () => rm(root, { recursive: true, force: true }),
   };
+}
+
+/** model a complete local graph with the default remote's base ref and the supplied commits */
+export function reviewBaseTipScript(base: string, heads: readonly string[]): GitExecScriptEntry[] {
+  return [
+    { match: ["config", "--get", "branch.main.remote"], responses: [{ failure: { exitCode: 1, stdout: "", stderr: "" } }] },
+    { match: ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"], responses: [{ stdout: base }] },
+    { match: ["rev-parse", "--is-shallow-repository"], responses: [{ stdout: "false" }] },
+    { match: ["cat-file", "--batch-check"], responses: [({ options }) => ({
+      stdout: (typeof options?.input === "string" ? options.input.trim().split("\n") : [])
+        .map(oid => oid === base || heads.includes(oid) ? `${oid} commit 100` : `${oid} missing`).join("\n"),
+    })] },
+  ];
 }

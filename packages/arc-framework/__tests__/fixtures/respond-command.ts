@@ -326,7 +326,7 @@ export function dependencies(records: ReturnType<typeof fixture>) {
     resultReader: { readResult: async () => localResult(records) },
     dispositionStore: {
       readDispositionRecord: async () => disposition,
-      appendDispositionRecord: async (record) => {
+      appendDispositionRecord: async (record, heldPassSaved) => {
         const currentExisting = disposition === null ? null : currentApprovedDispositionNode(disposition);
         const currentNext = currentApprovedDispositionNode(record);
         const errandAdvance = disposition !== null
@@ -356,15 +356,18 @@ export function dependencies(records: ReturnType<typeof fixture>) {
         const policyProjectionAdvance = disposition !== null
           && disposition.currentDispositionSetId === record.currentDispositionSetId
           && currentExisting?.policyProjectionPending === true
+          && (currentExisting.heldPassPending !== true || heldPassSaved === true)
           && currentNext.policyProjectionPending !== true
           && canonicalize(disposition.approvedDispositionLineage.map((node) => ({
             ...node,
             responsePolicyRequest: null,
             policyProjectionPending: null,
+            heldPassPending: null,
           }))) === canonicalize(record.approvedDispositionLineage.map((node) => ({
             ...node,
             responsePolicyRequest: null,
             policyProjectionPending: null,
+            heldPassPending: null,
           })));
         if (disposition !== null
           && canonicalize(disposition) !== canonicalize(record)

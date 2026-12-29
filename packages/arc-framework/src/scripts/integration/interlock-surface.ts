@@ -1,10 +1,14 @@
 /** Precomposed, exception-filtered machine evidence for integration approval. */
 
 import { z } from "zod";
+import type { AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import type { LandingReads } from "../review-gate/runtime/landing-reads.js";
 
 const SignalKindSchema = z.enum([
   "base-drift",
   "candidate",
+  "closure",
+  "criteria-marks",
   "lifecycle",
   "change-request",
   "requirements",
@@ -22,10 +26,12 @@ export const CheckpointMachineSignalSchema = z.strictObject({
 });
 export type CheckpointMachineSignal = z.infer<typeof CheckpointMachineSignalSchema>;
 
-const CheckpointMachineSignalsSchema = z.array(CheckpointMachineSignalSchema).length(9).superRefine(
+const CheckpointMachineSignalsSchema = z.array(CheckpointMachineSignalSchema).superRefine(
   (signals, context) => {
-    const kinds = signals.map(({ kind }) => kind);
-    if (new Set(kinds).size !== SignalKindSchema.options.length) {
+    const kinds = new Set(signals.map(({ kind }) => kind));
+    const hasCriteriaMarks = kinds.delete("criteria-marks");
+    if (kinds.size !== 9 || signals.length !== (hasCriteriaMarks ? 10 : 9)
+      || kinds.has("candidate") === kinds.has("closure") || (hasCriteriaMarks && kinds.has("candidate"))) {
       context.addIssue({ code: "custom", message: "machine signals must contain every signal kind exactly once" });
     }
   },
@@ -38,6 +44,21 @@ export const CheckpointInterlockSurfaceSchema = z.strictObject({
   }),
 });
 export type CheckpointInterlockSurface = z.infer<typeof CheckpointInterlockSurfaceSchema>;
+
+/** describe the criteria marks when the checkpoint has landing reads */
+export function criteriaMarksSignals(reads: LandingReads | null | undefined, risk: AcceptedReviewRisk | undefined):
+  CheckpointMachineSignal[] {
+  if (reads == null) return [];
+  const signal = { kind: "criteria-marks", label: "Criteria marks" } as const;
+  if (reads.criteriaMarksOwed) {
+    return [{ ...signal, clean: false, evidence: "Every criterion is owed a new mark at the approved head. "
+      + "Run `arc review launch -` as a marks-only launch, then rerun the checkpoint." }];
+  }
+  if (risk?.criteriaMarks === "accepted-unconfirmed") {
+    return [{ ...signal, clean: false, evidence: "The accepted stop left the marks unconfirmed." }];
+  }
+  return [{ ...signal, clean: true, evidence: "The marks stand at the approved head." }];
+}
 
 /**
  * Collapse clean signals and expand only machine-computed exceptions into approval text.
@@ -55,14 +76,22 @@ export function composeCheckpointInterlockSurface(input: {
   baseRef: string;
   observedBase: string;
   method: "merge" | "rebase" | "squash";
-  candidateTailReference: string;
+  candidateTailReference?: string;
+  closureEvidence?: string;
+  verificationEvidence?: string;
   reviewLanding: string;
   signals: readonly CheckpointMachineSignal[];
 }): CheckpointInterlockSurface {
   const signals = CheckpointMachineSignalsSchema.parse(input.signals);
   const exceptions = signals.filter(({ clean }) => !clean);
+  const reviewBasis = input.candidateTailReference === undefined
+    ? `
+Review closure: ${input.closureEvidence}
+Verification: ${input.verificationEvidence}`
+    : `
+Candidate tail: ${input.candidateTailReference}`;
   const decision = `Approve merge of ${input.approvedHead} via ${input.method} for `
-    + `${input.repository}#${input.pullRequest}.\nCandidate tail: ${input.candidateTailReference}`
+    + `${input.repository}#${input.pullRequest}.${reviewBasis}`
     + `\nNamed target: ${input.baseRef} at last observed base ${input.observedBase}.`
     + "\nHost policy controls base currency; ARC pins only the approved head."
     + "\nRequired checks are head-bound, not exact base/head-pair evidence."

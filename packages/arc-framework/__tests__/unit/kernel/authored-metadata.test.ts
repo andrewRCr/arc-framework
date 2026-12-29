@@ -44,6 +44,7 @@ describe("authored schema metadata", () => {
       "review-hosted-request-request",
       "review-hosted-settle-request",
       "review-lane-read-request",
+      "review-launch-request",
       "review-local-attest-request",
       "review-local-cancel-request",
       "review-local-prepare-request",
@@ -53,6 +54,7 @@ describe("authored schema metadata", () => {
       "review-report-request",
       "review-resolve-request",
       "review-respond-request",
+      "review-stop-request",
       "review-terminus-accept-request",
       "store-repair-review-roots-request",
     ]);

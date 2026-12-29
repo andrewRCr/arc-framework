@@ -96,8 +96,9 @@ export function missingAdvancedPrePublicationJudgment(candidate: CandidateRead,
 }
 
 /** Read caller sources and the selected strict replay contract with the existing request/execution error boundary. */
-export async function readPrePublicationCall(input: CallInput, access: ReplayAccess): Promise<
-  | { status: "ready"; root: string; schemaVersion: 1 | 2; replay: PrePublicationContinuation | null; judgment: ReviewPrePublicationJudgment }
+export async function readPrePublicationCall(input: CallInput, access: ReplayAccess, deferCandidateReplayFailure = false): Promise<
+  | { status: "ready"; root: string; schemaVersion: 1 | 2; replay: PrePublicationContinuation | null; judgment: ReviewPrePublicationJudgment;
+      candidateReplayFailure?: { error: unknown } }
   | { status: "failed"; error: unknown; stage: "request" | "execution" }
 > {
   let replay: PrePublicationContinuation | null;
@@ -123,7 +124,13 @@ export async function readPrePublicationCall(input: CallInput, access: ReplayAcc
       judgment = prePublicationReplayJudgment(replay);
     }
     return { status: "ready", root, schemaVersion, replay, judgment };
-  } catch (error) { return { status: "failed", error, stage: "request" }; }
+  } catch (error) {
+    if (deferCandidateReplayFailure && replay?.candidateId !== undefined) {
+      // older Candidate tokens only need to identify the retired replay on the singleton route
+      return { status: "ready", root, schemaVersion, replay, judgment, candidateReplayFailure: { error } };
+    }
+    return { status: "failed", error, stage: "request" };
+  }
 }
 
 /**

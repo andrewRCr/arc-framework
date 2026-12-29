@@ -13,6 +13,7 @@ import {
 } from "../hosts/local/review-materialization.js";
 import { createLocalPrepareDependencies } from "./local-prepare-composition.js";
 import type { LocalResumeDependencies } from "./local-resume-command.js";
+import { bindLocalResultConfirmation } from "./local-outcome-receipts.js";
 
 /** Bind local resume to the same trusted target, sweep, and Git-common stores as preparation. */
 export function createLocalResumeDependencies(input: LocalReviewInvocationInput): LocalResumeDependencies {
@@ -41,6 +42,7 @@ export function createLocalResumeDependencies(input: LocalReviewInvocationInput)
     dispositionStore: family.ports.dispositions,
     resultReader: createRepositoryReviewResultReader(publisher, context),
     confirmTarget: (target) => prepare.confirmTarget(target),
+    recordConfirmation: bindLocalResultConfirmation(context, prepare.outcomes),
     materialize: (source) => ensureLocalReviewSourceMaterialized({
       exec: input.exec,
       source,

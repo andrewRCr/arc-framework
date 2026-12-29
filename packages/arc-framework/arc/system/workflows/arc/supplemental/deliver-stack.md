@@ -16,7 +16,7 @@ Use this workflow when an operator enters delivery during implementation or resu
 design-unit control locus. Delivery is an attended projection of the existing design-unit, review, and integration
 authorities. It does not infer a concern boundary, copy review verdicts, or create a per-member session locus.
 
-Every command below emits a strict verb-specific JSON result. Render its `recommendedActionText` or consequence
+Use `--json` where offered, also on retries. Render the result's `recommendedActionText` or consequence
 verbatim. Follow its named `nextAction`; never derive member order, coordinates, readiness, or recovery from prose,
 branch names, task-list tables, or provider order.
 
@@ -289,16 +289,16 @@ returned by `arc delivery position`. Run the existing review sequence with that 
 {"kind":"delivery-member","planId":"<planId>","deliverableId":"<deliverableId>","workUnitSlug":"<workUnitSlug>"}
 ```
 
-The vehicle binds the review to the exact head supplied by delivery; no second member-review verb or delivery-owned
-review evidence exists. Resolve its exact open change request and pass the resolver's `targetRef` to:
+Delivery binds the member head. No second member review verb or evidence exists.
+Resolve its exact open PR and pass the resolver's `targetRef` to the status command below.
 
 ```bash
-arc review status --target '{targetRef}'
+arc review status --target '{targetRef}' --json
 ```
 
 Apply [code-review's chunk gate][code-chunk-gate] to status's coverage-aware measure. An explicit whole-target
-hosted selection re-enters `arc review status --target '{targetRef}' --source <hosted-source-id>`; the source-less
-form retains the automatic chunked route.
+hosted selection re-enters `arc review status --target '{targetRef}' --source <hosted-source-id> --json`; the
+source-less form retains the automatic chunked route.
 
 Dispatch only on `nextAction`.
 
@@ -313,7 +313,7 @@ and follow its exact command after the stated repair or Owner decision.
 
 At `obtain-ceiling-override`, apply [code-review's ceiling override][code-ceiling-override] with this exact member
 subject. Carry an approved consequence unchanged in `arc review status --target '{targetRef}' --ceiling-override
-'{consequence}'`.
+'{consequence}' --json`.
 
 `review-hosted-request` enters [code-review's hosted await and settlement][code-hosted-await-and-settlement]
 with the returned action unchanged.
@@ -322,11 +322,11 @@ with the returned action unchanged.
 `deliveryAdmission` in the ordinary local prepare request:
 
 ```bash
-arc review local prepare -
+arc review local prepare - --json
 ```
 
 Apply [code-review's local operation][code-local-operation] to the returned member head and driver admission,
-then re-enter `arc review status` for that exact member.
+then re-enter `arc review status --json` for that exact member.
 
 `review-local-resume` applies [code-review's local operation][code-local-operation] to the returned resume action,
 then re-enters this caller's same status scope.
@@ -356,8 +356,8 @@ Obtain the Owner's typed choice and submit the returned `selectionAction` unchan
 arc candidate applicability resolve {workUnitId} -
 ```
 
-`continue` retains the earlier attempt and re-enters through `arc review status`; `request-review` re-enters status
-and receives the ordinary hosted request action. Applicability reruns, check failures, and
+`continue` retains the earlier attempt and re-enters through `arc review status --json`; `request-review` re-enters
+status and receives the ordinary hosted request action. Applicability reruns, check failures, and
 `base-moved / rerun-checkpoint` return to their typed checkpoint; `upgrade` and every `stop` remain stops.
 Classified base movement on an exact pre-terminal member follows the returned ordinary review or discharge action;
 unavailable or mismatched member movement stops. After any concluded attempt, invoke status again for the
