@@ -595,7 +595,7 @@ area and any wait.
     - `[x]` **6.4.a Set this repository's areas**
         - `inbox.areas` holds the nine. The header of `INBOX.PROJECT.md` changes in the same save as its entries.
 
-    - `[ ]` **6.4.b Bring every entry to the shipped form, in one save**
+    - `[x]` **6.4.b Bring every entry to the shipped form, in one save**
         - All 178 entries now open with a sentence the Owner read first, and 107 carry the earlier date they had kept.
         - An entry added on an older build before this lands arrives without a sentence. Those get theirs with 6.4.c.
 
