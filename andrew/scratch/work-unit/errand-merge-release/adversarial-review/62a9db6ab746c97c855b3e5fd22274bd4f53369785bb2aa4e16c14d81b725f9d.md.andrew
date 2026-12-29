@@ -1,0 +1,119 @@
+findings:
+  - title: A settled hosted findings answer can release no commit and have no performance record
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:60–75,193–195"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts:2808–2820, the same-head performance write is on the local response path.
+      The hosted path in packages/arc-framework/src/scripts/review-gate/runtime/native-hosted-settlement.ts:18–40 appends settlement receipts.
+      The reader in packages/arc-framework/src/lib/store/kinds/review/outcome/settlement.ts:22–40 requires performance only for a fix.
+      review-probes/archive-evidence.py found six current hosted approvals with no fixes, all sealed findings receipted, and no performance.
+      One is under refs/arc/history/work/364541ad-0bc2-4e77-8354-30d83cb62882.
+    rationale: >-
+      The person can give a replacement word at a valid hosted findings ask and complete the response without producing the evidence the draft requires.
+      The replay also still writes words at the asks' commits, which leaves these answers without a seed.
+      Settle which hosted evidence binds the unchanged head and use that head in the replay.
+    fails: Closure of F5, behavioral grounding, and propagation into the F7 replay.
+
+  - title: A green exact-head result can come from a repository with zero required checks
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:115–130,149–153,253–255"
+    evidence: >-
+      packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:237–239 uses the published-head check observer.
+      When the configured set is empty, packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:225–235,352–361 can project the PR's own workflows into the same result.
+      review-probes/behavior.mjs produced green / complete for an optional successful workflow with zero configured checks, unreported / complete with zero configured checks and no workflow, and pending / retry for a configured check that never reported.
+    rationale: >-
+      The green result alone cannot prove the chosen eligibility rule. One implementation could reuse it and merge an ineligible Errand, while another could require separate policy evidence.
+      The draft also sends a head whose checks never report to the ask while preserving the word on unfinished waits. An absent report for a configured check stays pending.
+      Specify the policy evidence and the exact fallback state for both steps.
+    fails: Closure of F10, behavioral grounding, and propagation across check outcomes.
+
+  - title: The cited resolver does not implement the draft's one-open-request rule
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:63–67,234–236"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/hosts/github/change-request.ts:52–55 requests all PR states.
+      packages/arc-framework/src/scripts/review-gate/change-request.ts:246–283 counts all candidates with the accepted base before looking at their state.
+      review-probes/behavior.mjs reproduced ambiguity with one matching open request and one matching closed request.
+      Conversely, the terminal refresh in packages/arc-framework/src/scripts/integration/merge-composition.ts:242–261 looks up the supplied PR number and checks that it is open.
+      .arc/system/workflows/arc/supplemental/run-errand.md:328–339 also routes a CI repair through another change gate after publication.
+    rationale: >-
+      The draft settles branch-to-base authorization, but its named resolver can reject a sole open request because of closed history.
+      The terminal refresh alone does not establish uniqueness. The draft also presents change gates as occurring before a PR exists, although a later gate can renew the word on an open PR.
+      Specify which live candidates count at admission and how the rule applies to a word given after publication.
+    fails: Behavioral grounding and propagation of the F2 target-binding fix.
+
+  - title: The admitted-merge entry cannot identify which attempt actually landed
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:76–81,101–111,132–134"
+    evidence: >-
+      The draft writes an entry on each admission, leaves the word standing, and calls the entry the merge's record.
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:815–878 can leave a mutation unconfirmed.
+      Its re-entry at lines 569–573 recognizes an existing landing, and its close at lines 296–315 receives the approved target and landing SHA.
+      review-inputs/spec-autonomy-levels.md D2.5 and D3.11 require the close entry to name the merge's record.
+    rationale: >-
+      One attempt can fail to land and another can retry the same target with fresh evidence. A maintainer can also merge that target on the host between attempts.
+      The observed landing identifies the PR and its resulting commit. It supplies no link to either admission.
+      Define what the log proves after retries and external landings, and which entry a confirmed close can cite.
+    fails: New failure from F4 and propagation into the shared close record.
+
+  - title: The queue path inherits a condition that rules out its own grant
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:101–111,115–128,149–153"
+    evidence: >-
+      The amended conditions include no grant shown in the log. The shared-conditions paragraph exempts the comparison, the endings, and the first step's setting.
+      review-inputs/spec-autonomy-levels.md D2.5 identifies a grant by its change entries, and D3.11 releases a queue-approved merge only while the grant gives it.
+      D3.11 consumes the shipped conditions. The named upstream amendment covers the log type and the three asks.
+    rationale: >-
+      Applying the shared list literally makes every queue-approved merge fail. An implementer could infer a fourth exception, but that would change the stated common contract.
+      Make the grant requirement for each step explicit in the shared rule and its upstream amendment.
+    fails: Propagation and completeness across the amended merge boundary.
+
+  - title: The archive cost inventory misses sync paths outside divergent quarter merges
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:209–223"
+    evidence: >-
+      Beyond the listed mergeArchiveTree path, packages/arc-framework/src/lib/store/ref/push.ts:199–204 and
+      packages/arc-framework/src/lib/store/ref/push-families.ts:94–114 decode archive folders for publication accounting and serialize their entry lists.
+      packages/arc-framework/src/lib/store/ref/sync-lifecycle.ts:86–102 also calls archivedFolders for lifecycle discovery.
+      review-probes/archive.mjs counted 10,000 prefix comparisons on the added log paths at 100 folders and 40,000 at 200, per family per tree.
+    rationale: >-
+      Counting objects and entries is the right measure, but a sync test confined to the listed divergent merge can miss repeated work in publication and lifecycle discovery.
+      The accepted bound applies to those paths too, including their processing of the added names after folder decoding.
+    fails: Propagation and completeness of F8's cost rule and activation evidence.
+
+  - title: The size rule leaves an eligibility decision under For the spec
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:49–51,123–127,283–284"
+    evidence: >-
+      The draft body sets a 400-line starting threshold. Its only measurement rule is under For the spec.
+      packages/arc-framework/src/lib/change-stats.ts:148–168 diffs whichever base SHA the caller supplies.
+      review-probes/behavior.mjs measured a pure 451-line rename as zero against the merge base, 451 against a base tip with unrelated changes, and 902 with rename detection disabled.
+      .arc/system/workflows/arc/draft-design.md:108–117 keeps details in the draft when changing them changes a decision.
+    rationale: >-
+      The diff convention and the base endpoint decide whether the same Errand gets an offer and can merge on it.
+      Settle them in the draft and apply the same rule to the offer, admission, and replay.
+    fails: Closure of F9 and the draft decision boundary.
+
+  - title: Shared-store admission would shorten the withdrawal window
+    severity: minor
+    locus: ".arc/active/current/draft-errand-merge-release.md:173–177"
+    evidence: >-
+      The paragraph defines the window through the host merge and says shared-store admission would close it.
+      packages/arc-framework/src/lib/store/ref/push.ts:104–143 publishes the ARC ref separately from the host mutation in
+      packages/arc-framework/src/scripts/integration/merge-composition.ts:511–528.
+    rationale: >-
+      Conditional shared admission could catch a withdrawal published before admission. A withdrawal can still arrive after admission and before the host merges.
+      The chosen fetch cutoff is stated, but the deferred remedy overstates the guarantee it would provide.
+    fails: Behavioral grounding of the F1 limit.
+
+withstood:
+  - >-
+    The net landing-effect rule held in the Git probe. An unasked correction differed while present and carried after a revert or after the base independently took it.
+  - >-
+    The historical activation signal confines agreement to paths, size, and the word. Live overlap gets its own fixtures. The clone lacks the raw records needed to verify the reported replay verdicts.
+  - >-
+    The store-backed overlap roster reads active placement and retains paused active work. The draft no longer promises a list of parked exclusions.
+  - >-
+    The rollout-order ADR disposition now names the temporary-choice exception. The lasting conditions and accepted cost remain within ADR-055's stated coverage.
+
+verdict: "Andrew, the changes do not all hold at fold scope. Runner independent. No session files loaded."
