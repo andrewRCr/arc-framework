@@ -202,8 +202,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
       passes `companionWrites: []` on a resume today, and gains this one write.
     - Moving a run that was not left is a raise, and its confirmation names both clones.
     - Build `test-first` (one behavior at a time):
-        - an unchanged coordinate resumes the same grant and its entry names the suspension, and a changed one needs a
-          new confirmation that names the change
+        - a coordinate back as it was lets the same grant resume, with an entry that names the suspension, and one still
+          changed needs a new confirmation that names the change
         - `task` from another clone, before and after the sync that carries it
         - an Errand left in one clone and resumed in the other, with a stop unanswered
         - a run moved without leaving, then a late entry from the first clone, synced in either order
@@ -348,7 +348,7 @@ rests on a session's word.
   repository's request for its own.
 
     - `arc review change-request open` calls Task 3.1's step in `openFromCheckout`, and records the request it opened as
-      the grant's coordinate.
+      the grant's coordinate. That is no change to the grant, so its generation stays.
     - `listByHead` asks the host for no head repository. The lookup gains it, as `confirmLocalCandidate` reads
       `isCrossRepository`.
     - The push it asks for follows Task 2.1's rule under a grant, in place of `requiresApproval`.
@@ -416,7 +416,8 @@ stops and goes on again after a review with findings, a suspension and a compact
         - a settled review, an accepted stop, and review switched off with no look and with a look review still credits
           (`creditedLook`), each with something riding and without
         - an Errand the session calls exempt owes a review, and reaches no ask before it settles
-        - each base merge appears with the overlap it met, and an overlap read that did not settle leads the account
+        - each base merge appears with the overlap it met, and an overlap read that did not settle comes before the
+          account of the run
         - each reversed decision appears with what was done about it, or that nothing has been yet
 
 ### `[ ]` **4.2 Merge only once each question has its answer — D2.4, D2.5, D3.10**
