@@ -10,7 +10,7 @@ const target = {
 };
 const held = { state: "read", verdict: "held", draft: false, rebaseable: true, baseRef: target.baseRef } as const satisfies HostMergeReading;
 const defaultRules: BranchRules = {
-  requiredStatusCheck: "none",
+  requiredStatusCheck: "named",
   threadsMustBeResolved: false,
   mergeQueue: false,
   mergeMethods: { merge: true, rebase: true, squash: true },
@@ -218,21 +218,38 @@ function timedVerdict(reading: HostMergeReading): Pick<HostHoldPorts, "verdict" 
 }
 
 describe("recomputing an unexplained hold", () => {
-  it.each([
-    { name: "all checks pass", checks: [greenCheck] },
-    { name: "no checks are required", checks: [] },
-  ])("names possible causes if the verdict stays held and $name", async ({ checks }) => {
-    const otherRules = ["required signatures", "merge queue"];
+  const otherRules = ["required signatures", "merge queue"];
+
+  it("names possible causes if the verdict stays held and every required check passes", async () => {
     const result = await explain(portsWith({
       ...timedVerdict(held),
-      checks: checkPort(checks),
+      checks: checkPort([greenCheck]),
       rules: { read: async () => ({ ...defaultRules, threadsMustBeResolved: true, otherRules }) },
     }));
 
     expect(result).toMatchObject({ effect: "stop", findings: [], unread: [], otherRules });
     expect(result.detail).toContain("required signatures");
     expect(result.detail).toContain("merge queue");
-    expect(result.detail).toContain("a check ARC reads as passed may not satisfy the rule");
+    expect(result.detail).toContain("A check ARC reads as passed may not satisfy the branch's rule");
+  });
+
+  it.each([
+    { name: "a head with no runs", checks: { ...checkPort([]), emptyRollupRequiresReport: true } as const },
+    { name: "a run in progress", checks: checkPort([pendingCheck]) },
+    { name: "a failed run", checks: checkPort([failedCheck]) },
+    { name: "runs that cannot be read", checks: {
+      ...checkPort([]), readRequiredChecks: async () => { throw new Error("Checks service unavailable."); },
+    } },
+  ])("never blames $name where the branch requires no check", async ({ checks }) => {
+    const result = await explain(portsWith({
+      ...timedVerdict(held),
+      checks,
+      rules: { read: async () => ({ ...defaultRules, requiredStatusCheck: "none", otherRules }) },
+    }));
+
+    expect(result).toMatchObject({ effect: "stop", findings: [], unread: [], otherRules });
+    expect(result.detail).toContain("required signatures");
+    expect(result.detail).not.toMatch(/checks? (?:ARC|service|build|test)|Wait/u);
   });
 
   it.each([
@@ -259,7 +276,8 @@ describe("an unfinished check around a draft lock", () => {
     expect(result.effect).toBe("wait");
     expect(result.detail).toContain("build is unfinished");
     expect(result.detail).toContain("style is unfinished");
-    expect(result.detail.match(/mark the pull request ready on GitHub, let the checks finish, and continue/giu))
+    expect(result.detail).toContain("Wait for the checks to finish");
+    expect(result.detail.match(/mark the pull request ready on GitHub, let the checks finish, and continue/gu))
       .toHaveLength(1);
   });
 });

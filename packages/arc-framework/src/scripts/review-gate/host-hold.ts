@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import type { BranchRulesPort } from "./branch-rules.js";
+import type { BranchRules, BranchRulesPort } from "./branch-rules.js";
 import {
   HEAD_CHECKS_NOT_REPORTED,
   observeRequiredChecks,
@@ -144,25 +144,29 @@ function describeHold(
   findings: HostHoldFinding[], unread: string[], effect: Explained["effect"], draftOrLifted: boolean,
 ): string {
   const details = [...findings.map(describeFinding), ...unread];
+  if (effect === "wait") details.push("Wait for the checks to finish, then continue.");
   if (draftOrLifted && findings.some(({ kind }) => kind === "check-unfinished")) {
-    details.push("Mark the pull request ready on GitHub, let the checks finish, and continue.");
-  } else if (effect === "wait") {
-    details.push("Wait for the checks to finish, then continue.");
+    details.push("If one runs only on a ready pull request, or starts again when it is marked ready, "
+      + "mark the pull request ready on GitHub, let the checks finish, and continue.");
   }
   if (effect === "retry") details.push("Retry reading the host evidence.");
   return details.join(" ");
 }
 
 async function rereadUnexplainedHold(
-  target: HoldInput["target"], otherRules: string[], ports: HostHoldPorts, signal: AbortSignal,
+  target: HoldInput["target"], rules: BranchRules | null, ports: HostHoldPorts, signal: AbortSignal,
 ): Promise<HoldExplanation> {
   await ports.wait(RECOMPUTATION_PAUSE_MS, signal);
   const reading = await ports.verdict.read(target, signal);
   if (reading.state !== "read" || reading.verdict !== "held") return { kind: "verdict-changed", reading };
 
-  const possibleRules = otherRules.length > 0 ? ` Possible causes include ${otherRules.join(", ")}.` : "";
-  const detail = "The host still holds the merge, and a check ARC reads as passed may not satisfy the rule."
-    + possibleRules + " Check the branch rules on the host.";
+  const otherRules = rules?.otherRules ?? [];
+  const detail = [
+    "The host still holds the merge, and ARC could not find what holds it.",
+    ...(otherRules.length > 0 ? [`Possible causes include ${otherRules.join(", ")}.`] : []),
+    ...(rules?.requiredStatusCheck === "none" ? [] : ["A check ARC reads as passed may not satisfy the branch's rule."]),
+    "Check the branch rules on the host.",
+  ].join(" ");
   return { kind: "explained", effect: "stop", findings: [], unread: [], otherRules, detail };
 }
 
@@ -179,19 +183,21 @@ export async function explainHostHold(
   const { value: threads, unread: threadUnread } = rules.value?.threadsMustBeResolved === true
     ? await readForHold("review threads", () => ports.threads.readOpen(repository, pullRequest, signal))
     : { value: null, unread: [] };
-  const findings = [...checkFindings(checks), ...reviewFindings(review)];
+  // the host holds a merge over checks only where the branch requires one, so other runs explain nothing here
+  const checksExplain = rules.value?.requiredStatusCheck !== "none";
+  const findings = [...(checksExplain ? checkFindings(checks) : []), ...reviewFindings(review)];
   if (threads !== null && threads.length > 0) {
     findings.push({ kind: "threads-open", urls: threads.map(({ url }) => url), count: threads.length });
   }
   const unread = [
-    ...unreadChecks(checks),
+    ...(checksExplain ? unreadChecks(checks) : []),
     ...(review.state === "unavailable" ? [`Could not read the host review. ${review.detail}`] : []),
     ...rules.unread,
     ...(rules.value?.unread ?? []),
     ...threadUnread,
   ];
   const effect = holdEffect(findings, unread);
-  if (effect === null) return rereadUnexplainedHold(target, rules.value?.otherRules ?? [], ports, signal);
+  if (effect === null) return rereadUnexplainedHold(target, rules.value, ports, signal);
   const detail = describeHold(findings, unread, effect, draft || lockLifted);
   return { kind: "explained", effect, findings, unread, otherRules: [], detail };
 }
