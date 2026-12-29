@@ -144,29 +144,31 @@ function classicStrictCurrentness(value: unknown): boolean {
   return checks.strict;
 }
 
-function rulesetRequiredContexts(value: unknown): string[] {
+function mapRulesetRules<T>(
+  value: unknown,
+  mapRule: (rule: Record<string, unknown>, path: string) => T[],
+): T[] {
   if (!Array.isArray(value)) throw new Error("branch-rules: expected page array");
   return value.flatMap((page, pageIndex) => {
     if (!Array.isArray(page)) throw new Error(`branch-rules[${pageIndex}]: expected an array page`);
     return page.flatMap((item, ruleIndex) => {
-      const rule = record(item, `branch-rules[${pageIndex}][${ruleIndex}]`);
-      if (rule.type !== "required_status_checks") return [];
-      const parameters = record(
-        rule.parameters,
-        `branch-rules[${pageIndex}][${ruleIndex}].parameters`,
-      );
-      if (!Array.isArray(parameters.required_status_checks)) {
-        throw new Error(
-          `branch-rules[${pageIndex}][${ruleIndex}].parameters.required_status_checks: expected an array`,
-        );
-      }
-      return parameters.required_status_checks.map((entry, checkIndex) => string(
-        record(
-          entry,
-          `branch-rules[${pageIndex}][${ruleIndex}].parameters.required_status_checks[${checkIndex}]`,
-        ).context,
-        `branch-rules[${pageIndex}][${ruleIndex}].parameters.required_status_checks[${checkIndex}].context`,
-      ));
+      const path = `branch-rules[${pageIndex}][${ruleIndex}]`;
+      return mapRule(record(item, path), path);
+    });
+  });
+}
+
+function rulesetRequiredContexts(value: unknown): string[] {
+  return mapRulesetRules(value, (rule, path) => {
+    if (rule.type !== "required_status_checks") return [];
+    const parameters = record(rule.parameters, `${path}.parameters`);
+    const checksPath = `${path}.parameters.required_status_checks`;
+    if (!Array.isArray(parameters.required_status_checks)) {
+      throw new Error(`${checksPath}: expected an array`);
+    }
+    return parameters.required_status_checks.map((entry, index) => {
+      const checkPath = `${checksPath}[${index}]`;
+      return string(record(entry, checkPath).context, `${checkPath}.context`);
     });
   });
 }
@@ -199,6 +201,23 @@ export interface GhRequiredStatusPolicy {
   strictCurrentness: boolean;
 }
 
+/** decode the classic status-check portion of a branch-rules read */
+export function parseGhClassicStatusContexts(stdout: string): string[] {
+  const branch = record(parse(stdout, "branch"), "branch");
+  if (typeof branch.protected !== "boolean") throw new Error("branch.protected: expected a boolean");
+  const contexts = classicRequiredContexts(branch);
+  classicStrictCurrentness(branch);
+  return contexts;
+}
+
+/** decode ruleset entries and their required check names from the paginated response */
+export function parseGhRulesetRules(stdout: string): { rules: Record<string, unknown>[]; contexts: string[] } {
+  const value = parse(stdout, "branch-rules");
+  const contexts = rulesetRequiredContexts(value);
+  rulesetStrictCurrentness(value);
+  return { rules: mapRulesetRules(value, (rule) => [rule]), contexts };
+}
+
 /** Read applicable classic and ruleset required-status policy for one exact base ref. */
 export async function readGhRequiredStatusPolicy(
   runner: HostedProcessRunner,
@@ -206,20 +225,33 @@ export async function readGhRequiredStatusPolicy(
   baseRef: string,
   signal: AbortSignal,
 ): Promise<GhRequiredStatusPolicy> {
+  return startGhRequiredStatusPolicyRead(runner, repository, baseRef, signal).policy;
+}
+
+/** start the existing policy read and give the branch-rules reader access to each source */
+export function startGhRequiredStatusPolicyRead(
+  runner: HostedProcessRunner,
+  repository: string,
+  baseRef: string,
+  signal: AbortSignal,
+) {
   const encodedBaseRef = encodeURIComponent(baseRef);
-  const [branchResult, rulesResult] = await Promise.all([
-    runGhRead(runner, `GET repos/${repository}/branches/${encodedBaseRef}`, ["api", `repos/${repository}/branches/${encodedBaseRef}`], { signal }),
-    runGhRead(runner, `GET repos/${repository}/rules/branches/${encodedBaseRef}`, [
-      "api", "--paginate", "--slurp",
-      `repos/${repository}/rules/branches/${encodedBaseRef}?per_page=100`,
-    ], { signal }),
-  ]);
-  const branch = parse(branchResult.stdout, "branch");
-  const rules = parse(rulesResult.stdout, "branch-rules");
-  return {
-    contexts: [...new Set([...classicRequiredContexts(branch), ...rulesetRequiredContexts(rules)])],
-    strictCurrentness: classicStrictCurrentness(branch) || rulesetStrictCurrentness(rules),
-  };
+  const branch = runGhRead(runner, `GET repos/${repository}/branches/${encodedBaseRef}`, [
+    "api", `repos/${repository}/branches/${encodedBaseRef}`,
+  ], { signal });
+  const rules = runGhRead(runner, `GET repos/${repository}/rules/branches/${encodedBaseRef}`, [
+    "api", "--paginate", "--slurp",
+    `repos/${repository}/rules/branches/${encodedBaseRef}?per_page=100`,
+  ], { signal });
+  const policy = Promise.all([branch, rules]).then(([branchResult, rulesResult]): GhRequiredStatusPolicy => {
+    const classic = parse(branchResult.stdout, "branch");
+    const rulesets = parse(rulesResult.stdout, "branch-rules");
+    return {
+      contexts: [...new Set([...classicRequiredContexts(classic), ...rulesetRequiredContexts(rulesets)])],
+      strictCurrentness: classicStrictCurrentness(classic) || rulesetStrictCurrentness(rulesets),
+    };
+  });
+  return { branch, rules, policy };
 }
 
 function mergeConfiguredChecks(
