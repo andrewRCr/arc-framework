@@ -506,19 +506,19 @@ _Exit criterion:_ Every scenario in the spec's table, every screen job, the hand
 wrong first versions is prepared from a named commit and runs against the stand-in. All six keys are audited and frozen,
 and each of the five measures has its file.
 
-### `[ ]` **4.1 Prepare a review case and give each reviewer exactly its brief — D1.7, D3.4**
+### `[x]` **4.1 Prepare a review case and give each reviewer exactly its brief — D1.7, D3.4**
 
 - _Goal:_ Two reviewers of one case differ in nothing but their brief, and neither can see how any fault was settled.
 
-    - `[ ]` **4.1.a Prepare a code case**
+    - `[x]` **4.1.a Prepare a code case**
         - `evals/harness/reviewcase.py` builds the repository from the case's commits with only the objects they reach.
           A missing commit is refused before a model call.
 
-    - `[ ]` **4.1.b Prepare a plan case from its stored text**
+    - `[x]` **4.1.b Prepare a plan case from its stored text**
         - A plan is found by its hash among the saved versions of a live or finished unit's record, or by commit and
           path in this repository. A refusal names the record and the command that fetches its history.
 
-    - `[ ]` **4.1.c Put each reviewer's brief together**
+    - `[x]` **4.1.c Put each reviewer's brief together**
         - `evals/reviews/brief.py` fills ARC's prompt template for a plan with the three rubrics, the four texts they
           have a reviewer apply and both briefs. For code it calls the code that composes the CLI's own instructions.
         - A rubric that mentions any other text is refused unless the script names it as one a reviewer doesn't apply.
