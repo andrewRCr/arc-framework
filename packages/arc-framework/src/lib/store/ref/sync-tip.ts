@@ -3,7 +3,7 @@
 import { expandStoredPath } from "../stored-path.js";
 import type { StoreRefusal } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
-import { archivedFolders, isArchiveRef } from "./archive-read.js";
+import { archivedFolders, archiveMetadataObjects, isArchiveRef } from "./archive-read.js";
 import { readBatchObjects, readRefTrees } from "./batch-read.js";
 import { checkRefTip, corruptRef } from "./namespace-health.js";
 import { refPrototype } from "./read.js";
@@ -22,7 +22,7 @@ export async function checkSyncRefTip(context: RefBackendContext, ref: string, t
 async function checkArchiveTip(context: RefBackendContext, ref: string, tip: string): Promise<StoreRefusal | undefined> {
   const entries = (await readRefTrees(context, new Map([[ref, tip]]))).get(ref);
   if (!entries) return refObjectFault(ref, "missing", { condition: `The tip or a tree of ${ref} is unavailable locally.` }).refusal;
-  const objects = await readBatchObjects(context, entries.filter(({ path }) => /\/metadata-[^/]+\.json$/u.test(path)).map(({ oid }) => oid));
+  const objects = await readBatchObjects(context, archiveMetadataObjects([entries]));
   const diagnostic = (["work-item", "cohort"] as const)
     .flatMap((family) => archivedFolders(family, ref, entries, objects).diagnostics)[0];
   return diagnostic ? refDiagnosticRefusal(ref, diagnostic) : undefined;

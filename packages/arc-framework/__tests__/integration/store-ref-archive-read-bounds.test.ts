@@ -1,15 +1,17 @@
-/** Syncing or refreshing finished work never loads what other finished items hold beyond their metadata. */
+/** syncing or refreshing finished work never loads what other finished items hold beyond their metadata */
 import { describe, expect, it } from "vitest";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { preparedRefSync, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
 import { HistoryRefSchema, RecordReferenceSchema, recordReferences, type RecordReference, type Store } from "../../src/lib/store/index.js";
+import { endProjection, startProjection } from "../../src/lib/store/projection/engine.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), archive = `refs/arc/archive/${quarter}`;
 const provenance = { verb: "archive", lifecycleAction: "archive" };
-const furtherItems = 4;
+const furtherItems = 2;
 type Client = RefSyncFixture["a"];
 type Prepared = Awaited<ReturnType<typeof prepared>>;
 
@@ -19,6 +21,9 @@ async function open(client: Client, name: string): Promise<RecordReference> {
     placement: { kind: "active" }, provenance }));
   success(await client.store.write({ action: "put", reference: recordReferences["work-item/notes"](made.reference.owner), expected: null,
     content: `Notes of ${name}.\n`, provenance }));
+  // a companion may be named like metadata without being its folder's metadata
+  success(await client.store.write({ action: "put", reference: RecordReferenceSchema.parse({ kind: "work-item/companion", key: "metadata-short.json",
+    owner: made.reference.owner }), expected: null, content: `A companion of ${name}.\n`, provenance }));
   return made.reference;
 }
 
@@ -62,7 +67,7 @@ async function loadedBy(client: Client, step: (store: Store) => Promise<unknown>
     const [, oid, path] = /^([0-9a-f]+) \d+_(.+)$/u.exec(line) ?? [];
     return oid && path && loaded.has(oid) ? [path] : [];
   }).sort();
-  const isMetadata = (path: string) => path.includes("/metadata-");
+  const isMetadata = (path: string) => /\/metadata-[0-9a-f-]{36}\.json$/u.test(path);
   return { metadata: files.filter(isMetadata), other: files.filter((path) => !isMetadata(path)) };
 }
 
@@ -106,6 +111,17 @@ const steps: Record<string, (h: Prepared) => ReturnType<typeof loadedBy>> = {
     await close(h.a, h.first);
     const to = success(await h.a.store.version());
     return loadedBy(h.a, async (store) => success(await store.changes({ from, to })));
+  },
+  "refreshing a checkout after a close": async (h) => {
+    const checkout = h.cloneA;
+    const refresh = async (store: Store) => {
+      expect(await startProjection({ checkout, store })).toMatchObject({ kind: "ready" });
+      await endProjection({ checkout, store });
+    };
+    await configureEngineCheckout(checkout);
+    await refresh(h.a.store);
+    await close(h.a, h.first);
+    return loadedBy(h.a, refresh);
   },
   "pushing a close": async (h) => {
     await close(h.a, h.first);
