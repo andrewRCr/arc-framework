@@ -493,16 +493,9 @@ written after it, in 5.1.
 
 - _Goal:_ A scenario is added by someone who has only the README, with no file changed that was there before.
 
-    - A fresh session gets `evals/README.md` and this scenario's description: an ARC session writes a task list from the
-      practice project's settled spec, and a plain agent is asked for a plan from the same spec.
-    - It writes the settings, the opening of each version, the preparing script and a scorer that asks whether each
-      thing the spec asks for is in the list.
-    - Its tests are a new file in `evals/tests/`.
-    - Build `test-first` (one behavior at a time):
-        - a list that carries everything the spec asks for scores in full, and one that drops a thing loses that thing
-          only
-        - a plan in another form than ARC's is read the same way
-    - Where the README left it stuck, the README is mended in a commit of its own, and the step is tried again.
+- _Outcome:_ Written by a session that had the README and a description only. It got stuck twice, the README was mended
+  in a commit of its own, and another session repeated the steps without a gap. One question replaced three about
+  exclusions, because a good list may leave them to the spec. Mark and rule wait for the rehearsal in 5.1.
 
 ## **Phase 4:** Review cases, keys and measures
 
