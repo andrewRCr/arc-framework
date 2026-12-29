@@ -11,9 +11,8 @@
 
 ARC records what each design unit depends on and how urgent its owner called it. From those it can say which units are
 ready. It cannot say what the project is steering toward, so it cannot say why one ready unit matters more than another.
-On 2026-12-28 `arc status --project` listed 8 units in flight, 81 ready, 19 blocked and 6 paused. `Priority` and
-`Depends
-On` do not choose among 81.
+On 2026-12-28 `arc status --project` listed 8 units in flight, 81 ready, 19 blocked and 6 paused. Priority and recorded
+dependencies do not choose among 81.
 
 The choice exists, but outside ARC. This project keeps its order of work, and the reason for each place, in a file that
 people and sessions edit by hand. That file has run for eleven weeks as a trial of an earlier shape for this design,
@@ -78,8 +77,8 @@ published, comes before the part that stores the personal document (§ D3.4).
 3. **The document stays true without upkeep.** Nothing ARC knows is typed, a unit that lands takes its entry out with
    nobody acting, and what ARC can detect as wrong is flagged where the document is shown.
 4. **Session start says why the work in hand matters:** the entry the unit serves, or that none does.
-5. **No act waits on a document.** A landing, a rename, a split, a save and a session start go on whatever state a
-   direction document is in.
+5. **No act waits on a document.** A landing, a rename, a split, a session start and a save of anything else go on
+   whatever state a direction document is in.
 6. **Two people, or two copies, can change the order at once** without losing an entry, and without an order nobody
    chose passing as confirmed.
 7. **Older builds beside this one keep working** and leave both documents alone.
@@ -292,7 +291,8 @@ The first of these that applies decides what `Order confirmed` reads after a mer
    answered by the next.
 4. **One copy changed the order:** that copy's line. A confirmation given in the other copy was for a different order, so
    it does not carry over.
-5. **Neither did, or both made the same change:** the line of the copy that changed it, or the later date when both did.
+5. **Neither did, or both made the same change:** the line of whichever copy changed it, the later date when both did, and
+   otherwise the line as it was.
 
 The first test is safe when the base is wrong. With a base older than the true one, or none at all, no order that
 differed from both copies went unmarked in 120,000 of the random merges above. A wrong base can mark an order that
@@ -302,8 +302,8 @@ needed no question, which costs one look at the next housekeeping.
 
 An item in conflict keeps both versions, as an entry in another list does. The block prints it as conflicted with no
 state worked out, and session start passes over it. An entry without an ID, or two items with one ID, makes the whole
-document conflict (`wholeRecordRequired`), as in other lists. While a document has any unsettled conflict, no landing
-removes anything from it.
+document conflict (`wholeRecordRequired`), as in other lists. While a document has any unsettled conflict, ARC makes
+none of its own changes to it (§ D6.1), a landing's removal included.
 
 ### Part 3 — Storage
 
@@ -361,7 +361,7 @@ a refresh by another checkout must leave the direction files out, and the checko
   command does both.
 - **When the index holds no entry for a document the file names,** ARC lays that document again. That covers an index an
   older build has rebuilt. The check reads nothing more, because every command start already loads the parts of the
-  index that hold `.arc/backlog` and the person's own folder (`loadGroup`).
+  index that hold `.arc/backlog` and the person's own folder (`loadProjectionGroups`).
 - **An older build ignores the file.** Its cleanup of that folder removes only `index-<hash>` files
   (`collectPartitions`).
 
@@ -450,9 +450,8 @@ nobody paused reads Now.
    So two people don't start the same entry. Takes the shared inbox's slot when that lands.
 ```
 
-- **With no project document,** the block is one line: "No direction is written yet. Add a first entry with
-  `arc route --to
-  project-direction`; `--template` prints its shape."
+- **With no project document,** the block is one line. It says that no direction is written yet, and that
+  `arc route --to project-direction` adds a first entry and its `--template` prints the shape.
 - **For each outcome** it prints the outcome's place, title, date and counts, and then its entries in order. Each entry
   prints its place in the whole order, its title and label, a line for each name, and its reason.
 - **An outcome prints its first ten entries** and how many follow. The line that says so names `arc direction`, which
@@ -461,8 +460,8 @@ nobody paused reads Now.
 - **With `--json`,** the result gains `direction`: whether the document is absent, readable or unreadable; its version
   and confirmation; every outcome and entry with its ID, version, place, fields, label and flags; each name with its
   state; and what no entry names. It is never cut to ten.
-- **The personal document is not in this command,** which other people read over a shoulder or paste. `arc direction
-  --personal` shows it.
+- **The personal document is not in this command,** whose output people share. Its owner reads it with
+  `arc direction --personal`.
 
 #### D4.4 — Session start
 
@@ -475,27 +474,28 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 
 When other entries name the unit too, the line says how many. When the person's own document names it, that entry gets a
 line of its own. The line stands after `locus` in `ORIENTATION_SURFACE_ORDER` and is informational, so it never stops an
-automatic start. With no project document, no line is printed. When the unit is in no entry, or its place looks wrong,
-the session offers to make the edit then.
+automatic start. With no project document, no line is printed. A session that starts a unit which is in no entry offers
+to add one.
 
 **In the primary checkout, in a session with no work item as its subject,** a list headed "First in the order, not
 started" gives up to three design units: those that are planned, not started and held by no recorded dependency, each
-once under its first entry. A dependency missing from the listing session start reads counts as unmet, and `arc status
---project` says why. The person's own document comes first and then the project's, three in all. The list stands before
-`in-flight-work-units` and is informational. A session anywhere else with no work item gets none.
+once under its first entry. A dependency missing from the listing that session start reads counts as unmet, and the
+Direction block says why. The person's own document comes first and then the project's, three in all. The list stands
+before `in-flight-work-units` and is informational. A session anywhere else with no work item gets none.
 
 Session start says nothing about the document being old, and nothing about work running out of order.
 
 #### D4.5 — When a document cannot be used
 
-- **An unsettled conflict:** the order is shown as it reads, with a line that says so and names the command that settles it.
+- **An unsettled conflict:** the order is shown as it reads, with a line that says so and names the command that settles
+  it.
 - **A document that cannot be read:** one line in the block and one at session start, each naming the repair.
 
 Neither stops anything. The rest of `arc status --project`, the session's start and any landing go on.
 
 #### D4.6 — Flags
 
-A flag stands beside the item it is about and names the command that fixes it.
+A flag stands beside the item it is about and names the command or the edit that fixes it.
 
 | What is wrong                                              | What the flag names                              |
 | ---------------------------------------------------------- | ------------------------------------------------ |
@@ -564,7 +564,8 @@ as unsupported for these lists.
 
 #### D5.4 — Reading a whole document
 
-`arc direction` prints every outcome and entry as the block does and cuts nothing, with each item's ID. With `--json` it
+`arc direction` prints every outcome and entry as the block does and cuts nothing. It adds the document's version and
+each item's ID and version, which the commands above take. With `--json` it
 returns the same content as the block's `direction`, and also whether the order is due to be confirmed and why (§ D7.1).
 `--personal` reads the person's own document.
 
@@ -743,8 +744,8 @@ Other decisions and their dispositions:
 
 - **`none`, first settings expected to change** (a temporary or experimental choice): the label rule, the 30 days, the
   ten entries, the three units at session start and what they are drawn from, and the last list's printed name.
-- **`none`, tactical choices:** the file and command names, the field names, `arc direction` beside the entry commands, the
-  small file each checkout keeps, how a name's repair is returned, and a session making a checkable repair at
+- **`none`, tactical choices:** the file and command names, the field names, `arc direction` beside the entry commands,
+  the small file each checkout keeps, how a name's repair is returned, and a session making a checkable repair at
   housekeeping.
 - **`none`, meeting none of the criteria:** publishing the personal document by the rule a person's other records follow.
 
@@ -771,8 +772,8 @@ This stays one design unit. No part is useful to a user without phases 1 to 3, a
 shape, storage rule and commands with the project's, so the parts are one concern. The change is forecast at about
 12,000 changed lines, more than half of them tests. That is too big to review in one sitting and is reviewed in chunks.
 It is not too big to plan. The seam a cut would follow is between showing the document (phases 1 to 3) and writing it by
-command (phases 4 and 5). A cut there would leave the first half with delivered entries that nobody removes, which is
-what bounds its cost.
+command (phases 4 and 5). A cut there would add a second round of reviews and approvals, and would leave the first half
+with delivered entries that nobody removes, although their removal is what bounds its cost.
 
 ## Alternatives & Rationale
 
@@ -886,14 +887,14 @@ its format number.
   under it or edits it, a swap of neighbors beside a move, and each arm of the confirmation line's rule.
 - **Every other entry list** keeps its merge byte for byte. The existing merge tests hold unchanged.
 - **Older builds** are stood in for by the same code with both families taken out of its registry. The tests keep the
-  five rows of § D3.5, and add what the probes did not cover: a newer build saving beside an older checkout, a checkout
+  four rows of § D3.5, and add what the probes did not cover: a newer build saving beside an older checkout, a checkout
   that returns to the newer build, and a build that has the entry commands but not this design.
 - **The state token** is the same value with and without direction refs, and a sibling refresh leaves a direction
   document owed until the checkout's own next command, a crash between the two writes included.
 - **ARC's own changes:** each of the three with the document absent, readable, conflicted, unreadable and changing
   throughout; in each the act succeeds and says what was not updated.
-- **Cost:** what this design adds to a landing, a session start and `arc status --project` is the same number of reads with
-  10 and 1,000 shipped units.
+- **Cost:** what this design adds to a landing, a session start and `arc status --project` is the same number of reads
+  with 10 and 1,000 shipped units.
 
 ### Alignment
 
