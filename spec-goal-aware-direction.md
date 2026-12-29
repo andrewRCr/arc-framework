@@ -222,13 +222,16 @@ stored reference carry an identity; this departs from it as `Depends On` does.
 
 `Order confirmed` says when a person last stood behind the whole order.
 
-- **A person's write that adds, moves or removes an item sets it to that day,** by the machine's local date. That covers
-  a save of the file and the commands of § D5. A write that changes only text leaves it alone.
+- **A save of the file that adds, moves or removes an item sets it to that day,** by the machine's local date, because
+  the whole order is in front of the person. A save that changes only text leaves it alone.
 - **`arc direction confirm` sets it to the day** and changes nothing else (§ D5.5).
+- **A command that adds, moves or removes an item leaves it alone** (§ D5). A command names one item and works in the
+  document as it then stands, so the person may not have seen the rest of the order.
 - **ARC's own changes never touch it** (§ D6), since removing a delivered entry leaves the rest in order.
 - **While it reads `unconfirmed`, only a confirmation clears it.** Another move does not. A date a person types over it
   in the file counts as a confirmation.
-- A missing or unreadable value counts as never confirmed.
+- A missing or unreadable value counts as never confirmed. A document whose first item came by command starts without
+  one.
 
 A merge can also set it to `unconfirmed` (§ D2.3).
 
@@ -311,17 +314,22 @@ order or under another outcome. Removing one is no change. The first of these th
 5. **Neither did, or both did the same:** the line of whichever copy changed it, the later date when both did, and
    otherwise the line as it was.
 
-These rules are safe when the base is wrong. Over 1.5 million random merges, with the right base, an older one or none
-at all, no order that differed from both copies went unmarked, and no date stood over an order or an item that its own
-copy did not hold. A wrong base can mark an order that needed no question, which costs one look at the next
-housekeeping.
+These rules are safe with the right base, an older one or none. Over 1.5 million random merges of all three kinds, no
+order that differed from both copies went unmarked, and no date stood over an order or an item that its own copy did not
+hold. An older base can mark an order that needed no question, which costs one look at the next housekeeping. **A base
+newer than the file is not safe:** an entry the other copy added since can read as removed. It takes a file that lost
+its base stamp and a search that settles on the wrong version (`recoverBase`). Every entry list has that risk today, and
+the entry stays in the history.
 
 #### D2.4 — Conflicts
 
 An item in conflict keeps both versions, as an entry in another list does. The block prints it as conflicted with no
 state worked out, and session start passes over it. An entry without an ID, or two items with one ID, makes the whole
 document conflict (`wholeRecordRequired`), as in other lists. While a document has any unsettled conflict, ARC makes
-none of its own changes to it (§ D6.1), a landing's removal included.
+none of its own changes to it (§ D6.1), a landing's removal included. **Neither list ever takes a line-by-line result.**
+Today a save whose entry merge finds a conflict is merged again by lines (`mergeCheckoutBase`), as when an editor that
+was never reloaded saves a second time. That can hide the conflict and pass over the rules above. For these two lists
+the conflict is shown in the file instead, and the person settles it.
 
 ### Part 3 — Storage
 
@@ -506,14 +514,16 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 
 When other entries name the unit too, the line says how many. When the person's own document names it, that entry gets a
 line of its own. The line stands after `locus` in `ORIENTATION_SURFACE_ORDER` and is informational, so it never stops an
-automatic start. With no project document, no line is printed. A session that starts a unit which is in no entry offers
-to add one.
+automatic start. Each line depends on its own document alone: with no project document its line is left out, and a
+personal entry's line still prints. A session that starts a unit which is in no entry offers to add one.
 
 **In the primary checkout, in a session with no work item as its subject,** a list headed "First in the order, not
 started" gives up to three design units: those that are planned, not started and held by no recorded dependency, each
-once under its first entry. A dependency missing from the listing that session start reads counts as unmet, and the
-Direction block says why. The person's own document comes first and then the project's, three in all. The list stands
-before `in-flight-work-units` and is informational. A session anywhere else with no work item gets none.
+once under its first entry. The states come from the full listing that the checkout sweep reads at the same start,
+whether or not a unit is active (`selectStoreWorktreeCleanup`). When the sweep could not read a complete one, the list
+is left out. A dependency missing from that listing counts as unmet, and the Direction block says why. The person's own
+document comes first and then the project's, three in all. The list stands before `in-flight-work-units` and is
+informational. A session anywhere else with no work item gets none.
 
 Session start says nothing about the document being old, and nothing about work running out of order.
 
@@ -592,7 +602,9 @@ as unsupported for these lists.
 
 - A removal takes one of the four kinds ARC has, which are `declined`, `folded`, `duplicate` and `done`, and a one-line
   reason. It is recorded and found as any entry's removal is: `LIST_KINDS` gains both kinds, and `readRefPastRemovals`
-  searches the project document's ref and the reader's own.
+  searches the project document's ref and the reader's own. In results, each document goes by its command name (§ D1.1),
+  for the list an entry left and for the list of the one that stays, where `namedList` would print an inbox's name
+  today. The personal document is searched only for its owner.
 - **Removing an outcome that still has entries** moves them to the end of the last list, in order and with their
   reasons. The result says how many moved. When a person deletes an outcome's heading in the file instead, what they
   wrote stands: its entries read under the outcome above, or under none.
@@ -601,9 +613,10 @@ as unsupported for these lists.
   read that list could not see it.
 - **A removal from an inbox or any other list cannot name a direction entry** that way. The removal is recorded on that
   other list's commit, and the name of a direction list there would keep an older build from reading any removal the
-  commit holds (`parseCommitRemovals`). The refusal says to remove the entry as `folded` instead, with the direction
-  entry named in the reason. A `duplicate` cannot be removed that way, because it must name the entry that stays
-  (`EntryRemovalSchema`).
+  commit holds (`parseCommitRemovals`). The refusal says to remove the entry as `folded` instead, with a reason in the
+  person's own words. It gives that one remedy for an entry of either document, and does not ask for the direction
+  entry's name, because a personal entry's name would then stand in a shared record. A `duplicate` cannot be removed
+  that way, because it must name the entry that stays (`EntryRemovalSchema`).
 
 #### D5.4 — Reading a whole document
 
@@ -634,15 +647,16 @@ has left.
 | A unit whose record cannot be read         | What failed and how to repair it                | None                              |
 | Unknown                                    | That nothing ARC holds carries it               | None                              |
 
-A retired unit's destinations come from the split's own map, which stays in its history after the split removes it. Its
-lineage record is not enough, because it lists only the units the split made (`destinationReferences`). When the map
-cannot be read, the answer lists what lineage records, says that others may be missing, and offers no repair. The map
-holds an existing unit by its name alone. So the repair is offered only when every name in the map still fits one unit,
-and otherwise the answer lists them and offers none. A name that has since passed to other work is not caught, as in
-§ D1.4.
+**A repair is returned only when the records give exactly one answer.** Otherwise the command lists what they show, says
+what may be missing, and offers none. That decides every case the table does not name, such as a name that two retired
+units once had, or records this clone does not hold in full.
 
-When the records are incomplete, such as an archive this clone does not hold, the answer says so and offers no repair. A
-repair comes back as the exact edit to make. The command changes nothing.
+A retired unit's destinations come from the split's own map, which stays in its history after the split removes it. Its
+lineage record is not enough, because it lists only the units the split made (`destinationReferences`). The map holds an
+existing unit by its name alone, so a name in it must still fit one unit, and one that has since passed to other work is
+not caught, as in § D1.4.
+
+A repair comes back as the exact edit to make. The command changes nothing.
 
 #### D5.7 — Tidying
 
@@ -686,9 +700,9 @@ Whichever is stored second finds both shipped and removes the entry.
   person's or ARC's own from an earlier landing, goes out with the archive in one push, as any unpublished record does
   (`publishArchive`). **So a remote that refused the document alone would refuse that archive's push too,** as it would
   for the project inbox today. The landing stays stored, and its publish finishes once the remote takes the document.
-- **Between two clones** the later to publish sees both landings, because publishing fetches first. When both publish at
-  the same moment, neither sees the other's. The entry then stays, reads as all shipped once both have synced, and is
-  flagged.
+- **Between two clones** the later to publish sees both landings and removes the entry. Every archive changes a record
+  both clones share (`anchorRefWriteManifest`). So when both publish at once the slower is refused, fetches the other's
+  landing and publishes again, all before its closeout reads.
 - An outcome is never removed this way.
 - Repeating the archive of a unit that has already landed reads a new listing and runs this again. It finds nothing to
   do, or finishes what an interrupted run missed.
@@ -745,8 +759,8 @@ person's own, and skips a document that does not exist:
 2. **It makes each repair that `arc direction check` returned** for a flagged name and reports it.
 3. **It puts every other flagged item to the person in one ask,** each with a recommendation. An outcome with no entry
    beneath it is among them: is it done?
-4. **It asks whether the order still holds,** when nobody has changed or confirmed it for 30 days, or it reads
-   `unconfirmed`. It shows the whole order once. On a yes it runs `arc direction confirm` with the version it showed.
+4. **It asks whether the order still holds,** when `Order confirmed` is 30 days old or more, reads `unconfirmed`, or
+   holds no date. It shows the whole order once. On a yes it runs `arc direction confirm` with the version it showed.
    When that refuses because the document changed, it shows the order again.
 
 The 30 days are fixed, with no setting until there is a case for one. A person can confirm at any time, so only a longer
@@ -903,15 +917,15 @@ would leave the first half with delivered entries that nobody removes, although 
 By the project's rule, a change must not add work that grows with a project's history to session start, `arc status`,
 `arc inbox`, `arc save`, `arc sync` or a projection refresh.
 
-| Where                             | What is added                                                                  | What it grows with              |
-| --------------------------------- | ------------------------------------------------------------------------------ | ------------------------------- |
-| Each command start, write or sync | Comparing two ref tips already read                                            | Nothing                         |
-| A checkout after a change         | One record read and one file for each document that changed                    | The document's size             |
-| `arc status --project`            | One record read, and one task-list read for each unit building and named       | Entries, and units being built  |
-| Session start on a design unit    | One record read, or two with a personal document                               | Entries                         |
-| Session start between units       | The same, over a listing the primary checkout already reads (`readPausedWork`) | Entries                         |
-| A landing, a rename or a split    | One read and at most one write per document, and a second push after a removal | Entries, and refs at a write    |
-| `check`, `history` and `removals` | Their own lookups, on request only                                             | Lineage, the document's history |
+| Where                             | What is added                                                                                        | What it grows with                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Each command start, write or sync | Comparing two ref tips already read                                                                  | Nothing                                    |
+| A checkout after a change         | One record read and one file for each document that changed                                          | The document's size                        |
+| `arc status --project`            | One record read, one for each open conflict, and one task-list read for each unit building and named | Entries, open conflicts, units being built |
+| Session start on a design unit    | One record read, or two with a personal document, and one for each open conflict                     | Entries, open conflicts                    |
+| Session start between units       | The same, over the full listing the checkout sweep already reads                                     | Entries, open conflicts                    |
+| A landing, a rename or a split    | One read and at most one write per document, and a second publish after a removal                    | Entries                                    |
+| `check`, `history` and `removals` | Their own lookups, on request only                                                                   | Lineage, the document's history            |
 
 - **What bounds the entries.** Delivered entries leave. Outcomes, entries that name no unit and work that never starts
   leave by a person's act, so their number follows what people write. `PROJECTED_RECORD_MAX_BYTES`, 1 MiB, is the hard
@@ -922,27 +936,18 @@ By the project's rule, a change must not add work that grows with a project's hi
 - **The count test.** `store-cli-counts.e2e.test.ts` holds these commands to exact numbers of reads. If a row must move,
   the build brings both counts and the reason to the maintainer first.
 
-**Two exceptions to that rule are accepted.**
+**One exception to that rule is accepted.** Each document is one more stored record. Whatever the store does for every
+record, write, sync or publish it does for these two as well, and some of that grows with a project's history, as it
+does for the project inbox. This design adds no such reading of its own. It adds a share in two places:
 
-The first is the listing of refs at a write. Every store write lists every stored ref, and finished units leave refs
-behind (`readRefTips`, with their history included). A write to either document does so too, whether a person or ARC
-makes it. In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other stored file
-costs the same. The second publish after a landing removed an entry lists them again, as every publish does
-(`readPushListing`).
+- **A write to a document,** by a person or by ARC, lists every stored ref, and finished units leave refs behind
+  (`readRefTips`). In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other
+  stored file costs the same.
+- **The second publish after a landing removed an entry** repeats what every publish reads, the records of finished
+  units included (`pullPushBasis`).
 
-The second is history. Each document is a stored record that gains a version at every change. Whatever in the store
-reads or carries a record's history does so for these two as well. This design adds no such reading of its own to the
-commands the rule names. Known today:
-
-- **A save or a refresh from a stale file** searches the versions for the file's base. The search goes back in growing
-  steps until it has the base, so it grows with how far the file is behind. Git still lists every version, and a base
-  the store cannot find costs one read of them all. The project inbox gathered 318 versions in four weeks, and reading
-  every one took 0.07 seconds.
-- **A sync of two changed copies** reads each side's versions since they parted (`readSyncRecordLabel`).
-- **A sync that withdraws an ended unit** walks the full history of every state ref in the clone
-  (`describeWithdrawJournal`). Each document adds one such walk, which took 5 ms over the project inbox's 324 commits. A
-  bound on it is captured and is not needed first.
-- **A clone's first fetch** brings the project document's whole history once (`fetchRefRemote`).
+The project inbox shows the size of the rest: it gathered 318 versions in four weeks, and reading every one took 0.07
+seconds.
 
 ### Compatibility
 
@@ -973,25 +978,30 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
   other copy adds under it or edits it, with and without entries, a swap of neighbors beside a move, neighbors swapped
   in both copies, an entry removed in one copy and edited in the other while both reorder, an entry moved in one copy
   and left with no outcome by the other, an add beside a confirmation, three items both copies put in one gap in
-  different orders, an outcome removed while both copies move one entry to different places, and each rule of § D2.3.
+  different orders, an outcome removed while both copies move one entry to different places, a second save from an
+  editor that was never reloaded, with an entry in conflict, and each rule of § D2.3.
 - **Every other entry list** keeps its merge byte for byte. The existing merge tests hold unchanged.
-- **Older builds** are stood in for by the same code with both families taken out of its registry. The tests keep the
-  five rows of § D3.5, and add what the probes did not cover: a newer build saving beside an older checkout, a checkout
-  that returns to the newer build, a build that has the entry commands but not this design, and an inbox removal that
-  tries to name a direction entry, is refused, and goes through as `folded` with a record the older build reads.
+- **Older builds** are stood in for by the same code with everything this design adds taken out: both families, their
+  kinds in `LIST_KINDS`, and their fetch patterns. Each case also runs once against a real build from before this
+  change. The tests keep the five rows of § D3.5, and add what the probes did not cover: a newer build saving beside an
+  older checkout, a checkout that returns to the newer build, a build that has the entry commands but not this design,
+  and an inbox removal that tries to name a direction entry, is refused, and goes through as `folded` with a record the
+  older build reads.
 - **The state token** is the same value with and without direction refs, and a sibling refresh leaves a direction
   document owed until the checkout's own next command, a crash between the two writes included.
 - **A checkout's own refresh:** a document's first item, a change by command and a sync that brings only a direction
   change each have the file right by the end of that command, with an edit not yet stored kept.
 - **The personal document** is published exactly when and where that person's other records are: the first time, at a
   later sync, and when the state remote moves.
+- **Session start:** a primary checkout with no unit active prints the short list, and leaves it out when the sweep has
+  no complete listing. A personal document prints its line with no project document beside it.
 - **ARC's own changes:** each of the three with the document absent, readable, conflicted, unreadable and changing
   throughout; in each the act succeeds and says what was not updated. Two units on one entry land from two sessions and
   from two clones, an archive is repeated, and a remote refuses the document's ref alone. A rename and a split run with
   another open unit holding the old name.
 - **Going on after a refusal:** a tidy that wrote one document of two finishes the other when it is run again, and an
   add or a move whose neighbor was gone succeeds with one that is there.
-- **Cost:** what this design adds to a landing, a session start and `arc status --project` is the same number of reads
+- **Cost:** a landing, a session start and `arc status --project` each make the same number of this design's own reads
   with 10 and 1,000 shipped units.
 
 ### Alignment
@@ -1023,19 +1033,20 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 9. **A split's preview shows each entry it will change,** with its `Work` before and after.
 10. **A person can add, edit, move and remove entries and outcomes** both in the file and by command, and an add or a
     move beside a neighbor another session has moved lands beside it.
-11. **A confirmation is refused** when the document has changed since the version it names.
+11. **A confirmation is refused** when the document has changed since the version it names. A command that adds, moves
+    or removes an item never confirms the order.
 12. **`arc direction check` returns the right repair** for a former name and for a retired origin, and none for the
-    other rows of § D5.6.
+    other rows of § D5.6 or when the records give more than one answer.
 13. **An older build beside this one** runs status, session start, inbox, save and sync as before, moves neither ref,
     and does not rebuild its files because a newer build saved.
 14. **A personal document** is published exactly when and where its owner's other records are, is never shown to anyone
     else by ARC, and leaves no trace in a shared record when ARC changes it.
 15. **Housekeeping clears delivered entries without asking,** asks about other flags once, and asks about the order only
-    after 30 days or when it is unconfirmed.
+    when it was last confirmed 30 days ago or more, or is not confirmed.
 16. **An item's history** reports each change once, with its date and author, and a sync that only joins two copies
     reports none.
-17. **The reads this design adds do not grow with finished work** in any command of the cost table's first six rows,
-    apart from the listing of refs at a write to a document and at the second publish after a landing (§ Cost).
+17. **The reads this design makes do not grow with finished work** in any command of the cost table's first six rows.
+    What the store reads for every record, write, sync or publish is not counted (§ Cost).
 
 ## Open Questions
 
