@@ -879,7 +879,7 @@ behavior under test and their Git process starts counted, and each fix found is 
   and how to read it are in `notes-test-suite-contention-hardening.md` § Store-suite profile; eight personal Errand
   captures carry the fixes.
 
-### `[ ]` **7.3 Read every top family's profile** — validate exit criterion at segment scope
+### `[x]` **7.3 Read every top family's profile** — validate exit criterion at segment scope
 
 - _Goal:_ Every top family has a recorded profile, setup apart from behavior with Git starts counted, and every fix it
   found has its capture.
