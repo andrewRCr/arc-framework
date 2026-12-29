@@ -1,0 +1,143 @@
+You are performing one fresh adversarial-review pass over a finished specification that was amended, reviewed and repaired.
+Read the whole specification, not only what the repairs changed.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate.
+
+You are at the root of a disposable clone, detached at commit c347b88f4aedde7de208ab03df52494847773985 of the branch
+`feat/review-orchestration-right-sizing`, which holds `main`. All paths are relative to it. That branch has not landed yet;
+the specification is written against its code. The planning files listed under Artifacts are copied in and belong to no
+commit, and so is `review-inputs/`.
+
+Goal:
+Attack the specification. Answer the gate question: is it ready to be approved as the design its task list will be
+built from and validated against?
+
+Rubric (read each method file before forming any finding):
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`
+- `.arc/system/methods/spec-review.md`, at the `detailed` form, whole: its common reader checks, coherence, grounding
+  through `.arc/system/methods/source-grounding.md` at `artifact` scope, ADR dispositions, and the `Novel` overlay.
+- Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model, mapped by each method's
+  own interpretation.
+
+Artifacts (read them directly before forming any finding):
+- The specification under audit: `.arc/active/current/spec-autonomy-levels.md`
+- Its upstream draft is retired, and the specification has to stand without it.
+- The specification as the last complete pass read it: `review-inputs/spec-at-last-complete-pass.md`. The log rows A6 to
+  A10 record what changed since. The rows are in the specification's last section.
+- Coverage fact: the text changed since that pass has been read only by checks of the repairs, never as part of a reading
+  of the whole.
+- Contracts the spec expects from work that has not shipped. They describe planned behavior and are not evidence of what
+  the code at this commit does:
+  - `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`, whose
+    code is in this checkout: where the two differ, the code is the evidence
+  - `.arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md`, not built
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- Governing project text: `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`,
+  `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `.arc/system/workflows/arc/supplemental/run-errand.md`, and ADR-001, ADR-016, ADR-018, ADR-030, ADR-047, ADR-049 and ADR-051
+  under `.arc/reference/adr/`.
+- Source: `packages/arc-framework/src/`, with `lib/store/`, `lib/errand/`, `lib/inbox/`, `lib/config/`,
+  `lib/release/`, `lib/recover/`, `commands/agenda/`, `scripts/review-gate/` and `scripts/integration/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior findings.
+
+Prior findings and fixes:
+Recorded history, supplied as context and never as the search frontier. These are the findings of this specification's last
+complete pass and of the checks of its fixes, as their reviewers reported them, without the answers they received. The
+fixes are in the text you are reading. Section and line numbers refer to the text as it then stood. A finding listed here
+may be settled, may still stand, or may have been judged not worth settling: judge the current text on its own.
+
+Last complete pass (16 findings):
+- [critical] A withdrawn queue grant can be recreated by replaying its original confirmation — spec-autonomy-levels.md D2.2 lines 390–399, D2.8 lines 647–653, D3.4 lines 799–810, criteria 7 and 11
+- [critical] A reversal clears the only durable obligation before the correction is carried out — spec-autonomy-levels.md D2.4 lines 475–480, D2.5 lines 522–540, D3.10 lines 947–978, D3.12 lines 1013–1025, criterion 13
+- [critical] Discarding a grant conflict can restore a withdrawn advance merge — spec-autonomy-levels.md D2.3 lines 444–469, D2.5 line 519, D2.6 lines 568–569, D3.11 and criterion 9
+- [critical] The own-branch push exemption does not establish that the push stays in the approved repository — spec-autonomy-levels.md D2.2 lines 404–420, D2.4 lines 498–499, D3.6–D3.7, D3.9 and Authority and trust
+- [major] The publication rule cannot distinguish the Errand's branch from a same-named fork branch — spec-autonomy-levels.md Prerequisites lines 62–67, D2.2 line 404, D3.7 lines 886–890
+- [major] Changing full protection to partial has no coherent suspension and recovery path — spec-autonomy-levels.md D2.2–D2.3, D2.6 line 570, D3.1 lines 756–758, D3.12 and Refusals and recovery
+- [major] The proposed work-item grant and log paths already admit ordinary companion records — spec-autonomy-levels.md D2.1 lines 356–375, D4.5 lines 1152–1154 and Rollout and compatibility
+- [major] A synced review launch remains visible after a clean handoff to another clone — spec-autonomy-levels.md D2.7 lines 599–603, D2.9, D2.11 lines 728–734 and criterion 9
+- [major] A3 treats every open review closure as a read even when the first obligation is a manual base merge — spec-autonomy-levels.md D2.7 lines 594–610, D3.9 lines 909–928, Testing lines 1284–1286 and criterion 23
+- [major] A1 equates review being switched off with proof that nobody reviewed the head — spec-autonomy-levels.md D2.8 lines 657–660, D3.10 lines 947–973, criterion 21 and amendment A1
+- [major] A2's confirmation promises uncounted reads that can consume complete hosted passes — spec-autonomy-levels.md D2.8 lines 655–663, D3.7 lines 878–885, criterion 22 and amendment A2
+- [major] The advance merge does not bind or explicitly delegate selection of the merge method — spec-autonomy-levels.md Prerequisites lines 68–77, D2.2 line 407, D2.7 lines 594–597, D2.8 and D3.11
+- [major] A5's one-ask criterion excludes the planned late base-movement recovery — spec-autonomy-levels.md Prerequisites lines 74–77, D2.7, D3.11, criterion 25 and amendment A5
+- [major] The always-on commit contract has two incompatible answers about storing no-grant approvals — spec-autonomy-levels.md D2.5 lines 509–511 and 551–552, D2.7 lines 617–618, D2.10, D3.6 and Rollout
+- [major] The interim ends on commit rollout even if the push command is still opt-in — spec-autonomy-levels.md Prerequisites lines 89–92, D1.5, D3.6 lines 856–865 and criterion 5
+- [major] The archive measurement misses growing work caused by scanning the two added names for every folder — spec-autonomy-levels.md Prerequisites lines 84–88, D2.10 lines 701–720, Testing and criterion 17
+Fix check 1 (8 findings):
+- [major] The log cannot distinguish a withdrawn merge approval from a later approval under the same grant — review-inputs/spec-after.md D2.3, D2.5, D3.11, and criterion 29
+- [major] Registering the grant and log paths changes the meaning of existing companion records — review-inputs/spec-after.md D2.1, D4.5, and Rollout and compatibility
+- [major] A resumed clone can be told to replay a launch that both admission paths refuse — review-inputs/spec-after.md D2.11 and Testing, Moving a run
+- [major] An unread approved fix can require a manual base merge under a different blocker — review-inputs/spec-after.md D2.7, D3.9, and Testing, Every answer that is not act-ready
+- [major] Criteria 21 and 26 demand incompatible statements in the same merge ask — review-inputs/spec-after.md D3.10, criteria 21 and 26, and amendment A6
+- [major] The raise confirmation still omits terms shown at the change gate — review-inputs/spec-after.md D2.8 and criterion 22
+- [major] The specification omits the merge method from its first-step advance approval contract — review-inputs/spec-after.md Prerequisites and D3.11, and review-inputs/merge-release-after.md
+- [major] The no-grant boundary still assumes there is no log to read — review-inputs/spec-after.md D2.5 and D2.7
+Fix check 2 (6 findings):
+- [major] A renewed merge approval has no durable record of which withdrawals it had seen — review-inputs/spec-after.md D2.2, D2.5, D3.11, and Testing
+- [major] A printed base-merge remedy can mean ambiguous ancestry without an observed conflict — review-inputs/spec-after.md D2.7:602–612 and Testing:1297–1299
+- [major] The publication command can return the same reconcile blocker outside the repaired dispatch rule — review-inputs/spec-after.md D2.7:597–616, D3.7, and Testing:1297–1299
+- [major] The confirmation leaves publication timing open when the local reader cannot run — review-inputs/spec-after.md D2.2:395–408, D2.8:657–671, and D3.7
+- [major] A later stop can renew advance merge approval without showing which method it renews — review-inputs/spec-after.md D2.7:633–635, D3.11:997–1018, Testing:1300–1303, and criterion 29
+- [minor] The log contract still gives conflicting directions for never-granted commits — review-inputs/spec-after.md D2.5:509–513,553–555 and D2.7:623–624
+Fix check 3 (5 findings):
+- [major] An exact hosted launch replay can send a second request at the same head — review-inputs/spec-after.md D2.11, D3.9, and criterion 30
+- [major] A publish-first fallback can reach act-ready before the new break-out is evaluated — review-inputs/spec-after.md D2.2, D2.7, D2.8, D3.7, D3.9, and Testing
+- [major] A publication write with an uncertain outcome can be classified as a stall — review-inputs/spec-after.md D2.7:601–614, D3.9:934, and criterion 30
+- [major] Repeating a change-gate merge can adopt looser path or size terms — review-inputs/merge-release-after.md:44–55 and review-inputs/spec-after.md D3.11:997–1020
+- [minor] The log's opening sentence still ties its existence to grant history — review-inputs/spec-after.md D2.5:511,553–554
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Change no file under review and no source. Run focused, non-mutating
+probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under
+`review-probes/`, and say for each claim whether it was probed or traced.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
