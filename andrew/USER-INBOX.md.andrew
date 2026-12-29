@@ -1169,6 +1169,25 @@
   change. Preserve atomic redraw writes, cleanup and Ctrl-C behavior.
 - _Captured during:_ PR #1659's local fix check at `d956ec0108` and comparison with `main`.
 
+### `[ ]` **Lay no project inbox at first-time setup while the project's identity can't be read**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `c39d9ad9`
+
+- _Observation:_ while the project's identity record is damaged, or was written by a newer ARC, the store refuses to read
+  the project inbox. First-time setup of a checkout, and the restoring of deleted files in `arc sync`, still lay the inbox
+  file from their listing, with an index entry that names an owner without a UID. An edit made to that file is kept but
+  gets stuck: after the identity is repaired, every command reports "The indexed record changed identity or role" and
+  never takes the edit in. Reproduced for first-time setup; restoring runs the same code. A projection rebuild no longer
+  does this once `rebuild-newer-records` lands.
+- _Approach:_ in `materializeProjectionRoot` (`lib/store/projection/materialization.ts`), read each project-owned record
+  through the inventory's source before laying it; on a refusal, report the store's mark at that path and leave the file
+  out. A trial of about seven lines laid nothing while the identity was damaged and laid the file correctly after the
+  repair. `desired.files` is typed read-only there, so build the filtered map instead of deleting from it. Test the edit
+  case, and restoring a deleted file. Take it after `rebuild-newer-records` is on `main`, since both change this folder.
+- _Files:_ `packages/arc-framework/src/lib/store/projection/materialization.ts`, `sync-materialization.ts`
+- _Captured during:_ `rebuild-newer-records`, from its first fix check.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
