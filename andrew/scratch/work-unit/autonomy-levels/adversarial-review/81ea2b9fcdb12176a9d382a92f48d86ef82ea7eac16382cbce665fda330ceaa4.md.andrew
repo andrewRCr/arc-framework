@@ -1,0 +1,110 @@
+findings:
+  - id: F1
+    title: "A failed check before act-ready can leave the advance merge approval standing"
+    severity: major
+    locus: "review-inputs/spec-after.md D2.7 and D3.11, review-inputs/tasks-after.md 3.4 and 5.5.b"
+    evidence: >-
+      Traced the planned .arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md D4.
+      A failed check can withhold act-ready, and the waiter can also report failed / stop. The planned
+      .arc/active/in-flight/design-units/errand-merge-release/draft-errand-merge-release.md preserves advance approval
+      for unfinished checks or an unreadable host and sends other condition failures to the merge ask. Probed
+      runErrandMerge in review-probes/fold-behavior.mjs against
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:598. Once invoked, it distinguishes checks-failed
+      from pending and unavailable checks.
+    rationale: >-
+      A required check can fail before act-ready and then pass on the same head. Task 3.4 corrects the failure and
+      continues. Task 5.5.b records the end of advance approval in the merge command, which the boundary has yet to
+      issue. The plan needs to settle whether a definitive failure seen on the readiness path ends the approval and,
+      if so, which command records it.
+    fails: "Propagation and completeness of the prior F1 repair."
+
+  - id: F2
+    title: "The findings report can still ask for commit and push authority it no longer gives"
+    severity: major
+    locus: "review-inputs/spec-after.md D2.7, D3.6 and D4.2, review-inputs/tasks-after.md 2.5.b and 6.2.b"
+    evidence: >-
+      Probed proposedApprovalRelease, reportCloser and approvalQuestion in review-probes/fold-behavior.mjs. For an
+      already-published Errand with on-task-approval and on-workflow, the explicit approval question includes commit
+      and push. Traced the producer in
+      packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts:2087 and the verbatim relay and
+      exact-report approval in packages/arc-framework/arc/system/methods/code-review.md:329. The shipped
+      packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md:114 also attributes release to that approval.
+      Task 6.2.b changes the release path regardless of what the report named, with no corresponding change to the
+      report producer.
+    rationale: >-
+      If the setting tightens after the findings ask, the commit boundary asks for authority the exact report already
+      asked the person to give. Even with stable settings, the report attributes release to the wrong answer. The
+      report for a granted Errand needs to reflect the new authority rule, while the no-grant route retains its existing
+      approval scope.
+    fails: "Propagation and new failure in the prior F2 and F5 repairs."
+
+  - id: F3
+    title: "A precomputed raw conflict push can outlast the setting that released it"
+    severity: major
+    locus: "review-inputs/spec-after.md D2.6 and D3.6, review-inputs/tasks-after.md 3.4 and 6.2.a"
+    evidence: >-
+      Probed planConflictPush in review-probes/fold-behavior.mjs. With opt-in off and on-workflow, the result contains
+      raw Git with requiresApproval false. After changing the mock setting to manual, the earlier result still says
+      false and a fresh result says true. Traced continueConflict in
+      packages/arc-framework/src/scripts/integration/errand-base-reconcile.ts:219 and the dispatch in
+      packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:440. The command returns the push
+      before the new-head check. The plan specifies a note and answer for a push already classified as held.
+    rationale: >-
+      If the setting changes during the new-head check, running the printed raw push sends a head D3.6 now holds.
+      Applying the shared rule when the continuation is built still leaves this gap. The task needs to identify the
+      call or ordering that checks the setting when the push is due.
+    fails: "Propagation and completeness of the prior F2 repair."
+
+  - id: F4
+    title: "The push rule misses the branch push that sync performs under on-sync"
+    severity: major
+    locus: "review-inputs/spec-after.md D2.2 and D3.6, review-inputs/tasks-after.md 2.1, 3.3–3.4 and 6.2"
+    evidence: >-
+      Probed decideWorktree and executeBranchLeg with a stub push port in review-probes/fold-behavior.mjs. A local-ahead
+      Errand branch under on-sync selects and dispatches a push. Traced handleSync, finishStoreSync and pushBranch in
+      packages/arc-framework/src/handlers/sync.ts:289, :416 and :715. The branch leg uses a matrix with no Errand grant
+      input. D2.2 names state sync separately, and D3.6 makes no exception for the branch push. The changed tasks
+      cover pushes emitted for publication, conflict resolution, fixes and handoff.
+    rationale: >-
+      Ordinary sync from a granted Errand's checkout can send an unpushed head under on-sync even though D3.6 holds
+      that branch push. The plan needs to apply the common rule to the branch leg or explicitly exempt it. The
+      independent state leg can still sync in either case.
+    fails: "Propagation and completeness of the prior F2 and F5 repairs."
+
+  - id: F5
+    title: "D3.6 overstates today's manual push hold at Errand handoff"
+    severity: minor
+    locus: "review-inputs/spec-after.md D3.6, The interim"
+    evidence: >-
+      Probed the manual refusal in checkInterlock in review-probes/fold-behavior.mjs and traced the wrapper's call
+      in packages/arc-framework/src/handlers/release/push.ts:288. The shipped
+      packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-handoff.template.md:140 sends the
+      checkpoint with raw Git before invoking arc errand leave, without a push-setting test or a separate push ask.
+      Its later sync interlock governs arc sync after returning from the Errand checkout.
+    rationale: >-
+      Holding a checkpoint push under manual is a behavior change at this site. Task 6.2.c specifies the intended
+      new behavior, so the inaccurate statement about today's behavior does not leave that task undecidable.
+    fails: "Behavioral grounding of the prior F2 repair."
+
+withstood:
+  - >-
+    Prior F3. Task 1.1.a removes the fetch restriction. Traced the divergent fixtures in
+    packages/arc-framework/__tests__/integration/store-ref-archive-read-bounds.test.ts:91 and :103 and the CLI's
+    unnamed state pull and push in packages/arc-framework/src/handlers/sync-state-leg.ts:38 and :68. The task
+    still requires proving that both measured scenarios reach their intended paths.
+  - >-
+    Prior F4. Task 2.5.d and the spec's Testing section now describe independent stop-report cases. A read-only Git
+    probe in review-probes/fold-behavior.mjs confirmed that the next range starts at the latest stop's head. The
+    two fixtures no longer require one range to show both the fix and the held commit.
+  - >-
+    Prior F6. Task 6.2.d now checks both headers with and without the closing text. Traced the optional notice in
+    packages/arc-framework/src/handlers/errand-merge-close.ts:39, the separate landing report in
+    packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:483, and the handoff template's
+    own close at line 556 and confirmation at line 483.
+  - >-
+    Compared both kept versions of the spec and task list. review-probes/verify-fold-inputs.py confirmed that the
+    active copies match and both Success Criteria sections are unchanged. A18 records the settings change. The
+    current interlock-release-refinement draft agrees with D3.6 on interim commit permission and command choice.
+    Its before copy was unavailable, so the change to that sentence was scoped from the supplied account.
+
+verdict: "No, Andrew. The repairs leave advance merge approval and push release unresolved on reachable paths. Fold scope at 4384a20025, independent runner, no session files loaded."
