@@ -136,5 +136,5 @@ Approved dispositions:
 | F7      | major | F9              | the size measure names no base endpoint, and it decides eligibility                                      | one sentence in the conditions: against the merge base, renames detected                    |
 | F8      | minor | F1              | admitting through the shared store would shorten the window, not close it                                | cut the sentence                                                                            |
 
-The replay's 37 stands with a word written at the head an answer left: the five merges an ask sends back are #1451,
-#1472, #1516, #1528 and #1560.
+The replay's 37 stands with a word written at the head an answer left: the five merges an ask sends back are pull
+requests 1451, 1472, 1516, 1528 and 1560.
