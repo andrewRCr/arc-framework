@@ -124,6 +124,13 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
 - A partial start can leave a stale queue reference if the separate drop fails. A full-protection abandon can be
   blocked by a destination ID clash until the reported repair is made.
 
+### Amendments
+
+**Amendment (2026-12-29):** [ADR-053][adr-053] replaces two clauses for sessions that share one clone. Item 3 says that
+an entry edited after the start reads it also stays in its inbox: a start now refuses an entry that changed. §
+Operational behavior says that a queue reference re-ranked after the start reads the queue stays queued: the start now
+takes its own reference off. Between clones, which meet only at a sync, both clauses still hold.
+
 ---
 
 [adr-012]: adr-012-adopt-unified-user-directory-model.md
@@ -132,3 +139,4 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
 [adr-033]: adr-033-retire-locus-records-derive-roles.md
 [adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 [adr-037]: adr-037-decide-errand-boundary-by-record-test.md
+[adr-053]: adr-053-let-an-entrys-place-say-what-was-decided.md
