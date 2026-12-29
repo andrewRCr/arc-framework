@@ -105,7 +105,50 @@ not hold them. The check now traces each claim.
 **Fix check, round 1.** Reviewed versions of the draft: before,
 `06eac9ade6aa8c5dbf29ef58cd4794e994c7d6866eca37304d0435c774c2eadd`; settled,
 `b6df130406db680c6b976bc5377644eae46204633498952def7f1dcdf61e33be`. Prompt kept as
-`b112f45c84adb04573fbe569246d78bbfa7ae776941fb33abeab77e5782a3038.md`. Result: pending.
+`b112f45c84adb04573fbe569246d78bbfa7ae776941fb33abeab77e5782a3038.md`, report as
+`809b7277e6ecda2ed26143da88da86319afa90c734744aff44a535179a597343.md`. The runner was independent and loaded no session
+file. Result: 13 findings, by the reviewer 1 critical, 10 major and 2 minor; verified at source as 8 major and 5 minor,
+none refuted. Withstood: the two refs of their own, the stale-save figures, the limit on a withdrawn landing, the short
+list's one limit of three, and the ADR list. Dispositions are proposed and not yet decided.
+
+| Finding | Reported | Verified |
+| --- | --- | --- |
+| F1: The cost exception leaves out a stale copy at a projection refresh and a clone's first fetch | major | major |
+| F2: A unit can show as shipped while its split history is not in the clone | major | major |
+| F3: The split check misses work split a second time | critical | major |
+| F4: A checkout that goes back to an older build holds a direction entry in its index | major | major |
+| F5: The duplicate example assumes a kept entry the inbox unit refuses | major | major |
+| F6: A sync can leave an order confirmed that nobody confirmed | major | major |
+| F7: Housekeeping sends checkable repairs to the person | major | major |
+| F8: No rule for a split that sync withdraws | major | minor |
+| F9: Moving the state remote on an older build leaves the documents behind | major | minor |
+| F10: A restored outcome's fields have no history to read | major | minor |
+| F11: The split check's cost bound leaves out archive and metadata reads | major | major |
+| F12: A session with no unit can open in a linked checkout | minor | minor |
+| F13: The short list's count of entries passed over is undefined | minor | minor |
+
+**Probes for this round,** each of the build at `49137131f9` on a disposable clone of this repository.
+
+- **An index entry of a kind the build lacks (F4).** A first probe changed an entry's kind without renaming its
+  content-addressed file, so the build rebuilt the index and the probe tested nothing. The corrected probe added an
+  entry of an unknown kind for a new file, with a valid address. With the file as projected, `arc status`, `arc save`,
+  `arc sync` and the project view ran as usual. Once that file changed, each of them and `arc inbox` failed with an
+  uncaught `TypeError`, thrown where the store looks up the kind's registry entry (`malformedKeyProblem`, from
+  `checkRefKey`, `admitPointReference` and `readRefRecord`). Putting the file's bytes back did not clear it, and neither
+  did deleting the file. Removing the checkout's projection index did: the next command rebuilt it without the entry,
+  and the file stayed on disk, owned by no record.
+- **An index of another format.** With the header's format number raised by one, every command ran: the build rebuilt
+  the index and reported every Markdown file as changed until the next save. An edit left pending in the project inbox's
+  file was still in the file and not stored after the next save and sync; why was not traced.
+- **A state ref gone from a remote the clone had synced with (F9).** After one sync, the project inbox's ref was deleted
+  on the remote. The next sync published it again, and the local ref did not move.
+- **The split maps in this store.** Seven units hold one, all from December: six open and one shipped. Two units have
+  two finished splits each, and each finished split is the version of the map before its removal; a map is rewritten
+  before it finishes. Two maps send work to an existing unit, and two name a cohort's coordination document, which is no
+  unit. The archive step holds the live unit before it writes (`runStoreArchive`).
+- **A check for unnamed split-off work, tried on the mock of the whole plan.** For three of the six open origins, an
+  open unit their work went to is in no entry: the plan leaves it out, as it leaves out 59 of 81 ready units. A check
+  that keeps an entry whenever split-off work is unnamed would hold those landings.
 
 **Kept files from the first loop,** under the unit's `adversarial-review/` scratch folder, each named by the sha256 of
 its content: the pass's prompt as sent, `17b3b67840b5178d51d449d97133211a0291fc42bd61f9d828dff7511299d0f8.md`, and its
