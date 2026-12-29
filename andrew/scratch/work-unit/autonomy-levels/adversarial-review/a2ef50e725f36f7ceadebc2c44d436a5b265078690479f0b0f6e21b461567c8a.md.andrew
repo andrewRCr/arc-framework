@@ -1,0 +1,165 @@
+findings:
+  - id: F1
+    title: The log cannot distinguish a withdrawn merge approval from a later approval under the same grant
+    severity: major
+    locus: review-inputs/spec-after.md D2.3, D2.5, D3.11, and criterion 29
+    evidence: >-
+      Traced. D2.3 and D3.11 make a logged withdrawal decisive after sync. D2.5:511–521 gives each entry
+      its own ID but describes a merge change by grant, verb, and reason. D3.11:1005–1007 lets the person
+      give the merge again in a stop answer under the same grant.
+      packages/arc-framework/src/lib/store/ref/sync-records.ts:96–113 keeps the published single-writer
+      copy on conflict, and lib/store/ref/conflict-command.ts:11–28 discards the alternative without
+      changing the surviving grant.
+    rationale: >-
+      A clone can receive the withdrawal of the first approval after the person has explicitly given a
+      second one. Keying withdrawals by grant blocks the second approval as well. Following the surviving
+      grant copy can revive the first. The log needs a way to name which approval was taken back, and the
+      acceptance case needs to exercise a withdrawal arriving after a fresh approval.
+    fails: Closure and propagation of prior F3.
+
+  - id: F2
+    title: Registering the grant and log paths changes the meaning of existing companion records
+    severity: major
+    locus: review-inputs/spec-after.md D2.1, D4.5, and Rollout and compatibility
+    evidence: >-
+      Probed in review-probes/autonomy-fold.mjs. Both proposed work-item filenames round-trip as literal
+      companion keys and pass the current reservation check. Adding the fixed forms makes both paths
+      reserved. Traced packages/arc-framework/src/lib/store/ref/path-decode.ts:26–43, which gives fixed
+      forms precedence, and lib/store/registry.ts:71,98 and lib/store/ref/sync-records.ts:138–155,
+      which route existing companions through line merging. ADR-047 rule 2 requires disjoint paths.
+      The earlier review launch used the already-reserved review directory, as shown by
+      lib/store/registry.ts:110 and lib/store/ref/path-admission.ts:167–178.
+    rationale: >-
+      The corrected old-build description is accurate for these two paths. It also establishes that the
+      registration can reinterpret a legal stored companion as a grant or log before the first intentional
+      write. Registering early does not establish the additive rollout promised by the spec. The chosen
+      paths need an explicit rule for existing occupants and for the builds that still treat them as prose.
+    fails: Closure and propagation of prior F7.
+
+  - id: F3
+    title: A resumed clone can be told to replay a launch that both admission paths refuse
+    severity: major
+    locus: review-inputs/spec-after.md D2.11 and Testing, Moving a run
+    evidence: >-
+      Probed in review-probes/autonomy-fold.mjs. With a synced launch, unchanged head, and no local
+      admission, `readPendingLook` asks for the exact launch for both local and hosted reads. Advancing
+      only the base makes `readReusableLocalIntent` return no reusable intent and
+      `assertHostedLaunchObservation` refuse. The source is under
+      packages/arc-framework/src/scripts/review-gate/runtime/ in review-closure-pending.ts:58–98,
+      local-launch-admission.ts:265–270,305–309, and hosted-launch-admission.ts:74–85.
+      Traced review-resolve-continuations.ts:117–143 and runtime/errand-act-closure.ts:209–216.
+      The pending-look result supplies the blocker and a recheck without the replay input.
+    rationale: >-
+      A clean handoff preserves the launch reference, but an ordinary base advance during the handoff can
+      make that reference unusable while the old launch still blocks at the same head. D2.11 and its new
+      test cover discovering the launch. They leave open how the run reconstructs and admits the retry
+      under its current grant, or disposes of the blocking launch when exact replay is refused.
+    fails: Closure, behavioral grounding, and completeness of prior F8.
+
+  - id: F4
+    title: An unread approved fix can require a manual base merge under a different blocker
+    severity: major
+    locus: review-inputs/spec-after.md D2.7, D3.9, and Testing, Every answer that is not act-ready
+    evidence: >-
+      Probed in review-probes/autonomy-fold.mjs. Given a conflicting composition, `readPerformedFixClosure`
+      returns `code-fix-read-owed` with a manual `git merge` remedy and no `laterRead`.
+      packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:261–278,310–332,387–398
+      puts this fix blocker before the comparison blocker. Traced
+      scripts/review-gate/runtime/errand-act-closure.ts:209–216, which exposes the first blocker before
+      publication or merge, and scripts/integration/checkpoint-reconcile.ts:68–71, whose `waitsForBase`
+      already recognizes both encodings.
+    rationale: >-
+      Dispatching on `base-reconcile-owed` fixes the plain comparison case. With an unread approved fix
+      first, the rule can send the run back to review or its recheck while the conflict still prevents
+      that read. The manual-merge stop must follow the obligation the remedy names in both cases, and
+      the test must put an unread approved fix in front of the conflict.
+    fails: Closure and propagation of prior F9.
+
+  - id: F5
+    title: Criteria 21 and 26 demand incompatible statements in the same merge ask
+    severity: major
+    locus: review-inputs/spec-after.md D3.10, criteria 21 and 26, and amendment A6
+    evidence: >-
+      Probed in review-probes/autonomy-fold.mjs. `creditedClosureLook` retains the earlier producer
+      when review coverage carries. Traced packages/arc-framework/src/scripts/review-gate/runtime/
+      review-closure.ts:467–494,553–556, which computes that credit on an act even with no configured
+      sources. D3.10 and criterion 26 require naming that look. Criterion 21 still requires saying
+      nobody reviews the change whenever review is off. A6 supersedes D3.10 and criterion 25.
+    rationale: >-
+      An Errand can finish a look, switch review off, and take a replacement grant at the same head.
+      Both criteria then apply to its merge ask. The appended criterion needs to supersede the affected
+      part of criterion 21 while preserving its independent requirements for the exemption and advance
+      merge cases.
+    fails: Propagation and new failure in prior F10.
+
+  - id: F6
+    title: The raise confirmation still omits terms shown at the change gate
+    severity: major
+    locus: review-inputs/spec-after.md D2.8 and criterion 22
+    evidence: >-
+      Traced .arc/system/workflows/arc/supplemental/run-errand.md:165–169. The change gate shows whether
+      review is required and whether publication precedes review. D2.8:663–669 lists sources, the ceiling,
+      and later reads without specifying either disclosure. Probed `projectReviewTerms` in
+      packages/arc-framework/src/scripts/review-gate/review-resolve-envelope.ts:16–34, which retains
+      obligation separately from sources. Traced `sourcesAfterPublication` and `resolveErrandActClosure`
+      in scripts/review-gate/runtime/errand-act-closure.ts:139–158,195–226 for the hosted publication route.
+    rationale: >-
+      The hosted-pass counting correction holds. An implementation can still satisfy the confirmation's
+      enumerated fields without telling the person that a hosted route can publish before its first
+      review, or under what conditions review is required. An entry grant is given before the workflow
+      can classify the finished change, so the confirmation needs to show the applicable rule when the
+      eventual result is unknown.
+    fails: Closure and propagation of prior F11.
+
+  - id: F7
+    title: The specification omits the merge method from its first-step advance approval contract
+    severity: major
+    locus: review-inputs/spec-after.md Prerequisites and D3.11, and review-inputs/merge-release-after.md
+    evidence: >-
+      Traced. The sibling draft at lines 44–55 now makes the method shown at the change gate a shipped
+      condition. The spec's exhaustive prerequisite list at lines 68–73 omits it, and D3.11:995–1015
+      puts method matching among the additional checks while saying a change-gate approval without a
+      grant passes the shipped conditions alone. In
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:665–683, `mergeErrand` compares
+      the live method to the current request. That comparison has no earlier change-gate approval to
+      consult in this checkout.
+    rationale: >-
+      The queue path binds the method. The standalone spec still permits a reading of the no-grant path
+      where a freshly composed request matches the live method even though the earlier change-gate
+      approval showed another one. The shared condition needs to reach both origins and reapprovals at
+      later stops, with a method-change case for each origin.
+    fails: Propagation and completeness of prior F12.
+
+  - id: F8
+    title: The no-grant boundary still assumes there is no log to read
+    severity: major
+    locus: review-inputs/spec-after.md D2.5 and D2.7
+    evidence: >-
+      Traced. D2.5:553–555 says a never-granted Errand writes no autonomy log, then permits its commit
+      answers in that same list. D2.7:622–623 promises that the boundary finds nothing beside the Errand
+      record. The planned interlock-release-refinement draft at lines 58–63 and 76–80 and the cohort
+      contract at lines 83–85 assign recording a no-grant commit's acceptance to the future commit
+      command and leave its storage location open.
+    rationale: >-
+      The new `change`-entry rule distinguishes grant history from acceptance records, but the surrounding
+      contract still gives opposite instructions if the commit unit chooses the shared list. That affects
+      what a never-granted boundary may find and how it recognizes the ordinary path. The storage decision
+      can stay with the commit unit while the boundary uses grant history independently of log presence.
+    fails: Closure and propagation of prior F14.
+
+withstood:
+  - >-
+    Traced. Criterion 27 distinguishes a base merge known before the ask from movement discovered
+    after exact-head approval. The planned host-policy-evidence contract D4 and D7 makes the same
+    distinction, and the current `mergeErrand` has an after-approval currentness route at
+    packages/arc-framework/src/scripts/integration/errand-merge.ts:1030–1054.
+  - >-
+    Probed and traced. A7 gives commit and push separate cutovers. `resolveReleaseRouting` still
+    selects the existing push wrapper from its own setting and the opt-in regardless of the commit
+    route. Criterion 28 exercises the commit-first interval the interlock draft leaves open.
+  - >-
+    Traced both kept versions of each touched artifact. The review-release sibling drops the obsolete
+    separate question about whether a review is needed. The approved no-change and deferred loci
+    received no unrelated substantive edits.
+
+verdict: "Andrew, several repairs leave gaps in approval binding, continuation, or verification, so the change does not stand as written. Scope fold. Runner independent. No session files loaded."
