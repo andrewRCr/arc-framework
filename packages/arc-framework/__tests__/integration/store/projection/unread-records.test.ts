@@ -1,13 +1,14 @@
 /** a record this build cannot read names updating ARC first, and the other files still reach current state in a rebuild */
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
+import { takeProjectionIndexViolations } from "../../../helpers/store/projection/index-schema-guard.js";
 import { capturedEntries } from "../../../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../../../helpers/store/ref-plant.js";
 import { seed, success } from "../../../helpers/store/suite-tools.js";
 import { endProjection, startProjection } from "../../../../src/lib/store/projection/engine.js";
-import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { readProjectionIndex, writeProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
@@ -70,6 +71,31 @@ it.each(["path", "format"] as const)("lays the other files in a rebuild that mee
   expect(new Set(marks.map(mark => mark.remedy.text))).toEqual(new Set([remedy(path).text]));
   expect(await h.file()).toBe("Second.\n");
   expect(await h.state()).toBe(before);
+});
+
+it("leaves a changed file of a kind this build lacks alone, saves the other files, and clears once the file is as it was", async () => {
+  const h = await laidNotes(), notes = join(h.folder, "notes-alpha.md").replaceAll("\\", "/"), later = notes.replace("notes-", "later-");
+  const read = (path: string) => readFile(join(h.f.root, path), "utf8"), write = (path: string, text: string) => writeFile(join(h.f.root, path), text);
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  const entry = disk.kind === "index" ? disk.index.entries[notes] : undefined, laid = await read(notes);
+  if (disk.kind !== "index" || entry?.kind !== "record") throw new Error("Expected the laid notes");
+  await write(later, laid);
+  // the newer build's own kind can't be written through this build's types
+  const newer = { ...entry, reference: { ...entry.reference, kind: "work-item/later" as "work-item/notes" } };
+  await writeProjectionIndex(h.projected.location, { ...disk.index, entries: { ...disk.index.entries, [later]: newer } });
+  expect(await run(h)).toEqual([]);
+  await write(later, "Changed.\n");
+  await write(notes, laid.replace("First.", "Edited."));
+  for (const rebuild of [undefined, true] as const) {
+    expect(await run(h, rebuild)).toEqual([{ reason: "store.kind: This build has no work-item/later record kind.",
+      remedy: { text: `${update("this record")}restore a valid version and retry.` } }]);
+    expect(await read(later)).toBe("Changed.\n");
+  }
+  expect(success(await h.f.store.read({ reference: h.notes.reference })).content).toBe("Edited.\n");
+  await write(later, laid);
+  expect(await run(h)).toEqual([]);
+  // every index above holds an entry this build's schema refuses, which is the case under test
+  expect(takeProjectionIndexViolations().length).toBeGreaterThan(0);
 });
 
 it("names updating ARC for an active Errand's record in a shape this build does not know", async () => {

@@ -7,6 +7,7 @@ import { isWellFormedUnicode } from "../../kernel/canonical/unicode.js";
 import { IDENTITY_STATUS_FILENAME } from "../../user-surfaces.js";
 import type { RefBackendContext } from "./context.js";
 import type { StoreRefusal } from "../refusal.js";
+import { unreadRecordRemedy } from "../unread-record-remedy.js";
 import { decodeStoredReference, fixedStoredPathKind } from "./path-decode.js";
 import { isOwnerMetadataName } from "./metadata-filename.js";
 
@@ -109,6 +110,9 @@ function batchCollisionRows(ref: string, group: ReadonlyMap<string, BatchPath>, 
 
 /** Admit a key; defer owner-dependent companion aliases until the stored owner is resolved. */
 export function checkRefKey(reference: RecordReference, registry: RefBackendContext["registry"], ownerResolved = true): StoreRefusal | undefined {
+  // a checkout's index is read without its schema, so an entry a newer build added can name a kind this build lacks
+  if (!Object.hasOwn(registry, reference.kind)) return { code: "record-malformed", class: "recoverable", reference, rule: "store.kind",
+    condition: `This build has no ${reference.kind as string} record kind.`, remedy: { text: unreadRecordRemedy() } };
   const malformed = malformedKeyProblem(reference, registry);
   if (malformed) return { code: "record-malformed", class: "recoverable", reference, rule: "store.key", condition: malformed.condition,
     remedy: { text: malformed.kind === "reserved-internal-path"
