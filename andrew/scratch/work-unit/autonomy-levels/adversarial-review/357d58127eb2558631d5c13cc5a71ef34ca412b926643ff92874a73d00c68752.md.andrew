@@ -1,0 +1,169 @@
+findings:
+  - id: F1
+    title: "An approved held commit has no durable endpoint for the next span"
+    severity: major
+    locus: "Spec D2.4–D2.5, D2.7 and D3.6, Tasks 2.5.b and 2.5.d"
+    evidence: >-
+      Traced the interim path in D3.6. The answer and release are logged before Git runs, and D2.4 limits
+      the entry to release. D2.5 adds the head shown before the commit. The shipped session-handoff.template.md
+      lines 122–135 also has a raw checkpoint commit, which Task 2.5.b keeps outside the log. The planned
+      interlock-release-refinement draft puts the held answer on the future commit call.
+    rationale: >-
+      A fresh session can see an approved and released commit after the Git call failed or was interrupted.
+      If a later checkpoint lands, it can be the first child of the shown head. Using it as the endpoint can
+      omit work from the next report. Bind the held stop to the commit that actually landed and specify the
+      range when that evidence is missing, including during the interim.
+    fails: "Closure of pass-2 F6. The stored head suffices after a findings ask but cannot identify a later held commit."
+
+  - id: F2
+    title: "Handoff can end an advance merge by asking to push an already preserved head"
+    severity: major
+    locus: "Task 6.2.c, Spec D4.2 and D3.11, session-handoff.template.md § Errand-Session Handoff Path"
+    evidence: >-
+      Traced the shipped handoff at lines 122–154. A clean tree with no local-only commits still proceeds to the
+      unconditional push step. Traced authorizePreservation in packages/arc-framework/src/lib/errand/leave-runtime.ts
+      lines 114–145. It checks remote preservation independently. Probed provePauseHead in
+      review-probes/behavior.mjs with a mock Git port. The existing remote tip sufficed for proof.
+    rationale: >-
+      With a previously published head and a newly held push setting, gating the existing push step can log an
+      unnecessary stop and permanently end an advance merge. Apply the push rule when remote preservation
+      needs a push. Cover both a held push and a clean, already preserved checkpoint.
+    fails: "New failure in pass-2 F7. The added gate reaches the unconditional example as well as real checkpoint pushes."
+
+  - id: F3
+    title: "A promotion can pass the new reversal check using a stale log"
+    severity: major
+    locus: "Spec D3.12, Task 4.4, packages/arc-framework/src/lib/errand/promote-store.ts writeReplacement"
+    evidence: >-
+      Traced finishReplacement and writeReplacement at lines 108–130. Re-entry can intervene before the role
+      write, whose batch checks the primary version and slug settlement. Probed refRecordVersion in
+      review-probes/behavior.mjs. A companion format change leaves the primary version equal. Traced
+      prepareCapturedWrites in lib/store/ref/write-current.ts lines 22–57, where a stale append can merge.
+      Task 3.1 specifies strict log observations for acts and omits promotion.
+    rationale: >-
+      The log can look clear after one clone confirms a provisional decision, then receive a concurrent reversal
+      before replacement. D2.5 says both answers stand. A close entry can merge with that reversal and still
+      promote the Errand. Bind the refusal check and replacement to the same observed log and refuse or re-read
+      when it changes.
+    fails: "Completeness of pass-2 F8. The interrupted retry is covered, but the guard and replacement can use different log versions."
+
+  - id: F4
+    title: "The reviewer-choice cut leaves two different term comparison contracts"
+    severity: major
+    locus: "Tasks 1.2, 1.6.a, 2.2.a and 5.2.b, Spec D2.2, D2.8 and D3.5"
+    evidence: >-
+      Probed followUp and requireErrandActReview in review-probes/behavior.mjs. A reserved hosted source produced
+      the same forced invocation with and without an explicit local choice. D2.2 and Task 1.6.a now compare
+      only configured sources during a run. Task 1.2 still promises that every shown term is compared and says
+      its term list drives the confirmation, standing and entry start. Task 5.2.b tests a changed review source
+      without specifying which kind, while D3.5 limits that match to terms whose change suspends.
+    rationale: >-
+      A builder can carry the personal choice in the confirmation and digest only, or follow Task 1.2 and try
+      to recover a live personal choice for the entry match. Specify which uses of the shared term list include
+      the choice. Keep the exact confirmation comparison distinct from standing and entry adoption.
+    fails: "Propagation of pass-2 F10. The schema and entry-start tasks retain the prior comparison contract."
+
+  - id: F5
+    title: "The cited moved-history fixture does not exercise that path through ordinary sync"
+    severity: major
+    locus: "Tasks 1.1.a, 1.1.b and 6.6, moved-history measurement"
+    evidence: >-
+      Traced packages/arc-framework/__tests__/integration/store-ref-archive-read-bounds.test.ts lines 85–96.
+      Its remote-only edit explicitly pulls by history ref. The state leg in src/handlers/sync-state-leg.ts
+      lines 38–43 calls pullSelectedStore without a history list. Probed fetchRefRemote, readPendingArchiveHistories
+      and readPushHistoryRefs with in-memory ports in review-probes/behavior.mjs. A remote-only edit after a
+      quarter fast-forward has no default history fetch, no differing folder left to discover, and no pending
+      local history write to request in the push leg.
+    rationale: >-
+      Copying the cited case into the CLI fixture can move the archive while never reaching readSyncHistoryQuarters
+      for that Errand. The new path assertion catches the miss, but the task leaves the builder to choose between
+      changing the fixture and measuring a different entry point. Specify how the CLI case acquires the history,
+      or identify the by-name store measurement separately.
+    fails: "Behavioral grounding and closure of pass-2 F13. The copied remote-only history case needs a different trigger."
+
+  - id: F6
+    title: "Advance-merge fallback can ask while the merge is no longer ready"
+    severity: major
+    locus: "Spec D2.7 and D3.11, Tasks 4.1 and 5.5.b"
+    evidence: >-
+      Traced resolveErrandActClosure in packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts
+      lines 193–219 and mergeErrand in src/scripts/integration/errand-merge.ts lines 598–629. The merge command
+      can return awaiting-checks after the resolver supplied its continuation. The planned host-policy-evidence
+      D4 also withholds act-ready on wait or retry. The planned errand-merge-release conditions retain the advance
+      word while checks are unfinished or the host cannot be read. Task 5.5.b directs a failed shipped condition
+      to log an end and then give the merge ask.
+    rationale: >-
+      A check can restart between act-ready and the merge call. A direct return to the boundary can ask from a
+      stale ready result. Re-resolving can yield await or retry, which the new fallback does not distinguish from
+      a terminal rejection of the advance word. Specify which results preserve authority and require a fresh
+      act-ready before the fallback ask when readiness has changed.
+    fails: "Closure and new failure in pass-2 F16. The fallback conflicts with readiness and stall behavior."
+
+  - id: F7
+    title: "A conflict result can still release a push the earlier answer did not name"
+    severity: major
+    locus: "Spec D2.7 and D3.6, Tasks 3.4 and 6.2.a–b"
+    evidence: >-
+      Probed planConflictPush with resolveReleaseRouting in review-probes/behavior.mjs. With on-workflow push
+      and no opt-in it emits raw Git and requiresApproval false. Traced
+      packages/arc-framework/src/scripts/integration/errand-base-review.ts lines 136–151 and shipped run-errand.md
+      lines 310–319 and 440–445. The earlier ask names the resolution and publication. The later result determines
+      whether a hosted push is needed. The spec's Terms treats branch push and publication separately.
+      Task 3.3 changes the publication producer, while Task 3.4 leaves this producer unspecified.
+    rationale: >-
+      An answer that names the conflict resolution and commit alone cannot release the subsequently requested
+      hosted push under the repaired rule. The workflow follows a typed result that can still say no approval
+      is needed. Assign this producer the shared push rule, including the case where the earlier answer did not
+      name the push and the wrapper opt-in is absent.
+    fails: "Closure and propagation of pass-2 F17. The independent conflict-push decision remains."
+
+  - id: F8
+    title: "A resumed fix cannot tell whether the approved report named its push"
+    severity: major
+    locus: "Spec D2.5–D2.6 and D3.6, Tasks 2.4.b, 2.5.b and 6.2.b"
+    evidence: >-
+      Probed proposedApprovalRelease in review-probes/behavior.mjs. Traced reportCloser in
+      packages/arc-framework/src/scripts/review-gate/runtime/response-report.ts lines 294–304. The proposal uses
+      transient release flags to name commit and push. The stored DispositionApprovalSchema in
+      core/disposition-records.ts lines 195–205 binds the target and disposition set without those flags.
+      readApprovedResponseReport at lines 399–419 rebuilds the approved report without its original closer.
+      The shipped code-review method lines 325–327 resumes pending fixes from the durable approved set.
+    rationale: >-
+      After a findings approval and before the fix push, hand off to a session with a different push setting.
+      The stored set cannot distinguish a report that named the push from one that omitted it. Recomputing from
+      current settings can widen the earlier answer, while always asking can repeat an approval already given.
+      Bind the named acts to the durable answer used on re-entry.
+    fails: "New failure and completeness of pass-2 F17. The repair makes the original report authoritative for release without assigning a durable record or reader."
+
+  - id: F9
+    title: "The completion-header requirement still lacks a no-notice check"
+    severity: minor
+    locus: "Spec D2.9, Tasks 6.2.a, 6.2.c and 6.2.d"
+    evidence: >-
+      Traced shipped run-errand.md lines 481–509 and session-handoff.template.md lines 488–508 and 534–558.
+      The landing report is composed separately from an optional close notice. Handoff has its own completion
+      header and can also call arc errand close. Task 6.2.a now names the level in the header. Task 6.2.c asks
+      handoff to show the closing text, and 6.2.d checks that both workflows show that text.
+    rationale: >-
+      A test of closing text can pass while a no-notice landing or a handoff-finalized Errand still has no level
+      in the completion header. Assert the header itself on the close paths where no stop or notice supplies it.
+    fails: "Closure and propagation of pass-2 F18. The main workflow has the instruction, but the separate render paths are outside the header check."
+
+withstood:
+  - >-
+    Traced transitionStoreErrand, applyTransform and rollbackClaim in lib/errand/store-runtime.ts and
+    open-runtime.ts. Task 2.3 names both resume companions, and 4.3 correctly sends fresh-claim rollback
+    through transformStoreErrand to Task 5.2.c.
+  - >-
+    Traced the existing registration test in __tests__/integration/store-ref-autonomy-records.test.ts.
+    Task 1.2 assigns both positive grant fixtures to the parser tasks that change them and keeps the short
+    grant as a refused write. Task 1.1 seeds full grant terms before either parser is installed.
+  - >-
+    Probed selectProjectionView with in-memory ports in review-probes/behavior.mjs. A scoped ordinary view
+    skipped the whole-inventory read, while a cohort view and a call without scope requested it. Traced
+    desiredProjectionPaths to confirm that an incomplete owner listing removes the scope.
+  - >-
+    Traced drain-inbox.md lines 52–69 and 198–217. Task 6.2.c covers previously queued members that the first
+    classification pass skips. D4.2 and D3.4 require naming the entries excluded from the approval offer.
+
+verdict: "No. The repairs still leave ambiguous recovery and merge dispatch, inconsistent push authority, and a sync fixture that can miss its target. Fold scope at 4384a20025, independent runner, no session files loaded."
