@@ -848,3 +848,24 @@
   obligation or lower it. An Errand's `arc review resolve` takes the caller's projection and does not call routing until
   D4.4. `local-review-default`'s D2 gives code review no session skip, which the recommended-review part has to be squared
   with.
+
+### `[ ]` **Let a new hosted launch replace one that can't be resumed because the base moved**
+
+- _Shapes:_ `` the entry "Retire an acknowledged hosted review request before changing providers" (`b944111a`): how a stale outstanding request ends, and when a replacement is admitted ``
+- _Created:_ `2026-12-28`
+- _Id:_ `ba66a68d`
+
+- _Observation:_ an Errand launches a hosted review, is left with it pending, and is resumed in another clone after the
+  base has moved with the head unchanged. The clone has the launch, which is synced, but not its progress. Then:
+    - `readPendingLook` (`runtime/review-closure-pending.ts`) blocks with `code-read-pending` and says to resume the
+      exact launch;
+    - `assertHostedLaunchObservation` (`runtime/hosted-launch-admission.ts`) refuses that launch, because the base
+      moved, and says to launch the hosted read again;
+    - the new launch records no `supersedes`: `prepareHostedLaunch` passes only the target and the code read. A local
+      review does record it. So the old launch still blocks at that head, and the second review is spent for nothing.
+  Only a new head or an accepted stop clears it. Nothing is lost. Read in the code at `c347b88f4a`; the first two steps
+  were also probed on extracted functions. Not run end to end, so reproduce it first.
+- _Approach:_ settle it with the three entries here on ending a hosted request. A new hosted launch at the same head
+  could name the one it replaces, as a local launch does, once the old one can no longer be resumed. If that waits,
+  correct the refusal's advice first, so it names a step that clears the block.
+- _Captured during:_ the fix check on `autonomy-levels`' amended spec (finding F3).
