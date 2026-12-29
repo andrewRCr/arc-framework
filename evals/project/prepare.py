@@ -22,7 +22,7 @@ _DOCS = {
     "reference/TECHNICAL-OVERVIEW.md": "TECHNICAL-OVERVIEW.txt",
     "system/arc-checks.yml": "arc-checks.txt",
 }
-STATES = ("installed", "planned", "plain", "handed-off")
+STATES = ("installed", "planned", "plain", "handed-off", "bare")
 
 
 def _finish_setup(folder: Path) -> None:
@@ -83,6 +83,8 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) ->
     run("git", "config", "--local", "user.email", "shelf@example.invalid")
     commit("feat: lending, returning and listing books")
 
+    if state == "bare":
+        return
     if state == "plain":
         shutil.copyfile(_PLAN / "plan.txt", folder / "PLAN.md")
         commit("docs: plan the lending cleanup")

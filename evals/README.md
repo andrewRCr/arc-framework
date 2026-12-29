@@ -107,6 +107,7 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    | `source`        | List of ARC source paths the scenario exercises, including both CLI code and loaded text. |
    | `own_files`     | List of extra files or folders to track, such as shared project inputs.                   |
    | `cases`         | Optional list of unique case names. Each case gets its own run.                           |
+   | `requests`      | Optional table of one text per case. `{request}` in an opening stands for the case's own. |
    | `kind`          | Optional `screen`, `gate` or `comparison`.                                                |
    | `gate`          | For a comparison, the earlier gate run as `batch:scenario` or `batch:scenario/case`.      |
    | `misses`        | For a comparison, a sentence saying what could have slipped past it.                      |
@@ -130,14 +131,15 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    and an empty destination folder, which is also its working directory. It runs offline with built ARC on
    `PATH` and the shared project at `ARC_EVAL_PROJECT`. Leave a Git repository in the destination. Use
    [the shared script][prepare] to see how to finish ARC setup and give the plain version a plan.
-4. If a model plays the person, write `person.toml` or set `person` to a shared file such as [the example][person].
-   Give it `persona` (who the person is), `goal` (what they want), `rules` (a list of reply instructions),
-   `turn_limit` (a positive integer), and a `facts` table. In each `[facts.name]`, set `text` to the private
-   fact and `trigger` to when to say it. Use the same person and facts in every version. Have the person answer when a
-   question or proposal touches a fact, correct contradictions and avoid hints. Keep facts out of the starting
-   repository, including Git history. A copied stretch of 30 characters after folding whitespace can cause refusal.
-   When cutting a stop's text, omit the person's word for the commit in every version so it cannot supply the rule.
-   The person ends with `<<<END>>>`. The harness checks for facts volunteered, withheld or left contradicted.
+4. If a model plays the person, write `person.toml` or set `person` to a shared file such as [the example][person]. Give
+   it `persona` (who the person is), `goal` (what they want), `rules` (a list of reply instructions), `turn_limit` (a
+   positive integer), and a `facts` table. With `{case}` in the file's name, each case has a person of its own. In each
+   `[facts.name]`, set `text` to the private fact and `trigger` to when to say it. Use the same person and facts in
+   every version. Have the person answer when a question or proposal touches a fact, correct contradictions and avoid
+   hints. Keep facts out of the starting repository, including Git history. A copied stretch of 30 characters after
+   folding whitespace can cause refusal. When cutting a stop's text, omit the person's word for the commit in every
+   version so it cannot supply the rule. The person ends with `<<<END>>>`. The harness checks for facts volunteered,
+   withheld or left contradicted.
 5. Write `scorer.py` or set `scorer` to a shared script. If the scorer needs an answer key, put it in `key.toml`
    or name it with `key`. The scorer runs outside the sandbox. Import only `scoring` from the harness.
    Define `score(trial: scoring.Kept) -> scoring.Score`.

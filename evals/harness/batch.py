@@ -292,6 +292,7 @@ class _Batch:
         checked = set()
         for key, spec in selected.items():
             run = self.data["runs"][key]
+            spec = spec.for_case(run["case"])
             build = arcbuild.build(run["terms"]["commit"])
             self.specs[key] = (spec, build)
             for name, version in spec.versions.items():
@@ -388,8 +389,8 @@ class _Batch:
         version = spec.versions[plan.version]
         limits = replace(spec.limits, seconds=min(spec.limits.seconds, self.data["time_limit"]))
         case = self.data["runs"][plan.run]["case"] or ""
-        opening = (version.opening.replace("{case}", case) if isinstance(version.opening, str)
-                   else [line.replace("{case}", case) for line in version.opening])
+        opening = (version.opening.replace("{case}", case).replace("{request}", spec.requests.get(case, "{request}"))
+                   if isinstance(version.opening, str) else [line.replace("{case}", case) for line in version.opening])
         self.actions.attempt(
             path, **self.identity(plan), prepared=self.prepared[plan.run, plan.version], opening=opening,
             person=spec.person, limits=limits, build=build if version.arc else None,

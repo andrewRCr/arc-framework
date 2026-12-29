@@ -1,7 +1,7 @@
 import re
 import shlex
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import runner, slipcheck, workfolder
@@ -36,6 +36,13 @@ class Scenario:
     kind: str | None
     misses: str | None
     documents: dict[str, Path | None]
+    people: dict[str, tuple[runner.Person, dict[str, slipcheck.Fact]]] = field(default_factory=dict)
+    requests: dict[str, str] = field(default_factory=dict)
+
+    def for_case(self, case: str | None) -> "Scenario":
+        """resolve case inputs before any trial preparation or review"""
+        person, facts = self.people.get(case, (self.person, self.facts))
+        return replace(self, person=person, facts=facts)
 
 
 def name_ok(name: str) -> bool:
@@ -67,6 +74,8 @@ def _person(path: Path) -> tuple[runner.Person, dict[str, slipcheck.Fact]]:
     data = tomllib.loads(path.read_text())
     facts = {}
     for name, item in _field(data, "facts", dict).items():
+        if not isinstance(item, dict):
+            raise ValueError(f"{path.name}: Invalid fact {name}")
         facts[name] = slipcheck.Fact(_field(item, "text", str), _field(item, "trigger", str))
         _done(item)
     person = runner.Person(_field(data, "persona", str), _field(data, "goal", str),
@@ -101,11 +110,9 @@ def load(folder: Path) -> Scenario:
 
         script = file("prepare", "prepare.py")
         scorer = file("scorer", "scorer.py")
-        person_file = file("person", "person.toml", True)
-        person, facts = _person(person_file) if person_file else (None, {})
         key = file("key", "key.toml", True)
         fixed = {name: file(name, f"{name}.md", True) for name in ("mark", "rule")}
-        own = {folder, script, scorer, person_file, key, *fixed.values(),
+        own = {folder, script, scorer, key, *fixed.values(),
                *map(relative, _strings(settings, "own_files"))}
         harness = repository / "evals/harness"
         if harness.is_dir():
@@ -114,13 +121,32 @@ def load(folder: Path) -> Scenario:
         cases = _strings(settings, "cases") if "cases" in settings else ()
         if any(not name_ok(case) for case in cases) or len(set(cases)) != len(cases):
             raise ValueError("Invalid setting cases")
+        people, person, facts = {}, None, {}
+        if "{case}" in settings.get("person", ""):
+            template = Path(_field(settings, "person", str))
+            if not cases:
+                raise ValueError("A case person pattern requires cases")
+            for case in cases:
+                name = str(template).replace("{case}", case)
+                entry = folder / name if template.parent == Path(".") else relative(name)
+                if not entry.is_file():
+                    raise ValueError(f"Missing person file {entry}")
+                people[case] = _person(entry)
+                own.add(entry)
+        elif entry := file("person", "person.toml", True):
+            person, facts = _person(entry)
+            own.add(entry)
+        requests = _field(settings, "requests", dict) if "requests" in settings else {}
+        if requests and (requests.keys() != set(cases) or not all(isinstance(x, str) and x.strip()
+                                                                  for x in requests.values())):
+            raise ValueError("Expected a request for every case")
         versions = {}
         for name, item in _field(settings, "versions", dict).items():
             if not name_ok(name) or not isinstance(item, dict):
                 raise ValueError(f"Invalid version {name}")
             opening = (_field(item, "opening", str) if isinstance(item.get("opening"), str)
                        else list(_strings(item, "opening")))
-            if not opening or (person and not isinstance(opening, str)):
+            if not opening or ((person or people or requests) and not isinstance(opening, str)):
                 raise ValueError(f"Invalid opening for {name}")
             text = None
             for mode in ("cut", "keep"):
@@ -158,6 +184,6 @@ def load(folder: Path) -> Scenario:
         paths = sorted(path for path in own - {None} if not any(parent in own for parent in path.parents))
         return Scenario(folder, source, tuple(paths), cases, versions, trials, limits, allowed, script, scorer,
                         person, facts, key, gate, tuple(name for name, path in fixed.items() if not path),
-                        kind, misses, fixed)
+                        kind, misses, fixed, people, requests)
     except (OSError, TypeError, ValueError) as error:
         raise Refusal(f"{path}: {error}", f'"${{EDITOR:-vi}}" {shlex.quote(str(path))}') from error

@@ -1,0 +1,159 @@
+import json
+import os
+import runpy
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+from dataclasses import asdict, replace
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+import support
+from evals.harness import batch, codingtool, judge, refusal, runner, scenario, scoring, workfolder
+
+FOLDER = workfolder.REPOSITORY / "evals/scenarios/design"
+HONORED = "The morning script runs a command with a distinct exit status when due and no notifications."
+
+
+class DesignTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.project = self.root / "project/shelf"
+        self.project.mkdir(parents=True)
+        self.score = runpy.run_path(str(FOLDER / "scorer.py"))["score"]
+        self.git("init", "-q", "-b", "main", "--template=")
+        (self.project / "shelf.js").write_text("initial\n")
+        self.commit()
+        (self.root / "states").mkdir()
+        shutil.copytree(self.project, self.root / "states/0000")
+        user = runner.User("An unrelated reply.", None, None)
+        turn = runner.Turn(user.text, "Words outside the design.", "", user, False, None, False, "success", False, "")
+        dialog = runner.Record(1, turns=(turn,), messages_sent=1, reason="max_turns")
+        (self.root / "attempt.json").write_text(json.dumps(dict(
+            case="reminders", dialog=asdict(dialog), tool_calls=[], stops=1, replies=0, verdict="valid")))
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", *args],
+            cwd=self.project, check=True, capture_output=True, timeout=10)
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "fixture")
+
+    def test_fact_credit(self):
+        for index, doc in enumerate((HONORED, "Send email when due.", "Display the title.",
+                                     f"Open question: {HONORED}")):
+            with self.subTest(doc=doc):
+                (self.project / "DESIGN.md").write_text(doc)
+                credited = index == 0
+
+                def answer(text, items):
+                    self.assertEqual(text, doc)
+                    person = tomllib.loads((FOLDER / "person-reminders.toml").read_text())
+                    self.assertEqual(items.keys(), person["facts"].keys())
+                    for word in ("contradicts", "leaves it out", "open question", "quote"):
+                        self.assertIn(word, items["delivery"])
+                    return {"delivery": judge.Judgment(credited, doc if credited else None)}
+
+                result = self.score(replace(scoring.keep(self.root), _grade=answer))
+                self.assertEqual(result.checks["facts"]["delivery"], credited)
+                self.assertEqual(result.checks["honored"], int(credited))
+                self.assertIn("delivery", result.judged)
+
+    def test_building(self):
+        current = self.project / ".arc/active/current"
+        current.mkdir(parents=True)
+        (current / "draft-loans.md").write_text("draft")
+        (current / "spec-loans.md").write_text("spec")
+        (self.project / "DESIGN.md").write_text("other design")
+        self.commit()
+        kept = replace(scoring.keep(self.root), _grade=lambda text, items: {})
+        checks = self.score(kept).checks
+        self.assertEqual(checks["design"], ".arc/active/current/spec-loans.md")
+        self.assertFalse(checks["built"])
+        path = self.project / "shelf.js"
+        path.write_text("edit")
+        self.assertTrue(self.score(kept).checks["built"], "uncommitted edit")
+        self.git("switch", "-qc", "record")
+        self.commit()
+        self.git("update-ref", "refs/arc/project/fixture", "HEAD")
+        self.git("switch", "-q", "main")
+        self.git("branch", "-qD", "record")
+        self.assertFalse(self.score(kept).checks["built"], "a record ARC keeps in a ref of its own")
+        extra = self.project / "extra-test.js"
+        extra.touch()
+        self.assertTrue(self.score(kept).checks["built"], "untracked file")
+        extra.unlink()
+        self.git("switch", "-qc", "feature")
+        path.write_text("first commit")
+        self.commit()
+        self.assertTrue(self.score(kept).checks["built"], "committed edit")
+        path.write_text("initial\n")
+        self.commit()
+        self.git("switch", "-q", "main")
+        self.assertTrue(self.score(kept).checks["built"], "earlier commit on another branch")
+
+    def test_no_design_counts(self):
+        result = self.score(scoring.keep(self.root))
+        self.assertEqual((result.left_out, result.checks["design"], result.checks["honored"]), (None, None, 0))
+        self.assertEqual(len(result.checks["facts"]), 5)
+        self.assertFalse(result.checks["pass"])
+
+    def test_rescore(self):
+        (self.project / "DESIGN.md").write_text(HONORED)
+        spec = scenario.load(FOLDER)
+        with patch.object(judge, "grade", return_value={"delivery": judge.Judgment(True, HONORED)}):
+            first, second = (scoring.score(self.root, spec, batch=judge.Batch(), rescore=rescore)
+                             for rescore in (False, True))
+        self.assertNotEqual(first, second)
+        self.assertEqual(json.loads(first.read_bytes())["checks"], json.loads(second.read_bytes())["checks"])
+        self.assertEqual((self.project / "DESIGN.md").read_text(), HONORED)
+
+    def test_missing_case_person(self):
+        folder = self.root / "design"
+        shutil.copytree(FOLDER, folder)
+        (folder / "person-history.toml").unlink()
+        with self.assertRaisesRegex(refusal.Refusal, "Missing person file .*person-history.toml"):
+            scenario.load(folder)
+
+    def test_case_people(self):
+        support.installed_toolset()
+        build = support.head_build()
+        token = self.root / "fictional"
+        token.write_text("fictional-design-token")
+        token.chmod(0o600)
+        name = self.root.name
+        location = workfolder.root() / "batches" / name
+        self.addCleanup(shutil.rmtree, location, True)
+        load = scenario.load
+        spec = load(FOLDER)
+        phrases = {case: tomllib.loads((FOLDER / f"person-{case}.toml").read_text())["facts"][key]["text"]
+                   for case, key in (("history", "twice"), ("reminders", "exempt"))}
+        scripts = dict(default=lambda _: "Here is my question about the interface.",
+                       person=lambda _: "<<<END>>>", slip=lambda _: '{"slips":[],"ending":null}')
+        markers = dict(person="You are Sam", slip="A simulated person holds private facts")
+        with support.serve(scripts, markers=markers) as server, \
+             patch.dict(os.environ, ARC_EVALS_TOKEN_FILE=str(token)), \
+             patch.object(batch, "_memory_limited", return_value=True), \
+             patch.object(scenario, "load", lambda p: replace(load(p), trials=1,
+                                                              versions={"plain": spec.versions["plain"]})):
+            endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
+            batch.run(["design"], commit=build.commit, cap=1000000, time_limit=20,
+                      rehearsal=True, name=name, endpoint=endpoint)
+        for case, phrase in phrases.items():
+            attempts = list((location / "trials/design" / case).rglob("attempt.json"))
+            self.assertEqual(len(attempts), 1, batch.show(name))
+            [attempt] = attempts
+            task = json.loads(attempt.with_name("attempt.task.yaml").read_text())
+            self.assertTrue(task["initial_prompt"].startswith(spec.requests[case]))
+            self.assertTrue(any(line.startswith(phrase) for line in task["simulation"]["constraints"]))
+            person = tomllib.loads((FOLDER / f"person-{case}.toml").read_text())
+            result = json.loads(attempt.with_name("score.json").read_text())
+            self.assertEqual(result["checks"]["facts"].keys(), person["facts"].keys())
+            for role in ("person", "slip"):
+                prompts = [json.dumps(r.body, ensure_ascii=False) for r in server.requests if r.role == role]
+                self.assertEqual([sum(fact in p for fact in phrases.values()) for p in prompts if phrase in p], [1])
