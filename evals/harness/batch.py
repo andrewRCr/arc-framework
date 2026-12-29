@@ -182,6 +182,8 @@ class Planned:
     version: str
     repeat: int
     path: Path
+    follow: list[str] | None = None
+    writer: Path | None = None
 
     def attempts(self) -> list[Path]:
         return sorted(path for path in self.path.glob("try-*") if path.is_dir())
@@ -196,21 +198,47 @@ class Planned:
         score = _read(self.last() / "score.json", {}) if self.last() else {}
         return validity.standing(verdicts, left_out=bool(score.get("left_out")))
 
+    def reader(self) -> "Planned | None":
+        if self.follow and not self.writer and (last := self.last()) and _read(
+                last / "attempt.json", {}).get("has_artifact"):
+            return replace(self, path=self.path / "reader", writer=last)
+        return None
+
+    def final(self) -> "Planned":
+        return self.reader() or self
+
+    def stages(self) -> tuple["Planned", ...]:
+        return (self, reader) if (reader := self.reader()) else (self,)
+
 
 def _plans(root: Path, data: dict) -> list[Planned]:
-    return sorted((Planned(key, version, repeat, root / "trials" / key / f"{index:04d}")
+    return sorted((Planned(key, version, repeat, root / "trials" / key / f"{index:04d}",
+                          run.get("readers", {}).get(version))
                    for key, run in data["runs"].items()
                    for index, (version, repeat) in enumerate(run["trials"])), key=lambda plan: plan.repeat)
 
 
 def _complete(run: dict, plans: list[Planned]) -> bool:
-    return all(plan.standing() == "missing" or (plan.standing() == "counted"
-               and (plan.last() / "score.json").is_file()) for plan in plans if plan.run == run["selector"])
+    final = (plan.final() for plan in plans if plan.run == run["selector"])
+    return all(p.standing() == "missing" or (p.last() and (p.last() / "score.json").is_file()) for p in final)
+
+
+def _cost(plan: Planned) -> dict:
+    use = {}
+    seconds = 0
+    for path in plan.attempts():
+        seconds += _read(path / "attempt.json", {}).get("seconds", 0)
+        for role, tokens in _use(path, _read(path.with_suffix(".json"), {}).get("use")).items():
+            use.setdefault(role, Counter()).update(tokens)
+    return dict(tokens=use, seconds=seconds)
+
+
+def _tokens(cost: dict) -> int:
+    return sum(sum(tokens.values()) for tokens in cost["tokens"].values())
 
 
 def _spent(plans: list[Planned]) -> int:
-    return sum(sum(tokens.values()) for plan in plans for path in plan.attempts()
-               for tokens in _use(path, _read(path.with_suffix(".json"), {}).get("use")).values())
+    return sum(_tokens(_cost(stage)) for plan in plans for stage in plan.stages())
 
 
 class _Batch:
@@ -317,6 +345,16 @@ class _Batch:
             if self.voids == 3:
                 self.stop(_VOIDS)
 
+    def input(self, plan: Planned) -> Path:
+        version = plan.follow[0] if plan.writer else plan.version
+        template = self.prepared[plan.run, version]
+        if not plan.writer:
+            return template
+        document = prepare.artifact(plan.writer, plan.follow[1])
+        if document is None:
+            raise ValueError(f"Missing the counted writer's artifact: {plan.writer}")
+        return prepare.reader(plan.path, document, template)
+
     def review(self, plan: Planned, path: Path) -> None:
         location = path / "attempt.json"
         spec, _ = self.specs[plan.run]
@@ -346,17 +384,23 @@ class _Batch:
 
         record = trial.dialog(row) if row else None
         validity.sweep(path, token, found=found)
+        facts = tuple(fact.text for fact in spec.facts.values())
+        if plan.writer:
+            document = self.input(plan) / "DOCUMENT.md"
+            facts = hidden.outside(document.read_text(errors="replace"), facts)
         with self.lock:
             evidence = (row or {}) | {"ended_early": runner.USAGE_LIMIT} if limited else row
             verdict = validity.verdict(
                 evidence, record, sessions=sessions, token_files=dict.fromkeys(ledger["removed"]),
                 allowed_stops=spec.allowed_stops, approved_tools=codingtool.APPROVED,
-                facts=(fact.text for fact in spec.facts.values()))
-            if text := spec.versions[plan.version].text:
+                facts=facts)
+            if not plan.writer and (text := spec.versions[plan.version].text):
                 verdict = verdict.with_reasons(*passages.reasons(
                     text[0], self.text[plan.run, plan.version], codingtool.shown(sessions["agent"])))
             row = json.loads(safe) or self.identity(plan)
             row.update(rehearsal=self.data["rehearsal"], tokens=_use(path, ledger["use"]), verdict=None)
+            if self.data["runs"][plan.run].get("readers"):
+                row["session"] = "writer" if plan.follow and not plan.writer else "reader"
             if verdict.kind != "valid":
                 self.decide(path, row, verdict)
                 return
@@ -367,7 +411,7 @@ class _Batch:
             slip = path / f"slip-pass-{uuid4().hex}"
             slip.mkdir()
             self.live[path] = slip
-        result = self.actions.slip(record, spec.facts, folder=slip, endpoint=self.endpoint,
+        result = self.actions.slip(record, {} if plan.writer else spec.facts, folder=slip, endpoint=self.endpoint,
                                    stop=lambda: self.poll(path, slip=True))
         with self.lock:
             self.watch()
@@ -377,7 +421,10 @@ class _Batch:
                 self.stop(_USAGE, hold=True)
                 self.decide(path, row, validity.Verdict("cut short", (_USAGE,)))
             elif not result.stopped:
-                self.decide(path, row, verdict.with_reasons(*result.reasons))
+                verdict = verdict.with_reasons(*result.reasons)
+                if verdict.kind == "valid" and row.get("session") == "writer":
+                    row["has_artifact"] = prepare.artifact(path, plan.follow[1]) is not None
+                self.decide(path, row, verdict)
 
     def identity(self, plan: Planned) -> dict:
         run = self.data["runs"][plan.run]
@@ -386,14 +433,19 @@ class _Batch:
 
     def play(self, plan: Planned, path: Path) -> None:
         spec, build = self.specs[plan.run]
-        version = spec.versions[plan.version]
+        version = spec.versions[plan.follow[0] if plan.writer else plan.version]
         limits = replace(spec.limits, seconds=min(spec.limits.seconds, self.data["time_limit"]))
         case = self.data["runs"][plan.run]["case"] or ""
         opening = (version.opening.replace("{case}", case).replace("{request}", spec.requests.get(case, "{request}"))
                    if isinstance(version.opening, str) else [line.replace("{case}", case) for line in version.opening])
+        prepared = self.input(plan)
+        if plan.writer:
+            facts = (fact.text for fact in spec.facts.values())
+            hidden.search_repository(prepared, hidden.outside((prepared / "DOCUMENT.md").read_text(
+                errors="replace"), facts))
         self.actions.attempt(
-            path, **self.identity(plan), prepared=self.prepared[plan.run, plan.version], opening=opening,
-            person=spec.person, limits=limits, build=build if version.arc else None,
+            path, **self.identity(plan), prepared=prepared, opening=opening,
+            person=None if version.solo else spec.person, limits=limits, build=build if version.arc else None,
             endpoint=self.endpoint, stop=lambda: self.poll(path))
         with self.lock:
             self.watch()
@@ -426,6 +478,8 @@ class _Batch:
                         self.stop("Attempt was cut short", hold=True)
                     if last.get("verdict") == "void" and plan.standing() == "owed":
                         queue.appendleft(plan)
+                    if reader := plan.reader():
+                        queue.appendleft(reader)
             except Exception as error:
                 with self.lock:
                     self.stop(str(error), hold=True)
@@ -436,19 +490,19 @@ class _Batch:
         first = [p for p in plans if p.path.name == "0000"]
         selected = first if self.data["first_trial"] else plans
         try:
-            for plan in selected:
+            for plan in (root.final() for root in selected):
                 path = plan.last()
                 if self.held or not path or _read(path / "attempt.json", {}).get("verdict"):
                     continue
                 self.review(plan, path)
-            queue = deque(p for p in selected if p.standing() == "owed"
+            queue = deque(p for p in (root.final() for root in selected) if p.standing() == "owed"
                           and (p.last() is None or _read(p.last() / "attempt.json", {}).get("verdict")))
             with ThreadPoolExecutor(max_workers=self.data["parallel"]) as threads:
                 list(threads.map(self.worker, [queue] * self.data["parallel"]))
-            if self.data["first_trial"] and first and all(p.standing() != "owed" for p in first):
+            if self.data["first_trial"] and first and all(p.final().standing() != "owed" for p in first):
                 self.data["first_trial"] = False
                 self.stop(_FIRST)
-            for plan in plans:
+            for plan in (root.final() for root in plans):
                 if self.held:
                     break
                 path = plan.last()
@@ -468,6 +522,20 @@ class _Batch:
                         self.stop(cause, hold=True)
         except Exception as error:
             self.stop(str(error), hold=True)
+        for plan in plans:
+            run = self.data["runs"][plan.run]
+            if run.get("readers") and plan.last() and not run.get("difference"):
+                sessions = dict(zip(("writer", "reader") if plan.follow else ("reader",),
+                                    map(_cost, plan.stages())))
+                total = {}
+                for cost in sessions.values():
+                    for role, tokens in cost["tokens"].items():
+                        total.setdefault(role, Counter()).update(tokens)
+                final = plan.final()
+                score = _read(final.last() / "score.json") if final.last() else None
+                _write(plan.path / "result.json", self.identity(plan) | dict(
+                    arc_commit=run["terms"]["commit"], standing=final.standing(), score=score,
+                    sessions=sessions, tokens=total, seconds=sum(cost["seconds"] for cost in sessions.values())))
         for run in self.data["runs"].values():
             if run["status"] == "open" and _complete(run, self.plans):
                 run.update(status="complete", completed=datetime.now(timezone.utc).isoformat())
@@ -510,6 +578,7 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
                         name=f"{name}:{key}", selector=key, scenario=label, case=case,
                         scenario_commit=_git("rev-parse", "HEAD"), terms=terms, source=spec.source,
                         status="open", started=datetime.now(timezone.utc).isoformat(),
+                        readers={v: entry.reader for v, entry in spec.versions.items() if entry.reader},
                         gate=spec.gate, kind=spec.kind, misses=spec.misses,
                         trials=[(v, i) for i in range(1, spec.trials + 1) for v in versions],
                         rule=str(rule.relative_to(workfolder.REPOSITORY)),
@@ -612,6 +681,23 @@ def _passed_gate(root: Path, data: dict, run: dict, levels: set) -> bool:
     return not mixed and gate_levels == levels and reading.gate(outcomes.get(gate["keep"], [])) == reading.PASSED
 
 
+def _linked_read(run: dict, plans: list[Planned]) -> Iterator[str]:
+    yield f"{run['selector']}: {run['status']}, {_spent(plans)} tokens"
+    counts_only = {p.version for p in plans if p.final().standing() == "missing"}
+    for plan in plans:
+        final = plan.final()
+        row = _read(plan.path / "result.json", {})
+        costs = ", ".join(f"{role} {_tokens(cost)}" for role, cost in row.get("sessions", {}).items())
+        standing = {"owed": "reader owed" if final.writer else "owed",
+                    "counted": "counted" if row.get("score") is not None else "unscored",
+                    "missing": "missing"}[final.standing()]
+        yield f"  {plan.version} {plan.repeat}: {standing}" + (f" ({costs} tokens)" if costs else "")
+        if run["status"] == "dropped" or plan.version in counts_only:
+            yield "    counts only"
+        elif score := row.get("score"):
+            yield "    " + json.dumps(score.get("checks", {}), ensure_ascii=False)
+
+
 def read(name: str) -> str:
     """read completed runs from their kept outcomes and recorded terms"""
     root = _path(name)
@@ -620,7 +706,9 @@ def read(name: str) -> str:
     lines = []
     for key, run in data["runs"].items():
         kind = run.get("kind")
-        if not kind:
+        if run.get("readers"):
+            lines.extend(_linked_read(run, [p for p in plans if p.run == key]))
+        elif not kind:
             rule = run.get("rule", f"evals/scenarios/{run['scenario']}/rule.md")
             lines.append(f"{key} has no table reading. See {rule}")
         elif run["status"] == "complete":

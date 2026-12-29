@@ -24,6 +24,12 @@ def find(text: str, facts: Iterable[str]) -> set[str]:
     return {window for window in _windows(facts) if window in text}
 
 
+def outside(text: str, facts: Iterable[str]) -> set[str]:
+    """retain the hidden stretches absent from the supplied document"""
+    text = _fold(text)
+    return {window for window in _windows(facts) if window not in text}
+
+
 def git_objects(git_dir: Path) -> Iterator[tuple[str, bytes]]:
     """read every object of a repository in a box, those that no commit reaches included"""
     inside = sandbox.HOME / "repository.git"

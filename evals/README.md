@@ -117,6 +117,10 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    `state` selects the starting repository to prepare. `arc` is `true` to mount the built ARC for the agent and
    `false` to leave it out. Use `{case}` in an opening or state for the case name. All versions name the same build,
    even a plain version with ARC left out. Give every version the same job and permission to act.
+   A version with `solo = true` has no simulated person, though the scenario has one. `opening_file` names a file
+   that holds the opening. `reader = ["<version>", "<file>"]` starts a second session once the first has ended:
+   a session of the named `solo` version, given that file from the first one's project as `DOCUMENT.md`. The two
+   make one trial and each has its own attempts. The first can count and leave no such file, and nothing follows.
    Use `cut` or `keep` to name a repository-relative TOML list under `evals/texts/`, such as
    [handoff.toml](texts/handoff.toml). Each `[[passages]]` entry has a unique `name`, a project-relative `file`
    and unique `first` and `last` anchors, both included in the cut. The shared preparer applies the list

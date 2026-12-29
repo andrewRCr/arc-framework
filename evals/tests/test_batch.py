@@ -624,3 +624,92 @@ class BatchTests(unittest.TestCase):
         for saved in gate.rglob("score.json"):
             saved.write_text('{"checks":{"pass":false}}')
         self.assertIn("counts only", batch.read("example"))
+
+    def linked(self, *outcomes, output=True):
+        self.make("shelf", SETTINGS + "solo=true\n" + ARC + 'reader=["plain", "spec.md"]\n')
+        (self.prepared / "QUESTIONS.md").write_text("What must be built?")
+        self.documents = []
+        planned = iter(outcomes)
+
+        def play(folder, **kw):
+            self.attempt(folder, **kw, outcome=next(planned, "valid"))
+            if kw["build"]:
+                if output:
+                    project = folder / "project/shelf"
+                    project.mkdir(parents=True)
+                    build = kw["build"].commit
+                    (project / "spec.md").write_text(f"{build}:{kw['repeat']}:{folder.name}")
+            elif (document := kw["prepared"] / "DOCUMENT.md").exists():
+                self.documents.append(document.read_text())
+                self.write_use(folder, "agent", use=2)
+
+        self.actions = batch.Actions(play, self.slip, self.score)
+        return self.save()
+
+    def test_linked_retries(self):
+        commit = self.linked("void", "valid", "void", "valid")
+        self.start(first_trial=True)
+        self.assertEqual(self.kinds().count("void"), 2)
+        self.assertEqual(self.kinds().count("valid"), 2)
+        self.assertEqual(self.documents, [f"{commit}:1:try-0002"] * 2)
+        self.assertIn("first trial", batch.show("example").lower())
+        self.assertEqual(len(self.scores), 1)
+
+    def test_linked_resume(self):
+        self.linked()
+        self.start(cap=1, first_trial=True)
+        self.assertIn("token cap", batch.show("example").lower())
+        self.assertEqual(self.scores, [])
+        self.resume(cap=10)
+        self.assertEqual(self.kinds(), ["valid", "valid"])
+        self.assertEqual(len(self.documents), 1)
+        self.assertIn("first trial", batch.show("example").lower())
+
+    def test_linked_no_spec(self):
+        self.linked("valid", "valid", "void", "void", output=False)
+        self.start()
+        self.assertEqual(self.kinds().count("void"), 2)
+        self.assertEqual(self.documents, [])
+        self.assertEqual(len(self.scores), 5)
+        self.assertIn("arc 2: missing", batch.read("example"))
+
+    def test_linked_uses_own_writer(self):
+        first = self.linked()
+        self.start()
+        (self.repo / "new-commit").touch()
+        second = self.save()
+        self.start(name="other")
+        self.assertEqual(self.documents, [f"{commit}:{repeat}:try-0001"
+                                         for commit in (first, second) for repeat in (1, 2, 3)])
+        rooms = list(self.location.parent.glob("*/trials/shelf/*/reader/shelf"))
+        self.assertEqual([{p.name for p in room.iterdir()} for room in rooms],
+                         [{".git", "DOCUMENT.md", "QUESTIONS.md"}] * 6)
+
+    def test_linked_costs(self):
+        self.linked()
+        self.start(first_trial=True)
+        rows = list(self.location.rglob("result.json"))
+        self.assertEqual(len(rows), 1)
+        result = json.loads(rows[0].read_text())
+        self.assertEqual({role: use["tokens"]["agent"]["new_input"]
+                          for role, use in result["sessions"].items()}, {"writer": 1, "reader": 2})
+        self.assertEqual(result["tokens"]["agent"]["new_input"], 3)
+        self.assertIn("3 tokens", batch.show("example"))
+        self.assertIn("writer 1, reader 2", batch.read("example"))
+
+    def test_linked_cap_counts_reader(self):
+        self.linked()
+        self.start(cap=3)
+        self.assertEqual(len(self.turns), 2)
+        self.assertIn("3 tokens / 3", batch.show("example"))
+        batch.drop("example", "shelf", reason="Enough")
+        self.resume(cap=100)
+        self.assertEqual(len(self.turns), 2)
+        self.assertIn("counts only", batch.read("example"))
+
+    def test_linked_voids_count_across_sessions(self):
+        self.linked("valid", "void", "void", "void")
+        self.start()
+        self.assertEqual(self.kinds().count("void"), 3)
+        self.assertIn("three void", batch.show("example").lower())
+        self.assertEqual(self.scores, [])

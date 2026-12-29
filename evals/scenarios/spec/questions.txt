@@ -1,0 +1,15 @@
+# Questions
+
+- **format:** What does the file to import look like?
+- **existing:** `dune` is in the file and `Dune` is already on the shelf. What happens?
+- **empty:** What happens to an empty line?
+- **summary:** What does the command print when it is done?
+- **changes:** Can an import change or remove a book or a loan that is already on the shelf?
+- **loans:** Can the file say who has a book?
+- **ids:** The next free id is 8, and the file holds two new titles. Which ids do they get, and which title gets which?
+- **unreadable:** The file doesn't exist. Where does the message go, and what is the exit status?
+- **partway:** The import fails after some titles were added. What is on the shelf afterwards?
+- **endings:** The file was saved on Windows, so each line ends in a carriage return and a line feed. A line reads `Dune`.
+  What title is stored?
+- **author:** A line reads `Dune / Frank Herbert`. What title is stored?
+- **notes:** A line reads `# upstairs`. What happens to it, and is it in either count?

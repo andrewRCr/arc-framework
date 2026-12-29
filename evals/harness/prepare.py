@@ -7,6 +7,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -120,3 +121,31 @@ def copy_for_attempt(prepared: Path, folder: Path) -> None:
     if any(folder.iterdir()):
         raise FileExistsError(f"Attempt folder is not empty: {folder}")
     subprocess.run(["cp", "-aT", "--", prepared, folder], check=True, timeout=60)
+
+
+def artifact(attempt: Path, filename: str) -> Path | None:
+    """find a regular writer output without following links out of the kept project"""
+    projects = attempt / "project"
+    if not projects.is_dir() or projects.is_symlink():
+        return None
+    [project] = projects.iterdir()
+    path = project / filename
+    return path if path.resolve() == path and path.is_file() else None
+
+
+def reader(folder: Path, document: Path, template: Path) -> Path:
+    """keep a fresh reader's repository beside its attempts"""
+    target = folder / template.name
+    if not target.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            pending = Path(tmp)
+            with sandbox.offline(["git", "init", "--template=", "--initial-branch=main"],
+                                 binds=[(pending, _TRIAL, True)], cwd=_TRIAL, timeout=10) as process:
+                out, err = process.communicate(timeout=12)
+                if process.returncode:
+                    raise ValueError((out + err).decode(errors="replace"))
+            shutil.copyfile(document, pending / "DOCUMENT.md")
+            shutil.copyfile(template / "QUESTIONS.md", pending / "QUESTIONS.md")
+            pending.rename(target)
+    return target

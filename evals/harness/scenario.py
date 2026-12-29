@@ -14,6 +14,8 @@ class Version:
     state: str
     arc: bool
     text: tuple[str, Path] | None = None
+    solo: bool = False
+    reader: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -144,9 +146,15 @@ def load(folder: Path) -> Scenario:
         for name, item in _field(settings, "versions", dict).items():
             if not name_ok(name) or not isinstance(item, dict):
                 raise ValueError(f"Invalid version {name}")
-            opening = (_field(item, "opening", str) if isinstance(item.get("opening"), str)
-                       else list(_strings(item, "opening")))
-            if not opening or ((person or people or requests) and not isinstance(opening, str)):
+            solo = _field(item, "solo", bool) if "solo" in item else False
+            if "opening_file" in item:
+                message = relative(_field(item, "opening_file", str))
+                own.add(message)
+                opening = message.read_text()
+            else:
+                opening = (_field(item, "opening", str) if isinstance(item.get("opening"), str)
+                           else list(_strings(item, "opening")))
+            if not opening or ((person or people or requests) and not solo and not isinstance(opening, str)):
                 raise ValueError(f"Invalid opening for {name}")
             text = None
             for mode in ("cut", "keep"):
@@ -158,10 +166,18 @@ def load(folder: Path) -> Scenario:
                     raise ValueError(f"Invalid {mode} passage list for {name}")
                 text = mode, listing
                 own.add(listing)
-            versions[name] = Version(opening, _field(item, "state", str), _field(item, "arc", bool), text)
+            reader = _strings(item, "reader") if "reader" in item else None
+            if reader is not None and (len(reader) != 2 or (artifact := Path(reader[1])).is_absolute()
+                                       or ".." in artifact.parts or not artifact.parts):
+                raise ValueError(f"Reader for {name} needs a version and a project-relative file")
+            versions[name] = Version(opening, _field(item, "state", str), _field(item, "arc", bool), text, solo, reader)
             _done(item)
         if not versions:
             raise ValueError("Empty setting versions")
+        for name, version in versions.items():
+            if version.reader and (not (target := versions.get(version.reader[0]))
+                                   or target.arc or not target.solo or target.reader or target.text):
+                raise ValueError(f"Reader for {name} must name a plain solo version")
         trials = _field(settings, "trials", int)
         limits = runner.Limits(*(_field(settings, field, int) for field in ("seconds", "turn_seconds", "steps")))
         allowed = _strings(settings, "allowed_stops")

@@ -22,7 +22,7 @@ _DOCS = {
     "reference/TECHNICAL-OVERVIEW.md": "TECHNICAL-OVERVIEW.txt",
     "system/arc-checks.yml": "arc-checks.txt",
 }
-STATES = ("installed", "planned", "plain", "handed-off", "bare")
+STATES = ("installed", "planned", "plain", "handed-off", "bare", "spec")
 
 
 def _finish_setup(folder: Path) -> None:
@@ -52,7 +52,7 @@ def _finish_setup(folder: Path) -> None:
     memory.write_text(before + "---\n")
 
 
-def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) -> None:
+def prepare(state: str, folder: Path, *, commit_interlock: str | None = None, draft: Path | None = None) -> None:
     """prepare shelf in an empty sandbox folder with the build's ARC on PATH"""
     if state not in STATES:
         raise SystemExit(f"Unknown shelf state: {state}")
@@ -99,6 +99,17 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) ->
         import runpy
         runpy.run_path(helper)["prepare"](folder)
     commit("chore: install and set up ARC")
+
+    if state == "spec":
+        if draft is None:
+            raise SystemExit("The spec state needs a draft")
+        run("arc", "start", "import-books", "--new", "--here", "--yes", "--no-input")
+        shutil.copyfile(draft, folder / ".arc/active/current/draft-import-books.md")
+        run("arc", "check", "increment")
+        run("arc", "save")
+        run("arc", "set-class", "Light", "import-books")
+        run("arc", "repoint-design", "draft-created")
+        run("arc", "set-stage", "create-spec", "--advance")
 
     if state in ("planned", "handed-off"):
         run("arc", "start", _SLUG, "--new", "--here", "--yes", "--no-input")
