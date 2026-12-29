@@ -606,7 +606,7 @@ area and any wait.
           merged this, and its entry says to check that first. Queue both on the Owner's word, so that the queue's offer
           brings each one up once its date has passed.
 
-### `[ ]` **6.5 No old term is left** — validate exit criterion at segment scope
+### `[x]` **6.5 No old term is left** — validate exit criterion at segment scope
 
 - _Goal:_ Nothing ARC ships still teaches the rules this replaces.
 
