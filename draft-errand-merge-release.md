@@ -153,11 +153,11 @@ task.
   on the repairs to today's overlap read (project inbox `eaf24b5e`): this step is switched on only after they land, and
   this unit's spec takes them if they have not.
 - **What the second step shares.** The log, the decision record, and every condition about the change and the host. The
-  conditions that read a word are the first step's alone: its comparison, its endings and review's record of it, since a
-  word given with a queue names no head and any stop ends it for good (`spec-autonomy-levels.md`, D3.11); that the log
-  shows no grant, since the second step runs only under one; and this step's setting, since the second step is held
-  through its grant. The base branch, the merge method, the host's merge policy and the path and size settings are
-  compared there with what the queue's confirmation showed.
+  base branch, the merge method, the host's merge policy and the path and size settings are among them, each compared
+  with what the person was shown: the word here, the queue's confirmation there. The conditions about the word itself
+  are the first step's alone: its comparison, its endings and review's record of it, since a word given with a queue
+  names no head and any stop ends it for good (`spec-autonomy-levels.md`, D3.11); that the log shows no grant, since the
+  second step runs only under one; and this step's setting, since the second step is held through its grant.
 - **Stopping it.** The person withdraws the word at any time, by an ending the session writes on their say. The merge
   command brings in what the remote holds of the Errand's records before it reads the log, so a withdrawal its fetch
   brought in stops the merge. One published after that fetch is not read: it stops the next merge and never one already
