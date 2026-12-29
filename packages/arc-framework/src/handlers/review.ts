@@ -86,6 +86,7 @@ import {
   createRawGitExec,
 } from "../lib/io-context.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
+import { carryReviewStatusRetry, reviewStatusRouteArgv } from "../scripts/review-gate/status-route.js";
 import type { ConfigSettings } from "../lib/config/schema.js";
 import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../lib/delivery/local-stores.js";
 import { sameDeliveryReviewMemberVehicle } from "../lib/delivery/review-vehicle.js";
@@ -863,13 +864,12 @@ function emitReviewStatusProjectFailure(
     nextAction: "stop",
     reason: "status-unavailable",
     detail,
-    remedy: spineRemedy(
+    remedy: carryReviewStatusRetry(spineRemedy(
       "Review status requires repository-local ARC state.",
       "Change to the target ARC project, then re-run",
-      "target" in input
-        ? ["arc", "review", "status", "--target", JSON.stringify(input.target)]
-        : ["arc", "review", "status", "--work-unit", input.workUnitId],
-    ),
+      reviewStatusRouteArgv("target" in input ? { kind: "target", target: input.target }
+        : { kind: "work-unit", workUnitId: input.workUnitId }),
+    ), input),
   }))}\n`);
   dependencies.setExitCode(1);
 }
@@ -902,9 +902,8 @@ function emitReviewStatusResolutionFailure(
   const wrongRoute = error instanceof ReviewStatusWrongRouteError;
   const detail = error instanceof ProjectIdentityError ? `project-identity-unavailable: ${error.message}`
     : error instanceof Error ? error.message : String(error);
-  const retryArgv = "target" in input
-    ? ["arc", "review", "status", "--target", JSON.stringify(input.target)]
-    : ["arc", "review", "status", "--work-unit", input.workUnitId];
+  const retryArgv = reviewStatusRouteArgv("target" in input ? { kind: "target", target: input.target }
+    : { kind: "work-unit", workUnitId: input.workUnitId });
   dependencies.write(`${JSON.stringify(ReviewStatusCommandResultSchema.parse({
     schemaVersion: 1,
     mode: "review-status",
@@ -916,7 +915,7 @@ function emitReviewStatusResolutionFailure(
     nextAction: "stop",
     reason: wrongRoute ? "wrong-route" : "status-unavailable",
     detail,
-    remedy: reviewStatusFailureRemedy(error, retryArgv),
+    remedy: carryReviewStatusRetry(reviewStatusFailureRemedy(error, retryArgv), input),
   }))}\n`);
   dependencies.setExitCode(wrongRoute ? 64 : 1);
 }

@@ -43,6 +43,7 @@ const base = "b".repeat(40);
 const priorHead = "c".repeat(40);
 const landingTree = "d".repeat(40);
 const earlierTree = "e".repeat(40);
+const repository = "owner/repository";
 async function fixture(project = true, owner = "test-user") {
   const h = createReviewHarness();
   if (project) await h.seedProject(projectId);
@@ -220,6 +221,26 @@ it.each(["ceiling", "additional"] as const)("records a native %s grant before th
   expect(await h.run({ [field]: { ...grant[field], decisionKey: key } })).toMatchObject({ state: "review-required" });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
   expect(await decisions.read(key)).toEqual(record);
+});
+
+it.each(["decision listing", "Errand inventory"])("keeps an Errand's extra review after a failed read of the %s, and leaves out one it refused", async failed => {
+  const h = await fixture();
+  const additionalPassAuthorization = { target: { repository, pullRequest: 42, headSha: head }, lane: "standard" as const,
+    precedingProducerId: "previous-result", completedPasses: 0, nextPass: 1 };
+  const store = Object.create(h.store) as Store;
+  store.list = async input => {
+    if (failed === "decision listing" && input.kind === "review/decision") throw new Error("The decision listing did not answer.");
+    return failed === "Errand inventory" && input.kind === "work-item/record" ? { status: "ok", result: { status: "unreadable",
+      condition: "The Errand inventory cannot be read.", remedy: { text: "Restore the inventory, then retry." } } } : h.store.list(input);
+  };
+  expect(await h.run({ additionalPassAuthorization, sourceId: "codex-pr" }, store)).toMatchObject({ state: "blocked",
+    detail: expect.stringMatching(/did not answer|cannot be read/u), publicationRemedy: { argv: ["arc", "review", "status", "--target",
+      JSON.stringify({ repository, headRef: branch, headSha: head }), "--additional-pass", JSON.stringify(additionalPassAuthorization),
+      "--source", "codex-pr"] } });
+  // the same command would be refused again, so its choice is left for the caller to correct
+  const other = { ...additionalPassAuthorization, target: { ...additionalPassAuthorization.target, pullRequest: 43 } };
+  expect(await h.run({ additionalPassAuthorization: other })).toEqual({ state: "blocked",
+    detail: expect.stringContaining("repair the grant") });
 });
 
 it("reports the unrecorded native lane from the actual stored Errand without an injected owner or marker", async () => {

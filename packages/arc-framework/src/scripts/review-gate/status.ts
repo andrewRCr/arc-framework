@@ -8,7 +8,7 @@ import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from 
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import { projectHostedIncrementalRefusal, projectReviewDriverRefusal, ReviewDriverRefusalReasonSchema, ReviewDriverRefusalSchema } from "./status-driver-refusal.js";
-import { reviewStatusRouteArgv, routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
+import { carryReviewStatusRetry, reviewStatusRouteArgv, routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
 import { z } from "zod";
 import { createLiveReviewDecisionPort } from "../../lib/store/kinds/review/decision/access.js";
 import { reviewFactListingError } from "../../lib/store/kinds/review/fact-access.js";
@@ -1412,19 +1412,15 @@ async function hasSavedAdditionalPass(input: ReviewInvocationContext,
 function unsavedAdditionalPass(advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment,
   workUnitId: string | undefined): ReviewStatusObservation {
   const { target, candidate } = advance;
-  const argv = reviewStatusRouteArgv({ kind: "target", target });
   const detail = "The additional review choice was not saved.";
-  const correction = candidate === null ? "Give the choice at the publication question"
+  const publicationQuestion = candidate === null && workUnitId !== undefined;
+  const correction = publicationQuestion ? "Give the choice at the publication question"
     : "Run the same command again once the pull request shows this head";
-  const retry = candidate === null
-    ? workUnitId === undefined ? argv : ["arc", "review", "pre-publication", workUnitId]
-    : [...argv, "--additional-pass", JSON.stringify(judgment.additionalPassAuthorization),
-      ...(judgment.ceilingOverride === undefined ? [] : ["--ceiling-override", JSON.stringify(judgment.ceilingOverride)]),
-      ...(judgment.coverage === undefined ? [] : ["--coverage", judgment.coverage]),
-      ...(judgment.sourceId === undefined ? [] : ["--source", judgment.sourceId]),
-      ...(judgment.localCodeReaderUnavailable === undefined ? [] : ["--local-code-reader-unavailable"])];
+  const retry = publicationQuestion ? ["arc", "review", "pre-publication", workUnitId]
+    : reviewStatusRouteArgv({ kind: "target", target });
+  const publicationRemedy = carryReviewStatusRetry(spineRemedy(detail, correction, retry), judgment);
   return { actualHeadSha: target.headSha, requiredChecks: "unavailable", currentBaseOid: null, baseContained: false,
-    routedObligation: { state: "blocked", detail, publicationRemedy: spineRemedy(detail, correction, retry) } };
+    routedObligation: { state: "blocked", detail, publicationRemedy } };
 }
 
 /** refuse an unsaved choice when only local status can be read */
@@ -1433,7 +1429,12 @@ export async function observeLocalReviewStatus(input: ReviewInvocationContext, s
   readLocal: () => Promise<ReviewStatusObservation>): Promise<ReviewStatusObservation> {
   if (judgment?.additionalPassAuthorization === undefined) return readLocal();
   const owner = subject.status === "resolved" ? subject.workItem ?? input.workItem : input.workItem;
-  if (await hasSavedAdditionalPass(input, owner, judgment.additionalPassAuthorization)) return readLocal();
+  const saved = await hasSavedAdditionalPass(input, owner, judgment.additionalPassAuthorization).catch((cause: unknown) => {
+    const error = cause instanceof Error ? cause : new Error(String(cause));
+    error.message = `The additional review choice could not be confirmed as saved. ${error.message}`;
+    throw error;
+  });
+  if (saved) return readLocal();
   return unsavedAdditionalPass(advance, judgment, subject.status === "resolved" && subject.member === null ? subject.workUnitId : undefined);
 }
 
@@ -1875,10 +1876,23 @@ function blockedObligationRemedy(target: z.infer<typeof ChangeRequestTargetRefSc
     ? criteriaRecordRemedy(workUnitId, obligation.closureBlocker) : reviewStatusRetryRemedy(target, obligation.detail);
 }
 
+/** the status command again for one exact target, once its reported condition is met */
 function reviewStatusRetryRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>, condition?: string): SpineRemedy {
   return spineRemedy(
     "Review status must be recomposed from an exact current target.",
     condition === undefined ? "Resolve the reported condition, then re-run" : `${condition} After addressing it, re-run`,
     ["arc", "review", "status", "--target", JSON.stringify(target)],
   );
+}
+
+/**
+ * block on what status could not read, keeping an extra review the caller chose, and what came with it, in the retry. a
+ * choice refused for what it says is left out, since the same command would be refused again
+ */
+export function blockedStatusRead(cause: unknown, { target, ...judgment }: ReviewStatusPolicyJudgment
+  & { target: z.infer<typeof ChangeRequestTargetRefSchema> }): RoutedReviewObligation {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  const refused = cause instanceof Error && "code" in cause && cause.code === "invalid-input";
+  if (refused || judgment.additionalPassAuthorization === undefined) return { state: "blocked", detail };
+  return { state: "blocked", detail, publicationRemedy: carryReviewStatusRetry(reviewStatusRetryRemedy(target, detail), judgment) };
 }
