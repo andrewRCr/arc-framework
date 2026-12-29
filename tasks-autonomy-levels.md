@@ -36,9 +36,7 @@ answers for each state D2.3 names.
         - The refresh is measured in the default view and in the `cohort` view, since only that view and an incomplete
           owner listing reach the second saved-state read (`desiredProjectionPaths`). The sync is measured with one
           finished Errand's history changed in both clones and with one archive quarter moved in both, as
-          `store-ref-archive-read-bounds.test.ts` prepares them. A plain sync fetches a finished item's history only
-          where this clone has an unsent change to it (`readPendingArchiveHistories`, `readPushHistoryRefs`). Each case
-          checks that it took its path.
+          `store-ref-archive-read-bounds.test.ts` prepares them. Each case checks that it took its path.
         - A command that changes something runs with `warmUp: false` on fresh state, since the helper otherwise runs it
           once before it measures. Each such case also checks that its write and the refresh happened.
         - Measure one log write as well, with two other checkouts and with four. Like any store write it starts a
@@ -132,16 +130,15 @@ answers for each state D2.3 names.
       would otherwise stop an Errand with no grant from publishing.
     - `resolveGitConfigOverride` gives an invalid or empty value the default and the source `default`, as it does an
       absent one, and throws where Git cannot read the setting (`gitConfigGet`). Its callers keep both. The grant's
-      readers also get whether the setting is present and whether it could be read, for `arc.commitInterlock`,
-      `arc.pushInterlock` and `arc.releaseOptedIn`, which are Git configuration alone. An invalid value, an empty one
-      and a failed read each withhold.
+      readers also get whether the setting is present and whether it could be read, for `arc.commitInterlock` and
+      `arc.pushInterlock`, which are Git configuration alone. An invalid value, an empty one and a failed read each
+      withhold.
     - `arc.diffCommand` is read from Git configuration alone, and never from a tracked file.
     - Build `test-first` (one behavior at a time):
         - the ceiling's two values, its absence, an invalid value and an unreadable file, of which the last two allow no
           grant
         - an Errand with no grant publishes as today under an invalid ceiling
-        - each of the three settings absent, chosen, invalid, empty and failing to read, of which the last three are
-          named
+        - each of the two settings absent, chosen, invalid, empty and failing to read, of which the last three are named
         - an `arc.diffCommand` in a tracked file has no effect
 
 ### `[ ]` **1.6 Answer in one read whether a grant is in force — D2.3**
@@ -194,15 +191,14 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
   half is D1.5's rule from the start.
 
     - The rule covers `task` and `merge-ready`. It has no rows for the levels this design does not build.
-    - For a commit or a push it is told whether the person's answer to another ask covers it. One that does goes ahead
-      as it would with no grant, or where the grant releases it (D3.6).
+    - For a commit or a push it reads the setting alone, and neither `arc.releaseOptedIn` nor an answer to another ask
+      (D3.6). The opt-in picks the command that a released one runs (`resolveReleaseRouting`).
     - Every surface that names a level takes its words from here, with the next stop and what is held.
     - Build `test-first` (one behavior at a time):
         - a table over the four kinds of stop, both levels and each setting's states
-        - commits and pushes for absent, chosen and unreadable values, with `arc.releaseOptedIn` and without it
-        - the push half follows the opt-in and `arc.pushInterlock` alone, whatever the commit setting is
-        - a commit and a push that another ask's answer covers, under each setting, go ahead or are held as with no
-          grant, unless the grant releases them
+        - commits and pushes for absent, chosen and unreadable values, released or held alike with `arc.releaseOptedIn`
+          and without it
+        - the push half follows `arc.pushInterlock` alone, whatever the commit setting is
         - with only the commit command always on, commits follow the full rule and pushes the interim
         - a merge, a gate stop and a break-out are released at no level
 
@@ -311,8 +307,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 
     - `[ ]` **2.5.b Release a commit, or hold it with one ask**
         - Until the commit command is always on, this boundary writes the commit's act entry.
-        - A handoff's checkpoint commit asks no boundary and writes no entry, and neither does one that goes ahead on
-          the person's answer to another ask, such as an approved fix's.
+        - A handoff's checkpoint commit and that of a base merge made by hand ask no boundary and write no entry (D3.6).
+          An approved fix's commit asks like any other.
         - Build `test-first` (one behavior at a time):
             - a released commit, a held one, and the same commit after its answer
             - a setting changed between two commits of one run, each read at its own commit
@@ -333,8 +329,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
         - A later span starts at the head the last answered stop was shown at, which that stop's entry records (D2.7).
         - Build `test-first` (one behavior at a time):
             - a span with uncommitted work shows it apart, with the names of new files
-            - a second report in another session, after a findings ask whose fix has landed and after a held commit that
-              was approved, starts at the head that stop recorded and shows that fix and that commit
+            - a second report in another session starts at the head the last answered stop recorded: one after a
+              findings ask shows the fix that was approved there, and one after a held commit shows that commit
             - a run whose base was updated during its start shows none of the base's commits, also in a second clone
               whose base is behind, and one whose base cannot be fetched says so
             - a span with a base merge inside lists its commits in place of one diff
@@ -451,8 +447,7 @@ rests on a session's word.
       too, since `request.identity.generation` there is the claim's.
     - `reconcile-base` makes the merge. `continue-conflict` and `after-conflict-push` follow a resolution made by hand,
       so they run only once that break-out has its answer.
-    - The push that result asks for (`planConflictPush`) follows Task 2.1's rule too, as one that the break-out's answer
-      covers.
+    - The push that result asks for (`planConflictPush`) follows Task 2.1's rule too.
     - Its commit is outside the commit setting, and its act entry names the overlap it met.
     - Build `test-first` (one behavior at a time):
         - a clean base merge under a grant, with commits held too, and one that leaves a read owed
@@ -717,8 +712,8 @@ edited after its approval starts with no grant and one question.
           and from any launch.
         - While the grant gives the merge, nothing has ended it and nothing is owed, the `merge` boundary returns
           `continue` with the merge command and logs no stop. Where a condition fails, that command logs the end of the
-          merge given ahead with the condition, and names the boundary. An answer short of ready is no failed condition,
-          so it logs no end (D2.7).
+          merge given ahead with the condition, and names the boundary. What D3.11 says ends nothing is no failed
+          condition, and logs no end.
         - Build `test-first` (one behavior at a time):
             - a run whose conditions all hold merges through the boundary, with no stop in its log
             - each shipped condition failed in turn logs that end once, and the boundary, once the change is ready
@@ -789,8 +784,7 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
     - `[ ]` **6.2.b `code-review`**
         - A grant is the exception to the rule that publication keeps its ask. An Errand's findings asks lead with what
           is owed and are logged with their answers.
-        - The commit and the push of approved fixes follow Task 2.1's rule too, as ones that the answer approving the
-          fixes covers.
+        - The commit and the push of approved fixes follow Task 2.1's rule too, whatever their report named.
 
     - `[ ]` **6.2.c `drain-inbox`, `init-design-unit`, `session-recover` and `session-handoff`**
         - The offer to approve queued entries, which leaves out and names each whose approach still needs settling, one
@@ -800,16 +794,16 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           the person so, and that a merge given ahead still stands.
         - The finalize pass in `session-handoff` runs `arc errand close` itself, so it shows the closing text as
           `run-errand` does, and its report names the level in its header.
-        - Its push of an Errand's checkpoint follows Task 2.1's rule, as one that the handoff the person invoked covers.
-          It is asked for only where the branch has something to send, and one that is held is an ask logged with
-          `note`.
+        - Its push of an Errand's checkpoint follows Task 2.1's rule. It is asked for only where the branch has
+          something to send, and one that is held is an ask logged with `note`.
 
     - `[ ]` **6.2.d The tests that hold these workflows**
         - The contract tests that read `run-errand` and `code-review` follow the new text,
           `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds
           `session-recover` to logging the stop before it is shown and the answer before any way on that it allows. One
           checks that the overlap check comes before each start `run-errand` names, and one that both workflows that
-          close an Errand show the closing text and name the level in the header of their report.
+          close an Errand show the closing text, and that both name the level in the header of their report with that
+          text and without any.
 
 ### `[ ]` **6.3 Update the strategies and the reference text — D4.2**
 
