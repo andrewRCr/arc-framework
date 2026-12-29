@@ -52,6 +52,7 @@ import { projectReviewResolveCommandResult } from "../../src/scripts/review-gate
 import { resolveReviewPolicy, StandardReviewPolicyCommandRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { firstReviewNextPassContext } from "../fixtures/review-next-pass.js";
 import { readCriteriaCompanion } from "../../src/scripts/review-gate/runtime/response-look-facts.js";
+import { localReadStep } from "../../src/handlers/review-pre-publication-step.js";
 
 async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   const h = await createReviewRepositoryHarness();
@@ -805,6 +806,24 @@ it("admits the printed additional pass at logical three after one completed revi
   expect(history.map(({ value }) => value.codeRead)).toMatchObject([
     { logicalPass: 2, retryGeneration: 0 }, { logicalPass: 3, retryGeneration: 0 },
   ]);
+}, 60_000);
+
+it("admits the local read printed by pre-publication with a forced pull-request reviewer", async () => {
+  const { h, base, git, invoke, launch, request } = await launchableLocalReview();
+  await writeFile(join(h.native.cwd, ".arc/system/arc-config.yml"),
+    "branch.base: main\nreview.standard_sources: [delegated-agent, codex-pr]\n");
+  await git("commit", "-am", "Configure review sources");
+  const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true, scopeSelection: { mode: "whole-target" },
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha: await git("rev-parse", "HEAD") } });
+  const step = localReadStep("Run the local read.", {
+    judgment: { selfReview: "settled", changeSet: { changeSetState: "known", ...request.routingFacts },
+      lanes: { standard: { scopeMode: "whole-target", invocation: { mode: "force", sourceId: "codex-pr" } } } },
+    launches: { some: false, atHead: false, owed: true, readsLocally: true },
+  }, false);
+  expect(step.argv).toEqual(["arc", "review", "local", "prepare", "-"]);
+  expect(await invoke(handleReviewLocalPrepare, { ...step.stdin as object, evaluatorIdentity: request.evaluatorIdentity,
+    launch: { ...launch, ...launchSizing(sizing), ...(step.stdin as { launch: object }).launch },
+  })).toMatchObject({ state: "ready" });
 }, 60_000);
 
 it.each(["whole-target", "chunked"] as const)("admits the printed local fallback with %s scope", async mode => {

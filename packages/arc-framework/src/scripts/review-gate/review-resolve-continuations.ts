@@ -41,12 +41,18 @@ export const PREPARE_SUPPLY = [
   { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
 ];
 
+/** keep the invocation only when it selects the local reader */
+export function localReadInvocation(invocation: Request["invocation"]): Request["invocation"] {
+  return invocation?.sourceId === "delegated-agent" ? invocation : undefined;
+}
+
 /** the lane judgments a resolve request carries into the local read's preparation */
 function laneJudgment(request: Request) {
-  const { scopeSelection, invocation, ceilingOverride, additionalPassAuthorization } = request;
+  const { scopeSelection, ceilingOverride, additionalPassAuthorization } = request;
+  const invocation = localReadInvocation(request.invocation);
   const judgment = {
     ...(scopeSelection === undefined ? {} : { scopeMode: scopeSelection.mode }),
-    ...(invocation?.sourceId === "delegated-agent" ? { invocation } : {}),
+    ...(invocation === undefined ? {} : { invocation }),
     ...(ceilingOverride === undefined ? {} : { ceilingOverride: {
       exhaustedPassCount: ceilingOverride.exhaustedPassCount, nextPass: ceilingOverride.nextPass,
       ...(ceilingOverride.decisionKey === undefined ? {} : { decisionKey: ceilingOverride.decisionKey }),
