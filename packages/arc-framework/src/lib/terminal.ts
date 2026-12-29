@@ -100,7 +100,7 @@ function spinnerOutput(output: Writable): Writable {
     if (event === "resize" && frames.listenerCount(event) === 0) output.on(event, resize);
   });
   frames.on("removeListener", (event) => {
-    if (event === "resize" && frames.listenerCount(event) === 0) output.off(event, resize);
+    if (event === "resize" && frames.listenerCount(event) === 0) output.removeListener(event, resize);
   });
   return frames;
 }

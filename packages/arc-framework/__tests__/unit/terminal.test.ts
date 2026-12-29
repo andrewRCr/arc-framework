@@ -1,4 +1,5 @@
 /** Terminal presentation keeps stdout for a machine-readable command's document. */
+import { EventEmitter } from "node:events";
 import { Writable } from "node:stream";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -129,6 +130,38 @@ describe("terminal presentation", () => {
       finally { vi.useRealTimers(); }
     }
     expect(output.listenerCount("resize")).toBe(0);
+  });
+
+  it("removes a custom stream's upstream resize subscription on each clear", () => {
+    const upstream = new EventEmitter();
+    const output = Object.assign(new Writable({
+      write(_chunk, _encoding, done) { done(); },
+    }), { isTTY: true, columns: 40 });
+    const resize = () => { output.emit("resize"); };
+    const on = output.on.bind(output);
+    const removeListener = output.removeListener.bind(output);
+    vi.spyOn(output, "on").mockImplementation((event, listener) => {
+      if (event === "resize" && output.listenerCount(event) === 0) upstream.on(event, resize);
+      return on(event, listener);
+    });
+    vi.spyOn(output, "removeListener").mockImplementation((event, listener) => {
+      const stream = removeListener(event, listener);
+      if (event === "resize" && output.listenerCount(event) === 0) upstream.removeListener(event, resize);
+      return stream;
+    });
+    const progress = p.spinner({ output, withGuide: false });
+
+    try {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        progress.start("Working");
+        expect(upstream.listenerCount("resize")).toBe(1);
+        progress.clear();
+        expect(output.listenerCount("resize")).toBe(0);
+        expect(upstream.listenerCount("resize")).toBe(0);
+      }
+    } finally {
+      progress.clear();
+    }
   });
 
   it("cancels progress and leaves the command running its cleanup after SIGINT", () => {
