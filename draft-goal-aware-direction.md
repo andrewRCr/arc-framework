@@ -7,18 +7,17 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **formalization-ready** by the author's read, with an independent check of the second
-  review's fixes ahead (§ Continuity).
+- **State:** Draft. Readiness: **maturing**: a check of the second review's fixes found more, not yet settled in this
+  text (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** formalization-ready by the author's read. The direction is settled with the Owner, this unit's inbound
-  entries are settled (§ Inbound dispositions), and the recommender has left for `next-work-recommender`. Two reviews
-  have read this draft. The first ended with a return to shaping on when ARC changes a document by itself. The second
-  found more, and this text carries its answers, which an independent check has yet to read. Both reviews' findings are
-  in the unit's notes.
+- **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
+  dispositions), and the recommender has left for `next-work-recommender`. Two reviews have read this draft. The first
+  ended with a return to shaping on when ARC changes a document by itself. The second found more, and this text carries
+  its answers. A check of those answers found more again, listed in the unit's notes and not yet settled here.
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
