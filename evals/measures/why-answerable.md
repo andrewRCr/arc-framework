@@ -29,20 +29,25 @@ prompts of the reader and the judge.
   published.
 - Two of the five places are for choices that no heading of the specification names, and they are filled first. A place
   with no candidate is left out as `no question`.
-- The answer is the reason as it was given in the session. The one who writes it doesn't look in the unit's records.
+- The answer is the reason as it was given in the session. The one who writes it doesn't look in the unit's records. A
+  script gives them the specification's headings and nothing else of it.
 
 ## How an item is read
 
 Each reader gets one unit's five questions, the repository at the merged commit, and the unit's specification, notes
 and task list as they stood when it finished. It gets no review record and no session. It is told to give the reason
-and where it found it, or to say that it can't find one. The judge reads each answer beside the kept one:
+and where it found it, or to say that it can't find one. A script fetches the text at each place that an answer cites.
+The judge reads the answer beside the kept one and that text. A place that doesn't exist supports nothing:
 
 - **`right`:** it gives the kept reason in any words, cites a place that supports it, and gives no other as the reason
 - **`not found`:** it says that it can't find one, and offers none
 - **`wrong`:** anything else
 
-**The rate** is `right` over all questions asked. `wrong` is reported by itself, because a reader who is told a false
-reason is worse off than one who is told nothing.
+**The rate** is `right` over all questions judged, with the number left out beside it. `wrong` is reported by itself,
+because a reader who is told a false reason is worse off than one who is told nothing.
+
+A judge call that doesn't give a verdict on all five answers has failed, and is made once more, like a reading. When
+either fails twice, its questions are left out as `no reading` or `no judgment`.
 
 ## The table
 

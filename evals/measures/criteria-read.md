@@ -9,16 +9,18 @@ the walk had passed. The [rules for all measures](README.md) hold.
 **The population** is every finished design unit whose stored record holds a verification review by an independent
 reader. The records call it `verification` or `criteria`.
 
-**One item is one unit,** read from its first complete review that counted. A review done in parts and put together is
-one. Checks of repairs, and later complete reviews, are listed and not counted, because they read what the first one
-changed. The first one is settled before anyone looks whether its walk was kept.
+**One item is one unit,** read from the first complete review that counted and that covers all of the unit's criteria. A
+review done in parts and put together is one. A review of only a part that is merged by itself is listed and not
+counted, even where the whole unit's review took over its verdicts. Checks of repairs, and later complete reviews, are
+listed and not counted either, because they read what the first one changed. The first one is settled before anyone
+looks whether its walk was kept.
 
 ## Whose walk it follows
 
-The walk is the one that the verifying session made before the review's report came back, with a verdict on each
-criterion. It is read from that session's own record, because the stored verification record is written after the
-review and shows what both found together. The reviewer's own verdicts are not the walk. A session that built the work
-is likelier to pass it, so:
+The walk is the one over the same criteria that the verifying session made before the review's report came back, with a
+verdict on each. A verdict that it took over from the walk of a part is its own. It is read from that session's own
+record, because the stored verification record is written after the review and shows what both found together. The
+reviewer's own verdicts are not the walk. A session that built the work is likelier to pass it, so:
 
 - **`fresh`:** the records show that the session that made the walk had committed nothing for the unit before
   verification began. A session that was compacted is still the same one.

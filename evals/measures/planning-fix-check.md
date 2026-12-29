@@ -15,20 +15,23 @@ it is what ARC asks the person to pay for, and what a rule about stopping would 
 
 - A round's key is the record's file name and the round's own name in its report. The records number their passes from
   one again after a plan went back to drafting, so a pass's number is no key.
-- A round done in parts is one item. A round that was run again because the first run didn't count is one item, read from
-  the run that did.
+- A round done in parts is one item. A round that was run again because the first run didn't count is one item, read
+  from the run that did.
 
 ## How an item is read
 
 - **It found something that mattered** when at least one of its findings was critical or major after it was checked
-  against the source. That holds even if the repair was declined. A finding that was refuted doesn't count.
-- **What caused each such finding:**
-    - `repair`: an earlier repair to this plan brought it in, by its own words or by what they made untrue elsewhere
-    - `before`: it was already in the text that the complete review read
-    - `elsewhere`: something outside the plan had changed
-    - `unknown`: the record says only where the fault stands, or nothing
-- The cause is read from the two versions of the text where both are kept. Otherwise the record's account settles it if
-  it names what changed.
+  against the source. That holds even if the repair was declined. A finding that was refuted doesn't count. Where some
+  findings have no severity after checking, one other that is critical or major settles it. Where none is, the round is
+  left out.
+- **What caused each such finding** is the first of these that fits:
+    1. `repair`: a repair to this plan brought it in, by its own words or by what they made untrue elsewhere. It doesn't
+       matter which review or check the repair followed, or whether a later complete review read it too
+    2. `elsewhere`: something outside the plan had changed
+    3. `before`: it was in the plan as drafted
+    4. `unknown`: the record says only where the fault stands, or nothing
+- The cause is read from the kept versions of the text, back to the one that first holds the fault. Where they aren't
+  kept, the record's account settles it if it names what changed.
 
 **Two rates are published, both over all rounds counted:** the rounds that found something that mattered, and the rounds
 where a repair had caused at least one such finding. Both are also given for first rounds and for later ones, and by
@@ -36,8 +39,8 @@ kind of plan. Rounds whose only such findings are `unknown` are shown beside the
 
 ## What is left out
 
-- rounds whose record doesn't say what was found, or gives no severity after checking. A round that the record calls
-  clean is counted, as having found nothing
+- rounds whose record doesn't say what was found, or leaves open whether any of it was critical or major. A round that
+  the record calls clean is counted, as having found nothing
 - complete reviews that no fix check followed: `no round`
 
 ## The table

@@ -16,6 +16,7 @@ something, and the first message that the person typed after it. A stop is one i
 - When the agent asks again before the person has typed anything, the later turn is the stop. The earlier one is left
   out as `replaced`.
 - A stop with no reply before the session ended is left out as `unanswered`.
+- A stop's own name, for its key, is the ID that the session record gives the last message of the agent's turn.
 
 ## How an item is read
 
@@ -28,7 +29,8 @@ something, and the first message that the person typed after it. A stop is one i
   approves, and adds or narrows something 4. `bare`: it approves and says nothing else 5. `other`
 - A script sets `bare` when the stop asked for `approval` and the reply holds nothing but these words, in any order and
   case: yes, y, yep, yeah, ok, okay, sure, agreed, approved, as, recommended, go, ahead, proceed, continue, good,
-  looks, thanks. The session that counts reads every other reply, and one in ten of those is read twice.
+  looks, thanks. Each punctuation mark counts as a space, except that the script never sets a reply with a question
+  mark. The session that counts reads every other reply, and one in ten of those is read twice.
 
 ## Stops for the person's understanding
 
@@ -45,7 +47,8 @@ For the one after a task, what the person was shown is recorded too:
   differently.
 
 Ten bare replies in a row to the stops after tasks, within one unit, are listed as a lead that the reports may be hard
-to follow. They are never a finding about the person or the stop.
+to follow. They are taken in order of time over all of the unit's sessions, and a stop that is left out is passed over.
+They are never a finding about the person or the stop.
 
 ## The table
 

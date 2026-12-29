@@ -17,7 +17,8 @@ Verification reviews and reviews that read only repairs are left out. Checks of 
 [their own count](planning-fix-check.md).
 
 **One item is one finding,** as reported. Findings that one repair settled are items of their own and share a
-`repair_group`.
+`repair_group`. They share it when the decisions about them name the same repair, and not because their repairs landed in
+one commit. A finding with several repairs has the group of the one named first.
 
 **At most 100 of each kind are read.** Findings that must be left out are taken away first, and the rest are picked by
 their keys.
@@ -37,7 +38,8 @@ It is the first of these that fits, from the finding, the decision about it and 
 5. **`unknown`.**
 
 A `wrong result` and a `left open` need the situation written down in the reader's notes. **`undone`** is marked beside
-the label when, in the frozen records, what the repair protected against can happen again. One in five is read twice.
+the label when, in the frozen records, what the repair protected against can happen again. One in five of each kind is
+read twice.
 
 ## What is left out
 
