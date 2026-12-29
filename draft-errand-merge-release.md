@@ -8,9 +8,14 @@
 
 ## Planning Continuity
 
-- **Readiness:** formalization-ready by the author's check. A review returned two places to shaping, how the word is recorded and the rule for what ends it, and both are settled here. A fresh review of the rewritten design has not run.
-- **Resolved:** three asks can give the word, and each word stands alone; a word names the head committed for its answer and covers what that head would land; it lives in the work item's autonomy log, with each ending; what ends it, and that an ending is written before the person is asked; the conditions, with what the review and overlap conditions read; how a hold applies; the limits it states; what precedes switching it on; it needs no grant.
-- **Open:** nothing in the design. `autonomy-levels`' spec takes the log's two new entry types as its own amendment, and how an entry states its type is settled with that unit before this unit's spec is reviewed.
+- **Readiness:** formalization-ready by the author's check. A review returned two places to shaping, how the word is
+  recorded and the rule for what ends it, and both are settled here. A fresh review of the rewritten design has not run.
+- **Resolved:** three asks can give the word, and each word stands alone; a word names the head committed for its answer
+  and covers what that head would land; it lives in the work item's autonomy log, with each ending; what ends it, and
+  that an ending is written before the person is asked; the conditions, with what the review and overlap conditions
+  read; how a hold applies; the limits it states; what precedes switching it on; it needs no grant.
+- **Open:** nothing in the design. `autonomy-levels`' spec takes the log's two new entry types as its own amendment, and
+  how an entry states its type is settled with that unit before this unit's spec is reviewed.
 - **Next:** a fresh review of the draft, then create-spec.
 
 ## Problem / Motivation
