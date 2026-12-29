@@ -36,7 +36,9 @@ vi.mock("../../../../src/scripts/review-gate/hosts/github/published-check-observ
   observePublishedHead: async () => ({ checks: { state: "green" }, hostReview: { state: "clear" } }),
 }));
 vi.mock("../../../../src/scripts/review-gate/core/review-subject.js", () => ({ resolveReviewSubject: doubles.subject }));
-vi.mock("../../../../src/scripts/review-gate/status-local-read.js", () => ({ readAheadReviewStatus: async () => ({
+vi.mock("../../../../src/scripts/review-gate/status-local-read.js", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../../src/scripts/review-gate/status-local-read.js")>(),
+  readAheadReviewStatus: async () => ({
   actualHeadSha: ancestor, localRead: { headSha, required: false }, requiredChecks: "unavailable",
   routedObligation: { state: "settled", detail: "Standing review carries." }, currentBaseOid: ancestor, baseContained: true,
 }) }));

@@ -16,6 +16,7 @@ import { additionalPassBasis, sameAdditionalPassBasis } from "./policy/review-ad
 import type { ReviewInvocationContext } from "./runtime/invocation.js";
 import type { ReviewSubjectResolution } from "./core/review-subject.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
+import type { ErrandStatusSelection } from "./status-errand-selection.js";
 import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
 import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import { refineObligationLevel, ReviewStatusObligationLevelSchema, stateObligationLevel, type BoundObligationLevel }
@@ -1426,16 +1427,20 @@ function unsavedAdditionalPass(advance: LocalHeadAdvance, judgment: ReviewStatus
 /** refuse an unsaved choice when only local status can be read */
 export async function observeLocalReviewStatus(input: ReviewInvocationContext, subject: ReviewSubjectResolution,
   advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment | undefined,
-  readLocal: () => Promise<ReviewStatusObservation>): Promise<ReviewStatusObservation> {
+  readLocal: (errand?: Exclude<ErrandStatusSelection, { kind: "blocked" }>) => Promise<ReviewStatusObservation>,
+  readErrand?: () => Promise<Exclude<ErrandStatusSelection, { kind: "blocked" }>>): Promise<ReviewStatusObservation> {
   if (judgment?.additionalPassAuthorization === undefined) return readLocal();
-  const owner = subject.status === "resolved" ? subject.workItem ?? input.workItem : input.workItem;
+  const errand = input.store.capabilities.stateOffBranch ? await readErrand?.() : undefined;
+  const owner = errand?.kind === "matched" ? errand.workItem
+    : subject.status === "resolved" ? subject.workItem ?? input.workItem : input.workItem;
   const saved = await hasSavedAdditionalPass(input, owner, judgment.additionalPassAuthorization).catch((cause: unknown) => {
     const error = cause instanceof Error ? cause : new Error(String(cause));
     error.message = `The additional review choice could not be confirmed as saved. ${error.message}`;
     throw error;
   });
-  if (saved) return readLocal();
-  return unsavedAdditionalPass(advance, judgment, subject.status === "resolved" && subject.member === null ? subject.workUnitId : undefined);
+  if (saved) return readLocal(errand);
+  return unsavedAdditionalPass(advance, judgment,
+    errand?.kind !== "matched" && subject.status === "resolved" && subject.member === null ? subject.workUnitId : undefined);
 }
 
 function projectReviewBaseMovement(observation: ReviewStatusObservation): {

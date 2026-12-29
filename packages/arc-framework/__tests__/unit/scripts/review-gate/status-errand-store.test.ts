@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { readStoredStatusErrandSelection } from "../../../../src/scripts/review-gate/status-errand-selection.js";
 import { readErrandRoutedObligation } from "../../../../src/scripts/review-gate/status-errand.js";
+import { createReviewStatusPort } from "../../../../src/scripts/review-gate/status-composition.js";
+import { resolveReviewStatus } from "../../../../src/scripts/review-gate/status.js";
 import { createProjectIdentityReader } from "../../../../src/lib/store/project-identity.js";
 import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identity-record.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
@@ -44,17 +46,31 @@ const priorHead = "c".repeat(40);
 const landingTree = "d".repeat(40);
 const earlierTree = "e".repeat(40);
 const repository = "owner/repository";
-async function fixture(project = true, owner = "test-user") {
+async function fixture(project = true, owner = "test-user", requestHead?: string) {
   const h = createReviewHarness();
   if (project) await h.seedProject(projectId);
   const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
     claimId: "1".repeat(32), intent: "Repair one issue", owner, origin: "description", originEntry: null,
-    branch, state: "open", savedHead: null, changeRequest: null,
+    branch, savedHead: null, ...(requestHead === undefined ? { state: "open", changeRequest: null }
+      : { state: "awaiting-merge", changeRequest: { repositoryRef: repository, hostRef: "github.com",
+        baseRef: "main", headRef: branch, headSha: requestHead } }),
     createdAt: "2026-10-19T12:00:00Z", updatedAt: "2026-10-19T12:00:00Z" });
   if (record.kind !== "errand") throw new Error("Expected ordinary Errand");
   const primary = await h.seedErrand(record);
   let branchHead = head;
+  const candidate = { number: 42, url: `https://github.com/${repository}/pull/42`, state: "OPEN",
+    baseRefName: "main", headRefName: branch, headRefOid: requestHead };
   const checkout = await createReviewCheckout(h, { script: [
+    { command: "gh", match: { prefix: ["pr", "list"] }, responses: [({ args }) => ({
+      stdout: JSON.stringify(args.includes("--search") || requestHead === undefined ? [] : [candidate]),
+    })] },
+    { command: "gh", match: { prefix: ["pr", "view", candidate.url] },
+      responses: [{ stdout: JSON.stringify({ ...candidate, isCrossRepository: false }) }] },
+    { match: ["config", "--get", "remote.origin.url"], responses: [{ stdout: `https://github.com/${repository}.git` }] },
+    { match: ["check-ref-format", "--branch", branch], responses: [{ stdout: branch }] },
+    ...[base, head].map(oid => ({ match: ["rev-parse", "--verify", "--quiet", "--end-of-options", `${oid}^{commit}`],
+      responses: [{ stdout: oid }] })),
+    { match: ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`], responses: [() => ({ stdout: branchHead })] },
     ...reviewBaseTipScript(base, [head, priorHead]),
     ...[head, priorHead].map(revision => ({ match: ["merge-base", "--all", base, revision], responses: [{ stdout: base }] })),
     { match: ["merge-tree", "--write-tree", base, base], responses: [{ stdout: landingTree }] },
@@ -62,7 +78,7 @@ async function fixture(project = true, owner = "test-user") {
     { match: ["diff", "--name-only", "-z", "--no-renames", "--no-relative", "--no-ext-diff",
       "--ignore-submodules=none", earlierTree, landingTree, "--"], responses: [{ stdout: "src/main.ts\0" }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
-    ...[base, head].map(revision => ({ match: ["merge-base", "--is-ancestor", base, revision], responses: [{ stdout: "" }] })),
+    ...[[base, base], [base, head], [head, head]].map(pair => ({ match: ["merge-base", "--is-ancestor", ...pair], responses: [{ stdout: "" }] })),
     ...[head, base].map(revision => ({ match: ["rev-parse", "--verify", `${revision}^{tree}`], responses: [{ stdout: "c".repeat(40) }] })),
     { match: ["merge-base", "--is-ancestor", "c".repeat(40), head], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "--end-of-options", `refs/remotes/origin/${branch}^{commit}`],
@@ -81,7 +97,7 @@ async function fixture(project = true, owner = "test-user") {
       responses: [{ stdout: Buffer.from(`${revision === priorHead ? earlierTree : landingTree}\0`) }],
     })),
   ]).exec;
-  return { ...checkout, record, primary, moveHead: (value: string) => { branchHead = value; },
+  return { ...checkout, record, primary, rawExec, moveHead: (value: string) => { branchHead = value; },
     run: (grant: { ceilingOverride?: ReviewCeilingOverride; additionalPassAuthorization?: ReviewAdditionalPassAuthorization; sourceId?: string } = {},
       store: Store = checkout.store, workItem?: OwnerIdentity) => readErrandRoutedObligation({
     ...checkout, store, ...(workItem === undefined ? {} : { workItem }), projectId: createProjectIdentityReader(store), rawExec,
@@ -129,6 +145,34 @@ async function storeLaunchedLocalResult(h: Awaited<ReturnType<typeof fixture>>, 
   await createReviewOutcomePort(h.store, owner).create(value);
   await recordLocalResultConfirmation(h.store, owner, value, value.endedAt);
 }
+
+it.each([false, true])("reports a saved Errand pass while its pull request lags (key supplied: %s)", async keyed => {
+  const h = await fixture(true, "test-user", base);
+  const target = { repository, headRef: branch, headSha: head };
+  const port = createReviewStatusPort(h);
+  const reviewTarget = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
+    repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha: head, headTree: "c".repeat(40) });
+  const lineage = { kind: "head-bound" as const, vehicleKind: "errand" as const, vehicleIdentity: h.record.claimId, headSha: head };
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: reviewTarget, lineage,
+    vehicle: { kind: "errand", identity: h.record.slug, claimId: h.record.claimId } }));
+  await storeLaunchedLocalResult(h, outcome);
+  const basis = { kind: "producer" as const, producerId: outcome.attemptId };
+  const authorization = { target: { repository, pullRequest: 42, headSha: head }, lane: "standard" as const,
+    basis, completedPasses: 1, nextPass: 2 };
+  await expect(resolveReviewStatus({ target, additionalPassAuthorization: authorization }, port))
+    .resolves.toMatchObject({ state: "blocked", detail: expect.stringContaining("was not saved") });
+
+  const owner = h.primary.reference.owner;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a stored Errand owner");
+  const held = await createReviewDecisionPort(h.store, owner).create({ schemaVersion: 1, lane: "standard",
+    subject: { lineage: { ...lineage, vehicleIdentity: owner.uid }, headSha: head, subjectDigest: null },
+    choice: { kind: "held-additional-pass", owner, repositoryId: projectId, vehicle: "errand", generation: 1, completedPasses: 1, basis },
+    decidedBy: "test-user", decidedAt: outcome.endedAt, basis: null });
+  const result = await resolveReviewStatus({ target, additionalPassAuthorization: keyed
+    ? { ...authorization, decisionKey: reviewDecisionKey(held.value) } : authorization }, port);
+  expect(result, JSON.stringify(result)).toMatchObject({ state: "review-required", nextAction: "run-review",
+    routedObligation: { detail: expect.stringContaining("additional complete pass") } });
+});
 
 it("relays an unconsumed conditional approval for an Errand's complete hosted pass at the ceiling", async () => {
   const h = await fixture();

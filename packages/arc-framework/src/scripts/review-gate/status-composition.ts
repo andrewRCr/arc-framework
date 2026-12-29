@@ -71,7 +71,7 @@ import {
   type ChangeRequestTargetRef,
   type LocalChangeRequestResolutionPort,
 } from "./change-request.js";
-import { readAheadReviewStatus } from "./status-local-read.js";
+import { readAheadReviewStatus, readLocalStatusErrand } from "./status-local-read.js";
 import { createGhChangeRequestResolutionPort } from "./hosts/github/change-request.js";
 import { GhDeliveryHostPort } from "../delivery/hosts/github.js";
 import { aggregateChecks } from "./checks-await.js";
@@ -865,9 +865,9 @@ export function createReviewStatusPort(
         const judgment = optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable });
         if (advance !== undefined && (advance.ancestorSha !== null
           || await getCurrentBranch((command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd })) === target.headRef)) {
-          return await observeLocalReviewStatus(input, subject, advance, judgment, () =>
-            readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec,
-              localCodeReaderUnavailable, repository: target.repository }));
+          const local = { ...input, advance, subject, baseRef, remote, port, rawExec, localCodeReaderUnavailable, repository: target.repository };
+          return await observeLocalReviewStatus(input, subject, advance, judgment,
+            errand => readAheadReviewStatus(local, errand), () => readLocalStatusErrand(local));
         }
         if (
           resolution.state !== "open"
