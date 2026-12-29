@@ -115,7 +115,8 @@ alone. The merge method joins the terms because a merge approval covers it, and 
 Loop 3, pass 1 of 3, against `c347b88f4a`: 16 findings, graded after verification 1 critical, 4 major and 11 minor. Ten
 are fixed (F3, F7 to F15), each a local correction. F1, F2, F4, F5 and F6 are declined, and each is under § Risks
 accepted or § What was tried and did not work. F16, the archive readers' rescan of a quarter for each folder, is outside
-this unit: the project manager is asked where it goes. A check of the fixes is agreed and has not run.
+this unit: its home is project inbox entry `3f4ee1e2`, an Errand for after `archive-read-bounds`, and this unit does not
+wait for it. A check of the fixes is agreed and has not run.
 
 - **One cause behind F8 to F11:** this design described review's behavior in its own words, and the words drifted from
   the code. The repairs point to what review itself returns or shows.
