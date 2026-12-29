@@ -654,7 +654,7 @@ area and any wait.
   design assigns to it, with the alternatives set aside. It is accepted in the change that merges this work. ADR-037 and
   ADR-042 each gain a dated amendment naming the clauses it replaces.
 
-### `[ ]` **6.3 The storage-coupling register**
+### `[x]` **6.3 The storage-coupling register**
 
 - _Goal:_ Later storage work can see each stored shape this change added.
 
