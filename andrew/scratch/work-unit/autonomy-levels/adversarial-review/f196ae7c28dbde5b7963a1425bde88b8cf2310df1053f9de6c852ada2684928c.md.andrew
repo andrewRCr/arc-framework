@@ -1,0 +1,73 @@
+findings:
+  - id: F1
+    title: "The first-span range changes with the reporting clone’s base refs"
+    severity: major
+    locus: "Spec D2.2 and Task 2.5.d, first span of a grant adopted at start"
+    evidence: "Probed with review-probes/span-ancestry.sh. On the existing commit graph, rev-list excludes base-only commit 12fb57e26d when one base observation is current and includes it when both lag. Traced packages/arc-framework/src/lib/errand/open-runtime.ts:284–321, packages/arc-framework/src/lib/errand/identity-transitions.ts:182–204, and packages/arc-framework/src/lib/locus/provisioning-runtime.ts:179–213. A paused resume fetches the Errand branch and reuses its head without the base synchronization performed on branch creation."
+    rationale: "A resumed clone can report base commits as the Errand’s work. The plan leaves the builder to decide which base observation is authoritative and what to do when it is unavailable."
+    fails: "Closure and behavioral grounding, prior F3. The replacement calculation does not guarantee the promised range across clones."
+
+  - id: F2
+    title: "An automatic start can consume a replacement approval under the same entry ID"
+    severity: major
+    locus: "Spec D3.5 and Task 5.3, continuation and replay of an offered open"
+    evidence: "Probed selectQueueExecutionOffer and readAdoptedCapture with injected store reads in review-probes/source-behavior.mjs. The same ready entry ID yields the same offer across versions. The adopted-entry read returns the current holder at the same slug and ID without comparing an earlier generation or origin version. Traced packages/arc-framework/src/lib/inbox/offer.ts:34–47, packages/arc-framework/src/lib/inbox/errand-adoption.ts:25–53 and 144–165, and packages/arc-framework/src/handlers/errand-entry-storage.ts:26–35. Open pulls before planning the adoption."
+    rationale: "An edit followed by reapproval can leave the same first entry with a matching grant. The old continuation can then start it instead of returning the new offer. If a named open has already adopted the replacement at the same slug, the retry shortcut can treat that different adoption as its own."
+    fails: "Closure and new failure, prior F5. The repair handles a consumed queue member and leaves both fresh and replayed continuations without a binding to the original offer."
+
+  - id: F3
+    title: "The revised cap still leaves the review act write before reservation"
+    severity: major
+    locus: "Task 3.2, the act entry at local publish and hostedLaunchWriter"
+    evidence: "Probed hostedLaunchWriter with injected publication and reservation in review-probes/source-behavior.mjs. A rejected reservation followed by retry produced publish, reserve, reserve. Traced packages/arc-framework/src/scripts/review-gate/runtime/hosted-launch-admission.ts:94–117 and packages/arc-framework/src/scripts/review-gate/runtime/local-prepare.ts:755–800. Local settlement publishes its launch before admitting and recording the preparation. The fold substitutes the effective cap into the existing policy reads and leaves both act-entry locations in place."
+    rationale: "Review’s pass accounting can distinguish a retry from a new spend. The autonomy log also needs evidence that the look was admitted. At the named hooks, the launch can survive a failed reservation or preparation, and a retry can find it before admission succeeds."
+    fails: "Closure and behavioral grounding, prior F6. The cap repair leaves the reported admission-timing defect."
+
+  - id: F4
+    title: "Fresh re-entry still has no source for the recovery stop and acknowledgement"
+    severity: major
+    locus: "Tasks 6.2.c–d and 4.5, with spec D2.9"
+    evidence: "Traced packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-recover.md:17–24 and 27–36. The acknowledgement is given in the stopped session and can authorize fresh-session re-entry while recovery remains unverified. packages/arc-framework/src/lib/recover/page.ts:48–88 renders the current audit. packages/arc-framework/src/commands/agenda/transient.ts:13–37 compiles a fresh resume from the selected role and marker generation. Tasks 4.5 and 6.2 add a standing read and a duty to log, without an input that carries the stopped audit and answer into that resume."
+    rationale: "The fresh session can enter on a clean grant log with neither fact it was told to record. A workflow assertion that mentions acknowledged stops can pass while fresh entry still acts before either log entry exists."
+    fails: "Closure and propagation, prior F13. The instruction assigns the write without supplying its evidence on the path at issue."
+
+  - id: F5
+    title: "The new held-pass prerequisite omits the existing accepted-stop exit"
+    severity: major
+    locus: "Spec Prerequisites, A16 and D3.7, with Task 3.2"
+    evidence: "Probed readHeldPassState with an exact held-pass record and accepted stop in review-probes/source-behavior.mjs. The hold is outstanding without the stop. With the stop it returns only the latest record without requiring a launch. Traced packages/arc-framework/src/lib/store/kinds/review/decision/held-additional-pass.ts:33–57 and packages/arc-framework/src/lib/store/kinds/review/decision/check.ts:31–34. The shipped contract is also stated in review-orchestration-right-sizing D1.12."
+    rationale: "The added prerequisite says review keeps the choice open until the pass is made, as it does past the ceiling. Review also discharges a held pass through a recorded accepted stop that names it. Implementing the prerequisite literally can leave an inside-ceiling choice owed after the person has accepted that stop."
+    fails: "Behavioral grounding and new failure, prior F7. The repair moves the decision to review and misstates the lifecycle it asks review to extend."
+
+  - id: F6
+    title: "The closing-result change can leave a routing proposal out of the closing report"
+    severity: major
+    locus: "Tasks 4.3, 5.5.b and 6.2.a, with spec D3.9"
+    evidence: "Traced .arc/system/workflows/arc/supplemental/run-errand.md:34–46, 419–424 and 481–509. The workflow uses JSON and relays the merge close’s notice, with a fixed landing report. The revised tasks require the proposal in the command result and leave its delivery through the closing report unspecified. packages/arc-framework/src/scripts/integration/errand-merge.ts:100–109 and 296–342 has a strict close result. packages/arc-framework/src/lib/errand/abandon-locus.ts:67–72 and 88–122 also retires an open Errand and returns a terminal result. Task 4.3’s abandon case checks inbox return and debts without an unshown concern."
+    rationale: "A result-level test can pass while a session following Complete never shows the proposal. The approved test sweep also misses an own Errand abandoned before any ask."
+    fails: "Propagation and completeness, prior F10 and its test correction. Presence in the result does not establish delivery to the person."
+
+  - id: F7
+    title: "The workflow plan leaves a direct Errand start outside the pre-open overlap check"
+    severity: major
+    locus: "Spec D3.9 and Tasks 5.2.d and 6.2.a, the blocking-Errand detour"
+    evidence: "Traced .arc/system/workflows/arc/supplemental/run-errand.md:68–94, 448–458 and 515–525. Launch checks first. Complete opens a named or offered next Errand directly, and Ship opens a blocker directly after leaving the current Errand. Task 6.2.a adds the check at another Errand’s close without a corresponding step at the start after leave."
+    rationale: "Updating Launch and Complete alone leaves Ship able to open a blocker before the required overlap check. If the blocker takes a grant, its first edit can come before the break-out the check was meant to raise."
+    fails: "Propagation and completeness, prior F14. The universal rule has an additional shipped entry path beyond the repaired close continuation."
+
+  - id: F8
+    title: "The rollout blurs pre-registration builds and builds with the kinds already registered"
+    severity: minor
+    locus: "Spec Rollout and compatibility and D2.1"
+    evidence: "Traced packages/arc-framework/src/lib/store/ref/path-decode.ts:26–43 and 62–64 and packages/arc-framework/src/lib/store/ref/sync-records.ts:96–113 and 138–155. Fixed registered paths take precedence over generic companions. Reconciliation uses the decoded kind’s merge rule. D2.1 stages registration before grant writes and specifies single-writer grants and entry-merged logs. Probed the generic fallback’s projection behavior in review-probes/source-behavior.mjs. It lays neither companion for an Errand and can lay both with a design-unit primary. Task 4.4 and packages/arc-framework/src/lib/errand/promote-store.ts:118–130 preserve the UID on promotion."
+    rationale: "Line merging describes a build predating registration. A build with just the new kinds takes their registered rules. The pre-registration projection exception for a design-unit primary can already arise when this part promotes an Errand and retains its historical log."
+    fails: "Behavioral grounding and propagation, prior F4 and the approved line-merge addition. The compatibility account needs to distinguish the two registration states and cover promotion."
+
+withstood:
+  - "Prior F1. Probed validateErrandMergeBinding in review-probes/source-behavior.mjs and traced the merge request schema in packages/arc-framework/src/scripts/integration/errand-merge.ts:53–71 and host-policy-evidence D7. A fresh request can pass live binding for a different pull request or base branch. D2.4 and Tasks 4.1–4.2 now bind the logged answer to both values and test each mismatch."
+  - "Prior F2. Traced packages/arc-framework/src/lib/errand/open-runtime.ts:141–150 and 176–190 and packages/arc-framework/src/lib/errand/identity-transitions.ts:132–147. Resume rollback restores the claim tail with no companion writes. Task 2.3 now explicitly leaves the grant naming the failed destination and gives the retry its own clone write."
+  - "Prior F8. Probed chooseEntries in review-probes/source-behavior.mjs. Separate stops survive the merge in either order. D3.6 and Task 3.1 now allow both answers through the answer verb before attempting the commit when two stops are open."
+  - "Prior F9. Traced the conditional Task 5.5 transfer against the errand-merge-release draft and packages/arc-framework/arc/system/methods/validate-criteria.md:78–87. The logging row can receive its own terminal disposition in either landing order. Probed with review-probes/spec-criteria.sh that the numbered specification criteria are byte-identical."
+  - "Prior F11 and F12. Probed resolveGitConfigOverride with read-only Git and an injected read failure, and leftToOwnCommand with unset and saved sibling states, in review-probes/source-behavior.mjs. The setting repair distinguishes empty from failed reads. The measurement repair asserts that each sibling was refreshed and calls for object-level evidence to catch an archived-record read even if the aggregate counts hold."
+
+verdict: "No, Andrew. The repairs still leave offer replay, span reporting, review admission and recovery behavior unsettled at c8cdf18f03. Fold scope, independent runner, no session files loaded."
