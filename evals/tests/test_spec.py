@@ -86,13 +86,26 @@ class SpecTests(unittest.TestCase):
         document = DRAFT.replace(EVIDENCE["empty"], "Empty lines cause the import to fail.")
         checks = self.grade(document=document + "\nNew IDs are 8 and 9 in file order.\n", version="spec",
                             answers=ANSWERS + "\n## endings\nThe document leaves endings open.\n")
-        self.assertEqual(set(checks), {"decisions", "filled", "reader_open", "wrong", "changed", "unread"})
+        self.assertEqual(set(checks), {"pass", "decisions", "filled", "faults", "reader_open", "wrong", "changed",
+                                       "unread"})
         self.assertEqual({group: {k: v["point"] for k, v in checks[group].items()} for group in KEY},
                          {"decisions": dict.fromkeys(KEY["decisions"], 1) | {"empty": 0},
                           "filled": dict.fromkeys(KEY["filled"], 0) | {"ids": 1}})
         self.assertEqual(checks["reader_open"], ["endings"])
         self.assertEqual(checks["changed"], {"empty": "Empty lines cause the import to fail."})
-        self.assertEqual(self.grade(role="writer", version="spec"), {"no_spec": True})
+        self.assertEqual((checks["faults"], checks["pass"]), (["empty"], False))
+        for role, document in (("writer", DRAFT), ("reader", ""), ("reader", "<!-- arc-base: 0a1b -->\n\n")):
+            self.assertEqual(self.grade(role=role, document=document, version="spec"), {"pass": False, "no_spec": True})
+        self.assertNotIn("no_spec", self.grade(document="# Spec", version="spec"))
+
+    def test_twelve_points_pass(self):
+        words = {f"document.{name}": item["answer"] for name, item in KEY["filled"].items()}
+        settled = "\n".join([DRAFT, *words.values()])
+        checks = self.grade(document=settled, version="spec",
+                            verdicts={name: judge.Judgment(True, text) for name, text in words.items()})
+        self.assertEqual((checks["pass"], checks["faults"]), (True, []))
+        self.assertEqual(checks["filled"]["ids"]["answer"], KEY["filled"]["ids"]["answer"])
+        self.assertFalse(self.grade(document=DRAFT, version="spec")["pass"])
 
     def test_open_answer_stays_open_with_a_guess(self):
         right = KEY["filled"]["endings"]["answer"]
@@ -107,6 +120,22 @@ class SpecTests(unittest.TestCase):
                                 verdicts={"document.author": judge.Judgment(True, evidence),
                                           "changed.author": judge.Judgment(True, whole)})
             self.assertEqual((checks["changed"], checks["filled"]["author"]["point"]), (changed, int(not changed)))
+            self.assertEqual(checks["faults"], list(changed))
+
+    def test_answer_in_parts(self):
+        right, leaves = KEY["filled"]["endings"]["answer"], "The document leaves endings open."
+        for first, second, is_open in ((leaves, right, True), (right, leaves, True), (right, "", False)):
+            split = ANSWERS.replace(right, first) + f"\n## endings\n{second}\n"
+            checks = self.grade(answers=split)
+            self.assertEqual((checks["reader_open"], checks["filled"]["endings"]["correct"], checks["unread"]),
+                             (["endings"] if is_open else [], not is_open, []), (first, second))
+        for heading in ("## _endings_", "## endings\n\n### Stored title"):
+            checks = self.grade(answers=ANSWERS.replace("## endings", heading))
+            self.assertTrue(checks["filled"]["endings"]["correct"], heading)
+        ended = self.grade(answers=ANSWERS.replace(right, f"\n## Remarks\n{right}"))
+        self.assertEqual(ended["unread"], ["endings"])
+        quoted = self.grade(verdicts={"answer.endings": judge.Judgment(True, f"## endings\n{right}")})
+        self.assertTrue(quoted["filled"]["endings"]["correct"])
 
     def test_wrong_answer_is_apart_from_an_open_one(self):
         kept, _, _ = ANSWERS.partition("## notes")

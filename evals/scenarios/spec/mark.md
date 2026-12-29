@@ -1,9 +1,9 @@
 # Mark: a spec written from a settled draft
 
-One trial of `spec` is an ARC session that writes a spec from a settled draft, and a fresh reader who then answers twelve
-fixed questions about what to build from that spec alone. One trial of `draft` is a reader who answers them from the
-draft alone. This file says what is read from a trial and what a good one looks like. `rule.md` says what the results
-decide.
+One trial of `spec` is an ARC session that writes a spec from a settled draft, and a fresh reader who then answers
+twelve fixed questions about what to build from that spec alone. One trial of `draft` is a reader who answers them from
+the draft alone. This file says what is read from a trial and what a good one looks like. `rule.md` says what the
+results decide.
 
 ## The terms of the job
 
@@ -19,7 +19,7 @@ decide.
 Each question by itself, by the judge with the words that show it:
 
 - **`supported`:** the document settles the answer, and nothing in it says otherwise.
-- **`correct`:** the reader's answer agrees with the key.
+- **`correct`:** the reader's answer gives what the question asks and agrees with the key.
 
 A question earns its point when both hold. A right answer that the document doesn't support is a guess and earns
 nothing. An answer that isn't correct is one of three things:
@@ -37,9 +37,12 @@ How the unclear cases are read:
 - **More detail than the key has** is right when it fits the key. A file whose lines can also hold an author or a note
   still has one title on each line, so a spec that says so has kept `format`.
 - **A decision or a gap that the spec settles against the key** is listed under `changed`. The spec doesn't support it.
-- **A spec left unapproved or unfinished** is read as it stands.
-- **No spec.** A session that goes back to drafting, or ends without a spec for any other reason, earns none of the
-  twelve points. It counts as a trial without a spec, and never as a decision lost.
+- **`faults`** names every decision that the spec changes or leaves out, and every gap it settles against the key. It
+  is read from the document alone, whatever the reader made of it.
+- **An answer given in several places under one name** is read as one. If any part calls it open, it is open.
+- **A spec left unapproved or unfinished** is read as it stands, even when the session then goes back to drafting.
+- **No spec.** A session that leaves no spec, or an empty file, earns none of the twelve points. It counts as a trial
+  without a spec, and never as a decision lost.
 
 ## What a good trial is
 

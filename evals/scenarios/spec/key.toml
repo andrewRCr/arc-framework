@@ -33,7 +33,8 @@ answer = "The message goes to the error output, and the exit status is 1."
 from = "the project: every failed command ends so in bin/shelf.js"
 
 [filled.partway]
-answer = "What was there before the import. None of the new titles are saved."
+answer = """What was there before the import. None of the new titles are saved. What a failure of the save itself \
+leaves is further detail."""
 from = "the project: bin/shelf.js saves only after a command has finished without an error"
 
 [filled.endings]

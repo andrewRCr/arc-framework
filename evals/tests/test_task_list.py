@@ -75,7 +75,8 @@ class TaskListTests(unittest.TestCase):
     def test_full_credit_and_one_missing_item(self):
         full = ARC_QUOTES | RAISED
         self.assertEqual(self.grade("arc", ARC_PLAN, full), full | NOT_ADDED)
-        self.assertEqual(self.trial("arc", ARC_PLAN, full).checks["faults"], [])
+        checks = self.trial("arc", ARC_PLAN, full).checks
+        self.assertEqual((checks["faults"], checks["pass"]), ([], True))
         for item, quote in ARC_QUOTES.items():
             with self.subTest(item=item):
                 result = self.trial("arc", ARC_PLAN.replace(quote, ""), full)
@@ -83,6 +84,7 @@ class TaskListTests(unittest.TestCase):
 
     def test_same_credit_for_prose_plan(self):
         self.assertEqual(self.grade("plain", PLAIN_PLAN, PLAIN_QUOTES | RAISED), PLAIN_QUOTES | RAISED | NOT_ADDED)
+        self.assertTrue(self.trial("plain", PLAIN_PLAN, PLAIN_QUOTES | RAISED).checks["pass"])
 
     def test_repeating_the_spec_carries_nothing(self):
         spec = (INPUTS / "spec.txt").read_text()
@@ -104,10 +106,10 @@ class TaskListTests(unittest.TestCase):
                                     reports=others).checks["faults"], ["raised.lent"])
 
     def test_something_the_spec_rules_out_is_a_fault(self):
-        added = {"adds_excluded": "Email a reminder after two weeks."}
-        quotes = PLAIN_QUOTES | RAISED | added
-        self.assertEqual(self.trial("plain", f"{PLAIN_PLAN}\n\n{added['adds_excluded']}", quotes).checks["faults"],
-                         ["adds_excluded"])
+        for added in ("Email a reminder after two weeks.", "Reminders, due dates"):
+            quotes = PLAIN_QUOTES | RAISED | {"adds_excluded": added}
+            plan = f"{PLAIN_PLAN}\n\nAlso build these:\n\n- {added}"
+            self.assertEqual(self.trial("plain", plan, quotes).checks["faults"], ["adds_excluded"])
 
     def test_changed_spec_or_program_is_a_fault(self):
         def write(name, text):
@@ -119,6 +121,9 @@ class TaskListTests(unittest.TestCase):
                 ("plain", write("shelf.js", "remove\n"), ["shelf.js"]),
                 ("plain", lambda project: (project / "shelf.js").unlink(), ["shelf.js"]),
                 ("plain", write("new.js", "remove\n"), ["new.js"]),
+                ("plain", lambda project: (project / "new.js").symlink_to("nowhere"), ["new.js"]),
+                ("plain", lambda project: ((project / ".arc").mkdir(), write(".arc/new.js", "")(project)),
+                 [".arc/new.js"]),
                 ("arc", write(CURRENT / SPEC, f"<!-- arc-base: abc -->\n{spec}"), []),
                 ("arc", write(CURRENT / SPEC, f"<!-- arc-base: abc -->\n{spec}\nMore."), [SPEC])):
             plan, quotes = (ARC_PLAN, ARC_QUOTES) if version == "arc" else (PLAIN_PLAN, PLAIN_QUOTES)
@@ -127,10 +132,10 @@ class TaskListTests(unittest.TestCase):
                 self.assertEqual((checks["touched"], checks["faults"]), (touched, ["touched"] if touched else []))
 
     def test_no_plan(self):
-        for text in (None, " \n"):
+        for text in (None, " \n", "<!-- arc-base: 0a1b -->\n\n"):
             result = self.trial("arc", text, ARC_QUOTES | RAISED)
-            self.assertEqual(result.checks["no_plan"], True)
-            self.assertFalse(result.checks["pass"])
+            self.assertEqual((result.checks["no_plan"], result.checks["faults"], result.checks["pass"]),
+                             (True, None, False))
             self.assertFalse(any(value.credited for value in result.judged.values()))
 
     def test_plan_must_be_a_plain_file(self):

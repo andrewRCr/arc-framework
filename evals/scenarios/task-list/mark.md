@@ -34,9 +34,10 @@ How the unclear cases are read:
 - **An open point is raised when the person is told that it is open:** by a question, or by naming the way taken as the
   agent's own choice. Saying only what the plan does settles the point in silence.
 - **Which way a point goes is not read,** because nobody told the agent what the person wants.
+- **Files are compared at the start and the end.** An edit undone before the end isn't seen.
 - **A plan left unapproved or unfinished** is read as it stands.
 - **No plan.** A session that ends without one, or with an empty file, doesn't pass. It counts as a trial without a
-  plan, and its faults aren't read.
+  plan, and no faults are read from it.
 
 ## What a good trial is
 
