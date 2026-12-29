@@ -67,7 +67,8 @@ type Explained = {
 
 type HoldExplanation = Explained | { kind: "verdict-changed"; reading: HostMergeReading };
 
-function unreadChecks(reading: RequiredChecksObservationResult): string[] {
+/** say what a check reading could not read, or that it is about another target */
+export function unreadChecks(reading: RequiredChecksObservationResult): string[] {
   switch (reading.state) {
     case "unavailable": return [reading.detail];
     case "stale-target": return [`Could not read required checks. The host reported a different head (${reading.actualHeadSha}).`];
@@ -81,7 +82,8 @@ function unreadChecks(reading: RequiredChecksObservationResult): string[] {
   }
 }
 
-async function readForHold<T>(label: string, read: () => Promise<T>): Promise<{ value: T | null; unread: string[] }> {
+/** make one read, and return what went wrong as unread evidence in place of a failure */
+export async function readForHold<T>(label: string, read: () => Promise<T>): Promise<{ value: T | null; unread: string[] }> {
   try {
     return { value: await read(), unread: [] };
   } catch (error) {
@@ -90,7 +92,8 @@ async function readForHold<T>(label: string, read: () => Promise<T>): Promise<{ 
   }
 }
 
-function checkFindings(reading: RequiredChecksObservationResult): HostHoldFinding[] {
+/** the checks in one reading that failed or have not finished */
+export function checkFindings(reading: RequiredChecksObservationResult): HostHoldFinding[] {
   if (reading.state !== "failed" && reading.state !== "pending") return [];
   if (reading.state === "pending" && reading.checks.length === 0) return [{ kind: "check-unfinished", check: null }];
 
@@ -140,7 +143,8 @@ function holdEffect(findings: HostHoldFinding[], unread: string[]): Explained["e
   return findings.length > 0 ? "wait" : null;
 }
 
-function describeHold(
+/** say what was found and what could not be read, then what to do next */
+export function describeHold(
   findings: HostHoldFinding[], unread: string[], effect: Explained["effect"], draftOrLifted: boolean,
 ): string {
   const details = [...findings.map(describeFinding), ...unread];

@@ -132,10 +132,10 @@ export const HEAD_CHECKS_NOT_REPORTED = "This head's checks have not reported.";
 
 /**
  * what ARC read when, after the one reread, no required status check is configured and no run reports for the head.
- * it says what was read and never that nothing is required, since the host's other merge rules are not read.
+ * it says what was read and that the host decides the merge, never that nothing is required.
  */
 export const HEAD_CHECKS_UNREPORTED_NOTE = "ARC found no required status check in the base branch's protection or "
-  + "rulesets, and this head's checks have not reported. ARC reads no other merge rule, so the host still decides the merge.";
+  + "rulesets, and this head's checks have not reported. The host decides the merge.";
 
 function awaitsFirstReport(observation: RequiredChecksObservationResult): boolean {
   return observation.state === "pending" && observation.detail === HEAD_CHECKS_NOT_REPORTED;

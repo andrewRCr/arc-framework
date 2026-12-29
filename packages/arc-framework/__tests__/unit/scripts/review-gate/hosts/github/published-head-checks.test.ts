@@ -93,7 +93,7 @@ it("waits once for a first report and accepts the second read", async () => {
 });
 
 const unreported = "ARC found no required status check in the base branch's protection or rulesets, and this head's "
-  + "checks have not reported. ARC reads no other merge rule, so the host still decides the merge.";
+  + "checks have not reported. The host decides the merge.";
 
 it("waits once, then notes that it found no required status check and the head's checks have not reported", async () => {
   let observations = 0;
