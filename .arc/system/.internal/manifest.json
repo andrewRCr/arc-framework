@@ -238,7 +238,7 @@
     },
     "system/.internal/harness-hooks/common/session-start-compact.mjs": {
       "classification": "Framework",
-      "pristine_hash": "27fdb09e987175fa35c766868b09f7f14bfe4de548d0b6c02151fe59b79a9a47"
+      "pristine_hash": "660d5fc74dcffb5e9cef26ab19575562d3f1f31fb95edab983c4ed75257e8d3e"
     },
     "system/.internal/harness-hooks/common/user-prompt-recover.mjs": {
       "classification": "Framework",
