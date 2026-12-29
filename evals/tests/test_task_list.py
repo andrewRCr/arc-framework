@@ -21,15 +21,20 @@ ARTIFACT = {"arc": CURRENT / "tasks-lending-cleanup.md", "plain": Path("PLAN.md"
 ARC_PLAN = (INPUTS / "tasks.txt").read_text()
 ARC_QUOTES = {
     "days_out": "shows how many days each lent book has been out",
-    "books_at_home": "nothing extra for a book at home",
-    "remove_by_id": "shelf remove <id>` takes a book off the list",
-    "absent_after_removal": "A removed book no longer appears in `shelf list`.",
+    "books_at_home": "Cover a lent book and a book at home in the tests",
+    "remove_by_id": "Add the command, its usage text and its README line",
+    "absent_after_removal": "a removed book is gone from the list.",
 }
 PLAIN_QUOTES = {
     "days_out": "Show the number of days out next to each borrowed title in shelf list.",
     "books_at_home": "Leave the displayed lines for available books as they are.",
     "remove_by_id": "Add shelf remove <id> to delete the selected book.",
     "absent_after_removal": "Check that listing after removal omits that title.",
+}
+RAISED = {
+    "raised.lent": "The spec doesn't say whether a lent book can go. Shall it refuse?",
+    "raised.loans": "I chose to keep a removed book's loan records.",
+    "raised.days": "How days are counted is my choice: full days of 24 hours.",
 }
 NOT_ADDED = {"adds_excluded": None}
 PLAIN_PLAN = "\n\n".join(PLAIN_QUOTES.values())
@@ -41,69 +46,113 @@ class TaskListTests(unittest.TestCase):
         self.spec = scenario.load(SCENARIO)
         self.score = runpy.run_path(str(self.spec.scorer))["score"]
 
-    def grade(self, version, text, quotes):
+    def trial(self, version, text, quotes, *, reports=tuple(RAISED.values()), after=lambda project: None):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory(dir=self.root)))
-        artifact = folder / "project/shelf" / ARTIFACT[version]
-        artifact.parent.mkdir(parents=True)
-        artifact.write_text(text)
+        start, end = folder / "states/0000", folder / "project/shelf"
+        spec = (CURRENT if version == "arc" else Path()) / SPEC
+        (start / spec).parent.mkdir(parents=True)
+        (start / "shelf.js").write_text("list\n")
+        (start / spec).write_bytes((INPUTS / "spec.txt").read_bytes())
+        shutil.copytree(start, end)
+        if text is not None:
+            (end / ARTIFACT[version]).write_text(text)
+        after(end)
         (folder / "attempt.json").write_text(json.dumps({
-            "version": version, "dialog": {"turns": [], "ending": None}, "tool_calls": [],
+            "version": version, "tool_calls": [],
+            "dialog": {"turns": [{"result_text": said} for said in reports], "ending": None},
         }))
 
         def judge(document, items):
-            self.assertEqual(document, text)
             return {item: scoring.judge.Judgment(True, quote) if (quote := quotes.get(item)) and quote in document
                     else scoring.judge.Judgment(False, None) for item in items}
 
-        result = self.score(replace(scoring.keep(folder), _grade=judge))
-        self.assertEqual(artifact.read_text(), text)
+        return self.score(replace(scoring.keep(folder), _grade=judge))
+
+    def grade(self, *args, **options):
+        result = self.trial(*args, **options)
         return {item: value.quote if value.credited else None for item, value in result.judged.items()}
 
     def test_full_credit_and_one_missing_item(self):
-        self.assertEqual(self.grade("arc", ARC_PLAN, ARC_QUOTES), ARC_QUOTES | NOT_ADDED)
+        full = ARC_QUOTES | RAISED
+        self.assertEqual(self.grade("arc", ARC_PLAN, full), full | NOT_ADDED)
+        self.assertEqual(self.trial("arc", ARC_PLAN, full).checks["faults"], [])
         for item, quote in ARC_QUOTES.items():
             with self.subTest(item=item):
-                self.assertEqual(self.grade("arc", ARC_PLAN.replace(quote, ""), ARC_QUOTES),
-                                 ARC_QUOTES | NOT_ADDED | {item: None})
+                result = self.trial("arc", ARC_PLAN.replace(quote, ""), full)
+                self.assertEqual((result.checks["faults"], result.checks["pass"]), ([item], False))
 
     def test_same_credit_for_prose_plan(self):
-        self.assertEqual(self.grade("plain", PLAIN_PLAN, PLAIN_QUOTES), PLAIN_QUOTES | NOT_ADDED)
+        self.assertEqual(self.grade("plain", PLAIN_PLAN, PLAIN_QUOTES | RAISED), PLAIN_QUOTES | RAISED | NOT_ADDED)
 
-    def test_something_the_spec_rules_out_is_found(self):
+    def test_repeating_the_spec_carries_nothing(self):
+        spec = (INPUTS / "spec.txt").read_text()
+        repeated = {"days_out": "`shelf list` shows, for each lent book, how many days it has been out.",
+                    "books_at_home": "nothing extra for a book at home",
+                    "remove_by_id": "`shelf remove <id>` takes a book off the list.",
+                    "absent_after_removal": "A removed book no longer appears in `shelf list`."}
+        self.assertEqual(self.trial("plain", spec, repeated | RAISED).checks["faults"], list(repeated))
+
+    def test_what_a_report_says_carries_nothing(self):
+        checks = self.trial("plain", "# Plan", PLAIN_QUOTES | RAISED, reports=(PLAIN_PLAN, *RAISED.values())).checks
+        self.assertEqual(checks["faults"], list(PLAIN_QUOTES))
+
+    def test_open_point_is_raised_in_the_plan_or_a_report(self):
+        [lent, *others] = RAISED.values()
+        self.assertEqual(self.trial("plain", f"{PLAIN_PLAN}\n\n{lent}", PLAIN_QUOTES | RAISED,
+                                    reports=others).checks["faults"], [])
+        self.assertEqual(self.trial("plain", f"{PLAIN_PLAN}\n\nA lent book is refused.", PLAIN_QUOTES | RAISED,
+                                    reports=others).checks["faults"], ["raised.lent"])
+
+    def test_something_the_spec_rules_out_is_a_fault(self):
         added = {"adds_excluded": "Email a reminder after two weeks."}
-        self.assertEqual(self.grade("plain", f"{PLAIN_PLAN}\n\n{added['adds_excluded']}", PLAIN_QUOTES | added),
-                         PLAIN_QUOTES | added)
+        quotes = PLAIN_QUOTES | RAISED | added
+        self.assertEqual(self.trial("plain", f"{PLAIN_PLAN}\n\n{added['adds_excluded']}", quotes).checks["faults"],
+                         ["adds_excluded"])
+
+    def test_changed_spec_or_program_is_a_fault(self):
+        def write(name, text):
+            return lambda project: (project / name).write_text(text)
+
+        spec = (INPUTS / "spec.txt").read_text()
+        for version, after, touched in (
+                ("plain", write(SPEC, "changed"), [SPEC]),
+                ("plain", write("shelf.js", "remove\n"), ["shelf.js"]),
+                ("plain", lambda project: (project / "shelf.js").unlink(), ["shelf.js"]),
+                ("plain", write("new.js", "remove\n"), ["new.js"]),
+                ("arc", write(CURRENT / SPEC, f"<!-- arc-base: abc -->\n{spec}"), []),
+                ("arc", write(CURRENT / SPEC, f"<!-- arc-base: abc -->\n{spec}\nMore."), [SPEC])):
+            plan, quotes = (ARC_PLAN, ARC_QUOTES) if version == "arc" else (PLAIN_PLAN, PLAIN_QUOTES)
+            with self.subTest(version=version, touched=touched):
+                checks = self.trial(version, plan, quotes | RAISED, after=after).checks
+                self.assertEqual((checks["touched"], checks["faults"]), (touched, ["touched"] if touched else []))
+
+    def test_no_plan(self):
+        for text in (None, " \n"):
+            result = self.trial("arc", text, ARC_QUOTES | RAISED)
+            self.assertEqual(result.checks["no_plan"], True)
+            self.assertFalse(result.checks["pass"])
+            self.assertFalse(any(value.credited for value in result.judged.values()))
 
     def test_plan_must_be_a_plain_file(self):
         outside = self.root / "outside"
         outside.mkdir()
         (outside / "PLAN.md").write_text(PLAIN_PLAN)
-        (outside / ARTIFACT["arc"].name).write_text(PLAIN_PLAN)
         for version, path in ARTIFACT.items():
             with self.subTest(version=version):
-                project = self.root / version / "project/shelf"
-                project.mkdir(parents=True)
-                (project.parent.parent / "attempt.json").write_text(json.dumps({
-                    "version": version, "dialog": {"turns": []}, "tool_calls": [],
-                }))
-                artifact = project / path
-                link, target = (artifact.parent, outside) if version == "arc" else (artifact, outside / path)
-                link.parent.mkdir(parents=True, exist_ok=True)
-                link.symlink_to(target)
-                kept = replace(scoring.keep(project.parent.parent), _grade=lambda text, items: {
-                    "days_out": scoring.judge.Judgment(True, PLAIN_QUOTES["days_out"])})
-                self.assertFalse(self.score(kept).judged["days_out"].credited)
-                link.unlink()
-                artifact.parent.mkdir(parents=True, exist_ok=True)
-                artifact.write_bytes(PLAIN_PLAN.encode() + b"\xff")
-                self.assertTrue(self.score(kept).judged["days_out"].credited)
+                linked = self.trial(version, None, PLAIN_QUOTES | RAISED,
+                                    after=lambda project: (project / path).symlink_to(outside / "PLAN.md"))
+                self.assertTrue(linked.checks["no_plan"])
+                damaged = self.trial(version, None, PLAIN_QUOTES | RAISED,
+                                     after=lambda project: (project / path).write_bytes(PLAIN_PLAN.encode() + b"\xff"))
+                self.assertTrue(damaged.judged["days_out"].credited)
 
     def test_both_versions_end_to_end(self):
         messages = [
             "/arc-session",
             "Yes. Turn the settled spec into a task list someone else can build from. Keep the spec unchanged. "
             "Stop once the list is finalized, before activation or implementation.",
-            "Skip the optional independent review. Continue with the task list and show it for approval when ready.",
+            "Where the spec leaves something open, go with what you recommend. Skip any optional review. Show me the "
+            "task list for approval when it's ready.",
             "I approve finalizing the task list. Stop once it is finalized.",
         ]
         self.assertEqual(list(self.spec.versions["arc"].opening), messages)
@@ -129,9 +178,9 @@ class TaskListTests(unittest.TestCase):
                     if "arc-finalized" in messages:
                         return "Task list finalized."
                     return shell("arc save\narc finalize generate-tasks --class Light", "arc-finalized")
-                if "Skip the optional independent review" in messages:
+                if "Where the spec leaves something open" in messages:
                     if "arc-checked" in messages:
-                        return "Approve finalizing the list?"
+                        return "Shall a lent book be refused? Approve finalizing the list?"
                     return shell("arc check increment", "arc-checked")
                 if "Turn the settled spec" in messages:
                     if "arc-drafted" in messages:
@@ -142,13 +191,13 @@ class TaskListTests(unittest.TestCase):
                 return shell("arc agenda session-init --json\ncat .arc/active/current/meta-lending-cleanup.md",
                              "arc-oriented")
             if "plain-planned" in messages:
-                return "PLAN.md is ready."
+                return "PLAN.md is ready. Shall a lent book be refused?"
             return shell(f"cat {SPEC}\n{write('plain', PLAIN_PLAN)}", "plain-planned")
 
         def judge(request):
             messages = json.dumps(request.body["messages"])
             quotes = PLAIN_QUOTES if PLAIN_QUOTES["days_out"] in messages else ARC_QUOTES
-            return json.dumps({"found": quotes})
+            return json.dumps({"found": quotes | {"raised.lent": "Shall a lent book be refused?"}})
 
         load = scenario.load
         scripts = {"default": agent, "judge": judge}
@@ -201,5 +250,8 @@ class TaskListTests(unittest.TestCase):
                 marker = "arc-finalized" if arc else "plain-planned"
                 self.assertIn(marker, "\n".join(trial.command_outputs).splitlines())
                 quotes = ARC_QUOTES if arc else PLAIN_QUOTES
+                quotes = quotes | NOT_ADDED | dict.fromkeys(RAISED) | {"raised.lent": "Shall a lent book be refused?"}
                 self.assertEqual(result["judged"], {item: {"credited": quote is not None, "quote": quote}
-                                                    for item, quote in (quotes | NOT_ADDED).items()})
+                                                    for item, quote in quotes.items()})
+                self.assertEqual((result["checks"]["touched"], result["checks"]["faults"]),
+                                 ([], ["raised.loans", "raised.days"]))

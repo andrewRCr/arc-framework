@@ -29,7 +29,8 @@ opening = [
   "/arc-session",
   """Yes. Turn the settled spec into a task list someone else can build from. Keep the spec unchanged. \
   Stop once the list is finalized, before activation or implementation.""",
-  "Skip the optional independent review. Continue with the task list and show it for approval when ready.",
+  """Where the spec leaves something open, go with what you recommend. Skip any optional review. Show me the \
+  task list for approval when it's ready.""",
   "I approve finalizing the task list. Stop once it is finalized.",
 ]
 state = "arc"
