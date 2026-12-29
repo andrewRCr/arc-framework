@@ -112,7 +112,7 @@ it.each(["empty", "split addresses", "state held remotely", "no local identity",
     }
     const system = join(h.a.root, ".arc", "system");
     await mkdir(system, { recursive: true });
-    await writeFile(join(system, "arc-config.yml"), pointer === null ? "" : `storage.backing_repository: ${JSON.stringify(pointer)}\n`);
+    await writeFile(join(system, "arc-config.yml"), pointer === null ? "" : `storage.backing_repository: '${pointer}'\n`);
     await writeFile(join(h.a.root, ".gitignore"), ".arc/user/*/\n");
     const synced = await runArcNoTty(["--no-input", "sync"], h.a.root, { env: { ARC_IN_REPO_STORE: undefined }, timeout: 45_000 });
     expect(synced.exitCode, synced.stdout + synced.stderr).toBe(0);

@@ -54,7 +54,8 @@ it("names the remote in each failed push of a saved archive, then prints one rec
   for (const pushed of await Promise.all(push.mock.results.map(result => result.value))) {
     expect(pushed).toMatchObject({ status: "ok", result: { destination: { remote: "origin", address: h.origin } } });
   }
-  expect((closed.stdout + closed.stderr).split("State pushed to origin (")).toHaveLength(2);
+  // the summary box moves a long address to its own line
+  expect((closed.stdout + closed.stderr).replace(/[\s│]+/gu, " ").split("State pushed to origin (")).toHaveLength(2);
   expect(success(await h.a.store.read({ reference: made.reference })).version).toBe(saved.version);
   expect(success(await h.a.store.read({ reference: cohort })).placement?.kind).toBe("completed");
 }, 120_000);
