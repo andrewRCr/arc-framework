@@ -4154,3 +4154,17 @@
 - _Captured during:_ a read-through of installation and updates, first recorded on 2026-12-23 as `ddafba2c`. That
   entry's other part, keeping the comments in hook files, is being fixed on its own. Except for the switch, these were
   read in the code and not reproduced: reproduce each before fixing.
+
+### `[ ]` **Keep the Next Action that publishing writes within the Markdown line limit**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `2f77d392`
+
+- _Observation:_ `arc publish` stores a design unit's Next Action as one unwrapped line. With the text in
+  `publish-store.ts` (line 255) the meta's line is 128 characters, over the 120 limit, so the next `arc check increment`
+  that selects the meta fails `lint:md:selection` with MD013. Seen on `review-orchestration-right-sizing` right after
+  its merge. The failure names a line ARC wrote, and archiving clears it, so it only shows between publication and the
+  archive.
+- _Approach:_ Wrap narrative fields where `bullet-writers.ts` writes them, or shorten the text. Test that every Next
+  Action a lifecycle verb writes renders within the limit.
+- _Captured during:_ `review-orchestration-right-sizing`, landing
