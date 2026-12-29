@@ -356,6 +356,12 @@ Interrupted links are recovered by proving the copy and path share both device a
 A path on another inode keeps its own mapping and leaves the copy available. Current open-conflict knowledge advances
 independently of the displaced file's rendering snapshot.
 
+A stop after a swap's first write and before its move leaves an entry describing a version its file never showed. The
+sweep, write-back, a refresh, and the check before a checkout's removal each give such an entry back the rendering its
+aside record kept, so a conflict nobody has seen stays open and is drawn. They do so only where that swap made no copy
+and either its staged file still waits or the path holds what the swap was to move. Without that proof the entry stays
+as recorded.
+
 `aside-moves.ts` makes a swap's two moves, the rename into the aside folder and the link onto the path, inside the
 bounded retry, since a reader holding the file without sharing delete access refuses them for a moment on Windows. Each
 reads the links in the path's folders again just before it acts, and yields to one with its remedy; the swap still moves

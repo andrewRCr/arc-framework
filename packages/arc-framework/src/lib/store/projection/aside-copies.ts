@@ -2,7 +2,7 @@
  * The rules every reader of an aside copy applies: what it holds, whether its path has moved on since its swap, and the
  * one step that checks a copy and deletes, keeps, or drops it.
  */
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Remedy } from "../refusal.js";
 import { nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js";
@@ -10,7 +10,8 @@ import { retriedMoves, type SwapMoves } from "./aside-moves.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
 import { readStat, sameProjectionFile } from "./change-detection.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
-import type { AsideCopyRecord, RecordEntry } from "./index-schema.js";
+import type { AsideCopyRecord, ProjectionIndex, RecordEntry } from "./index-schema.js";
+import { withProjectionEntry } from "./index-memory.js";
 import { gateRead, SYSTEM_READ_GATE, type ReadGateDependencies, type ReadGateVerdict } from "./read-gate.js";
 import { unshownConflicts } from "./held-conflicts.js";
 import { parseStampedFile } from "./stamp.js";
@@ -265,6 +266,40 @@ async function deleted(input: AsideCopySettling, entry: RecordEntry): Promise<Co
     if (stat?.type === "file" && stat.size === 0n) return { kind: "kept", entry, answer: "empty" };
   }
   return { kind: "deleted", entry: await deleteAsideCopy({ checkout, path, entry, copy: input.copy.name, checkpoint: input.checkpoint }) };
+}
+
+/**
+ * give an entry back the rendering its file still shows where a stop came before the swap moved that file: the new
+ * version was recorded but never installed, so what it would have shown, such as a conflict, has not been seen. the swap
+ * made no copy, and either the new version still waits in the aside folder or the path holds what was to be moved.
+ * @returns the entry with that rendering, or as it was where nothing proves the file was never moved
+ */
+export async function restoreUnmovedRendering(checkout: string, path: string, entry: RecordEntry, format: ObjectFormat): Promise<RecordEntry> {
+  const copy = entry.copies.at(-1);
+  if (copy === undefined || !entry.pending || entry.stat === null || copy.linked !== entry.written) return entry;
+  if (await readStat(join(checkout, copy.name)) !== null) return entry;
+  const held = await readStat(join(checkout, path));
+  if (held?.type !== "file" || held.ino === entry.stat.ino) return entry;
+  const holding = await readPathHolding(join(checkout, path), format);
+  const unmoved = holding.kind === "file" && holding.blob === copy.moving || await waitsStaged(checkout, dirname(copy.name), entry.stat.ino);
+  return unmoved ? restoreCopyRendering(entry, copy) : entry;
+}
+
+/** give one path's entry back the rendering its file still shows, as {@link restoreUnmovedRendering} finds it */
+export async function restoreUnmovedFile(checkout: string, index: ProjectionIndex, path: string, format: ObjectFormat): Promise<ProjectionIndex> {
+  const entry = index.entries[path];
+  if (entry?.kind !== "record") return index;
+  const restored = await restoreUnmovedRendering(checkout, path, entry, format);
+  return restored === entry ? index : withProjectionEntry(index, path, restored);
+}
+
+/** whether a path's aside folder holds the staged file with this identity, which a swap removes once it is linked */
+async function waitsStaged(checkout: string, folder: string, ino: bigint): Promise<boolean> {
+  if (await readStat(join(checkout, folder)) === null) return false;
+  for (const name of await readdir(join(checkout, folder))) {
+    if (parseAsideFile(`${folder}/${name}`)?.role === "staged" && (await readStat(join(checkout, folder, name)))?.ino === ino) return true;
+  }
+  return false;
 }
 
 /** Restore the mapping only when a copy's own bytes return to its path; current conflict evidence keeps advancing. */

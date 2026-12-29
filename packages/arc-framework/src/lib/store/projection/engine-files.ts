@@ -23,6 +23,7 @@ import type { ProjectionResolution } from "./save-resolution.js";
 import { relockOpenedProjectionFiles } from "./save-relock.js";
 import type { ProjectionFileWriteObservation } from "./file-write-observation.js";
 import { hasUnfinishedArchiveRecording } from "./paths.js";
+import { restoreUnmovedFile } from "./aside-copies.js";
 
 /** Check walked files, using short-lived start observations only until any recovery mutates files or publishes. */
 export async function writeBackProjectionFiles(root: ProjectionRootState, initial: ProjectionIndex, files: readonly string[],
@@ -40,7 +41,8 @@ export async function writeBackProjectionFiles(root: ProjectionRootState, initia
   const walked = [...new Set([...files, ...adoptionRetries(root, initial)])].sort();
   const paths = selected === undefined || target?.accepted ? walked : [...new Set([...walked, selected])].sort();
   for (const path of paths.filter(path => root.blockedByLink(path) === null)) {
-    const checked = await checkFileAtPath(root, index, path, reference, observations?.get(path), observe);
+    const current = await restoreUnmovedFile(root.checkout, index, path, root.context.format);
+    const checked = await checkFileAtPath(root, current, path, reference, observations?.get(path), observe);
     index = checked.index;
     if (checked.reobserve) observations = undefined;
     if (checked.edited) { root.unsent.add(path); pending.push(path); }
