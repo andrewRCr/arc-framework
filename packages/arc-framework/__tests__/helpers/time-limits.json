@@ -155,6 +155,25 @@
         "darwin"
       ],
       "revision": "342c25b801272e8eb8d582132f83ded7a0a07af8"
+    },
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "binding",
+        "file": "__tests__/integration/review-pass-allocation.test.ts",
+        "name": "COMPETING_ADMISSION_CASE_TIMEOUT"
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/integration/review-pass-allocation.test.ts",
+        "name": "COMPETING_ADMISSION_WINDOW"
+      },
+      "platforms": [
+        "linux",
+        "win32",
+        "darwin"
+      ],
+      "revision": "b05ce5c51430ca05bd54f9b49a406a7b6c65453a"
     }
   ],
   "derivation": {

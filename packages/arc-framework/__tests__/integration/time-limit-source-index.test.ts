@@ -228,6 +228,7 @@ it("resolves every ordered pair the table records, each side to the source's dec
   const gate = "__tests__/integration/gate-qualification.test.ts";
   const race = "__tests__/e2e/true-race.ts";
   const writer = "__tests__/integration/helpers/store-process-time-limits.test.ts";
+  const allocation = "__tests__/integration/review-pass-allocation.test.ts";
   const every = ["linux", "win32", "darwin"];
 
   expect(reviewed.unresolved).toEqual([]);
@@ -241,5 +242,7 @@ it("resolves every ordered pair the table records, each side to the source's dec
     { outer: binding(race, "BARRIER_WAIT_TIMEOUT_MS"), inner: binding(race, "DEFAULT_READY_TIMEOUT_MS"),
       platforms: every },
     { outer: binding(writer, "REF_WRITER_LIMIT"), inner: binding(writer, "MALFORMED_REPORT_BOUND"), platforms: every },
+    { outer: binding(allocation, "COMPETING_ADMISSION_CASE_TIMEOUT"),
+      inner: binding(allocation, "COMPETING_ADMISSION_WINDOW"), platforms: every },
   ]);
 });
