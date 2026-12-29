@@ -192,8 +192,7 @@ account, the repair after a split, and an inbox entry that a direction entry cov
   adds beneath it (F15): the document then reads as in conflict, and nothing is lost.
 
 **The check of those fixes** found 7 more things, and all 7 held at source: 1 major and 6 minor as graded there. Six
-were fixed and one was left. A third pass over the whole spec, one past the usual limit, comes next, because pass 2
-still found majors in text pass 1 had read.
+were fixed and one was left.
 
 - **Fixed.** Both refusals of an entry named as the one that stays give the same remedy. The merge is called safe with
   the right base only: with any other, an entry the other copy added or put back can read as removed. A repair counts
@@ -202,6 +201,21 @@ still found majors in text pass 1 had read.
   direction document.
 
 - **Left as it is.** Typing a date in the file confirms the order, because the whole order is in front of the person.
+
+**Pass 3,** over the whole spec, was one past the usual two, because pass 2 still found majors in text pass 1 had read.
+It found 11 things, and all 11 held at source: 2 major and 9 minor as graded there. Nine were fixed and two were left.
+The full passes found 10, 5 and 2 majors, and no fourth is planned. None of the 11 changed how orders merge, where the
+documents are stored or what ARC changes by itself.
+
+- **Fixed.** Conflicts follow the project inbox's rules, with one difference: nothing stored comes from a line-by-line
+  merge. The rule pass 2 added had also banned the refresh of a file that already shows a conflict. `--under none` takes
+  an entry out of its outcome. The way back to an older build deletes the direction files with the index. Every message
+  names a command that works on the document it is about. A unit running in no entry is flagged, as the draft says. An
+  open conflict's read is stated once for the whole cost table. The decision record keeps the case where both copies end
+  with one order.
+
+- **Left as they are.** Two copies near the size limit that a sync merges past it, which every entry list allows today.
+  A design unit named as one of the two documents is in commands.
 
 ## For whoever grounds the spec
 
