@@ -109,6 +109,22 @@ describe("adding ARC's hooks to a commented configuration", () => {
     expect(await integrateHooks(detection, applied.read, applied.write)).toEqual([]);
     expect(applied.file.writes).toBe(0);
   });
+
+  it("adds nothing to another event that shares its commands", async () => {
+    const original = "post-checkout:\n  commands: &checks\n    lint:\n      run: npm test\npre-commit:\n  commands: *checks\n";
+    const { file, read, write } = memoryFile(original);
+    const [message = ""] = await integrateHooks(lefthook, read, write);
+    expect(file).toEqual({ content: original, writes: 0 });
+    expect(yaml.load(message.slice(message.indexOf("\n\n")))).toMatchObject({ "pre-commit": { commands: { "arc-pre-commit": {} } } });
+  });
+
+  it("shows only the entries that are missing", async () => {
+    const original = `pre-commit: {commands: {arc-pre-commit: {run: ./mine.sh, env: {TOKEN: ours}}}}\npre-push: {commands: {}}\n`;
+    const { read, write } = memoryFile(original);
+    const [message = ""] = await integrateHooks(lefthook, read, write);
+    expect(message).toContain("arc-pre-push");
+    expect(message).not.toContain("mine.sh");
+  });
 });
 
 describe("upgrading ARC's entries in a commented configuration", () => {
@@ -162,5 +178,35 @@ repos:
     const report = await upgradeGeneratedHooks(lefthook, read, write);
     expect(file).toEqual({ content: original, writes: 0 });
     expect(report).toEqual({ files: [], instructions: [], warnings: [expect.stringContaining("use_stdin: true")] });
+  });
+
+  it("leaves a command alone that is shared with another place in the file", async () => {
+    const original = `ours: &push\n  run: ${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}\npre-push:\n  commands:\n    arc-pre-push: *push\n`;
+    const { file, read, write } = memoryFile(original);
+    expect(await upgradeGeneratedHooks(lefthook, read, write)).toMatchObject({ files: [], warnings: [expect.stringContaining("use_stdin: true")] });
+    expect(file).toEqual({ content: original, writes: 0 });
+  });
+
+  it("keeps a comment beside a filter it would remove, and shows only the hook to change", async () => {
+    const original = `default_install_hook_types: [pre-commit, commit-msg, pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: arc-commit-msg
+        entry: ${ARC_GIT_HOOKS_DIR}/commit-msg
+        files: ^$  # why it never matched
+        stages: [commit-msg]
+  - repo: local
+    hooks:
+      - id: arc-pre-push
+        entry: ./mine.sh
+`;
+    const { file, read, write } = memoryFile(original);
+    const { files, warnings: [unrecognized, manual = ""] } = await upgradeGeneratedHooks(preCommit, read, write);
+    expect(file).toEqual({ content: original, writes: 0 });
+    expect(files).toEqual([]);
+    expect(unrecognized).toContain("arc-pre-push is not a recognized generated entry");
+    expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local",
+      hooks: [{ id: "arc-commit-msg", entry: `${ARC_GIT_HOOKS_DIR}/commit-msg`, stages: ["commit-msg"] }] }] });
   });
 });

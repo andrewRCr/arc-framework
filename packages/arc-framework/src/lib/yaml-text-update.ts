@@ -16,8 +16,28 @@ interface TextEdit { start: number; end: number; text: string }
 
 type YamlRecord = Record<string, unknown>;
 
+/** a byte-order mark, which YAML allows before the first line */
+const BYTE_ORDER_MARK = "\uFEFF";
+
 /** more edits than any hook configuration needs, so an edit that changes nothing can't repeat forever */
 const EDIT_LIMIT = 100;
+
+/**
+ * read YAML text into content that can be changed one place at a time. a value the file shares between places comes back as
+ * a copy at each, so changing one leaves the others alone.
+ *
+ * @param text - the file's current text
+ * @returns what the text says, or an empty map when it says nothing
+ */
+export function readYaml(text: string): unknown {
+  return unshared(yaml.load(text) ?? {});
+}
+
+function unshared(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(unshared);
+  if (!isRecord(value) || value instanceof Date || value instanceof Uint8Array) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, unshared(held)]));
+}
 
 /**
  * edit YAML text so that it reads as the wanted content. comments, blank lines and formatting outside the changed entries
@@ -28,6 +48,10 @@ const EDIT_LIMIT = 100;
  * @returns the edited text, or null when an entry can't be changed on its own
  */
 export function updateYamlText(text: string, wanted: YamlRecord): string | null {
+  if (text.startsWith(BYTE_ORDER_MARK)) {
+    const updated = updateYamlText(text.slice(1), wanted);
+    return updated === null ? null : BYTE_ORDER_MARK + updated;
+  }
   try {
     let current = text;
     for (let count = 0; count < EDIT_LIMIT; count++) {
@@ -96,15 +120,16 @@ function filling(text: string, pair: Pair, key: string, value: unknown): TextEdi
   if (!isCollection(pair.value)) return insertion(text, endOf(text, pair), content);
   const range = pair.value.range;
   if (!range || text.slice(range[0], range[1]).includes("\n")) return null;
-  const end = lineEnd(text, range[1]), added = insertion(text, end, content);
-  return { start: text.slice(0, range[0]).trimEnd().length, end, text: text.slice(range[1], end) + added.text };
+  const line = range[0] - columnOf(text, range[0]), end = lineEnd(text, range[1]), added = insertion(text, end, content);
+  return { start: line + text.slice(line, range[0]).trimEnd().length, end, text: text.slice(range[1], end) + added.text };
 }
 
+/** take out an entry's own lines, unless a comment would go with them */
 function removal(text: string, map: YAMLMap, pair: Pair | undefined): TextEdit | null {
   const key = startOf(pair?.key);
   if (map.flow === true || pair === undefined || key === null) return null;
-  const start = key - columnOf(text, key);
-  return text.slice(start, key).trim() === "" ? { start, end: endOf(text, pair), text: "" } : null;
+  const start = key - columnOf(text, key), end = endOf(text, pair);
+  return text.slice(start, key).trim() === "" && !/\s#/u.test(text.slice(key, end)) ? { start, end, text: "" } : null;
 }
 
 function sequenceEdit(text: string, sequence: YAMLSeq, present: unknown[], wanted: unknown[]): TextEdit | null {
@@ -117,7 +142,9 @@ function sequenceEdit(text: string, sequence: YAMLSeq, present: unknown[], wante
     if (end === undefined || added.some((value) => typeof value === "object")) return null;
     return { start: end, end, text: added.map((value) => `, ${dumpLines(value).join("\n")}`).join("") };
   }
-  const dash = text.lastIndexOf("-", first - 1), column = columnOf(text, dash);
+  const dash = startOf(sequence);
+  if (dash === null || text[dash] !== "-") return null;
+  const column = columnOf(text, dash);
   const gap = text.slice(dash, first).includes("\n") ? 2 : first - dash;
   const items = added.flatMap((value) => indent(dumpLines(value), gap).map((line, index) => index === 0 ? `-${line.slice(1)}` : line));
   return insertion(text, pastOwnComments(text, endOf(text, sequence), column), indent(items, column));

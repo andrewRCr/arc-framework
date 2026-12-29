@@ -17,12 +17,13 @@
  */
 
 import { join, posix } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import yaml from "js-yaml";
 import { INTERNAL_DIR_SEGMENTS } from "./constants.js";
 import type { HookManagerResult } from "./hook-manager.js";
 import { resolveArcPath } from "./layout/index.js";
 import type { ReadFileFn, WriteFileFn } from "./template/index.js";
-import { updateYamlText } from "./yaml-text-update.js";
+import { readYaml, updateYamlText } from "./yaml-text-update.js";
 
 /** Relative path from repo root to the installed ARC Git hooks. */
 export const ARC_GIT_HOOKS_DIR = posix.join(
@@ -59,19 +60,15 @@ export async function upgradeGeneratedHooks(
   const report: HookUpgradeReport = { files: [], warnings: [], instructions: [] };
   if (detection.manager === "husky") return report;
   try {
-    const content = await readFile(detection.configPath), parsed: unknown = yaml.load(content) ?? {};
+    const content = await readFile(detection.configPath), parsed = readYaml(content);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("expected a configuration mapping");
-    const config = parsed as LefthookConfig & PreCommitConfig;
-    const changed = detection.manager === "lefthook" ? upgradeLefthookDispatch(config, report, detection.configPath)
+    const config = parsed as LefthookConfig & PreCommitConfig, isLefthook = detection.manager === "lefthook";
+    const changed = isLefthook ? upgradeLefthookDispatch(config, report, detection.configPath)
       : upgradePreCommitDispatch(config, report, detection.configPath);
     if (!changed) return report;
-    const updated = updateYamlText(content, config);
-    if (updated === null) {
-      report.warnings.push(manualEntries(detection.configPath, detection.manager === "lefthook" ? lefthookEntries(config) : preCommitEntries(config)));
-      return report;
-    }
-    await writeFile(detection.configPath, updated);
-    report.files.push(detection.configPath);
+    const unsaved = await writeOrReport(detection.configPath, content, config, isLefthook ? lefthookEntries : preCommitEntries, writeFile);
+    report.warnings.push(...unsaved);
+    if (unsaved.length === 0) report.files.push(detection.configPath);
   } catch (cause) {
     report.instructions = [];
     report.warnings.push(`${detection.configPath}: could not upgrade hook configuration (${cause instanceof Error ? cause.message : String(cause)}); repair the configuration and retry arc update.`);
@@ -267,7 +264,7 @@ async function integrateLefthook(
   writeFile: WriteFileFn,
 ): Promise<string[]> {
   const content = await readFile(configPath);
-  const config = (yaml.load(content) ?? {}) as LefthookConfig;
+  const config = readYaml(content) as LefthookConfig;
 
   let changed = false;
   for (const [event, name, command] of ARC_LEFTHOOK_COMMANDS) {
@@ -279,11 +276,11 @@ async function integrateLefthook(
   return changed ? writeOrReport(configPath, content, config, lefthookEntries, writeFile) : [];
 }
 
-/** the ARC commands a Lefthook configuration holds, without anything else in it */
-function lefthookEntries(config: LefthookConfig): LefthookConfig {
+/** the ARC commands that a wanted Lefthook configuration adds or changes */
+function lefthookEntries(config: LefthookConfig, present: LefthookConfig): LefthookConfig {
   return Object.fromEntries(ARC_LEFTHOOK_COMMANDS.flatMap(([event, name]) => {
     const command = config[event]?.commands?.[name];
-    return command === undefined ? [] : [[event, { commands: { [name]: command } }]];
+    return isDeepStrictEqual(command, present[event]?.commands?.[name]) ? [] : [[event, { commands: { [name]: command } }]];
   }));
 }
 
@@ -292,10 +289,10 @@ function lefthookEntries(config: LefthookConfig): LefthookConfig {
  * @returns nothing when saved; otherwise the entries to add by hand, with the file left as it was
  */
 async function writeOrReport<Config extends Record<string, unknown>>(
-  configPath: string, content: string, config: Config, entriesOf: (config: Config) => Config, writeFile: WriteFileFn,
+  configPath: string, content: string, config: Config, entriesOf: (config: Config, present: Config) => Config, writeFile: WriteFileFn,
 ): Promise<string[]> {
   const updated = updateYamlText(content, config);
-  if (updated === null) return [manualEntries(configPath, entriesOf(config))];
+  if (updated === null) return [manualEntries(configPath, entriesOf(config, readYaml(content) as Config))];
   await writeFile(configPath, updated);
   return [];
 }
@@ -371,7 +368,7 @@ async function integratePreCommit(
   writeFile: WriteFileFn,
 ): Promise<string[]> {
   const content = await readFile(configPath);
-  const config = (yaml.load(content) ?? {}) as PreCommitConfig;
+  const config = readYaml(content) as PreCommitConfig;
 
   if (!config.repos) {
     config.repos = [];
@@ -405,9 +402,13 @@ async function integratePreCommit(
   return hookTypesChanged ? [...report, "Run pre-commit install to activate the configured Git hook types."] : report;
 }
 
-/** the ARC hooks a pre-commit configuration holds and the hook types to install, without anything else in it */
-function preCommitEntries(config: PreCommitConfig): PreCommitConfig {
-  const ids = new Set(ARC_PRE_COMMIT_HOOKS.map(({ id }) => id));
-  const hooks = (config.repos ?? []).filter(({ repo }) => repo === "local").flatMap((repo) => repo.hooks ?? []).filter(({ id }) => ids.has(id));
-  return { default_install_hook_types: config.default_install_hook_types, repos: [{ repo: "local", hooks }] };
+/** the ARC hooks and the hook types to install that a wanted pre-commit configuration adds or changes */
+function preCommitEntries(config: PreCommitConfig, present: PreCommitConfig): PreCommitConfig {
+  const localHooks = ({ repos }: PreCommitConfig): PreCommitHook[] => (repos ?? []).filter(({ repo }) => repo === "local").flatMap((repo) => repo.hooks ?? []);
+  const held = localHooks(present), hooks = localHooks(config).filter((hook) => !held.some((other) => isDeepStrictEqual(hook, other)));
+  const types = config.default_install_hook_types;
+  return {
+    ...(isDeepStrictEqual(types, present.default_install_hook_types) ? {} : { default_install_hook_types: types }),
+    ...(hooks.length === 0 ? {} : { repos: [{ repo: "local", hooks }] }),
+  };
 }
