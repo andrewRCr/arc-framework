@@ -4112,3 +4112,20 @@
 - _Approach:_ on a reused request that is not a draft, read the lock and convert it where the lock asks for a draft.
   Test the failed conversion and the retry.
 - _Captured during:_ the review of `autonomy-levels`' amended spec.
+
+### `[ ]` **Say which fixes get a fresh read, in the change gate's review terms**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `a2459ef6`
+
+- _Kind:_ Fix
+- _Area:_ Errands and inbox
+- _Waits on:_ `review-orchestration-right-sizing`, which writes this text
+
+- _Observation:_ `run-errand`'s change gate promises "a fresh read of each approved fix". No read is owed where the fix
+  changes nothing review covers (`codeFixReadRemedy` returns none when coverage carries) or where review is switched off
+  (`readPerformedFixClosure`). A person approving the review terms is told more than ARC does.
+- _Approach:_ word it by what review orders, such as "a fresh read of each approved fix that needs one". The file is
+  nearly at its size limit, so it needs a cut of the same length. `autonomy-levels`' confirmation shows this gate's
+  words and follows by itself.
+- _Captured during:_ the review of `autonomy-levels`' amended spec.
