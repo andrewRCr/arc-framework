@@ -476,23 +476,23 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
           no read. Every command that writes a list passes it that result, a start, an abandon and a partial close
           included.
 
-### `[ ]` **5.3 Housekeeping asks only for decisions — D2.8, D3.2**
+### `[x]` **5.3 Housekeeping asks only for decisions — D2.8, D3.2**
 
 - _Goal:_ A person is asked once in a triage, only about what needs a person, and everything else is carried out and
   reported.
 
-    - `[ ]` **5.3.a Plan a triage from the one read**
+    - `[x]` **5.3.a Plan a triage from the one read**
         - A queue that cannot be read hides which entries are queued, so its repair comes before any move.
 
-    - `[ ]` **5.3.b Ask once, then carry it out**
+    - `[x]` **5.3.b Ask once, then carry it out**
         - A late edit that only adds text is carried without asking. The design names a stop only for one that could drop
           work already routed.
         - A fold is always in the ask, a note that adds one line included.
 
-    - `[ ]` **5.3.c Review the project inbox, ten at a time**
+    - `[x]` **5.3.c Review the project inbox, ten at a time**
         - The four reports come from the review read itself.
 
-    - `[ ]` **5.3.d Say so in the `arc-housekeep` skill**
+    - `[x]` **5.3.d Say so in the `arc-housekeep` skill**
         - The skill names both steps and leaves the rest to the workflow.
 
 - _Outcome:_ `inbox-workflow-requests.e2e.test.ts` takes the commands and requests from the workflow's text and runs them
