@@ -129,19 +129,12 @@ that then lands under that approval or says what holds it.
 - _Goal:_ A finished review reads as settled whatever ARC makes of a required check, and a branch that names no required
   check still waits for its own runs.
 
-    - Outside a delivery, and only where the check reading would hold the result, `readStatusHostChecks`
-      (`scripts/review-gate/status-composition.ts`) also reads whether the branch names a required check. The reducer in
-      `status.ts` uses that where it now returns `checks-pending` or `blocked` ahead of `settled`. It reads no verdict.
-    - Beside that reducer, `blockedStatusRead` builds the answer for a status read that failed, and its retry keeps an
-      extra review the caller chose (`carryReviewStatusRetry`). The retry for rules that cannot be read keeps the call's
-      options the same way.
-    - A delivery's own status reaches that same place, not only a selected member's, so it is told apart by its
-      `conjunction`.
-    - Build `test-first` (one behavior at a time):
-        - with a required check named, a pending, failed or unavailable reading gives `settled` and is still reported
-        - with none named, each gives today's result
-        - rules that cannot be read give `status-unavailable`, with a retry that keeps an extra review the caller chose
-        - a green reading makes no rules read
+    - Outside a delivery, `readStatusHostChecks`, now in `scripts/review-gate/status-host-checks.ts`, asks the branch's
+      rules whether they name a required check, and only where the check reading would hold the result.
+    - `status-check-gate.ts` applies the answer at the reducer's last gate. A named check lets a finished review read as
+      `settled`, with the check reading still reported; where none is named, today's results stand; rules that cannot be
+      read give `status-unavailable`, whose retry keeps the caller's own choices.
+    - A delivery's own status is told apart by its `conjunction` and keeps its reads and results.
 
 ### `[ ]` **2.2 The wait for a merge — D4**
 
