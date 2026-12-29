@@ -163,8 +163,8 @@ task.
   review and checks, which the merge ask does not catch today either.
 - **Before it is switched on,** the test § Success Signal names passes, the repairs to today's overlap read have landed
   (project inbox `eaf24b5e`), and the two reads that still load the whole saved state are narrowed (project inbox
-  `f9354e0e`; § The merge given ahead, cost). The replay is rerun weekly as merges are added. The first merge made this
-  way also waits for a repair to how review records a result, which the project manager names when it lands.
+  `f9354e0e`; cost, below). The replay is rerun weekly as merges are added. The first merge made this way also waits for
+  a repair to how review records a result, which the project manager names when it lands.
 - **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
   have been given, with the reason for each that fell back to an ask. The list is built if at least a third fell back
   and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today. The count reads merges
@@ -174,11 +174,11 @@ task.
   overlap read, which is the one `arc errand check` makes today (`runStoreErrandOverlap`) with a fetch before it, and
   grows with the work items in flight and their checkouts. None of that runs at session start, in status or in a
   projection refresh. What grows with finished Errands is the archive: a log archives with its Errand. Two reads still
-  load the whole saved state (`captureRefViewState`), a full rebuild and a refresh in `cohort` view or after an
-  incomplete owner listing, and each would read every archived log. So the step is not switched on, and no log is
+  load the whole saved state (`captureRefViewState`), a saved-state listing and a full rebuild
+  (`planProjectionRebuild`), and each would read every archived log. So the step is not switched on, and no log is
   written outside a test store, until those two are narrowed (project inbox `f9354e0e`). What remains after that is one
-  file name and one format entry for each finished Errand that held a word, about 125 bytes, in listings and folder
-  metadata those commands already read. That is half of what `spec-autonomy-levels.md` D2.10 accepts for a granted
+  file name and one format entry for each finished Errand that held a word, in listings and folder metadata those
+  commands already read. That is about half of the 250 bytes `spec-autonomy-levels.md` D2.10 accepts for a granted
   Errand's grant and log, reached here by Errands with no grant, and it is accepted on the same terms. The build shows
   the bound with a test that seeds finished Errands holding a log, for one set and for twice as many, over the commands
   the project's cost rule names.
@@ -203,8 +203,8 @@ markers, the always-loaded brief's vocabulary line, `DEV-RULES.ARC` § Scaled Pr
 
 That record is the ADR disposition of every decision in § The merge given ahead: a new ADR this unit delivers, with
 ADR-051's annotation as an amendment. It covers which asks give the word, what a word names and covers, where it lives,
-what ends it, the conditions, how a hold applies and the limits. The starting size of 400 lines takes none, as a value a
-setting carries.
+what ends it, the conditions, how a hold applies, the limits and the cost it accepts. The starting size of 400 lines
+takes none, as a value a setting carries, and neither does the order in which the step is switched on.
 
 ## Scope Boundary (Won't Do)
 
@@ -243,12 +243,12 @@ setting carries.
   evidence (`creditedLook`, `codeBar`);
 - the host's review verdict as a condition the merge command reads itself, where today `arc review status` reads it
   (`hostReviewStatus`);
-- which results of the comparison halt the merge with the word standing and which end it (`reconcile-first`,
-  `could-not-run`), and the same for each unreadable result;
+- which results of the comparison, and which unreadable results, fall on each side of the conditions' rule: the word
+  stands and no ask comes, or the word ends (`reconcile-first`, `could-not-run`);
 - the overlap read's shortfalls that `autonomy-levels`' draft review found, each an instance of the rule: a warning or
   an unreadable inventory (`deriveStoreInFlight`); a local head that differs from its tracking ref
   (`projectInFlightToOverlapRoster`); the two probes reading different tips (`committedMatches`, `uncommittedMatches`),
-  which the read sees, reads again, and fails on a tip that keeps moving; and the three repairs of `eaf24b5e`;
+  which the read sees, reads again, and fails on a tip that keeps moving; and the repairs of `eaf24b5e`;
 - two more instances: a missing identity answered with an empty list (`handleErrandCheck`), and no target path classed
   as code answered with an empty list (`runStoreErrandOverlap`);
 - the merge's result is read by its `state`, since a stopped `arc errand merge` can exit 0 (capture `4fe4a65d`), and the
