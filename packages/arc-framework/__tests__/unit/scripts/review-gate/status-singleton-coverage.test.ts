@@ -5,14 +5,18 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { canonicalDigest } from "../../../../src/lib/kernel/index.js";
 import { readConfigSettings } from "../../../../src/lib/config/status-reader.js";
+import { createReviewOutcomePort } from "../../../../src/lib/store/kinds/review/outcome/access.js";
+import { ReviewOutcomeSchema } from "../../../../src/lib/store/kinds/review/outcome/schema.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot }
   from "../../../../src/lib/work-unit/candidate-attestation.js";
 import { createStandardReviewReservation } from "../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { deriveReviewNextPassContext } from "../../../../src/scripts/review-gate/policy/review-next-pass.js";
 import { resolveReviewPolicy } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { readOwedCompletePass } from "../../../../src/scripts/review-gate/runtime/owed-complete-pass.js";
 import { composePublishedSingletonReview } from "../../../../src/scripts/review-gate/status-singleton.js";
 import { composeSingletonReviewObligation, resolveReviewStatus, type RoutedReviewObligation } from "../../../../src/scripts/review-gate/status.js";
 import { createHostedHandleFixture } from "../../../fixtures/hosted-review.js";
+import { localOutcome } from "../../../fixtures/review-outcome.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 
 const roots: string[] = [];
@@ -40,6 +44,27 @@ const reservation = createStandardReviewReservation({ candidateId: attestation.c
   sources: ["codex-pr", "delegated-agent"], target: { kind: "pinned-head", repository: target.repository, headSha: target.headSha },
   obligation: standardReview });
 const nextPassContext = { completePasses: 0, convergence: "unconverged" as const, responseDue: false, incremental: null };
+
+it("reads the complete pass named by closure while respecting an independent blocker", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "arc-singleton-owed-pass-")); roots.push(cwd);
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "review.standard_sources: [delegated-agent]\n");
+  const { store, workItem: owner } = await boundWorkItem();
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ outcome: "findings", findings: [{ findingId: "wrong-default",
+    severity: "major", locus: "source.ts:1", evidenceUrlOrId: "source.ts:1", sourceOrdinal: 1 }] }));
+  await createReviewOutcomePort(store, owner).create(outcome);
+  const { headSha } = outcome.target;
+  const owed = { kind: "code-read-owed" as const, headSha,
+    remedy: "The last complete pass and its fixes' reads found something critical or major. Run another complete pass at "
+      + "this head, or obtain an Owner-accepted stop, then retry." };
+  const closure = { retired: [], blockers: [owed], codeBar: { completeProducerId: outcome.attemptId,
+    throughProducerId: outcome.attemptId, critical: 0, major: 1, localFixReads: false } };
+  const input = { cwd, store, owner, closure, headSha };
+  await expect(readOwedCompletePass(input)).resolves.toMatchObject({ sources: ["delegated-agent"], terms: { retrigger: "full-final" } });
+  await expect(readOwedCompletePass({ ...input, closure: { ...closure, blockers: [owed, { ...owed,
+    remedy: "Resolve the failed local review before retrying this act." }] } })).resolves.toBeUndefined();
+});
+
 function coveragePolicy(sources: readonly string[] = reservation.sources) {
   const policy = resolveReviewPolicy({ schemaVersion: 1, target: handle.target, lane: "standard", standardReview,
     sources, maxPasses: 4, completedPasses: 1, nextPassContext,

@@ -45,10 +45,7 @@ import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision
 import { owesCriteriaMarks } from "./landing-reads.js";
 import { criteriaStandSince, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
-import { owedCompletePassTerms } from "./owed-complete-pass.js";
-
-const OWED_COMPLETE_PASS = "The last complete pass and its fixes' reads found something critical or major. Run another complete pass at "
-  + "this head, or obtain an Owner-accepted stop, then retry.";
+import { OWED_COMPLETE_PASS_REMEDY, owedCompletePassTerms } from "./owed-complete-pass.js";
 
 type CriteriaLaunch = Extract<ReviewLaunch, { artifacts: unknown }>;
 
@@ -462,7 +459,7 @@ Promise<ReviewClosure["blockers"]> {
   if (owedCompletePassTerms(bar, complete) === undefined) return [];
   const { settings } = await readConfigSettings(input.cwd);
   return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0 ? []
-    : [{ kind: "code-read-owed", headSha, remedy: OWED_COMPLETE_PASS }];
+    : [{ kind: "code-read-owed", headSha, remedy: OWED_COMPLETE_PASS_REMEDY }];
 }
 
 function closureHeadMoved(): ReviewOwnerSelectionError {

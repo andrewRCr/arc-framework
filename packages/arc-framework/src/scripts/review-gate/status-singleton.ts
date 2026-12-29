@@ -21,7 +21,7 @@ import {
 import type { HostedReservationDischarge, HostedReservationDischargeReader } from
   "./policy/hosted-reservation-discharge.js";
 import { createSingletonStandardReviewReservation, type StandardReviewReservationV1 } from "./policy/integration-boundary-locus.js";
-import { readOwedCompletePass, type OwedCompletePass } from "./runtime/owed-complete-pass.js";
+import { isOwedCompletePassBlocker, readOwedCompletePass, type OwedCompletePass } from "./runtime/owed-complete-pass.js";
 import { composeSingletonReviewObligation, type RoutedReviewObligation } from "./status.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
@@ -400,14 +400,14 @@ async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSi
   // with review off an unread difference owes nothing, while an approved fix keeps the read it was given
   const laterRead = outstanding === "difference" && sources.length === 0 ? undefined : outstanding;
   // a code read ordered first by the closure keeps its route, including when fresh marks follow it
-  const [blocker] = closure.blockers;
+  const blocker = closure.blockers.find(candidate => !isOwedCompletePassBlocker(candidate, headSha));
   const otherwiseBlocked = blocker !== undefined && blocker.kind !== "code-fix-read-owed"
     && !(blocker.kind === "code-read-owed" && (blocker.laterRead !== undefined || closure.owedOnPullRequest !== undefined));
   if (laterRead === undefined || otherwiseBlocked) {
     const coordinates = { cwd: input.cwd, store: bound.store, owner: input.workItem, closure, headSha };
     const owedPass = await readOwedCompletePass(coordinates);
     const heldPass = input.boundary.reservation === null ? await readHeldSingletonPass(coordinates) : undefined;
-    return { owedPass, heldPass, blocker, owedRead: closure.owedOnPullRequest,
+    return { owedPass, heldPass, blocker: blocker ?? closure.blockers[0], owedRead: closure.owedOnPullRequest,
       owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
   }
   const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
