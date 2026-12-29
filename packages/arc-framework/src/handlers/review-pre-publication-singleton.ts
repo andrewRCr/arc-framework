@@ -128,7 +128,7 @@ function callRemedies(input: Pick<SingletonPrePublicationInput, "judgment" | "ow
     criteria: blocker => claimed ? criteriaRecordRemedy(owner.name, blocker) : criteriaReturnRemedy(argv(), blocker),
     ...(claimed || codeOpen ? {} : { findings: blocker => criteriaFindingsRemedy(blocker, launches.readsLocally) }),
     criteriaWalk: remedy => launchStep(remedy, { judgment, launches }, { purpose: "criteria-walk" }),
-    localRead: (remedy, complete) => localReadStep(remedy, { judgment, launches }, complete),
+    localRead: (remedy, complete) => localReadStep(remedy, { judgment, launches, closure }, complete),
     pullRequestRead: () => launchStep("The read this head owes runs on the pull request, and starts from a launch here, "
       + "which takes a fix round's reference where the session holds one.", { judgment, launches }),
     reentry: () => reviewContinuation({ invariant: "The obligation this refusal reports first has its result.",
@@ -308,7 +308,7 @@ async function readyResult(boundary: SingletonPublicationBoundary, closure: Revi
   { branch, repositoryId }: Pick<SingletonPrePublicationObservation, "branch" | "repositoryId">) {
   const [verificationTask, landingReads] = await Promise.all([
     projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner)),
-    readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure,
+    readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure, checkout: input,
       headSha: boundary.headSha, returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
   ]);
   const returned = landingReads?.criteria?.state === "returned" ? input.returnedCriteria : undefined;

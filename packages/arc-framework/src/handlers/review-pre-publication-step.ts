@@ -19,7 +19,7 @@ import type { ReviewResolveEnvelope } from "../scripts/review-gate/policy/review
 import { REVIEW_SOURCE_CAPABILITIES } from "../scripts/review-gate/policy/review-source-eligibility.js";
 import { LocalReviewRoutingInputSchema } from "../scripts/review-gate/policy/routing-schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
-import { closureStopOffer, PREPARE_SUPPLY } from "../scripts/review-gate/review-resolve-continuations.js";
+import { closureStopOffer, localReadInvocation, PREPARE_SUPPLY } from "../scripts/review-gate/review-resolve-continuations.js";
 import type { ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
 
 const LAUNCH_ARGV = ["arc", "review", "launch", "-"] as const;
@@ -94,10 +94,12 @@ function launchMembers(judgment: ReviewPrePublicationJudgment, launches: UnitLau
  * @param call - The call's judgments, and the unit's launches.
  * @param complete - Whether the read is the whole pass the Owner holds, whose coverage is already chosen.
  */
-export function localReadStep(invariant: string, call: { judgment: ReviewPrePublicationJudgment; launches: UnitLaunches },
+export function localReadStep(invariant: string, call: { judgment: ReviewPrePublicationJudgment; launches: UnitLaunches; closure?: ReviewClosure },
   complete: boolean): ReviewContinuation {
   const facts = routingFacts(call.judgment.changeSet);
-  const policyJudgment = laneJudgments(call.judgment);
+  const { invocation, ...judgments } = laneJudgments(call.judgment);
+  const held = complete ? call.closure?.blockers.find(blocker => blocker.kind === "additional-pass-owed") : undefined;
+  const policyJudgment = { ...judgments, invocation: localReadInvocation(invocation), additionalPassAuthorization: held?.localAuthorization };
   return reviewContinuation({ invariant, correction: "Prepare the local read", argv: LOCAL_PREPARE_ARGV,
     stdin: { schemaVersion: 1, launch: launchMembers(call.judgment, call.launches), ...(facts === undefined ? {} : { routingFacts: facts }),
       ...(Object.values(policyJudgment).every(value => value === undefined) ? {} : { policyJudgment }),

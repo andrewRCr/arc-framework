@@ -87,7 +87,7 @@ async function checkout(standardSources = "delegated-agent", publication: "none"
 
 type Fixture = Awaited<ReturnType<typeof checkout>>;
 type Read = "criteria" | "code";
-const finding = { findingId: "report:F1", severity: "minor" as const, locus: `${reviewed}:1`, evidenceUrlOrId: "review:report:F1" };
+const finding = { findingId: "report F1", severity: "minor" as const, locus: `${reviewed}:1`, evidenceUrlOrId: "review:report-F1" };
 
 function readerBarrier() {
   let release!: () => void;
@@ -187,8 +187,10 @@ function jointProposal(source: ReductionFindingsPayload["responseSource"] | { ki
   };
 }
 
-it.each(["criteria", "code"] as const)("recovers one joint reply when the %s read returns first", async first => {
-  const f = await checkout();
+it.each([
+  ["criteria", "delegated-agent"], ["code", "delegated-agent"], ["code", "codex-pr, delegated-agent"],
+] as const)("recovers one joint reply when %s returns first with %s configured", async (first, sources) => {
+  const f = await checkout(sources);
   const { criteria, source } = await codeAndCriteria(f, first);
   const request = jointProposal(source, criteria);
   const onlyCode = await f.review(["respond"], { ...request, criteria: undefined });
@@ -234,6 +236,21 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   const advanced = readResult(await f.cli(withResultJson(released.continuation.argv.slice(1)),
     { ...released.continuation.stdin, verifiedFix: { checkResult } }), 0);
   expect(advanced).toMatchObject({ state: "singleton-advanced" });
+  if (sources.includes("codex-pr")) {
+    const lost = readResult(await f.cli(withResultJson(released.continuation.argv.slice(1)),
+      { ...released.continuation.stdin, verifiedFix: { checkResult }, localCodeReaderUnavailable: true }), 0);
+    expect(lost).toMatchObject({
+      continuation: { choiceCondition: "If the Owner accepts a stop." },
+      retry: { choiceCondition: "If the Owner takes the complete hosted pass.", stdin: { localCodeReaderUnavailable: true } },
+    });
+    const { argv, stdin } = lost.continuation;
+    expect(readResult(await f.cli(withResultJson(argv.slice(1)), stdin), 0)).toMatchObject({
+      state: "offered", payload: { offer: { fixes: expect.arrayContaining([
+        expect.objectContaining({ kind: "code", findingIds: [finding.findingId] }),
+        { kind: "criteria", pass: 1, findingIds: criteria.dispositions.map(row => row.findingId) },
+      ]) } },
+    });
+  }
   if (release.payload.criteriaFixFindingIds !== undefined) {
     const pass = release.payload.criteriaRecord?.key.number;
     const headSha = await f.git("rev-parse", "HEAD");
@@ -251,8 +268,12 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
     expect(launched).toMatchObject({ state: "recorded", payload: { launch: {
       binding: { singleton: { headSha } }, criteriaFixWitness, criteriaRead: { fixesOf: pass },
     } } });
+    expect(launched.payload.launch).not.toHaveProperty("owedCodeRead");
     const rechecked = readResult(await f.cli(withResultJson(advanced.retry.argv.slice(1)), advanced.retry.stdin), 0);
-    expect(rechecked.closure.blockers).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "criteria-fix-read-owed" })]));
+    expect(rechecked.closure.blockers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "criteria-fix-read-owed" }),
+      expect.objectContaining({ kind: "code-fix-read-owed", laterRead: { kind: "local", source: "delegated-agent" } }),
+    ]));
     expect(rechecked.closure.blockers).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: "criteria-fix-unperformed" })]));
   }
   expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");
@@ -419,6 +440,7 @@ it("shows the local code read and release steps when only the criteria findings 
     laneOffer: { major: 1, critical: 0, closeOnLocalFixReads: true } });
   const report = ask.payload.dispositionReportText;
   expect.soft(ask.payload.provisionalPassAssessment.fixReader).toMatchObject({ kind: "local", source: "delegated-agent" });
+  expect.soft(report).toContain("After the fix: a bounded criteria read and a short local code read by the delegated agent.");
   expect.soft(report).not.toContain("where the fixed-head comparison calls for a read");
   expect.soft(report).toContain("Close the lane if the local fix reads are clean.");
   expect.soft(report).toMatch(/Approve: .*commit → push\?$/);
@@ -483,10 +505,14 @@ it("asks what a criteria fix changes once the design unit is published, at a hea
   expect(ask.continuation.supply).toContainEqual(expect.objectContaining({ path: ["reply", "postPublicationFixAnswers"] }));
 }, caseLimitMs);
 
-it("launches the bounded criteria read and records the answers from a criteria release's fix round", async () => {
-  const f = await checkout("", "open");
-  const request = await criteriaOnlyLook(f, "skipped");
+it.each(["clean", "skipped", "reader lost"] as const)("launches an approved fix round (code read: %s)", async code => {
+  const f = await checkout(code === "skipped" ? "" : "codex-pr, delegated-agent", "open");
+  const look = await criteriaOnlyLook(f, code === "skipped" ? code : "clean");
+  const request = code === "reader lost" ? { ...look, localCodeReaderUnavailable: true } : look;
   const ask = readResult(await f.review(["respond"], request), 0);
+  const reader = ask.payload.criteriaFixRead.code;
+  expect(reader === null ? null : { kind: reader.kind, source: reader.source ?? reader.sources[0] }).toEqual({ clean: { kind: "local", source: "delegated-agent" }, skipped: null,
+    "reader lost": { kind: "hosted", source: "codex-pr" } }[code]);
   expect(ask.payload.postPublicationFixQuestions).toEqual([{ read: "criteria", findingId: "coverage:F1" }]);
   const { reference, revision } = ask.payload.ask;
   const release = readResult(await f.review(["respond"], { ...request, reply: { action: "approve", reference, revision,
@@ -512,11 +538,19 @@ it("launches the bounded criteria read and records the answers from a criteria r
   const respondRefused = readResult(await f.review(["respond"], { schemaVersion: 1, fixRound }), 1);
   expect(respondRefused, JSON.stringify(respondRefused)).toMatchObject({
     error: { message: expect.stringContaining("releases only criteria fixes") },
-    remedy: { argv: ["arc", "review", "launch", "-"], stdin: release.continuation.stdin },
+    remedy: { argv: ["arc", "review", "launch", "-"] },
   });
-  const launchInput = { ...respondRefused.remedy.stdin, ...launchSizing(sizing), marks: [] };
-  const launchArgv = withResultJson(respondRefused.remedy.argv.slice(1));
+  const launchInput = { ...release.continuation.stdin, ...launchSizing(sizing), marks: [] };
+  const launchArgv = withResultJson(release.continuation.argv.slice(1));
   const launched = readResult(await f.cli(launchArgv, launchInput), 0);
+  expect("owedCodeRead" in launched.payload.launch, "expected a hosted read only where the local reader is lost").toBe(code === "reader lost");
+  if (code === "clean") expect(release.continuation.stdin).toMatchObject({ codeSource: "delegated-agent" });
+  expect(respondRefused.remedy.stdin).toEqual(release.continuation.stdin);
+  // a reader lost only after the approval is carried too, so the launch brings the choice of another back to the Owner
+  if (code === "clean") {
+    expect(readResult(await f.review(["respond"], { schemaVersion: 1, fixRound, localCodeReaderUnavailable: true }), 1))
+      .toMatchObject({ remedy: { stdin: { codeSource: "delegated-agent", localCodeReaderUnavailable: true } } });
+  }
   // the fix changed no criterion, so the launch keeps the earlier mark
   expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded", payload: { launch: {
     criteriaMarking: "re-mark-after-read", criteria: [{ state: "[x]", evidence: reviewed }],
@@ -587,7 +621,8 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
     passBudget: { completePasses: code === "clean" ? 1 : 0, ceiling: 4 },
   } });
   expect(ask.payload.dispositionReportText).toContain(code === "clean" ? "**Code read** · 0 findings" : "**Code read** · skipped");
-  expect(ask.payload.dispositionReportText).toContain("**Decisions**\n- After the fix: a bounded criteria read.");
+  const codeFixRead = code === "clean" ? "a short local code read by the delegated agent" : "no code read";
+  expect(ask.payload.dispositionReportText).toContain(`**Decisions**\n- After the fix: a bounded criteria read and ${codeFixRead}.`);
   expect(ask.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   const { reference, revision } = ask.payload.ask;
   const change = { read: "criteria", findingId: "coverage:F1", disposition: "fix", account: "Add the direct coverage check." };
@@ -642,6 +677,10 @@ it("keeps the offered base tip for a criteria stop when the fix needs a complete
     dispositionReportText: expect.stringContaining("Run another complete review past the limit."),
   } });
   const originalStop = ask.payload.stopPreview.offer;
+  expect(ask.payload.dispositionReportText).toContain(
+    "After the fix: a bounded criteria read and a complete pull-request review by Codex past the limit.");
+  expect(ask.payload.dispositionReportText).toContain(
+    `The stop is measured from ${originalStop.baseRef} at ${f.mergeBase.slice(0, 8)}, relies on the session's record of what the fixes changed, and excludes later pull-request findings.`);
   await f.advanceBase();
   const approved = readResult(await f.respond({ ...ask.continuation.stdin, reply: { ...ask.continuation.stdin.reply, groupIds: ["criteria"],
     approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },

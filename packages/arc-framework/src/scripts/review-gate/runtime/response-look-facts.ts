@@ -4,7 +4,7 @@ import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decisi
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
-import { listLiveReviewLaunches, readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
+import { activeReviewLaunches, listRepositoryReviewLaunches, readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
@@ -132,9 +132,10 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
     if (authority.status !== "found") return undefined;
     const outcome = authority.outcome.value;
     const requestId = reviewOutcomeLaunchRequestId(outcome);
-    const matching = requestId === null ? undefined : (await listLiveReviewLaunches(input.store, owner))
-      .find(({ value }) => value.repositoryId === result.repositoryId && value.codeRead?.requestId === requestId);
-    return { outcome, launch: matching?.value };
+    const launch = requestId === null ? undefined : activeReviewLaunches(
+      await listRepositoryReviewLaunches(input.store, owner, result.repositoryId),
+    ).reverse().find(value => value.codeRead?.requestId === requestId);
+    return { outcome, launch };
   };
   const readProposalCriteriaLaunch = async (result: ReviewResult): Promise<string | undefined> => {
     const launch = (await readLaunch(result))?.launch;

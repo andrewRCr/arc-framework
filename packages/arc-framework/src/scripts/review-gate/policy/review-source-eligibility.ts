@@ -117,7 +117,19 @@ export function laterReadRemedy(source: LaterReviewSource): string {
 type SourceSelectionRequest = Pick<ReviewPolicyRequest, "invocation" | "sources" | "selectionSources" | "configuredSources"
   | "nextPassContext" | "chosenCoverage" | "heldAdditionalPass" | "laterReadSource"> & {
     target?: ReviewPolicyRequest["target"]; scopeSelection?: ReviewPolicyRequest["scopeSelection"]; localCodeReaderUnavailable?: true;
+    completedPasses?: number;
   };
+
+function firstHostedSelection(request: SourceSelectionRequest, ordered: readonly string[], forced?: string): ReviewSourceSelection | undefined {
+  if (request.localCodeReaderUnavailable !== true || request.heldAdditionalPass === true || request.nextPassContext?.laterRead !== undefined
+    || (request.completedPasses ?? request.nextPassContext?.completePasses ?? 0) > 0
+    || request.scopeSelection?.mode === "chunked" || request.chosenCoverage === "incremental") return undefined;
+  const sources = ordered.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const start = forced === undefined ? 0 : sources.indexOf(forced);
+  if (start < 0 || sources.length === 0) return undefined;
+  // the first eligible hosted source keeps its place even before publication
+  return { sources: sources.slice(start), refusal: null };
+}
 
 function laterReviewSelection(request: SourceSelectionRequest, configured: readonly string[], forced?: string): ReviewSourceSelection {
   const laterRead = selectLaterReviewSource({ sources: request.nextPassContext?.completePassSources ?? configured, hasPullRequest: request.target?.pullRequest != null,
@@ -165,7 +177,8 @@ export function selectReviewSources(request: SourceSelectionRequest): ReviewSour
   // a held pass reads the whole change where it can run, so no rule for a fix's or a difference's read picks its source
   const later = request.heldAdditionalPass === true ? undefined : request.nextPassContext;
   if (request.localCodeReaderUnavailable === true || later?.laterRead !== undefined) {
-    return laterReviewSelection(request, configured, request.laterReadSource ?? forced);
+    return firstHostedSelection(request, selection, forced)
+      ?? laterReviewSelection(request, configured, request.laterReadSource ?? forced);
   }
   if (later?.incremental?.basis === "delta-check") {
     return selectDeltaReviewSources(configured, forced);

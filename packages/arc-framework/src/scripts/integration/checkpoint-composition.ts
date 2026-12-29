@@ -105,7 +105,7 @@ import {
 } from "../review-gate/policy/hosted-reservation-discharge.js";
 import { readStoredDeliveryReviewMemberTermini } from "../review-gate/runtime/native-member-terminus.js";
 import { readSingletonLandingClosure } from "../review-gate/runtime/review-closure.js";
-import { readLandingReads } from "../review-gate/runtime/landing-reads.js";
+import { readMergeLandingReads } from "../review-gate/runtime/landing-reads.js";
 import { readQualifyingLandingFixes } from "../review-gate/readiness-completion.js";
 import type { ResolvedDeliveryReviewMemberTerminus } from
   "../review-gate/policy/review-terminus.js";
@@ -647,7 +647,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return null;
       const [repositoryId, { boundary }] = await Promise.all([input.projectId(), singletonSnapshot(input.workItem.name)]);
       const headSha = boundary?.schemaVersion === 3 ? boundary.headSha : undefined;
-      return readLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId, headSha, closure });
+      return readMergeLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId, headSha, closure, checkout: input });
     },
     openBaseMerge: async workUnit => {
       const expectedBranch = singletonBranches.get(workUnit);

@@ -497,8 +497,8 @@ included. Where no reader can run a routed review, it is the only way on.
    > earlier approval to fix, commit or run a pass is not that answer.
 
 3. **Record it** with the printed acceptance, giving `judgment.covers` and `judgment.reason` in the Owner's own words,
-   and `fixRound` where the offer's text names a round. An offer carried by a look's ask prints no acceptance: once the
-   reply is recorded, send
+   and any unlaunched `fixRound` a covered approval returned. An offer carried by a look's ask prints no acceptance: once
+   the reply is recorded, send
    `{"schemaVersion": 1, "action": "accept", "offerReference": "<it>", "judgment": {"mode": "owner-accepted", …}}` with
    the `offerReference` in `payload.stopOffer.payload`. Add any `payload.fixRound` the reply returned as `fixRound`.
 4. **Return** to the calling step, which reads the stop from its record.

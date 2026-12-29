@@ -149,8 +149,11 @@ it.each(["singleton", "errand"] as const)("reports the cancelled dispatch beside
   const deps: RespondCommandDependencies = dependencies(records);
   deps.usesLaunchedAuthority = async () => true;
   deps.resolveActiveErrand = async () => vehicleKind === "errand" ? activeErrandBinding() : null;
-  const cancelled = [{ launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", headSha: records.target.headSha,
-    operationId: "cancelled-operation" }];
+  const first = { launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", headSha: records.target.headSha,
+    operationId: `local-${"a".repeat(64)}` };
+  const cancelled = vehicleKind === "singleton" ? [first] : [first, {
+    ...first, launchId: "e09731dd-4ee6-4d94-9901-5899a1b679d3", operationId: `local-${"b".repeat(64)}`,
+  }];
   const codeBar = { completeProducerId: "complete-look", throughProducerId: "credited-look", critical: 0, major: 1, localFixReads: true };
   const disclosure = "The reviewer read working-notes.md, which may hold the author's notes.";
   Object.assign(deps, { readProposalClosure: async () => ({ cancelled, codeBar }), readProposalDisclosure: async () => disclosure });
@@ -158,9 +161,12 @@ it.each(["singleton", "errand"] as const)("reports the cancelled dispatch beside
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(response.payload).toMatchObject({ closure: { cancelled, codeBar } });
   const text = response.payload.dispositionReportText;
-  expect(text).toContain(`${disclosure}\n\n1 local review was cancelled before it returned a result.`);
+  const commit = first.headSha.slice(0, 8);
+  const review = vehicleKind === "singleton" ? `The local review at ${commit} was`
+    : `The local reviews at ${commit} (aaaaaaaa), ${commit} (bbbbbbbb) were`;
+  expect(text).toContain(`${disclosure}\n\n${review} cancelled before a result was recorded.`);
   expect(text).not.toMatch(reviewReportIdentity);
-  expect(text).not.toContain("cancelled-operation");
+  expect(text).not.toContain(first.operationId);
   expect(text).not.toContain("credited-look");
 });
 
@@ -200,6 +206,8 @@ it.each(["singleton", "errand"] as const)("shows the stop's independent base and
   expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   expect(response.payload.dispositionReportText).toContain(
     `Or stop here: accept the change with its fixes unread.${vehicleKind === "errand" ? " It also ends the extra review chosen earlier." : ""}`);
+  expect(response.payload.dispositionReportText).toContain(
+    `The stop is measured from ${offer.baseRef} at ${pair.diffBaseSha.slice(0, 8)}, relies on the session's record of what the fixes changed, and excludes later pull-request findings.`);
 });
 
 it.each([
@@ -268,7 +276,7 @@ it.each([
   expect(response.payload).not.toHaveProperty("disclosureLine");
 });
 
-it("ties an amended criteria read to the earlier code input without claiming delivery of the design", async () => {
+it("shows when the standing local review was given an earlier design", async () => {
   const records = fixture();
   const deps = dependencies(records);
   const launchId = "6e8f3410-6b70-43a3-8470-aaf48c31ae0d";
@@ -285,6 +293,7 @@ it("ties an amended criteria read to the earlier code input without claiming del
   }] });
   expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   expect(response.payload.dispositionReportText).toContain("The earlier local code read was given Git coordinates.");
+  expect(response.payload.dispositionReportText).toContain("The earlier code review was given an earlier version of the design.");
 });
 
 it("shows the three cited looks at a recurrence stop", async () => {
@@ -307,23 +316,24 @@ it("shows the three cited looks at a recurrence stop", async () => {
   expect(response.payload.provisionalPassAssessment.recurrenceStops?.[0]?.looks).toHaveLength(3);
 });
 
-it("names the earlier producer of a cited finding and refuses a citation that producer cannot resolve", async () => {
+it("names the earlier pass of a cited finding and refuses a citation that producer cannot resolve", async () => {
   const records = fixture();
   const deps: RespondCommandDependencies = dependencies(records);
   const resultReader = deps.resultReader;
   const current = await resultReader.readResult(records.operation.operationId);
-  const earlier = { ...current, producerId: "earlier-look", findings: [{ ...records.finding, findingId: "earlier:F1" }] };
+  const earlierFindingId = "earlier:default-value";
+  const earlier = { ...current, producerId: "earlier-look", findings: [{ ...records.finding, findingId: earlierFindingId }] };
   deps.resultReader = { readResult: id => id === earlier.producerId ? Promise.resolve(earlier) : resultReader.readResult(id) };
   const request = proposalRequest(records);
   const citing = (earlierFindingId: string) => ({ ...request, report: { ...request.report,
     earlierFindings: [{ findingId: records.finding.findingId, producerId: earlier.producerId, earlierFindingId }],
   } });
   await expect(respondToReviewCommand(citing("missing"), deps)).rejects.toThrow(/earlier-look.*missing.*Retry/isu);
-  const response = await respondToReviewCommand(citing("earlier:F1"), deps);
+  const response = await respondToReviewCommand(citing(earlierFindingId), deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
-  expect(response.payload.dispositionReportText).toContain(" · repeats an earlier finding\n");
+  expect(response.payload.dispositionReportText).toContain(" · repeats F1 from complete pass 1\n");
   expect(response.payload.dispositionReportText).not.toContain("earlier-look");
-  expect(response.payload).toMatchObject({ earlierFindings: citing("earlier:F1").report.earlierFindings });
+  expect(response.payload).toMatchObject({ earlierFindings: citing(earlierFindingId).report.earlierFindings });
 });
 
 it("renders each group with its producer and resolves identical finding identities in the two reads", async () => {

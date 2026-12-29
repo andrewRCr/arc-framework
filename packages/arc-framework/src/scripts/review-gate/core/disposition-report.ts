@@ -9,7 +9,7 @@ import {
 } from "./finding-records.js";
 import { findingLabels, orderReportEntries, renderFindingsEvidence, renderFindingsReport, type FindingsReportInput,
   type ReportEntry, type ReportStyle } from "./findings-report.js";
-import type { ReviewEarlierFinding, ReviewFindingGroup, ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
+import type { ReviewFindingGroup, ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
 
 /** a provider may have written any of a code review's text, so none of it is shown as Markdown */
 const CODE_REVIEW_STYLE: ReportStyle = { text: escapeReviewFindingDisplayText, markdown: false,
@@ -30,7 +30,7 @@ interface DispositionReportInput extends Omit<FindingsReportInput, "entries" | "
   groups?: readonly ReviewFindingGroup[];
   fails?: readonly { findingId: string; fails: string }[];
   tags?: ReviewFixTags;
-  earlierFindings?: readonly ReviewEarlierFinding[];
+  earlierFindingNotes?: ReadonlyMap<string, string>;
   /** one class per verified finding; supplying them adds the trigger column */
   triggers?: ReviewTriggers;
 }
@@ -68,7 +68,7 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
       fails: input.fails?.find(anchor => anchor.findingId === item.findingId)?.fails,
       tag: input.tags?.find(note => note.findingId === item.findingId)?.tag,
       trigger: input.triggers?.find(note => note.findingId === item.findingId)?.class,
-      repeatsEarlierFinding: input.earlierFindings?.some(note => note.findingId === item.findingId),
+      earlierFindingNote: input.earlierFindingNotes?.get(item.findingId),
     };
   }));
 }

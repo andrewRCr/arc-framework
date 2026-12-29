@@ -11,6 +11,7 @@ import { escapeReviewFindingDisplayText } from "../core/finding-records.js";
 import { approvalQuestion, findingLabels, gradeCounts, plural } from "../core/findings-report.js";
 import { ReviewAskReplyError } from "../core/review-response-ask.js";
 import { criticalMajorSeries, trendLooks } from "../policy/next-pass-offer-text.js";
+import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
 import { projectProvisionalPassAssessment, type ProvisionalStandardPassFacts } from "./provisional-pass-assessment.js";
 import type { ReviewResponseLaneOffer } from "../core/provisional-pass-assessment.js";
 import type { ReviewResult } from "../core/review-result.js";
@@ -60,6 +61,7 @@ interface ProposedResponseReportInput extends ResponseStopFacts, ResponseCriteri
   producerFindings: readonly NormalizedReviewFinding[];
   assessment: ReturnType<typeof projectProvisionalPassAssessment>;
   report: ReviewReportInput;
+  earlierProducers?: ReadonlyMap<string, ReviewResult>;
   standardFacts: ProvisionalStandardPassFacts | undefined;
   closure?: ReviewProposalClosure;
   disclosure?: string | null;
@@ -70,14 +72,24 @@ function reportHeader(input: ProposedResponseReportInput): { title: string; deta
   return { title: input.assessment.positionText, details: gradeCounts(input.proposal.dispositionSet.findings) };
 }
 
+/** name the code read that follows a criteria fix */
+export function criteriaFixCodeRead(reader: LaterReviewSource | null, atCeiling: boolean): string {
+  if (reader === null || reader.kind === "accepted-stop") return "no code read";
+  if (reader.kind === "local") return "a short local code read by the delegated agent";
+  const providers = reader.sources.map(source => source === "codex-pr" ? "Codex" : "CodeRabbit").join(" or ");
+  return `a complete pull-request review by ${providers}${atCeiling ? " past the limit" : ""}`;
+}
+
 /** the looks after the fix and the choices open to the approver */
 function reportDecisions(input: ProposedResponseReportInput, labels: ReadonlyMap<string, string>): string[] {
-  const { nextActivityText: next, laneOffer, recurrenceStops } = input.assessment;
+  const { nextActivityText, fixReader, capPosition, laneOffer, recurrenceStops } = input.assessment;
   const recommendation = input.report.successorRecommendation;
   const criteriaRead = input.criteria?.dispositions.some(finding => finding.action === "fix") === true
     ? "a bounded criteria read" : null;
-  const nextRead = input.assessment.fixReader?.kind === "accepted-stop"
-    ? "an accepted stop is needed to continue" : next;
+  // a code fix's consequence names its own read, so only a criteria fix alone still needs one named here
+  const next = nextActivityText ?? (criteriaRead === null || fixReader === undefined ? null
+    : criteriaFixCodeRead(fixReader, capPosition !== "below-ceiling"));
+  const nextRead = fixReader?.kind === "accepted-stop" ? "an accepted stop is needed to continue" : next;
   const activity = [criteriaRead, nextRead].filter(read => read !== null).join(" and ");
   const recurrences = (recurrenceStops ?? []).map(({ cause, looks }) => {
     const current = looks.find(({ producerId }) => producerId === input.result?.producerId);
@@ -116,25 +128,32 @@ export function renderResponseChoices(laneOffer: ReviewResponseLaneOffer | undef
     ...(laneOffer?.closeOnLocalFixReads === true ? ["Close the lane if the local fix reads are clean."] : []),
   ];
   if (offer === undefined) return choices;
-  const unread = offer.fixes.length > 0 || stopPreview !== undefined ? "with its fixes unread" : "without another complete review";
+  const takesFixes = offer.fixes.length > 0 || stopPreview !== undefined;
+  const unread = takesFixes ? "with its fixes unread" : "without another complete review";
   const count = stopUnconfirmedCriteria?.length ?? 0;
   const criteria = count === 0 ? "" : ` and ${count === 1 ? "1 success criterion" : `${count} success criteria`} unconfirmed`;
   const held = offer.heldPass === undefined ? "" : " It also ends the extra review chosen earlier.";
   const stop = choices.length === 0 ? "Stop here: accept" : "Or stop here: accept";
-  return [...choices, `${stop} the change ${unread}${criteria}.${held}`];
+  const evidence = takesFixes ? ", relies on the session's record of what the fixes changed," : "";
+  const terms = `The stop is measured from ${offer.baseRef} at ${offer.pair.diffBaseSha.slice(0, 8)}${evidence} and excludes later pull-request findings.`;
+  return [...choices, `${stop} the change ${unread}${criteria}.${held} ${terms}`];
 }
 
 /** put review outcomes that carry no choice beside the reviewer's disclosure */
 export function renderResponseReviewNotes({ refusedHostedCompletion, closure }: ResponseHostedFacts & {
   closure?: ReviewProposalClosure;
 }): string[] {
-  const cancelled = closure?.cancelled?.length ?? 0;
+  const cancelled = closure?.cancelled ?? [];
+  const entries = cancelled.map(({ headSha, operationId }) => ({ commit: headSha.slice(0, 8), operationId }));
+  const reviews = entries.map(entry => entries.some(other => other !== entry && other.commit === entry.commit)
+    ? `${entry.commit} (${entry.operationId.replace(/^local-/u, "").slice(0, 8)})` : entry.commit);
+  const cancellation = reviews.length === 1 ? `The local review at ${reviews[0]} was`
+    : `The local reviews at ${reviews.join(", ")} were`;
   return [
     ...(refusedHostedCompletion === undefined ? [] : [
       "A pull-request review was refused after it finished. It used one of the allowed reviews and covers nothing.",
     ]),
-    ...(cancelled === 0 ? [] : [`${plural(cancelled, "local review")} ${cancelled === 1 ? "was" : "were"} cancelled before `
-      + `${cancelled === 1 ? "it returned a result" : "they returned results"}.`]),
+    ...(reviews.length === 0 ? [] : [`${cancellation} cancelled before a result was recorded.`]),
   ];
 }
 
@@ -241,13 +260,13 @@ export async function requireConcludedProposalCriteria(result: ReviewResult,
     + "result alongside the code proposal, then reply to that joint ask.");
 }
 
-/** verify each producer-qualified citation without trying to match findings by wording */
-export async function verifyEarlierFindingReferences(
+/** read the producers that resolve each earlier finding citation */
+export async function readEarlierFindingProducers(
   citations: readonly ReviewEarlierFinding[] | undefined, current: ReviewResult, reader: ReviewResultReader,
-): Promise<void> {
-  if (citations === undefined) return;
-  const ids = new Set(current.findings.map(finding => finding.findingId));
+): Promise<ReadonlyMap<string, ReviewResult>> {
   const producers = new Map<string, ReviewResult>();
+  if (citations === undefined) return producers;
+  const ids = new Set(current.findings.map(finding => finding.findingId));
   for (const citation of citations) {
     const { findingId, producerId, earlierFindingId } = citation;
     if (!ids.has(findingId)) throw new ReviewReportInputError(`This look has no finding ${findingId}. Correct or remove its citation and retry.`);
@@ -259,6 +278,7 @@ export async function verifyEarlierFindingReferences(
     }
     producers.set(producerId, producer);
   }
+  return producers;
 }
 
 async function readCitedProducer(producerId: string, reader: ReviewResultReader): Promise<ReviewResult | undefined> {
@@ -305,8 +325,23 @@ const HOSTED_COMPARISON_TEXT: Record<ReviewCopyInDiff, string> = {
 export function renderEarlierCodeInput({ earlierCodePasses }: ResponseCriteriaFacts): string[] {
   return (earlierCodePasses ?? []).map(pass => {
     if (pass.kind === "hosted") return `An earlier hosted reviewer was given the pull request. ${HOSTED_COMPARISON_TEXT[pass.reviewCopyInDiff]}`;
-    return pass.comparison === undefined ? "An earlier code review ran locally." : "The earlier local code read was given Git coordinates.";
+    const local = pass.comparison === undefined ? "An earlier code review ran locally." : "The earlier local code read was given Git coordinates.";
+    return `${local} The earlier code review was given an earlier version of the design.`;
   });
+}
+
+function earlierFindingNotes({ report, earlierProducers, standardFacts }: ProposedResponseReportInput): ReadonlyMap<string, string> | undefined {
+  if (report.earlierFindings === undefined) return undefined;
+  const looks = standardFacts === undefined ? [] : trendLooks(standardFacts.facts);
+  return new Map(report.earlierFindings.map(({ findingId, producerId, earlierFindingId }) => {
+    const producer = earlierProducers?.get(producerId);
+    const look = looks.find(entry => entry.producerId === producerId);
+    const admittedPass = producer?.admission.effectiveCoverage === "complete" ? `complete pass ${producer.admission.logicalPass}` : undefined;
+    const position = look?.coverage === "complete" ? `complete pass ${look.pass}` : look?.position ?? admittedPass;
+    const label = producer === undefined ? undefined : findingLabels(producer.findings).get(earlierFindingId);
+    return [findingId, position === undefined || label === undefined ? `repeats an earlier finding (${earlierFindingId})`
+      : `repeats ${label} from ${position}`];
+  }));
 }
 
 /** Render unstored report judgments beside the canonical proposal and computed lane trend. */
@@ -326,7 +361,8 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
   const reportInput = { dispositionSet: input.proposal.dispositionSet, producerFindings: input.producerFindings,
     header: reportHeader(input), decisions, closer: reportCloser(input), tags: input.report.tags,
     groups: input.report.groups?.filter(group => group.read === "code"),
-    fails: input.report.fails, earlierFindings: input.report.earlierFindings, triggers: input.report.triggers, ...(trend === undefined ? {} : { trend }) };
+    fails: input.report.fails, earlierFindingNotes: earlierFindingNotes(input),
+    triggers: input.report.triggers, ...(trend === undefined ? {} : { trend }) };
   const code = renderDispositionReport(reportInput);
   const criteria = input.criteria === undefined ? [] : [
     renderCriteriaDispositions(input.criteria, input.report.groups?.filter(group => group.read === "criteria")), "---",

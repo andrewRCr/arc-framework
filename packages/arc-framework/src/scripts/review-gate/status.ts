@@ -8,8 +8,15 @@ import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from 
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import { projectHostedIncrementalRefusal, projectReviewDriverRefusal, ReviewDriverRefusalReasonSchema, ReviewDriverRefusalSchema } from "./status-driver-refusal.js";
-import { routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
+import { carryReviewStatusRetry, reviewStatusRouteArgv, routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
 import { z } from "zod";
+import { createLiveReviewDecisionPort } from "../../lib/store/kinds/review/decision/access.js";
+import { reviewFactListingError } from "../../lib/store/kinds/review/fact-access.js";
+import type { OwnerIdentity } from "../../lib/store/identity.js";
+import { additionalPassBasis, sameAdditionalPassBasis } from "./policy/review-additional-pass.js";
+import type { ReviewInvocationContext } from "./runtime/invocation.js";
+import type { ReviewSubjectResolution } from "./core/review-subject.js";
+import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
 import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import { refineObligationLevel, ReviewStatusObligationLevelSchema, stateObligationLevel, type BoundObligationLevel }
@@ -32,7 +39,7 @@ import {
 } from "../../lib/delivery/review-vehicle.js";
 import type { DeliveryTerminalCoordinateAdvanceProof } from
   "../../lib/delivery/public-review-continuation.js";
-import { ChangeRequestTargetRefSchema } from "./change-request.js";
+import { ChangeRequestTargetRefSchema, type LocalHeadAdvance } from "./change-request.js";
 import {
   SpineRemedySchema,
   checkpointResumeArgv,
@@ -301,7 +308,7 @@ const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
 export const RoutedReviewObligationSchema = z.union([
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
     detail: z.string().min(1), closureBlocker: ReviewClosureSchema.shape.blockers.element }),
-  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
+  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton").optional(),
     detail: z.string().min(1), publicationRemedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("errand"),
     detail: z.string().min(1), openLook: OpenCodeLookSchema }),
@@ -1381,6 +1388,64 @@ export interface ReviewStatusPort {
   ): Promise<ReviewStatusObservation>;
 }
 
+/** check for the supplied choice under the exact owner before letting local status proceed */
+async function hasSavedAdditionalPass(input: ReviewInvocationContext,
+  owner: ReviewInvocationContext["workItem"], pass: ReviewAdditionalPassAuthorization): Promise<boolean> {
+  if (owner === undefined || !input.store.capabilities.stateOffBranch) return false;
+  const listing = await createLiveReviewDecisionPort(input.store, owner).list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  const basis = additionalPassBasis(pass);
+  const repositoryId = await input.projectId();
+  return listing.records.some(({ reference, value }) => {
+    if (value.lane !== pass.lane || (pass.decisionKey !== undefined && reference.key !== pass.decisionKey)) return false;
+    const { choice } = value;
+    // a held choice follows its producer or stop across heads and later pass counts
+    if (choice.kind === "held-additional-pass") return choice.repositoryId === repositoryId
+      && sameAdditionalPassBasis(choice.basis, basis);
+    if (choice.kind !== "extra-pass" || choice.precondition.kind !== "additional" || value.subject.headSha !== pass.target.headSha) return false;
+    const { precedingProducerId, targetBinding } = choice.precondition;
+    return choice.passCount === pass.completedPasses && basis?.kind === "producer" && basis.producerId === precedingProducerId
+      && (targetBinding.kind === "call-target" || (targetBinding.repository.toLowerCase() === pass.target.repository.toLowerCase()
+        && targetBinding.pullRequest === pass.target.pullRequest));
+  });
+}
+
+function unsavedAdditionalPass(advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment,
+  workUnitId: string | undefined): ReviewStatusObservation {
+  const { target, candidate } = advance;
+  const detail = "The additional review choice was not saved.";
+  const publicationQuestion = candidate === null && workUnitId !== undefined;
+  const correction = publicationQuestion ? "Give the choice at the publication question"
+    : "Run the same command again once the pull request shows this head";
+  const retry = publicationQuestion ? ["arc", "review", "pre-publication", workUnitId]
+    : reviewStatusRouteArgv({ kind: "target", target });
+  const publicationRemedy = carryReviewStatusRetry(spineRemedy(detail, correction, retry), judgment);
+  return { actualHeadSha: target.headSha, requiredChecks: "unavailable", currentBaseOid: null, baseContained: false,
+    routedObligation: { state: "blocked", detail, publicationRemedy } };
+}
+
+// stated here because importing the selection's type would bring its readers into every module that reaches status
+type LocalErrand = { readonly kind: "none" } | { readonly kind: "matched"; readonly workItem?: OwnerIdentity };
+
+/** refuse an unsaved choice when only local status can be read */
+export async function observeLocalReviewStatus<Errand extends LocalErrand>(input: ReviewInvocationContext, subject: ReviewSubjectResolution,
+  advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment | undefined,
+  readLocal: (errand?: Errand) => Promise<ReviewStatusObservation>,
+  readErrand?: () => Promise<Errand>): Promise<ReviewStatusObservation> {
+  if (judgment?.additionalPassAuthorization === undefined) return readLocal();
+  const errand = input.store.capabilities.stateOffBranch ? await readErrand?.() : undefined;
+  const owner = errand?.kind === "matched" ? errand.workItem
+    : subject.status === "resolved" ? subject.workItem ?? input.workItem : input.workItem;
+  const saved = await hasSavedAdditionalPass(input, owner, judgment.additionalPassAuthorization).catch((cause: unknown) => {
+    const error = cause instanceof Error ? cause : new Error(String(cause));
+    error.message = `The additional review choice could not be confirmed as saved. ${error.message}`;
+    throw error;
+  });
+  if (saved) return readLocal(errand);
+  return unsavedAdditionalPass(advance, judgment,
+    errand?.kind !== "matched" && subject.status === "resolved" && subject.member === null ? subject.workUnitId : undefined);
+}
+
 function projectReviewBaseMovement(observation: ReviewStatusObservation): {
   movement: z.infer<typeof ReviewStatusMovementSchema>;
   baseMovement: BaseMovementObservation | null;
@@ -1819,10 +1884,23 @@ function blockedObligationRemedy(target: z.infer<typeof ChangeRequestTargetRefSc
     ? criteriaRecordRemedy(workUnitId, obligation.closureBlocker) : reviewStatusRetryRemedy(target, obligation.detail);
 }
 
+/** the status command again for one exact target, once its reported condition is met */
 function reviewStatusRetryRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>, condition?: string): SpineRemedy {
   return spineRemedy(
     "Review status must be recomposed from an exact current target.",
     condition === undefined ? "Resolve the reported condition, then re-run" : `${condition} After addressing it, re-run`,
     ["arc", "review", "status", "--target", JSON.stringify(target)],
   );
+}
+
+/**
+ * block on what status could not read, keeping an extra review the caller chose, and what came with it, in the retry. a
+ * choice refused for what it says is left out, since the same command would be refused again
+ */
+export function blockedStatusRead(cause: unknown, { target, ...judgment }: ReviewStatusPolicyJudgment
+  & { target: z.infer<typeof ChangeRequestTargetRefSchema> }): RoutedReviewObligation {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  const refused = cause instanceof Error && "code" in cause && cause.code === "invalid-input";
+  if (refused || judgment.additionalPassAuthorization === undefined) return { state: "blocked", detail };
+  return { state: "blocked", detail, publicationRemedy: carryReviewStatusRetry(reviewStatusRetryRemedy(target, detail), judgment) };
 }

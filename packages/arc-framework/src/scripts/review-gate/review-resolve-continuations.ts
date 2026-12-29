@@ -4,10 +4,13 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
   from "./core/review-continuation.js";
 import { LAUNCH_SUPPLY, LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { stopOfferRemedy } from "./core/review-stop-continuation.js";
+import { ReviewStopRequestSchema } from "./core/review-stop-command-schema.js";
+import type { ReviewFixRound } from "./core/review-fix-round.js";
 import { composeHostedRequest, HostedRequestInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "./review-resolve-envelope.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
+import { projectReviewAdditionalPassJudgment } from "./policy/review-additional-pass.js";
 import { laterReadRemedy, type LaterReviewSource } from "./policy/review-source-eligibility.js";
 import { changeRequestOpenContinuation } from "./change-request.js";
 import { readReviewLaunchHead } from "./runtime/review-launch-source.js";
@@ -26,6 +29,7 @@ export const RESOLVE_KEPT_STATES = ["findings"] as const;
 
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
 type Result = z.infer<typeof ReviewResolveCommandEnvelopeSchema>;
+type AdditionalPassJudgment = ReturnType<typeof projectReviewAdditionalPassJudgment>;
 
 /** resolve the lane, or the act it names, again */
 export function resolveAgain(invariant: string, correction: string, request: unknown): ReviewContinuation {
@@ -38,9 +42,16 @@ export const PREPARE_SUPPLY = [
   { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
 ];
 
+/** keep the invocation only when it selects the local reader */
+export function localReadInvocation(invocation: Request["invocation"]): Request["invocation"] {
+  return invocation?.sourceId === "delegated-agent" ? invocation : undefined;
+}
+
 /** the lane judgments a resolve request carries into the local read's preparation */
-function laneJudgment(request: Request) {
-  const { scopeSelection, invocation, ceilingOverride, additionalPassAuthorization } = request;
+function laneJudgment(request: Request, held?: AdditionalPassJudgment) {
+  const { scopeSelection, ceilingOverride, additionalPassAuthorization } = request;
+  const invocation = localReadInvocation(request.invocation);
+  const additional = held ?? (additionalPassAuthorization && projectReviewAdditionalPassJudgment(additionalPassAuthorization));
   const judgment = {
     ...(scopeSelection === undefined ? {} : { scopeMode: scopeSelection.mode }),
     ...(invocation === undefined ? {} : { invocation }),
@@ -49,14 +60,15 @@ function laneJudgment(request: Request) {
       ...(ceilingOverride.decisionKey === undefined ? {} : { decisionKey: ceilingOverride.decisionKey }),
       ...(ceilingOverride.conditionalPassAuthorizationId === undefined ? {}
         : { conditionalPassAuthorizationId: ceilingOverride.conditionalPassAuthorizationId }) } }),
-    ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }),
+    ...(additional === undefined ? {} : { additionalPassAuthorization: additional }),
   };
   return Object.keys(judgment).length === 0 ? {} : { policyJudgment: judgment };
 }
 
-function prepareRead(invariant: string, request: Request, extra: { path: string[]; detail: string }[] = [], members: object = {}) {
+function prepareRead(invariant: string, request: Request, extra: { path: string[]; detail: string }[] = [], members: object = {},
+  held?: AdditionalPassJudgment) {
   return reviewContinuation({ invariant, correction: "Prepare the local read", argv: LOCAL_PREPARE_ARGV,
-    stdin: { schemaVersion: 1, ...laneJudgment(request), ...members }, supply: [...PREPARE_SUPPLY, LAUNCH_SUPPLY, ...extra] });
+    stdin: { schemaVersion: 1, ...laneJudgment(request, held), ...members }, supply: [...PREPARE_SUPPLY, LAUNCH_SUPPLY, ...extra] });
 }
 
 /** what the lane can bind about the vehicle and the choices the next launch carries */
@@ -88,10 +100,14 @@ function heldPass(closure: ReviewClosure) {
 }
 
 /** offer the stop with everything it would settle here: each fix whose read is owed, and the held pass */
-export function closureStopTerms(closure: ReviewClosure, detail: string): ReviewContinuation {
+export function closureStopTerms(closure: ReviewClosure, detail: string, criteria?: ReviewFixRound["criteria"]): ReviewContinuation {
   const fixes = closure.blockers.flatMap(blocker => blocker.kind !== "code-fix-read-owed" || blocker.findingIds === undefined ? []
     : [{ dispositionSetId: blocker.dispositionSetId, findingIds: blocker.findingIds }]);
-  return stopOfferRemedy(detail, { fixes, heldPass: heldPass(closure)?.decisionKey });
+  const stop = stopOfferRemedy(detail, { fixes, heldPass: heldPass(closure)?.decisionKey });
+  if (criteria === undefined) return stop;
+  const request = ReviewStopRequestSchema.options[0].parse(stop.stdin);
+  return { ...stop, stdin: { ...request, terms: { withdrawals: [], ...request.terms,
+    fixes: [...request.terms?.fixes ?? [], { kind: "criteria", ...criteria }] } } };
 }
 
 /** offer the accepted stop that is the only exit of a closure whose first obligation no reader can run */
@@ -122,8 +138,7 @@ export function closureStep(closure: ReviewClosure, request: Request,
   if (held === undefined || closure.blockers[0]?.kind !== "additional-pass-owed") return undefined;
   const { remedy, laterRead } = held;
   if (laterRead.kind === "local") {
-    const invocation = request.invocation?.sourceId === laterRead.source ? request.invocation : undefined;
-    return prepareRead(remedy, { ...request, invocation }, [], { coverageAdmission: { requestedCoverage: "complete" } });
+    return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } }, held.localAuthorization);
   }
   if (laterRead.kind !== "hosted" || request.target.pullRequest === null) return undefined;
   const hosted = (lane.reservation?.sources ?? lane.sources).flatMap(source => laterRead.sources.filter(reader => reader === source));

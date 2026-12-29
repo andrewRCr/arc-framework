@@ -1169,7 +1169,8 @@ it("requires the reply for a published design fix and its corrected approval", a
   expect(readResult(await f.respond(direct(first)), 1).error.message).toContain("reply to its ask");
   const initial = readResult(await approve(first), 0);
   expect(initial.state).toBe("ready-to-fix");
-  expect(readResult(await f.respond(direct(first)), 0).state).toBe("ready-to-fix");
+  expect(readResult(await f.respond(direct(first)), 1).error.message).toContain("same short approval reply");
+  expect(readResult(await approve(first), 0).payload.fixRound).toBe(initial.payload.fixRound);
   const predecessorDispositionSetId = initial.payload.dispositions.dispositionSet.dispositionSetId;
   const supersedes = { predecessorDispositionSetId, expectedFixPaths: [] };
   const corrected = readResult(await f.respond(withReviewReport({ ...request, supersedes, proposal: { ...request.proposal,
@@ -1182,6 +1183,7 @@ it("requires the reply for a published design fix and its corrected approval", a
     supersession: { status: "published", predecessorDispositionSetId },
     postPublicationFixAnswers: [{ read: "code", addsDeferral: true }],
   } });
+  expect(readResult(await f.respond(direct(corrected)), 1).error.message).toContain("same short approval reply");
   const replay = readResult(await approve(corrected), 0);
   expect(replay.payload).toMatchObject({ fixRound: successor.payload.fixRound, supersession: { status: "replayed" } });
 }, laneBarTimeout);
@@ -1203,13 +1205,16 @@ it.each(["singleton", "errand"] as const)("owes the pass the Owner takes in the 
     policyRequest: { ...policyRequest, ceilingOverride: { target: policyRequest.target, lane: "standard", ...passes } },
     conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } };
   const reply = approveScenarioResponse(ask, approved);
-  // the held pass changes the ask; the recorded approval replays with the same terms
-  for (const [answer, approval] of [["given", reply], ["given again", withReviewReport(approved)]] as const) {
-    expect(readResult(await fixture.respond(approval), 0), answer).toMatchObject({ state: "ready-to-fix" });
-    expect(await createReviewDecisionPort(fixture.store, fixture.workItem).list(), answer).toMatchObject({ status: "complete",
+  const respond = async (approval: unknown) => {
+    const response = readResult(await fixture.respond(approval), 0);
+    expect(response).toMatchObject({ state: "ready-to-fix" });
+    expect(await createReviewDecisionPort(fixture.store, fixture.workItem).list()).toMatchObject({ status: "complete",
       records: [{ value: { choice: { kind: "held-additional-pass", completedPasses: 1,
         basis: { kind: "producer", producerId: offered.payload.operationId } } } }] });
-  }
+    return response;
+  };
+  const release = await respond(reply);
+  await respond(vehicle === "singleton" ? { schemaVersion: 1, fixRound: release.payload.fixRound } : withReviewReport(approved));
   await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
   await fixture.git("commit", "-am", "Apply the approved fix");
   const headSha = await fixture.git("rev-parse", "HEAD");

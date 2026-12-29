@@ -106,7 +106,7 @@ describe("the checkpoint's review facts", () => {
     deps.readDrift = async () => unavailableBaseDrift("fetch-timeout", "main", "The fetch was bounded at 30 s.");
     const result = await run(deps);
     expect(result).toMatchObject({ state: "blocked", reason: "drift-unavailable", reviewFacts: {
-      closure: { state: "unevaluated", detail: expect.stringContaining("before") }, comparison: { state: "unevaluated" },
+      closure: { state: "unevaluated", detail: "The checkpoint returned before it could state review closure for a head that can merge." }, comparison: { state: "unevaluated" },
       heldPass: { state: "unevaluated" }, hostReview: { state: "unevaluated" }, landingFixes: { state: "unevaluated" } } });
   });
 });

@@ -37,6 +37,7 @@ export const ReviewFixRoundSchema = z.strictObject({
   criteria: CriteriaFixSelectionSchema.optional(),
   answers: ReviewLaunchPostPublicationFixesSchema.optional(),
   localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
+  codeSource: z.literal("delegated-agent").optional(),
 }).refine(round => round.code !== undefined || round.criteria !== undefined, "a fix round names a code or a criteria fix");
 export type ReviewFixRound = z.infer<typeof ReviewFixRoundSchema>;
 

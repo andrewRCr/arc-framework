@@ -33,7 +33,7 @@ import { isDesignUnitPublished } from "./design-unit-publication.js";
 import { resolveRespondLocalPolicyTarget } from "./respond-composition.js";
 import { editCriteriaDisposition } from "./response-ask-edit.js";
 import { bindResponseStopPreview, proposedCriteriaFixIds, readResponseStopOffer } from "./response-look-facts.js";
-import { renderCriteriaDispositions, renderEarlierCodeInput, renderResponseChoices, renderResponseReviewNotes,
+import { criteriaFixCodeRead, renderCriteriaDispositions, renderEarlierCodeInput, renderResponseChoices, renderResponseReviewNotes,
   SHOW_REPORT_WHOLE, withCompletePassAuthorization, withResponseStopDisclosure } from "./response-report.js";
 import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
@@ -209,7 +209,9 @@ function criteriaConsequences(lane: CriteriaLane): string[] {
   const { completePasses, ceiling } = lane.passBudget;
   const budget = `Complete code passes ${completePasses} of ${ceiling}.`;
   const decisions = [
-    ...(lane.criteriaFixRead === undefined ? [] : ["After the fix: a bounded criteria read. Recommended: read the fixes."]),
+    ...(lane.criteriaFixRead === undefined ? [] : [
+      `After the fix: a bounded criteria read and ${criteriaFixCodeRead(lane.criteriaFixRead.code, completePasses >= ceiling)}. Recommended: read the fixes.`,
+    ]),
     ...renderResponseChoices(lane.laneOffer, lane),
   ];
   return decisions.length === 0 ? [budget] : [budget,
@@ -241,8 +243,10 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   if (criteriaFixFindingIds.length === 0) return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "settled", nextAction: "none", payload });
   const { owner, repositoryId } = look.input;
   const fixes = { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds };
+  const reader = first.criteriaFixRead?.code;
+  const codeSource = reader?.kind === "local" ? reader.source : undefined;
   return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload,
-    criteriaFixFindingIds, ...releaseCriteriaFixes({ repositoryId, owner, criteria: fixes, answers,
+    criteriaFixFindingIds, codeSource, ...releaseCriteriaFixes({ repositoryId, owner, criteria: fixes, answers, codeSource,
       localCodeReaderUnavailable: request.localCodeReaderUnavailable }) } });
 }
 

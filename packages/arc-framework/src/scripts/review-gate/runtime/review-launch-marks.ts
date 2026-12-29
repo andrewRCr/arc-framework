@@ -182,8 +182,11 @@ Promise<{ latest?: SingletonLaunch; replay?: StoredReviewFact<SingletonLaunch> }
   }
   const pendingLaunch = pending.at(-1);
   const reviewOff = await movedWithReviewOff(input, latest?.value, target);
+  const markedHead = latest?.value.binding.singleton.headSha;
+  const stopLeavesMarksOwed = stop !== undefined && markedHead !== undefined
+    && markedHead !== target.headSha && markedHead !== stop.stop.value.choice.pair.headSha;
   if (pendingLaunch !== undefined) {
     await requireReviewForMarks(input, basis, target, pending, pendingLaunch, { codeStopped: stop !== undefined, reviewOff });
-  } else if (!reviewOff) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
+  } else if (!reviewOff && !stopLeavesMarksOwed) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
   return { latest: latest?.value };
 }

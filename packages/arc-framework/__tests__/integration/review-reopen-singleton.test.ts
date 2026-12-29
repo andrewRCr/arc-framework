@@ -94,7 +94,8 @@ async function publishedSingleton() {
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
   const invocation = { ...h.native, exec, workItem: owner };
   const headSha = await git("rev-parse", "HEAD");
-  await seedCriteriaWalkAt(store, owner, { repositoryId: projectId, headSha, owedCodeRead: { sources: ["codex-pr"] } });
+  await seedCriteriaWalkAt(store, owner, { repositoryId: projectId, headSha,
+    owedCodeRead: { sources: ["codex-pr"] }, skippedReads: [{ read: "criteria", reason: "no-reader" }] });
   const forbidden = (): Promise<never> => Promise.reject(new Error("tracked lifecycle access"));
   const ctx = buildExecutorContext({ cwd, store, projectId: async () => projectId, identity: "test-user", teamMode: false,
     internalTemplateDir: "/absent", io: { exec, readFile: forbidden, writeFile: forbidden, mkdir: forbidden, readDir: forbidden } });

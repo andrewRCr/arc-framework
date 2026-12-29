@@ -73,18 +73,42 @@ it("keeps the recheck beside a held pass's request that takes the fix round into
   expect(result).toMatchObject({ continuation: { argv: request.argv, stdin: { launch: { fixRound: answered } } }, retry: recheck });
 });
 
-it.each([false, true])("launches the joint fix round before rechecking the lane (hosted pass held: %s)", async held => {
-  const criteria = { pass: 1, findingIds: ["report:missing-check"] };
-  const fixed = round({ criteria });
+const criteria = { pass: 1, findingIds: ["report:missing-check"] };
+
+function resolvedJoint(codeRead: object, held = false) {
   const blockers = [{ kind: "criteria-fix-unperformed", launchId: "5f0d3c1e-2b7a-4c55-9a51-3a6f1d2c9e10",
-    headSha: fixHeadSha, ...criteria, remedy: "Record the approved fix." }, ...resolvedHosted.closure.blockers,
+    headSha: fixHeadSha, ...criteria, remedy: "Record the approved fix." },
+    { ...resolvedHosted.closure.blockers[0], laterRead: codeRead },
     ...(held ? [{ kind: "additional-pass-owed", headSha: fixHeadSha, decisionKey: dispositionSetId, laterRead,
       remedy: "Run the additional complete pass." }] : [])];
-  const resolved = { state: "closure-open", nextAction: "finish-review", continuation: recheck,
-    closure: { retired: [], blockers } };
-  const { result } = await nextLook("singleton-advanced", fixed, {}, undefined, resolved);
+  return { state: "closure-open", nextAction: "finish-review", continuation: recheck, closure: { retired: [], blockers } };
+}
+
+it.each([false, true])("launches the joint fix round before rechecking the lane (hosted pass held: %s)", async held => {
+  const fixed = round({ criteria });
+  const { result } = await nextLook("singleton-advanced", fixed, {}, undefined,
+    resolvedJoint({ kind: "local", source: "delegated-agent" }, held));
   expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "launch", "-"],
-    stdin: { purpose: "follow-up", fixRound: fixed } }, retry: recheck });
+    stdin: { purpose: "follow-up", fixRound: fixed, codeSource: "delegated-agent" } }, retry: recheck });
+});
+
+it.each([laterRead, { kind: "accepted-stop" }])("returns the joint fix to the Owner when local review becomes unavailable (%o)", async codeRead => {
+  const fixRound = round({ criteria });
+  const { result } = await nextLook("singleton-advanced", fixRound, { localCodeReaderUnavailable: true }, undefined, resolvedJoint(codeRead));
+  expect(result).toMatchObject({ continuation: {
+    argv: offered.argv, choiceCondition: "If the Owner accepts a stop.",
+    stdin: { action: "offer", terms: { fixes: [...offered.stdin.terms.fixes, { kind: "criteria", ...criteria }] } },
+  }, retry: {
+    argv: ["arc", "review", "launch", "-"], choiceCondition: "If the Owner takes the complete hosted pass.",
+    stdin: { fixRound, localCodeReaderUnavailable: true },
+  } });
+});
+
+it("carries the approval's unavailable reader into the joint launch", async () => {
+  const fixRound = round({ criteria, localCodeReaderUnavailable: true });
+  const { result } = await nextLook("singleton-advanced", fixRound, {}, undefined, resolvedJoint(laterRead));
+  expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "launch", "-"],
+    stdin: { fixRound, localCodeReaderUnavailable: true } }, retry: recheck });
 });
 
 describe("a fix whose approved local reader is lost before its read", () => {

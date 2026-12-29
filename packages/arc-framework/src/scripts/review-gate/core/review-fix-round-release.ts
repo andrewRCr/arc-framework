@@ -46,6 +46,7 @@ export function releaseCriteriaFixes(input: {
   criteria: NonNullable<ReviewFixRound["criteria"]>;
   answers?: ReviewFixRound["answers"];
   localCodeReaderUnavailable?: true;
+  codeSource?: ReviewFixRound["codeSource"];
 }): { fixRound: string; commitMessage: string } {
   return { fixRound: bindReviewFixRound(input),
     commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", input.owner), criteria: input.criteria }) };

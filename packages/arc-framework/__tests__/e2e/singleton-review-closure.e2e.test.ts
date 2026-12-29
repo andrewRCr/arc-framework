@@ -359,6 +359,26 @@ it.each([false, true])("blocks publication and landing on a pending look (resume
   if (handle !== undefined) await expectLandingSuccess(f, handle);
 }, testTimeout);
 
+it.each([2, 3])("routes the published singleton's complete pass after deferring a major finding with a limit of %i", async ceiling => {
+  const f = await singleton({ adopt: false, ceiling });
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  expect((await boundary(f)).boundary).toMatchObject({ reservation: null });
+  const prepared = await prepareRead(f.review, { ...additionalRead(f.head, f.prior.attemptId), routingFacts: f.routing }, "complete");
+  await attestRead(f.review, prepared, "published-complete-read", retainedPath);
+  await approveScenarioFinding(f, prepared, retainedPath, "test-user", "defer");
+  expect((await f.outcome(prepared.operationId))?.value).toMatchObject({ effectiveCoverage: "complete",
+    requirement: { retrigger: "full-final" } });
+  const target = { repository, headRef: branch, headSha: f.head };
+  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify(target), "--json"]), 0);
+  expect(status, JSON.stringify(status)).toMatchObject(ceiling === 2
+    ? { state: "approval-required", nextAction: "obtain-ceiling-override", consequence: { nextPass: 3 } }
+    : { state: "review-required", nextAction: "review-singleton-local-prepare",
+      action: { sourceId: "delegated-agent", target: { repository, pullRequest: pull, headSha: f.head },
+        standardReview: { retrigger: "full-final" }, request: { schemaVersion: 1 } } });
+}, testTimeout);
+
 it.each([
   { resumed: false, incremental: false }, { resumed: true, incremental: false }, { resumed: true, incremental: true },
 ])("carries a clean move and orders a fixed-head base deletion ($resumed resumed, $incremental incremental)", async options => {

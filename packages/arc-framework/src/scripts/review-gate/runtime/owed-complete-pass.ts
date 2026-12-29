@@ -58,16 +58,27 @@ export async function readCreditedPassTerms(input: Parameters<typeof readBarProd
   return complete === undefined ? undefined : producerReviewTerms(complete);
 }
 
+/** what the merge closure says of a complete pass still owed, which tells that blocker from its other owed code reads */
+export const OWED_COMPLETE_PASS_REMEDY = "The last complete pass and its fixes' reads found something critical or major. "
+  + "Run another complete pass at this head, or obtain an Owner-accepted stop, then retry.";
+
+/** identify the merge blocker that describes the owed complete pass itself */
+export function isOwedCompletePassBlocker(blocker: ReviewClosure["blockers"][number], headSha: string): boolean {
+  // closure also uses code-read-owed for failed reads and reads of a changed head
+  return blocker.kind === "code-read-owed" && blocker.headSha === headSha && blocker.remedy === OWED_COMPLETE_PASS_REMEDY;
+}
+
 /**
  * read whether a published unit's lane still owes a complete pass at the head its closure compared.
  *
- * @param input - The owner's store and checkout, and its closure at the head. An obligation the closure already names
- *   comes first, and a stop that holds, or review turned off, leaves no pass to owe.
+ * @param input - The owner's store and checkout, and its closure at the head. Independent blockers take precedence,
+ *   and a stop that holds, or review turned off, leaves no pass to owe.
  */
 export async function readOwedCompletePass(input: { cwd: string; store: Store; owner: OwnerIdentity; closure: ReviewClosure; headSha: string }):
 Promise<OwedCompletePass | undefined> {
   const { closure: { codeBar, blockers, acceptedStop } } = input;
-  if (codeBar === undefined || codeBar.critical + codeBar.major === 0 || blockers.length > 0 || acceptedStop?.kind === "holds") return undefined;
+  if (codeBar === undefined || codeBar.critical + codeBar.major === 0 || acceptedStop?.kind === "holds"
+    || blockers.some(blocker => !isOwedCompletePassBlocker(blocker, input.headSha))) return undefined;
   const [complete, { settings }] = await Promise.all([readBarProducer(input), readConfigSettings(input.cwd)]);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   const terms = owedCompletePassTerms(codeBar, complete);

@@ -17,9 +17,13 @@ import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launc
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
+import { EarlierCodePassSchema } from "../core/adversarial-record-schema.js";
 import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
+import type { ReviewInvocationInput } from "./invocation.js";
+import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
+import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 
 const SkippedReadSchema = z.strictObject({ state: z.literal("skipped"), reason: z.enum(["review-off", "no-reader", "owner-accepted"]) });
 const CriteriaReadStateSchema = z.strictObject({ state: z.enum(["unfinished", "returned", "pending"]), launchId: z.uuid() });
@@ -42,7 +46,7 @@ export const LandingReadsSchema = z.strictObject({
   ]).optional(),
   code: z.union([
     z.strictObject({ state: z.enum(["clean", "findings"]), launchId: z.uuid(), producerId: z.string().min(1),
-      sourceId: z.string().min(1), headSha: GitObjectIdSchema, findings: count }),
+      sourceId: z.string().min(1), headSha: GitObjectIdSchema, findings: count, earlierDesign: EarlierCodePassSchema.optional() }),
     z.strictObject({ state: z.literal("owed-on-pull-request"), sources: z.array(z.string().min(1)).min(1) }),
     CodeReadStateSchema, SkippedReadSchema,
   ]).optional(),
@@ -78,6 +82,7 @@ async function codeResult(input: LandingReadInput, launches: readonly SingletonL
   if (skipped !== undefined || launch.codeRead === undefined) return skipped;
   const launchId = launch.id;
   if (input.closure?.cancelled?.some(look => look.launchId === launchId)) return { state: "cancelled", launchId };
+  if (input.closure?.retired.some(look => look.launchId === launchId)) return { state: "retired", launchId };
   const { requestId } = launch.codeRead;
   const { outcomes } = await createReviewResponsePort(input.store, input.owner).list();
   const outcome = outcomes.map(({ value }) => value).find(value => reviewOutcomeLaunchRequestId(value) === requestId);
@@ -85,13 +90,25 @@ async function codeResult(input: LandingReadInput, launches: readonly SingletonL
     const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, input.owner));
     if (!confirmed.has(reviewOutcomeKey(outcome))) return { state: "unfinished", launchId };
   }
-  if (input.closure?.retired.some(look => look.launchId === launchId) || outcome?.outcome === "stale-target") {
-    return { state: "retired", launchId };
-  }
+  if (outcome?.outcome === "stale-target") return { state: "retired", launchId };
   if (outcome === undefined) return { state: "pending", launchId };
   if (outcome.outcome !== "clean" && outcome.outcome !== "findings") return { state: "failed", launchId };
   return { state: outcome.outcome, launchId, producerId: outcome.attemptId, sourceId: outcome.source.sourceId,
     headSha: outcome.target.headSha, findings: outcome.findings.length };
+}
+
+async function earlierCodeDesign(input: LandingReadInput, launches: readonly SingletonLaunch[],
+  criteria: LandingReads["criteria"], code: LandingReads["code"]) {
+  const { checkout, store, owner, headSha } = input;
+  if (checkout === undefined || code === undefined || !("producerId" in code) || code.headSha !== headSha) return undefined;
+  if (criteria?.state !== "returned" && !(criteria?.state === "recorded" && criteria.findings === 0)) return undefined;
+  if (criteria.launchId === code.launchId) return undefined;
+  const launch = launches.find(entry => entry.id === criteria.launchId && entry.binding.singleton.headSha === headSha);
+  if (launch === undefined) return undefined;
+  const amendment = await readAmendmentCriteriaScope(store, owner, launch);
+  if (amendment === undefined) return undefined;
+  return (await readEarlierCodePasses(checkout, store, owner, launch, amendment.launches))
+    .find(pass => pass.launchId === code.launchId && pass.attemptId === code.producerId);
 }
 
 interface LandingReadInput {
@@ -100,17 +117,32 @@ interface LandingReadInput {
   repositoryId: string;
   headSha?: string;
   closure?: ReviewClosure;
+  checkout?: Pick<ReviewInvocationInput, "cwd" | "exec">;
   /** the launch whose clean criteria result the caller returned to this ask, not yet recorded */
   returnedCriteriaLaunch?: string;
 }
 
+/**
+ * read what the merge ask shows. the design an earlier review was given is a note beside its result, so a failure to read
+ * that note leaves it out and holds no merge.
+ */
+export function readMergeLandingReads(input: LandingReadInput): Promise<LandingReads | null> {
+  return readLandingReads(input).catch(() => readLandingReads({ ...input, checkout: undefined }));
+}
+
 /** whether every criterion is owed a new mark at this head */
-export function owesCriteriaMarks(launch: SingletonLaunch, headSha?: string,
-  closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): boolean {
+export async function owesCriteriaMarks(launch: SingletonLaunch, { store, owner, headSha }: Pick<LandingReadInput, "store" | "owner" | "headSha">,
+  closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): Promise<boolean> {
   const stop = closure?.acceptedStop;
   if (launch.criteria.length === 0 || (stop?.kind === "holds" && stop.risk?.criteriaMarks === "accepted-unconfirmed")) return false;
   if (launch.criteriaMarking === "re-mark-required" || launch.criteriaMarking === "re-mark-after-read") return true;
-  return headSha !== undefined && headSha !== launch.binding.singleton.headSha && closure?.comparison?.kind !== "carries";
+  const markedHead = launch.binding.singleton.headSha;
+  if (headSha === undefined || headSha === markedHead) return false;
+  if (closure?.comparison?.kind !== "carries") return true;
+  if (stop?.kind !== "holds") return false;
+  const decision = await createReviewDecisionPort(store, owner).read(stop.decisionKey);
+  const choice = decision?.value.choice;
+  return choice?.kind !== "accepted-stop" || choice.pair.headSha !== markedHead;
 }
 
 /** read the marks and both reads' results a landing ask shows, or null where no launch reached the unit */
@@ -122,8 +154,12 @@ export async function readLandingReads(input: LandingReadInput): Promise<Landing
   const last = launches.at(-1);
   if (last === undefined) return null;
   const [criteria, code] = await Promise.all([criteriaResult(input, launches), codeResult(input, launches)]);
+  const earlierDesign = await earlierCodeDesign(input, launches, criteria, code);
+  const defersMarks = criteria?.state === "returned" && criteria.launchId === last.id
+    && last.criteriaRead?.fixesOf !== undefined && (input.headSha === undefined || input.headSha === last.binding.singleton.headSha);
   return LandingReadsSchema.parse({ launchId: last.id, headSha: last.binding.singleton.headSha,
     marks: last.criteria.map(({ locus, state, evidence, deviation }) => ({ locus, state, evidence, deviation })),
-    ...(criteria?.state !== "returned" && owesCriteriaMarks(last, input.headSha, input.closure) ? { criteriaMarksOwed: true } : {}),
-    ...(criteria === undefined ? {} : { criteria }), ...(code === undefined ? {} : { code }) });
+    ...(!defersMarks && await owesCriteriaMarks(last, input, input.closure) ? { criteriaMarksOwed: true } : {}),
+    ...(criteria === undefined ? {} : { criteria }),
+    ...(code === undefined ? {} : { code: earlierDesign === undefined ? code : { ...code, earlierDesign } }) });
 }

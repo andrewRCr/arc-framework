@@ -387,14 +387,16 @@ on the host.
 > `integration-interlock`: Stop after the ready evidence and `hostReview` read. Surface each, the candidate-tail diff
 > with the removed review copy named rather than diffed, the composed Release Notes entry and any Completion Notes, a
 > base merge or accepted stop not yet disclosed, and the Owner direction obtained for any `hostReview` blocker. On a
-> singleton, add `payload.landingReads`: each criterion's mark, whether every criterion is owed a new one, and each
-> read's result, state or reason for being skipped. With a Delivery Plan, add Step 2's review applicability calls and
-> targeted verification, the approved responses already performed there and the final dispositions carried by the
-> checkpointed settlement plan. State that completed responses are not re-approved at this gate; approval executes the
-> exact remaining plan, settles the review-response channel — hosted settlement already ran at Step 2 — ends review, and
-> authorizes merge of the checkpointed head and, under `with-integration`, the archive that follows the confirmed merge.
-> Approval authorizes that exact request; it does not satisfy required checks and is not an instruction to invoke merge
-> this turn while those checks are pending. Close with `Approve (or redirect)?`.
+> singleton, add `payload.landingReads`: each criterion's mark, whether every criterion is owed a new one, each read's
+> result, state or reason for being skipped, and from `code.earlierDesign` any earlier design the standing code review
+> was given. Name each review `payload.closure` lists in `retired`, and each approved set of fixes in
+> `skippedCodeFixReads`, whose own read was skipped, with its reason. With a Delivery Plan, add Step 2's review
+> applicability calls and targeted verification, the approved responses already performed there and the final
+> dispositions carried by the checkpointed settlement plan. State that completed responses are not re-approved at this
+> gate; approval executes the exact remaining plan, settles the review-response channel — hosted settlement already ran
+> at Step 2 — ends review, and authorizes merge of the checkpointed head and, under `with-integration`, the archive that
+> follows the confirmed merge. Approval authorizes that exact request; it does not satisfy required checks and is not an
+> instruction to invoke merge this turn while those checks are pending. Close with `Approve (or redirect)?`.
 
 The Owner may take another complete pass here instead. On a singleton, record that choice as [verification's publication
 ask][verify-publish] does, then settle the pass by Step 2.
@@ -441,8 +443,9 @@ files to the checkpoint. When settlement reports `fix-not-performed`, complete t
 and submit its exact `verifiedFix` response at the approved verification scope before re-checkpointing the resulting
 head; the prior merge approval does not carry to a changed head. Dispatch the typed base-merge result through the result
 arms above, including the new-head check, push, checkpoint, and approval after `merged / run-quality-gates`.
-`blocked / stop` stops; a review it reports open is finished first, and then its remedy retries the merge. Render the
-merge result's supplied `nextAction` and remedy or terminal explanation on every non-success arm rather than deriving a
+`blocked / retry` with reason `review-closure-open` waits for a review: finish it by Step 2, then run the `remedy`,
+which retries the merge under the same approval while the head holds. `blocked / stop` stops. Render the merge result's
+supplied `nextAction` and remedy or terminal explanation on every non-success arm rather than deriving a
 continuation from its evidence fields. The integration interlock is the sole merge authority.
 
 On a `merged-at-head` resume, confirm the landing-link result for the exact request and landed head before closeout. Use

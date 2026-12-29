@@ -23,7 +23,8 @@ import type { ReviewStatusObservation } from "./status.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
-import { selectLaterReviewSource, type LaterReviewSource } from "./policy/review-source-eligibility.js";
+import { runnableReviewSources, selectLaterReviewSource, sourceAwaitingPullRequest, type LaterReviewSource }
+  from "./policy/review-source-eligibility.js";
 import { projectStatusClosure, readStatusClosure } from "./status-singleton.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { readOwedCompletePass, type OwedCompletePass } from "./runtime/owed-complete-pass.js";
@@ -48,13 +49,11 @@ type LocalStatusOwner = { readonly workItem?: OwnerIdentity; readonly workUnitId
 async function readErrandOwner(input: LocalStatusInput, selection: Extract<ErrandStatusSelection, { kind: "matched" }>):
 Promise<LocalStatusOwner> {
   const { record, workItem } = selection;
-  if (input.workItem !== undefined && (workItem === undefined || !sameOwner(input.workItem, workItem))) {
-    throw new Error("The selected Errand belongs to another claim generation. Re-enter from the owning checkout, then retry.");
-  }
   if (record.state === "awaiting-merge") {
     const { candidate, target } = input.advance;
     const retained = record.changeRequest;
-    const configured = await resolveChangeRequestLifecycleConfiguration(input.exec, input.baseRef, input.remote);
+    const exec: typeof input.exec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
+    const configured = await resolveChangeRequestLifecycleConfiguration(exec, input.baseRef, input.remote);
     if (candidate === null || configured === null || retained.baseRef !== input.baseRef
       || retained.hostRef.toLowerCase() !== configured.hostRef.toLowerCase()
       || !await input.port.isAncestor(retained.headSha, target.headSha)) {
@@ -64,15 +63,24 @@ Promise<LocalStatusOwner> {
   return { workItem };
 }
 
-async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatusOwner> {
+/** select the Errand claim before reading status evidence under its owner */
+export async function readLocalStatusErrand(input: LocalStatusInput): Promise<Exclude<ErrandStatusSelection, { kind: "blocked" }>> {
   const { target } = input.advance;
-  if (isErrandBranchType(target.headRef.split("/", 1)[0] ?? "")) {
-    const exec: typeof input.exec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
-    const identity = await (input.reads?.identity() ?? resolveIdentity({ exec }));
-    const selection = identity === null ? { kind: "none" as const } : await selectErrandStatus(input, identity, exec, target);
-    if (selection.kind === "blocked") throw new Error(selection.detail);
-    if (selection.kind === "matched") return readErrandOwner({ ...input, exec }, selection);
+  if (!isErrandBranchType(target.headRef.split("/", 1)[0] ?? "")) return { kind: "none" };
+  const exec: typeof input.exec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
+  const identity = await (input.reads?.identity() ?? resolveIdentity({ exec }));
+  const selection = identity === null ? { kind: "none" as const } : await selectErrandStatus(input, identity, exec, target);
+  if (selection.kind === "blocked") throw new Error(selection.detail);
+  if (selection.kind === "matched" && input.workItem !== undefined
+    && (selection.workItem === undefined || !sameOwner(input.workItem, selection.workItem))) {
+    throw new Error("The selected Errand belongs to another claim generation. Re-enter from the owning checkout, then retry.");
   }
+  return selection;
+}
+
+async function readLocalStatusOwner(input: LocalStatusInput, errand?: Awaited<ReturnType<typeof readLocalStatusErrand>>): Promise<LocalStatusOwner> {
+  const selection = errand ?? await readLocalStatusErrand(input);
+  if (selection.kind === "matched") return readErrandOwner(input, selection);
   const { subject } = input;
   if (subject.status !== "resolved" || subject.member !== null) {
     throw new Error("The local branch has no matching singleton or ordinary Errand owner. Resolve its claim and retry from the owning checkout.");
@@ -193,7 +201,11 @@ async function readUnstartedLocalObligation(input: LocalStatusInput, owner: Loca
   const { settings } = await readConfigSettings(input.cwd);
   const sources = owedSources ?? owner.reservedSources ?? resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
   if (sources.length === 0) return reviewOff;
-  const reader = selectLaterReviewSource({ sources, hasPullRequest: true,
+  // with the pull request open, a head ahead of it is read before its push wherever a local reader can run
+  const firstHosted = owedSources === undefined && input.advance.candidate === null ? sourceAwaitingPullRequest({
+    sources: runnableReviewSources(sources, input.localCodeReaderUnavailable), lane: "standard", scope: "whole-target", pullRequest: null,
+  }) : undefined;
+  const reader = selectLaterReviewSource({ sources: firstHosted === undefined ? sources : [firstHosted], hasPullRequest: true,
     localCodeReaderUnavailable: input.localCodeReaderUnavailable });
   if (reader.kind === "local") return localRead;
   if (reader.kind === "accepted-stop") {
@@ -211,7 +223,8 @@ function awaitsPublication(input: LocalStatusInput, reader: Extract<LaterReviewS
 }
 
 /** read the branch's owner and observed base before exposing a local-only review obligation */
-export async function readAheadReviewStatus(input: LocalStatusInput): Promise<ReviewStatusObservation> {
+export async function readAheadReviewStatus(input: LocalStatusInput,
+  errand?: Awaited<ReturnType<typeof readLocalStatusErrand>>): Promise<ReviewStatusObservation> {
   const { target, candidate, ancestorSha } = input.advance;
   if (target.repository.toLowerCase() !== input.repository.toLowerCase()) {
     throw new Error(`The target repository ${input.repository} differs from the observed repository ${target.repository}. Retry with the matching repository.`);
@@ -219,7 +232,7 @@ export async function readAheadReviewStatus(input: LocalStatusInput): Promise<Re
   if (candidate !== null && candidate.baseRefName !== input.baseRef) {
     throw new Error(`The pull request targets ${candidate.baseRefName}. Restore the configured base ${input.baseRef}, then retry.`);
   }
-  const owner = await readLocalStatusOwner(input);
+  const owner = await readLocalStatusOwner(input, errand);
   const currentBaseOid = await readLocalReviewBaseTip(input);
   const exec: typeof input.exec = (command, args, options) => input.exec(command, args,
     { ...options, cwd: input.cwd, objectAccess: "local-only" });

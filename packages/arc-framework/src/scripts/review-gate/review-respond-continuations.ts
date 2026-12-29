@@ -125,10 +125,10 @@ function fixRoundContinuation(fixRound: string, code: boolean, approvedHead: str
       stdin: { schemaVersion: 1, fixRound }, reference, supply: [{ path: ["verifiedFix", "checkResult"],
         detail: `The JSON of \`${fixCheckCommand(approvedHead ?? "")}\` at the committed fix head.` }] });
   }
+  const { localCodeReaderUnavailable, codeSource } = parseReviewFixRound(fixRound);
   return reviewContinuation({ invariant: "The criteria response is approved and its fixes are authorized.",
     correction: "Commit the fixes with the payload's commitMessage, then launch the bounded criteria read", argv: LAUNCH_ARGV,
-    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound,
-      localCodeReaderUnavailable: parseReviewFixRound(fixRound).localCodeReaderUnavailable }, reference,
+    stdin: { schemaVersion: 1, purpose: "follow-up", fixRound, localCodeReaderUnavailable, codeSource }, reference,
     supply: [{ path: ["sizedAt"], detail: "The sizedAt binding `arc review changeset resolve` with forLaunch returns at the fix head." },
       FIX_MARKS_SUPPLY] });
 }
@@ -149,7 +149,7 @@ function fixContinuation(request: Request, payload: Extract<Result, { state: "re
   }
   return reviewContinuation({ invariant: "The criteria response is approved and its fixes are authorized.",
     correction: "Commit the fixes, then launch the bounded criteria read", argv: LAUNCH_ARGV,
-    stdin: { schemaVersion: 1, purpose: "follow-up", criteriaFixesOf: payload.criteriaRecord.key.number,
+    stdin: { schemaVersion: 1, purpose: "follow-up", criteriaFixesOf: payload.criteriaRecord.key.number, codeSource: payload.codeSource,
       criteriaFixWitness: { pass: payload.criteriaRecord.key.number, findingIds: payload.criteriaFixFindingIds } },
     supply: [FIX_MARKS_SUPPLY] });
 }

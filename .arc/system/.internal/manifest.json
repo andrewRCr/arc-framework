@@ -386,7 +386,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "64ebf964b0d3504276070ce5838d194a306c16e850d6609cf5d7e8b3e402e316"
+      "pristine_hash": "53da16b1e9b81b9a33e171b1da17c141d3785234fb1753f043096d1b45a069d5"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -406,7 +406,7 @@
     },
     "system/methods/disposition-report.md": {
       "classification": "Configurable",
-      "pristine_hash": "dceaae24b5259cd672007a310d55f15b3fa6b76fbeb6581503092e96149de46a"
+      "pristine_hash": "92b7d8653880b559d499da426871b0a6c94e798ecf7083c6c31d20650a17fdcb"
     },
     "system/methods/implementation-audit.md": {
       "classification": "Configurable",
@@ -446,7 +446,7 @@
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
-      "pristine_hash": "52b74124988540917cd995c6db0abb9d9312c5367b56416740198f916fc0244f"
+      "pristine_hash": "0c47ff27d8ec291319120055cdeea98bde7c46c861010e91afa52e526c21d775"
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
@@ -526,7 +526,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "8f78f0faa3d00c24c4c97dfcf4e3688f48f7f3c8a4eac193c88bd35966a068d2"
+      "pristine_hash": "7655810b200e55eb7a26dec6e77ebcf0cf0e31e7bf638fa266f9dd31b77c7a64"
     },
     "system/workflows/arc/design-unit-lifecycle/park-design-unit.md": {
       "classification": "Framework",
@@ -554,7 +554,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "7a132b4b9cbb8348c364dfde362951fcd696a36574007c3dd4f36baef3db9d07"
+      "pristine_hash": "b46ef40dd63d9ff6565d36ff93959c339cff507f59847f61cbe4e47b826a8cfa"
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
@@ -598,7 +598,7 @@
     },
     "system/workflows/arc/supplemental/amend-design.md": {
       "classification": "Framework",
-      "pristine_hash": "bb191bbc36df0df416372c9bbdc69ef274bf4080b458953c90eeda8cdbbfed38"
+      "pristine_hash": "61ad4710ec4db27139c44de1943a729c0a252ec6188cdbd20cdd1dc7d72956d8"
     },
     "system/workflows/arc/supplemental/clean-design-unit.md": {
       "classification": "Framework",

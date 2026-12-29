@@ -31,6 +31,13 @@ function amendmentRead(launch: SingletonLaunch): boolean {
   return launch.codeRead === undefined && launch.criteriaFixWitness === undefined && launch.criteriaRead?.fixesOf === undefined;
 }
 
+/** find the first full read or skip in order, since a bounded amendment read requires one before it */
+export function firstCriteriaReadOrSkip(launches: readonly ReviewLaunch[]): number {
+  return launches.findIndex(launch => "artifacts" in launch && (
+    (launch.criteriaRead !== undefined && launch.criteriaRead.fixesOf === undefined)
+    || launch.skippedReads?.some(skip => skip.read === "criteria")));
+}
+
 function criterionIdentity({ locus, headingPath, ordinal, digest }: ReviewLaunchCriterion): ReviewLaunchCriterionIdentity {
   return { locus, headingPath, ordinal, digest };
 }
@@ -140,7 +147,7 @@ function needsAmendment(previous: SingletonLaunch, artifacts: ReviewLaunchArtifa
     || (previous.artifacts.taskList !== artifacts.taskList && !marksMatchCriteria(previous, content));
 }
 
-async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: LaunchOwner, throughId?: string): Promise<SingletonLaunch[]> {
+async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: LaunchOwner, throughId?: string) {
   const launches = (await listLiveReviewLaunches(store, owner)).map(entry => entry.value)
     .filter((launch): launch is SingletonLaunch => launch.repositoryId === repositoryId && isCriteriaWalkLaunch(launch)
       && owner.type === "work-item" && launch.binding.singleton.uid === owner.uid);
@@ -151,7 +158,8 @@ async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: Launch
   }
   let start = end;
   while (start > 0 && launches[start - 1]?.binding.singleton.headSha === headSha) start -= 1;
-  return launches.slice(start, end);
+  const firstRead = firstCriteriaReadOrSkip(launches.slice(0, end));
+  return { launches: launches.slice(start, end), firstRead: firstRead === -1 ? Infinity : firstRead - start };
 }
 
 async function readCriteriaPassNumbers({ store, owner, headSha }: LaunchOwner, launches: readonly SingletonLaunch[]) {
@@ -176,10 +184,10 @@ async function readCriteriaPassNumbers({ store, owner, headSha }: LaunchOwner, l
 }
 
 async function resultSlices(owner: OwnerIdentity, launches: readonly SingletonLaunch[],
-  passNumbers: ReadonlyMap<string, number>, read: VersionReader) {
+  firstRead: number, passNumbers: ReadonlyMap<string, number>, read: VersionReader) {
   const results: ResultSlice[] = [];
   let preceding: SingletonLaunch | undefined;
-  for (const launch of launches) {
+  for (const [index, launch] of launches.entries()) {
     const criteria = launch.criteria.map(criterionIdentity);
     const change = preceding === undefined ? undefined : await changesSinceLaunch(owner, preceding, launch, read);
     if (change !== undefined) {
@@ -188,7 +196,7 @@ async function resultSlices(owner: OwnerIdentity, launches: readonly SingletonLa
     }
     const pass = passNumbers.get(launch.id);
     if (pass !== undefined && launch.criteriaRead !== undefined && launch.criteriaRead.fixesOf === undefined) {
-      const bounded = change !== undefined && amendmentRead(launch);
+      const bounded = firstRead < index && change !== undefined && amendmentRead(launch);
       results.push({ launchId: launch.id, pass, loci: (bounded ? change.affected : criteria).map(criterion => criterion.locus) });
     }
     preceding = launch;
@@ -226,13 +234,13 @@ export async function prepareCriteriaAmendment(input: LaunchOwner, artifacts: Re
   marks: readonly ReviewLaunchMark[]): Promise<{
     criteria: ReviewLaunchCriterion[]; facts: Omit<CriteriaAmendment, "marksOnly">; previousRecordedAt: string;
   } | undefined> {
-  const launches = await fixedHeadLaunches(input);
+  const { launches, firstRead } = await fixedHeadLaunches(input);
   const previous = launches.at(-1);
-  if (previous === undefined || !needsAmendment(previous, artifacts, content)) return undefined;
+  if (previous === undefined || firstRead >= launches.length || !needsAmendment(previous, artifacts, content)) return undefined;
   const read = versionReader(input.store);
   const change = await readCriteriaChange(input.owner, previous, artifacts, content, read);
   const criteria = amendedMarks(content, marks, previous, change);
-  const results = await resultSlices(input.owner, launches, await readCriteriaPassNumbers(input, launches), read);
+  const results = await resultSlices(input.owner, launches, firstRead, await readCriteriaPassNumbers(input, launches), read);
   const voidedLoci = new Set(change.voided.map(criterion => criterion.locus));
   const slice = (voided: boolean) => results.map(result => ({ ...result,
     loci: result.loci.filter(locus => voidedLoci.has(locus) === voided),
@@ -247,7 +255,8 @@ export async function publishCriteriaAmendment<T>(input: LaunchOwner & Pick<Revi
   const { owner } = input;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("An amendment requires the exact design unit generation.");
   return withRepositoryReviewOperationLock(input.exec, input.cwd, `review-admission/${owner.uid}`, 10_000, async () => {
-    const previous = (await fixedHeadLaunches(input)).at(-1);
+    const { launches } = await fixedHeadLaunches(input);
+    const previous = launches.at(-1);
     if (previous?.id !== previousLaunchId) {
       throw new ReviewOwnerSelectionError("invalid-input", "The preceding criteria launch changed before this amendment could be recorded.",
         { text: "Continue from the latest launch, or size the current inputs and launch again." });
@@ -261,9 +270,9 @@ export async function readAmendmentCriteriaScope(store: Store, owner: OwnerIdent
   launch: SingletonLaunch): Promise<{ affected: ReviewLaunchCriterionIdentity[]; launches: SingletonLaunch[] } | undefined> {
   if (!amendmentRead(launch)) return undefined;
   const input = { store, owner, repositoryId: launch.repositoryId, headSha: launch.binding.singleton.headSha };
-  const launches = await fixedHeadLaunches(input, launch.id);
+  const { launches, firstRead } = await fixedHeadLaunches(input, launch.id);
   const previous = launches.at(-2);
-  if (previous === undefined || isDeepStrictEqual(previous.artifacts, launch.artifacts)) return undefined;
+  if (previous === undefined || firstRead >= launches.length - 1 || isDeepStrictEqual(previous.artifacts, launch.artifacts)) return undefined;
   const read = versionReader(store);
   const content = await read(recordReferences["work-item/task-list"](owner), launch.artifacts.taskList);
   if (!isDeepStrictEqual(identifyCriteria(content), launch.criteria.map(criterionIdentity))) {

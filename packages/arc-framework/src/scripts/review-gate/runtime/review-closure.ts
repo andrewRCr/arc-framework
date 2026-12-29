@@ -13,7 +13,7 @@ import { orderedReviewDifference } from "../../../lib/git/review-read-input.js";
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import { readAncestry } from "../../../lib/work-unit/git-decomposition-object-readers.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
-import type { ReviewOutcomePort } from "../core/ports.js";
+import type { NativeReviewFactPorts, ReviewOutcomePort } from "../core/ports.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
 import type { ReviewEvidence } from "../../../lib/store/kinds/review/evidence/schema.js";
 import { countVerifiedMaterialFindings } from "../core/review-convergence.js";
@@ -43,12 +43,9 @@ import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, run
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { owesCriteriaMarks } from "./landing-reads.js";
-import { criteriaStandSince, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
+import { criteriaStandSince, firstCriteriaReadOrSkip, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
-import { owedCompletePassTerms } from "./owed-complete-pass.js";
-
-const OWED_COMPLETE_PASS = "The last complete pass and its fixes' reads found something critical or major. Run another complete pass at "
-  + "this head, or obtain an Owner-accepted stop, then retry.";
+import { OWED_COMPLETE_PASS_REMEDY, owedCompletePassTerms } from "./owed-complete-pass.js";
 
 type CriteriaLaunch = Extract<ReviewLaunch, { artifacts: unknown }>;
 
@@ -195,9 +192,9 @@ function readCodeEnding(closure: CodeClosure, launch: ReviewLaunch, outcome: Rev
 }
 
 async function readAdditionalPassClosure(input: ClosureInput, code: CodeClosure, routes: Omit<ReviewClosure, "retired">,
-  headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  headSha: string, readProgress: NativeReviewFactPorts["readLaunchedPassProgress"]): Promise<Omit<ReviewClosure, "retired">> {
   const held = await readHeldAdditionalPass(input);
-  if (held !== undefined) return heldPassClosure(input, held.value, launchedSources(routes, headSha), headSha);
+  if (held !== undefined) return heldPassClosure(input, held.value, launchedSources(routes, headSha), headSha, readProgress);
   return { blockers: await readLegacyAdditionalPassClosure(input, code, headSha) };
 }
 
@@ -209,7 +206,7 @@ function launchedSources(routes: Omit<ReviewClosure, "retired">, headSha: string
 }
 
 async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<ReturnType<typeof readHeldAdditionalPass>>>["value"],
-  launched: string[] | undefined, headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  launched: string[] | undefined, headSha: string, readProgress: NativeReviewFactPorts["readLaunchedPassProgress"]): Promise<Omit<ReviewClosure, "retired">> {
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   const runnable = launched ?? runnableReviewSources(sources, input.localCodeReaderUnavailable);
@@ -219,9 +216,13 @@ async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<R
   const run = hostedOnly ? "Run the additional complete pass on the pull request with arc review hosted request."
     : runnable.length === 0 ? "Restore a routed reviewer and run the additional complete pass."
     : "Run the additional complete pass with arc review local prepare.";
-  return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey,
+  const laterRead = selectLaterReviewSource({ sources: runnable, hasPullRequest: true });
+  const progress = laterRead.kind === "local" ? await readProgress?.() : undefined;
+  const completedPasses = progress?.completedPasses ?? value.choice.completedPasses;
+  return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey, laterRead,
     ...(value.choice.basis.kind === "producer" ? { producerId: value.choice.basis.producerId } : {}),
-    laterRead: selectLaterReviewSource({ sources: runnable, hasPullRequest: true }),
+    ...(laterRead.kind !== "local" ? {} : { localAuthorization: { headSha, decisionKey, basis: value.choice.basis,
+      completedPasses, nextPass: progress?.next ?? completedPasses + 1 } }),
     remedy: `${run} Alternatively, obtain an Owner-accepted stop naming this held pass, then retry.` }] };
 }
 
@@ -382,7 +383,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   ]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
-  const additional = await readAdditionalPassClosure(input, code, routes, headSha);
+  const additional = await readAdditionalPassClosure(input, code, routes, headSha, context.family.ports.inFlight.nativeFacts?.readLaunchedPassProgress);
   const routed = { ...routes, ...additional, blockers: [...routes.blockers, ...additional.blockers] };
   const singleton = await readLiveReviewVehicle(input.store, input.owner) === "singleton";
   const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);
@@ -416,7 +417,13 @@ async function criteriaMarksBlockers(input: ClosureInput, singleton: boolean, la
     return [{ kind: "criteria-launch-required", launchId: last.id, headSha,
       remedy: "The design or its criteria changed since the last marking. Record the current marks with arc review launch -, then retry." }];
   }
-  return input.act !== "merge" || !owesCriteriaMarks(last, headSha, closure) ? [] : [{
+  if (last.criteria.length > 0 && closure.acceptedStop?.kind !== "holds"
+    && firstCriteriaReadOrSkip(launches) === -1) {
+    return [{ kind: "criteria-launch-required", headSha,
+      remedy: `The first independent criteria read has no launch or recorded skip. Run arc review pre-publication ${input.owner.name} `
+        + "for its criteria-walk launch, then retry." }];
+  }
+  return input.act !== "merge" || !await owesCriteriaMarks(last, { ...input, headSha }, closure) ? [] : [{
     kind: "criteria-marks-owed", launchId: last.id, headSha,
     remedy: "Every criterion is owed a new mark at this head. Run arc review launch - as a marks-only launch, then retry.",
   }];
@@ -456,7 +463,7 @@ Promise<ReviewClosure["blockers"]> {
   if (owedCompletePassTerms(bar, complete) === undefined) return [];
   const { settings } = await readConfigSettings(input.cwd);
   return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0 ? []
-    : [{ kind: "code-read-owed", headSha, remedy: OWED_COMPLETE_PASS }];
+    : [{ kind: "code-read-owed", headSha, remedy: OWED_COMPLETE_PASS_REMEDY }];
 }
 
 function closureHeadMoved(): ReviewOwnerSelectionError {

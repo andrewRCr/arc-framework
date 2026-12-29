@@ -90,7 +90,8 @@ agentic review out of band and is never a pass.
 
 New source evidence or fix verification may disprove an approved judgment while its fix increment is still
 uncommitted. Use the canonical two-call supersession through `arc review respond -`; never edit the approved set or
-repair Git-common state directly.
+repair Git-common state directly. An approval of criteria findings alone has no disposition set to supersede: take the
+criteria route under [the next heading](#a-fix-that-grows-past-its-approval).
 
 1. **Proposal call:** resubmit the original `source`, add `supersedes.predecessorDispositionSetId`, and list only the
    authorized dirty paths in `supersedes.expectedFixPaths`. Supply a fresh, complete `proposal` covering every source
@@ -138,7 +139,11 @@ Stop when performing a fix would take more than the approver read: a wider chang
 change. No line count decides it. Say what grew and why, recommend one of these, and let the Owner choose:
 
 - **Approve the wider fix.** Submit a successor disposition by the calls above, with [`amend-design`][amend-design]
-  first where the unit's recorded design has to change.
+  first where the unit's recorded design has to change. Where only criteria findings were approved, those calls refuse.
+  If the approved fix is still worth making, make it, and its own read reports what is left for a new ask. Otherwise
+  offer [a stop][stop-line] whose `withdrawals` name that criteria pass and its finding IDs. Once it is accepted, launch
+  the criteria walk again, and once more where that launch carries the earlier result and admits no read. Then ask about
+  the read.
 - **Reject the growth** as outside the change, and make the fix as approved.
 - **Defer it** to a design unit, named as the finding's home.
 - **Promote the Errand** to a design unit by [its promotion path][promote-errand]. The Errand's review ends there: its
@@ -198,3 +203,4 @@ capability or satisfy a carrier-native review requirement.
 [promote-errand]: ../workflows/arc/design-unit-lifecycle/planning/init-design-unit.md#promote-errand-to-design-unit-path
 
 [review-triage]: review-triage.md
+[stop-line]: code-review.md#stop-line

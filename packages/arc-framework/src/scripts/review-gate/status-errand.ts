@@ -64,7 +64,7 @@ import { confirmErrandFixResponseApplicability } from "./policy/local-review-cov
 import {
   type IncrementalPredecessorApplicability,
 } from "./policy/incremental-coverage-basis.js";
-import type { RoutedReviewObligation } from "./status.js";
+import { blockedStatusRead, type RoutedReviewObligation } from "./status.js";
 import {
   BaseMovementObservationSchema, classifyPathTreatment, composeEvidenceDelta, reduceEvidenceApplicability,
   type BaseMovementObservation,
@@ -812,7 +812,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     if (identity === null) return null;
     const selected = await selectErrandStatus(input, identity, exec, input.target);
     if (selected.kind === "none") return null;
-    if (selected.kind === "blocked") return blocked(selected.detail);
+    if (selected.kind === "blocked") return blockedStatusRead(selected.detail, input);
     errandSelected = true;
     if (selected.record.state === "awaiting-merge"
       && !await matchesAwaitingErrandStatus({ ...input, exec, record: selected.record })) {
@@ -1013,7 +1013,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
   } catch (error) {
     if (errandSelected && error instanceof FrontlineReviewWorkError) error.vehicle ??= "Errand";
     rethrowNativeRefusal(error);
-    return blocked(error instanceof Error ? error.message : String(error));
+    return blockedStatusRead(error, input);
   }
 }
 

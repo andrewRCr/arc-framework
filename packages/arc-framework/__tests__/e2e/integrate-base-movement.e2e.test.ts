@@ -358,6 +358,7 @@ async function seedLandingRead(cwd: string, owner: OwnerIdentity) {
     vehicle: { kind: "work-unit", identity: WORK_UNIT }, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     reasons: ["unknown-change-set"],
   }));
+  await seedCriteriaWalk(cwd, owner, [{ read: "criteria", reason: "no-reader" }]);
   await family.ports.outcomes.create(outcome);
   await seedLocalReviewLaunch(store, owner, outcome);
 }

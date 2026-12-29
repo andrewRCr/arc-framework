@@ -71,7 +71,7 @@ import {
   type ChangeRequestTargetRef,
   type LocalChangeRequestResolutionPort,
 } from "./change-request.js";
-import { readAheadReviewStatus } from "./status-local-read.js";
+import { readAheadReviewStatus, readLocalStatusErrand } from "./status-local-read.js";
 import { createGhChangeRequestResolutionPort } from "./hosts/github/change-request.js";
 import { GhDeliveryHostPort } from "../delivery/hosts/github.js";
 import { aggregateChecks } from "./checks-await.js";
@@ -100,7 +100,7 @@ import {
   bindDeliveryReviewTerminusOffer,
   composeDeliveryReviewObligation,
   isDeliveryReviewMemberDischargedByOwnerTerminus,
-  resolveReviewStatus,
+  blockedStatusRead, resolveReviewStatus, observeLocalReviewStatus,
   type DeliveryReviewOwnerTerminusAdvance,
   type ReviewStatusObservation,
   type ReviewStatusPort,
@@ -382,9 +382,7 @@ export async function readRoutedObligation(
   const reviewRecordStore = invocation.store;
   try {
     const boundary = (await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem })).boundary;
-    if (boundary === null) {
-      return { state: "blocked", detail: "The publication boundary is unavailable." };
-    }
+    if (boundary === null) throw new Error("The publication boundary is unavailable.");
     options.bindObligationLevel?.(boundObligationLevel(boundary.reservation?.obligation.obligation));
     const settings = (await readConfigSettings(cwd)).settings;
     const baseBranch = settings["branch.base"];
@@ -772,10 +770,7 @@ export async function readRoutedObligation(
       ?? await composePublishedSingletonReview(singleton);
   } catch (error) {
     rethrowNativeRefusal(error);
-    return {
-      state: "blocked",
-      detail: error instanceof Error ? error.message : String(error),
-    };
+    return blockedStatusRead(error, { ...judgment, target });
   }
 }
 
@@ -818,9 +813,8 @@ function sameStatusTarget(left: ChangeRequestTargetRef, right: ChangeRequestTarg
 }
 
 /** an observation whose route is blocked, with no base or checks read for it */
-function blockedObservation(actualHeadSha: string, cause: unknown): ReviewStatusObservation {
-  const detail = cause instanceof Error ? cause.message : String(cause);
-  return { actualHeadSha, requiredChecks: "unavailable", routedObligation: { state: "blocked", detail },
+function blockedObservation(actualHeadSha: string, cause: unknown, call: Parameters<typeof blockedStatusRead>[1]): ReviewStatusObservation {
+  return { actualHeadSha, requiredChecks: "unavailable", routedObligation: blockedStatusRead(cause, call),
     currentBaseOid: null, baseContained: false, baseMovement: null };
 }
 
@@ -848,6 +842,7 @@ export function createReviewStatusPort(
   const reviewRecordStore = input.store;
   return {
     observe: async (target, ceilingOverride, coverage, sourceId, additionalPassAuthorization, localCodeReaderUnavailable) => {
+      const call = { target, ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable };
       try {
         const remote = input.remote ?? "origin";
         const port = createGhChangeRequestResolutionPort(input.exec, input.cwd, remote);
@@ -867,16 +862,18 @@ export function createReviewStatusPort(
           memberLookup,
         });
         if (detail !== undefined) throw new Error(detail);
+        const judgment = optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable });
         if (advance !== undefined && (advance.ancestorSha !== null
           || await getCurrentBranch((command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd })) === target.headRef)) {
-          return await readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec,
-            localCodeReaderUnavailable, repository: target.repository });
+          const local = { ...input, advance, subject, baseRef, remote, port, rawExec, localCodeReaderUnavailable, repository: target.repository };
+          return await observeLocalReviewStatus(input, subject, advance, judgment,
+            errand => readAheadReviewStatus(local, errand), () => readLocalStatusErrand(local));
         }
         if (
           resolution.state !== "open"
           || resolution.targetRef.repository.toLowerCase() !== target.repository.toLowerCase()
         ) {
-          return blockedObservation(actualHeadSha, `The exact target has no reusable open change request (${resolution.state}).`);
+          return blockedObservation(actualHeadSha, `The exact target has no reusable open change request (${resolution.state}).`, call);
         }
         const base = await readBasePosition({
           cwd: input.cwd,
@@ -903,7 +900,7 @@ export function createReviewStatusPort(
               resolution.candidate.number,
               memberLookup,
               base.currentBaseOid ?? undefined,
-              optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable }),
+              judgment,
               undefined,
               {
                 ...input,
@@ -928,7 +925,7 @@ export function createReviewStatusPort(
         };
       } catch (error) {
         rethrowNativeRefusal(error);
-        return blockedObservation(target.headSha, error);
+        return blockedObservation(target.headSha, error, call);
       }
     },
   };

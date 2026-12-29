@@ -1,7 +1,7 @@
 /** present and answer the attestation boundary's exact separation-failure stop */
 import { z } from "zod";
 import { canonicalDigest } from "../../../lib/kernel/index.js";
-import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { activeReviewLaunches, listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { SeparationAcceptanceSchema } from "../core/evaluator-disclosure.js";
 import type { LocalAttestEnvelopeSchema } from "../core/review-command-envelope.js";
@@ -80,8 +80,7 @@ async function readRerunLaunch(options: ReviewInvocationInput, operations: Local
   if (workItem === undefined || state?.kind !== "local-review" || state.operationId !== operationId) return undefined;
   const requestId = reviewLaunchRequestId({ kind: "local", operationId, evaluatorRequestId: state.requestId,
     logicalPass: state.logicalPass, retryGeneration: state.retryGeneration });
-  const launches = (await listLiveReviewLaunches(reads?.live ?? store, workItem)).map(record => record.value);
-  if (!reviewLaunchRequestIds(launches).has(requestId)) return undefined;
+  const launches = activeReviewLaunches((await listLiveReviewLaunches(reads?.live ?? store, workItem)).map(record => record.value));
   return launches.find(launch => launch.repositoryId === state.repositoryId && launch.codeRead?.requestId === requestId)?.id;
 }
 

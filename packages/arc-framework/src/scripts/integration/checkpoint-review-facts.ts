@@ -44,7 +44,7 @@ export const CheckpointReviewFactsSchema = z.strictObject({
 export type CheckpointReviewFacts = z.infer<typeof CheckpointReviewFactsSchema>;
 export type CheckpointReviewObservations = { closure?: ReviewClosure; hostReview?: HostReviewStatus };
 
-const unread = (fact: string) => ({ state: "unevaluated" as const, detail: `The checkpoint stopped before it read ${fact}.` });
+const unread = (fact: string) => ({ state: "unevaluated" as const, detail: `The checkpoint returned before it could state ${fact} for a head that can merge.` });
 const notRead = (fact: string) => ({ state: "unevaluated" as const, detail: `This checkpoint's path reads no ${fact}.` });
 
 function closureFacts(closure: ReviewClosure | undefined): Pick<CheckpointReviewFacts, "closure" | "comparison" | "heldPass"> {

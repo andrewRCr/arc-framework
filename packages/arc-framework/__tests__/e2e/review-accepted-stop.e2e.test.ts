@@ -137,16 +137,14 @@ it.each([
   const offer = printedRespond(ask);
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout + proposed.stderr);
   const successor = approveDispositionState({ approvedBy: identity, approvedAt: timestamp, proposed: offer.payload.proposal });
-  const approved = await fixture.respond(approveScenarioResponse(ask, {
-    schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor,
-  }));
+  const approval = { schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor };
+  const approved = await fixture.respond(approveScenarioResponse(ask, approval));
   expect(JSON.parse(approved.stdout), approved.stdout + approved.stderr).toMatchObject({
     state: "ready-to-fix", payload: { supersession: { status: "published",
       predecessorDispositionSetId: dispositionSetId, successorDispositionSetId: successor.dispositionSet.dispositionSetId } },
   });
-  const replay = await fixture.respond(withReviewReport({
-    schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor,
-  }));
+  // a published design unit's approval is sent again as its reply, which keeps the answers about the fix
+  const replay = await fixture.respond(vehicle === "singleton" ? approveScenarioResponse(ask, approval) : withReviewReport(approval));
   expect(JSON.parse(replay.stdout), replay.stdout + replay.stderr).toMatchObject({
     state: "ready-to-fix", payload: { supersession: { status: "replayed",
       successorDispositionSetId: successor.dispositionSet.dispositionSetId } },
