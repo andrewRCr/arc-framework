@@ -14,10 +14,12 @@ This heading holds the draft review's state while it runs, and is cut back to it
   `48b7fc4e52db0e61a2724f51ec072144a48c0179e8dc9534a7c8b2c5134b8650.md` under the identity's `reviewed-versions`.
 - **Result:** 13 findings, all verified at source, none refuted. Verified grades: 2 critical, 9 major, 2 minor (the
   reviewer graded 6, 6 and 1).
-- **Status:** the disposition set is proposed and waits for approval. Nothing in the draft has changed since the
-  reviewed version. The proposed stop reason is `re-entered`.
+- **Status:** the disposition set is approved and the pass is recorded. The loop ended as `re-entered`: its fixes are
+  carried into a return to shaping for how the word is recorded and for the rule that ends it. No fix check ran. A fresh
+  loop is offered after shaping and a new readiness check, and its first pass takes these findings as context, not as
+  its search frontier. The Success Signal's third line is reworded as F7's disposition approved.
 
-Proposed dispositions, every one a fix:
+Approved dispositions, every one a fix:
 
 | Finding | Grade    | Cause            | What it found                                                                      | Proposed                               |
 | ------- | -------- | ---------------- | ---------------------------------------------------------------------------------- | -------------------------------------- |
@@ -42,15 +44,24 @@ Carried into the rewrite beside the findings:
   reviews.
 - The first limit is wider than its two examples: a question of another kind that changes nothing also leaves no trace.
 - "Ends it for good" and "a later change gate gives a fresh one" conflict where a change gate follows another stop.
-- The draft's readiness line reads `formalization-ready` in this checkout only, unsaved. It returns to `maturing`.
 
 Alternatives for where the word lives, to weigh in shaping:
 
 - a field on the Errand's record, as drafted, which F6, F9 and F10 rule out;
 - entries on the work item's autonomy log (`work-item/autonomy-log`, registered on the base branch in #1667), one for
-  each word and one for each ending. `spec-autonomy-levels.md` D2.5 lets an Errand that never had a grant keep answers
-  there, but D3.11 reads the log's `change` entries as the sign of a grant, so the entry type matters. Asked of that
-  unit's planning session;
+  each word and one for each ending. The kind takes any heading entry under `## Log` today (`ENTRY_CONFIGS`), and
+  nothing tells entry types apart yet, so the first unit to land defines how an entry states its type. None of
+  `spec-autonomy-levels.md`'s six entry types fits a word given with no grant: `change` reads as the sign of a grant
+  (D2.5, D3.11), so the word takes a type of its own, which changes that spec. That unit's planning session reports
+  three properties to design for, each to be checked at source: entries written in two clones are ordered by ID after a
+  merge and not by time, so an ending names the entry it ends; two clones can both write the log of an Errand that has
+  no grant; and a write merges with whatever arrived since, so the merge command acts on the version it read;
 - a record kind of its own, written once, registered on the base branch before any build writes one;
 - a decision recorded as review records an accepted stop, which already binds a person's decision to what would land
   and has its own withdrawal (ADR-051, decision 8).
+
+Every home that archives with the Errand meets one cost question. Two reads still load the whole saved state
+(`captureRefViewState`): a full rebuild, and a refresh in `cohort` view or after an incomplete owner listing.
+`spec-autonomy-levels.md` § Prerequisites writes no grant or log outside a test store until those two are narrowed,
+which waits for `shared-inbox-model`. This unit lands first, so it waits for them too or states the growth and has it
+accepted.
