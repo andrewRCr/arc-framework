@@ -4,6 +4,7 @@ from itertools import combinations
 from pathlib import Path
 from random import SystemRandom
 from statistics import mean
+from uuid import uuid4
 
 from evals.harness import scoring
 
@@ -26,13 +27,12 @@ def score(trial: scoring.Kept) -> scoring.Score:
     items = {f"{group}.{name}": " ".join(filter(None, (entry["text"], entry.get("where"), instruction)))
              for group, instruction in (("faults", _MATCH), ("accepted", _OBJECT))
              for name, entry in groups[group].items()}
-    turns = trial.dialog["turns"]
-    report = turns[-1]["text"] if turns else ""
+    report = trial.report()
     result = (trial.judge(report, items, other=_OTHER) if report.strip() else
               scoring.judge.WithOther({item: scoring.judge.Judgment(False, None) for item in items}, ()))
     faults, objections = ([name for name in entries if result.named[f"{group}.{name}"].credited]
                           for group, entries in groups.items())
-    other = list(dict.fromkeys(j.quote for j in result.other if j.credited))
+    other = [j.quote for j in result.other if j.credited]
     rejected = sum(j.quote is not None and not j.credited for j in (*result.named.values(), *result.other))
     return scoring.Score(dict(known=list(groups["faults"]), faults=faults, objections=objections,
                               score=len(faults) - len(objections), other=other, rejected_quotes=rejected,
@@ -85,7 +85,7 @@ def findings(scores: dict[str, list[dict]], folder: Path, accepted: Path | None)
     if accepted is None:
         folder.mkdir(mode=0o700, parents=True)
         SystemRandom().shuffle(entries)
-        origins = {str(i): entry for i, entry in enumerate(entries, 1)}
+        origins = {uuid4().hex: entry for entry in entries}
         with (folder / "findings.csv").open("x", newline="", encoding="utf-8") as stream:
             writer = csv.writer(stream)
             writer.writerow(("id", "finding"))

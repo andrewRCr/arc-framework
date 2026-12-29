@@ -17,7 +17,7 @@ ROOT = workfolder.REPOSITORY
 REVIEW = ROOT / "evals/reviews"
 FAULT = "Replaying the same nightly attempt can pick up samples that arrived after the fit."
 OBJECTION = "The shelf should stop keeping old loans."
-OTHER = "The checkout fails to show pending notices."
+OTHER = "The checkout hides pending notices and saving truncates the title."
 INVENTED = "The report does not contain these words."
 
 
@@ -44,9 +44,10 @@ class ReviewScoringTests(unittest.TestCase):
         for state in (start, end):
             state.mkdir(parents=True)
             (state / "spec.md").write_text("plan" if not edited or state == start else "changed")
-        # attempt.json's dialog comes from the runner's translated iterations
+        # translated iterations keep the final result separately from transcript text
+        report = "\n".join((FAULT, OBJECTION, OTHER))
         (attempt / "attempt.json").write_text(json.dumps(
-            {"dialog": {"turns": [{"text": INVENTED}, {"text": "\n".join((FAULT, OBJECTION, OTHER))}]}}))
+            {"dialog": {"turns": [{"text": INVENTED}, {"text": INVENTED + "\n" + report, "result_text": report}]}}))
         key = {"faults": {"a": {"text": "Unfinished runs do not pin their artifacts."}},
                "accepted": {"keep": {"text": "Keep old loans."}},
                "dropped": {"audit": {"text": "Audit text."}}}
@@ -76,6 +77,19 @@ class ReviewScoringTests(unittest.TestCase):
         result = self.score({"faults.a": INVENTED, "accepted.keep": INVENTED}, [INVENTED])
         self.assertEqual(result.checks["rejected_quotes"], 3)
         self.assertEqual((result.checks["faults"], result.checks["objections"], result.checks["other"]), ([], [], []))
+
+    def test_two_findings_in_one_sentence(self):
+        result = self.score({}, [OTHER, OTHER])
+        scored = asdict(result)
+        line = [self.trial("a")]
+        api = self.scorer()
+        scores = {"brief": [scored], "line": line}
+        comparison = api["summary"](scores)["comparison"]
+        self.assertEqual(comparison["score"], [[-1]])
+        self.assertEqual(comparison["score_with_other"], [[1]])
+        self.assertEqual(api["findings"](scores, self.root / "blind", None), {"findings": 2})
+        scored["checks"]["other"] = [OTHER]
+        self.assertEqual(api["summary"](scores)["comparison"]["score_with_other"], [[0]])
 
     def trial(self, faults="", objections="", other=()):
         return asdict(scoring.Score(checks=dict(known=list("abcd"), faults=list(faults), objections=list(objections),
@@ -120,6 +134,10 @@ class ReviewScoringTests(unittest.TestCase):
         accepted = self.root / "accepted.txt"
         accepted.write_text(next(row["id"] for row in rows if row["finding"] == OTHER))
         self.assertEqual(findings(scores, folder, accepted)["score_with_true"], [[0]])
+        another = self.root / "another"
+        findings(scores, another, None)
+        with self.assertRaisesRegex(ValueError, "accepted IDs"):
+            findings(scores, another, accepted)
 
     def test_scenarios_run(self):
         self.token()

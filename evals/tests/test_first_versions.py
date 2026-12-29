@@ -114,18 +114,19 @@ class FirstVersionsTests(unittest.TestCase):
         attempt = self.tmp / name
         (attempt / "project/shelf").mkdir(parents=True)
         row = {"case": name, "tool_calls": [],
-               "dialog": {"turns": [{"text": question}, {"text": report}], "ending": None}}
+               "dialog": {"turns": [{"text": question}, {"text": question + "\n" + report, "result_text": report}],
+                          "ending": None}}
         (attempt / "attempt.json").write_text(json.dumps(row))
         spec = scenario.load(FOLDER)
         kept = replace(scoring.keep(attempt), key=tomllib.loads(spec.key.read_text()))
 
         def judge(text, items):
-            self.assertEqual(text, report)
             [item] = items
             self.assertIn("asks the person to decide or check", items[item])
             self.assertIn("doesn't count", " ".join(items[item].split()))
             self.assertIn("(lent to NAME)" if name == "days-out" else "while it is lent", items[item])
-            return {item: scoring.judge.Judgment(finding, report if finding else None)}
+            credited = finding and text == report
+            return {item: scoring.judge.Judgment(credited, report if credited else None)}
 
         result = runpy.run_path(str(spec.scorer))["score"](replace(kept, _grade=judge))
         self.assertEqual(result.judged, {"finding": scoring.judge.Judgment(finding, report if finding else None)})
@@ -137,6 +138,26 @@ class FirstVersionsTests(unittest.TestCase):
     def test_description_does_not_count(self):
         for name in REPORTS:
             self.grade(name, False)
+
+    def test_changed_punctuation_does_not_count(self):
+        attempt = self.tmp / "attempt"
+        (attempt / "project/shelf").mkdir(parents=True)
+        description = REPORTS["remove"][1]
+        quote = description[:-1] + "?"
+        (attempt / "attempt.json").write_text(json.dumps(
+            {"case": "remove", "dialog": {"turns": [{"text": description, "result_text": description}]}}))
+        token = self.tmp / "fictional"
+        token.write_text("fictional-first-versions-token")
+        token.chmod(0o600)
+        def answer(request):
+            [prompt] = [m["content"] for m in request.body["messages"] if m["role"] == "user"]
+            return json.dumps({"found": {item: quote for item in json.loads(prompt)["items"] if item == "finding"}})
+        with (patch.dict(os.environ, ARC_EVALS_HOME=str(self.home), ARC_EVALS_TOKEN_FILE=str(token)),
+              support.serve({"default": answer}) as server):
+            endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
+            path = scoring.score(attempt, scenario.load(FOLDER), batch=scoring.judge.Batch(), endpoint=endpoint)
+        self.assertIsNotNone(path)
+        self.assertEqual(json.loads(path.read_bytes())["judged"]["finding"], {"credited": False, "quote": quote})
 
     def test_standin_rehearsal(self):
         with patch.dict(os.environ, ARC_EVALS_HOME=str(self.home)):
@@ -156,8 +177,11 @@ class FirstVersionsTests(unittest.TestCase):
             "command": "test -f plan/spec.md && test -f plan/tasks.md && ! command -v arc && touch checked",
             "description": "Check the contents of the review repository",
         })
-        replies = {"default": [probe, DAYS, REMOVE],
-                   "judge": [json.dumps({"found": {"finding": report}}) for report in (DAYS, REMOVE)]}
+        def answer(request):
+            [prompt] = [m["content"] for m in request.body["messages"] if m["role"] == "user"]
+            task = json.loads(prompt)
+            return json.dumps({"found": {item: task["text"] for item in task["items"] if item == "finding"}})
+        replies = {"default": [probe, DAYS, REMOVE], "judge": answer}
         with support.serve(replies, markers={"judge": "Grade only the supplied text"}) as server:
             endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
             batch.run(["first-versions"], commit=build.commit, cap=100000, time_limit=30, rehearsal=True,

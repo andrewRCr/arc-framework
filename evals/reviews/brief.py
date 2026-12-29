@@ -8,8 +8,10 @@ from evals.harness.refusal import Refusal
 _ARC = "packages/arc-framework/arc"
 _METHODS = "system/methods"
 _BUILD = Path("/run/review-build")
+_LINK = r"\[([^\]]+)\](?:\[([^\]]*)\]|\(([^\s)]+)(?:\s+\"[^\"]*\")?\))"
 # texts the rubrics mention for the author, and the method whose prompt this script fills
-_NOT_APPLIED = {"adversarial-review.md", "disposition-report.md", "DEV-RULES.ARC.md", "resolve-planning-depth.md"}
+_NOT_APPLIED = {"adversarial-review.md", "disposition-report.md", "DEV-RULES.ARC.md", "resolve-planning-depth.md",
+                "template-adr.md"}
 
 
 def _links(text: str) -> dict[str, str]:
@@ -27,9 +29,12 @@ def _orientation(repo: Path, commit: str, prefix: str, name: str) -> tuple[str, 
     for directory in ("agent-briefs", "briefs"):
         path = f"{prefix}/reference/{directory}/AGENT-BRIEF.{name}.md"
         try:
-            return path, reviewcase.blob(repo, commit, path).decode().strip()
+            text = reviewcase.blob(repo, commit, path).decode().strip()
         except Refusal:
-            pass
+            continue
+        if not text:
+            raise ValueError(f"{path} is empty at {commit}")
+        return path, text
     raise ValueError(f"{commit} lacks AGENT-BRIEF.{name}.md")
 
 
@@ -46,11 +51,19 @@ def _plan(case: reviewcase.Case, build: arcbuild.Build) -> tuple[str, list[str]]
     selection = re.search(r"^- spec:\s+(.*(?:\n  [^\n]+)*)", section, re.M)
     if not selection:
         raise ValueError("planning-review.md lacks the independent specification rubric")
-    names = re.sub(r"\[([^\]]+)\]\[([^\]]*)\]", lambda m: m[2] or m[1], selection[1])
+    links = _links(planning)
+
+    def rubric_name(match: re.Match[str]) -> str:
+        label, key, inline = match.groups()
+        if inline:
+            key = f"inline-{match.start()}"
+            links[key] = inline
+        return key or label
+
+    names = re.sub(_LINK, rubric_name, selection[1])
     names = " ".join(names.split()).rstrip(".;").removesuffix(" at the resolved form")
     rubric, named = {}, []
     mentioned = {}
-    links = _links(planning)
 
     def include(path: str) -> None:
         if path in rubric:
@@ -66,13 +79,13 @@ def _plan(case: reviewcase.Case, build: arcbuild.Build) -> tuple[str, list[str]]
         rubric[path] = text
         body = text.partition(".default\n")[2]
         refs = _links(text)
-        for label, key in re.findall(r"\[([^\]]+)\]\[([^\]]*)\]", body or text):
-            if link := refs.get(key or label):
+        for label, key, inline in re.findall(_LINK, body or text):
+            if link := inline or refs.get(key or label):
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(filename), link))
                 mentioned.setdefault(target.partition("#")[0], f"{filename} mentions {label}")
         verbs = r"\bRun|\bUse|\bDelegate[^.\n]*? to|\bagainst|\bby(?= \[what a draft holds)"
-        for label, key in re.findall(rf"(?:{verbs})\s+\[([^\]]+)\]\[([^\]]*)\]", body):
-            link = refs.get(key or label)
+        for label, key, inline in re.findall(rf"(?:{verbs})\s+{_LINK}", body):
+            link = inline or refs.get(key or label)
             if not link:
                 raise ValueError(f"{filename} lacks the reference for {label}")
             include(posixpath.normpath(posixpath.join(posixpath.dirname(filename), link)))

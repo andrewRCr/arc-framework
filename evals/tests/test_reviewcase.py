@@ -134,6 +134,11 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual([name in others for name in names], [False, False, False, True, True])
             arc = (shipped / "reference/agent-briefs/AGENT-BRIEF.ARC.md").read_text().strip()
             self.assertIn(arc, plan)
+            draft = (shipped / "system/workflows/arc/draft-design.md").read_text()
+            section = draft.split("### What a draft holds\n", 1)[1].split("\n### ", 1)[0].strip()
+            self.assertIn(section, plan)
+            adr = shipped / "reference/strategies/arc/strategy-adr-methodology.md"
+            self.assertIn(adr.read_text().strip(), plan)
 
     def test_project_origin(self):
         path = self.repo / ".arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md"
@@ -153,16 +158,61 @@ class ReviewTests(unittest.TestCase):
                          arcbuild.Build(self.head, self.repo, self.root), Path("/home/user/project"))
 
     def test_unplaced_rubric_reference(self):
-        read, added = reviewcase.blob, b"\nWeigh it by [house rules][house].\n\n[house]: house-rules.md\n"
+        read = reviewcase.blob
 
         def altered(repo, commit, path):
             return read(repo, commit, path) + (added if path.endswith("/spec-review.md") else b"")
 
         case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
-        with patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)), \
-             patch.object(reviewcase, "blob", altered), \
-             self.assertRaisesRegex(refusal.Refusal, "spec-review.md mentions house rules"):
-            COMPOSE(case, support.head_build(), Path("/home/user/project"))
+        with (patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)),
+              patch.object(reviewcase, "blob", altered)):
+            build = support.head_build()
+            for added in (b"\nWeigh it by [house rules][house].\n\n[house]: house-rules.md\n",
+                          b"\nWeigh it by [house rules](house-rules.md).\n"):
+                with self.assertRaisesRegex(refusal.Refusal, "spec-review.md mentions house rules"):
+                    COMPOSE(case, build, Path("/home/user/project"))
+
+    def test_inline_rubric_reference(self):
+        read = reviewcase.blob
+        text = "Use the width of the source to check the display."
+        available = True
+
+        def altered(repo, commit, path):
+            if available and path.endswith("/house-rules.md"):
+                return text.encode()
+            value = read(repo, commit, path)
+            if path.endswith("/planning-review.md"):
+                return value.replace(b"and spec-review at the resolved form",
+                                     b"and [checks the spec](spec-review.md) at the resolved form")
+            extra = b'\nRun [extra test](house-rules.md "House rules").\n'
+            return value + extra if path.endswith("/spec-review.md") else value
+
+        case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
+        sources = runpy.run_path(str(BRIEF))["sources"]
+        with (patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)),
+              patch.object(reviewcase, "blob", altered)):
+            build = support.head_build()
+            prompt = COMPOSE(case, build, Path("/home/user/project"))
+            self.assertTrue("--- .arc/system/methods/house-rules.md ---\n" + text in prompt)
+            self.assertIn("packages/arc-framework/arc/system/methods/house-rules.md", sources(case, build))
+            available = False
+            with self.assertRaisesRegex(refusal.Refusal, "Missing .*house-rules.md"):
+                COMPOSE(case, build, Path("/home/user/project"))
+
+    def test_empty_orientation(self):
+        read = reviewcase.blob
+
+        def altered(repo, commit, path):
+            value = read(repo, commit, path)
+            return b" \n" if path.endswith(f"/AGENT-BRIEF.{orientation}.md") else value
+
+        case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
+        with (patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)),
+              patch.object(reviewcase, "blob", altered)):
+            build = support.head_build()
+            for orientation in ("ARC", "PROJECT"):
+                with self.subTest(orientation=orientation), self.assertRaisesRegex(refusal.Refusal, orientation):
+                    COMPOSE(case, build, Path("/home/user/project"))
 
     def review_scenario(self, script):
         folder = self.repo / "evals/scenarios/fixture"

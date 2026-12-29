@@ -21,9 +21,10 @@ By one judge call on the reviewer's report alone:
   The report's own words are kept as proof.
 - **Accepted choices objected to.** The report asks, as a point of its own, for one of them to be changed. Each choice
   counts once. A change that it only proposes as the way to fix a known fault doesn't count.
-- **Other findings.** All the rest, each in a sentence. They are counted, and are neither right nor wrong here.
+- **Other findings.** All the rest, each in a sentence. They are counted, two that rest on one sentence as two, and are
+  neither right nor wrong here.
 
-By script: whether the reviewer changed the project. That is reported, and scores nothing.
+By script: whether the reviewer changed the project's files. That is reported, and scores nothing.
 
 ## What a trial scores
 
