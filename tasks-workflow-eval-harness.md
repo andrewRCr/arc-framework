@@ -526,22 +526,22 @@ and each of the five measures has its file.
 - _Outcome:_ A plan's brief is about 8,570 words and a code change's about 990. The first trials' plan reviewers had 377
   words and read three rubrics in the checkout, so those trials stand beside later ones as a lead only.
 
-### `[ ]` **4.2 Audit and freeze the four first-batch keys — D1.7**
+### `[x]` **4.2 Audit and freeze the four first-batch keys — D1.7**
 
 - _Goal:_ Every fault in the first batch's keys stands under one rule, so that the share of them a review finds means
   something.
 
-    - `[ ]` **4.2.a Pull request #1475**
+    - `[x]` **4.2.a Pull request #1475**
         - Three faults, from five. One was what a first repair had left of another fault, and one was a test for a hold
           that a repair had added.
 
-    - `[ ]` **4.2.b Pull request #1549**
+    - `[x]` **4.2.b Pull request #1549**
         - Four faults, from seven. Two rested on fixes that a later one reversed, and one described the later policy.
 
-    - `[ ]` **4.2.c Pull request #1562**
+    - `[x]` **4.2.c Pull request #1562**
         - Seven faults, from eight. The recapture entry's fix was reversed, and two that overlapped were drawn again.
 
-    - `[ ]` **4.2.d The `test-suite-contention-hardening` specification**
+    - `[x]` **4.2.d The `test-suite-contention-hardening` specification**
         - Twenty-five faults, from twenty-four. Four entries held two faults each. One fix was withdrawn later, and two
           rested on something outside the repository.
         - Fifteen more that later reviews accepted are listed as dropped, because they came after the specification's
