@@ -1347,3 +1347,23 @@
   serves the report and the record. The target's draft already proposes typed fields in place of the `report` string;
   this adds the measured cost and the tie to the report verb as shipped.
 - _Captured during:_ `workflow-eval-harness`, closing its draft's review.
+
+### `[ ]` **Let a projection rebuild finish around a record this build cannot read**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-28`
+- _Id:_ `102b8d44`
+
+- _Observation:_ when a checkout has to rebuild its projected files and the store holds one saved path or record its
+  build cannot read, the rebuild lays every other file but never counts as finished, so the saved position does not move
+  and every later command rebuilds again. The Errand `rebuild-newer-records` makes each such rebuild take seconds
+  instead of about a minute and names updating ARC in the message; the repeat stays. Below the replay limit the same
+  record stops the replay, and none of the checkout's files move forward until its ARC is updated, as ADR-047 records.
+- _Approach:_ let the rebuild, and perhaps the replay, settle around such a record and keep only that item's files as
+  they are. An updated build then has to know which records the older one skipped, and lay them; the projection index
+  holds no build identity or list of skipped records today. This changes ADR-047's rule that an older build stops where
+  it parses a newer record, and the index's content, so it needs a design. Decide too whether a damaged record, which no
+  update repairs, settles the same way.
+- _Files:_ `packages/arc-framework/src/lib/store/projection/refresh.ts`, `refresh-rebuild.ts`, `inventory.ts`,
+  `index-schema.ts`; `packages/arc-framework/src/lib/store/ref/changes-records.ts`
+- _Captured during:_ the Errand `rebuild-newer-records`
