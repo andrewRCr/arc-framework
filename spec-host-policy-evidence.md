@@ -304,8 +304,8 @@ A merge queue on the branch gives `blocked / stop` with the new reason `merge-qu
 request to the queue on GitHub, marked ready first where it is a draft, and what ARC closes afterwards, as D4 does for a
 missing review. Rules that cannot be read give `policy-unreadable`, as an unreadable repository does today. `arc review
 merge-method resolve` gains `--base <branch>`. Without it, the command reads only the repository's settings, as today.
-`run-errand.md` always gives it, and so does every such command that ARC prints outside a delivery. A delivery's own
-calls and printed commands name no branch.
+`run-errand.md` always gives it, and so does every such command that ARC prints outside a delivery, except one that
+repeats a call made without it. A delivery's own calls and printed commands name no branch.
 
 **The fingerprint no longer decides.** `policyFingerprint` digests every allowed method, so today a change to one nobody
 chose ends an approval. Outside a delivery, both merge commands stop comparing it. They already compare the repository,
