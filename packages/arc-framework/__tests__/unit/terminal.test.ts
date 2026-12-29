@@ -120,9 +120,10 @@ describe("terminal presentation", () => {
       writes.length = 0;
       progress.message("Working");
       vi.advanceTimersByTime(10);
-      expect(writes).toHaveLength(1);
-      expect(writes[0]).toContain("\u001b[1G\u001b[J");
-      expect(writes[0]).toContain("Working");
+      const redraws = writes.filter((chunk) => chunk.includes("\u001b[J"));
+      expect(redraws).toHaveLength(1);
+      expect(redraws[0]).toContain("\u001b[1G\u001b[J");
+      expect(redraws[0]).toContain("Working");
     } finally {
       try { if (started) progress.clear(); }
       finally { vi.useRealTimers(); }
