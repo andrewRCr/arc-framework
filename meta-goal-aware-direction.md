@@ -18,7 +18,7 @@
 
 - **Next Action:** create-spec — begin at Resolve depth & Class, with `draft-goal-aware-direction.md` as the input
 
-- **State at Handoff:** `d99fd19642ba3fdbde24846168d48233c7c86a5c`
+- **State at Handoff:** `083182bff21f2d1e3cd001c2bea11d2fba2ddf46`
 - **Commit at Handoff:** `49137131f9bd3b41955603de71fb3f0ef9e039de`
 
 ## Session Context
@@ -39,15 +39,11 @@ _Written 2026-12-29._
 
 ### Additional Context
 
-- The draft's review is closed, by an Owner decision on that review. It ended as accepted and not as converged: the
-  answers to its last check were read only by the author, and one major finding stands as a stated limit (the draft's §
-  Continuity). That is not an open offer to resume draft review. The spec's own review reads the storage and cost claims
-  again.
-- The four reports of the draft's reviews are the kept look files that the unit's two `draft-readiness` pass records
-  name. They sit in this checkout's scratch folder for the unit, so a session in another checkout works without them.
-- An Owner direction on this unit's `Depends On` edge: `shared-inbox-model` was added at the draft's capture, though no
-  step of the workflow writes that field. If activation refuses because of the edge, remove it and say so.
-- `notes-goal-aware-direction.md` ends with what to watch when grounding the spec.
-
+- An Owner direction on this unit's `Depends On` edge, given at the draft's capture gate: `shared-inbox-model` was added
+  there, though no step of the workflow writes that field. If activation refuses because of the edge, remove it and
+  report that.
+- The reports of the draft's four review looks, which the draft's § Continuity hands to the spec's review, are the look
+  files that the unit's two `draft-readiness` pass records name. They are stored with the personal records, in the
+  unit's `adversarial-review/` scratch folder.
 
 ---
