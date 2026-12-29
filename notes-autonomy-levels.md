@@ -323,7 +323,8 @@ Faults this unit's review found in other work, each fixed where it is held:
 Work the spec's prerequisites wait for, held outside this unit:
 
 - today's overlap read: project inbox `eaf24b5e`;
-- the archive reads: project inbox `baaa3168`, `14bc02d5` and `6b9c5287`;
+- the archive reads: project inbox `baaa3168`, `14bc02d5`, `6b9c5287`, `725e88ea` (a listing by kind) and `f9354e0e` (a
+  saved-state listing and a full rebuild). The last waits for `shared-inbox-model`, which changes the same file;
 - a chosen complete pass stored inside the ceiling: capture `05e567de`, for after `review-orchestration-right-sizing`
   lands;
 - a sync that pushes a reopened unit's branch ahead of its read: capture `f25f79ad`, for after
