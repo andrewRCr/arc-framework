@@ -5,19 +5,10 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for the review of the amended spec to end. Its complete pass has run, and the check of that
-  pass's fixes has not. Until it ends, a fault in the fixes is an accepted risk.
-- **The build waits** for `review-orchestration-right-sizing` to land. The amendments are worked from that unit's branch
-  at `c347b88f4a`, which holds `main`. A later change on that branch to anything they rely on is checked before the
-  build starts.
-- **The person is asked before the record that supersedes ADR-016 is written.**
-- **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
-  only.
-- **The limits' signs are read at each inbox drain** once part 1 has landed (`cohort-approval-flow-refinement.md`, §
-  Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
-  look already pending.
+- **Task generation waits** for the review of the amended spec to end. Its complete pass and two checks of the fixes
+  have run, and a third has not. Until it ends, a fault in the fixes is an accepted risk.
 
-## The amendments, A1 to A8
+## The amendments, A1 to A10
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -89,7 +80,7 @@ at the cost of a second ask after a base merge.
 - **Not landed yet:** the overlap read's repairs (`eaf24b5e`), whose three faults are all still in the code, and the
   archive reads, of which `baaa3168` is being worked as an Errand.
 
-### A6 to A8. What the review of the amended spec changed
+### A6 to A10. What the review of the amended spec changed
 
 **A6.** A1's text had the merge ask say that nobody reviewed a change wherever review is switched off. Review still
 credits a look made before the switch (`creditedClosureLook`), so the ask names that look, and criterion 26 takes the
@@ -106,10 +97,30 @@ commit command ships before its push command. This rule had drawn two earlier fi
 half ends and adds no case. It replaced "Whichever of the two changes lands second applies the rule in place of the
 interim."
 
-**A8.** An end in the log ended a grant whichever copy a sync kept, and nothing covered a merge taken back alone. It is
-compared as a stop is: one that was not in the log when the merge was given brings the merge ask, so a late one costs an
-ask and never revives an approval. The merge method joins the terms because a merge approval covers it, and the queue's
-text named none. It replaced "the paths and the size limit the project sets are the ones the confirmation showed."
+**A8.** An end in the log ended a grant whichever copy a sync kept, and nothing covered a merge taken back alone. The
+merge method joins the terms because a merge approval covers it, and the queue's text named none. It replaced "the paths
+and the size limit the project sets are the ones the confirmation showed."
+
+**A9.** D2.7 listed what a run does by the names of review's results, and each look found a result it missed or
+described wrongly: a base merge asked for under another name, one asked for with no conflict, and one asked for by the
+command that opens the change request. D3.2 already lists the steps a grant covers, so D2.7 now takes a step only from
+there and the rest breaks out. A base merge that `arc errand merge` does not make stops before its commit, a clean one
+too, which criterion 23 left open. A hosted review that can no longer be resumed stops the run as well: review's own
+advice there spends a second one while the first still blocks the head (`review-request-contracts`' entry `ba66a68d`).
+It replaced the lead and these two cases:
+
+> It follows the remedy that the result carries, whatever the result is called. These cases say when it stops:
+>
+> **The base has to come in, and merges cleanly** (`reconcile-base`). The run makes that merge with no stop (D3.6).
+>
+> **The base has to come in by hand,** for a conflict or for generated files (`reconcile-regenerable`). That breaks out
+> (D3.9).
+
+**A10.** Whether a merge given ahead still stood was decided by what was in the log when it was given. A synced log
+cannot show that: its entries come out in one order whether a taking back was seen first or arrived later
+(`orderEntries`). Nothing is compared now. A merge taken back, or left out of a stop's answer, stays out for that grant,
+and one repeated at a stop keeps the terms it was first given on. This is a cut. It replaced "neither a stop nor the
+taking back of a merge that was not in it when this merge was given."
 
 ## The review of the amended spec, in progress
 
@@ -120,15 +131,17 @@ this unit: its home is project inbox entry `3f4ee1e2`, an Errand for after `arch
 wait for it. A check of the fixes found 8 gaps, graded 3 major and 5 minor: six are repaired (F1, F4 to F8), F2 repeats
 the declined point on file names, and F3, a pending hosted review that a moved base strands during a handoff, is
 review's own behavior, held as entry `ba66a68d` of `review-request-contracts`, with no fix planned before the first
-public release. A second check is agreed, and the review ends there if it finds nothing serious.
+public release. A second check found 6 gaps, graded 1 major and 5 minor, each in a part repaired twice before. All six
+are repaired by taking text out or pointing to a rule already there (A9, A10). A third check is agreed. How the review
+ends is not settled.
 
-- **One cause behind F8 to F11, and behind the check's F4 and F6:** this design described review's behavior in its own
-  words, and the words drifted from the code. The repairs name no result where they can avoid it: a run follows the
-  remedy a result carries, and the confirmation shows the change gate's own terms.
+- **Two causes behind most of it.** This design described review's behavior in its own words, and the words drifted from
+  the code: F8 to F11, the first check's F4 and F6, and the second's F2 to F4. And a merge given ahead gathered
+  conditions that each needed another: F3 and F12, the first check's F1 and F7, and the second's F1 and F5.
 
 ## What was cut from the first aim
 
-The aim is one durable autonomy level for each work item. These 30 things were in it, or followed from it, and are not
+The aim is one durable autonomy level for each work item. These 31 things were in it, or followed from it, and are not
 in this design.
 
 | Cut                                                                    | Count | What became of it                                                                          |
@@ -156,6 +169,7 @@ in this design.
 | Giving an Errand's merge ahead after one of its decisions was reversed | 1     | Not built. The merge takes its own ask                                                     |
 | A separate yes to merging with review switched off                     | 1     | Not built. The ask and the confirmation say it in words (A1)                               |
 | A run going on through a base merge made by hand                       | 1     | Not built. It stops for the person before the commit (A3)                                  |
+| Giving a merge ahead again under a grant that lost it                  | 1     | Not built. The merge takes its own ask, or a new grant gives it (A10)                      |
 
 ## What was tried and did not work
 
@@ -178,8 +192,12 @@ others.
   in a Git tree and 86 for two format entries.
 - **Listing how the overlap read falls short.** Each look found another way. The rule asks for positive evidence, and
   `draft-errand-merge-release.md` holds it.
-- **Restating review's rules in this design's words.** Each restatement drifted from its source. The spec points to
-  review's own answer.
+- **Restating review's rules in this design's words.** Each restatement drifted from its source, and so did a list of
+  what to do for each result review names. The spec points to review's own answer, and takes a step only where D3.2
+  covers it.
+- **Comparing a merge given ahead with what was in the log when it was given.** First stops were compared so, then a
+  merge taken back. A synced log cannot show which came first, and recording what each approval had seen would have
+  added a list to every one. The rule that held compares nothing, as it does for a reversed decision.
 
 ## Options set aside
 
