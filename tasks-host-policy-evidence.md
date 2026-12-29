@@ -9,9 +9,9 @@
 _Purpose:_ Build the host reads and the one decision over them that every landing step will use, and settle each before
 anything depends on it. Only `arc review merge-method resolve` changes for a person here. Source paths in this list are
 under `packages/arc-framework/src/`, and "outside a delivery" is the design's limit on every change. In every phase, a
-task that changes a result also changes what states that result today: its schema, its count and the tests that expect
-it. A retry command that a changed result prints repeats the operation that failed, with its input and options, wherever
-ARC builds that result, and a test runs every printed command as printed.
+task that changes a result also changes what states that result today: its schema, its count, its text output and the
+tests that expect it. A retry command that a changed result prints repeats the operation that failed, with its input and
+options, wherever ARC builds that result, and a test runs every printed command as printed.
 
 _Mode:_ `layer` — closes on a complete set of host reads, with one decision over them, that every landing step can use.
 
@@ -138,7 +138,8 @@ GitHub shows for them.
       the repository's settings, as today, and a delivery's printed command stays that way. Outside a delivery, every
       such command that ARC prints gives it: the `merge-method-blocked` and `merge-method-moved` remedies, the
       `mergeMethod` hint in `errandMergeContinuation`, and, where the call had it, `mergeMethodRemedy` and
-      `handlers/review.ts`.
+      `handlers/review.ts`. Both copies of `run-errand.md` give it from here on too, since the Errand's merge command
+      compares the fingerprint until Task 5.1.b.
     - The helpers that script GitHub's answers for whole landings (`review-closure-e2e.ts`, `hosted-checkpoint-e2e.ts`)
       and the end-to-end tests that script their own answer the new reads from here on: the branch's rules, and the
       merge state that later tasks read. Their default is a host that allows the merge. No existing result changes in
@@ -321,8 +322,9 @@ one blocked pull request on this repository and for one that can merge.
     - `[ ]` **3.2.e The count**
         - `ApprovalBindingMemberSchema` gains members for the unit's record and its settlement.
           `integrationApprovalAskedAgain` follows the result's state, so `checks-failed` counts one only where it still
-          ends the approval, as it does on a delivery. A result whose lock could not be put back still counts the change
-          that its `invalidationReason` names. The module's own description of what an approval binds changes with it.
+          ends the approval, as it does on a delivery. A lock that could not be put back counts none, since the next
+          attempt compares again and counts then. The module's own description of what an approval binds changes with
+          it.
         - Build `test-first` (one behavior at a time):
             - no result that keeps the approval counts one
             - a changed meta, lifecycle or settlement, and a method now forbidden, each count one
@@ -341,9 +343,9 @@ one blocked pull request on this repository and for one that can merge.
       repeats it.
     - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is
       missing, so only what clears a review that holds the merge is left to say, at the stop that names it.
-    - Say that a merge result that retries keeps the approval, and runs the command it prints. The exception is
-      `base-reconcile-required`: its command leads to a base merge, and the new head is asked for again, as the file
-      says today.
+    - Say that a merge result that retries keeps the approval, and runs the command it prints. Where that is the lock's
+      command, the merge command follows it, even if the lock was refused. The exception is `base-reconcile-required`:
+      its command leads to a base merge, and the new head is asked for again, as the file says today.
 
 ### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
 
@@ -470,16 +472,17 @@ repository and for one that can merge.
   and the budget takes no new exception. So the text this replaces comes out first: the status read and `hostReview`
   guidance that the merge act now covers, and the wait's separate results after the approval.
 
-    - Step 5 resolves the merge method first, with `--base`, since the base merge's request and the merge request both
-      carry it. Its stop, a merge queue's instructions included, comes before the merge act.
+    - Step 5 resolves the merge method first, since the base merge's request and the merge request both carry it. Its
+      stop, a merge queue's instructions included, comes before the merge act.
     - Step 5 then follows each `merge-not-ready` action: the base merge and its result, the `--for-merge` wait, the stop
       with its release-only route, and the retry. It asks only on `act-ready`.
     - A clean base merge before the ask needs no approval of its own. Its overlap is named in the ask. One resolved by
       hand stays with the approver before its commit.
     - Step 6 waits with `--for-merge`. `settled` leads to the merge, and any other result keeps the approved request
       unless it shows a change that ends the approval.
-    - Each merge result that retries runs the printed command under the same approval. A base merge that the merge
-      command calls for after the approval still returns to Step 5 for a new one.
+    - Each merge result that retries runs the printed command under the same approval. Where that is the lock's command,
+      the merge command follows it, even if the lock was refused. A base merge that the merge command calls for after
+      the approval still returns to Step 5 for a new one.
     - Dismissing a review that requested changes, and settling a thread that is not ARC's own, still need direction
       first.
 
@@ -493,8 +496,8 @@ repository and for one that can merge.
     - `code-review.md`: the wait without the option only reports.
     - `strategy-integration.md`: the host's verdict decides, and ARC's readings only explain it. Its statement that a
       merge approval also binds the host's merge policy goes.
-    - `DEV-RULES.ARC.md` § Review-Increment Invariant: its terms for a clean base merge also cover an Errand. One
-      resolved by hand on an Errand keeps its approval first.
+    - `DEV-RULES.ARC.md` § Review-Increment Invariant: its terms for a clean base merge also cover an Errand before its
+      ask. One resolved by hand on an Errand keeps its approval first.
     - `strategy-concurrent-work.md`: ARC stops at a merge queue, and a person adds the pull request to it.
     - `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate.
 
@@ -568,8 +571,8 @@ repository and for one that can merge.
   names one, the same readings hold none of them once the host allows the merge. Where the rules cannot be read, each
   gives a retry.
 
-- `[ ]` An Errand whose base has overlapping changes while a review is open gets `closure-open` naming that review, and
-  no base merge. Once the review is settled, it gets the base merge.
+- `[ ]` Before its ask, an Errand whose base has overlapping changes while a review is open gets `closure-open` naming
+  that review, and no base merge. Once the review is settled, it gets the base merge.
 
 - `[ ]` No row of D7's table, and no base merge on an Errand before its ask, gives a result that counts an approval
   asked again. A base merge that a merge command calls for after the approval counts one.
