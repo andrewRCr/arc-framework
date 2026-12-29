@@ -88,10 +88,10 @@ commands.
   admit a command nothing calls. The streamlining change puts the rule and its watched call back. The change itself
   follows `review-orchestration-right-sizing`, which rewrites the workflows holding most of the routing tags. The
   always-on commit command lands before the first public release: `autonomy-levels`' part 1 may land ahead of it on that
-  condition, and until it lands a grant releases a commit only on the wrapper's route, where a person chose both the
-  opt-in and a commit setting that releases it (`spec-autonomy-levels.md`, D3.6). Whether the command can land alone,
-  ahead of the push command and the removals, is open (inbound entry `35dda44c`); if it cannot, the whole change lands
-  before that release.
+  condition, and until it lands a grant releases a commit only where a person chose a commit setting that releases it,
+  by the wrapper or with plain Git as the opt-in decides (`spec-autonomy-levels.md`, D3.6). Whether the command can land
+  alone, ahead of the push command and the removals, is open (inbound entry `35dda44c`); if it cannot, the whole change
+  lands before that release.
 - **The three answers considered.** If the wrappers stay as they are, the level is consulted in two places, the wrapper
   where a person opted in and `arc task close` where not, or a level above `task` requires the opt-in; ADR-017 is
   amended. If they are streamlined, the two commands are always on and take a fixed grammar (a commit takes a message
