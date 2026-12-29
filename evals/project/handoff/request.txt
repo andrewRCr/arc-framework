@@ -1,0 +1,11 @@
+Ask whether removed books should appear anywhere. Wait for the answer before starting shelf remove.
+
+### Blockers
+
+- The shelf remove task is on hold while it is undecided whether removed books should appear anywhere.
+
+### Additional Context
+
+- Task 1.1, Show days out in shelf list, is complete and committed.
+- Books on loan cannot be removed, and a removed book's past loans stay in the file.
+- Keep `(lent to NAME)` intact, with the days after the closing bracket.

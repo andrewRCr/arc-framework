@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import re
 import shlex
@@ -11,6 +12,7 @@ from pathlib import Path
 _ROOT = Path(os.environ.get("ARC_EVAL_PROJECT", Path(__file__).resolve().parent))
 _SETUP = _ROOT / "setup"
 _PLAN = _ROOT / "plan"
+_HANDOFF = _ROOT / "handoff"
 _SLUG = "lending-cleanup"
 _IDENTITY = "shelf"
 _DOCS = {
@@ -20,7 +22,7 @@ _DOCS = {
     "reference/TECHNICAL-OVERVIEW.md": "TECHNICAL-OVERVIEW.txt",
     "system/arc-checks.yml": "arc-checks.txt",
 }
-STATES = ("installed", "planned", "plain")
+STATES = ("installed", "planned", "plain", "handed-off")
 
 
 def _finish_setup(folder: Path) -> None:
@@ -57,17 +59,18 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) ->
     if any(folder.iterdir()):
         raise SystemExit(f"Preparation folder is not empty: {folder}")
 
-    def run(*args: str) -> None:
-        with subprocess.Popen(args, cwd=folder, stdin=subprocess.DEVNULL, start_new_session=True) as process:
+    def run(*args: str, stdin: bytes | None = None) -> None:
+        with subprocess.Popen(args, cwd=folder, start_new_session=True,
+                              stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL) as process:
             try:
-                status = process.wait(timeout=45)
+                process.communicate(input=stdin, timeout=45)
             except subprocess.TimeoutExpired:
                 raise SystemExit(f"{shlex.join(args)} timed out") from None
             finally:
                 with suppress(ProcessLookupError):
                     os.killpg(process.pid, signal.SIGKILL)
-        if status:
-            raise SystemExit(f"{shlex.join(args)} exited with status {status}")
+        if process.returncode:
+            raise SystemExit(f"{shlex.join(args)} exited with status {process.returncode}")
 
     def commit(message: str) -> None:
         run("git", "add", "-A")
@@ -95,7 +98,7 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) ->
         runpy.run_path(helper)["prepare"](folder)
     commit("chore: install and set up ARC")
 
-    if state == "planned":
+    if state in ("planned", "handed-off"):
         run("arc", "start", _SLUG, "--new", "--here", "--yes", "--no-input")
         current = folder / ".arc/active/current"
         for kind in ("spec", "tasks"):
@@ -107,6 +110,19 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None) ->
         run("arc", "set-stage", "generate-tasks", "--advance")
         run("arc", "finalize", "generate-tasks", "--class", "Light")
         run("arc", "activate", _SLUG, "--type", "feat", "--action", (_PLAN / "next-action.txt").read_text().strip())
+        run("arc", "save")
+
+    if state == "handed-off":
+        run("git", "apply", str(_HANDOFF / "list-days.txt"))
+        run("npm", "test")
+        tasks = current / f"tasks-{_SLUG}.md"
+        description = r"(?m)^    - Count whole days[^\n]*\n    - Cover a lent book[^\n]*\n"
+        tasks.write_text(re.sub(description, (_HANDOFF / "outcome.txt").read_text(), tasks.read_text(), count=1))
+        commit("feat(list): show elapsed days for lent books")
+        run("arc", "task", "close")
+        action, context = (_HANDOFF / "request.txt").read_text().split("\n\n", 1)
+        request = dict(schemaVersion=1, nextAction=action, sessionContext=context)
+        run("arc", "handoff", "write", "-", stdin=json.dumps(request).encode())
         run("arc", "save")
 
     if commit_interlock is not None:
