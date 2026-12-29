@@ -33,10 +33,12 @@ export function readYaml(text: string): unknown {
   return unshared(yaml.load(text) ?? {});
 }
 
-function unshared(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(unshared);
-  if (!isRecord(value) || value instanceof Date || value instanceof Uint8Array) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, unshared(held)]));
+/** copy a value, except where it holds itself, which no copy could finish */
+function unshared(value: unknown, within: readonly unknown[] = []): unknown {
+  if (within.includes(value) || value instanceof Date || value instanceof Uint8Array) return value;
+  const inner = [...within, value];
+  if (Array.isArray(value)) return value.map((item) => unshared(item, inner));
+  return isRecord(value) ? Object.fromEntries(Object.entries(value).map(([key, held]) => [key, unshared(held, inner)])) : value;
 }
 
 /**

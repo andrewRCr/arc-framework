@@ -404,8 +404,9 @@ async function integratePreCommit(
 
 /** the ARC hooks and the hook types to install that a wanted pre-commit configuration adds or changes */
 function preCommitEntries(config: PreCommitConfig, present: PreCommitConfig): PreCommitConfig {
-  const localHooks = ({ repos }: PreCommitConfig): PreCommitHook[] => (repos ?? []).filter(({ repo }) => repo === "local").flatMap((repo) => repo.hooks ?? []);
-  const held = localHooks(present), hooks = localHooks(config).filter((hook) => !held.some((other) => isDeepStrictEqual(hook, other)));
+  // entries are only edited in place or added at the end, so each is compared with the one that was at its own position
+  const hooks = (config.repos ?? []).flatMap(({ repo, hooks: wanted }, at) => repo !== "local" ? []
+    : (wanted ?? []).filter((hook, index) => !isDeepStrictEqual(hook, present.repos?.[at]?.hooks?.[index])));
   const types = config.default_install_hook_types;
   return {
     ...(isDeepStrictEqual(types, present.default_install_hook_types) ? {} : { default_install_hook_types: types }),

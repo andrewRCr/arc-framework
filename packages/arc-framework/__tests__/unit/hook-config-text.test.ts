@@ -118,6 +118,15 @@ describe("adding ARC's hooks to a commented configuration", () => {
     expect(yaml.load(message.slice(message.indexOf("\n\n")))).toMatchObject({ "pre-commit": { commands: { "arc-pre-commit": {} } } });
   });
 
+  it.each([["integrates", integrateHooks], ["upgrades", async (...args: Parameters<typeof upgradeGeneratedHooks>) => (await upgradeGeneratedHooks(...args)).warnings]] as const)(
+    "%s by showing the entries when another part of the file holds itself", async (_, run) => {
+      const original = `ours: &loop\n  - *loop\npre-push:\n  commands:\n    arc-pre-push:\n      run: ${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}\n`;
+      const { file, read, write } = memoryFile(original);
+      const [message] = await run(lefthook, read, write);
+      expect(message).toContain("Edit it so that it has these entries:");
+      expect(file).toEqual({ content: original, writes: 0 });
+    });
+
   it("shows only the entries that are missing", async () => {
     const original = `pre-commit: {commands: {arc-pre-commit: {run: ./mine.sh, env: {TOKEN: ours}}}}\npre-push: {commands: {}}\n`;
     const { read, write } = memoryFile(original);
@@ -185,6 +194,21 @@ repos:
     const { file, read, write } = memoryFile(original);
     expect(await upgradeGeneratedHooks(lefthook, read, write)).toMatchObject({ files: [], warnings: [expect.stringContaining("use_stdin: true")] });
     expect(file).toEqual({ content: original, writes: 0 });
+  });
+
+  it("shows a hook to change when the file also holds an up-to-date copy of it", async () => {
+    const entry = `${ARC_GIT_HOOKS_DIR}/pre-push`;
+    const original = `default_install_hook_types: [pre-commit, commit-msg, pre-push]
+repos:
+  - repo: local
+    hooks: [{id: arc-pre-push, entry: ${entry}}]
+  - repo: local
+    hooks: [{id: arc-pre-push, entry: ${entry}, always_run: true}]
+`;
+    const { file, read, write } = memoryFile(original);
+    const { warnings: [manual = ""] } = await upgradeGeneratedHooks(preCommit, read, write);
+    expect(file).toEqual({ content: original, writes: 0 });
+    expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local", hooks: [{ id: "arc-pre-push", entry, always_run: true }] }] });
   });
 
   it("keeps a comment beside a filter it would remove, and shows only the hook to change", async () => {
