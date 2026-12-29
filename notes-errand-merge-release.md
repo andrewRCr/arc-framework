@@ -65,3 +65,26 @@ Every home that archives with the Errand meets one cost question. Two reads stil
 `spec-autonomy-levels.md` § Prerequisites writes no grant or log outside a test store until those two are narrowed,
 which waits for `shared-inbox-model`. This unit lands first, so it waits for them too or states the growth and has it
 accepted.
+
+### Shaping after loop 1 (2026-12-29)
+
+Five decisions are put for the two places returned to shaping, with these leans:
+
+1. **Where the word lives:** the work item's autonomy log, one entry for each word and one for each ending. It commits a
+   seventh entry type in `spec-autonomy-levels.md` (D2.5, D3.11), which that unit brings for approval itself. The two
+   whole-state reads become a condition for switching the step on (project inbox `f9354e0e`), not for building it, and
+   nothing is written to a log while the step is off.
+2. **What a word binds to:** each word stands alone and names what would land, compared with the head that would merge
+   by the comparison an accepted stop uses (`compareReviewToHead`). The alternative is the drafted chain of commits.
+3. **What witnesses the answer:** the session relays it, and the word names the head committed for that answer, written
+   after the commit. The alternative records the content a change gate showed and accepts only a commit that matches.
+4. **How an ending is made durable:** the merge command writes it when a condition fails, and the session writes one
+   before it shows any other ask about the Errand. The alternative lets an ask that changes nothing leave the word
+   standing.
+5. **Three named cases:** a release stop neither ends the word nor gives one; a findings ask that carries a ceiling
+   choice can give a new word; a hold is a failed condition.
+
+Priced against the replay: the five recorded fixes that span more than one commit are in pull requests outside the 70,
+so decisions 2 and 3 move no verdict. Decision 4's lean sends one more of the 70 to an ask (#1560, where the session
+asked a question of another kind), for 41.
+
