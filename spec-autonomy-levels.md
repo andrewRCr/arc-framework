@@ -281,7 +281,7 @@ is logged, and the raise warns about what it can foresee (D2.8).
 - **The confirmed tier.** A raise that hands over publication, review after publication, replies on the host or design
   calls takes a confirmation: the CLI returns text naming what the span then includes, and only an explicit answer to
   that text completes the raise (D2.8). That is `merge-ready`, `design-delegated`, `hands-off` and every Errand grant.
-  The tier follows what is handed over and not a level's name. `implementation` is outside it: its two reads before
+  The tier follows what is handed over and not a level's name. `implementation` is outside it: its reads before
   publication run on review's own terms, which are shown when the level is set and take no confirmation.
 - **A grant is asked for and never assumed.** No setting makes one the default. A default a project or a person may
   later set reaches no level in the confirmed tier.
@@ -386,7 +386,7 @@ Two consequences:
 | `confirmation` | the text the person answered, and its ID                                                            |
 | `plan`         | an approved plan's text, or none                                                                    |
 | `source`       | the inbox entries it was given for, with the versions approved, or none                             |
-| `spanStart`    | the commit the open span started from                                                               |
+| `spanStart`    | the commit the run started from; a later span's start is read from the log (D2.7)                   |
 | `coordinates`  | the terms below whose change suspends it                                                            |
 | `id`           | its own ID, which every log entry about it names. Resuming keeps it, and a new raise draws another  |
 | `clone`        | the one clone that runs it (D2.3); none on an entry grant                                           |
@@ -403,7 +403,7 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
 | An approved plan                                                                                                                     | what the run is measured against (D3.8, D3.9)          |
 | The acts                                                                                                                             | fixed: a later build adds none                         |
 | Where it publishes: the repository, the base branch, and the change request once the run has opened one from the Errand's own branch | a change suspends                                      |
-| Who reviews it: the review policy's version, the configured sources, and any source the person chose for this Errand                 | a change suspends                                      |
+| Who reviews it: the configured sources, and any source the person chose for this Errand (A12)                                        | a change suspends                                      |
 | The complete passes it may spend: the pass ceiling as it stood (A2)                                                                  | a cap: the lower of it and the current setting applies |
 | The merge's conditions and its method, where the merge is given ahead (A8)                                                           | a change brings the merge ask (D3.11)                  |
 | At `design-delegated`, which a later design builds: each spec of the unit, by its digest, once the person has approved it            | a change after that suspends                           |
@@ -416,7 +416,7 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
   spend, its complete passes inside the cap (A2); the merge of a `determinate` Errand; and replies on the host for the
   dispositions a policy permits. Every other such act stops at every level: deleting a branch other than the Errand's
   own at its close, rewriting pushed history, anything outside the change's own repository and change request, and any
-  merge the person has not approved. The two reads `implementation` runs are not among the four (D1.4).
+  merge the person has not approved. The reads `implementation` runs before publication are not among the four (D1.4).
 - **Commits, a push of the work's own branch and a sync of ARC's state are not in the list.** They are reversible or
   stay mechanics, and D1.5 governs them.
 - **A grant binds to an exact claim.** An Errand's binds to its UID and claim ID. A replaced branch ends neither. A
@@ -514,8 +514,8 @@ time is for reading, and no rule goes by it. A change to the grant and its entry
 | Entry       | Written when                                                                                                                                                                     |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `deviation` | the agent classified a signal, corrected something inside the concern, chose a reading, met a stall, or took a provisional decision                                              |
-| `stop`      | the run stopped: the boundary or break-out, the level, who imposed it, and whether it carried a decision                                                                         |
-| `answer`    | the person answered: the stop or the provisional decision it names, and what they said                                                                                           |
+| `stop`      | the run stopped: the boundary, the break-out or the other ask (A11), the level, who imposed it, and whether it carried a decision                                                |
+| `answer`    | the person answered: the stop or the provisional decision it names, what they said, and the last commit it accepted                                                              |
 | `act`       | an act was released under the grant (D2.4), a commit and a base reconcile included                                                                                               |
 | `change`    | the grant was given, suspended, resumed, moved or ended, or its merge given ahead was: the grant, the verb and the reason                                                        |
 | `close`     | the span closed: on the person's merge approval, on a merge given ahead, on proof that nothing changed, or because the Errand was abandoned or promoted or its start rolled back |
@@ -525,7 +525,11 @@ a word on a provisional decision. Each boundary and each acting command reads th
 grant.
 
 - **While a stop is unanswered, nothing is released.** A boundary asked again returns the same stop, in any session,
-  until it has its answer.
+  until it has its answer, with its report composed for the work as it then stands.
+- **Every ask of a run is a stop in this log,** whichever command or workflow composes it (A11). One that no boundary
+  makes, such as a findings ask, is logged with `arc autonomy note` before the person sees it, by the look it is about
+  where there is one. The verb returns what that ask leads with: what is owed, and that a merge given ahead ends unless
+  the reply repeats it. The reply is logged with `arc autonomy answer` before the session acts on it.
 - **A provisional decision leads the next ask,** and is owed until the person confirms or reverses it. No merge goes
   ahead before then (D2.4).
 - **A reversal is direction, like any answer, and nothing is owed after it.** The session carries it out and logs what
@@ -561,7 +565,7 @@ asks a person to take it on trust.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `arc autonomy set`      | gives, resumes, moves or ends a grant, for the current Errand or for named queue entries; clears a conflict on one (D2.3) |
 | `arc autonomy boundary` | answers continue, stop or break-out at `commit`, `publish` or `merge`                                                     |
-| `arc autonomy note`     | logs a deviation, a provisional decision or a stall, or raises a break-out the agent found                                |
+| `arc autonomy note`     | logs a deviation, a provisional decision, a stall or an ask no boundary makes (A11), or raises a break-out                |
 | `arc autonomy answer`   | records the person's answer to a stop or a provisional decision, and what the run does next                               |
 | `arc autonomy show`     | shows a work item's level, grant and log, a finished one's included                                                       |
 
@@ -573,9 +577,10 @@ asks a person to take it on trust.
   the ask, so a break-out the agent finds reads like one the CLI finds.
 - **`answer` admits only the answers its stop offered,** which the stop's own result lists as commands. A break-out
   offers going on under the same grant or ending it, and the continuation says which applies. A held act offers its
-  approval, a riding decision its confirmation or reversal, and a suspension its resume. Any of them may end the grant.
-  It takes no merge and no promotion in an answer that reverses a decision, and no merge ahead after one (D2.5) or once
-  it was taken back or left out (D3.11).
+  approval, a riding decision its confirmation or reversal, and a suspension its resume. An ask logged by `note` offers
+  going on, with a merge given ahead repeated or left out. What the person decided in that ask stays in its own record.
+  Any of them may end the grant. It takes no merge and no promotion in an answer that reverses a decision, and no merge
+  ahead after one (D2.5) or once it was taken back or left out (D3.11).
 
 #### D2.7 — What a boundary returns
 
@@ -639,8 +644,10 @@ attention and not the span's size, since a report people learn to skim gets appr
 **The range.** Every stop report gives the span's first and last commits, its commits, and a Git command that shows the
 span as one diff. A person may set their own command as `arc.diffCommand` in their Git configuration, with `{from}` and
 `{to}` for the two commits. ARC prints it and never runs it, and never takes it from a tracked file, since people paste
-what ARC prints. Two rules complete it:
+what ARC prints. Three rules complete it:
 
+- **A new span starts at each answer to a stop,** from the last commit that answer accepted, and ARC reads it from the
+  log. For a held commit, that is the commit the answer releases.
 - **The range covers only what is committed.** Work not yet committed, as at a held commit, is always shown apart, with
   `git diff HEAD` and the names of any new files, which that command does not show.
 - **A base merge inside the span** would put the base's changes into one diff, so the report lists the commits instead.
@@ -659,12 +666,11 @@ verb returns the new text.
 
 - which work it covers: the ID, title, concern and owner of the Errand or of each entry, and an approved plan;
 - where it publishes and who reviews it: the repository, the base branch, the change request once one is open, and the
-  review sources. The review policy shows as its sources and its ceiling, and the confirmation's ID covers its version.
-  Where the project has review switched off, the text says in words that nobody will review the change (A1);
+  review sources. Where the project has review switched off, the text says in words that nobody will review the change
+  (A1);
 - publication, and the review the policy owes, each as something that cannot be undone. The review shows as every term
-  the change gate shows in `run-errand`: the sources, what makes review required, whether it comes before publication or
-  after it, a fresh read of each approved fix, and the ceiling on complete passes. A read of what a moved base changed
-  joins them. The ceiling counts neither read, unless only a hosted source can make it, which takes a complete pass
+  the change gate shows in `run-errand`, in that gate's words. A read of what a moved base changed joins them. The
+  ceiling counts neither that read nor a fix's, unless only a hosted source can make it, which takes a complete pass
   (A2);
 - the merge, where the person is giving it ahead, with its conditions and its merge method (A8);
 - that review findings, and any reply on the host, still come to the person;
@@ -716,28 +722,30 @@ A finished Errand's grant and log archive with it, and no command's own work rea
 The archive reads that would still meet them are the prerequisites' to narrow.
 
 **It is measured before anything is archived.** The build's first task seeds finished Errands that each carry a grant
-and a log, and measures every command the rule names with one set of them and with twice as many, a refresh after one
-more close and a full rebuild included. It counts the processes started and the objects and bytes read, since a fixed
-number of processes can hide a growing read. Whatever grows with the number of finished Errands is removed before any
-later task writes a grant, and no approval takes the place of that. What remains is two file names and two format
-entries for each one, in the listings and folder metadata those commands already read: about 250 bytes, or 45 KB for the
-184 Errands of the quarter to 2026-12-23. That is an accepted exception to the rule, and the only one. A fixed rise in
-an exact row of `storeLatencyBounds` takes the person's approval, with both counts and the reason.
+and a log, and measures every command the rule names with those records and without them, for one set of Errands and for
+twice as many, a refresh after one more close and a full rebuild included. It counts the processes started and the
+objects and bytes read, since a fixed number of processes can hide a growing read. Whatever grows with the number of
+finished Errands is removed before any later task writes a grant, and no approval takes the place of that. What remains
+is two file names and two format entries for each one, in the listings and folder metadata those commands already read:
+about 250 bytes, or 45 KB for the 184 Errands of the quarter to 2026-12-23. That is an accepted exception to the rule,
+and the only one. A fixed rise in an exact row of `storeLatencyBounds` takes the person's approval, with both counts and
+the reason.
 
 #### D2.11 — Four stated limits
 
-Each lies outside what ARC can witness, so it adds no stop. Each says what is lost, what would close it, and where to
-look for it. A sign is a place to look and never a count, since an ordinary run can leave the same record. Each is in a
-stored grant or log, which `arc autonomy show` prints, or in the record of the act it names.
+Each lies outside what ARC can witness, so it adds no stop of its own. Each says what is lost, what would close it, and
+where to look for it. A sign is a place to look and never a count, since an ordinary run can leave the same record. Each
+is in a stored grant or log, which `arc autonomy show` prints, or in the record of the act it names.
 
 - **A launched review whose session ended.** The CLI cannot know whether an evaluator it admitted ran, so a resumed
   session is told to launch it again (`replayReadyLocalAdmission`). The loss is one more evaluator run, as happens today
   without a grant. It closes where ARC launches the evaluator itself. Where the person left the Errand with a review
   still pending and resumed it in another clone, that clone has the launch and not its progress
-  (`in-flight-state-store.ts`), and review asks it for the same launch again (`readPendingLook`). A hosted launch it
-  then refuses is a break-out (D3.9). It cannot merge without one, and it publishes without one only where review comes
-  after publication (`readActReviewClosure`; A2). That closes where pending review state is stored and synced. **Sign:**
-  two review acts in one log that name one launch, or a move in the log after a review act with no result.
+  (`in-flight-state-store.ts`), and review asks it for the same launch again (`readPendingLook`), so one hosted review
+  can be requested twice. A hosted launch it then refuses is a break-out (D3.9). It cannot merge without one, and it
+  publishes without one only where review comes after publication (`readActReviewClosure`; A2). That closes where
+  pending review state is stored and synced. **Sign:** two review acts in one log that name one launch, or a move in the
+  log after a review act with no result.
 - **A run moved, or ended from another clone, while its own clone still works.** That clone learns of it at its next
   sync (D2.3), so this takes a session still running there when the person moves or ends the run elsewhere. The loss is
   a look run twice or published past, or an act under a grant already replaced or ended. An act admitted only once the
@@ -886,12 +894,14 @@ result names (`runErrandBaseReconcile`; A4). It reads the grant and writes an ac
   generation from the result that named it (D2.4) and counts its pass against the cap (D2.2).
 - **A read of a fix, or of what a moved base changed, is launched the same way (A2).** It is not counted against the
   cap, unless only a hosted source can make it, which takes a complete pass.
-- **A look with findings stops for today's dispositions ask,** and so does the author check. Once the person answers,
-  the run goes on under the same grant. A provisional decision taken before it leads that ask.
-- **A complete pass the policy does not owe takes one exact approval,** in the ask review gives for it, and the run then
-  goes on.
+- **A look with findings stops for today's dispositions ask,** and so does the author check. Each is logged as a stop
+  with its answer (D2.5), and the run then goes on under the same grant. A provisional decision taken before it leads
+  that ask.
+- **A complete pass the policy does not owe takes one exact approval,** in the ask review gives for it, logged in the
+  same way, and the run then goes on.
 - **Publication is asked at its own boundary.** A clean run publishes under the grant. A change request from any branch
-  but the Errand's own is never taken as this Errand's, and the run stops there.
+  but the Errand's own is never taken as this Errand's, and the run stops there. The command that opens the request
+  checks the head's repository for this, which its lookup does not read today (`listByHead`).
 - **A setting that holds pushes holds a granted run's publication too,** whether or not its branch is already on the
   remote, as it is after an early leave.
 - **A push to an open change request's branch is still a branch push,** under the push setting.
@@ -929,8 +939,9 @@ is spent.
 - an approved fix that grows past what was approved (A3);
 - a base merge made by hand, shown before its commit with each alternative set aside (A3), or any failure with no typed
   remedy inside the concern;
-- a hosted review that was launched and can no longer be resumed. The run asks for no second one at that head (A9);
-- a change outside the checkout whose result is uncertain;
+- a hosted launch that review refuses to resume. The run makes no new launch at that head (A9);
+- a change outside the checkout whose result is uncertain, unless its command proves its own effect when run again
+  (D2.4), which is a stall (D2.7);
 - work that would reach a wider audience than the confirmation showed, such as a repository made public during the run;
 - a step that needs the person to accept a remaining risk, decline a review the change owes, or give any assurance the
   grant does not name;
@@ -955,8 +966,8 @@ person answers (D2.5).
 
 The `merge` boundary composes the merge ask of a granted Errand, and of one whose grant has ended, in this order:
 
-1. **That review is switched off,** where the project has it so, and that nobody has reviewed the change, unless review
-   still credits a look at this head (below; A1, A6).
+1. **That review is switched off,** where the project has it so, and that no review counts for this head, unless review
+   still credits a look there (below; A1, A13).
 2. **What rides.** Each provisional decision, with what was undecided, chosen and set aside, and its commit; and what
    was done about each one the person reversed, or that nothing has been yet.
 3. **What the overlap read could not settle.**
@@ -976,7 +987,7 @@ refused until it has. Three answers are left:
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a code review settled                 | says so, in the account of the run                                                                                                                                           |
 | an accepted stop stands               | says so, as a risk the person accepted, and adds no question, since that decision is already the person's                                                                    |
-| review is switched off in the project | opens by saying so in plain words, and that nobody has reviewed the change. Where review still credits a look at this head (`creditedLook`), it names that look instead (A6) |
+| review is switched off in the project | opens by saying so in plain words, and that no review counts for this head. Where review still credits a look at this head (`creditedLook`), it names that look instead (A6) |
 
 The third adds no question. The confirmation said in words that nobody would review the change (D2.8), and a change of
 the review sources suspends the grant (D2.2). Review being switched off is never a settled review, so no merge given
@@ -993,11 +1004,14 @@ When a person approves `determinate` entries they may give the merges too. The c
 the acts, with its conditions, and the grant's `acts` holds `merge`. It is offered only with `--entries`. An Errand
 already open takes its merge at the merge ask, or ahead at its change gate where it has one.
 
-**The merge command checks the shipped conditions at the exact head,** and three more:
+**The merge command checks the shipped conditions at the exact head,** and four more:
 
 - nothing is owed (D2.5), so no provisional decision still waits for an answer;
 - the log holds no reversal (D2.5), nothing that takes this grant's merge back, and no answer to a stop under this grant
   that leaves the merge out (A10);
+- every look with findings that review's own record holds for this Errand is named by a stop in the log with its answer
+  (A11), so an ask the session did not log brings the merge ask. An author check leaves no record of its own. One that
+  was not logged goes unseen, and the review that follows still reads its fixes;
 - the paths and the size limit the project sets are the ones the confirmation showed. A later change to either, looser
   or stricter, brings the merge ask.
 
@@ -1080,8 +1094,8 @@ rewrite, and an inbox capture for that rewrite records the change.
   39,000 bytes that `lint:arc:read-budget` allows, and other queued work edits it too, so the text it gains is paid for
   in full by text it loses (A3).
 - **`code-review`:** its rule that publication keeps its ask whatever a result prints gains a grant as its exception,
-  and an Errand's findings ask leads with what is owed (A3). It is within a few bytes of the same limit, on the same
-  terms.
+  and an Errand's findings asks lead with what is owed (A3) and are logged with their answers (A11). It is within a few
+  bytes of the same limit, on the same terms.
 - **`drain-inbox`:** when it sets the queue, it offers the approval of the queued entries as a decision of its own.
 - **`session-recover`:** a recovery stop holds under every grant, and a granted Errand's plan and open span are read
   before it resumes (D2.9).
@@ -1302,9 +1316,11 @@ pays for finding none. Session start and status on any other checkout do nothing
   be read; and a failed check. Each is run with a merge given ahead and without one.
 - **A merge given ahead:** each condition failed in turn; a path, the size limit or the merge method changed after the
   confirmation, also with the merge repeated at a stop since; one taken back, where a sync keeps the copy of the grant
-  that says so and where it drops it; one that a stop's answer left out, offered at no later stop; one given at a change
-  gate, with no log and with the log of an ended grant; and one given again after a reversal, at the next stop and at a
-  change gate, before the correction and after it, each refused.
+  that says so and where it drops it; one that a stop's answer left out, offered at no later stop, with that stop a
+  boundary's, a look's findings ask and an author check's; a look with findings that no logged stop names; a run
+  interrupted between such an ask and its logged answer, which releases nothing; one given at a change gate, with no log
+  and with the log of an ended grant; and one given again after a reversal, at the next stop and at a change gate,
+  before the correction and after it, each refused.
 - **Whole runs,** end to end against a test host: a `determinate` Errand from an approved entry, a `judgment` Errand
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
@@ -1415,6 +1431,17 @@ term.
     no second at that head.
 31. (A10) A merge given ahead that was taken back, or left out of a stop's answer, is offered at no later stop under
     that grant. One repeated at a stop holds only on the terms it was first given on.
+32. (A11) Every ask of a granted run is a stop in its log with its own answer, one that review composes included. After
+    such an ask, a merge given ahead goes through only where the answer repeated it, and a look with findings that no
+    logged stop names brings the merge ask.
+33. (A13, in place of 26) The merge ask of a granted Errand states what review itself answers for the exact head. Where
+    the project has review switched off, the confirmation says in words that nobody will review the change. The ask says
+    that review is off, and either that no review counts for this head or which look review still credits there. No
+    merge given ahead goes through. An Errand the session calls exempt is read, with no stop for it.
+34. (A13, in place of 30) On a granted Errand a base merge that `arc errand merge` makes adds no stop, and one made any
+    other way stops before its commit, a clean one too. A run that cannot read the host, or whose wait for checks ends,
+    halts with its command kept and no answer owed. Where review refuses to resume a hosted launch, the run stops and
+    makes no new launch at that head.
 
 This design alone does not make every granted Errand run without a stop. Two later changes do: the release of review
 rounds that have findings, and the commit command that is always on. From the same sample, up to about 4 in 10 granted
@@ -1450,5 +1477,11 @@ None blocks the build. Each is implementation detail this design leaves open.
   D3.9; criterion 23. _Trigger:_ F2, F3 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A10** — 2026-12-28 — design: CUT, a merge taken back or left out stays out for that grant. _Supersedes:_ D2.3; D2.6;
   D3.11. _Trigger:_ F1, F5 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A11** — 2026-12-28 — design: every ask of a run is a logged stop, one that review composes too. _Supersedes:_ D2.5;
+  D2.6; D3.7; D3.11. _Trigger:_ pass 2 F3 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A12** — 2026-12-28 — design: CUT, a change to how strict review is no longer suspends a grant. _Supersedes:_ D2.2;
+  D2.8. _Trigger:_ pass 2 F5 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A13** — 2026-12-28 — design: an ask claims only what review can show. _Supersedes:_ D3.9; D3.10; criteria 26, 30.
+  _Trigger:_ pass 2 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
