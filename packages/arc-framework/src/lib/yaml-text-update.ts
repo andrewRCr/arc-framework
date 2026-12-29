@@ -9,7 +9,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import yaml from "js-yaml";
-import { isCollection, isMap, isScalar, isSeq, parseDocument, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
+import { isCollection, isMap, isScalar, isSeq, Lexer, parseDocument, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
 
 /** one replacement in the text; an insertion starts and ends at the same offset */
 interface TextEdit { start: number; end: number; text: string }
@@ -18,9 +18,6 @@ type YamlRecord = Record<string, unknown>;
 
 /** a byte-order mark, which YAML allows before the first line */
 const BYTE_ORDER_MARK = "\uFEFF";
-
-/** more edits than any hook configuration needs, so an edit that changes nothing can't repeat forever */
-const EDIT_LIMIT = 100;
 
 /**
  * read YAML text into content that can be changed one place at a time. a value the file shares between places comes back as
@@ -55,40 +52,59 @@ export function updateYamlText(text: string, wanted: YamlRecord): string | null 
     return updated === null ? null : BYTE_ORDER_MARK + updated;
   }
   try {
-    let current = text;
-    for (let count = 0; count < EDIT_LIMIT; count++) {
-      const present: unknown = yaml.load(current) ?? {};
-      if (isDeepStrictEqual(present, wanted)) return current;
+    let current = text, present: unknown = yaml.load(text) ?? {}, left = differences(present, wanted);
+    while (left.length > 0) {
       const edit = nextEdit(current, present, wanted);
       if (edit === null) return null;
       current = current.slice(0, edit.start) + edit.text + current.slice(edit.end);
+      present = yaml.load(current) ?? {};
+      const before = left;
+      left = differences(present, wanted);
+      // an edit that made another place differ reached it through something the file shares
+      if (left.length >= before.length || left.some((place) => !before.includes(place))) return null;
     }
+    return isDeepStrictEqual(comments(current), comments(text)) ? current : null;
   } catch {
     // an edit that breaks the file is one that can't be made on its own
   }
   return null;
 }
 
+/** the places where two contents differ, each as the path of keys that leads to it */
+function differences(present: unknown, wanted: unknown, place = ""): string[] {
+  if (isDeepStrictEqual(present, wanted)) return [];
+  if (!isCollectionValue(present) || !isCollectionValue(wanted) || Array.isArray(present) !== Array.isArray(wanted)) return [place];
+  const keys = new Set([...Object.keys(present), ...Object.keys(wanted)]);
+  return [...keys].flatMap((key) => differences(present[key], wanted[key], `${place}/${key}`));
+}
+
+/** every comment in the text, in order */
+function comments(text: string): string[] {
+  return [...new Lexer().lex(text)].filter((token) => token.startsWith("#"));
+}
+
 function nextEdit(text: string, present: unknown, wanted: YamlRecord): TextEdit | null {
   const document = parseDocument(text, { prettyErrors: false });
   if (document.errors.length > 0) return null;
   const root = document.contents;
-  if (root === null) return insertion(text, text.length, dumpLines(wanted));
-  return isMap(root) && root.items.length === 0 ? emptyRootRemoval(text, root) : nodeEdit(text, root, present, wanted);
+  if (root === null || (isScalar(root) && root.source === "")) return insertion(text, text.length, dumpLines(wanted));
+  return isMap(root) && root.items.length === 0 ? emptyRootEdit(text, root, wanted) : nodeEdit(text, root, present, wanted);
 }
 
-/** drop the `{}` of a file that holds nothing else, so that entries can be written as lines */
-function emptyRootRemoval(text: string, root: YAMLMap): TextEdit | null {
+/** write entries as lines in place of the `{}` of a file that holds nothing else */
+function emptyRootEdit(text: string, root: YAMLMap, wanted: YamlRecord): TextEdit | null {
   const range = root.range;
   if (!range || text.slice(range[0], range[1]).includes("\n")) return null;
-  const end = lineEnd(text, range[1]);
-  return { start: range[0], end: text.slice(range[1], end).trim() === "" ? end : range[1], text: "" };
+  const end = lineEnd(text, range[1]), rest = text.slice(range[1], end), lines = dumpLines(wanted);
+  if (rest.trim() === "") return { ...insertion(text, range[0], lines), end };
+  return { start: range[0], end, text: rest + insertion(text, end, lines).text };
 }
 
 function nodeEdit(text: string, node: unknown, present: unknown, wanted: unknown): TextEdit | null {
   if (isMap(node) && isRecord(present) && isRecord(wanted)) return mapEdit(text, node, present, wanted);
   if (isSeq(node) && Array.isArray(present) && Array.isArray(wanted)) return sequenceEdit(text, node, present, wanted);
-  if (!isScalar(node) || !node.range || typeof wanted === "object") return null;
+  // text in a block runs to the end of its line, where a comment can be and the next line starts
+  if (!isScalar(node) || !node.range || node.type?.startsWith("BLOCK") || typeof wanted === "object") return null;
   return { start: node.range[0], end: node.range[1], text: dumpLines(wanted).join("\n") };
 }
 
@@ -126,12 +142,12 @@ function filling(text: string, pair: Pair, key: string, value: unknown): TextEdi
   return { start: line + text.slice(line, range[0]).trimEnd().length, end, text: text.slice(range[1], end) + added.text };
 }
 
-/** take out an entry's own lines, unless a comment would go with them */
+/** take out an entry's own lines */
 function removal(text: string, map: YAMLMap, pair: Pair | undefined): TextEdit | null {
   const key = startOf(pair?.key);
   if (map.flow === true || pair === undefined || key === null) return null;
-  const start = key - columnOf(text, key), end = endOf(text, pair);
-  return text.slice(start, key).trim() === "" && !/\s#/u.test(text.slice(key, end)) ? { start, end, text: "" } : null;
+  const start = key - columnOf(text, key);
+  return text.slice(start, key).trim() === "" ? { start, end: endOf(text, pair), text: "" } : null;
 }
 
 function sequenceEdit(text: string, sequence: YAMLSeq, present: unknown[], wanted: unknown[]): TextEdit | null {
@@ -213,6 +229,10 @@ function startOf(node: unknown): number | null {
 
 function isRecord(value: unknown): value is YamlRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isCollectionValue(value: unknown): value is YamlRecord {
+  return typeof value === "object" && value !== null;
 }
 
 function isEmpty(value: unknown): boolean {

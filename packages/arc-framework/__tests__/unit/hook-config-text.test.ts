@@ -208,7 +208,45 @@ repos:
     const { file, read, write } = memoryFile(original);
     const { warnings: [manual = ""] } = await upgradeGeneratedHooks(preCommit, read, write);
     expect(file).toEqual({ content: original, writes: 0 });
-    expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local", hooks: [{ id: "arc-pre-push", entry, always_run: true }] }] });
+    expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local",
+      hooks: [{ id: "arc-pre-push", name: "ARC Pre-Push", entry, language: "unsupported_script", stages: ["pre-push"], files: "^$", always_run: true }] }] });
+  });
+
+  it("leaves a file alone when the hook to change lends its fields to another", async () => {
+    const original = `default_install_hook_types: [pre-commit, commit-msg, pre-push]
+repos:
+- repo: local
+  hooks:
+  - &message
+    id: arc-commit-msg
+    entry: ${ARC_GIT_HOOKS_DIR}/commit-msg
+    files: ^$
+  - <<: *message
+    id: ours
+    entry: ./ours.sh
+`;
+    const { file, read, write } = memoryFile(original);
+    const { files, warnings: [manual] } = await upgradeGeneratedHooks(preCommit, read, write);
+    expect(manual).toContain("Edit it so that it has these entries:");
+    expect({ file, files }).toEqual({ file: { content: original, writes: 0 }, files: [] });
+  });
+
+  it.each([
+    { manager: lefthook, original: `pre-push:
+  commands:
+    arc-pre-push: {run: '${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}', env: {TEAM: blue}, tags: &tags [*tags]}
+` },
+    { manager: preCommit, original: `repos:
+  - repo: local
+    hooks: [{id: arc-pre-push, entry: ${ARC_GIT_HOOKS_DIR}/pre-push, args: [--team, blue], meta: &meta [*meta]}]
+` },
+  ])("shows its own part of a $manager.manager entry, not what the project added", async ({ manager, original }) => {
+    const { file, read, write } = memoryFile(original);
+    const { warnings: [manual] } = await upgradeGeneratedHooks(manager, read, write);
+    expect(manual).toContain("Edit it so that it has these entries:");
+    expect(manual).toContain("arc-pre-push");
+    expect(manual).not.toContain("blue");
+    expect(file).toEqual({ content: original, writes: 0 });
   });
 
   it("keeps a comment beside a filter it would remove, and shows only the hook to change", async () => {
@@ -231,6 +269,6 @@ repos:
     expect(files).toEqual([]);
     expect(unrecognized).toContain("arc-pre-push is not a recognized generated entry");
     expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local",
-      hooks: [{ id: "arc-commit-msg", entry: `${ARC_GIT_HOOKS_DIR}/commit-msg`, stages: ["commit-msg"] }] }] });
+      hooks: [{ id: "arc-commit-msg", name: "ARC Commit Message", entry: `${ARC_GIT_HOOKS_DIR}/commit-msg`, language: "unsupported_script", stages: ["commit-msg"] }] }] });
   });
 });

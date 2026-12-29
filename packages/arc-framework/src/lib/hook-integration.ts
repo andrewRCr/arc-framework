@@ -276,12 +276,11 @@ async function integrateLefthook(
   return changed ? writeOrReport(configPath, content, config, lefthookEntries, writeFile) : [];
 }
 
-/** the ARC commands that a wanted Lefthook configuration adds or changes */
+/** ARC's own form of each command that a wanted Lefthook configuration adds or changes, without what the project added to it */
 function lefthookEntries(config: LefthookConfig, present: LefthookConfig): LefthookConfig {
-  return Object.fromEntries(ARC_LEFTHOOK_COMMANDS.flatMap(([event, name]) => {
-    const command = config[event]?.commands?.[name];
-    return isDeepStrictEqual(command, present[event]?.commands?.[name]) ? [] : [[event, { commands: { [name]: command } }]];
-  }));
+  return Object.fromEntries(ARC_LEFTHOOK_COMMANDS
+    .filter(([event, name]) => !isDeepStrictEqual(config[event]?.commands?.[name], present[event]?.commands?.[name]))
+    .map(([event, name, command]) => [event, { commands: { [name]: command } }]));
 }
 
 /**
@@ -402,11 +401,12 @@ async function integratePreCommit(
   return hookTypesChanged ? [...report, "Run pre-commit install to activate the configured Git hook types."] : report;
 }
 
-/** the ARC hooks and the hook types to install that a wanted pre-commit configuration adds or changes */
+/** ARC's own form of each hook that a wanted pre-commit configuration adds or changes, and the hook types to install */
 function preCommitEntries(config: PreCommitConfig, present: PreCommitConfig): PreCommitConfig {
   // entries are only edited in place or added at the end, so each is compared with the one that was at its own position
-  const hooks = (config.repos ?? []).flatMap(({ repo, hooks: wanted }, at) => repo !== "local" ? []
-    : (wanted ?? []).filter((hook, index) => !isDeepStrictEqual(hook, present.repos?.[at]?.hooks?.[index])));
+  const changed = (config.repos ?? []).flatMap(({ hooks: wanted }, at) =>
+    (wanted ?? []).filter((hook, index) => !isDeepStrictEqual(hook, present.repos?.[at]?.hooks?.[index])).map(({ id }) => id));
+  const hooks = ARC_PRE_COMMIT_HOOKS.filter(({ id }) => changed.includes(id));
   const types = config.default_install_hook_types;
   return {
     ...(isDeepStrictEqual(types, present.default_install_hook_types) ? {} : { default_install_hook_types: types }),
