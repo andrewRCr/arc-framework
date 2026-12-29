@@ -1,0 +1,135 @@
+findings:
+  - id: F1
+    title: "An ID collision can hide a stop or an end in a separate conflict record"
+    severity: major
+    locus: "Tasks 1.3, 1.6 and 2.3, spec D2.3–D2.5"
+    evidence: "Probed drawEntryId and chooseEntries in review-probes/behavior.mjs. Forcing the same draw in two clones gave both entries ID 60000000. The merge selected the act and put the stop in a conflict. Traced packages/arc-framework/src/lib/store/concurrency/{stamp.ts:79–87,entry-merge.ts:31–54} and ref/{sync-records.ts:138–155,conflict-command.ts:11–21}. Discard removes the alternative. __tests__/integration/store-ref-autonomy-records.test.ts:43–50 covers a log clash."
+    rationale: "Task 1.3 promises that both additions survive and both stops are owed. The plan handles conflicts on the grant but gives no rule for conflicting log entries or answers referring to the same ID. Even withholding while conflicted leaves the losing stop invisible after discard. Define how to preserve both obligations and disambiguate their answers, and test a forced collision through resolution."
+    fails: "Source-grounding propagation, unexposed assumptions and interface contracts. The ID is unique only within the list the writer saw."
+  - id: F2
+    title: "A cross-clone resume needs two companion writes but Task 2.3 specifies one"
+    severity: major
+    locus: "Task 2.3 lines 231–232, Tasks 1.3 and 3.2, spec D2.2, D2.3 and D2.5"
+    evidence: "Traced packages/arc-framework/src/lib/errand/store-runtime.ts:70–83, 150–169. transitionStoreErrand clears companionWrites on resume. applyTransform writes the primary plus exactly the supplied companions. The grant and log are distinct records in src/lib/store/registry.ts:102–103. D2.2 defines generation as the ID of the last change entry. Task 3.2 line 406 expects the resume to change that generation."
+    rationale: "Adding only the grant write leaves no matching change entry for the new generation. Include both records in the resume batch and verify both after refusal and provisioning rollback. The rollback currently passes an empty list too (open-runtime.ts:178)."
+    fails: "Ordering and dependency risks and interface contracts. The specified write set cannot establish the generation later tasks consume."
+  - id: F3
+    title: "The rollback of a new claim bypasses the retirement function named in Task 4.3"
+    severity: minor
+    locus: "Task 4.3 lines 516–518 and Task 5.2.c"
+    evidence: "Traced packages/arc-framework/src/lib/errand/open-runtime.ts:152–161 and store-runtime.ts:97–102. rollbackClaim obtains rollbackCompanionWrites and calls transformStoreErrand with retire set to true. It never calls transitionStoreErrand. Both paths converge at applyTransform."
+    rationale: "A change only in transitionStoreErrand misses rollback. Task 5.2.c does name the callback, so the intended implementation is inferable. Distinguish the two paths in 4.3 and make one task own the rollback entries."
+    fails: "Source-grounding, Name the actor. The retirement batch exists but the named actor is wrong for one path."
+  - id: F4
+    title: "The head-SHA fallback can still reuse or reopen a fork's request"
+    severity: major
+    locus: "Task 3.3 lines 415–423, spec D3.7"
+    evidence: "Probed resolveChangeRequest through openChangeRequest in review-probes/behavior.mjs. With listByHead empty and a matching branch and SHA from searchByHeadSha, the command returned reused for an open candidate and called the simulated reopen for a closed one. Neither path called confirmLocalCandidate, which the probe set to reject. Traced packages/arc-framework/src/handlers/review-change-request-open.ts:221–230 and src/scripts/review-gate/hosts/github/change-request.ts:52–72,113–114. The SHA query and subsequent view both omit isCrossRepository."
+    rationale: "Extending only the named listByHead query leaves a second source of candidates. The one fork test can pass on the first lookup. Require the same repository proof before using a candidate from either query and exercise fallback with the first list empty."
+    fails: "Source-grounding propagation and test strategy gaps. The rule applies to every way D3.7 selects a request."
+  - id: F5
+    title: "Log order cannot tell the close which concerns a person has seen"
+    severity: major
+    locus: "Tasks 1.3, 2.4.a, 4.1 and 4.3, spec D2.5, D2.7 and D3.9"
+    evidence: "Probed orderEntries in review-probes/behavior.mjs. One clone added a concern while the other logged a stop and answer without seeing it. Both merge directions produced grant, concern, stop, answer. Traced packages/arc-framework/src/lib/store/concurrency/entry-order.ts:20–57. Concurrent insertions share an anchor. D2.5 rules out timestamps. Task 4.1 needs concerns since the last ask. Task 4.3 needs all unseen concerns."
+    rationale: "After a move and a late sync, scanning back to the last stop can silently drop the concern from both the next ask and the close. Specify how a stop records which entries it actually covered, including asks logged through note, and test the late insertion in both orders."
+    fails: "Unexposed assumptions and interface contracts. Position in the merged list does not establish delivery."
+  - id: F6
+    title: "Nothing establishes the next span’s commit range after an answer"
+    severity: major
+    locus: "Tasks 1.2–1.3, 2.4, 2.5.d and 6.2.b, spec lines 40–41, 401, 438–441 and 660–672"
+    evidence: "Traced the D2.2 spanStart field, the D2.5 stop and answer records and packages/arc-framework/src/scripts/review-gate/hosts/local/repository-target.ts:148–164. The review helper computes a base for the change. Task 2.5.d specifies that fallback for a first span and stores nothing for it. Only a merge stop must name a head. Task 2.4.a returns the lead for a findings ask. No task captures the accepted endpoint or advances spanStart."
+    rationale: "Suppose a findings ask accepts work through A, a fix lands at B and a fresh session composes the merge ask. Reusing the original base shows already accepted work. Using the current head can omit the fix. Define what advances the range for boundary and other asks, including a held uncommitted change, and verify a second report after re-entry."
+    fails: "Masked design decisions and interface contracts. Later reports need a durable endpoint for each accepted span."
+  - id: F7
+    title: "The checkpoint push escapes the handoff workflow changes"
+    severity: major
+    locus: "Tasks 2.5.b and 6.2.a–c, spec D2.4, D3.6 and D3.11"
+    evidence: "Traced packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-handoff.template.md:120–154. Step 3 names the normal Errand path but prints raw pushes before leave. Compare supplemental/run-errand.md:460–462, which explicitly applies the push interlock. D3.6 exempts the checkpoint commit. D2.4 line 523 still subjects the branch push to the push setting. Task 6.2.a covers run-errand, 6.2.b covers review fixes and 6.2.c changes handoff only for the closing text."
+    rationale: "A person can change the push setting to manual before handoff. Following the raw push example can publish without the required ask or log entry, so an advance merge can survive a push that should have ended it. Apply the live push rule here and test a held checkpoint push before leave and after resume."
+    fails: "Source-grounding propagation and test strategy gaps. A separate shipped workflow executes the affected operation."
+  - id: F8
+    title: "Promotion can be retried between a reversal and its correction"
+    severity: major
+    locus: "Tasks 1.3, 2.4.b and 4.4, spec D2.5, D3.12 and Testing lines 1330–1332"
+    evidence: "Traced packages/arc-framework/src/lib/errand/promote-store.ts:86–139. The replacement path can re-enter the Errand and write its successor. Task 4.4 adds a guard on outstanding answers and tests the combined reply. D2.5 explicitly leaves nothing owed after a reversal. Task 1.3 can distinguish a reversal with no action yet, but 4.4 never requires that check on a later invocation."
+    rationale: "Interrupt after recording the reversal, then retry promote in a new session. The owed set is empty and the retry is a separate call. Require the correction and a fresh promotion ask before proceeding, and exercise the specified interruption before any re-entry or replacement."
+    fails: "Test strategy gaps and missing acceptance criteria. Refusing the combined reply alone passes the listed test and misses the specified restart case."
+  - id: F9
+    title: "The new ceiling also changes strict checkout validation before an Errand opens"
+    severity: major
+    locus: "Tasks 1.5, 2.6 and 5.2.d, spec D1.5 and D3.9"
+    evidence: "Traced packages/arc-framework/src/lib/config/schema.ts:62–74,349–375, lib/store/checkout-layout.ts:13–48,69–80, lib/errand/store-overlap.ts:24–30 and handlers/errand.ts:369–380. The off-branch overlap check requests layout, which validates every known field. Projection catches the layout error at lib/store/projection/engine.ts:79–89, but the failed context is evicted and the overlap read can throw again. Probed readConfigSettings and readActiveLayout with a projected enum and validation adapters in review-probes/behavior.mjs. The same invalid value passed through the settings reader and failed the layout read."
+    rationale: "Keeping the key out of TOLERANT_POLICY_KEYS only addresses the settings reader. Registering the standard enum makes a formerly unknown value block the mandatory pre-open check even with no grant. Specify how layout remains usable while grants fail closed and exercise check, open and ordinary publication together on the ref store."
+    fails: "Source-grounding propagation and test strategy gaps. The command-level test in 1.5 can miss the earlier failure."
+  - id: F10
+    title: "The review request cannot identify which source the person chose"
+    severity: major
+    locus: "Tasks 1.2, 1.6.a, 3.2 and 3.3, spec D2.2 line 418 and D2.3"
+    evidence: "Probed followUp and requireErrandActReview in review-probes/behavior.mjs. With a reserved hosted reader, inputs with and without a personal source choice produced the same forced invocation. Traced packages/arc-framework/src/handlers/review-change-request-open.ts:177–195 and arc/system/workflows/arc/supplemental/run-errand.md:259–265. The workflow also drops a forced hosted source for a later local read."
+    rationale: "The standing reader needs a live personal choice separate from routing. Comparing invocation directly can suspend a clean run on publication or on the first fix. Ignoring it can miss a real change. Identify the authoritative choice and how it survives generated continuations and recovery, and test both routing changes and an actual changed choice."
+    fails: "Interface contracts and masked design decisions. A field required for suspension has no specified live source."
+  - id: F11
+    title: "The append-only log can run out of space for an end or close"
+    severity: major
+    locus: "Tasks 1.3, 2.3 and 4.3, spec D2.1, D2.3 and D2.5"
+    evidence: "Probed checkSerializationRules and readRefContent in review-probes/behavior.mjs using the registered log mechanism. A Markdown fixture of 100 entries with 1,900 three-byte characters each was admitted. At 200 it took 1,148,224 bytes, returned store.size-cap and read as oversized. Traced packages/arc-framework/src/lib/store/registry.ts:77–80,103,141, serialization.ts:17–21, limits.ts:4 and ref/content-read.ts:60–63. The log has no checkout file but is classified as projection-defined."
+    rationale: "The 2,000-character entry limit does not bound one work item’s log to 1 MiB. A full log can block even set task or the close after landing. The store remedy of shortening it conflicts with immutable entries. Set a capacity policy for this kind that preserves required terminal writes, and test both appending and merging near the limit."
+    fails: "Unexposed assumptions and masked design decisions. The one-record design depends on an unstated aggregate limit."
+  - id: F12
+    title: "Reapproval can miss a conflict beside a deleted entry grant"
+    severity: major
+    locus: "Tasks 1.4, 5.1 and 5.2.a, spec D2.3 and D3.4"
+    evidence: "Probed chooseRecord with a published deletion and concurrent replacement in review-probes/behavior.mjs. It selected no grant and returned one conflict. The absent-path reader returned not-found, which checkRecordObservations accepted for expected null. Traced packages/arc-framework/src/lib/store/ref/sync-records.ts:48–65,96–114, read.ts:102–107,127–130 and write-build.ts:183–194. Conflicts attach to an existing subject. The queue example in src/lib/inbox/queue.ts:43–51 only resolves conflicts on its saved record."
+    rationale: "Drop an approved member in one clone while another renews it, then sync, requeue and approve again. A setter following the queue example has no conflict IDs to clear. It can report success while the new grant still has the old conflict beside it. Specify how set discovers and resolves these personal alternatives in its approval batch, and test both publication orders through the next start."
+    fails: "Interface contracts and test strategy gaps. The present-record conflict test misses deletion versus replacement."
+  - id: F13
+    title: "The cost test can skip the archive operations it must protect"
+    severity: major
+    locus: "Task 1.1.a–b and Task 6.6, spec prerequisites and criterion 17"
+    evidence: "Traced packages/arc-framework/src/lib/store/ref/sync-merge.ts:103–107,156–167, sync-tree.ts:52–55 and sync-history.ts:83–98. Equal tips skip the read. The history path needs a history ref and the archive merge requires divergence. Traced projection/desired-paths.ts:71–77 and ref/snapshot-read.ts:50–57. Probed selectProjectionView and stateFromTrees with in-memory ports in review-probes/behavior.mjs. With a scope supplied, mine used it and cohort requested the full inventory. Saved tree capture requested every fixture object."
+    rationale: "Checking that sync wrote something and a checkout refreshed proves neither archive path ran. A default complete refresh can also miss the second saved-state exception that 1.1.b requires the test to detect. Seed a moving history, divergent quarter and cohort or incomplete refresh, assert each route was taken and keep the cases when the exceptions come out."
+    fails: "Test strategy gaps. Growth can return in a named path without changing the measurements on the listed ordinary fixtures."
+  - id: F14
+    title: "The new grant parsers invalidate an existing registration test and can break the cost fixture"
+    severity: major
+    locus: "Tasks 1.1.a, 1.2 and 1.4"
+    evidence: "Traced packages/arc-framework/__tests__/integration/store-ref-autonomy-records.test.ts:59–75. It writes only the level for both grants and expects complete listings. The fixture uses the production registrations via __tests__/helpers/store/ref-sync.ts:126–139 and src/lib/store/ref/context.ts:56–60. Probed prepareRefPut and readRefContent with those bytes and a stand-in rejecting a missing acts field in review-probes/behavior.mjs. The put was refused. Listing mode returned malformed and point mode returned content without parsed fields."
+    rationale: "Phase 1 measures plain records before requiring every grant field. A parser that enforces 1.2 breaks the existing positive test. Keeping it permissive pushes unreadability checks into every consumer. Assign migration of the positive fixtures, keep the old bytes as a negative case, and rerun the cost test under the installed parsers."
+    fails: "Codebase drift, ordering and dependency risks and source-grounding propagation. The registered kinds already have consumers of their earlier content contract."
+  - id: F15
+    title: "The queue approval workflow omits the eligibility decision for existing members"
+    severity: major
+    locus: "Tasks 5.1, 5.4 and 6.2.c–d, spec D3.1 and D3.4 line 841"
+    evidence: "Traced packages/arc-framework/arc/system/workflows/arc/supplemental/drain-inbox.md:52–69,198–217 and src/lib/inbox/queue.ts:13–27. A drain preserves previously queued captures and skips them during classification. Queue members carry inbox, ID, title and rank. D3.1 deliberately stores no tier. Task 6.2.c adds an offer to approve queued entries without specifying the separate eligibility check."
+    rationale: "A mixed queue can send a known unsettled choice into a bulk approval, even one granting merge. Require the session to exclude and name entries needing a plan and test a previously triaged entry alongside an eligible one. Task 5.4 covers a later discovery."
+    fails: "Missing acceptance criteria and coverage of D3.4. The only actor assigned this decision has no corresponding workflow step."
+  - id: F16
+    title: "The merge boundary lacks a route to try an advance approval before logging a stop"
+    severity: major
+    locus: "Tasks 2.1, 2.5.c, 4.1–4.2 and conditional 5.5, spec D2.7 and D3.11"
+    evidence: "Traced packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:128–137,209–219 and arc/system/workflows/arc/supplemental/run-errand.md:341–364. The ready result requests approval and supplies a merge command to complete. Task 2.5.c sends it through the host-free boundary. Task 4.1 composes and logs a merge stop. Task 5.5.b and the planned draft-errand-merge-release.md:82–92 put the checks in the merge command. D3.11 permanently cancels the advance approval on any stop."
+    rationale: "Following the earlier path literally consumes the approval before the command tests it. Bypassing the boundary skips its checks. Specify the boundary continuation for a candidate advance approval and how a failed condition returns to one logged ask without retrying the same candidate. Exercise both paths from act-ready, including a stall that preserves the approval."
+    fails: "Interface contracts and ordering and dependency risks. The later task specifies the command’s decision and the end result, leaving the earlier dispatch and fallback undefined."
+  - id: F17
+    title: "Two CLI results can still release fixes or a conflict push under the old settings rule"
+    severity: major
+    locus: "Tasks 2.1, 3.3–3.4 and 6.2.a–b, spec D3.6–D3.7"
+    evidence: "Probed planConflictPush and proposedApprovalRelease in review-probes/behavior.mjs with on-workflow push and no opt-in. The first returned raw Git and requiresApproval false. For a published local Errand with on-task-approval commit, the second released both actions without reading opt-in. Traced packages/arc-framework/src/scripts/integration/errand-base-review.ts:136–151, scripts/review-gate/runtime/respond-composition.ts:957–961, respond-command.ts:1991–2008,2087–2095 and response-report.ts:294–302. arc/system/methods/code-review.md:329–335 calls for verbatim relay by default."
+    rationale: "Task 3.3 changes the publication handler. The other producers still issue independent instructions that contradict the interim rule. Workflow edits alone would require the session to overrule a typed command. Route both producers through the shared rule for granted Errands and test the printed approval and push instructions with opt-in absent and present."
+    fails: "Source-grounding propagation and test strategy gaps. Both results decide what the person is told their answer releases."
+  - id: F18
+    title: "Completion reports have no explicit check for the level in the header"
+    severity: minor
+    locus: "Tasks 2.5.d, 4.3 and 6.2, spec D2.9 line 728"
+    evidence: "Traced packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:481–514. The landing report is assembled separately from the stop report and can follow a closed merge with no notice. Task 2.5.d tests that every report names the level within the stop-report task. The closing tests concern routes, notices and unchanged work."
+    rationale: "D2.9 specifies the header on completion too. Check the rendered landing header on a no-ask close as well as on a stop, so a level mentioned only in the body or in an earlier ask cannot satisfy it."
+    fails: "Missing acceptance criteria. The required placement is clear in the spec but absent from the checks on the separate completion path."
+
+withstood:
+  - "Probed the task scanner, segmentation and terminal selection in review-probes/behavior.mjs using the source ID checks with a small validation adapter. All four segments, the Phase 4 retirement and Task 7.1 were recognized without structural diagnostics."
+  - "Probed entryForDestination and checkRecordObservations in review-probes/behavior.mjs. Adoption changed the entry version. A new conflict alone produced version-conflict. These support the separate description version in 5.2.a and the strict observations in 3.1."
+  - "Traced the split between shipped archive narrowing and saved listings in packages/arc-framework/src/lib/store/ref/{sync-history,sync-archive,changes-ends,read,snapshot-read}.ts. The distinction in Task 1.1 matches this checkout."
+  - "Probed the vocabulary inventory and byte counts in review-probes/behavior.mjs. Task 6.4 names both source messages. The synced rules, run-errand and code-review measure 38,029, 38,811 and 38,999 bytes against 39,000."
+
+verdict: "Andrew, no. The list still requires design choices and misses affected paths. Full task audit at 4384a20025, artifact scope, independent runner, no session files loaded. Probes used source functions with in-memory substitutes. No suite or ARC check ran."
