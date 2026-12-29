@@ -1,0 +1,344 @@
+findings:
+  - id: F1
+    title: A withdrawn queue grant can be recreated by replaying its original confirmation
+    severity: critical
+    locus: spec-autonomy-levels.md D2.2 lines 390–399, D2.8 lines 647–653, D3.4 lines 799–810, criteria 7 and 11
+    evidence: >-
+      Entry grants have no generation. The confirmation ID covers the text, terms and generation where one exists,
+      and nothing pending is stored. Dropping a queue member removes its grant. In packages/arc-framework/src,
+      lib/store/kinds/entry-fields.ts:248–250 hashes the entry section and bytes, and lib/inbox/queue-storage.ts:58–80
+      renders membership without an incarnation identifier. A read-only probe confirmed that identical entry content
+      produces the same version after removal and re-addition. The non-primary record version in
+      lib/store/ref/record-version.ts:8–14 is also content-based.
+    rationale: >-
+      Approve an entry with its merge, withdraw it, and re-add the unchanged entry. With unchanged settings the
+      original confirmation command again has all the inputs the specification requires. A retry can restore the
+      withdrawn publication, review and merge authority without another decision. This requires no forged confirmation
+      and no stale concurrent write. The confirmation needs a durable basis that changes on withdrawal or consumption,
+      including removal followed by re-addition. Exercise replay of the original command after each withdrawal route.
+    fails: >-
+      Design-audit mechanism validity and spec-review binding completeness. The stateless confirmation mechanism
+      fails the stated goal of recording the person's actual choice and criterion 7's fresh approval requirement.
+
+  - id: F2
+    title: A reversal clears the only durable obligation before the correction is carried out
+    severity: critical
+    locus: spec-autonomy-levels.md D2.4 lines 475–480, D2.5 lines 522–540, D3.10 lines 947–978, D3.12 lines 1013–1025, criterion 13
+    evidence: >-
+      D2.5 says nothing is owed after a reversal. D2.4 blocks unanswered decisions and future advance merges.
+      D3.10 expressly allows reporting that nothing has yet been done about a reversal, while prescribing a correction,
+      new head and read before asking again. D3.12 tests promotion against what is owed. The existing
+      lib/errand/promote-store.ts:95–130,165–169 selects outstanding review fixes and replaces the claim.
+      scripts/integration/errand-merge.ts:764–817 checks review closure before merging. Neither underlying path
+      establishes that an autonomy reversal was performed.
+    rationale: >-
+      Reverse a committed choice, end the session before correcting it, and re-enter at the ordinary merge or
+      promotion ask. The decision has its answer and the new reply need not itself contain a reversal. The specified
+      admission predicates permit the old head to proceed. The same gap arises if the correction disappears or the
+      only uncommitted change is dropped before close. Distinguish an answered question from outstanding correction
+      work. Define its durable completion, admission and recovery rules through grant replacement, ordinary merge,
+      promotion and unchanged close.
+    fails: >-
+      Design-audit efficacy and failure modes, spec-review coherence and binding completeness. The refusal and
+      interruption tests at lines 1243–1245 and 1266–1270 require behavior the specified state cannot establish.
+
+  - id: F3
+    title: Discarding a grant conflict can restore a withdrawn advance merge
+    severity: critical
+    locus: spec-autonomy-levels.md D2.3 lines 444–469, D2.5 line 519, D2.6 lines 568–569, D3.11 and criterion 9
+    evidence: >-
+      D2.3 makes an end of the whole grant authoritative whichever version survives sync. D2.6 separately permits
+      withdrawing just the advance merge. D3.11 checks for outstanding answers, reversals and intervening stops.
+      lib/store/ref/sync-records.ts:43–64,100–113 retains the published single-writer version and files the alternative.
+      lib/store/ref/conflict-command.ts:11–23 removes a retained alternative without modifying the surviving record
+      or writing an autonomy answer. The operand permits work-item conflicts in lib/store/commands.ts:89–93.
+    rationale: >-
+      Two clones resume the same left grant, an expressly acknowledged possibility. One withdraws the advance merge
+      and the other publishes its version retaining it. After sync and generic discard, the published grant still
+      names merge. No grant end, provisional reversal or unanswered stop is required in this history. The log can
+      contain the withdrawal without any specified rule making it defeat the surviving approval. This loss persists
+      after sync, beyond D2.11's accepted window. Define precedence for merge-only withdrawal and a durable
+      reauthorization requirement when the conflict is discarded.
+    fails: >-
+      Design-audit mechanism validity and failure modes, source-grounding propagation. The general conflict-resolution
+      route defeats the withdrawal contract and the person's exclusive authority over merge.
+
+  - id: F4
+    title: The own-branch push exemption does not establish that the push stays in the approved repository
+    severity: critical
+    locus: spec-autonomy-levels.md D2.2 lines 404–420, D2.4 lines 498–499, D3.6–D3.7, D3.9 and Authority and trust
+    evidence: >-
+      D2.4 gives branch pushes no grant check. run-errand.md:329–337 directly pushes a checked fix before a hosted
+      request. handlers/release/push-cli.ts:107,166 and handlers/release/push.ts:223–310 validate the branch,
+      pushability and interlock and spawn Git against origin. lib/git/push-worktree.ts:170–184 derives a destination
+      branch. A read-only Git probe with an invocation-local remote.origin.pushurl returned different fetch and push
+      repositories. lib/work-unit/verbs/teardown-store.ts:295–308 already recognizes this distinction, and
+      lib/store/ref/effective-transport.ts:24–43 reads effective destinations.
+    rationale: >-
+      An unchanged repository URL and an allowed branch name can send the change to a different repository through
+      push configuration. The confirmation can still name the original repository and every specified setting check
+      can pass. The later hosted request is too late to prevent disclosure. Restrict the exemption to a push whose
+      effective destinations and destination ref have been established as the approved work's own, including direct
+      fix pushes and retries. Stop on a mismatch or an unprovable destination.
+    fails: >-
+      Assess-design-proportionality adequacy-regression, design-audit efficacy and the project's external-seam
+      enforcement rule. The existing effective-transport checks supply a credible narrower alternative to exempting
+      every own-named branch push.
+
+  - id: F5
+    title: The publication rule cannot distinguish the Errand's branch from a same-named fork branch
+    severity: major
+    locus: spec-autonomy-levels.md Prerequisites lines 62–67, D2.2 line 404, D3.7 lines 886–890
+    evidence: >-
+      scripts/review-gate/hosts/github/change-request.ts:52–73 lists candidates with branch name and OID but
+      omits isCrossRepository. Its separate confirmLocalCandidate reads that fact. The exact-head path in
+      scripts/review-gate/change-request.ts:246–283,393–405 can complete without that confirmation.
+      A probe of classifyCandidates returned reuse-change-request for the exact matching fields available from
+      the list. scripts/review-gate/change-request-open.ts:196–243 settles an existing open request before the
+      closure path and can reopen a closed one. handlers/review-change-request-open.ts:223–235 supplies the
+      additional publication guard only for a singleton.
+    rationale: >-
+      A fork can expose the same branch name and commit in a request targeting the approved repository. The
+      available candidate fields cannot establish the head repository. The specification must define the
+      repository-qualified branch proof for first binding, reuse and reopening, including what happens when that
+      proof is unavailable. Test a matching fork and an existing closed request before allowing host effects.
+    fails: >-
+      Source-grounding behavior and propagation, spec-review binding completeness. The repository-qualified
+      ownership required by the publication rule lacks an enforcement contract across the existing lookup routes.
+
+  - id: F6
+    title: Changing full protection to partial has no coherent suspension and recovery path
+    severity: major
+    locus: spec-autonomy-levels.md D2.2–D2.3, D2.6 line 570, D3.1 lines 756–758, D3.12 and Refusals and recovery
+    evidence: >-
+      D3.1 requires full protection. D2.3 enumerates suspending coordinates, excludes other automatic causes and
+      promises today's stops after ending the grant under any protection. Protection is absent from the coordinate
+      list. scripts/review-gate/runtime/errand-act-closure.ts:185–189 requires full protection.
+      handlers/errand.ts:1249–1295 dispatches close by current protection, and lib/errand/close-locus.ts:136–137
+      refuses a full close outside full protection. The partial workflow requires its own checkout occupancy and
+      direct-base proof in run-errand.md:467–479,497–499.
+    rationale: >-
+      A change to partial during an open full Errand leaves the grant's eligibility ambiguous and its existing
+      full claim without an ordinary partial completion route. Ending the grant alone cannot convert the checkout
+      and claim. Make protection a live eligibility check and specify a reachable recovery for the existing full
+      claim after withdrawal, including the remedy if restoring full protection is required.
+    fails: >-
+      Design-audit failure modes and system coherence, spec-review binding completeness, and DEV-RULES.PROJECT.md
+      lines 196–199 on recoverable refusals.
+
+  - id: F7
+    title: The proposed work-item grant and log paths already admit ordinary companion records
+    severity: major
+    locus: spec-autonomy-levels.md D2.1 lines 356–375, D4.5 lines 1152–1154 and Rollout and compatibility
+    evidence: >-
+      lib/layout/companion-key.ts:19–31 preserves literal filenames. lib/store/registry.ts:93–101,
+      lib/store/ref/path-admission.ts:141–179 and lib/store/ref/path-decode.ts:26–43 admit generic companions
+      outside existing reservations and prefer registered fixed forms on decode. Read-only probes of the companion
+      naming and reservation functions round-tripped both proposed filenames for an example UID with no reservation
+      error. The existing errand-<uid>.json control was reserved. ADR-047 rule 2 requires non-overlapping stored
+      path patterns.
+    rationale: >-
+      Registration can reinterpret a previously legal companion as an autonomy record. A build predating registration
+      can also recognize either new path as a companion, undermining the no-checkout-file assumption. Registering
+      the kinds early does not resolve historical collisions. Choose a previously reserved storage namespace or
+      establish a compatible path allocation and handling of existing occupants before registration.
+    fails: >-
+      Source-grounding behavior and propagation, design-audit system coherence and ADR-047 compatibility.
+      The additive rollout is unsupported for the paths selected.
+
+  - id: F8
+    title: A synced review launch remains visible after a clean handoff to another clone
+    severity: major
+    locus: spec-autonomy-levels.md D2.7 lines 599–603, D2.9, D2.11 lines 728–734 and criterion 9
+    evidence: >-
+      D2.11 says the receiving clone cannot see a pending review at all. lib/store/registry.ts:110 and
+      lib/store/kinds/review/launch/access.ts:52–64 store the immutable launch on the work-item ref.
+      scripts/review-gate/runtime/review-closure.ts:358–377 reads those launches. Probing
+      review-closure-pending.ts:59–100 with a synced same-head launch and no clone-local admission produced
+      code-read-pending for both local and hosted sources, with a remedy to resume the exact launch.
+      runtime/local-launch-admission.ts:141–156 distinguishes exact replay from a new preparation.
+    rationale: >-
+      The receiving clone can lack execution state while still owing a particular launch. A fresh request may fail
+      admission or leave the original blocker outstanding. Define how the receiving session obtains the exact retry
+      input and current generation, and how it recovers when that launch cannot be reconstructed. Verify the
+      pending local and hosted cases independently of the accepted risk of repeating an evaluator run.
+    fails: >-
+      Source-grounding behavior, design-audit failure modes and spec-review reader independence. The stated limit
+      misidentifies what is lost and leaves the handoff continuation incomplete.
+
+  - id: F9
+    title: A3 treats every open review closure as a read even when the first obligation is a manual base merge
+    severity: major
+    locus: spec-autonomy-levels.md D2.7 lines 594–610, D3.9 lines 909–928, Testing lines 1284–1286 and criterion 23
+    evidence: >-
+      lib/git/review-comparison.ts:169–177 returns reconcile-first on a conflict between the current head and base.
+      scripts/review-gate/runtime/review-closure.ts:576–589 maps it to base-reconcile-owed, confirmed by a focused
+      function probe. runtime/errand-act-closure.ts:209–216 wraps that blocker in closure-open / finish-review.
+      review-resolve-continuations.ts:117–143 supplies no read for that blocker. run-errand.md:306–319 dispatches
+      it separately, including before publication. The merge command also has a distinct conflict / stop route at
+      scripts/integration/errand-merge.ts:744–754.
+    rationale: >-
+      Following D2.7's closure-open instruction can repeat the same obligation indefinitely. A manual conflict
+      need not arrive as reconcile-regenerable. D3.9 establishes the precommit stop once a manual merge is
+      recognized, but the dispatch contract must reach it. Specify precedence for the actual blocker and remedy,
+      including pending work and unfinished responses, and test the pre-publication base-reconcile-owed route.
+    fails: >-
+      Source-grounding propagation and spec-review detailed completeness. The claimed coverage of every
+      non-ready outcome omits a reachable branch of the existing workflow.
+
+  - id: F10
+    title: A1 equates review being switched off with proof that nobody reviewed the head
+    severity: major
+    locus: spec-autonomy-levels.md D2.8 lines 657–660, D3.10 lines 947–973, criterion 21 and amendment A1
+    evidence: >-
+      scripts/review-gate/runtime/review-closure.ts:467–502 reads standing comparison evidence for an act even
+      with no configured sources. creditedClosureLook at lines 553–556 retains a credited producer when coverage
+      carries. A probe returned the earlier producer at the same head and no comparison blocker with sources empty.
+      readActReviewClosure at lines 594–602 also reads accepted-stop evidence separately. D3.10 applies its
+      categorical statement to an Errand whose grant has ended as well as one with a current grant.
+    rationale: >-
+      Complete a review, switch review off, then end or replace the suspended grant without changing the head.
+      The merge report is required to say nobody reviewed the change while also reporting the credited review.
+      Separate the current policy's requirement from the actual coverage and accepted risk. Preserve the ban on
+      advance merge with review off, and test the switch after a credited look. The planned errand-review-release
+      draft's Scope Boundary at lines 220–223 also still assigns the removed question to this design.
+    fails: >-
+      Source-grounding behavior and propagation, spec-review coherence and design-audit forward compatibility.
+      The amendment's three answers are not mutually exclusive.
+
+  - id: F11
+    title: A2's confirmation promises uncounted reads that can consume complete hosted passes
+    severity: major
+    locus: spec-autonomy-levels.md D2.8 lines 655–663, D3.7 lines 878–885, criterion 22 and amendment A2
+    evidence: >-
+      D2.8 states that the ceiling does not count the read of each approved fix or moved-base change. D3.7 and
+      criterion 22 include a hosted-only exception. Probing selectLaterReviewSource in
+      scripts/review-gate/policy/review-source-eligibility.ts:95–108 with delegated-agent and codex-pr selected a
+      local reader when available and whole-target complete hosted coverage when the local reader was unavailable.
+      lib/store/kinds/review/launch/access.ts:75–105 counts spent complete passes.
+    rationale: >-
+      The same configured policy can produce a charged later pass or a ceiling stop after the person was told the
+      read was uncounted. The exact confirmation should state the exception and what happens at the cap, including
+      fallback after local unavailability. Exercise the confirmation and the later admission together with one
+      complete pass remaining and with none remaining.
+    fails: >-
+      Spec-review coherence and binding completeness, design-audit mechanism validity. The approval text and the
+      executable terms disagree about a cost the person is approving.
+
+  - id: F12
+    title: The advance merge does not bind or explicitly delegate selection of the merge method
+    severity: major
+    locus: spec-autonomy-levels.md Prerequisites lines 68–77, D2.2 line 407, D2.7 lines 594–597, D2.8 and D3.11
+    evidence: >-
+      D2.7 says approval covers the merge method. The advance confirmation lists conditions that omit it, and
+      D3.11's additional drift check names only paths and size. scripts/integration/errand-merge.ts:665–682
+      compares the resolved method against the approved request. The planned host-policy-evidence contract
+      D6–D7, lines 289–316, preserves method binding even after removing broader policy-fingerprint invalidation.
+      The planned errand-merge-release draft lines 44–65 supplies no selection rule for a future method.
+    rationale: >-
+      A policy can change from squash to rebase after queue approval and before the first merge request is composed.
+      The request can match the new live method perfectly without establishing that the earlier approval covered it.
+      Decide which method or selection rule the person authorizes, what the confirmation shows, and which changes
+      require the ordinary merge ask. Apply the same decision to renewed advance approvals.
+    fails: >-
+      Spec-review binding completeness and design-audit system coherence. Two implementations can enforce different
+      merge authority while passing the specified condition tests.
+
+  - id: F13
+    title: A5's one-ask criterion excludes the planned late base-movement recovery
+    severity: major
+    locus: spec-autonomy-levels.md Prerequisites lines 74–77, D2.7, D3.11, criterion 25 and amendment A5
+    evidence: >-
+      Criterion 25 requires the base merge to precede the ask and the person to be asked once after
+      host-policy-evidence ships. That planned specification lines 222–239 moves a known reconcile before the
+      ask, while D7 lines 312–316 requires another approval for a new head and lines 339–343 explicitly retain
+      a base merge called for after approval. The current scripts/integration/errand-merge.ts:992–1066 also
+      handles a host currentness requirement discovered during the merge attempt.
+    rationale: >-
+      A base can advance after an act-ready response and approval. A later clean reconcile then creates a new head.
+      Carrying the old exact-head approval would violate the named prerequisite, while asking again fails criterion
+      25 literally. Limit the one-ask guarantee to a reconcile discoverable before approval and specify the late
+      movement outcome, distinguishing an ordinary approval from a still-valid advance approval.
+    fails: >-
+      Spec-review coherence and reference boundaries, design-audit forward compatibility. The acceptance condition
+      demands more than the planned dependency supplies.
+
+  - id: F14
+    title: The always-on commit contract has two incompatible answers about storing no-grant approvals
+    severity: major
+    locus: spec-autonomy-levels.md D2.5 lines 509–511 and 551–552, D2.7 lines 617–618, D2.10, D3.6 and Rollout
+    evidence: >-
+      D2.5 restricts the log to a work item that has had a grant and says an Errand that never had one writes
+      no log here. It then offers that same list for the always-on command's answers. D2.7 expects no extra
+      record for that Errand. The planned interlock-release-refinement draft lines 58–63 requires recording
+      acceptance from the commit call for task and no-grant Errand work. cohort-approval-flow-refinement.md
+      lines 80–85 assigns that record to the commit command.
+    rationale: >-
+      An implementer can create autonomy logs for every no-grant commit or omit the required durable acceptance.
+      The choice changes the log's existence semantics, recovery reads, archive population and cost tests.
+      Specify where the acceptance lives and how the relevant readers distinguish it from evidence that a grant
+      existed, including when the commit command ships first.
+    fails: >-
+      Spec-review coherence and binding completeness, design-audit forward compatibility. The shared storage
+      contract is unresolved at the delivery boundary.
+
+  - id: F15
+    title: The interim ends on commit rollout even if the push command is still opt-in
+    severity: major
+    locus: spec-autonomy-levels.md Prerequisites lines 89–92, D1.5, D3.6 lines 856–865 and criterion 5
+    evidence: >-
+      D3.6 ends the interim when the commit command is always on. The planned interlock-release-refinement draft
+      lines 87–95 explicitly leaves open shipping that command ahead of push and the removals.
+      lib/release/interlock-validation.ts:114–137 independently refuses manual pushes, and
+      handlers/review-change-request-open.ts:199–204 derives the push route separately. The existing wrapper
+      checks confirmed the two setting decisions are independent.
+    rationale: >-
+      In the permitted commit-first sequence, D1.5 releases an absent push setting while the old push mechanism
+      can still require explicit opt-in and on-workflow. One implementation can stop and another can release a raw
+      push. Give each interim rule its own availability condition or require joint rollout as an explicit dependency.
+      Include the commit-only interval in the settings tests.
+    fails: >-
+      Design-audit forward compatibility and spec-review reference boundaries. The prerequisite's availability
+      condition does not cover a delivery order the upstream contract expressly leaves open.
+
+  - id: F16
+    title: The archive measurement misses growing work caused by scanning the two added names for every folder
+    severity: major
+    locus: spec-autonomy-levels.md Prerequisites lines 84–88, D2.10 lines 701–720, Testing and criterion 17
+    evidence: >-
+      lib/store/ref/sync-history.ts:82–99 and sync-archive.ts:20–33 feed quarter entries to archivedFolders.
+      In lib/store/ref/archive-read.ts:69–94 it enumerates roots and decodeArchiveFolder filters the full entry
+      array for each root. A read-only probe of these functions, with metadata decoding stubbed out, counted 880
+      accesses to the two added path names for 20 folders and 3,360 for 40. D2.10 measures processes, objects and
+      bytes read and permits the additional listing and format bytes. DEV-RULES.PROJECT.md:201–208 governs work
+      growing with finished units, including sync.
+    rationale: >-
+      Narrowing blob reads to folder metadata can leave repeated in-memory scans untouched. The proposed counters
+      can therefore pass while the added work per quarter grows quadratically with the number of folders, exceeding
+      the stated allowance. Cover folder traversal in the prerequisite and measure the incremental visits or
+      equivalent work against a control without autonomy records. Grouping entries by root once is a credible
+      alternative to rescanning the quarter for each folder.
+    fails: >-
+      Source-grounding propagation and design-audit mechanism validity. The specified verification cannot
+      establish that the accepted metadata growth is the only growth.
+
+withstood:
+  - >-
+    The revised start admission distinguishes record version from retained conflicts. A focused probe of
+    lib/store/record-observations.ts:23–48 accepted the unchanged version and refused the same version with a new
+    conflict reference. Combined with prepareCapturedWrites, this supports D3.5's proposed atomic observation
+    requirement.
+  - >-
+    A4's landed-merge retry has a concrete existing route. scripts/integration/errand-merge.ts:296–328,569–573
+    checks the landing first and closes the matching generation. An isolated probe reached the close result
+    without reading an active identity for a new merge. The separate next-offer route is consistent with
+    run-errand.md's completion procedure.
+  - >-
+    A1's treatment of a session-declared exemption is supported by requireErrandActReview in
+    scripts/review-gate/runtime/errand-act-closure.ts:173–181. The focused probe converted exempt to required.
+  - >-
+    The decision to keep merge approval outside the level hierarchy, require a separate answer for findings in
+    this delivery, and supersede ADR-016 has an explicit rationale and disposition in D1, D4.4 and Alternatives.
+    The wider future levels are distinguished from the Errand behavior being built.
+
+verdict: "Andrew, the specification is not ready for approval as the basis for task generation and validation. Scope artifact. Runner independent. No session files loaded."
