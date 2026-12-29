@@ -213,8 +213,8 @@ the same. Traced in source, not run. That unit takes the case (its amendment A9,
 
 ## A required review at the ask
 
-- `createGhHostReviewPort` reads GitHub's `reviewDecision`; `REVIEW_REQUIRED` becomes `approval-required`. Only review
-  status composes it (`status-composition.ts`). Neither the checkpoint nor either merge command reads it.
+- `createGhHostReviewPort` reads GitHub's `reviewDecision`; `REVIEW_REQUIRED` becomes `approval-required`. Review status
+  and a design unit's checkpoint read it, both through `observePublishedHead`. Neither merge command does.
 - `integrate-design-unit.md` and `run-errand.md` surface it at the ask. Both require direction for `changes-requested`;
   for `approval-required` they only name it.
 - On a host refusal at an unmoved base, `mergeIntegration` records `merge-blocked` through `invalidated` and returns
