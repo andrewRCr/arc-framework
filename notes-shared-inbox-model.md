@@ -84,9 +84,8 @@ the session that owns the unit.
 - **Covers:** Phases 1 to 6. Each task is committed and closed by itself once its checks pass. It ends before Phase 7.
 - **Stops that stay:**
     - Tasks that edit workflow, strategy or rule text wait until `review-orchestration-right-sizing` lands, because its
-      last phase rewrites the same files. Then merge `main`, and take 4.5, 4.6, 5.3 to 5.7 and Phase 6. The Errand code
-      does not wait: this branch holds that unit's pushed branch, so 3.2 to 3.5, 3.7, 4.4.b and 4.4.c build on it. This
-      unit cannot land before that one.
+      last phase rewrites the same files. Then merge `main`, and take 4.5, 4.6, 5.3 to 5.7 and Phase 6. The code tasks
+      are built on that unit's pushed branch, so this unit cannot land before that one.
     - 5.6.a: raising a row of today's commands in `store-cli-counts.e2e.test.ts`.
     - 6.4.b: the Owner reads the drafted opening sentences before they are saved.
     - 6.4.c: deleting working-memory entry `a84df9d5`, and queuing the two entries that wait for a date.
