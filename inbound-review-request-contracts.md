@@ -908,8 +908,8 @@
     - **One change can record a whole set of approved fixes as made.** The next review does read every finding in the
       set. Reproduced with two minor findings and one fix.
     - **A result that stopped midway can't hand over the findings it has** (`local-review-result.ts`).
-    - **`expired / rerun-review`** asks for a new review where preparing again at the same head restores the root and the
-      result can still be recorded.
+    - **`expired / rerun-review`** asks for a new review where preparing again at the same head restores the root and
+      the result can still be recorded.
     - **After a CLI update changes the delivered guidance,** recording a result fails with no remedy. Cancel and prepare
       a new read.
     - **A ceiling grant given early** is stored before it is judged, so later resolves answer `invalid-override / stop`
