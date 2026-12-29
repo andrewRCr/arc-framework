@@ -24,3 +24,7 @@
 
 - _Verify:_ The hook's test holds the new text. In a real Claude Code session that edits a file just before a
   compaction, the first reply afterward runs the audit and doesn't say it was late.
+
+- _Left out:_ having `arc recover audit` print whether the hold turned a call back. It would add a read of the hold's
+  record and new output to the audit page, more than a small change, and the new message was enough on its own: none of
+  12 trial sessions reported the audit as late, against 6 of 14 with the old message.
