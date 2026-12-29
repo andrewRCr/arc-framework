@@ -8,15 +8,18 @@
 
 ## Planning Continuity
 
-- **Readiness:** formalization-ready. The design is settled in § The merge given ahead, the inbound list is empty, and
-  the rest is detail for the spec.
-- **Resolved:** the word is given at the change gate and written to the Errand's record; what it covers, where it is
-  given again and what ends it; the conditions, with what the review and overlap conditions read; a failed condition
-  brings today's merge ask; how a hold applies; the three limits it states; the check that precedes switching it on; it
-  needs no grant.
-- **Open:** nothing in the design. One count is still to come: the replay under the rule as it now stands (§ The merge
-  given ahead, what it rests on).
-- **Next:** create-spec.
+- **Readiness:** maturing. The direction is settled. A review of the draft returned two places to shaping: how the word
+  is recorded, and the rule for what ends it.
+- **Resolved:** the word is given at the change gate, and again at a findings ask, the author check's ask and a later
+  change gate, offered each time and never assumed; the conditions, with what the review and overlap conditions read; a
+  failed condition brings today's merge ask; the three limits it states; it needs no grant; the check that precedes
+  switching it on, as § Success Signal now words it.
+- **Open:** what a word binds to and who witnesses it; where the word lives; how an ending is made durable; one rule for
+  what ends it, covering a findings ask that carries a ceiling choice, a release stop, a hold, and a change gate that
+  follows another stop; the base branch and the host's merge policy among what the word names. § The merge given ahead
+  and § The decision record still read as they did before that review, and its corrections wait for the rewrite
+  (`notes-errand-merge-release.md`, § Review history).
+- **Next:** shaping over those two places, then readiness, then a fresh review.
 
 ## Problem / Motivation
 
@@ -29,8 +32,10 @@ on). The merge still has to be the person's own decision. What can change is whe
 - An Errand whose change gate carried the word merges with no further ask when every condition holds at its exact head,
   and the merge records the word and the evidence for each condition.
 - A failed condition brings today's merge ask, with the condition named.
-- Before it is switched on, the built check gives the same verdicts on the 70 recorded merges as the replay did, with no
-  later fault among the ones it passes.
+- Before it is switched on, the built check gives the replay's verdicts on the 70 recorded merges for every condition
+  but review, and the same verdicts as an independent reading of the records on at least ten Errands reviewed since
+  review began recording launches (#1664), most of them by a local source and at least three with findings. No later
+  fault is found among the merges it passes in either set.
 
 ## The merge given ahead
 
