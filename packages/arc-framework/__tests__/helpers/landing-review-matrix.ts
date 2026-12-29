@@ -9,7 +9,8 @@ import { suppliedInput, type Continuation } from "./review-continuation-walk.js"
 import { withResultJson } from "./review-result-reading.js";
 
 const limit = 12;
-const caseTimeout = 180_000;
+// the longest case takes about 130 s on a hosted Linux runner and 180 s on a slow one; Windows runs these files 3 to 8 times slower
+const caseTimeout = process.platform === "win32" ? 1_200_000 : 360_000;
 
 /**
  * a review before publication needs a local reader, a design unit whose only reader is local is read before it is
