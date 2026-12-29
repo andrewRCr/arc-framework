@@ -1,0 +1,121 @@
+findings:
+  - id: F1
+    title: "A definitive check failure both ends and preserves the advance merge approval"
+    severity: major
+    locus: "review-inputs/spec-after.md D2.7 and D3.11, review-inputs/tasks-after.md 5.5.b"
+    evidence: >-
+      Probed check classification in review-probes/repair-behavior.mjs and traced mergeErrand in
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:598–629. Pending or unavailable checks
+      yield awaiting-checks, and failed checks yield invalidated. The planned host-policy-evidence spec D4 and D7
+      withholds act-ready in both cases and makes definitive check failure retryable for an ordinary merge approval.
+      The planned errand-merge-release draft preserves advance approval for unfinished checks or an unreadable host
+      and counts other condition failures against it. D3.11 and Task 5.5.b say any answer short of ready preserves
+      advance approval, while also requiring each failed shipped condition to end it.
+    rationale: >-
+      If a check restarts after act-ready, fails, and then passes on rerun, one implementation can merge on
+      the advance approval and another must ask again. The plan needs separate rules for when advance approval
+      ends and when the merge ask can be shown.
+    fails: "Closure and new failure in the repair of prior F6."
+
+  - id: F2
+    title: "The hosted-conflict push is treated as approved before the answer covers it"
+    severity: major
+    locus: "review-inputs/tasks-after.md 3.4, review-inputs/spec-after.md D3.6"
+    evidence: >-
+      Traced packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:310–319 and 440–445.
+      The conflict-resolution ask approves publication once review is settled.
+      packages/arc-framework/src/scripts/integration/errand-base-reconcile.ts:219–230 supplies a continuation
+      that pushes the exact resolution before the hosted read. Probed planConflictPush and resolveReleaseRouting
+      in review-probes/repair-behavior.mjs. With on-workflow pushing and no wrapper opt-in, the producer emits
+      raw Git with requiresApproval false. The interim grant cannot release that push without opt-in, but
+      Task 3.4 says the earlier answer covers it.
+    rationale: >-
+      Passing unconditional coverage to the shared rule can release an upload before the point the person approved.
+      Specify whether the earlier ask also approves the pre-review push or how the typed result obtains authority
+      when the grant holds it.
+    fails: "Closure and propagation of prior F7."
+
+  - id: F3
+    title: "Plain sync can fetch a finished item's history without an unsent local write"
+    severity: major
+    locus: "review-inputs/tasks-after.md 1.1.a"
+    evidence: >-
+      Probed readPendingRefEnds and readPushHistoryRefs with simulated refs in review-probes/repair-behavior.mjs.
+      Traced the unnamed pull in packages/arc-framework/src/handlers/sync-state-leg.ts:38–43 and the supplemental
+      fetch of pending ends in packages/arc-framework/src/lib/store/ref/sync-pull-lifecycle.ts:59–70.
+      In sync-lifecycle.ts:118–126 a new end batch missing from the held history is sufficient.
+      Traced the case in packages/arc-framework/__tests__/integration/store-ref-pending-ends.test.ts:63–87.
+      The second clone makes no writes and still gets the history of a previously archived item that was reopened
+      and finished again. Traced the both-edited fixture in store-ref-completed-sync.test.ts:129–158 and the
+      moved-history archive read in packages/arc-framework/src/lib/store/ref/sync-merge.ts:93–107.
+    rationale: >-
+      The replacement fixture can exercise the intended path. The new only-if claim excludes a separate ordinary
+      sync path that also moves finished history and reaches the archive read being measured.
+    fails: "Behavioral grounding and propagation of prior F5."
+
+  - id: F4
+    title: "The combined stop-range test can expect a fix outside its own range"
+    severity: minor
+    locus: "review-inputs/tasks-after.md 2.5.d, review-inputs/spec-after.md D2.7"
+    evidence: >-
+      Task 2.5.d's second-report case expects both the fix and the held commit and starts at the last answered
+      stop's head. Traced packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:273–275
+      for a findings approval followed by a committed fix. Task 2.5.b allows the setting to change before another
+      commit. Probed consecutive Git ranges on existing commits in review-probes/stop-range.sh. When the held stop
+      records the head containing the fix, the next range contains only the held commit.
+    rationale: >-
+      Separate cases can each show the work approved at the preceding stop. In a sequential case, the fix belongs
+      in the report at the held stop, and the held commit belongs in the report after it.
+    fails: "New failure in the test correction for prior F1. The span rule itself resolves the finding."
+
+  - id: F5
+    title: "An approved fix can be treated as authorizing a push that its approval omitted"
+    severity: major
+    locus: "review-inputs/tasks-after.md 6.2.b and 2.5.b, review-inputs/spec-after.md D3.6"
+    evidence: >-
+      Probed proposedApprovalRelease and reportCloser in review-probes/repair-behavior.mjs. For the same
+      post-publication proposal, a releasing commit setting and manual push yield an ask that includes the commit
+      alone. On-workflow push adds the push. The shipped code-review.md method at lines 329–339 requires approval over
+      that exact report. Traced respond-command.ts:2583–2620 and
+      packages/arc-framework/src/scripts/review-gate/core/disposition-records.ts:195–205. The saved response binds the
+      disposition set and target without recording the release decision. Task 6.2.b supplies coverage for both acts
+      even though D3.6 says the other answer must cover the act as it does with no grant.
+    rationale: >-
+      With wrapper opt-in off, the interim grant cannot release the push. If the push setting changes to on-workflow
+      after a commit-only approval, recomputing the current no-grant route can expand that answer on re-entry.
+      The task needs a replay rule that preserves the scope of the answer actually given.
+    fails: "Closure and new failure in the repair of prior F8."
+
+  - id: F6
+    title: "The completion-header test can pass without exercising a close that has no notice"
+    severity: minor
+    locus: "review-inputs/tasks-after.md 4.3 and 6.2.d, review-inputs/spec-after.md D2.9 and D4.2"
+    evidence: >-
+      Traced packages/arc-framework/src/handlers/errand-merge-close.ts:32–47. A successful close can return without a
+      notice. The shipped run-errand.md:481–509 relays the optional notice and makes its landing report separately.
+      session-handoff.template.md:483–508 renders its own header, and lines 534–558 can close an Errand through
+      a separate finalize pass. Task 6.2.d adds a header assertion to the closing-text check. Task 4.3's close
+      content fixtures each give a concern to relay.
+    rationale: >-
+      A fixture with closing text can verify the header while missing an implementation that renders the level
+      only when it receives a notice. Exercise a granted close without a notice and assert the level in the header.
+    fails: "Completeness of the repair of prior F9. Both workflows now have the header requirement."
+
+withstood:
+  - >-
+    Prior F2's already-preserved checkpoint case is covered by asking for a push only when needed.
+    Probed provePauseHead with a mock Git port in review-probes/repair-behavior.mjs. Traced authorizePreservation
+    in leave-runtime.ts:102–143 to confirm that an already-published checkpoint can leave without a push and still
+    pass the independent leave check.
+  - >-
+    Prior F4's term split is consistent across D2.2, D2.8, D3.5 and Tasks 1.2, 1.6.a, 2.2 and 5.2.
+    Traced resolveConfiguredLanePolicy in lane-policy-config.ts:23–31 and probed followUp from
+    review-change-request-open.ts:181–196 in review-probes/repair-behavior.mjs. The reserved source becomes a forced
+    invocation even without a personal choice. The repaired plan compares configured sources at standing and adoption
+    and includes a personal choice in the exact confirmation when present.
+  - >-
+    Compared both kept versions and the active copies. The rejected promotion repair from prior F3 did not land.
+    Neither success-criteria section changed. Traced the first-line differences to projection base stamps in
+    renderStampedFile and parseStampedFile in packages/arc-framework/src/lib/store/projection/stamp.ts.
+
+verdict: "No, Andrew. The repairs leave merge and push authority unsettled, and the sync claim and report tests still have gaps. Fold scope at 4384a20025, independent runner, no session files loaded."
