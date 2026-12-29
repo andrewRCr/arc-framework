@@ -1,0 +1,123 @@
+You are performing one fresh adversarial-review pass. This one is a fix check: an independent review of the
+repairs made to a specification after a review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate.
+
+You are at the root of a disposable clone, detached at commit c347b88f4aedde7de208ab03df52494847773985 of the branch
+`feat/review-orchestration-right-sizing`, which holds `main` and has not landed. The specification is written against its
+code. All paths are relative to the clone. The planning files and everything under `review-inputs/` are copied in and
+belong to no commit.
+
+Goal:
+Attack the repairs. Answer the gate question: does each repair resolve its finding without breaking something else, so
+that the change may stand?
+
+Rubric, four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+- propagation and completeness — that method's sweep;
+- new failure — did a fix introduce a defect?
+Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (read them directly before forming any finding):
+- The specification before and after the repairs: `review-inputs/spec-before.md` and `review-inputs/spec-after.md`. The
+  second is also in place at `.arc/active/current/spec-autonomy-levels.md`.
+- Two sibling drafts the repairs also touched, before and after: `review-inputs/review-release-before.md` and
+  `review-inputs/review-release-after.md`, and `review-inputs/merge-release-before.md` and
+  `review-inputs/merge-release-after.md`. The later ones are also in place under Contracts below.
+- The specification's upstream draft is retired, and the specification has to stand without it.
+- Contracts the specification expects from work that has not shipped. They describe planned behavior and are not evidence
+  of what the code at this commit does:
+  - `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`, whose
+    code is in this checkout: where the two differ, the code is the evidence
+  - `.arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md`, not built
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- Governing project text: `.arc/reference/PROJECT-PRD.md`, `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md` and `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Source: `packages/arc-framework/src/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings as reported are in `review-inputs/pass-1-findings.yaml`. Each was approved with this action:
+
+- F1 · reject · D2.2, D2.8, D3.4: No change.
+- F2 · reject · D2.4, D2.5, D3.10, D3.12: No change.
+- F3 · fix · D2.3, D3.11, criterion 29, row A8: A merge approval that the log shows as taken back is gone, whichever copy a sync keeps. The merge command checks for it.
+- F4 · reject · D2.2, D2.4, D3.6: No change.
+- F5 · reject · D3.7: No change.
+- F6 · reject · D2.3, D3.1: No change.
+- F7 · fix · D2.1: The sentence on how a build without the new kinds reads their paths is corrected. The paths and the plan to register them first stay.
+- F8 · fix · D2.11, Testing: The sentence says that the next clone has the launch and not its progress, and that review asks for the same launch again. The case joins the tests.
+- F9 · fix · D2.7, Testing: A result that names a base merge first means a merge made by hand, which stops for the person, before publication too. It is tested at both points.
+- F10 · fix · D3.10, Testing, criterion 26, row A6, and the Scope Boundary of `draft-errand-review-release.md`: The ask says that review is switched off, and names an earlier look that review still credits at that head. The sibling's line that relied on the removed question goes.
+- F11 · fix · D2.8: The confirmation shows the review terms the change gate shows, with the exception for a read only a hosted source can make.
+- F12 · fix · D2.2, D2.8, D3.11, Testing, criterion 29, row A8, and the conditions in `draft-errand-merge-release.md`: The merge method is shown when a merge is given ahead, and another one brings the merge ask.
+- F13 · fix · criterion 27 in place of 25, row A6: The person is asked once when the base merge is known before the ask. One needed later asks again, unless the merge was given ahead and its conditions hold.
+- F14 · fix · D2.5: Only a log's `change` entries show that there was a grant. Where the always-on commit command stores its answers stays with that unit.
+- F15 · fix · § Prerequisites, D3.6, Testing, criterion 28, row A7: Each half of the interim ends with its own command.
+- F16 · defer · D2.10: No change here. The existing rescan of a quarter is outside this design, and its home is being decided.
+
+The author's corrections while landing these:
+None. A criterion is never edited in this record: a new one is appended, and the one it replaces is marked at
+verification.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Change no file under review and no source. Run focused, non-mutating
+probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under
+`review-probes/`, and say for each claim whether it was probed or traced.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, and which earlier finding's repair it concerns; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
