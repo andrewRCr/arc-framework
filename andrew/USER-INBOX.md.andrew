@@ -1069,6 +1069,19 @@
   mutable repositories, real Git and every assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
+### `[ ]` **Build the projection fixture tests' templates once per file**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `b045f914`
+
+- _Observation:_ In the store-suite profile (hosted run `52402687372`), each of `projection-checkouts-fixture`'s 3 cases
+  builds both projection-timing templates: 6,323 Git process starts a case and 97% of its time, 15.5 nightly Windows
+  minutes in all. `projection-workload-fixture`, `projection-lifecycle-fixture` and `projection-windows-fixture` start
+  457, 333 and 733 setup Git processes a case the same way.
+- _Approach:_ Build each file's templates once and give each case its own copies, since the cases check what the copies
+  hold. Keep fresh mutable repositories, real Git and every assertion.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
