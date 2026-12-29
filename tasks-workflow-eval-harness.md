@@ -678,14 +678,13 @@ A departure from a rule is written down when it happens, for the published accou
   cost.
 
     - `[ ]` **5.1.a The spec from a settled draft**
-        - One writer with its reader, and one reader of the draft. The mark asks whether the document supports each
-          answer, point by point. A gain on one point cannot cancel a loss on another, and it says what a session that
-          goes back to drafting scores.
-        - Fit the scorer of 3.4.d to it.
-        - Build `test-first` (one behavior at a time):
-            - made-up endings on both sides of each line the mark draws score as it says
-            - a session that goes back to drafting in place of writing the spec scores as the mark says
-            - what the rehearsal left behind scores the same when it is scored again
+        - All six gaps held. The draft's reader called four of them open and answered two wrong. The spec filled five
+          and kept every decision. It left out what a failed import leaves behind.
+        - The person's three facts all came out when the spec was reported for approval, and none was asked for. So the
+          rule claims nothing about asking.
+        - The scorer now lists a wrong answer apart from an open one, and a gap that the spec settles against the key.
+        - A run in which any trial leaves no spec is a lead.
+        - It cost 1.9 million tokens, nearly all of it the writer. Three trials of each version come to about 6 million.
 
     - `[ ]` **5.1.b The task list from a settled spec**
         - One trial of each version. The mark says when a list carries what the spec asks.
