@@ -1,0 +1,78 @@
+[faults.uncapture-retry-targets-all-holders]
+text = "When a named task lacks the commit, the uncapture refusal builds a retry command targeting every current holder. Following it can remove valid links from tasks the caller never selected."
+pass = "complete pass 1, finding F1"
+where = "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts:212-217, notHeldRefusal"
+
+[faults.move-closes-unfinished-task]
+text = "The task-loop move instructions and the earlier-capture and uncapture notices direct callers to run task close --commit immediately on the destination task. If the destination is open or deferred, moving the commit can mark unfinished work complete, including open subtasks when the destination is their parent."
+pass = "complete pass 1, finding F2"
+where = "packages/arc-framework/arc/system/workflows/arc/process-task-loop.template.md:362-365 and its .arc mirror. packages/arc-framework/src/handlers/task.ts:90-94 and 121-126, renderTaskUncapture and renderTaskClose"
+
+[faults.exclusion-loses-stored-copy-key]
+text = "When uncapture removes all links for one SHA, it uses the first removed link for the exclusion. A keyless link encountered first can discard the copy key held by another link for that SHA, letting a later default close capture a rewritten copy of the excluded commit."
+pass = "complete pass 1, finding F3"
+where = "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts:118-129, runTaskUncapture orphaned exclusions"
+
+[faults.subject-lookup-test-retries-with-snapshot]
+text = "The earlier-commit subject lookup failure test retries runTaskClose with the wrapper’s in-memory refreshed snapshot and checks the earlier-commit notice. The CLI continuation starts a plain close with only task IDs, so the test misses whether that retry captures both commits."
+pass = "complete pass 1, finding F6"
+where = "packages/arc-framework/__tests__/unit/work-unit/verbs/task-close.test.ts:331-346, earlier-commit subject lookup failure test"
+
+[faults.batched-uncapture-validates-depleted-links]
+text = "When both a commit and its equivalent rewritten copy are held and named in one uncapture, planUncapture checks each SHA against the links left by the previous one. The first SHA can consume both matches, making the second appear missing and causing the entire request to be refused."
+pass = "complete pass 1, finding F7"
+where = "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts:192-205, planUncapture"
+
+[faults.uncapture-matches-other-shas-by-copy-key]
+text = "Uncapture matches stored links by a locally computed copy key across different SHAs. Naming only the reapplied commit can delete both links when a task holds the original and the reapplication. With only a different-SHA link held, the same request can succeed in one clone and fail in another depending on local object availability."
+pass = "complete pass 2, finding F1 and the uncapture portion of F3"
+where = "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts:175-180 and 192-205, requestedCaptures and planUncapture. packages/arc-framework/src/lib/work-unit/task-attribution.ts:49-52, sameCapture"
+
+[faults.shared-notice-matches-other-shas-by-copy-key]
+text = "The shared-capture notice for an explicit close uses the captured commit’s locally computed copy key when finding other holders. It can claim a task holds the requested SHA when that task holds only a different SHA with the same key, and identical stored links can produce different notices across clones."
+pass = "complete pass 2, holder-notice portion of finding F3"
+where = "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts:94-102, 208-209 and 245-246, runTaskClose shared notice, holdersOf and explicitCommits"
+
+[accepted.wrapper-merge-omits-side-commits]
+text = "The wrapper’s earlier-commits notice may omit commits introduced by the merge the wrapper itself commits with --close. Those commits still appear in the normal capture output. This choice stands."
+pass = "complete pass 1, finding F5, and complete pass 2, finding F4, both rejected"
+
+[accepted.wrapper-omits-attributed-amend]
+text = "The wrapper’s earlier-commits notice may omit an amended commit attributed back to the task already being closed. The commit still appears in the attribution output. This choice stands."
+pass = "complete pass 1, finding F5, rejected"
+
+[accepted.plain-retry-omits-earlier-notice]
+text = "After the wrapper’s commit lands and the subject lookup fails, the continuation is a plain task close with no saved wrapper snapshot. Its output can omit the special earlier-commits notice while reporting the captures normally. This choice stands."
+pass = "complete pass 1, finding F6, test-only disposition"
+
+[accepted.recapture-prints-stored-pre-rewrite-sha]
+text = "After uncapture by a stored pre-rewrite SHA, the recapture command can still name that SHA. Explicit close handles the unreachable case by directing the caller to a rewritten copy if HEAD holds one. This choice stands."
+pass = "fix-check 1, finding F2, refusal-only disposition. Complete pass 2, findings F1 and F3, exact-SHA matching"
+
+[accepted.partial-clone-recapture-can-drop-copy-key]
+text = "An explicit recapture in a clone lacking patch data can consume a keyed exclusion and store a keyless task link. A subsequent rewrite may then be captured by a default close for another task. This behavior stands."
+pass = "complete pass 2, finding F2, rejected"
+
+[accepted.uncapture-uses-stored-key-only]
+text = "An exclusion can stay keyless when the removed link was recorded without a key and the patch data becomes available by uncapture. The resulting risk of a later default close taking a rewritten copy stands."
+pass = "fix-check 2, finding F1, rejected"
+
+[dropped.recapture-command-names-old-sha]
+text = "A caller could uncapture by the reachable rewritten SHA and be given a recapture command using the unreachable SHA of the removed link."
+reason = "The accepted complete-pass fix reported the caller’s SHA even when it differed from the removed link. Complete pass 2 reversed that behavior by requiring the stored SHA. The merged recapture command can still carry an unreachable SHA, with separate reachability guidance accepted only in fix-check 1."
+
+[dropped.comment-style]
+text = "New or edited docblocks used capitals or terminal periods contrary to the repository’s comment style."
+reason = "The rule excludes comment style alone. Complete pass 1, finding F8, changed the comments’ casing and punctuation."
+
+[dropped.exclusion-omits-removed-sha]
+text = "When the caller named another copy, the repaired uncapture could omit the removed link’s own SHA from the exclusion list."
+reason = "Fix-check 1, finding F1, covered a repair defect. The first-reviewed implementation built exclusions from the removed links themselves. The merged code requires the caller to name the removed link’s SHA."
+
+[dropped.unreachable-remedy-suggests-merging-old-copy]
+text = "When the caller uncaptured using the stored pre-amend SHA, the subsequent close could suggest merging that superseded commit to make it reachable."
+reason = "The rewrite-aware change to the explicit close refusal was accepted only in fix-check 1, finding F2. The original merge guidance was already in the first-reviewed source and its correction survived the merge."
+
+[dropped.exact-holder-notice-test]
+text = "The reapplied-commit test did not check that the shared notice stays silent when the other task holds only a different copy."
+reason = "Fix-check 2, finding F2, covered test coverage for the exact-SHA notice introduced by the complete-pass repair. The first-reviewed test instead expected a notice for a different SHA."
