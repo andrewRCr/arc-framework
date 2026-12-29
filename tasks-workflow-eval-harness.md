@@ -686,7 +686,7 @@ A departure from a rule is written down when it happens, for the published accou
         - A run in which any trial leaves no spec is a lead.
         - It cost 1.9 million tokens, nearly all of it the writer. Three trials of each version come to about 6 million.
 
-    - `[ ]` **5.1.b The task list from a settled spec**
+    - `[x]` **5.1.b The task list from a settled spec**
         - Both plans carried all the spec asks and added nothing it rules out, ARC's at twenty times the cost. Both also
           raised the three points that the spec leaves open.
         - One of the fixed replies answered a review that ARC had not offered, and the next approved its choices unread.
