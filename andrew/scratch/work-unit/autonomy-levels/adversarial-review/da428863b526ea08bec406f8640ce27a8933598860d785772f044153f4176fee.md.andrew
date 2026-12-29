@@ -1,0 +1,128 @@
+You are performing one fresh adversarial-review pass. This one is a fix check: an independent review of the repairs
+made to a task list and its specification after the first fix check of the task list's first complete pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate. Advisor: none.
+
+You are at the root of a disposable clone, detached at commit c8cdf18f03 of `main`. The specification and the task list
+are written against its code. All paths are relative to the clone. The planning files and everything under
+`review-inputs/` are copied in and belong to no commit.
+
+Goal:
+Attack the repairs. Answer the gate question: does each repair resolve its finding without breaking something else, so
+that a competent session could build the changed tasks from the list, in its order, without guessing at a decision or
+meeting a claim about the code that is false?
+
+Rubric, four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+- propagation and completeness — that method's sweep;
+- new failure — did a fix introduce a defect?
+Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (read them directly before forming any finding):
+- The task list before and after the repairs: `review-inputs/tasks-before.md` and `review-inputs/tasks-after.md`. The
+  second is also in place at `.arc/active/current/tasks-autonomy-levels.md`.
+- Its specification before and after: `review-inputs/spec-before.md` and `review-inputs/spec-after.md`. The second is
+  also in place at `.arc/active/current/spec-autonomy-levels.md`. Its own upstream draft is retired.
+- Contracts the specification expects from work that has not shipped. They describe planned behavior and are not evidence
+  of what the code at this commit does:
+  - `.arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`, whose
+  work has shipped in this checkout: where the two differ, the code is the evidence.
+- Governing project text: `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `.arc/reference/strategies/arc/strategy-task-list-formatting.md` and
+  `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Source and tests: `packages/arc-framework/src/` and `packages/arc-framework/__tests__/`. Shipped text:
+  `packages/arc-framework/arc/` and `packages/arc-framework/templates/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings the previous fix check reported are in `review-inputs/round-1-findings.yaml`. Each was approved with this action:
+
+- F1 · fix · spec-autonomy-levels.md D2.4; tasks-autonomy-levels.md 4.1, 4.2: The logged question holds the whole merge request it asked about: the change request, its base, the commit and the method. The merge command compares with all of it. D2.4, the refusals table and Tasks 4.1 and 4.2 change, with a test for another base.
+- F2 · fix · tasks-autonomy-levels.md 2.3: The test says it: the grant keeps the name of the clone whose resume failed, and the next resume writes its own.
+- F3 · fix · spec-autonomy-levels.md D2.2; tasks-autonomy-levels.md 2.5.d: It is worked out from Git and not stored: the branch's commits that neither the local base nor the fetched one holds. That gives the same answer in any clone and after a base merge. D2.2 and Task 2.5.d say so.
+- F4 · fix · spec-autonomy-levels.md D2.1, Rollout and compatibility: D2.1's sentence goes back to what it said. The compatibility section loses the wrong claim and gains one sentence about design units, for the later parts.
+- F5 · fix · tasks-autonomy-levels.md 5.3: Task 5.3: a start that already happened resumes its Errand before the offer is checked. The other half of the finding needs no change.
+- F6 · fix · tasks-autonomy-levels.md 3.2: The lower of the two limits becomes the one that review's own admission uses, and there is no second check. Task 3.2 says so. When the log entry is written stays as it is.
+- F7 · fix · spec-autonomy-levels.md D3.7, Prerequisites; tasks-autonomy-levels.md 3.2: Cut the rule. A separate change has review itself store this choice, as it does today past the limit. Task 3.2 waits for that fix and then follows the step review prints. The log still records the answer. D3.7, the prerequisites, the refusals table and Task 3.2 change, recorded as amendment A16.
+- F8 · fix · spec-autonomy-levels.md D3.6; tasks-autonomy-levels.md 1.3, 3.1: While another question is open, `arc autonomy answer` takes the held commit's answer too, and the commit then goes ahead on the logged answer. D3.6 and Task 3.1 say so, with a test of two open questions.
+- F9 · fix · tasks-autonomy-levels.md 5.5, Success Criteria: The line becomes two, and only the one about the merge given ahead moves. It also takes the rule about change gates, which the list had left out and which whichever unit lands second builds. The spec's criterion is not touched.
+- F10 · fix · tasks-autonomy-levels.md 4.3: Task 4.3: every close that no ask came before gives them, the merge command's own close included.
+- F11 · fix · spec-autonomy-levels.md D1.5; tasks-autonomy-levels.md 1.5: D1.5 says what the code does: an invalid or empty value gives the default, and a failed read is an error. Task 1.5 adds the empty value, which someone set, so it withholds.
+- F12 · fix · tasks-autonomy-levels.md 1.1.a: Task 1.1: the other checkouts are brought up to date first, and the test checks that each was refreshed. It also checks that no finished Errand's grant or log was opened, which criterion 17 requires and counts alone cannot show.
+- F13 · fix · tasks-autonomy-levels.md 6.2.c: Task 6.2.c covers both: whichever session goes on logs the stop and the answer before its next act.
+- F14 · fix · spec-autonomy-levels.md D3.9; tasks-autonomy-levels.md 5.2.d, 6.2.a: D3.9 and Task 5.2.d drop "as today", and Task 6.2.a adds the check to that start.
+
+The author's corrections while landing these:
+- F6: Task 3.2 names the three places where review reads the limit.
+- F10: Task 4.3's test covers a concern no ask has shown at each way the Errand closes, and Task 5.5.b gains one for a merge given ahead.
+- F1: "base" is written as the base branch throughout.
+- F7: the prerequisite says that no command launches a review under a grant until that change lands.
+
+Other changes approved since that version:
+- F4 also covers how a build without the new kinds merges an Errand's grant and log: line by line, as plain documents.
+
+A success criterion of the specification is never edited once it is settled: a new one is appended.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Write that report early to `review-probes/report.md` and keep it
+current, so that a stopped run still leaves its findings. Your final message is the complete report.
+Change no file under review and no source. Run focused, non-mutating probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under
+`review-probes/`, and say for each claim whether it was probed or traced.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, and which earlier finding's repair it concerns; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
