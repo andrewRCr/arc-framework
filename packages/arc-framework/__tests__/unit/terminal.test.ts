@@ -93,6 +93,26 @@ describe("terminal presentation", () => {
     }
   });
 
+  it("reads live terminal dimensions on resize and releases the listener on clear", () => {
+    const readColumns = vi.fn(() => 42);
+    const output = new Writable({ write(_chunk, _encoding, done) { done(); } });
+    Object.defineProperties(output, {
+      isTTY: { value: true },
+      columns: { get: readColumns },
+    });
+    const progress = p.spinner({ output, withGuide: false });
+    progress.start("Starting");
+
+    try {
+      readColumns.mockReturnValue(80).mockClear();
+      expect(output.emit("resize")).toBe(true);
+      expect(readColumns).toHaveBeenCalled();
+    } finally {
+      progress.clear();
+    }
+    expect(output.listenerCount("resize")).toBe(0);
+  });
+
   it("cancels progress and leaves the command running its cleanup after SIGINT", () => {
     const streams = captureStandardStreams();
     const onInterrupt = vi.fn();

@@ -68,11 +68,10 @@ export function cancel(...args: Parameters<typeof clack.cancel>): void {
 }
 
 function spinnerOutput(output: Writable): Writable {
-  const { isTTY, columns, rows } = output as Partial<WriteStream>;
-  if (!isTTY) return output;
+  if (!(output as Partial<WriteStream>).isTTY) return output;
 
   let pendingRedraw = "";
-  return Object.assign(new Writable({
+  const frames = new Writable({
     decodeStrings: false,
     write(chunk, _encoding, done) {
       const text = String(chunk);
@@ -87,7 +86,14 @@ function spinnerOutput(output: Writable): Writable {
       }
       done();
     },
-  }), { isTTY, columns, rows });
+  });
+  const writeFrame = frames.write.bind(frames);
+  // Readline needs live terminal dimensions and the original stream's resize events
+  return new Proxy(output, { get(stream, property): unknown {
+    if (property === "write") return writeFrame;
+    const value: unknown = Reflect.get(stream, property);
+    return typeof value === "function" ? value.bind(stream) : value;
+  } });
 }
 
 type SpinnerOptions = NonNullable<Parameters<typeof clack.spinner>[0]> & {
