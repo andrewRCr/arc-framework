@@ -1084,6 +1084,19 @@
 - _Files:_ `packages/arc-framework/src/lib/store/projection/materialization.ts`, `sync-materialization.ts`
 - _Captured during:_ `rebuild-newer-records`, from its first fix check.
 
+### `[ ]` **Run the store suites when the tests' shared Git settings change**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `2b4c9401`
+
+- _Observation:_ every test process runs with `__tests__/fixtures/git/global.gitconfig`, which `vitest.config.ts` names
+  through a built path, so no import leads to it. `__tests__/reach/store-suites.json` doesn't list it either: with only
+  that file changed, `test:store` picks none of its suites. A pull request that changes only those Git settings can
+  break the store suites and show it first on `main`, after the merge.
+- _Approach:_ add the file to that declaration's `widening`, with one selection test. `landing-review-suites.json` lists
+  it the same way.
+- _Captured during:_ the review of the `landing-review-tests-by-reach` Errand
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
