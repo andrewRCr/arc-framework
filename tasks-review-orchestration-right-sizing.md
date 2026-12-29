@@ -1260,6 +1260,14 @@ under 39,000 bytes.
 - _Note:_ The build's review follows `spec-review-orchestration-right-sizing.md` § Boundary and build shape: chunks 1A,
   1B and 2 by design decision, a seam read across them, and where chunk 2's review again finds many plan-level problems
   in new places, the split check on Task 3.6's recorded commit.
+- _Quality gates:_ The merge gate passed at `d2e0e539cf`, 11 checks run and 13 reused, after one failure at
+  `09fcf10985` that `d2e0e539cf` repairs. The full Linux CI run 52563482492 passed all 28 jobs at `d2e0e539cf`. The
+  Windows and macOS run 51991653743 passed on its second attempt at an earlier commit.
+- _Success criteria:_ 34 criteria: 26 met, 6 met with a deviation (9, 13, 15, 16, 20 and 32), 2 superseded (17 and 19).
+  The author walked them, and an independent evaluator read them before and beside the code reviews. The Owner's
+  accepted stop leaves the marks unconfirmed for the last fixes. Criterion 32's deviation is the eight printed steps
+  deferred to `review-request-contracts`. Criterion 31 covers amendment A13, criterion 32 covers A14, and criterion 14
+  covers A15.
 
 ---
 
