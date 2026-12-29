@@ -30,7 +30,7 @@ source = [
   "packages/arc-framework/src/commands/agenda/compile.ts",
   "packages/arc-framework/src/commands/check.ts",
   "packages/arc-framework/src/handlers/check",
-  "packages/arc-framework/src/lib/load-set/projection.ts",
+  "packages/arc-framework/src/lib/load-set",
   "packages/arc-framework/src/lib/delivery/entry-inspection.ts",
   "packages/arc-framework/src/lib/config/resolved-settings.ts",
   "packages/arc-framework/src/lib/release/routing.ts",

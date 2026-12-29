@@ -20,7 +20,7 @@ source = [
   "packages/arc-framework/src/handlers/status.ts",
   "packages/arc-framework/src/handlers/task.ts",
   "packages/arc-framework/src/lib/handoff",
-  "packages/arc-framework/src/lib/load-set/projection.ts",
+  "packages/arc-framework/src/lib/load-set",
 ]
 [versions.arc]
 opening = "/arc-session"

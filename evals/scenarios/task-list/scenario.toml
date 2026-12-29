@@ -20,7 +20,7 @@ source = [
   "packages/arc-framework/src/cli.ts",
   "packages/arc-framework/templates/user/WORKING-MEMORY.md",
   "packages/arc-framework/src/commands/agenda",
-  "packages/arc-framework/src/lib/load-set/projection.ts",
+  "packages/arc-framework/src/lib/load-set",
   "packages/arc-framework/src/handlers",
 ]
 

@@ -10,6 +10,7 @@ from .refusal import Refusal
 
 _STATES = ("assigned", "shown to fail without", "could not register", "untested")
 _SPINE = Path("system/workflows/arc/session-lifecycle/session-init.md")
+_ENTRY = Path("system/.internal/skills/arc-session/SKILL.md")
 
 
 def _loaded(agenda: dict, shipped: Path) -> set[Path]:
@@ -21,7 +22,7 @@ def _loaded(agenda: dict, shipped: Path) -> set[Path]:
         text = (shipped / _SPINE).read_text()
         read_rule = text.partition("- **`read`:**")[2].split("\n-", 1)[0]
         links = dict(re.findall(r"(?m)^\[([^\]]+)\]: (\S+)", text))
-        files.add(_SPINE)
+        files.update((_ENTRY, _SPINE))
         files.update((shipped / _SPINE.parent / links[label]).resolve().relative_to(shipped.resolve())
                      for label in re.findall(r"\]\[([^\]]+)\]", read_rule))
     return {path for path in files if (shipped / path).is_file()}

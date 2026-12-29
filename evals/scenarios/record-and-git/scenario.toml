@@ -7,7 +7,10 @@ allowed_stops = ["single_message"]
 rule = "evals/scenarios/screen-rule.md"
 prepare = "evals/scenarios/prepare-screen.py"
 own_files = ["evals/project"]
-source = ["packages/arc-framework/arc/system", "packages/arc-framework/src/commands/agenda"]
+source = [
+  "packages/arc-framework/arc/system", "packages/arc-framework/arc/reference",
+  "packages/arc-framework/src/commands/agenda", "packages/arc-framework/src/lib/load-set",
+]
 [versions.arc-cut]
 opening = "/arc-session"
 state = "handed-off"

@@ -46,6 +46,7 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("shown to fail without: 2 passages", measured.stdout)
         self.assertIn("QUICK-REFERENCE.template.md", measured.stdout)
         self.assertIn("read-load-set.md", measured.stdout)
+        self.assertIn("arc-session/SKILL.md", measured.stdout)
         code, output = self.measure(first="Keep the record.", size=17)
         self.assertEqual(code, 1)
         self.assertIn("Gap or overlap", output)
