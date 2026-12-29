@@ -4241,6 +4241,8 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `652c4da6`
+- _Kind:_ Improve
+- _Area:_ Tests and CI
 
 - _Observation:_ A pull request's CI run now takes 27 to 34 minutes (#1666, #1667), up from about 17, since the review
   and landing tests landed with #1664. Their 45 end-to-end files are 259 of the tier's 377 test-minutes in #1667's run,
