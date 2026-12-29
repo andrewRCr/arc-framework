@@ -386,10 +386,10 @@ rests on a session's word.
       sits on a command's input and result alone, and never in the policy request that review stores and compares on a
       replay (`canonicalReplayPolicyRequest`).
     - The cap is the lower of the grant's and the current setting. It stands in for `review.standard_max_passes`
-      wherever review reads that for this Errand: in `resolveConfiguredLanePolicy`, and in the read of its own that
-      `hosted-reservation-discharge.ts` makes. There is no second check, so review tells a retry from a new pass as it
-      does today (`resolveSettlementPolicyAdmission`). Act entries are never counted, since an interrupted launch is
-      logged again. A read of a fix or of a moved base is outside it, unless only a hosted source can make that read.
+      wherever review reads that for this Errand: in `resolveConfiguredLanePolicy`, `hosted-reservation-discharge.ts`
+      and `lane-read-composition.ts`. There is no second check, so review tells a retry from a new pass as it does today
+      (`resolveSettlementPolicyAdmission`). Act entries are never counted, since an interrupted launch is logged again.
+      A read of a fix or of a moved base is outside it, unless only a hosted source can make that read.
     - Build `test-first` (one behavior at a time):
         - the first review of a run, after a released commit and after a held one
         - a pass past the cap, and one the policy does not owe, each break out
