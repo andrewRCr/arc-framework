@@ -2072,6 +2072,7 @@ reviewCmd
     "--poll-interval-ms <milliseconds>",
     "Initial polling interval; a longer one polls every 60000 (default: review.checks_await_initial_poll_interval_seconds)",
   )
+  .option("--for-merge", "Wait for the merge: go on while an unfinished check is all that holds it, and return anything else at once")
   .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, options: ReviewChecksAwaitOptions) => {
     await (await import("./handlers/review.js")).handleReviewChecksAwait(options, {}, context);

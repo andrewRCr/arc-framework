@@ -1,39 +1,23 @@
 /** explain a held merge from the evidence ARC can read */
 
-import { z } from "zod";
-
 import type { BranchRules, BranchRulesPort } from "./branch-rules.js";
 import {
   HEAD_CHECKS_NOT_REPORTED,
   observeRequiredChecks,
-  RequiredCheckSchema,
   type RequiredChecksObservationResult,
   type RequiredChecksPort,
 } from "./checks-await.js";
+import { HostHoldFindingSchema, type HostHoldFinding } from "./host-hold-finding.js";
 import {
   RECOMPUTATION_PAUSE_MS,
   type HostMergeReading,
   type HostMergeTarget,
   type HostMergeVerdictPort,
 } from "./host-merge-verdict.js";
-import {
-  HostBlockingReviewSchema,
-  readHostReview,
-  type HostReviewPort,
-  type HostReviewStatus,
-} from "./host-review.js";
+import { readHostReview, type HostReviewPort, type HostReviewStatus } from "./host-review.js";
 
-/** evidence that explains why the host may hold a merge */
-export const HostHoldFindingSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("check-unfinished"), check: RequiredCheckSchema.nullable() }),
-  z.strictObject({ kind: z.literal("check-failed"), check: RequiredCheckSchema }),
-  z.strictObject({ kind: z.literal("review-required") }),
-  z.strictObject({ kind: z.literal("changes-requested"), blockingReviews: z.array(HostBlockingReviewSchema) }),
-  z.strictObject({ kind: z.literal("threads-open"), urls: z.array(z.string().nullable()), count: z.number().int().positive() }),
-]);
-
-/** evidence that explains why the host may hold a merge */
-export type HostHoldFinding = z.infer<typeof HostHoldFindingSchema>;
+export { HostHoldFindingSchema };
+export type { HostHoldFinding };
 
 /** read open review threads and their first comment's URL, if available */
 export interface OpenThreadsPort {

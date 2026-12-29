@@ -351,7 +351,8 @@ import {
 } from "../scripts/review-gate/review-resolve-continuations.js";
 import { projectSingletonPrePublicationResult } from "../scripts/review-gate/policy/singleton-pre-publication-result.js";
 import {
-  ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema, continueChangeRequestResolve, continueChecksAwait,
+  ChangeRequestResolvePrintedResultSchema, ChecksAwaitPrintedResultSchema, checksAwaitRemedy, continueChangeRequestResolve,
+  continueChecksAwait, type ChecksAwaitChoices,
 } from "../scripts/review-gate/change-request-continuations.js";
 import {
   withLocalReaderJudgment, continueAfterHostedAwait, continueAfterHostedRequest, continueAfterHostedSettle, HostedAwaitPrintedResultSchema,
@@ -446,6 +447,9 @@ import {
   type ChecksAwaitResult,
 } from "../scripts/review-gate/checks-await.js";
 import { createGhRequiredChecksPort } from "../scripts/review-gate/hosts/github/checks-await.js";
+import { createGhHostHoldPorts } from "../scripts/review-gate/hosts/github/host-hold-ports.js";
+import type { BoundedWaitClock } from "../scripts/review-gate/bounded-wait.js";
+import { awaitHostMerge } from "../scripts/review-gate/host-merge-await.js";
 import {
   retrieveFailedCheckLogs,
   type FailedCheckLogsInput,
@@ -536,6 +540,7 @@ const reviewChecksAwaitInputRegistration: CommandInputRegistration = {
     "option.head-sha": "headSha",
     "option.timeout-ms": "timeoutMs",
     "option.poll-interval-ms": "pollIntervalMs",
+    "option.for-merge": "forMerge",
   },
 };
 
@@ -825,12 +830,11 @@ export async function handleReviewMergeMethodResolve(
   }
 }
 
-export interface ReviewChecksAwaitOptions {
+/** options supplied with the command that waits on checks or on a merge */
+export interface ReviewChecksAwaitOptions extends ChecksAwaitChoices {
   repository: string;
   pullRequest: string;
   headSha: string;
-  timeoutMs?: string;
-  pollIntervalMs?: string;
 }
 
 export interface ReviewStatusOptions {
@@ -1279,17 +1283,34 @@ async function parseChecksAwaitInput(
     headSha: options.headSha,
     timeoutMs: timing.timeoutMs,
     pollIntervalMs: timing.pollIntervalMs,
+    forMerge: options.forMerge,
   });
   return parsed.success
     ? { success: true, data: parsed.data, diagnostics: timing.diagnostics }
     : { success: false, detail: parsed.error.issues.map((issue) => issue.message).join("; ") };
 }
 
-async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSchema>, interaction?: InteractionContext) {
+async function resolveChecksAwaitCheckout(interaction?: InteractionContext) {
   const root = resolveArcRoot(process.cwd());
   const reads = root === null ? undefined : interaction?.reviewReads?.forCheckout(root);
   const exec = reads?.exec ?? createGitExec(interaction?.subprocess);
   if (root !== null) await requireReviewRepository(exec, root);
+  return { root, reads, exec };
+}
+
+/** wait on the merge of one published head, under the project's own lock setting */
+async function awaitPublishedMerge(input: z.infer<typeof ChecksAwaitInputSchema>, clock: BoundedWaitClock, interaction?: InteractionContext) {
+  const { root } = await resolveChecksAwaitCheckout(interaction);
+  const lock = root === null ? null
+    : await resolveMergeLock({ schemaVersion: 1, treeRoot: root }, { readMergeLock: readMergeLockSetting });
+  if (lock?.state === "blocked") throw new Error(lock.diagnostics.map(({ message }) => message).join(" "));
+  return awaitHostMerge(input, {
+    ports: createGhHostHoldPorts(hostedGhRunner, input.headSha), clock, mergeLock: lock?.state === "locked" ? "draft" : "none",
+  });
+}
+
+async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSchema>, interaction?: InteractionContext) {
+  const { root, reads, exec } = await resolveChecksAwaitCheckout(interaction);
   const legacy = createGhRequiredChecksPort(hostedGhRunner);
   const member = await new RepositoryDeliveryMemberLookup({ cwd: root ?? process.cwd(), exec, reads, readOnly: true })
     .resolveMemberByHead(input.headSha);
@@ -1300,7 +1321,10 @@ async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSche
   return createGhRequiredChecksPort(hostedGhRunner, input.headSha);
 }
 
-/** Await required checks on one exact pull-request head. */
+/** the host's verdict, which a wait for a merge carries */
+const hostVerdictFacts: ReadingFacts = ({ verdict }) => typeof verdict === "string" ? [`Host verdict: ${verdict}`] : [];
+
+/** wait on one exact pull-request head's required checks, or on its merge */
 export async function handleReviewChecksAwait(
   options: ReviewChecksAwaitOptions,
   overrides: Partial<ReviewChecksAwaitHandlerDependencies> = {},
@@ -1310,16 +1334,17 @@ export async function handleReviewChecksAwait(
   const failedCheckLogStore = createLocalFailedCheckLogStore();
   const dependencies: ReviewChecksAwaitHandlerDependencies = {
     readTimingSettings: async () => (await readConfigSettings(resolveArcRoot(process.cwd()) ?? process.cwd())).settings,
-    awaitChecks: async (input) => awaitRequiredChecks(input, {
-      port: await resolveChecksAwaitPort(input, suppliedContext),
-      clock: { now: () => Date.now(), sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)) },
-    }),
+    awaitChecks: async (input) => {
+      const clock = { now: () => Date.now(), sleep: (milliseconds: number) => new Promise<void>((resolve) => { setTimeout(resolve, milliseconds); }) };
+      return input.forMerge === true ? awaitPublishedMerge(input, clock, suppliedContext)
+        : awaitRequiredChecks(input, { port: await resolveChecksAwaitPort(input, suppliedContext), clock });
+    },
     retrieveFailureLogs: (input) => retrieveFailedCheckLogs(input, {
       port: failedCheckLogsPort,
       store: failedCheckLogStore,
       signal: AbortSignal.timeout(60_000),
     }),
-    write: (text) => { writeCommandResult(text); },
+    write: (text) => { writeCommandResult(text, hostVerdictFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -1362,7 +1387,7 @@ export async function handleReviewChecksAwait(
     }
     const { diagnostics } = parsed;
     dependencies.write(`${JSON.stringify(ChecksAwaitPrintedResultSchema.parse(continueChecksAwait(ChecksAwaitCommandResultSchema.parse(
-      diagnostics.length === 0 ? result : { ...result, diagnostics }))))}\n`);
+      diagnostics.length === 0 ? result : { ...result, diagnostics }), options)))}\n`);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     dependencies.write(`${JSON.stringify(ChecksAwaitCommandResultSchema.parse({
@@ -1375,16 +1400,7 @@ export async function handleReviewChecksAwait(
       nextAction: "stop",
       reason: "checks-unavailable",
       detail,
-      remedy: spineRemedy(
-        "Required-check status must be readable for the exact target.",
-        "Resolve the host read failure, then re-run",
-        [
-          "arc", "review", "checks", "await",
-          "--repository", parsed.data.repository,
-          "--pull-request", String(parsed.data.pullRequest),
-          "--head-sha", parsed.data.headSha,
-        ],
-      ),
+      remedy: checksAwaitRemedy(parsed.data, options),
     }))}\n`);
     dependencies.setExitCode(1);
   }
