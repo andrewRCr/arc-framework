@@ -192,9 +192,17 @@ passes gives the wrong answer: review counts a hosted pass it refused as spent (
 review stores a choice, it already decides when that choice is used up (`readHeldPassState`). So the build waits for that
 change and adds no rule of its own.
 
+### A17. Which reviewer the person chose is not compared
+
+A change to the source a person chose for one Errand was to suspend its grant. No record holds that choice. The request
+carries it in `invocation`, which `arc review change-request open` also fills with a source nobody chose (`followUp`),
+and `run-errand` drops it for a later local read. Comparing it would have suspended a clean run at its publication. The
+confirmation still shows the choice, and the configured sources are still compared. This is a cut. A session that
+switches to another configured source without the person's word does not stop the run.
+
 ## What was cut from the first aim
 
-The aim is one durable autonomy level for each work item. These 33 things were in it, or followed from it, and are not
+The aim is one durable autonomy level for each work item. These 34 things were in it, or followed from it, and are not
 in this design.
 
 | Cut                                                                    | Count | What became of it                                                                          |
@@ -223,8 +231,9 @@ in this design.
 | A separate yes to merging with review switched off                     | 1     | Not built. The ask and the confirmation say it in words (A1)                               |
 | A run going on through a base merge made by hand                       | 1     | Not built. It stops for the person before the commit (A3)                                  |
 | Giving a merge ahead again under a grant that lost it                  | 1     | Not built. The merge takes its own ask, or a new grant gives it (A10)                      |
-| A change to how strict review is, suspending a grant                   | 1     | Not built. A change to who reviews still suspends it (A12)                                 |
+| A change to how strict review is, suspending a grant                   | 1     | Not built. A change to the configured sources still suspends it (A12)                      |
 | A merge given ahead that survives a stop                               | 1     | Not built. A run that stops takes its own merge ask (A14)                                  |
+| A change of the reviewer the person chose, suspending a grant          | 1     | Not built. A change to the configured sources still suspends it (A17)                      |
 
 ## What was tried and did not work
 
@@ -403,7 +412,15 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   after a recovery stop, and the close in `session-handoff`. One is held in project inbox `eaf24b5e`. Three are left,
   since each takes several unlikely conditions at once: a first span in a clone with no usable base, an automatic start
   that meets a start by name of the same entry under the same slug, and a closing text whose folder path fills it.
-- **Next:** pass 2.
+- **Pass 2 of 3:** 3 major and 15 minor. 12 are fixed. The major ones were gaps in the first text: where a run's later
+  stretches start, a comparison with a reviewer's name that no record holds (A17), and a merge given ahead that the ask
+  itself would have ended. The commit and push of an approved fix go ahead on the answer that approved them, which takes
+  back what pass 1's F16 had made of them.
+- **Left from pass 2,** each for an unlikely trigger with a small loss: F1, two clones drawing one random entry ID; F4,
+  the second lookup again; F5, a late note that no ask shows after a move without leaving; F9, a mistyped ceiling that
+  also stops the overlap check, as any mistyped setting does; F11, a log of about 500 full-length entries; F12, an entry
+  dropped in one clone and approved again in another, which takes a second approval.
+- **Next:** one fix check of pass 2's edits, and then the decision on pass 3.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -412,4 +429,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `da428863b526ea08bec406f8640ce27a8933598860d785772f044153f4176fee.md` and report
   `f196ae7c28dbde5b7963a1425bde88b8cf2310df1053f9de6c852ada2684928c.md`; round 3's prompt
   `6429460fe19b8393a68ca814b772dba85d08ce4c01d8a15e6881eb7823295505.md` and report
-  `99a1ba9a062e522365ddd9c7b2925eb1838698acbedf30ff996abb829676b244.md`.
+  `99a1ba9a062e522365ddd9c7b2925eb1838698acbedf30ff996abb829676b244.md`; pass 2's prompt
+  `0abc590e75701921e16a723c08ac0bed9a561deeeb52152a99a559fdf11ecb12.md` and report
+  `3311d3eec41ce5f468da38396ceb69690f85a710b749a3bf68f59bbdd612a89c.md`.
