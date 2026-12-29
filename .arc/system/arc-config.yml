@@ -212,7 +212,7 @@ platform.type: github
 # With private delivery plans, choose before the first review: [] at any review scope, or a hosted source
 # listed ahead of delegated-agent with the review run whole-target. There only delegated-agent checks a fix.
 # Local review needs an origin that names a repository, reachable from here, and an authenticated gh.
-review.standard_sources: [codex-pr,delegated-agent]
+review.standard_sources: [delegated-agent]
 
 # Positive safe-integer ceiling for complete passes. A local read of a fix or a difference runs outside it.
 # Exceeding the ceiling requires explicit approval for the named pass.
