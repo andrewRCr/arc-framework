@@ -440,6 +440,7 @@ it("shows the local code read and release steps when only the criteria findings 
     laneOffer: { major: 1, critical: 0, closeOnLocalFixReads: true } });
   const report = ask.payload.dispositionReportText;
   expect.soft(ask.payload.provisionalPassAssessment.fixReader).toMatchObject({ kind: "local", source: "delegated-agent" });
+  expect.soft(report).toContain("After the fix: a bounded criteria read and a short local code read by the delegated agent.");
   expect.soft(report).not.toContain("where the fixed-head comparison calls for a read");
   expect.soft(report).toContain("Close the lane if the local fix reads are clean.");
   expect.soft(report).toMatch(/Approve: .*commit → push\?$/);

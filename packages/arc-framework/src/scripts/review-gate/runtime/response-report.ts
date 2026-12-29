@@ -11,6 +11,7 @@ import { escapeReviewFindingDisplayText } from "../core/finding-records.js";
 import { approvalQuestion, findingLabels, gradeCounts, plural } from "../core/findings-report.js";
 import { ReviewAskReplyError } from "../core/review-response-ask.js";
 import { criticalMajorSeries, trendLooks } from "../policy/next-pass-offer-text.js";
+import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
 import { projectProvisionalPassAssessment, type ProvisionalStandardPassFacts } from "./provisional-pass-assessment.js";
 import type { ReviewResponseLaneOffer } from "../core/provisional-pass-assessment.js";
 import type { ReviewResult } from "../core/review-result.js";
@@ -71,14 +72,24 @@ function reportHeader(input: ProposedResponseReportInput): { title: string; deta
   return { title: input.assessment.positionText, details: gradeCounts(input.proposal.dispositionSet.findings) };
 }
 
+/** name the code read that follows a criteria fix */
+export function criteriaFixCodeRead(reader: LaterReviewSource | null, atCeiling: boolean): string {
+  if (reader === null || reader.kind === "accepted-stop") return "no code read";
+  if (reader.kind === "local") return "a short local code read by the delegated agent";
+  const providers = reader.sources.map(source => source === "codex-pr" ? "Codex" : "CodeRabbit").join(" or ");
+  return `a complete pull-request review by ${providers}${atCeiling ? " past the limit" : ""}`;
+}
+
 /** the looks after the fix and the choices open to the approver */
 function reportDecisions(input: ProposedResponseReportInput, labels: ReadonlyMap<string, string>): string[] {
-  const { nextActivityText: next, laneOffer, recurrenceStops } = input.assessment;
+  const { nextActivityText, fixReader, capPosition, laneOffer, recurrenceStops } = input.assessment;
   const recommendation = input.report.successorRecommendation;
   const criteriaRead = input.criteria?.dispositions.some(finding => finding.action === "fix") === true
     ? "a bounded criteria read" : null;
-  const nextRead = input.assessment.fixReader?.kind === "accepted-stop"
-    ? "an accepted stop is needed to continue" : next;
+  // a code fix's consequence names its own read, so only a criteria fix alone still needs one named here
+  const next = nextActivityText ?? (criteriaRead === null || fixReader === undefined ? null
+    : criteriaFixCodeRead(fixReader, capPosition !== "below-ceiling"));
+  const nextRead = fixReader?.kind === "accepted-stop" ? "an accepted stop is needed to continue" : next;
   const activity = [criteriaRead, nextRead].filter(read => read !== null).join(" and ");
   const recurrences = (recurrenceStops ?? []).map(({ cause, looks }) => {
     const current = looks.find(({ producerId }) => producerId === input.result?.producerId);

@@ -33,7 +33,7 @@ import { isDesignUnitPublished } from "./design-unit-publication.js";
 import { resolveRespondLocalPolicyTarget } from "./respond-composition.js";
 import { editCriteriaDisposition } from "./response-ask-edit.js";
 import { bindResponseStopPreview, proposedCriteriaFixIds, readResponseStopOffer } from "./response-look-facts.js";
-import { renderCriteriaDispositions, renderEarlierCodeInput, renderResponseChoices, renderResponseReviewNotes,
+import { criteriaFixCodeRead, renderCriteriaDispositions, renderEarlierCodeInput, renderResponseChoices, renderResponseReviewNotes,
   SHOW_REPORT_WHOLE, withCompletePassAuthorization, withResponseStopDisclosure } from "./response-report.js";
 import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
@@ -210,19 +210,12 @@ function criteriaConsequences(lane: CriteriaLane): string[] {
   const budget = `Complete code passes ${completePasses} of ${ceiling}.`;
   const decisions = [
     ...(lane.criteriaFixRead === undefined ? [] : [
-      `After the fix: a bounded criteria read and ${criteriaCodeFixReader(lane.criteriaFixRead.code, completePasses >= ceiling)}. Recommended: read the fixes.`,
+      `After the fix: a bounded criteria read and ${criteriaFixCodeRead(lane.criteriaFixRead.code, completePasses >= ceiling)}. Recommended: read the fixes.`,
     ]),
     ...renderResponseChoices(lane.laneOffer, lane),
   ];
   return decisions.length === 0 ? [budget] : [budget,
     ["**Decisions**", ...decisions.map(line => `- ${escapeReviewFindingDisplayText(line)}`)].join("\n")];
-}
-
-function criteriaCodeFixReader(reader: NonNullable<CriteriaLane["criteriaFixRead"]>["code"], atCeiling: boolean): string {
-  if (reader === null || reader.kind === "accepted-stop") return "no code read";
-  if (reader.kind === "local") return "a short local code read by the delegated agent";
-  const providers = reader.sources.map(source => source === "codex-pr" ? "Codex" : "CodeRabbit").join(" or ");
-  return `a complete pull-request review by ${providers}${atCeiling ? " past the limit" : ""}`;
 }
 
 async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, authorIdentity: string,
