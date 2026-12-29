@@ -68,7 +68,8 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
     await acceptReviewStop(cwd, invocation);
   }
   else {
-    await seedCriteriaWalkAt(h.reference.store, owner, { repositoryId: projectId, headSha, owedCodeRead: { sources: ["codex-pr"] } });
+    await seedCriteriaWalkAt(h.reference.store, owner, { repositoryId: projectId, headSha,
+      owedCodeRead: { sources: ["codex-pr"] }, skippedReads: [{ read: "criteria", reason: "no-reader" }] });
   }
   const review = async (judgments: unknown = {}) => {
     let output = "";

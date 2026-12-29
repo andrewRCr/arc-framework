@@ -416,6 +416,12 @@ async function criteriaMarksBlockers(input: ClosureInput, singleton: boolean, la
     return [{ kind: "criteria-launch-required", launchId: last.id, headSha,
       remedy: "The design or its criteria changed since the last marking. Record the current marks with arc review launch -, then retry." }];
   }
+  if (last.criteria.length > 0 && closure.acceptedStop?.kind !== "holds"
+    && !launches.some(launch => isCriteriaRead(launch) || launch.skippedReads?.some(skip => skip.read === "criteria"))) {
+    return [{ kind: "criteria-launch-required", headSha,
+      remedy: `The first independent criteria read has no launch or recorded skip. Run arc review pre-publication ${input.owner.name} `
+        + "for its criteria-walk launch, then retry." }];
+  }
   return input.act !== "merge" || !await owesCriteriaMarks(last, { ...input, headSha }, closure) ? [] : [{
     kind: "criteria-marks-owed", launchId: last.id, headSha,
     remedy: "Every criterion is owed a new mark at this head. Run arc review launch - as a marks-only launch, then retry.",
