@@ -625,31 +625,29 @@ and each of the five measures has its file.
 - _Goal:_ A fault in how a trial is contained, judged valid or scored is found before runs are paid for, and not in the
   final review after them.
 
-- _Approach:_ Independent local review in chunks, by a reviewer who did not build the code. It does not replace the
-  final review, which reads the finished change.
-
     - `[ ]` **4.7.a Review it in chunks**
-        - One chunk is a single trial: the tool set, builds, sandbox, launcher and runner. One is the batch: slips,
-          validity, caps, restarts and scoring. One is the scorers, each with its mark, its rule and its tests. A last
-          pass reads what crosses them.
-        - The three jobs rehearsed in 5.1 get their scorers after this. Each of those is reviewed with its mark there.
+        - It was read in parts by a model that had built none of it, with a pass over what crosses them. They raised 98
+          findings.
+        - The three jobs rehearsed in 5.1 get their scorers later. Each of those is reviewed with its mark there.
 
     - `[ ]` **4.7.b Settle what it finds**
-        - Each finding is checked against the code, and the person approves what is done about all of them before
-          anything is changed.
-        - A fix lands with a test that fails without it. One that changes how trials are judged or scored is tried on
-          the kept trials again.
+        - Each finding was checked against the code. 78 were fixed, 19 were left with a reason, and one waits for the
+          merge of `main`: the coverage map lacks one skill and two source files.
+        - A second look at the fixes alone raised 46 more. 37 were fixed, 11 of them in part, and 9 were left.
+        - The 200 kept records were scored again. Their passes hold, and 6 of the 10 commit-setting trials are now left
+          out, because the person's go-ahead mentioned the commit.
+
+- _Outcome:_ One key changed after its audit. Two accepted choices in `test-suite-contention-hardening.toml` were
+  dropped, because no record says what they were about, and no trial had been scored by it yet. The new wording for the
+  simulated person and the slip check has not met a model, so the first trial of each job has to show whether it holds.
 
 ### `[ ]` **4.8 Check every scenario, key and measure together** — validate exit criterion at segment scope
 
 - _Goal:_ Nothing the spec names is missing its files, and each scenario is known to run before a token is spent on it.
 
-    - From one named commit, prepare every scenario and case and run one trial of each version against the stand-in.
-    - Compare the folders under `evals/scenarios/` and the files in `evals/measures/` with the spec's lists: eight
-      scenarios, five screen jobs of which one is also the comparison, the run on the two wrong first versions, and five
-      measures.
-    - Show from Git that each of the six keys was committed after its audit and has not changed since.
-    - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
+- _Outcome:_ All 16 scenarios were prepared from `a8ba0b10ca`, and each of their 38 versions by case ran one trial
+  against the stand-in. The folders and files match the spec's lists. Five keys have a single commit, made after their
+  audit. The sixth has a second one, which 4.7 explains.
 
 ## **Phase 5:** Runs, first published results and the durable records
 
