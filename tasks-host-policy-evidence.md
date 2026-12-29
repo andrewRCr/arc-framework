@@ -85,24 +85,19 @@ GitHub shows for them.
   facts, because one function makes it.
 
     - `[ ]` **1.5.a `readHostMerge`**
-        - `scripts/review-gate/host-merge-reading.ts` reads the verdict, decides, explains a hold, and settles when
-          ARC's own check reading counts. It returns proceed, wait, stop, retry or reconcile, with the verdict, the
-          findings and any note. The caller supplies the check reading, since a checkpoint already has one, and that
-          reading counts only on `allowed`. The explanation of a hold reads the checks itself, when it runs.
-        - It asks the branch's rules only where that reading would hold the step, so a green one costs no extra read.
-        - `HEAD_CHECKS_UNREPORTED_NOTE` stops saying that ARC reads no other merge rule.
-        - Build `test-first` (one behavior at a time):
-            - on `allowed` where a required check is named, a pending, failed or unavailable reading decides nothing and
-              becomes a note
-            - on `allowed` where none is named, a run in progress waits, a failed one stops, an unavailable reading
-              retries, and `unreported` proceeds with its note
-            - rules that cannot be read give a retry
-            - on any other verdict the check reading never permits anything
+        - `scripts/review-gate/host-merge-reading.ts` returns proceed, wait, stop, retry or reconcile, or that the target
+          moved, with the verdict, what explains it and any note. The caller hands in its check reading, or a function
+          that takes one and is called only where that reading counts: on `allowed`.
+        - `hosts/github/host-hold-ports.ts` builds the ports for a published head. `merge-without-review.ts` says who
+          can still merge without a missing review and what ARC closes afterwards.
+        - `HEAD_CHECKS_UNREPORTED_NOTE` ends by saying that the host decides the merge.
 
     - `[ ]` **1.5.b The adapters against GitHub**
-        - A read-only run of `readHostMerge` through the production adapters, on two open pull requests of this
-          repository: one blocked and one that can merge. Compare its verdict, findings and rules with GitHub's own
-          page. Record the pull requests, heads and answers here.
+        - A read-only run through the production adapters gave what GitHub showed for both. Pull request 1670 at
+          `778862b557`: GitHub `CLEAN`; ARC `allowed`, proceed. Pull request 1671 at `792c830237`, with its required
+          check still to report: GitHub `BLOCKED`; ARC `held`, wait, naming `ci-ok` as unfinished.
+        - The rules it read for `main` match GitHub's: `ci-ok` required, review threads resolved, merge commits only, no
+          merge queue, and nothing unread.
 
 ### `[ ]` **1.6 The merge method follows the branch — D6**
 
