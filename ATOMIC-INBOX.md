@@ -4163,3 +4163,21 @@
   `4ddd7500` names.
 
 - _Captured during:_ reading a large change's last findings report before its approval.
+
+### `[ ]` **Refuse a projection-index entry of a record kind the build lacks, without failing**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `ec80aa05`
+
+- _Observation:_ when a checkout's projection index names a record of a kind the running build lacks, the build works
+  until that entry's file changes. Then `arc status`, `arc save`, `arc sync` and `arc inbox` each fail with an uncaught
+  `TypeError`, thrown where the store looks up the kind's registry entry (`malformedKeyProblem`, reached from
+  `checkRefKey`, `admitPointReference` and `readRefRecord`). Putting the file's bytes back does not clear it, and
+  neither does deleting the file; removing the checkout's projection index does, because the next command rebuilds it.
+  Seen on the build at `49137131f9`, with one such entry added by hand. A checkout meets this when it goes back to an
+  older build after a newer one projected a record of a new kind there, so every new kind of record meets it in each
+  build that lacks this fix (ADR-047).
+- _Approach:_ refuse a reference of an unknown kind as a recoverable stop that names the file and the remedy, or leave
+  such an entry out of the take-in, so the rest of the checkout keeps working. Add a test with an index entry of an
+  unknown kind and a changed file.
+- _Captured during:_ `goal-aware-direction`'s draft review.
