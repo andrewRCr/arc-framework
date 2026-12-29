@@ -187,7 +187,7 @@ describe("locus methodology contracts", () => {
     if (servedSchema.status !== "found") throw Error("Missing envelope schema");
     const text = JSON.stringify(servedSchema.schema);
     expect(text).toContain("readable personal inbox entries awaiting routing");
-    expect(text).toContain("excluding queued entries");
+    expect(text).toContain("excluded from routableCount");
     expect(text).toContain("queued personal inbox entries identified by disposition or queue membership");
   });
 
