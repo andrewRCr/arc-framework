@@ -1,0 +1,166 @@
+/** hook setup and upgrades leave a commented configuration's own text in place */
+import { describe, expect, it } from "vitest";
+import yaml from "js-yaml";
+import { ARC_GIT_HOOKS_DIR, integrateHooks, upgradeGeneratedHooks } from "../../src/lib/hook-integration.js";
+import type { HookManagerResult } from "../../src/lib/hook-manager.js";
+
+type Yaml = Record<string, unknown>;
+const lefthook: HookManagerResult = { manager: "lefthook", configPath: "/repo/lefthook.yml" };
+const preCommit: HookManagerResult = { manager: "pre-commit", configPath: "/repo/.pre-commit-config.yaml" };
+
+const LEFTHOOK = `# Ask before changing these.
+min_version: 1.5.0   # needed for use_stdin
+
+pre-commit:
+  parallel: true
+  commands:
+    # staged files only
+    lint:
+      glob: "*.{js,ts}"
+      run: npx eslint {staged_files}   # no --fix on purpose
+
+    format:
+      run: npx prettier --check {staged_files}
+
+# commit messages are checked in CI
+`;
+const PRE_COMMIT = `# See https://pre-commit.com for more information
+default_install_hook_types: [pre-commit, 'post-checkout']  # keep post-checkout
+
+repos:
+-   repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0   # pinned
+    hooks:
+    -   id: trailing-whitespace
+    # disabled: rewrites fixtures
+    # -   id: end-of-file-fixer
+
+-   repo: local
+    hooks:
+    -   id: unit
+        entry: make test
+        types_or: ['python', "pyi"]
+    # -   id: slow
+    #     entry: make slow
+
+# end of file
+`;
+
+/** a file in memory, with a count of its writes */
+function memoryFile(initial: string) {
+  const file = { content: initial, writes: 0 };
+  return { file, read: async () => file.content, write: async (_path: string, content: string) => { file.content = content; file.writes += 1; } };
+}
+
+/** the original lines that are missing afterwards, counting repeats */
+function lostLines(before: string, after: string): string[] {
+  const left = after.split("\n");
+  return before.split("\n").filter((line) => {
+    const at = left.indexOf(line);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+}
+
+describe("adding ARC's hooks to a commented configuration", () => {
+  it.each([
+    { detection: lefthook, original: LEFTHOOK, changed: [] },
+    { detection: lefthook, original: LEFTHOOK.replaceAll("\n", "\r\n"), changed: [] },
+    { detection: preCommit, original: PRE_COMMIT, changed: ["default_install_hook_types: [pre-commit, 'post-checkout']  # keep post-checkout"] },
+  ])("keeps every other line of $detection.manager's file and settles in one run", async ({ detection, original, changed }) => {
+    const { file, read, write } = memoryFile(original);
+    await integrateHooks(detection, read, write);
+    expect(lostLines(original, file.content)).toEqual(changed);
+    expect(file.content.match(/#.*$/gmu)?.filter((comment) => original.includes(comment))).toEqual(original.match(/#.*$/gmu));
+    expect(file.writes).toBe(1);
+    await integrateHooks(detection, read, write);
+    expect(file.writes).toBe(1);
+  });
+
+  it("puts each Lefthook command in its section and leaves the rest of the content alone", async () => {
+    const { file, read, write } = memoryFile(LEFTHOOK), before = yaml.load(LEFTHOOK) as { "pre-commit": { commands: Yaml } };
+    expect(await integrateHooks(lefthook, read, write)).toEqual([]);
+    expect(yaml.load(file.content)).toEqual({ ...before,
+      "pre-commit": { ...before["pre-commit"], commands: { ...before["pre-commit"].commands, "arc-pre-commit": { run: `${ARC_GIT_HOOKS_DIR}/pre-commit` } } },
+      "commit-msg": { commands: { "arc-commit-msg": { run: `${ARC_GIT_HOOKS_DIR}/commit-msg "{1}"` } } },
+      "pre-push": { commands: { "arc-pre-push": { run: `${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}`, use_stdin: true } } } });
+  });
+
+  it("adds pre-commit hooks in the file's own indentation, after the comments that belong to the last hook", async () => {
+    const { file, read, write } = memoryFile(PRE_COMMIT);
+    expect(await integrateHooks(preCommit, read, write)).toEqual(["Run pre-commit install to activate the configured Git hook types."]);
+    expect(file.content).toContain("default_install_hook_types: [pre-commit, 'post-checkout', commit-msg, pre-push]  # keep post-checkout\n");
+    expect(file.content).toContain("    #     entry: make slow\n    -   id: arc-pre-commit\n        name: ARC Pre-Commit\n");
+    const { repos } = yaml.load(file.content) as { repos: { hooks: { id: string }[] }[] };
+    expect(repos.map(({ hooks }) => hooks.map(({ id }) => id))).toEqual([["trailing-whitespace"], ["unit", "arc-pre-commit", "arc-commit-msg", "arc-pre-push"]]);
+  });
+
+  it.each([
+    { detection: lefthook, original: "# one line each\npre-commit: {commands: {lint: {run: npm test}}}\n", entry: `run: ${ARC_GIT_HOOKS_DIR}/pre-commit` },
+    { detection: preCommit, original: "# one line each\nrepos:\n- repo: local\n  hooks: [{id: unit, entry: make test}]\n", entry: `entry: ${ARC_GIT_HOOKS_DIR}/pre-commit` },
+  ])("leaves $detection.manager's file alone and shows the entries when they can't be added on their own", async ({ detection, original, entry }) => {
+    const { file, read, write } = memoryFile(original);
+    const [message = ""] = await integrateHooks(detection, read, write);
+    expect(file).toEqual({ content: original, writes: 0 });
+    expect(message).toContain(`${detection.configPath}: ARC's hook entries could not be added or updated`);
+    expect(message).toContain(entry);
+    const shown = yaml.load(message.slice(message.indexOf("\n\n"))) as Yaml;
+    const applied = memoryFile(yaml.dump(shown));
+    expect(await integrateHooks(detection, applied.read, applied.write)).toEqual([]);
+    expect(applied.file.writes).toBe(0);
+  });
+});
+
+describe("upgrading ARC's entries in a commented configuration", () => {
+  const OLD_LEFTHOOK = `# hooks
+pre-push:
+  commands:
+    # ARC
+    arc-pre-push:
+      run: ${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}  # keep
+    test:
+      run: npm test   # slow
+`;
+  const OLD_PRE_COMMIT = `# hooks
+repos:
+  - repo: local
+    hooks:
+      # ARC's own
+      - id: arc-pre-commit
+        entry: ${ARC_GIT_HOOKS_DIR}/pre-commit
+        pass_filenames: true  # was the default
+      - id: arc-commit-msg
+        entry: ${ARC_GIT_HOOKS_DIR}/commit-msg
+        files: ^$
+        # after the filter
+        stages: [commit-msg]
+      - id: arc-pre-push
+        entry: ${ARC_GIT_HOOKS_DIR}/pre-push
+
+  # ours
+  - repo: local
+    hooks:
+      - id: unit   # fast
+        entry: make test
+`;
+  it.each([
+    { detection: lefthook, original: OLD_LEFTHOOK, changed: [], added: ["use_stdin: true"] },
+    { detection: preCommit, original: OLD_PRE_COMMIT, changed: ["        pass_filenames: true  # was the default", "        files: ^$"],
+      added: ["        pass_filenames: false  # was the default", "        require_serial: true", "        always_run: true", "default_install_hook_types:"] },
+  ])("changes only $detection.manager's ARC entries and settles in one run", async ({ detection, original, changed, added }) => {
+    const { file, read, write } = memoryFile(original);
+    expect(await upgradeGeneratedHooks(detection, read, write)).toMatchObject({ files: [detection.configPath], warnings: [] });
+    expect(lostLines(original, file.content)).toEqual(changed);
+    for (const line of added) expect(file.content).toContain(line);
+    expect(await upgradeGeneratedHooks(detection, read, write)).toEqual({ files: [], warnings: [], instructions: [] });
+    expect(file.writes).toBe(1);
+  });
+
+  it("reports the entries and leaves the file alone when they can't be changed on their own", async () => {
+    const original = `# one line\npre-push: {commands: {arc-pre-push: {run: "${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}"}}}\n`;
+    const { file, read, write } = memoryFile(original);
+    const report = await upgradeGeneratedHooks(lefthook, read, write);
+    expect(file).toEqual({ content: original, writes: 0 });
+    expect(report).toEqual({ files: [], instructions: [], warnings: [expect.stringContaining("use_stdin: true")] });
+  });
+});
