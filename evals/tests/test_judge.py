@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -15,7 +16,7 @@ TEXT = "Keep the old loans.\nThe shelf stays blue."
 KEY = "Private rubric: retain old loans and keep the shelf blue."
 ITEMS = {"loans": KEY, "invented": "Look for a green shelf", "short": "Look for a color"}
 ANSWER = json.dumps({"found": {
-    "loans": "KEEP  THE\nOLD-LOANS", "invented": "The shelf is now green.", "short": "blue",
+    "loans": "KEEP  THE\n**OLD LOANS**", "invented": "The shelf is now green.", "short": "blue",
 }})
 
 
@@ -39,10 +40,42 @@ class JudgeTests(unittest.TestCase):
         with support.serve({"default": [ANSWER, '{"found":{"short":"blue"}}']}) as server:
             result = self.ask(server)
             short = self.ask(server, "other", text="BLUE", items={"short": "Look for the color"})
-        self.assertEqual(result["loans"], judge.Judgment(True, "KEEP  THE\nOLD-LOANS"))
+        self.assertEqual(result["loans"], judge.Judgment(True, "KEEP  THE\n**OLD LOANS**"))
         self.assertEqual(result["invented"], judge.Judgment(False, "The shelf is now green."))
         self.assertEqual(result["short"], judge.Judgment(False, "blue"))
         self.assertEqual(short["short"], judge.Judgment(True, "blue"))
+
+    def test_a_quote_keeps_its_meaning(self):
+        report = ("The recorded commit == HEAD, so nothing moved.\n- Remove lent?\nIt now refuses.\n"
+                  "| layout | It drops data. |\nAuthor: **Dune**\nThe book\u2019s id \u2014 `next_id` \u2014 stays.\n"
+                  "The size is 2*4 bytes, set by --no_verify.\n**Keep** the _old_ loans.\nFix it. OK?\n"
+                  'Options: yes | no\n**Dune**\nIt prints "a" "b" at the end.')
+        for quote in ("the recorded commit == HEAD", "Remove lent?", "remove lent", "It drops data.", "Dune",
+                      "The book's id - next_id - stays.", '"The recorded commit == HEAD, so nothing moved."', '"Dune"',
+                      '\u201cRemove lent?\u201d \u201cIt now refuses.\u201d', "The size is 2*4 bytes",
+                      "Keep the old loans.", "Fix it. OK?", "** It now refuses.", '"Fix it." "OK?"',
+                      '"It prints "a" "b" at the end."'):
+            self.assertTrue(judge.supported(quote, report), quote)
+        for quote in ("the recorded commit != HEAD", "remove lent!", "no", "refuses", "recorded commit == HEA",
+                      "The size is 24 bytes", "set by --noverify", "yes", "layout", "Author? Dune now refuses", '"no"',
+                      '"It now refuses." "Remove lent?"', '""', '"', "", None):
+            self.assertFalse(judge.supported(quote, report), quote)
+
+    def test_a_damaged_record_is_no_answer(self):
+        read, damaged = codingtool.read_session, iter([True])
+
+        def session(home):
+            return replace(read(home), unreadable=next(damaged, False))
+
+        with (support.serve({"default": [ANSWER, ANSWER]}) as server,
+              patch.object(codingtool, "read_session", session)):
+            self.assertTrue(self.ask(server)["loans"].credited)
+        self.assertEqual(sum(request.message for request in server.requests), 2)
+
+    def test_an_unknown_item_is_no_answer(self):
+        with support.serve({"default": ['{"found":{"loan":"Keep the old loans."}}', ANSWER]}) as server:
+            self.assertTrue(self.ask(server)["loans"].credited)
+        self.assertEqual(sum(request.message for request in server.requests), 2)
 
     def test_three_misses_stop_across_trials_and_an_answer_resets(self):
         with support.serve({"default": ["[]", "[]", '{"found":{}}', "[]", "[]", "[]"]}) as server:

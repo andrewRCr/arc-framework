@@ -50,6 +50,11 @@ class Kept:
     def dialog(self) -> dict:
         return self.row["dialog"]
 
+    def report(self, turn: int = -1) -> str:
+        """return the final answer of an agent turn, without the progress messages before it"""
+        turns = self.dialog["turns"]
+        return (turns[turn].get("result_text") or "") if turns else ""
+
     @property
     def tool_calls(self) -> list[dict]:
         return self.row["tool_calls"]
@@ -66,6 +71,14 @@ class Kept:
         """return the starts of agent turns followed by the kept ending"""
         turns = (self._project.parent.parent / "states").glob("[0-9]*")
         return (*sorted(turns, key=lambda path: int(path.name)), self._project)
+
+    def text(self, name: str, state: Path | None = None) -> str | None:
+        """read a plain file inside a kept project, or None where a link leads or no such file is"""
+        root = (self._project if state is None else state).resolve()
+        path = root / name
+        if path.resolve() != path or not path.is_relative_to(root) or not path.is_file():
+            return None
+        return path.read_text(encoding="utf-8", errors="replace")
 
     @contextmanager
     def session(self, state: Path | None = None) -> Iterator[Callable[..., Result]]:

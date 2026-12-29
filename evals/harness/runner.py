@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 import signal
 import subprocess
 import time
@@ -24,6 +25,9 @@ KILLED = "killed"
 TRIAL_TIMEOUT = "trial_timeout"
 RUNNER_ERROR = "runner_error"
 NO_ATTEMPT_ROW = "no_attempt_row"
+
+# FinalStatus.is_execution_fact in the pinned runner, which we run without grading
+_EXECUTION_FAILURES = frozenset({"ERROR", "BUILD_FAILED", "TIMEOUT", "TOKEN_BUDGET_EXCEEDED", "COST_BUDGET_EXCEEDED"})
 
 # the CLI rejects ungraded dialogs, but the batch API supports them
 _DRIVE = """
@@ -144,6 +148,10 @@ class Record:
     def timed_out(self) -> bool:
         return self.status == "TIMEOUT"
 
+    @property
+    def execution_failed(self) -> bool:
+        return self.status in _EXECUTION_FAILURES
+
 
 @dataclass(frozen=True)
 class Execution:
@@ -182,7 +190,10 @@ def write_task(folder: Path, opening: str | Sequence[str] | None, *, person: Per
     if rows:
         task["dataset"] = {"rows": [{"id": row} for row in rows]}
     path = folder / f"{name}.task.yaml"
-    path.write_text(json.dumps(task) + "\n")
+    # YAML treats escaped surrogate pairs as separate characters and folds literal line breaks
+    encoded = re.sub(r"[\x7f-\x9f\u2028\u2029\ud800-\udfff\ufffe\uffff]",
+                     lambda match: json.dumps(match[0])[1:-1], json.dumps(task, ensure_ascii=False))
+    path.write_text(encoded + "\n", encoding="utf-8")
     return path
 
 
@@ -233,8 +244,6 @@ def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: 
                     break
         finished = time.monotonic()
     (box.folder / "runner.log").write_bytes(out + err)
-    if (box.folder / "snapshot-fault").exists():
-        return Execution(finished - started, RUNNER_ERROR, "Could not keep project at start of agent turn")
     if not reason and refusal_file.is_file():
         repair = 'python3 -m unittest discover evals/tests -p test_runner.py'
         raise Refusal(refusal_file.read_text(), repair)
@@ -244,6 +253,8 @@ def run(box: launcher.Trial, tasks: Sequence[Path], experiment: Path, *, tools: 
                     process.returncode < 0 or process.returncode - 128 in signal.valid_signals())
         reason = KILLED if signaled else RUNNER_ERROR
         detail = f"runner process exited with status {process.returncode if status is None else status}"
+    if reason in (None, RUNNER_ERROR) and (box.folder / "snapshot-fault").exists():
+        return Execution(finished - started, RUNNER_ERROR, "Could not keep project at start of agent turn")
     return Execution(finished - started, reason, detail)
 
 
@@ -325,8 +336,11 @@ def read(folder: Path, tools: toolset.Toolset) -> Record:
                 agent.append(turn)
         turns = _turns(agent, tools)
         reason = sim["stop_reason"] if sim else ("single_message" if turns else None)
+        counts = (data.get("iteration_count", len(turns)), (sim or {}).get("total_turns", len(turns)))
+        problem = ("Runner turn count disagrees with recorded turns" if any(n != len(turns) for n in counts) else None)
         return Record(1, turns=turns, ending=ending, messages_sent=len(turns), reason=reason,
-                      status=data["final_status"], person_failures=sim["simulator_failures"] if sim else 0)
+                      status=data["final_status"], person_failures=sim["simulator_failures"] if sim else 0,
+                      problem=problem)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         return Record(count, _wrong_count(count) if count != 1 else None,
                       problem=f"Could not read runner record: {type(error).__name__}")

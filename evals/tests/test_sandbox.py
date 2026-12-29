@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import support
-from evals.harness import codingtool, refusal, sandbox
+from evals.harness import codingtool, refusal, sandbox, workfolder
 
 PYTHON = "/usr/bin/python3"
 TOKEN = b"made-up-sandbox-token-for-the-stand-in"
@@ -94,11 +94,18 @@ class SandboxTests(unittest.TestCase):
     def endpoint(self, server):
         return codingtool.Endpoint(server.url, (server.url.split("//")[1],))
 
-    def machine(self, source, *, home=None):
+    def machine(self, source, *, home=None, protected=False):
         harness = """
+import os
 import sys
-from evals.harness import sandbox
-with sandbox.offline(["/usr/bin/python3", "-Ic", sys.argv[1]]) as process:
+from pathlib import Path
+from evals.harness import sandbox, workfolder
+binds = []
+if sys.argv[2] == "True":
+    workfolder.REPOSITORY = Path("/opt/checkout")
+    os.environ["ARC_EVALS_HOME"] = "/opt/work"
+    binds = [("/opt/work/selected", "/home/user/selected", False)]
+with sandbox.offline(["/usr/bin/python3", "-Ic", sys.argv[1]], binds=binds) as process:
     out, err = process.communicate(timeout=5)
     sys.stdout.buffer.write(out)
     sys.stderr.buffer.write(err)
@@ -109,7 +116,8 @@ with sandbox.offline(["/usr/bin/python3", "-Ic", sys.argv[1]]) as process:
         if home is not None:
             command += ["--bind", home, "/srv", "--setenv", "HOME", "/opt/unusual-home",
                         "--setenv", "XDG_CONFIG_HOME", "/opt/user-config"]
-        result = subprocess.run([*command, sys.executable, "-c", harness, source], capture_output=True, timeout=10)
+        result = subprocess.run([*command, sys.executable, "-c", harness, source, str(protected)],
+                                capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         return result.stdout.strip()
 
@@ -146,6 +154,26 @@ for target in ("/opt/unusual-home/private", "/srv/private", "/opt/user-config/pr
     assert not pathlib.Path(target).exists(), target
 print("hidden")
 """, home=home), b"hidden")
+
+    def test_protected_storage(self):
+        checkout = self.folder / "checkout"
+        work = self.folder / "work"
+        for root in (checkout, work):
+            root.mkdir()
+            (root / "private").write_text("hidden")
+        (work / "selected").write_text("visible")
+        with self.subTest("outer filesystem"):
+            self.assertEqual(self.machine("""
+from pathlib import Path
+print(Path("/opt/checkout/private").exists(), Path("/opt/work/private").exists())
+print(Path("/home/user/selected").read_text())
+""", protected=True), b"False False\nvisible")
+        with self.subTest("token resolves into checkout"):
+            inside = checkout / "token"
+            self.token.rename(inside)
+            self.token.symlink_to(inside)
+            with patch.object(workfolder, "REPOSITORY", checkout):
+                self.assertIn("outside the repository", self.bad_token("inside the repository"))
 
     def test_caller_folders(self):
         home = self.folder / "role-home"

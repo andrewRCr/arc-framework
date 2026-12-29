@@ -159,24 +159,43 @@ def _records(home: Path) -> Iterator[Path]:
         yield from (p for p in sorted(root.rglob("*.jsonl")) if not p.is_symlink() and p.is_file())
 
 
-def _rows(path: Path, *, only_errors: bool = False) -> Iterator[dict]:
+_NEEDS = {"text": {"text"}, "tool_use": {"id", "name", "input"}}
+
+
+def _sound(row: object) -> bool:
+    """check the parts of a record that every reader relies on"""
+    if not isinstance(row, dict):
+        return False
+    message = row.get("message", {})
+    if message is None and row.get("isApiErrorMessage"):
+        # the program's own error notice can come without a message
+        return True
+    if not isinstance(message, dict):
+        return False
+    content = message.get("content")
+    return not isinstance(content, list) or all(
+        isinstance(block, dict) and _NEEDS.get(block.get("type"), set()) <= block.keys() for block in content)
+
+
+def _rows(path: Path, *, only_errors: bool = False) -> Iterator[dict | None]:
     with path.open("rb") as file:
         for line in file:
             if not line.strip() or (only_errors and b'"isApiErrorMessage"' not in line):
                 continue
             try:
                 row = json.loads(line)
-                if isinstance(row, dict):
-                    yield row
             except ValueError:
-                if line.endswith(b"\n"):
-                    raise
+                row = None
+            if _sound(row):
+                yield row
+            elif line.endswith(b"\n"):
+                yield None
 
 
 def _usage_limit(row: dict) -> bool:
     return bool(row.get("isApiErrorMessage") and (
         row.get("error") == "rate_limit" or row.get("apiErrorStatus") == 429
-        or _LIMIT.search(json.dumps(row.get("message", {}).get("content", "")))
+        or _LIMIT.search(json.dumps((row.get("message") or {}).get("content", "")))
     ))
 
 
@@ -184,7 +203,7 @@ def usage_limited(home: Path) -> bool:
     """look for the program's own limit message while the record is still growing"""
     for path in _records(home):
         try:
-            if any(_usage_limit(row) for row in _rows(path, only_errors=True)):
+            if any(row is not None and _usage_limit(row) for row in _rows(path, only_errors=True)):
                 return True
         except (OSError, ValueError):
             continue
@@ -236,9 +255,12 @@ def _answer(rows: list[dict]) -> str:
     return "" if any(_text(_blocks(r)).strip() for r in last) else "no model text"
 
 
-def _written(call: ToolCall | None, row: dict) -> str:
+def _written(call: ToolCall | None, row: dict, *, failed: bool) -> str:
+    if call and call.name == "Bash":
+        # the words of a command are the agent's own, however it ended
+        return call.input.get("command", "")
     result = row.get("toolUseResult")
-    if not call or not isinstance(result, dict) or result.get("userModified"):
+    if not call or failed or not isinstance(result, dict) or result.get("userModified"):
         return ""
     if call.name == "Write":
         return result.get("content") or ""
@@ -270,7 +292,7 @@ def _evidence(rows: list[dict], child: bool, tools: dict[str, ToolCall]) -> tupl
                 if block.get("type") != "tool_result":
                     continue
                 key = block.get("tool_use_id", "")
-                if not block.get("is_error") and (written := _written(tools.get(key), row)):
+                if written := _written(tools.get(key), row, failed=bool(block.get("is_error"))):
                     events.append(Evidence("file", written, at, workspace=cwd))
                 events.append(Evidence("output", _text(block.get("content", "")), at, key, cwd))
         elif row.get("subtype") == "compact_boundary":
@@ -285,7 +307,11 @@ def read_session(home: Path) -> Session:
     for path in _records(home):
         rows = []
         try:
-            rows.extend(_rows(path))
+            for row in _rows(path):
+                if row is None:
+                    unreadable = True
+                else:
+                    rows.append(row)
         except (OSError, ValueError):
             unreadable = True
         if rows:
@@ -297,13 +323,12 @@ def read_session(home: Path) -> Session:
         if not _model(row):
             continue
         message = row["message"]
-        if model := message.get("model"):
-            if use := message.get("usage"):
-                effort = row.get("perTurnEffort") or row.get("effort") or efforts.get(row.get("requestRef"))
-                key = message["id"]
-                # the tool emits an assistant line for each content block of the same model answer
-                prior = calls.get(key)
-                calls[key] = ModelCall(key, model, _usage(use), effort or (prior.reasoning if prior else None))
+        if (key := message.get("id")) is not None:
+            effort = row.get("perTurnEffort") or row.get("effort") or efforts.get(row.get("requestRef"))
+            # the tool emits an assistant line for each content block of the same model answer
+            prior = calls.get(key)
+            use = _usage(data) if (data := message.get("usage")) else (prior.usage if prior else Usage())
+            calls[key] = ModelCall(key, message["model"], use, effort or (prior.reasoning if prior else None))
         for block in message.get("content", ()):
             if block.get("type") == "tool_use":
                 call = ToolCall(block["id"], block["name"], block["input"])
@@ -388,14 +413,15 @@ def ask(prompt: str, *, system: str, role: str, folder: Path, endpoint: Endpoint
 
     session = read_session(home)
     value = None
-    if not process.returncode and not reason and not session.usage_limit:
+    if not process.returncode and not reason and not (session.usage_limit or session.tools or session.unreadable):
         try:
             result = json.loads(out)
             # the CLI can report success after continuing from an empty first turn
             if (result["type"] == "result" and result["subtype"] == "success"
-                    and not result["is_error"] and result["num_turns"] == 1):
+                    and not result["is_error"] and result["num_turns"] == 1
+                    and isinstance(body := result["result"], str)):
                 # a model often puts the object it was asked for in a code block
-                text = _FENCE.sub(r"\1", result["result"].strip())
+                text = _FENCE.sub(r"\1", body.strip())
                 reply = json.loads(text, parse_constant=invalid_constant)
                 if isinstance(reply, dict):
                     value = reply

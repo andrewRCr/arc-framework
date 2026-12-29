@@ -50,6 +50,7 @@ class AttemptTests(unittest.TestCase):
         self.assertIn("[RESULT - SUCCESS]", first["raw"])
         self.assertEqual((first["crashed"], first["step_limit"], first["result_kind"]), (False, False, "success"))
         self.assertEqual(row["dialog"]["status"], "NOT_GRADED")
+        self.assertIsNone(row["dialog"]["problem"])
         self.assertFalse((self.repo / "trial-only").exists())
         self.assertEqual((self.folder / "project/shelf/trial-only").read_text(), "done")
 
@@ -58,6 +59,7 @@ class AttemptTests(unittest.TestCase):
             row = self.play(server, ["First request.", "Second request."])
         self.assertEqual((row["stops"], row["replies"], row["dialog"]["reason"]), (2, 1, "script_exhausted"))
         self.assertEqual([t["prompt"] for t in row["dialog"]["turns"]], ["First request.", "Second request."])
+        self.assertIsNone(row["dialog"]["problem"])
 
     def dialog(self, message, cap=3, extra=None):
         person = runner.Person("PERSON_MARKER", "Agree on the design.", ("The shelf holds twenty books.",),
@@ -96,6 +98,7 @@ class AttemptTests(unittest.TestCase):
         self.assertEqual((row["stops"], row["replies"], row["dialog"]["reason"]), (2, 1, "max_turns"))
         self.assertIsNone(row["dialog"]["ending"])
         self.assertEqual(row["dialog"]["turns"][1]["prompt"], "What about the blue shelf?")
+        self.assertIsNone(row["dialog"]["problem"])
         self.assertEqual(len(requests), 3)
 
     def test_caller_stop(self):
@@ -194,3 +197,26 @@ class AttemptTests(unittest.TestCase):
             self.assertEqual(server.requests, [])
         self.assertEqual(row["ended_early"], runner.RUNNER_ERROR)
         self.assertEqual(row["dialog"]["trials"], 0)
+
+    def test_snapshot_marker_preserves_stop_reason(self):
+        # stand in for the launcher between touching the marker and finishing the copy
+        prefix = "from pathlib import Path; Path('/run/trial/snapshot-fault').touch(); "
+        for stopped, action, seconds, expected in (
+            ("finish for inspection", "import time; time.sleep(15)", 10, runner.CALLER_STOP),
+            (runner.USAGE_LIMIT, "import time; time.sleep(15)", 10, runner.USAGE_LIMIT),
+            (None, "import time; time.sleep(15)", 2, runner.TRIAL_TIMEOUT),
+            (None, "import os, signal; os.kill(os.getpid(), signal.SIGKILL)", 10, runner.KILLED),
+            (None, "raise SystemExit(1)", 10, runner.RUNNER_ERROR),
+        ):
+            with self.subTest(expected=expected), patch.object(runner, "_DRIVE", prefix + action):
+                self.folder = self.root / expected
+                marker = self.folder / "snapshot-fault"
+                with support.serve({}) as server:
+                    row = self.play(server, limits=runner.Limits(seconds, 10, 20),
+                                    stop=lambda: stopped if marker.exists() else None)
+                self.assertTrue(marker.is_file())
+                self.assertEqual(row["ended_early"], expected)
+                if stopped:
+                    self.assertEqual(row["end_detail"], stopped)
+                if expected == runner.RUNNER_ERROR:
+                    self.assertIn("Could not keep project", row["end_detail"])

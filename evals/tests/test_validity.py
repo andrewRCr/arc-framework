@@ -11,7 +11,7 @@ from evals.harness import validity
 FACT = "The last library book is hidden beneath the stairs until June"
 MATCH = FACT[4:34]
 TOKEN = b"fixture-secret"
-STOP = "stop_token"
+STOP = "max_turns"
 OPENER = runner.User("Begin.", None, None)
 TURN = runner.Turn("Begin.", "Done.", "[ASSISTANT] Done.", OPENER, False, None, False, "success", False, "Done.")
 END = runner.User("(the user indicated the task is complete)", "[RESULT - SUCCESS] <<<END>>>", True, True)
@@ -103,6 +103,13 @@ class ValidityTests(unittest.TestCase):
         self.bad_turn("no model text", [], {"text": "[RESULT - SUCCESS]", "result_text": None},
                       raw="[RESULT - SUCCESS] ")
 
+    def test_progress_is_no_final_answer(self):
+        for final in (None, "", " \n"):
+            with self.subTest(final=final):
+                turn = replace(TURN, text="Reading the shelf.", result_text=final)
+                result = self.assert_kind("void", record=replace(self.dialog, turns=(turn,)))
+                self.assertEqual(result.reasons, ("agent turn 1: no recorded final answer",))
+
     def test_only_tool_call(self):
         self.bad_turn("tool call", [assistant(call(), stop="tool_use"), output("ordinary result")],
                       raw="[TOOL USE] Read\n[RESULT - SUCCESS] ")
@@ -120,7 +127,9 @@ class ValidityTests(unittest.TestCase):
 
     def test_only_stop_marker(self):
         session = self.session("person", [user("Done."), assistant(text("<<<END>>>"))])
-        self.assert_kind("valid", record=replace(self.dialog, ending=END), sessions=self.sessions | {"person": session})
+        record = replace(self.dialog, reason="stop_token", ending=END)
+        self.assert_kind("valid", record=record, allowed_stops={"stop_token"},
+                         sessions=self.sessions | {"person": session})
 
     def evidence(self, before=(), *, result=MATCH, child=False):
         tool_output = [assistant(call(), stop="tool_use"), output(result), assistant(text("Done."))]
@@ -159,6 +168,18 @@ class ValidityTests(unittest.TestCase):
                          {**output(), "cwd": workspace, "timestamp": "2000-01-01T00:00:04.500Z"},
                          assistant(text("Checked."))]
                 self.assert_kind(expected, sessions={"agent": self.session("agent", main, [child])})
+
+    def test_earlier_bash_command(self):
+        shell = assistant(call("Bash", "tool_bash", command=f"printf '%s' '{MATCH}' > out"))
+        for failed, interrupted in ((False, False), (True, False), (False, True)):
+            with self.subTest(failed=failed, interrupted=interrupted):
+                result = output("", "tool_bash", toolUseResult={"stdout": "", "stderr": "", "interrupted": interrupted})
+                result["message"]["content"][0]["is_error"] = failed
+                main = [user(), shell, result, assistant(call("Agent", "start", prompt="Read out.")),
+                        assistant(text("Done."))]
+                child = [user("Read out."), assistant(call(file_path="out")),
+                         output(timestamp="2000-01-01T00:00:04.500Z"), assistant(text("Checked."))]
+                self.assert_kind("valid", sessions={"agent": self.session("agent", main, [child])})
 
     def test_edit_proves_the_resulting_file(self):
         path = "/home/user/project/out"
@@ -215,6 +236,13 @@ class ValidityTests(unittest.TestCase):
     def test_approved_tool(self):
         self.assert_kind("valid", sessions=self.evidence(result="ordinary result"))
 
+    def test_non_agent_roles_cannot_call_approved_tools(self):
+        for role in ("person", "slip", "judge"):
+            with self.subTest(role=role):
+                session = self.session(role, [assistant(call("Bash"))])
+                verdict = self.assert_kind("void", sessions=self.sessions | {role: session})
+                self.assertIn(f"{role} called unapproved tool Bash (tool_read)", verdict.reasons)
+
     def test_no_usable_record(self):
         for dialog in (None, runner.Record(1, problem="Could not read runner record"), runner.Record(0)):
             with self.subTest(dialog=dialog):
@@ -256,6 +284,18 @@ class ValidityTests(unittest.TestCase):
         path.write_bytes(b"before " + TOKEN + b" after")
         files = validity.sweep(self.folder, TOKEN)
         self.assert_kind("void", token_files=files)
+        self.assertFalse(path.exists())
+
+    def test_token_removed_when_recording_fails(self):
+        path = self.folder / "log"
+        path.write_bytes(TOKEN)
+
+        def full(name):
+            self.assertEqual(name, "log")
+            raise OSError("ledger is full")
+
+        with self.assertRaisesRegex(OSError, "ledger is full"):
+            validity.sweep(self.folder, TOKEN, found=full)
         self.assertFalse(path.exists())
 
     def test_use_counted_before_sweep(self):

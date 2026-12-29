@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -8,7 +9,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import codingtool, launcher, refusal, runner, workfolder
+from evals.harness import codingtool, launcher, refusal, runner, toolset, validity, workfolder
 
 
 class RunnerTests(unittest.TestCase):
@@ -75,6 +76,57 @@ class RunnerTests(unittest.TestCase):
                 record = runner.read(folder, self.tools)
                 self.assertEqual(record.trials, count)
                 self.assertIn(f"shows {count} trials", record.count_reason)
+
+    def test_failed_or_incomplete_record(self):
+        folder = self.box.folder
+        person = runner.Person("PERSON_MARKER", "Close the conversation.", (), (), 2)
+        task = runner.write_task(folder, "Opening.", person=person)
+        experiment = runner.write_experiment(folder)
+        with support.serve({"default": ["Done."], "person": ["<<<END>>>"]},
+                           markers={"person": "PERSON_MARKER"}) as server:
+            self.run_trial([task], experiment, server)
+        sessions = {role: codingtool.read_session(folder / role / "home") for role in ("agent", "person")}
+        [path] = runner.record_files(folder)
+        data = json.loads(path.read_text())
+
+        def kind():
+            record = runner.read(folder, self.tools)
+            return validity.verdict({}, record, sessions=sessions, facts=(), allowed_stops={"stop_token"},
+                                    approved_tools=codingtool.APPROVED).kind
+
+        self.assertEqual(kind(), "valid")
+        for label, changes in {
+            **{status: {"final_status": status} for status in (
+                "ERROR", "BUILD_FAILED", "TIMEOUT", "TOKEN_BUDGET_EXCEEDED", "COST_BUDGET_EXCEEDED")},
+            "missing ending": {"iterations": data["iterations"][:-1]},
+            "iteration count": {"iteration_count": 2},
+            "simulation count": {"simulation": data["simulation"] | {"total_turns": 2}},
+        }.items():
+            with self.subTest(label=label):
+                path.write_text(json.dumps(data | changes))
+                self.assertEqual(kind(), "void")
+
+    def test_opening_survives_loader_and_serializers(self):
+        opening = "Keep the 📚 marker.\nA\u0085B\u2028C\u2029D\x7fE\uffffF"
+        path = runner.write_task(self.box.folder, opening)
+        script = """
+import json, sys
+from pathlib import Path
+from coder_eval.models.results import TaskConfigRecord
+from coder_eval.orchestration.task_loader import load_task
+from coder_eval.streaming.events import AgentStartEvent
+
+task, source = load_task(Path(sys.argv[1]))
+out = [AgentStartEvent(task_id=task.task_id, prompt=task.initial_prompt),
+       TaskConfigRecord(resolved=task.model_dump(warnings=False), source_yaml=source)]
+print(json.dumps([json.loads(item.model_dump_json()) for item in out]))
+"""
+        result = subprocess.run([self.tools.python, "-Ic", script, path], env=toolset.RUNNER_ENV,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        progress, snapshot = json.loads(result.stdout)
+        self.assertEqual(progress["prompt"], opening)
+        self.assertEqual(snapshot["resolved"]["initial_prompt"], opening)
 
 
 class FormatBoundaryTests(unittest.TestCase):

@@ -105,6 +105,25 @@ class ScoringTests(unittest.TestCase):
             self.assertEqual(run(["cat", "note"]).stdout, b"test")
         self.assertNotEqual(kept.run(["cat", "note"]).returncode, 0)
 
+    def test_text_reads_only_plain_files_inside_the_project(self):
+        outside = self.root / "private.txt"
+        outside.write_text("not the trial's")
+        (self.project / "docs").mkdir()
+        (self.project / "docs/plan.md").write_bytes(b"caf\xe9")
+        (self.project / "plan.md").symlink_to(outside)
+        (self.project / "linked").symlink_to(self.root)
+        (self.project / "inside.md").symlink_to("docs/plan.md")
+        kept = scoring.keep(self.attempt, install=self.install)
+        self.assertEqual(kept.text("docs/plan.md"), "caf\ufffd")
+        for name in ("plan.md", "linked/private.txt", "../../../private.txt", str(outside), "inside.md", "docs", "none"):
+            self.assertIsNone(kept.text(name), name)
+
+    def test_report_is_the_final_answer(self):
+        turns = [{"text": "Done.", "result_text": None}, {"text": "Reading.\n\nAll good.", "result_text": "All good."}]
+        kept = scoring.Kept({"dialog": {"turns": turns}}, self.project, None)
+        self.assertEqual((kept.report(), kept.report(0)), ("All good.", ""))
+        self.assertEqual(scoring.Kept({"dialog": {"turns": []}}, self.project, None).report(), "")
+
     def test_offline_box(self):
         sentinel = self.root / "machine"
         sentinel.write_text("steady")

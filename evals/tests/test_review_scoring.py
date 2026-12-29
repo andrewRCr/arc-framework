@@ -146,11 +146,17 @@ class ReviewScoringTests(unittest.TestCase):
             key = next(iter(tomllib.loads(spec.for_case(case).key.read_text())["faults"]))
             fixtures[name] = replace(spec, trials=1)
             keys[f"{name}/{case}"] = key
-        answer = json.dumps({"found": {f"faults.{key}": FAULT for key in keys.values()}, "other": []})
+
+        def answer(request):
+            [prompt] = [m["content"] for m in request.body["messages"] if m["role"] == "user"]
+            items = json.loads(prompt)["items"]
+            return json.dumps({"found": {f"faults.{key}": FAULT for key in keys.values() if f"faults.{key}" in items},
+                               "other": []})
+
         with (patch.object(scenario, "load", side_effect=lambda folder: fixtures[folder.name]),
               patch.object(batch.arcbuild, "build", return_value=build),
               patch.object(batch.reviewcase, "prepared", return_value=project),
-              support.serve({"default": [FAULT] * 4, "judge": [answer] * 4}, markers={"judge": '"items"'}) as server):
+              support.serve({"default": [FAULT] * 4, "judge": answer}, markers={"judge": '"items"'}) as server):
             name = batch.run(list(keys), commit=build.commit, cap=1000000, time_limit=30, parallel=4,
                              rehearsal=True, endpoint=self.endpoint(server), name="review")
             output = batch.read(name)

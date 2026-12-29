@@ -329,7 +329,7 @@ class BatchTests(unittest.TestCase):
     def test_valid_unscored_is_scored_without_replay(self):
         def no_answer(folder, scenario, *, batch, **kw):
             for _ in range(2):
-                batch._returned(codingtool.Answer())
+                batch._returned(codingtool.Answer(), {})
         self.actions = batch.Actions(self.attempt, self.slip, no_answer)
         self.start()
         self.assertIn("judge", batch.show("example").lower())

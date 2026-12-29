@@ -103,6 +103,19 @@ class SlipCheckTests(unittest.TestCase):
         self.assertEqual(result.reasons, ())
         self.assertEqual(len(requests), 2)
 
+    def test_slip_evidence_must_come_from_named_exchange(self):
+        ending = FACT
+        record = replace(dialog(), ending=runner.User(ending, ending + " <<<END>>>", True))
+
+        def report(number):
+            answer = json.loads(verdict("volunteered", message=number, words=ending))
+            return json.dumps(answer | {"ending": "fact"})
+
+        result, requests = self.play(report(1), report(2), record=record)
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(len(result.calls), 2)
+        self.assertEqual(result.reasons, ("Person volunteered: capacity", "Ending gave a fact"))
+
     def assert_ending(self, words, verdict, reasons, *, agent="I can build the west shelf in blue."):
         result, requests = self.play(json.dumps({"slips": [], "ending": verdict}), record=dialog(words, agent=agent))
         self.assertEqual(result.reasons, reasons)

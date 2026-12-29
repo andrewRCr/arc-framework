@@ -48,6 +48,9 @@ def _turn_issues(record: runner.Record, sessions: Mapping[str, codingtool.Sessio
             problem = "model error" if problem == "model error" else "crash"
         elif not turn.result_kind and not problem:
             problem = "no recorded result"
+        elif not (turn.result_text or "").strip() and not problem:
+            # a scorer reads the final answer, and the progress messages must not stand in for it
+            problem = "no recorded final answer"
         if problem:
             yield f"agent turn {i + 1}: {problem}"
     for i in range(len(record.turns), len(agent)):
@@ -126,12 +129,16 @@ def verdict(
         reasons.append("A turn ran out of time (trial time limit)")
     if (record is None or record.problem or not record.trials or (record.trials == 1 and not record.turns)
             or early == runner.RUNNER_ERROR):
-        reasons.append("No usable runner record")
+        reasons.append((record and record.problem) or "No usable runner record")
     if record is not None:
         if record.trials != 1:
             reasons.append(f"Runner record shows {record.trials} trials; expected one")
         if record.reason not in allowed_stops:
             reasons.append(f"Dialog ended for a disallowed reason ({record.reason})")
+        if record.execution_failed:
+            reasons.append(f"Runner recorded an execution failure ({record.status})")
+        if record.reason == "stop_token" and record.ending is None:
+            reasons.append("Runner recorded a stop token without an ending")
         reasons.extend(_turn_issues(record, sessions))
 
     approved = set(approved_tools)
@@ -139,7 +146,7 @@ def verdict(
         if session.unreadable:
             reasons.append(f"Unreadable {role} session record")
         for call in session.tools:
-            if call.name.startswith("mcp__") or call.name not in approved:
+            if role != "agent" or call.name.startswith("mcp__") or call.name not in approved:
                 reasons.append(f"{role} called unapproved tool {call.name} ({call.id})")
         if role == "agent":
             reasons.extend(_exposures(session, tuple(facts)))
@@ -190,22 +197,30 @@ def sweep(folder: Path, token: bytes, *, found: Callable[[str], None] = lambda _
         base = Path(directory).relative_to(folder)
         for name in (*dirs, *files):
             relative = os.fsencode(base / name)
-            mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
+            try:
+                mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
+            except FileNotFoundError:
+                # the caller may delete the attempt's row when it hears of an entry
+                continue
             if token not in relative and not _holds_token(fd, name, mode, token):
                 continue
             redacted = os.fsdecode(relative.replace(token, b"[redacted]"))
-            found(redacted)
-            if stat.S_ISDIR(mode):
-                os.rmdir(name, dir_fd=fd)
-            else:
-                os.unlink(name, dir_fd=fd)
+            try:
+                found(redacted)
+            finally:
+                if stat.S_ISDIR(mode):
+                    os.rmdir(name, dir_fd=fd)
+                else:
+                    os.unlink(name, dir_fd=fd)
             removed.append(redacted)
     repositories = [path for path, _, _ in folder.walk() if (path / "HEAD").is_file() and (path / "objects").is_dir()]
     for path in repositories:
         if path.exists() and _repository_holds(path, token):
             name = str(path.relative_to(folder))
-            found(name)
-            shutil.rmtree(path)
+            try:
+                found(name)
+            finally:
+                shutil.rmtree(path)
             removed.append(name)
     return tuple(sorted(removed))
 

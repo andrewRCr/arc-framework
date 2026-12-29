@@ -21,7 +21,7 @@ from threading import Event, Thread
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from . import codingtool, toolset
+from . import codingtool, toolset, workfolder
 from .refusal import Refusal
 
 if TYPE_CHECKING:
@@ -141,7 +141,7 @@ def _hidden(private: Sequence[Path] = ()) -> list[Path]:
     for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "GNUPGHOME"):
         if (path := Path(os.environ.get(key, ""))).is_absolute():
             home_dirs.add(path)
-    homes = {p.resolve() for p in (*home_dirs, *private) if p.is_dir()}
+    homes = {p.resolve() for p in (*home_dirs, *private, workfolder.REPOSITORY, workfolder.root()) if p.is_dir()}
     hidden = homes | _aliases(homes)
     hidden.update(Path(p).resolve() for p in
                   ("/run", "/var/run", "/tmp", "/var/tmp", "/mnt", "/media", "/sys", "/etc/claude-code")
@@ -267,7 +267,10 @@ def _token() -> bytes:
                 raise Refusal("The trial token file must be owned by the current user", _TOKEN_SETUP)
             if info.st_mode & 0o066:
                 raise Refusal("Other users can read or write the trial token file", 'chmod 600 "$ARC_EVALS_TOKEN_FILE"')
-            with open(f"/proc/self/fd/{entry.fileno()}", "rb") as stream:
+            opened = Path(f"/proc/self/fd/{entry.fileno()}")
+            if opened.resolve().is_relative_to(workfolder.REPOSITORY):
+                raise Refusal("The trial token file is inside the repository", _TOKEN_SETUP)
+            with opened.open("rb") as stream:
                 token = stream.read(4097).strip()
     except OSError as error:
         raise Refusal("Cannot open the trial token file", _TOKEN_SETUP) from error
