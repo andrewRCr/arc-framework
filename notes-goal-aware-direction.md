@@ -117,7 +117,7 @@ Each probe ran the build at `49137131f9` on a disposable copy of this repository
 
 Pass 1 of 2 read the whole spec from outside. It found 23 things, and all 23 held at source: 3 critical, 13 major and 7
 minor as graded there. 22 were fixed in place, each as a correction to a decision the spec already made, and one was
-left. A check of the fixes comes next. No finding changed the draft's purpose, scope or success signals.
+left. No finding changed the draft's purpose, scope or success signals.
 
 - **Merging and confirming** (F1, F2, F15, F16, F17). An order both copies agree on is kept, and only an item both still
   hold can be a fixed point. Adding counts as changing the order, so a confirmation never covers an entry its giver had
@@ -147,6 +147,22 @@ left. A check of the fixes comes next. No finding changed the draft's purpose, s
 - **Left as it is** (F5). A direction document that changed inside every attempt of another write could hold that write
   up. It needs another process to act in each short window, costs time and loses nothing, and is already so for every
   stored ref.
+
+**The check of those fixes** found 11 more things, and all 11 held at source: 3 major and 8 minor as graded there. Nine
+were fixed, each in a sentence or two, and two were left. Most were in text the fixes had just added. Pass 2, over the
+whole spec, comes next.
+
+- **Fixed.** A gap that both copies fill in different orders is filled from the front. An outcome comes back only when
+  it was edited or an entry ends up under it. Two copies that reach one order by different moves keep their date. An
+  inbox entry that a direction entry covers is removed as `folded`, because a `duplicate` must name the entry that
+  stays. A split's repair is offered only while every name in its map fits one unit. A save from a stale file is
+  compared with the version it was written over. A document the remote refuses would hold the next archive's push, as
+  the project inbox would today. The second publish after a landing is a named cost. The size of the base search's first
+  step was cut.
+
+- **Left as they are.** A shipped unit's name given to new work between a landing's listing and its removal: contrived,
+  and the entry's text stays in the history. A save by another checkout that refreshes this one just before its own sync
+  does: its direction file is one command late, and nothing is lost.
 
 ## For whoever grounds the spec
 
