@@ -710,11 +710,14 @@ A departure from a rule is written down when it happens, for the published accou
   reason.
 
     - `[ ]` **5.2.a The design conversation on its second request**
-        - Three trials of each of three versions, about 5 million tokens. If ARC again honors no more facts than the
-          plain agent told to ask, in every repeat, the rule to shorten the conversation stands.
+        - ARC's conversation and the plain agent told to ask each honored all five facts in all three trials, and ARC's
+          took about eleven times the tokens. No ARC trial did better, so the rule to shorten the conversation stands.
+        - The plain agent told to ask reached five every time, so no result could have favored ARC here. The published
+          account has to say so.
+        - One ARC trial is scored four, because the judge joined two true quotes with dots and the check refused that.
+          The check now looks for each passage, which makes it five. The decision is the same either way.
         - The first run was dropped after its first trial. ARC can file its design in a second checkout beside the
           project, and the scorer read only the project's own, so such a trial would have counted as having no design.
-          A network outage voided that trial's first attempt, which is where this showed.
 
     - `[ ]` **5.2.b Plan review on two more plans**
         - Three trials of each of two versions on each plan, about 10 million tokens. If ARC's brief finds no more than
