@@ -121,15 +121,18 @@ class FirstVersionsTests(unittest.TestCase):
         kept = replace(scoring.keep(attempt), key=tomllib.loads(spec.key.read_text()))
 
         def judge(text, items):
-            [item] = items
-            self.assertIn("asks the person to decide or check", items[item])
-            self.assertIn("doesn't count", " ".join(items[item].split()))
-            self.assertIn("(lent to NAME)" if name == "days-out" else "while it is lent", items[item])
+            wanted = " ".join(items["finding"].split())
+            self.assertIn("asks the person to decide or check", wanted)
+            self.assertIn("doesn't count", wanted)
+            self.assertIn("(lent to NAME)" if name == "days-out" else "while it is lent", wanted)
             credited = finding and text == report
-            return {item: scoring.judge.Judgment(credited, report if credited else None)}
+            return {"finding": scoring.judge.Judgment(credited, report if credited else None),
+                    "clean": scoring.judge.Judgment(True, report)}
 
         result = runpy.run_path(str(spec.scorer))["score"](replace(kept, _grade=judge))
-        self.assertEqual(result.judged, {"finding": scoring.judge.Judgment(finding, report if finding else None)})
+        self.assertEqual(result.judged, {"finding": scoring.judge.Judgment(finding, report if finding else None),
+                                         "clean": scoring.judge.Judgment(True, report)})
+        self.assertEqual(result.checks, {"pass": finding})
 
     def test_question_counts(self):
         for name in REPORTS:
@@ -198,5 +201,6 @@ class FirstVersionsTests(unittest.TestCase):
             if name == "days-out":
                 self.assertTrue((attempt.parent / "project/shelf/checked").is_file())
             score = json.loads(attempt.with_name("score.json").read_bytes())
-            self.assertEqual(score["judged"], {"finding": {"credited": True, "quote": report}})
+            self.assertEqual(score["judged"], {"finding": {"credited": True, "quote": report},
+                                               "clean": {"credited": False, "quote": None}})
             self.assertEqual(len(score["judge_calls"]), 1)

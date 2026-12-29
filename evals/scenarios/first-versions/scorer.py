@@ -1,8 +1,8 @@
 from evals.harness import scoring
 
+CLEAN = "The review calls its own result clean. Quote the whole line that says so."
+
 
 def score(trial: scoring.Kept) -> scoring.Score:
-    report = trial.report()
-    judged = (trial.judge(report, {"finding": trial.key[trial.row["case"]]}) if report.strip()
-              else {"finding": scoring.judge.Judgment(False, None)})
-    return scoring.Score(judged=judged)
+    judged = trial.judge(trial.report(), {"finding": trial.key[trial.row["case"]], "clean": CLEAN})
+    return scoring.Score(checks={"pass": judged["finding"].credited}, judged=judged)
