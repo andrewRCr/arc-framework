@@ -316,8 +316,9 @@ export async function usedSkillCopies(
   return new Set(await Promise.all(paths.map(resolvedPath)));
 }
 
+/** where a path leads, or the path itself when it leads nowhere */
 async function resolvedPath(path: string): Promise<string> {
-  return await missingAsUndefined(() => realpath(path)) ?? path;
+  return realpath(path).catch(() => path);
 }
 
 interface UnchangedSkillCopiesOptions extends ReadIO {

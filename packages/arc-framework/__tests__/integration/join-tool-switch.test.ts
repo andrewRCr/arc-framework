@@ -26,8 +26,12 @@ beforeEach(async () => {
 
 afterEach(async () => { await cleanupTempDir(cwd); });
 
-async function runSwitch(command: Command, tools: string[]) {
-  const io = makeIOContext(cwd), removeIO = { access, unlink, rmdir };
+async function runSwitch(command: Command, tools: string[], recording: "works" | "fails" = "works") {
+  const io = makeIOContext(cwd), removeIO = { access, unlink, rmdir }, { exec } = io;
+  if (recording === "fails") {
+    io.exec = (file, args, ...rest) => args.includes("arc.tools") && (args.includes("codex") || args.includes("--unset"))
+      ? Promise.reject(new Error("could not lock config file")) : exec(file, args, ...rest);
+  }
   const shared = { cwd, io, templateDir, skillNames, prompts: { role: "maintainer" as const, tools }, removeIO };
   return command === "join" ? runJoin({ ...shared, internalTemplateDir: getInternalTemplatePath(), identityResult: null })
     : runJoinReconfigure({ ...shared, previousTools: await readRecordedTools(io.exec) });
@@ -137,6 +141,20 @@ describe.each<Command>(["join", "join --reconfigure"])("arc %s", command => {
     expect(await copies(SHARED)).toEqual(skillNames);
   });
 
+  it("keeps the recorded tool's copies when Git cannot record the new one", async () => {
+    await switchTo("claude");
+    await expect(runSwitch(command, ["codex"], "fails")).rejects.toThrow("could not lock config file");
+    expect(await copies(CLAUDE)).toEqual(skillNames);
+  });
+
+  it("passes over a skill folder that links to itself", async () => {
+    await rm(join(cwd, CLAUDE, "arc-session"), { recursive: true });
+    await link(join(CLAUDE, "arc-session"), join(CLAUDE, "arc-session"));
+    expect(await switchTo("codex")).toMatchObject({ keptSkills: [] });
+    expect(await copies(CLAUDE)).toEqual([]);
+    expect(await copies(SHARED)).toEqual(skillNames);
+  });
+
   describe.each([[[]], [["claude"]]])("with folders linked together, after joining for %j", joined => {
     beforeEach(async () => { for (const tool of joined) await switchTo(tool); });
 
@@ -204,6 +222,12 @@ describe("a recorded tool's folder", () => {
     await writeFile(join(cwd, CLAUDE, SESSION), "My own version.\n");
     expect(await runSwitch("join", ["codex"])).toMatchObject({ keptSkills: [".claude/skills/arc-session"] });
     expect(await copies(CLAUDE)).toEqual(["arc-session"]);
+  });
+
+  it("stays when --reconfigure selects no tool and Git cannot clear the recorded one", async () => {
+    await runSwitch("join", ["claude"]);
+    await expect(runSwitch("join --reconfigure", [], "fails")).rejects.toThrow("could not lock config file");
+    expect(await copies(CLAUDE)).toEqual(skillNames);
   });
 
   it("is cleared by --reconfigure even when its copies are from another ARC version", async () => {

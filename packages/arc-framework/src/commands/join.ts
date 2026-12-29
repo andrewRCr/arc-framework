@@ -196,16 +196,17 @@ export async function runJoin(options: JoinOptions): Promise<JoinResult> {
 
   await writeEditorDocumentsOrThrow(cwd, io.exec, nodeEditorDocumentsFs, undefined, io.writeEditorDocuments);
 
-  // clean up just before recording the new tools, so a join that stops earlier leaves the old ones working
-  const leftover = await removeLeftoverSkillCopies({
-    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: await readRecordedTools(io.exec),
-    usedDirs: skillResult.targetDirs, usedCopies: await usedSkillCopies(cwd, skillResult.targetDirs, skillNames),
-  });
-
   // Persist tool selection for future reconfigure
+  const recordedTools = await readRecordedTools(io.exec);
   if (prompts.tools.length > 0) {
     await io.exec("git", ["config", "--local", "arc.tools", prompts.tools.join(",")]);
   }
+
+  // clean up last, so a join that stops earlier leaves the recorded tools working
+  const leftover = await removeLeftoverSkillCopies({
+    cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools,
+    usedDirs: skillResult.targetDirs, usedCopies: await usedSkillCopies(cwd, skillResult.targetDirs, skillNames),
+  });
 
   return {
     ...(hookSetupMessages.length > 0 ? { hookSetupMessages } : {}),
@@ -304,25 +305,20 @@ export async function runJoinReconfigure(
   // Update the ignore blocks with the new skill directories
   await writeArcIgnoreBlocks(cwd, skillGitignoreEntries(skillResult.targetDirs), io.readFile, io.writeFile, io);
 
-  // clean up just before recording the new tools, so a switch that stops earlier leaves the old ones working
+  // Persist new tool selection
+  if (prompts.tools.length > 0) {
+    await io.exec("git", ["config", "--local", "arc.tools", prompts.tools.join(",")]);
+  } else if (await io.exec("git", ["config", "--local", "--get", "arc.tools"]).then(() => true, () => false)) {
+    await io.exec("git", ["config", "--local", "--unset", "arc.tools"]);
+  }
+
+  // clean up last, so a switch that stops earlier leaves the recorded tools working
   const dirsToClean = oldTargetDirs.filter((d) => !newTargetDirs.has(d));
   const usedCopies = await usedSkillCopies(cwd, skillResult.targetDirs, skillNames);
   const removedSkills = await removeArcSkills(dirsToClean, cwd, removeIO, skillNames, usedCopies);
   const leftover = await removeLeftoverSkillCopies({
     cwd, io, templateDir, skillNames, existingSkillDirs, recordedTools: previousTools, usedDirs: skillResult.targetDirs, usedCopies,
   });
-
-  // Persist new tool selection
-  if (prompts.tools.length > 0) {
-    await io.exec("git", ["config", "--local", "arc.tools", prompts.tools.join(",")]);
-  } else {
-    // Clear tools config if no tools selected
-    try {
-      await io.exec("git", ["config", "--local", "--unset", "arc.tools"]);
-    } catch {
-      // Already unset — ignore
-    }
-  }
 
   return {
     role: prompts.role,
