@@ -8,6 +8,7 @@ import { composeHostedRequest, HostedRequestInputSchema, type HostedRequestComma
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "./review-resolve-envelope.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
+import { projectReviewAdditionalPassJudgment } from "./policy/review-additional-pass.js";
 import { laterReadRemedy, type LaterReviewSource } from "./policy/review-source-eligibility.js";
 import { changeRequestOpenContinuation } from "./change-request.js";
 import { readReviewLaunchHead } from "./runtime/review-launch-source.js";
@@ -43,13 +44,14 @@ function laneJudgment(request: Request) {
   const { scopeSelection, invocation, ceilingOverride, additionalPassAuthorization } = request;
   const judgment = {
     ...(scopeSelection === undefined ? {} : { scopeMode: scopeSelection.mode }),
-    ...(invocation === undefined ? {} : { invocation }),
+    ...(invocation?.sourceId === "delegated-agent" ? { invocation } : {}),
     ...(ceilingOverride === undefined ? {} : { ceilingOverride: {
       exhaustedPassCount: ceilingOverride.exhaustedPassCount, nextPass: ceilingOverride.nextPass,
       ...(ceilingOverride.decisionKey === undefined ? {} : { decisionKey: ceilingOverride.decisionKey }),
       ...(ceilingOverride.conditionalPassAuthorizationId === undefined ? {}
         : { conditionalPassAuthorizationId: ceilingOverride.conditionalPassAuthorizationId }) } }),
-    ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }),
+    ...(additionalPassAuthorization === undefined ? {}
+      : { additionalPassAuthorization: projectReviewAdditionalPassJudgment(additionalPassAuthorization) }),
   };
   return Object.keys(judgment).length === 0 ? {} : { policyJudgment: judgment };
 }
@@ -122,8 +124,7 @@ export function closureStep(closure: ReviewClosure, request: Request,
   if (held === undefined || closure.blockers[0]?.kind !== "additional-pass-owed") return undefined;
   const { remedy, laterRead } = held;
   if (laterRead.kind === "local") {
-    const invocation = request.invocation?.sourceId === laterRead.source ? request.invocation : undefined;
-    return prepareRead(remedy, { ...request, invocation }, [], { coverageAdmission: { requestedCoverage: "complete" } });
+    return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } });
   }
   if (laterRead.kind !== "hosted" || request.target.pullRequest === null) return undefined;
   const hosted = (lane.reservation?.sources ?? lane.sources).flatMap(source => laterRead.sources.filter(reader => reader === source));

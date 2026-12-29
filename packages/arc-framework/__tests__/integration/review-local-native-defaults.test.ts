@@ -47,6 +47,10 @@ import { LocalAttestCommandEnvelopeSchema, LocalCancelCommandEnvelopeSchema, Loc
 import { printedRespond } from "../helpers/printed-respond.js";
 import { handleReviewStop } from "../../src/handlers/review-stop.js";
 import { ReviewStopCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-stop-continuation.js";
+import { closureStepWithReturn, continueAfterResolve, ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
+import { projectReviewResolveCommandResult } from "../../src/scripts/review-gate/review-resolve-envelope.js";
+import { resolveReviewPolicy, StandardReviewPolicyCommandRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { firstReviewNextPassContext } from "../fixtures/review-next-pass.js";
 
 async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   const h = await createReviewRepositoryHarness();
@@ -773,21 +777,52 @@ it("replaces a cancelled launch at its logical pass and advances the retry gener
     .toMatchObject({ logicalPass: 2, retryGeneration: 1, outcome: "clean" });
 }, 60_000);
 
-it("admits an additional pass at logical three after one completed review", async () => {
+it("admits the printed additional pass at logical three after one completed review", async () => {
   const { h, owner, invoke, launch, request } = await launchableLocalReview();
   const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected the first launched admission");
   expect(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "prior-clean", []), operationRef: prepared.payload.operationRef,
   })).toMatchObject({ state: "attested-current" });
-  expect(await invoke(handleReviewLocalPrepare, { ...request, launch, coverageAdmission: { requestedCoverage: "complete" }, policyJudgment: {
-    additionalPassAuthorization: { headSha: prepared.payload.target.headSha,
-      precedingProducerId: prepared.payload.operationId, completedPasses: 1, nextPass: 3 },
-  } })).toMatchObject({ state: "ready" });
+  const { headSha } = prepared.payload.target;
+  const policy = responsePolicyRequestFixture({ headSha, pullRequest: 42, reviewOperationId: prepared.payload.operationId });
+  const basis = { kind: "producer" as const, producerId: prepared.payload.operationId };
+  const step = closureStepWithReturn({ retired: [], blockers: [{
+    kind: "additional-pass-owed", headSha, decisionKey: `sha256:${"a".repeat(64)}`, producerId: basis.producerId,
+    remedy: "Run the additional complete pass.", laterRead: { kind: "local", source: "delegated-agent" },
+  }] }, StandardReviewPolicyCommandRequestSchema.parse({ ...policy, invocation: { mode: "force", sourceId: "codex-pr" },
+    additionalPassAuthorization: { target: policy.target, lane: "standard", basis, completedPasses: 1, nextPass: 3 },
+  }), { launches: true, errand: false, sources: ["delegated-agent", "codex-pr"] });
+  expect(step?.continuation.argv).toEqual(["arc", "review", "local", "prepare", "-"]);
+  expect(await invoke(handleReviewLocalPrepare, { ...step?.continuation.stdin as object,
+    evaluatorIdentity: request.evaluatorIdentity, routingFacts: request.routingFacts, launch,
+  })).toMatchObject({ state: "ready" });
   const history = await listReviewLaunches(h.reference.store, owner);
   expect(history.map(({ value }) => value.codeRead)).toMatchObject([
     { logicalPass: 2, retryGeneration: 0 }, { logicalPass: 3, retryGeneration: 0 },
   ]);
+}, 60_000);
+
+it.each(["whole-target", "chunked"] as const)("admits the printed local fallback with %s scope", async mode => {
+  const { h, base, git, invoke, launch, request } = await launchableLocalReview();
+  await writeFile(join(h.native.cwd, ".arc/system/arc-config.yml"),
+    "branch.base: main\nreview.standard_sources: [codex-pr, delegated-agent]\n");
+  await git("commit", "-am", "Configure review sources");
+  const headSha = await git("rev-parse", "HEAD");
+  const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true, scopeSelection: { mode },
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
+  const policy = StandardReviewPolicyCommandRequestSchema.parse({
+    ...responsePolicyRequestFixture({ headSha, pullRequest: 42 }), completedPasses: 0,
+    invocation: { mode: "force", sourceId: "codex-pr" }, attempts: [{ sourceId: "codex-pr", outcome: "rate-limited" }],
+  });
+  const resolved = resolveReviewPolicy({ ...policy, sources: ["codex-pr", "delegated-agent"], maxPasses: 4,
+    nextPassContext: firstReviewNextPassContext });
+  const printed = ReviewResolvePrintedEnvelopeSchema.parse(continueAfterResolve(policy, projectReviewResolveCommandResult(resolved)));
+  if (!("continuation" in printed) || printed.continuation === undefined) throw new Error("Expected a local fallback");
+  expect(printed.continuation.argv).toEqual(["arc", "review", "local", "prepare", "-"]);
+  expect(await invoke(handleReviewLocalPrepare, { ...printed.continuation.stdin as object,
+    evaluatorIdentity: request.evaluatorIdentity, routingFacts: request.routingFacts, launch: { ...launch, ...launchSizing(sizing) },
+  }, h.native)).toMatchObject({ state: "ready" });
 }, 60_000);
 
 it("recognizes the ended request after cancellation was interrupted at outcome publication", async () => {

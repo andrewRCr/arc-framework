@@ -5,6 +5,8 @@ import { firstReviewNextPassContext } from "../../../fixtures/review-next-pass.j
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../../src/scripts/review-gate/policy/standard-review.js";
 import { resolveReviewPolicy, StandardReviewPolicyCommandRequestSchema } from "../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { HostedRequestCommandInputSchema } from "../../../../src/scripts/review-gate/runtime/hosted-request-input.js";
+import { LocalPrepareRequestSchema } from "../../../../src/scripts/review-gate/runtime/local-prepare-request.js";
+import { localPrepareRequest } from "../../../helpers/review-protocol.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import { closureStepWithReturn, continueAfterResolve, withHostedRequest } from "../../../../src/scripts/review-gate/review-resolve-continuations.js";
 
@@ -30,6 +32,18 @@ describe("an open closure's step", () => {
     expect(step).toMatchObject({ continuation: { argv: ["arc", "review", "local", "prepare", "-"],
       stdin: { coverageAdmission: { requestedCoverage: "complete" } } }, retry: { argv: ["arc", "review", "resolve", "-"], stdin: asked } });
     expect(step?.continuation.stdin).not.toHaveProperty("policyJudgment.invocation");
+  });
+
+  it("prints a held pass in the local preparation schema", () => {
+    const policy = request(42);
+    const grant = { target: policy.target, lane: "standard", completedPasses: 1, nextPass: 2, decisionKey,
+      basis: { kind: "producer", producerId: "previous-result" } };
+    const step = closureStepWithReturn(closure(held({ kind: "local", source: "delegated-agent" })),
+      request(42, { additionalPassAuthorization: grant }), errand);
+    const stdin = LocalPrepareRequestSchema.parse({ ...localPrepareRequest(), ...step?.continuation.stdin as object });
+    expect(stdin.policyJudgment?.additionalPassAuthorization).toEqual({
+      headSha, basis: grant.basis, completedPasses: 1, nextPass: 2, decisionKey,
+    });
   });
 
   it("requests an Errand's held pass on the pull request under its own vehicle, with a launch that carries no criteria", () => {
