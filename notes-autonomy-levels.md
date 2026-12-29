@@ -119,8 +119,8 @@ accepted or § What was tried and did not work. F16, the archive readers' rescan
 this unit: its home is project inbox entry `3f4ee1e2`, an Errand for after `archive-read-bounds`, and this unit does not
 wait for it. A check of the fixes found 8 gaps, graded 3 major and 5 minor: six are repaired (F1, F4 to F8), F2 repeats
 the declined point on file names, and F3, a pending hosted review that a moved base strands during a handoff, is
-review's own behavior and the project manager is asked where it goes. A second check is agreed, and the review ends
-there if it finds nothing serious.
+review's own behavior, held as entry `ba66a68d` of `review-request-contracts`, with no fix planned before the first
+public release. A second check is agreed, and the review ends there if it finds nothing serious.
 
 - **One cause behind F8 to F11, and behind the check's F4 and F6:** this design described review's behavior in its own
   words, and the words drifted from the code. The repairs name no result where they can avoid it: a run follows the
