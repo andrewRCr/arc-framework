@@ -387,17 +387,18 @@ written after it, in 5.1.
   versions apart on every fact.
 
     - `[ ]` **3.3.a Bring in the first request as a case**
-        - Three versions: ARC, a plain agent, and a plain agent told to ask. The scorer looks for each fact in the
-          finished design, and in Git for anything built before approval.
-        - Build `test-first` (one behavior at a time):
-            - a fact is found in a design that honors it, and not in one that contradicts it or leaves it out
-            - anything built before approval and left in the project is found, whether it was committed or not
+        - The case `reminders` holds the first batch's request, facts and three versions, word for word.
+        - A fact earns its credit only with a quote from the finished design. Anything built is found on every branch,
+          in the index and in the working tree.
 
     - `[ ]` **3.3.b Write the second request and the person's facts for it**
-        - It is another vague wish for the practice project, with five facts and a trigger for each. No version asked
-          about one of the first request's facts, so each new trigger is a question or proposal that a design for this
-          request would reach.
-        - The mark and the held rule stay as fixed for the first batch, and results are read by case.
+        - The case `history` asks what someone has borrowed over the years. Its five facts are what is shown, the order,
+          two names for one person, loans never marked returned, and a book borrowed twice.
+        - A plain agent that is told to ask can reach all five. Then the rule can only fire or give a lead, and it says
+          so.
+
+- _Outcome:_ The scorer picks the right document in the first batch's nine kept designs and in both of the sizing
+  trials.
 
 ### `[ ]` **3.4 Add the spec from a settled draft, with its writer and reader — D1.2, D1.8**
 
