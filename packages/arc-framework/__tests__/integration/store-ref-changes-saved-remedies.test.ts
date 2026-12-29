@@ -21,7 +21,7 @@ it.each(["path", "identity"] as const)("keeps a saved %s refusal after forward r
   const refusal = await f.store.changes({ from, to });
   expect(refusal).toMatchObject({ status: "refused", refusal: {
     code: damage === "identity" ? "record-malformed" : "namespace-corrupt",
-    remedy: { text: expect.stringMatching(/historical|ancestor/iu) },
+    remedy: { text: expect.stringMatching(damage === "identity" ? /historical|ancestor/iu : /update this checkout's ARC CLI and retry\. .* from after the repair/u) },
   } });
   await plantRef(f.root, ref, original, { parents: [broken.tip] });
   expect(await f.store.changes({ from, to })).toEqual(refusal);

@@ -113,7 +113,7 @@ describe.each(["files", "reftable"] as const)("ref diagnostics (%s)", (format) =
       { path: `review/evidence-future-${uid}.json`, content: evidence }]);
     expect(await f.store.read({ reference: future })).toMatchObject({ status: "refused", refusal: {
       code: "record-malformed", class: "recoverable", reference: future, rule: expect.stringContaining("format"),
-      remedy: { text: expect.stringMatching(/merge base|rebuild/u) },
+      remedy: { text: expect.stringMatching(/update this checkout's ARC CLI/u) },
     } });
     const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
     const repaired = createRefStore({ ...f.ports, registry: { ...registry,

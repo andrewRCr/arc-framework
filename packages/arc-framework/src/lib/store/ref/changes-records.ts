@@ -20,6 +20,7 @@ import type { RefTreeEntry } from "./batch-read.js";
 import { fixedStoredPathKind } from "./path-decode.js";
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { unreadRecordRemedy } from "../unread-record-remedy.js";
 
 /** Keep the record's location and prior version until cross-ref batch grouping is complete. */
 export interface RefChangeEvent { entry: HistoryEntry; before: RecordVersion | null; revision: string; ref: string; order: number }
@@ -112,7 +113,8 @@ function changeEntryReference(context: RefBackendContext, captured: CapturedChan
   }
   const reference = decodeReference(context, owner, family, entry.path, metadata, object);
   if (!reference || !("owner" in reference)) return { status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: captured.window.ref,
-    condition: `The saved path ${entry.path} does not decode as an admitted record.`, remedy: historicalMetadataFailure(captured.window.ref).remedy } };
+    condition: `The saved path ${entry.path} does not decode as an admitted record.`,
+    remedy: reference ? historicalMetadataFailure(captured.window.ref).remedy : { text: unreadRecordRemedy(undefined, "saved") } } };
   return { status: "ok", result: reference };
 }
 

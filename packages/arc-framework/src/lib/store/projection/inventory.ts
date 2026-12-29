@@ -86,7 +86,7 @@ export function projectionListingDiagnostics(listing: StoreResult<ListingOutcome
   if (listing.result.status === "absent") return [];
   if (listing.result.status === "unreadable") return [{ reason: listing.result.condition, remedy: listing.result.remedy }];
   const diagnostics = listing.result.diagnostics.map(each => ({ reason: each.condition, remedy: each.remedy }));
-  if (listing.result.missed) diagnostics.push({ reason: "The projection inventory missed records.",
+  if (listing.result.missed && diagnostics.length === 0) diagnostics.push({ reason: "The projection inventory missed records.",
     remedy: { text: "Restore a complete readable inventory, then refresh; omitted files have been preserved." } });
   return diagnostics;
 }

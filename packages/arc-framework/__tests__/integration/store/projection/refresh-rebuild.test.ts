@@ -87,6 +87,8 @@ for (const mode of ["write-back", "save"] as const) {
     const state = await behindWithEdit();
     const command = { checkout: state.h.checkout, store: state.recording(false), mode, rebuildProjection: true };
     expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    // the rebuild itself lays the edit it just saved, without waiting for the command's end to repair the file
+    expect(parseStampedFile(await state.h.file()).content).toBe("opening\nauthored before rebuild\nclosing\n");
     await endProjection(command);
     expect(state.froms).not.toContain(state.anchor);
     await expectCaughtUp(state);
@@ -112,6 +114,25 @@ it("carries --rebuild-projection through the command hooks to the start", async 
   await program.parseAsync(["--rebuild-projection", "probe"], { from: "user" });
   expect(state.froms).not.toContain(state.anchor);
   await expectCaughtUp(state);
+});
+
+it("reads no more records one at a time when a rebuild lays more files", async () => {
+  const pointReads = async (neighbours: number) => {
+    const extraPaths = Array.from({ length: neighbours }, (_, i) => `.arc/user/andrew/scratch/neighbour-${i}.md`);
+    const h = await createEngineFixture(directories, { extraPaths });
+    await startProjection({ checkout: h.checkout, store: h.store });
+    await endProjection({ checkout: h.checkout, store: h.store });
+    for (const { record } of h.extra) success(await h.store.write({ action: "put", reference: record.reference, content: "Changed elsewhere.\n",
+      expected: record.version, provenance: { verb: "save", lifecycleAction: "save" } }));
+    const counted = createRefusingStore(h.store);
+    const command = { checkout: h.checkout, store: counted.store, rebuildProjection: true };
+    expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    await endProjection(command);
+    for (const path of extraPaths) expect(parseStampedFile(await readFile(join(h.checkout, path), "utf8")).content).toBe("Changed elsewhere.\n");
+    expect((await h.disk()).state).toBe(success(await h.store.version()));
+    return counted.calls("read");
+  };
+  expect(await pointReads(6)).toBe(await pointReads(1));
 });
 
 async function endedQuarter() {

@@ -97,7 +97,7 @@ export function registerFormatAssertions(context: SuiteContext): void {
     expect(listed).toMatchObject({ status: "complete", missed: true, diagnostics: [{ kind: "unknown-format-version" }] });
     expect(await fixture.store.read({ reference: record.reference })).toMatchObject({ status: "refused", refusal: {
       code: "record-malformed", class: "recoverable", reference: record.reference,
-      rule: expect.stringContaining("format"), remedy: { text: expect.stringMatching(/merge base|rebuild/u) },
+      rule: expect.stringContaining("format"), remedy: { text: expect.stringMatching(/update this checkout's ARC CLI/u) },
     } });
   });
 }

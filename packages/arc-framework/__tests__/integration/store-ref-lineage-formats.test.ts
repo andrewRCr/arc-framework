@@ -101,7 +101,7 @@ describe.each(["default", "separate"] as const)("independent lineage format vers
       diagnostics: [expect.objectContaining({ kind: "unknown-format-version", key: `lineage/${second.reference.owner.uid}.json` })],
     } });
     expect(await f.store.read({ reference: second.reference })).toMatchObject({ status: "refused", refusal: { code: "record-malformed",
-      rule: expect.stringContaining("format"), remedy: { text: expect.stringMatching(/merge base|rebuild/u) } } });
+      rule: expect.stringContaining("format"), remedy: { text: expect.stringMatching(/update this checkout's ARC CLI/u) } } });
     const registry = f.ports.registry;
     if (!registry) throw new Error("No fixture registry");
     const rebuilt = createRefStore({ ...f.ports, registry: { ...registry,

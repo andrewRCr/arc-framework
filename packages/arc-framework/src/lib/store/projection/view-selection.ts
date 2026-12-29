@@ -8,6 +8,7 @@ import { markStoreRefusal } from "./refusal-mark.js";
 import { deserializeTransientIdentityRecord } from "../../errand/identity-record.js";
 import { readLifecycleMetaFields } from "../lifecycle-write.js";
 import type { ListingDiagnostic, StoreRecord } from "../read.js";
+import { unreadRecordRemedy } from "../unread-record-remedy.js";
 
 /** Desired view inputs, kept separately from the index's last-projected settings. */
 export interface ProjectionViewSelectionInput {
@@ -132,7 +133,7 @@ function errandInventory(records: readonly StoreRecord[], problems: readonly Ref
     const decoded = deserializeTransientIdentityRecord(record.content, record.reference.owner.name);
     if (decoded.kind !== "valid") {
       diagnostics.push({ reason: `Active work-item identity ${record.reference.owner.name} is ${decoded.kind}.`,
-        remedy: { text: "Repair the named active identity record, then retry the view selection." } });
+        remedy: { text: unreadRecordRemedy() } });
       continue;
     }
     if (decoded.record.kind !== "errand" || decoded.record.purpose !== "errand") continue;

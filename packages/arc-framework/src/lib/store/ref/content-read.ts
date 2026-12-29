@@ -12,9 +12,11 @@ import type { BatchObject } from "./batch-read.js";
 import type { CapturedRefDiagnostic } from "./capture-diagnostic.js";
 import { contentParseChannel, type ContentParseEvent } from "../diagnostics.js";
 import { freezeValueLike } from "./freeze-value.js";
+import { unreadRecordRemedy } from "../unread-record-remedy.js";
 
 /** A content defect whose diagnostic receives its stored path at the caller. */
-export interface ContentProblem { kind: ListingDiagnostic["kind"]; condition: string }
+/** a record defect, and whether this build merely holds no kind for its path, as when a newer build wrote it */
+export interface ContentProblem { kind: ListingDiagnostic["kind"]; condition: string; unknownPath?: true }
 export type RefContentParse = { content: string; parsed?: ReturnType<RecordParser> } | ContentProblem;
 
 /** indicates whether this read performed a parse that the session did not keep */
@@ -80,8 +82,9 @@ export function recordDiagnostic(path: string, problem: ContentProblem, saved = 
   if (problem.kind === "unreadable") return refObjectFault(path, "missing", { condition: problem.condition, saved,
     ...saved ? { remedy: { text: `Restore or fetch the original missing objects for saved entry ${path}, then retry this saved state.` } } : {},
   }).diagnostic;
-  return { ...problem, key: path, remedy: { text: problem.kind === "unknown-format-version"
-    ? "Return to the merge base or rebuild with support for this format version."
+  const { unknownPath, ...defect } = problem;
+  return { ...defect, key: path, remedy: { text: unknownPath || problem.kind === "unknown-format-version"
+    ? unreadRecordRemedy(path, saved ? "saved" : "current")
     : saved ? `Select a readable saved state or read current state after repairing ${path}; a forward repair cannot change the saved bytes.`
     : `Repair the stored entry at ${path}, then retry.` } };
 }

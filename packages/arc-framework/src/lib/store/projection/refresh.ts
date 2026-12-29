@@ -98,7 +98,9 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
   options: { advanceState?: boolean } = {}): Promise<{
   index: ProjectionIndex; complete: boolean;
 }> {
-  const { root, source, version } = input;
+  const { root, version } = input;
+  // a rebuild has just listed every record it lays, so reading each again would start Git for every file
+  const source = planned.source ?? input.source;
   let index = input.index;
   const evidence = input.evidence ?? createProjectionProtectionEvidence({ source, checkout: root.checkout, exec: root.ports.exec });
   const renderContext: ConflictedRefreshContext = { store: source, memo: root.context.memo ?? createHistoryMemo(root.store),

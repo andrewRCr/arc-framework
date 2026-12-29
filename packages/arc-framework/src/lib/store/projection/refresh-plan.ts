@@ -22,6 +22,8 @@ export interface ProjectionRefreshPlan {
   readonly removals: Set<string>;
   /** A rebuild plan, which settles files an earlier rebuild held by the rebuild rule. */
   readonly rebuild?: true;
+  /** a rebuild's own listing, which answers the reads of the files it lays */
+  readonly source?: ProjectionSource;
 }
 /** Source window and destination evidence already held by the caller. */
 export interface ProjectionRefreshPlanInput {

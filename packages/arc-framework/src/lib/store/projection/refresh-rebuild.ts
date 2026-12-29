@@ -18,7 +18,9 @@ import type { ProjectionRefreshPlan, ProjectionRefreshPlanInput } from "./refres
 export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInput, "changes">): Promise<ProjectionRefreshPlan> {
   const { root, index } = input;
   loadProjectionGroups(index, "all");
-  const inventory = await readProjectionInventory(input.source, root.identity, input.version);
+  // the command may have saved edits since its version was read; a listing of that version would lay the text before them
+  const current = await input.source.version();
+  const inventory = await readProjectionInventory(input.source, root.identity, current.status === "ok" ? current.result : input.version);
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
   const desired = await desiredProjectionPaths(root, inventory, index.entries);
   const paths = new Map([...desired.files].map(([path, record]) => [path, record.reference]));
@@ -33,7 +35,8 @@ export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInp
   for (const [path, record] of desired.files) {
     if (isArchivedPath(path) && isCurrent(index.entries[path], record)) paths.delete(path);
   }
-  return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true };
+  return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true,
+    ...(current.status === "ok" ? { source: inventory.source } : {}) };
 }
 
 /** Whether an unopened entry holds this version of its record and these open conflicts, with nothing left to retry. */
