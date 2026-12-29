@@ -5,6 +5,7 @@ import { entry } from "../helpers/inbox-harness.js";
 import { seedQueue } from "../helpers/inbox-queue.js";
 import { cliRows, repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const held = "11111111", ready = "22222222";
 const members = [held, ready].map(id => ({ inbox: "project" as const, id }));
@@ -33,7 +34,7 @@ it.each([
   expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied", identity: { originEntry: `project:${held}` } } });
   expect(await cliRows(f, "by-name")).toMatchObject([{ id: held }]);
   expect(await cliRows(f, "project")).toMatchObject([{ id: ready }]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("passes over an entry that a partial Errand open in this clone holds, and names the Errand", async () => {
   const f = await queued(null, "partial");
@@ -43,4 +44,4 @@ it("passes over an entry that a partial Errand open in this clone holds, and nam
   await seedQueue(f.h.context, members);
   expect(await repairCli(f, ["errand", "next", "--json"])).toMatchObject({ exitCode: 0, result: { nextOffer: { key: `project:${ready}` },
     leftOut: [{ id: held, reason: expect.stringContaining("partial Errand in-place is open on it") }] } });
-}, 30000);
+}, 4 * CALL_LIMIT);

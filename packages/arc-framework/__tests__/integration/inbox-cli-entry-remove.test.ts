@@ -15,6 +15,7 @@ import { createInboxRaceHarness } from "../helpers/inbox-race.js";
 import { parseInboxListing } from "../helpers/inbox-listing.js";
 import { saveList } from "../helpers/inbox-route.js";
 import { seedProjection } from "../helpers/store/projection/seeded-projection.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const kept = "aaaaaaaa";
 
@@ -32,7 +33,7 @@ it("removes one entry with each option given, and records them", async () => {
   const removed = await remove(f, [...one, "--as", "duplicate", "--reason", "The same concern", "--kept", stays.kept, "--kept-version", stays.keptVersion]);
   expect(removed).toMatchObject({ exitCode: 0, stdout: `Removed project:${row.id}.\n`, stderr: "" });
   expect([await cliRows(f, "project"), await recordedRemovals(f.h.context, row.id)]).toMatchObject([[], [{ kind: "duplicate", reason: "The same concern", kept: { list: unit, id: kept } }]]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("reads a set from a file and from standard input, removes what it can and exits 1 for what it left", async () => {
   const { f, row } = await withUnit(), path = join(f.cwd, "removals.json");
@@ -45,7 +46,7 @@ it("reads a set from a file and from standard input, removes what it can and exi
   expect(mixed).toMatchObject({ exitCode: 1, result: { mode: "entry-remove", state: "settled", entries: [{ id: "bbbbbbbb", outcome: "left" }, { id: row.id, list: "project", outcome: "removed" }] } });
   assertSchemaAccepts(EntryRemoveResultSchema, mixed.result);
   expect(await cliRows(f, "project")).toEqual([]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("refuses a request that mixes the two forms, says too little or cannot be read, and removes nothing", async () => {
   const { f, row, one } = await withUnit(), why = ["--as", "declined", "--reason", "Not worth it"];
@@ -63,7 +64,7 @@ it("refuses a request that mixes the two forms, says too little or cannot be rea
   expect(refused).toMatchObject({ exitCode: 1, stdout: "" });
   expect(refused.stderr).toContain("Error [invalid-input]: schemaVersion: ");
   expect(await cliRows(f, "project")).toEqual([row]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("reads the marker of the checkout it runs in", async () => {
   const { f, row, one } = await withUnit();
@@ -71,7 +72,7 @@ it("reads the marker of the checkout it runs in", async () => {
   expect(await remove(f, [...one, "--as", "declined", "--reason", "Not worth it", "--json"]))
     .toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "entry-in-flight", errand: "small-fix" }] } });
   expect(await cliRows(f, "project")).toHaveLength(1);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 
 it("saves the repaired comment and removes the freshly listed entry without losing the hidden one", async () => {
@@ -109,4 +110,4 @@ it("saves the repaired comment and removes the freshly listed entry without losi
   if (fresh === undefined || sibling === undefined) throw new Error("Expected both entries after the repair");
   expect(await repairCli(f, args(fresh.version), { store })).toMatchObject({ exitCode: 0, result: { entries: [{ id, outcome: "removed" }] } });
   expect(await rows()).toMatchObject([{ id: kept, raw: sibling.raw, version: sibling.version }]);
-}, 30000);
+}, 4 * CALL_LIMIT);

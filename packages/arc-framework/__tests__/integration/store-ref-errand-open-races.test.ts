@@ -24,6 +24,7 @@ import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 type Harness = Awaited<ReturnType<typeof createInboxRaceHarness>>;
 
@@ -51,7 +52,7 @@ it("reads the inbox and absent queue again after another capture and opens with 
   if (primary.owner.type !== "work-item" || primary.owner.uid === undefined) throw new Error("Missing Errand owner UID");
   expect(result.result).toMatchObject({ identity: { branch: `chore/${slug}-${primary.owner.uid.slice(0, 8)}` } });
   expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(`chore/${slug}-${primary.owner.uid.slice(0, 8)}`);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("leaves a capture edited at the write boundary and says which version is there now", async () => {
   const f = await repairCliFixture();
@@ -73,7 +74,7 @@ it("leaves a capture edited at the write boundary and says which version is ther
       });
     } };
   });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 async function startRival(h: Harness, holder: StoreRecord): Promise<void> {
   const plan = await prepareErrandAdoption({ slug: holder.reference.owner.name, from: `project:${one}` }, { ...h.context, store: h.other });
@@ -112,7 +113,7 @@ it.each(["open", "closed"] as const)("refuses a capture taken by a rival Errand 
       expect((await listed(h.context, holder.reference.owner.name)).map(({ id }) => id)).toEqual([one]);
     } };
   });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("names a concurrent holder without reporting a survivor when the inbox read preceded the start", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -140,7 +141,7 @@ it("names a concurrent holder without reporting a survivor when the inbox read p
     condition: `Entry project:${one} is held by open Errand ${holderName}, owned by test-user.`,
     remedy: { text: `Continue it in ${holderName}, or leave it out of the request.` },
   } });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("opens after a rival Errand abandons the byte-identical capture it took", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -161,7 +162,7 @@ it("opens after a rival Errand abandons the byte-identical capture it took", asy
   expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
   expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([two]);
   expect((await listed(h.context, slug)).map(({ id }) => id)).toEqual([one]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it.each(["project", "started-project", "another person's inbox", "open Errand"] as const)(
   "leaves an edit that came back after a move to %s", async destination => {
@@ -193,7 +194,7 @@ it.each(["project", "started-project", "another person's inbox", "open Errand"] 
     expect(JSON.stringify(opened.result)).toContain("brought it back");
     expect(race.writes).toEqual([]);
     expect((await listedEntry(h.context, from, one)).raw).toContain("Late edit");
-  }, 30000);
+  }, 4 * CALL_LIMIT);
 
 it("leaves the entry that this clone's partial Errand holds", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -205,7 +206,7 @@ it("leaves the entry that this clone's partial Errand holds", async () => {
   expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-in-flight",
     errand: "partial-holder", condition: expect.stringContaining("in flight"), remedy: { text: expect.stringContaining("partial-holder") } } });
   expect(race.writes).toEqual([]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("settles every conflict of the member it starts and preserves the rest of the queue", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -226,7 +227,7 @@ it("settles every conflict of the member it starts and preserves the rest of the
   const after = await listErrandQueue(h.context);
   expect(after).toMatchObject({ state: "listed", members: queue.members.filter(({ id }) => id === two),
     conflicts: queue.conflicts.filter(conflict => "entry" in conflict && conflict.entry === two) });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("removes only its own member after its rank changes at the write boundary", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -246,7 +247,7 @@ it("removes only its own member after its rank changes at the write boundary", a
   expect(race.writes[1]?.reads).toContain("personal/errand-queue");
   expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }] });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("stops after three stale batches and leaves the entry and the checkout where they were", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -266,7 +267,7 @@ it("stops after three stale batches and leaves the entry and the checkout where 
   expect(await repairCli(f, openArgs, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
   expect(await listed(h.context, "project")).toMatchObject([{ id: sibling.id, raw: sibling.raw, version: sibling.version }]);
   expect(await listErrandQueue(h.context)).toEqual(queue);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("reports an unreadable partial marker during a retry and starts in its isolated checkout", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -281,7 +282,7 @@ it("reports an unreadable partial marker during a retry and starts in its isolat
   expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { outcome: "applied", allocation: { kind: "spawned" } },
     stderr: expect.stringContaining("A partial Errand open in this clone may hold an entry that was written.") });
   expect(race.writes.map(({ landed }) => landed)).toEqual([false, true]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("recognizes a landed claim before trying its entry decision again", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -302,7 +303,7 @@ it("recognizes a landed claim before trying its entry decision again", async () 
   expect(attempts).toBe(1);
   expect(await listed(h.context, "project")).toEqual([]);
   expect((await listed(h.context, slug)).map(({ id }) => id)).toEqual([one]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("rereads a queue created at its write boundary and removes the member that just joined", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -315,7 +316,7 @@ it("rereads a queue created at its write boundary and removes the member that ju
   expect(race.writes[1]?.reads).toContain("personal/errand-queue");
   expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }] });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("prints the named conflict, then opens after saving its resolution beside a standing conflict", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness(), store = h.context.store;
@@ -360,7 +361,7 @@ it("prints the named conflict, then opens after saving its resolution beside a s
   expect(await listed(h.context, "project")).toMatchObject([{ id: two, raw: survivor.raw, version: survivor.version }]);
   expect(success(await store.read({ reference: original.reference })).conflicts).toEqual([standing]);
   expect(await listErrandQueue(h.context)).toEqual(queue);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("gives the entry's new home when it moved before the command began", async () => {
   const f = await repairCliFixture(), h = await createInboxRaceHarness();
@@ -373,4 +374,4 @@ it("gives the entry's new home when it moved before the command began", async ()
   const { version } = await listedEntry(h.context, "project", one);
   expect(await repairCli(f, [...openArgs, "--expected-version", version], { store: h.context.store }))
     .toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
-}, 30000);
+}, 4 * CALL_LIMIT);

@@ -14,6 +14,7 @@ import { listedEntry, saveLateEdit, saveList } from "../helpers/inbox-route.js";
 import { addBareRemote } from "../helpers/integration.js";
 import { repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
 import { openWork, watchOpenWork } from "../helpers/store/open-work-watch.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const slug = "first-errand", held = "12345678", waiting = "22222222", fallback = "33333333";
 const opener = ["errand", "open", slug, "--from-inbox", `project:${held}`];
@@ -65,7 +66,7 @@ it.each(["full", "partial"] as const)("offers a wait that the %s close ends, and
   expect(watch.reads()).toBe(1);
   expect(await listErrandQueue(h.context)).toEqual(before);
   await startOffer(f, h.context.store, ended.result, waiting);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it.each(["full", "partial"] as const)("offers an edited capture that survives the %s close", async protection => {
   const { f, h, inbox } = await fixture(protection);
@@ -78,7 +79,7 @@ it.each(["full", "partial"] as const)("offers an edited capture that survives th
     nextOffer: { key: `project:${held}`, version: survivor.version }, leftOut: [], skipped: [] } });
   expect(ended.result).not.toHaveProperty("finished");
   await startOffer(f, h.context.store, ended.result, held);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("withholds the report when full cleanup refuses after selection, then prints the offer and the finished member", async () => {
   const { f, h } = await fixture("full");
@@ -104,7 +105,7 @@ it("withholds the report when full cleanup refuses after selection, then prints 
   expect(printed).toContain(`Queued entry project:${held} finished with this Errand.`);
   expect(printed).not.toContain(`Left out project:${held}`);
   expect(await listErrandQueue(h.context)).toEqual(before);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("passes over the partial Errand's entry while closing a full Errand in a linked checkout", async () => {
   const { f, h, checkout } = await fixture("full", true);
@@ -117,4 +118,4 @@ it("passes over the partial Errand's entry while closing a full Errand in a link
   expect(ended, ended.stdout + ended.stderr).toMatchObject({ exitCode: 0, result: { outcome: "applied",
     nextOffer: { key: `project:${waiting}` }, leftOut: [{ id: fallback, reason: expect.stringContaining("partial Errand in-flight") }] } });
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { slug: "in-flight" } } });
-}, 60000);
+}, 4 * CALL_LIMIT);

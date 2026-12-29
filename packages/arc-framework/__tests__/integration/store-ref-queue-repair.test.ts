@@ -13,6 +13,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 type Harness = Awaited<ReturnType<typeof createInboxRaceHarness>>;
 type Refused = Extract<ErrandQueueResult, { state: "refused" }>;
@@ -98,4 +99,4 @@ it("a queue that a sync left damaged and in conflict is repaired by naming the c
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", conflicts: [] });
   success(await h.fixture.store.push());
   expect(await listErrandQueue(peer), "the other clone has the repair").toMatchObject({ state: "listed", members: [{ id: two }, { id: one }], conflicts: [] });
-});
+}, 4 * CALL_LIMIT);

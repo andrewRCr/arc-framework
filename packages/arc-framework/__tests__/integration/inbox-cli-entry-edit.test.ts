@@ -9,6 +9,7 @@ import { entry } from "../helpers/inbox-harness.js";
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { cliRows, repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 async function projectRow(f: RepairCliFixture) {
   const [row] = await cliRows(f, "project");
@@ -28,7 +29,7 @@ it("writes the options given for one entry, and clears each field named", async 
   expect(cleared).toMatchObject({ exitCode: 0, stdout: `Edited project:${row.id}, at version ${last.version}.\n` });
   expect(Object.keys(last.fields).sort()).toEqual(["Area", "Created", "Id", "Reviewed"]);
   expect(await repairCli(f, [...name, last.version, "--waits-on", "`other-unit`"])).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("Warning [wait-not-open]: Entry project:") });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("reads a set from a file and from standard input, lands what it can and exits 1 for what it left", async () => {
   const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "edits.json");
@@ -41,7 +42,7 @@ it("reads a set from a file and from standard input, lands what it can and exits
   const stdin = JSON.stringify({ schemaVersion: 1, entries: [{ id: row.id, in: "project", expectedVersion: version, clear: ["Area"] }] });
   expect(await repairCli(f, ["entry", "edit", "--file", "-", "--json"], { stdin })).toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "edited" }] } });
   expect(await projectRow(f)).toMatchObject({ version: row.version });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("replaces an entry's text from a file and from standard input", async () => {
   const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "text.md");
@@ -54,7 +55,7 @@ it("replaces an entry's text from a file and from standard input", async () => {
   expect(await projectRow(f)).toMatchObject({ raw: row.raw.replace("Prose", "From a file.") });
   expect(await edit(["--text", "-", "--opening", "Settle this first."], "From standard input.\n")).toMatchObject({ exitCode: 0 });
   expect((await projectRow(f)).raw).toBe(row.raw.replace("Prose", "Settle this first.\n\nFrom standard input."));
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("replaces an entry's text in a set, and refuses a text file it cannot read", async () => {
   const f = await repairCliFixture(), row = await projectRow(f);
@@ -65,7 +66,7 @@ it("replaces an entry's text in a set, and refuses a text file it cannot read", 
   expect(await repairCli(f, ["entry", "edit", row.id, "--in", "project", "--expected-version", version, "--text", join(f.cwd, "missing.md"), "--json"]))
     .toMatchObject({ exitCode: 1, result: { state: "refused", code: "input-unavailable" } });
   expect(await projectRow(f)).toMatchObject({ version });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("refuses a request that mixes the two forms, names no entry, or cannot be read", async () => {
   const f = await repairCliFixture(), row = await projectRow(f), one = [row.id, "--in", "project", "--expected-version", row.version];
@@ -78,7 +79,7 @@ it("refuses a request that mixes the two forms, names no entry, or cannot be rea
   expect(refused).toMatchObject({ exitCode: 1, stdout: "" });
   expect(refused.stderr).toContain("Error [invalid-input]: schemaVersion: ");
   expect(await projectRow(f)).toMatchObject({ version: row.version });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("splits an entry into the parts of a file or standard input", async () => {
   const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "parts.md"), parts = "### First\n\nFirst text.\n\n### Second\n\nSecond text.\n";
@@ -94,11 +95,11 @@ it("splits an entry into the parts of a file or standard input", async () => {
   const missing = await repairCli(f, split(row.version, join(f.cwd, "missing.md")));
   expect(missing).toMatchObject({ exitCode: 1, stdout: "" });
   expect(missing.stderr).toContain("Error [input-unavailable]");
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("reads the marker of the checkout it runs in", async () => {
   const f = await repairCliFixture(), row = await projectRow(f);
   await writeWorktreeMarker(f.cwd, partialErrandMarker("small-fix", { originEntry: `project:${row.id}`, originEntryVersion: row.version }));
   expect(await repairCli(f, ["entry", "edit", row.id, "--in", "project", "--expected-version", row.version, "--kind", "Fix", "--json"]))
     .toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "entry-in-flight", errand: "small-fix" }] } });
-}, 30000);
+}, 4 * CALL_LIMIT);

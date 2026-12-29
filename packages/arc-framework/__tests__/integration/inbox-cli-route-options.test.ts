@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { cliRows, repairCli, repairCliFixture } from "../helpers/repair-cli.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 it("writes the labels, opening and decision given on a move and on an insertion", async () => {
   const f = await repairCliFixture(), unit = (await f.h.workUnit("home")).reference.owner.name, [row] = await cliRows(f, "project");
@@ -15,7 +16,7 @@ it("writes the labels, opening and decision given on a move and on an insertion"
   expect(await repairCli(f, ["route", "--to", unit, "--shapes", "the retry rule"], { stdin: "### **New**\n\nProse" })).toMatchObject({ exitCode: 0, result: { state: "routed" } });
   expect(await cliRows(f, unit)).toMatchObject([{ title: "New", fields: { Shapes: "the retry rule" } }]);
   expect(await repairCli(f, ["route", "--to", "project", "--template", "--kind", "Fix"])).toMatchObject({ exitCode: 1, result: { state: "refused", code: "invalid-input" } });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("leaves the entry a partial Errand holds in this clone, and warns beside a move when the marker cannot be read", async () => {
   const f = await repairCliFixture(), unit = (await f.h.workUnit("home")).reference.owner.name, [row] = await cliRows(f, "project");
@@ -25,4 +26,4 @@ it("leaves the entry a partial Errand holds in this clone, and warns beside a mo
   expect(await repairCli(f, move)).toMatchObject({ exitCode: 1, result: { state: "refused", code: "entry-in-flight", errand: "small-fix" } });
   await rm(path); await writeFile(path, "{ not JSON");
   expect(await repairCli(f, move)).toMatchObject({ exitCode: 0, result: { state: "routed", warnings: [{ code: "partial-errand-unread", reason: expect.stringContaining("Cannot read the marker") }] } });
-}, 30000);
+}, 4 * CALL_LIMIT);

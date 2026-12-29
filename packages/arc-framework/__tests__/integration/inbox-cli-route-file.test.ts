@@ -6,6 +6,7 @@ import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { cliRows, repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const four = "aaaaaaaa", request = (...entries: unknown[]) => JSON.stringify({ schemaVersion: 1, entries });
 
@@ -26,14 +27,14 @@ it("moves what it can from a file, and exits 1 for what it left", async () => {
   assertSchemaAccepts(RouteResultSchema, mixed.result);
   expect(there).toMatchObject({ fields: { Shapes: "the retry rule", Reviewed: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u) }, raw: expect.stringContaining("Settle this first.\n\nProse") });
   expect(mine).toMatchObject({ section: "Errand", fields: { Kind: "Fix", "Waits on": "`other-unit`", Area: "Storage" } });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("reads standard input, and exits 0 once every entry is where it was to go", async () => {
   const { f, unit, move, back } = await fixture(), stdin = request(move, back);
   expect(await repairCli(f, ["route", "--file", "-"], { stdin })).toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "routed" }, { outcome: "routed" }] } });
   expect(await repairCli(f, ["route", "--file", "-"], { stdin })).toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "already-home" }, { outcome: "already-home" }] } });
   expect([await cliRows(f, "project"), await cliRows(f, unit)]).toMatchObject([[], [{ id: move.id }]]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("refuses a request that names one entry twice, adds one, goes with another option, or cannot be read", async () => {
   const { f, move } = await fixture(), one = [move.id, "--from", "project", "--expected-version", move.expectedVersion, "--to", "personal"];
@@ -55,11 +56,11 @@ it("refuses a request that names one entry twice, adds one, goes with another op
     .toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "routed", id: move.id }] } });
   expect(await cliRows(f, "project")).toEqual([]);
   expect(await cliRows(f, move.to)).toMatchObject([{ id: existing.id, raw: existing.raw, version: existing.version }, { id: move.id }]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("still needs a destination without a request file, as the command line itself says", async () => {
   const { f, move } = await fixture(), error = vi.spyOn(process.stderr, "write").mockReturnValue(true);
   await expect(repairCli(f, ["route", move.id, "--from", "project", "--expected-version", move.expectedVersion])).rejects.toMatchObject({ exitCode: 1, message: "error: required option '--to <destination>' not specified" });
   error.mockRestore();
   expect(await cliRows(f, "project")).toHaveLength(1);
-}, 30000);
+}, 4 * CALL_LIMIT);

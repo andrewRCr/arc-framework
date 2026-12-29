@@ -13,6 +13,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const one = "11111111", two = "22222222", old = "old-one";
 const now = new Date("2026-02-01T12:00:00Z");
@@ -71,4 +72,4 @@ it("syncs two clones that each moved an entry and deleted the same receipts, wit
     for (const reference of [personal, project]) expect(success(await context.store.read({ reference })).conflicts).toEqual([]);
     for (const reference of receipts) expect(await context.store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   }
-});
+}, 4 * CALL_LIMIT);

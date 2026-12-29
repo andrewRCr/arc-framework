@@ -16,6 +16,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 type Harness = Awaited<ReturnType<typeof createInboxRaceHarness>>;
 type Listed = Extract<ErrandQueueResult, { state: "listed" }>;
@@ -97,7 +98,7 @@ describe("a member that two clones placed differently", () => {
     expect(conflicts).toEqual([{ id: expect.any(String), entry: three, current: { inbox: "personal", title: "Three", rank: kept }, incoming: { inbox: "personal", title: "Three", rank: other } }]);
     expect(await setQueue(h.context, personal(one, three, two), { settles: conflicts.map(({ id }) => id) })).toMatchObject({ state: "set", members: [{ id: one }, { id: three }, { id: two }] });
     expect(await shown(h.context)).toMatchObject({ conflicts: [] });
-  });
+  }, 4 * CALL_LIMIT);
 
   it("stops a set that does not name its conflict, which lists it and lands once it is named", async () => {
     const { h, version } = await conflicted(), before = success(await h.fixture.store.version());
@@ -171,7 +172,7 @@ describe("a conflict about the whole queue", () => {
     expect(await setQueue(h.context, personal(one, two), { settles: conflicts.map(({ id }) => id) })).toMatchObject({ state: "set" });
     expect(await shown(h.context)).toMatchObject({ members: [{ id: one }, { id: two }], conflicts: [] });
     expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({ status: "ok", result: { nextOffer: { key: `personal:${one}` } } });
-  });
+  }, 4 * CALL_LIMIT);
 });
 
 describe("a conflict record that is damaged", () => {

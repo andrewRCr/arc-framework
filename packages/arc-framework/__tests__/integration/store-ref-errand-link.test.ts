@@ -12,6 +12,7 @@ import { listed, listedEntry, moveRequest, saveLateEdit, saveList } from "../hel
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const id = "12345678", key = `project:${id}`, slug = "link-target";
 const link = ["errand", "link", slug, "--from-inbox", key, "--json"];
@@ -40,7 +41,7 @@ it("leaves a late edit in its inbox and reports the version found", async () => 
       expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id }] });
     } };
   });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("rereads the inbox and destination after an unrelated capture, then links the listed version", async () => {
   const { f, h, inbox } = await fixture();
@@ -58,7 +59,7 @@ it("rereads the inbox and destination after an unrelated capture, then links the
   expect((await listed(h.context, "project")).map(row => row.id)).toEqual([other]);
   expect((await listed(h.context, slug)).map(row => row.id)).toContain(id);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [] });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it.each(["errand-close", "errand-abandon"])("leaves the entry queued when the Errand ended through %s", async verb => {
   const { f, h } = await fixture();
@@ -75,7 +76,7 @@ it.each(["errand-close", "errand-abandon"])("leaves the entry queued when the Er
   expect(success(await h.context.store.read({ reference })).placement?.kind).toBe("completed");
   expect((await listed(h.context, "project")).map(row => row.id)).toEqual([id]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id }] });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("leaves an entry a partial Errand is working on in this clone", async () => {
   const { f, h } = await fixture();
@@ -85,7 +86,7 @@ it("leaves an entry a partial Errand is working on in this clone", async () => {
   expect(linked, JSON.stringify(linked)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
     reason: "entry-in-flight", errand: "in-flight" } });
   expect((await listed(h.context, "project")).map(row => row.id)).toEqual([id]);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("leaves an edited entry that came back from a design unit", async () => {
   const { f, h, inbox } = await fixture();
@@ -95,7 +96,7 @@ it("leaves an edited entry that came back from a design unit", async () => {
   const linked = await repairCli(f, link, { store: h.context.store });
   expect(linked, JSON.stringify(linked)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-moved" } });
   expect((await listedEntry(h.context, "project", id)).raw).toContain("Late edit");
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("checks an explicitly listed version and accepts a fresh one", async () => {
   const { f, h, inbox } = await fixture();
@@ -108,4 +109,4 @@ it("checks an explicitly listed version and accepts a fresh one", async () => {
   expect(await repairCli(f, [...link, "--expected-version", found.version], { store: h.context.store }))
     .toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
   expect((await listedEntry(h.context, slug, id)).raw).toContain("Changed before link");
-}, 30000);
+}, 4 * CALL_LIMIT);

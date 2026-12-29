@@ -9,6 +9,7 @@ import { seedQueue } from "../helpers/inbox-queue.js";
 import { createInboxRaceHarness, raceWrites } from "../helpers/inbox-race.js";
 import { listed, listedEntry, saveLateEdit } from "../helpers/inbox-route.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const markerWrite = vi.hoisted(() => ({ after: null as ((path: unknown) => Promise<void>) | null }));
 vi.mock("node:fs/promises", async importOriginal => {
@@ -54,7 +55,7 @@ it("refuses an offer superseded by the pull without occupying the checkout", asy
     .toMatchObject({ exitCode: 0, result: { outcome: "applied", originEntry: `project:${two}` } });
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: one }], conflicts: [] });
   expect(await listed(h.context, "project")).toEqual(inbox);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("rereads the queue when a post-open write changes the order, and drops only its own member", async () => {
   const { f, h, version } = await fixture();
@@ -71,7 +72,7 @@ it("rereads the queue when a post-open write changes the order, and drops only i
   expect(race.writes[1]?.reads).toContain("personal/errand-queue");
   expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }], conflicts: [] });
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("drops a member that first joined as the marker was written", async () => {
   const { f, h } = await fixture();
@@ -89,7 +90,7 @@ it("drops a member that first joined as the marker was written", async () => {
   } finally {
     markerWrite.after = null;
   }
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 async function openWithFailedCleanup(f: Awaited<ReturnType<typeof repairCliFixture>>, store: Store) {
   const blocked = new Proxy(store, { get(target, name) {
@@ -129,7 +130,7 @@ it("reports a failed queue write as an open Errand and lets its named member be 
     members: queue.members.filter(row => row.id !== one), conflicts: queue.conflicts });
   expect(await listed(h.context, "project")).toEqual(inbox);
   expect(await readWorktreeMarkerGeneration(f.cwd)).toEqual(marker);
-}, 30000);
+}, 4 * CALL_LIMIT);
 
 it("names a separate conflict before the member is removed by hand, and removes it once that is settled", async () => {
   const { f, h } = await fixture(), store = h.context.store;
@@ -154,4 +155,4 @@ it("names a separate conflict before the member is removed by hand, and removes 
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }], conflicts: [] });
   expect(await listed(h.context, "project")).toEqual(inbox);
   expect(await readWorktreeMarkerGeneration(f.cwd)).toEqual(marker);
-}, 30000);
+}, 4 * CALL_LIMIT);

@@ -12,6 +12,7 @@ import { listed, listedEntry, saveList } from "../helpers/inbox-route.js";
 import { addBareRemote } from "../helpers/integration.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const slug = "finish-capture", id = "12345678", sibling = "22222222";
 const close = ["errand", "close", slug, "--json"];
@@ -40,7 +41,7 @@ it("keeps an entry edited at the write boundary, frees the checkout and records 
       expect(await readWorktreeMarkerGeneration(f.cwd)).toMatchObject({ kind: "absent" });
     } };
   });
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("rereads a changed inbox, leaves the queue as read, and records done exactly once", async () => {
   const { f, h, inbox } = await fixture();
@@ -59,7 +60,7 @@ it("rereads a changed inbox, leaves the queue as read, and records done exactly 
   expect(await listErrandQueue(h.context)).toEqual(queue);
   expect(await repairCli(f, close, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "idempotent" } });
   expect(await recordedRemovals(h.context, id)).toMatchObject([{ id, kind: "done", reason: slug }]);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("refuses a damaged queue before removing the capture or releasing the marker", async () => {
   const { f, h, inbox } = await fixture();
@@ -86,7 +87,7 @@ it("refuses a damaged queue before removing the capture or releasing the marker"
   expect(await repairCli(f, close, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
   expect(await listed(h.context, "project")).toMatchObject([{ id: sibling, raw: keeper.raw, version: keeper.version }]);
   expect(await listErrandQueue(h.context)).toEqual(repairedQueue);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("warns about the list left by a successful close and gives no warning for a refused write", async () => {
   const { f, h, inbox } = await fixture();
@@ -110,4 +111,4 @@ it("warns about the list left by a successful close and gives no warning for a r
   const retried = await repairCli(f, close, { store: h.context.store });
   expect(retried, JSON.stringify(retried)).toMatchObject({ exitCode: 0, result: { outcome: "applied", settlement: { disposition: "removed" } } });
   expect(retried.stderr).toContain(`The list project is 80% full: it holds ${await storedBytes(h.context.store, inbox.reference)} of`);
-}, 60000);
+}, 4 * CALL_LIMIT);

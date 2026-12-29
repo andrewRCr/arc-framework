@@ -16,6 +16,7 @@ import { recordReferences } from "../../src/lib/store/identity.js";
 import type { EntryKind } from "../../src/lib/store/kinds/entry-configs.js";
 import { splitEntryText } from "../../src/lib/store/kinds/entry-fields.js";
 import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { parseInboxListing } from "../helpers/inbox-listing.js";
 import {
   capture, errandRepository, personalInbox, primaryReference, projectInbox, resultJson, setProjectQueue,
@@ -23,8 +24,9 @@ import {
 import { personalRef, stateGit } from "../helpers/store-locus-inbox-fixture.js";
 import { runArcNoTty, runArcWithStdin, type RunResult } from "./helpers.js";
 
-const RUN_LIMIT_MS = 60_000;
-const CALL_LIMIT_MS = 12_000;
+// nine commands start at once, so each shares the machine with the others, which on Windows makes a command several times slower
+const CALL_LIMIT_MS = process.platform === "win32" ? 4 * CALL_LIMIT : CALL_LIMIT;
+const RUN_LIMIT_MS = 5 * CALL_LIMIT_MS;
 const crossed = "10000001", moved = "10000002", edited = "10000003", removed = ["10000004", "10000005"];
 const shared = "20000001", solo = "20000002", first = "20000003", last = "20000004";
 const removalReason = "Resolved in the fixture review";

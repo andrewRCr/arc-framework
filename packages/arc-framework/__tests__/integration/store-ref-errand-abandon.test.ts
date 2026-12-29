@@ -19,6 +19,7 @@ import { PREPARED_REMOTE_PATH } from "../helpers/prepared-repository.js";
 import { REF_PEER_PATH } from "../helpers/store/ref-remote.js";
 import { repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const slug = "return-capture", id = "12345678", added = "d12a933d";
 const abandon = ["errand", "abandon", slug, "--json"];
@@ -70,7 +71,7 @@ it.each(["added", "edited"] as const)("returns an entry %s in a peer clone and r
   else expect(project[0]?.raw).toContain("Edited in peer");
   expect(success(await h.context.store.read({ reference: primary })).placement?.kind).toBe("completed");
   expect((await listed(h.context, slug)).map(row => row.id)).toEqual([]);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("rereads the description and return inbox after an unrelated capture, without merging or writing the queue", async () => {
   const { f, h, inbox } = await fixture();
@@ -90,7 +91,7 @@ ${entry(sibling, "Unrelated concern")}
   expect(race.writes.flatMap(({ merged }) => merged)).toEqual([]);
   expect((await listed(h.context, "project")).map(row => row.id).sort()).toEqual([id, sibling]);
   expect(await listErrandQueue(h.context)).toEqual(queue);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("reports a survivor clash before it frees the checkout, then abandons with the edit carried into the Errand", async () => {
   const { f, h, inbox } = await fixture();
@@ -111,7 +112,7 @@ it("reports a survivor clash before it frees the checkout, then abandons with th
   const returned = [...await listed(h.context, "project"), ...await listed(h.context, "personal")];
   expect(returned.map(row => row.raw).join("\n")).toContain("Late edit from an older copy");
   expect(await readWorktreeMarkerGeneration(f.cwd)).toMatchObject({ kind: "absent" });
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("returns the entry without dating it, preserving its existing review date", async () => {
   const { f, h, description } = await fixture();
@@ -121,7 +122,7 @@ it("returns the entry without dating it, preserving its existing review date", a
   const { fields } = await listedEntry(h.context, "project", id);
   expect(fields.Reviewed).toBe("2026-01-02");
   expect(fields.Created).toBeUndefined();
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("warns from the stored return size after a successful retry, and gives no warning for a refused write", async () => {
   const { f, h, inbox } = await fixture();
@@ -144,7 +145,7 @@ it("warns from the stored return size after a successful retry, and gives no war
   expect(retried, JSON.stringify(retried)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
   const bytes = await storedBytes(h.context.store, inbox.reference);
   expect(retried.stderr).toContain(`The list project is 80% full: it holds ${bytes} of`);
-}, 60000);
+}, 4 * CALL_LIMIT);
 
 it("frees a partial checkout after the entry left, even when its queue cannot be read", async () => {
   const f = await repairCliFixture("partial"), h = await createInboxRaceHarness();
@@ -163,4 +164,4 @@ it("frees a partial checkout after the entry left, even when its queue cannot be
   expect(await listed(h.context, "project")).toEqual([]);
   expect(success(await h.context.store.read({ reference: queue.reference }))).toEqual(corrupt);
   expect(race.writes).toEqual([]);
-}, 60000);
+}, 4 * CALL_LIMIT);
