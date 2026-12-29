@@ -349,7 +349,7 @@ arc agenda session-init --errand --project-inbox --json
 
 arc errand next [--json]
 # A start by name uses the entry's current version. Use --expected-version to require a version you saw.
-# For a versioned queue offer, pass its key and version from errand next along with --from-offer.
+# For a versioned queue offer, pass its key and version from errand next or errand close along with --from-offer.
 arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] \
   [--expected-version <version>] [--from-offer] [--isolate] [--json]
 # Link uses the current entry version unless you require a version you saw.

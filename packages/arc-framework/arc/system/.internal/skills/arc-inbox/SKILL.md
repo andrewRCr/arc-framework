@@ -66,5 +66,11 @@ inline / message / errand-now / defer call. `arc-housekeep` drains captures; `ar
      evidence, which the drain validates against the target's current design.
    - Set an Errand capture's `_Remind:_` only when the developer asks not to forget it; session-init then nudges after
      `inbox.remind_after_days` (`strategy-session-operations.md § INBOX.USER`).
-   - An Errand capture has no design-unit home: the next drain places it. Never write the project inbox from capture,
-     and leave existing entries in place for the `arc-housekeep` drain between design units.
+   - An Errand capture has no design-unit home: the next drain places it. When the session has already decided with its
+     person that the work is worth doing, and `pm.mode` is not `external`, add the entry to the project inbox instead.
+     Look for one that covers it already with `arc inbox project`, then print the form with
+     `arc route --to project --template`, fill in its opening sentence, `_Kind:_`, `_Area:_` and any `_Waits on:_`, and
+     add it with `arc route --to project --decided`.
+   - Leave existing personal entries in place for the `arc-housekeep` drain. To correct one, use `arc entry edit`; to
+     drop one its person no longer wants, `arc entry remove` with the kind and their reason. Cite an entry by its ID,
+     since it keeps that wherever it goes.
