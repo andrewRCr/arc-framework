@@ -77,6 +77,18 @@ it("admits and discharges a singleton's owed pull-request review after its sourc
   expect(await d.next(opened)).toMatchObject({ state: "settled" });
 }, testTimeout);
 
+it("shows the first configured reviewer in status before opening an Errand's pull request", async () => {
+  const f = await fullErrand({ sources: hostedFirst });
+  const d = f.session();
+  const headSha = await d.approveChange("fix: land the fix");
+  const target = { repository: errandRepository, headRef: f.branch, headSha };
+  const status = await d.enter(["review", "status", "--target", JSON.stringify(target)], undefined, null);
+  expect(status, JSON.stringify(status)).toMatchObject({ routedObligation: { state: "blocked",
+    detail: expect.stringContaining("must be published to an open pull request before requesting codex-pr") } });
+  expect(await d.lane()).toMatchObject({ state: "awaiting-change-request", nextAction: "open-change-request",
+    payload: { waitingSources: ["codex-pr"] } });
+}, testTimeout);
+
 it.each([
   ["listed first", hostedFirst, {}],
   ["listed first and chosen explicitly", hostedFirst, chosen],

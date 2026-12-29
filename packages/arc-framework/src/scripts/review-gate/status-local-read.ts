@@ -23,7 +23,8 @@ import type { ReviewStatusObservation } from "./status.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
-import { selectLaterReviewSource, type LaterReviewSource } from "./policy/review-source-eligibility.js";
+import { runnableReviewSources, selectLaterReviewSource, sourceAwaitingPullRequest, type LaterReviewSource }
+  from "./policy/review-source-eligibility.js";
 import { projectStatusClosure, readStatusClosure } from "./status-singleton.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { readOwedCompletePass, type OwedCompletePass } from "./runtime/owed-complete-pass.js";
@@ -193,7 +194,10 @@ async function readUnstartedLocalObligation(input: LocalStatusInput, owner: Loca
   const { settings } = await readConfigSettings(input.cwd);
   const sources = owedSources ?? owner.reservedSources ?? resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
   if (sources.length === 0) return reviewOff;
-  const reader = selectLaterReviewSource({ sources, hasPullRequest: true,
+  const firstHosted = owedSources === undefined ? sourceAwaitingPullRequest({
+    sources: runnableReviewSources(sources, input.localCodeReaderUnavailable), lane: "standard", scope: "whole-target", pullRequest: null,
+  }) : undefined;
+  const reader = selectLaterReviewSource({ sources: firstHosted === undefined ? sources : [firstHosted], hasPullRequest: true,
     localCodeReaderUnavailable: input.localCodeReaderUnavailable });
   if (reader.kind === "local") return localRead;
   if (reader.kind === "accepted-stop") {
