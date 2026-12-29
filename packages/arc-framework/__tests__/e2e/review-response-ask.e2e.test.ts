@@ -187,8 +187,10 @@ function jointProposal(source: ReductionFindingsPayload["responseSource"] | { ki
   };
 }
 
-it.each(["criteria", "code"] as const)("recovers one joint reply when the %s read returns first", async first => {
-  const f = await checkout();
+it.each([
+  ["criteria", "delegated-agent"], ["code", "delegated-agent"], ["code", "codex-pr, delegated-agent"],
+] as const)("recovers one joint reply when %s returns first with %s configured", async (first, sources) => {
+  const f = await checkout(sources);
   const { criteria, source } = await codeAndCriteria(f, first);
   const request = jointProposal(source, criteria);
   const onlyCode = await f.review(["respond"], { ...request, criteria: undefined });
@@ -234,6 +236,21 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
   const advanced = readResult(await f.cli(withResultJson(released.continuation.argv.slice(1)),
     { ...released.continuation.stdin, verifiedFix: { checkResult } }), 0);
   expect(advanced).toMatchObject({ state: "singleton-advanced" });
+  if (sources.includes("codex-pr")) {
+    const lost = readResult(await f.cli(withResultJson(released.continuation.argv.slice(1)),
+      { ...released.continuation.stdin, verifiedFix: { checkResult }, localCodeReaderUnavailable: true }), 0);
+    expect(lost).toMatchObject({
+      continuation: { choiceCondition: "If the Owner accepts a stop." },
+      retry: { choiceCondition: "If the Owner takes the complete hosted pass.", stdin: { localCodeReaderUnavailable: true } },
+    });
+    const { argv, stdin } = lost.continuation;
+    expect(readResult(await f.cli(withResultJson(argv.slice(1)), stdin), 0)).toMatchObject({
+      state: "offered", payload: { offer: { fixes: expect.arrayContaining([
+        expect.objectContaining({ kind: "code", findingIds: [finding.findingId] }),
+        { kind: "criteria", pass: 1, findingIds: criteria.dispositions.map(row => row.findingId) },
+      ]) } },
+    });
+  }
   if (release.payload.criteriaFixFindingIds !== undefined) {
     const pass = release.payload.criteriaRecord?.key.number;
     const headSha = await f.git("rev-parse", "HEAD");
@@ -251,8 +268,12 @@ it.each(["criteria", "code"] as const)("recovers one joint reply when the %s rea
     expect(launched).toMatchObject({ state: "recorded", payload: { launch: {
       binding: { singleton: { headSha } }, criteriaFixWitness, criteriaRead: { fixesOf: pass },
     } } });
+    expect(launched.payload.launch).not.toHaveProperty("owedCodeRead");
     const rechecked = readResult(await f.cli(withResultJson(advanced.retry.argv.slice(1)), advanced.retry.stdin), 0);
-    expect(rechecked.closure.blockers).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "criteria-fix-read-owed" })]));
+    expect(rechecked.closure.blockers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "criteria-fix-read-owed" }),
+      expect.objectContaining({ kind: "code-fix-read-owed", laterRead: { kind: "local", source: "delegated-agent" } }),
+    ]));
     expect(rechecked.closure.blockers).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: "criteria-fix-unperformed" })]));
   }
   expect(await f.git("rev-list", "--count", `${f.headSha}..HEAD`)).toBe("1");

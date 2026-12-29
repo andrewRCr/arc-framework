@@ -4,6 +4,8 @@ import { continueResult, continuedResultSchema, reviewContinuation, type ReviewC
   from "./core/review-continuation.js";
 import { LAUNCH_SUPPLY, LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { stopOfferRemedy } from "./core/review-stop-continuation.js";
+import { ReviewStopRequestSchema } from "./core/review-stop-command-schema.js";
+import type { ReviewFixRound } from "./core/review-fix-round.js";
 import { composeHostedRequest, HostedRequestInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
 import type { ReviewClosure } from "./review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "./review-resolve-envelope.js";
@@ -90,10 +92,14 @@ function heldPass(closure: ReviewClosure) {
 }
 
 /** offer the stop with everything it would settle here: each fix whose read is owed, and the held pass */
-export function closureStopTerms(closure: ReviewClosure, detail: string): ReviewContinuation {
+export function closureStopTerms(closure: ReviewClosure, detail: string, criteria?: ReviewFixRound["criteria"]): ReviewContinuation {
   const fixes = closure.blockers.flatMap(blocker => blocker.kind !== "code-fix-read-owed" || blocker.findingIds === undefined ? []
     : [{ dispositionSetId: blocker.dispositionSetId, findingIds: blocker.findingIds }]);
-  return stopOfferRemedy(detail, { fixes, heldPass: heldPass(closure)?.decisionKey });
+  const stop = stopOfferRemedy(detail, { fixes, heldPass: heldPass(closure)?.decisionKey });
+  if (criteria === undefined) return stop;
+  const request = ReviewStopRequestSchema.options[0].parse(stop.stdin);
+  return { ...stop, stdin: { ...request, terms: { withdrawals: [], ...request.terms,
+    fixes: [...request.terms?.fixes ?? [], { kind: "criteria", ...criteria }] } } };
 }
 
 /** offer the accepted stop that is the only exit of a closure whose first obligation no reader can run */
