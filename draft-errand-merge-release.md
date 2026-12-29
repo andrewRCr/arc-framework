@@ -57,9 +57,11 @@ task.
   for it, a path read that loses nothing, all on one observation. Anything the read cannot show fails the condition, and
   movement after the last observation is stated as a limit. The read rests on the repairs to today's overlap read
   (project inbox `eaf24b5e`): this step is switched on only after they land, and this unit's spec takes them if they
-  have not. Any failure brings today's merge ask, with the condition named. `merge-confirmation` adds one more condition
-  when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records the word it
-  relied on and the evidence for each condition.
+  have not. While review is still open, or a wait for checks has ended with them unfinished, or the host cannot be read,
+  the word given ahead stands and no ask comes. A stop ends it (`spec-autonomy-levels.md`, D2.7 and D3.11). Any other
+  failure brings today's merge ask, with the condition named. `merge-confirmation` adds one more condition when it
+  lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on
+  and the evidence for each condition.
 - **Stopping it.** The person withdraws the word at any time, which stops the next merge and never one the merge command
   has already admitted (`spec-autonomy-levels.md`, D2.11), and a suspended grant releases nothing, which is how a hold
   on a project's merges applies.
