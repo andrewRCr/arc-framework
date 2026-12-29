@@ -1040,6 +1040,21 @@
 - _Captured during:_ `autonomy-levels`' spec amendment. Split from `3b08a78b`, which came from
   `review-orchestration-right-sizing`.
 
+### `[ ]` **Prepare each `follow` store file's moved state once and copy it per case**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `a6342e3c`
+
+- _Observation:_ The store-suite profile (hosted run `52410693944`) puts 62% of `follow`'s Windows time in setup, 351
+  Git process starts a case. Most cases copy a prepared source, then rerun the move from it: `followFixture` runs
+  `invokeStoreMigrate`, the follower's pull and its backing pointer. `follow-restart`'s and `follow-copy-layout`'s own
+  builders start 512 and 396 a case. `follow` is the costliest store family, 113.0 nightly Windows minutes.
+- _Approach:_ For cases that run no step before the move, prepare the moved state once per file and source with
+  `prepareRefSyncFrom`, as `prepareLateFollowFixture` already does, and copy it per case. A state whose objects name a
+  path cannot be copied, so first check what the move records. Keep fresh mutable repositories, real Git and every
+  assertion.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
