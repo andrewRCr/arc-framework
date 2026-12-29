@@ -37,29 +37,17 @@ GitHub shows for them.
   one decision that only a verdict the host gave can make permissive.
 
     - `[ ]` **1.2.a The port and its GitHub adapter**
-        - `scripts/review-gate/host-merge-verdict.ts` holds `HostMergeVerdictPort` and its result: the verdict, whether
-          the change request is a draft, whether the host can rebase it, the target branch it saw, and the host's own
-          value for `unrecognized`. The adapter, `hosts/github/host-merge-verdict.ts`, is the only file that names
-          GitHub's states. It reads through `runGhRead`.
-        - It takes `MAX_PULL_READS` and `RECOMPUTATION_PAUSE_MS` from `hosts/github/merge-observation.ts`, which exports
-          them and changes in nothing else.
-        - Build `test-first` (one behavior at a time):
-            - each of GitHub's states gives the verdict in D1's table, and any other gives `unrecognized` with its value
-            - a failed read, or one with a field missing, gives `pending`
-            - a state still being computed is read again up to the limit, then gives `pending`
-            - an answer about another change request, head or branch is a result of its own that carries what was seen;
-              with no branch given, the branch is reported and not compared
-            - the draft state and the host's rebase answer (yes, no, not known) come with every verdict
+        - `scripts/review-gate/host-merge-verdict.ts` holds the six verdicts, `HostMergeReading` and
+          `HostMergeVerdictPort`. `hosts/github/host-merge-verdict.ts` is the only file that names GitHub's states, and
+          reads one pull request through `runGhRead`, up to three times while GitHub computes.
+        - A failed or incomplete read is `pending` with what went wrong. An answer about another pull request, head or
+          branch is `target-mismatch` with the coordinates seen; without an expected branch, the reading reports it.
+        - `hosts/github/merge-observation.ts` exports its read limit and pause, and changes in nothing else.
 
     - `[ ]` **1.2.b `decideHostMerge`**
-        - It sits in the same module. It takes the verdict, the draft state, the `merge.lock` setting, the merge method,
-          and whether Git shows that the head contains the base.
-        - Build `test-first` (one behavior at a time):
-            - each row of D2's table gives its decision
-            - a draft with the lock off stops with `pull-request-draft`, even on `allowed`
-            - `rebase` on a head the host cannot rebase stops with `rebase-unavailable`, "not known" is a retry, and
-              other methods ignore the answer
-            - `behind` calls for the base merge, or for a retry where the head already contains the base
+        - In the same module: proceed, explain, reconcile, retry or stop. A draft with the lock off stops first, then a
+          `rebase` the host cannot do, and only then does the verdict decide. Only `allowed` can proceed.
+        - A conflict is a retry here; what a conflict asks for belongs to the step that reads it.
 
 ### `[ ]` **1.3 One reader of the branch's rules — D3, D6**
 
