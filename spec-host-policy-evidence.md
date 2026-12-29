@@ -283,8 +283,10 @@ For an account that cannot bypass the rules, GitHub refuses a merge they forbid,
 can, the merge lands past the rule, as it does today. A base move, a retarget or a rule change that still allows the
 merge can land unseen for either. Each should be rare, and CI on the base is the backstop. A check that restarts when
 the lock lifts belongs here too: GitHub may accept the merge on the head's earlier pass before the new run appears. Only
-a project whose checks restart this way meets that case, and changing the trigger closes it. Closing the rest needs
-GitHub to take those facts as conditions of the merge.
+a project whose checks restart this way meets that case, and changing the trigger closes it. On a branch that names no
+required check, D2 reads the pull request's own runs with the verdict, but the last read leaves them out, so a run that
+lifting the lock has already restarted does not stop the merge. Stopping would put the lock back, and lifting it on the
+next try would start the run again. Closing the rest needs GitHub to take those facts as conditions of the merge.
 
 ### D6. The merge method follows the branch
 
