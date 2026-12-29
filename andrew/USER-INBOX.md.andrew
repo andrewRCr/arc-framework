@@ -1096,6 +1096,19 @@
   Git and every assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
+### `[ ]` **Prepare the store conformance suite's seeded states once per file**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `1b0d3e04`
+
+- _Observation:_ The store conformance suite body runs against both stores, 2,320 cases and 102.1 nightly Windows
+  minutes. The store-suite profile (hosted run `52410693944`) puts 66% of its Windows time in arranging. The prepared
+  copy a case starts from costs under one Git process start. The records it seeds before its read or write cost 33 a
+  case, 114 in the sync cases, and the read cases spend 80% of their time arranging.
+- _Approach:_ Beside each layout's template, prepare the commonly seeded states as templates keyed by what they seed,
+  and copy them per case. Keep fresh mutable repositories, real Git and every assertion.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
