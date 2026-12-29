@@ -314,12 +314,12 @@ order or under another outcome. Removing one is no change. The first of these th
 5. **Neither did, or both did the same:** the line of whichever copy changed it, the later date when both did, and
    otherwise the line as it was.
 
-These rules are safe with the right base, an older one or none. Over 1.5 million random merges of all three kinds, no
-order that differed from both copies went unmarked, and no date stood over an order or an item that its own copy did not
-hold. An older base can mark an order that needed no question, which costs one look at the next housekeeping. **A base
-newer than the file is not safe:** an entry the other copy added since can read as removed. It takes a file that lost
-its base stamp and a search that settles on the wrong version (`recoverBase`). Every entry list has that risk today, and
-the entry stays in the history.
+These rules are safe with the right base. Over 1.5 million random merges, with the right base, an older one or none at
+all, no order that differed from both copies went unmarked, no item was lost, and no date stood over an order or an item
+that its own copy did not hold. Every item added in those runs had a new ID. **With any base but the right one, an entry
+the other copy added or put back can read as removed.** It takes a file that lost its base stamp and a search that
+settles on another version (`recoverBase`). Every entry list has that risk today, and the entry stays in the history. A
+wrong base can also mark an order that needed no question, which costs one look at the next housekeeping.
 
 #### D2.4 — Conflicts
 
@@ -604,19 +604,20 @@ as unsupported for these lists.
   reason. It is recorded and found as any entry's removal is: `LIST_KINDS` gains both kinds, and `readRefPastRemovals`
   searches the project document's ref and the reader's own. In results, each document goes by its command name (§ D1.1),
   for the list an entry left and for the list of the one that stays, where `namedList` would print an inbox's name
-  today. The personal document is searched only for its owner.
+  today. The personal document is searched only for its owner. Only `arc entry removals` searches the two documents, and
+  the inbox's own searches stay as they are (`searchRecentRemovals`, `findDeclined`).
 - **Removing an outcome that still has entries** moves them to the end of the last list, in order and with their
   reasons. The result says how many moved. When a person deletes an outcome's heading in the file instead, what they
   wrote stands: its entries read under the outcome above, or under none.
-- **An entry named as the one that stays** (`--kept`) can stand in the same document or in another list. A removal from
-  the project document cannot name an entry of a person's own document or inbox (`kept-private`), because the others who
-  read that list could not see it.
-- **A removal from an inbox or any other list cannot name a direction entry** that way. The removal is recorded on that
-  other list's commit, and the name of a direction list there would keep an older build from reading any removal the
-  commit holds (`parseCommitRemovals`). The refusal says to remove the entry as `folded` instead, with a reason in the
-  person's own words. It gives that one remedy for an entry of either document, and does not ask for the direction
-  entry's name, because a personal entry's name would then stand in a shared record. A `duplicate` cannot be removed
-  that way, because it must name the entry that stays (`EntryRemovalSchema`).
+- **An entry named as the one that stays** (`--kept`) can stand in the same document or in another list, with two
+  exceptions. A removal from the project document cannot name an entry of a person's own document or inbox
+  (`kept-private`), because the others who read that list could not see it. A removal from an inbox or any other list
+  cannot name a direction entry. That removal is recorded on the other list's commit, and the name of a direction list
+  there would keep an older build from reading any removal the commit holds (`parseCommitRemovals`).
+- **Both refusals give one remedy, whichever lists are involved:** remove the entry as `folded`, with a reason in the
+  person's own words. They do not ask for the name of the entry that stays, because a personal entry's name would then
+  stand in a shared record. A `duplicate` cannot be removed that way, because it must name the entry that stays
+  (`EntryRemovalSchema`).
 
 #### D5.4 — Reading a whole document
 
@@ -647,9 +648,9 @@ has left.
 | A unit whose record cannot be read         | What failed and how to repair it                | None                              |
 | Unknown                                    | That nothing ARC holds carries it               | None                              |
 
-**A repair is returned only when the records give exactly one answer.** Otherwise the command lists what they show, says
-what may be missing, and offers none. That decides every case the table does not name, such as a name that two retired
-units once had, or records this clone does not hold in full.
+**A repair is returned only when the records give exactly one answer,** counting every unit that holds the name or ever
+held it. Otherwise the command lists what they show, says what may be missing, and offers none. That decides every case
+the table does not name, such as a name that two retired units once had, or records this clone does not hold in full.
 
 A retired unit's destinations come from the split's own map, which stays in its history after the split removes it. Its
 lineage record is not enough, because it lists only the units the split made (`destinationReferences`). The map holds an
@@ -923,7 +924,7 @@ By the project's rule, a change must not add work that grows with a project's hi
 | A checkout after a change         | One record read and one file for each document that changed                                          | The document's size                        |
 | `arc status --project`            | One record read, one for each open conflict, and one task-list read for each unit building and named | Entries, open conflicts, units being built |
 | Session start on a design unit    | One record read, or two with a personal document, and one for each open conflict                     | Entries, open conflicts                    |
-| Session start between units       | The same, over the full listing the checkout sweep already reads                                     | Entries, open conflicts                    |
+| Session start between units       | The same, over the full listing the checkout sweep already reads                                     | Entries, open conflicts; units, in memory  |
 | A landing, a rename or a split    | One read and at most one write per document, and a second publish after a removal                    | Entries                                    |
 | `check`, `history` and `removals` | Their own lookups, on request only                                                                   | Lineage, the document's history            |
 
@@ -938,16 +939,19 @@ By the project's rule, a change must not add work that grows with a project's hi
 
 **One exception to that rule is accepted.** Each document is one more stored record. Whatever the store does for every
 record, write, sync or publish it does for these two as well, and some of that grows with a project's history, as it
-does for the project inbox. This design adds no such reading of its own. It adds a share in two places:
+does for the project inbox. This design adds no such reading of its own. It adds to work that grows in three places:
 
 - **A write to a document,** by a person or by ARC, lists every stored ref, and finished units leave refs behind
   (`readRefTips`). In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other
   stored file costs the same.
 - **The second publish after a landing removed an entry** repeats what every publish reads, the records of finished
   units included (`pullPushBasis`).
+- **The short list at session start** looks through the full listing in memory, finished units included, for the units
+  the entries name. It reads nothing more. Such a scan took about 0.1 ms for 1,000 units. `arc status --project` already
+  makes one.
 
-The project inbox shows the size of the rest: it gathered 318 versions in four weeks, and reading every one took 0.07
-seconds.
+The project inbox shows what a record's own history costs: it gathered 318 versions in four weeks, and reading every one
+took 0.07 seconds.
 
 ### Compatibility
 
@@ -970,10 +974,10 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 
 ### Testing
 
-- **The merge** gets a test over random whole documents, with the right base, an older one and none: nothing lost or
-  doubled, the same result from either side, one copy's order kept exactly when only it moved anything, and both of two
-  moves kept when an unmoved item stands between them. No order that differs from both copies goes unmarked, and no date
-  stands over an order or an item that its own copy did not hold.
+- **The merge** gets a test over random whole documents, with the right base, an older one and none, and a new ID for
+  every item added: nothing lost or doubled, the same result from either side, one copy's order kept exactly when only
+  it moved anything, and both of two moves kept when an unmoved item stands between them. No order that differs from
+  both copies goes unmarked, and no date stands over an order or an item that its own copy did not hold.
 - **Named merge cases** cover an outcome moved with its entries, a move across outcomes, an outcome removed while the
   other copy adds under it or edits it, with and without entries, a swap of neighbors beside a move, neighbors swapped
   in both copies, an entry removed in one copy and edited in the other while both reorder, an entry moved in one copy
@@ -1021,8 +1025,8 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
    state and each entry's label, and `arc direction` prints any entries it left out.
 3. **A landing removes the entry it completes,** with nobody acting, and records why. An entry with a name still open
    stays.
-4. **Session start in a unit's checkout names the entry it serves,** or says none does, and never stops an automatic
-   start.
+4. **Session start in a unit's checkout names the entry it serves,** or says none does, when the project has a direction
+   document. It never stops an automatic start.
 5. **Two copies that each move a different entry merge with both moves,** whenever an item that neither moved stands
    between the two moves, and the order then reads `unconfirmed`.
 6. **No random merge** loses an item, depends on which copy is current, leaves an order that differs from both copies
@@ -1035,8 +1039,8 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
     move beside a neighbor another session has moved lands beside it.
 11. **A confirmation is refused** when the document has changed since the version it names. A command that adds, moves
     or removes an item never confirms the order.
-12. **`arc direction check` returns the right repair** for a former name and for a retired origin, and none for the
-    other rows of § D5.6 or when the records give more than one answer.
+12. **`arc direction check` returns a repair only when the records give exactly one answer** (§ D5.6): the current name
+    for a former one, and the split's destinations for a retired origin.
 13. **An older build beside this one** runs status, session start, inbox, save and sync as before, moves neither ref,
     and does not rebuild its files because a newer build saved.
 14. **A personal document** is published exactly when and where its owner's other records are, is never shown to anyone
