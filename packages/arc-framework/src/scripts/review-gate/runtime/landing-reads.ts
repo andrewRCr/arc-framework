@@ -82,6 +82,7 @@ async function codeResult(input: LandingReadInput, launches: readonly SingletonL
   if (skipped !== undefined || launch.codeRead === undefined) return skipped;
   const launchId = launch.id;
   if (input.closure?.cancelled?.some(look => look.launchId === launchId)) return { state: "cancelled", launchId };
+  if (input.closure?.retired.some(look => look.launchId === launchId)) return { state: "retired", launchId };
   const { requestId } = launch.codeRead;
   const { outcomes } = await createReviewResponsePort(input.store, input.owner).list();
   const outcome = outcomes.map(({ value }) => value).find(value => reviewOutcomeLaunchRequestId(value) === requestId);
@@ -89,9 +90,7 @@ async function codeResult(input: LandingReadInput, launches: readonly SingletonL
     const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, input.owner));
     if (!confirmed.has(reviewOutcomeKey(outcome))) return { state: "unfinished", launchId };
   }
-  if (input.closure?.retired.some(look => look.launchId === launchId) || outcome?.outcome === "stale-target") {
-    return { state: "retired", launchId };
-  }
+  if (outcome?.outcome === "stale-target") return { state: "retired", launchId };
   if (outcome === undefined) return { state: "pending", launchId };
   if (outcome.outcome !== "clean" && outcome.outcome !== "findings") return { state: "failed", launchId };
   return { state: outcome.outcome, launchId, producerId: outcome.attemptId, sourceId: outcome.source.sourceId,

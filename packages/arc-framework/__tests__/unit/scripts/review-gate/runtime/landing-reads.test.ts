@@ -102,6 +102,9 @@ it("shows an attested read as unfinished until its receipt is confirmed", async 
   const { input, launchId, result } = await localLook("clean");
   await createReviewOutcomePort(input.store, input.owner).create(result);
   expect(await readLandingReads(input)).toMatchObject({ code: { state: "unfinished", launchId } });
+  // once the head moves on, the closure retires the read, and the ask says so in the same words
+  const closure = { blockers: [], retired: [{ launchId, headSha }] };
+  expect(await readLandingReads({ ...input, closure })).toMatchObject({ code: { state: "retired", launchId } });
   await recordLocalResultConfirmation(input.store, input.owner, result, new Date().toISOString());
   expect(await readLandingReads(input)).toMatchObject({ code: { state: "clean", launchId } });
 });
