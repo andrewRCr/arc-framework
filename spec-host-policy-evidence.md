@@ -255,10 +255,10 @@ bounds. It goes on while an unfinished check, as D3 defines it, is the only thin
 or is still computing. A failed check that holds the merge gives today's `failed / stop` with its logs, and a changed
 head or pull request gives today's result for that. Everything else ends it as `settled / complete`, with the verdict
 and findings, and the next command decides. `run-errand.md` passes the option both times, and `integrate-design-unit.md`
-passes it where it waits before the checkpoint. After the approval, `settled`
-leads to the merge command. Any other result, `failed / stop` included, keeps the approved request, unless it shows a
-change that ends the approval under D7, such as a new head. Without it the command reports checks exactly as it does
-today, which is how `code-review.md` uses it.
+passes it where it waits before the checkpoint. After the approval, `settled` leads to the merge command. Any other
+result, `failed / stop` included, keeps the approved request, unless it shows a change that ends the approval under D7,
+such as a new head. Without it the command reports checks exactly as it does today, which is how `code-review.md` uses
+it.
 
 ### D5. The last read before the merge
 
@@ -371,7 +371,8 @@ Everything else keeps the approval, and the result carries the same checkpoint h
   `observeGitMergeFeasibility` now does for the exact pair. The history evidence counts every squashed, rebased or
   directly pushed commit outside an archived design unit as unexplained, so the rule refused sound merges and caught
   nothing the test does not.
-- **ADR-051** gains a dated amendment. It says that a merge approval also binds the host's merge policy, which D6 ends.
+- **ADR-051** says that a merge approval also binds the host's merge policy, which D6 ends. A dated amendment there says
+  what an approval binds now.
 - **No ADR:** the merge method follows the branch's rules, which is a fuller read behind an existing check and is plain
   from the code. The new port, module, option and reason names are tactical choices. The closure read before an Errand's
   base merge follows the checkpoint's existing rule, and the count follows D7.
