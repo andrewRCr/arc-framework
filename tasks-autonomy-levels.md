@@ -204,8 +204,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
             - with review switched off it says in words that nobody will review the change
             - it says which settings on this machine hold commits or pushes now, and that a later change can release
               them
-            - the pre-flight names the commands the harness must run unprompted and any unreadable setting, and refuses
-              nothing
+            - the pre-flight names the commands the harness must run unprompted and any setting that is invalid, empty
+              or unreadable, and refuses nothing
 
     - `[ ]` **2.2.b Give the grant with `arc autonomy set`**
         - `arc autonomy` is a new command group in `src/cli.ts`, with a handler and a command-input registration for
@@ -310,12 +310,14 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
     - `[ ]` **2.5.d Compose the stop report and the span's range**
         - The report follows D2.7's order. It gives the span's first and last commits and a command that shows the span,
           from `arc.diffCommand` where that is set.
-        - Where the grant names no starting commit, its first span is the branch's commits that neither the local base
-          nor the fetched one holds. Nothing is stored for it.
+        - Where the grant names no starting commit, its first span starts where review starts the change
+          (`resolveObservedReviewDiffBase`), after a fetch of the base branch (`observeReviewBaseTip`). Where the fetch
+          fails, the report says so and uses the base this clone last fetched (`readLocalReviewBaseTip`). Nothing is
+          stored for it.
         - Build `test-first` (one behavior at a time):
             - a span with uncommitted work shows it apart, with the names of new files
             - a run whose base was updated during its start shows none of the base's commits, also in a second clone
-              whose local base is behind
+              whose base is behind, and one whose base cannot be fetched says so
             - a span with a base merge inside lists its commits in place of one diff
             - a span with both
             - clean checks are one line and routine completions a count, and every report names the level
@@ -378,8 +380,9 @@ rests on a session's word.
     - The check comes first in `prepareLocalReview` and in the hosted request, before either can replay a look.
       `prepareReviewLaunch` is too late for it: a pending look found again, a launch that carries only a code read and a
       hosted request resumed with no new launch all pass without it.
-    - The entry is written where the look is admitted (`publish` on the local launch port, `hostedLaunchWriter`) or
-      found already admitted.
+    - The entry is written where review stores the launch (`publish` on the local launch port, `hostedLaunchWriter`) or
+      finds it already stored. It says that the launch was released, and review's own record says whether the look ran
+      (D2.4).
     - Each review result from `arc review resolve` on carries the generation it read, so a run's first launch has one
       although the session writes that request by hand. The results and the requests they print are strict schemas, so
       each gains one optional field of the same name, `autonomyGeneration`, which is absent where no grant stands. It
@@ -514,12 +517,16 @@ stops and goes on again after a review with findings, a suspension and a compact
       (`closeMergedGeneration`), a close, an abandon and a start that rolls back. A full close passes no other record to
       that batch today (`closeFullProtectionErrand`), and an abandon already does.
     - The close entry names the merge's record, or the proof that nothing changed (`closeOrdinaryErrand`).
-    - The result of every command that closes the Errand gives the proposed route of each concern no ask has shown, the
-      merge command's own result included.
+    - Every command that closes the Errand gives the proposed route of each concern no ask has shown, in the text the
+      session relays: the close's `notice` after a merge, and `recommendedPromptText` after a close or an abandon. The
+      notices already there go the same way (`cleanTerminalErrandReview`). A `notice` holds 4,096 characters, and a
+      longer one would fail the result of a merge that has landed, so what does not fit is given as a count with `arc
+      autonomy show`.
     - Build `test-first` (one behavior at a time):
         - a merge by the command, a merge made outside the run and then closed, and a close that changed nothing, whose
-          report says so, each with a concern no ask has shown
-        - an abandon, after which the entry is back in the inbox with no grant and nothing is owed
+          report says so, each with a concern no ask has shown, and the first with more of them than its `notice` holds
+        - an abandon, after which the entry is back in the inbox with no grant and nothing is owed, and whose text gives
+          a concern no ask has shown
         - an Errand left as `paused` and as `awaiting-merge` keeps its grant, its log and what is owed
         - a batch that is refused retires nothing and ends nothing
 
@@ -638,8 +645,9 @@ edited after its approval starts with no grant and one question.
     - Build `test-first` (one behavior at a time):
         - an approved next entry after a close and after a merge
         - the same automatic start run again resumes the Errand it started
-        - a queue reordered, or the entry edited, between the offer and the start changes nothing and returns the new
-          offer, while an entry the person names then starts as today
+        - a queue reordered, or the entry edited and not approved again, between the offer and the start changes nothing
+          and returns the new offer, while an entry the person names then starts as today
+        - an entry edited and approved again between the offer and the start starts on the newer approval
         - a slug that is already taken is refused, and the start goes ahead under another with no ask
         - an entry that changed since its approval is offered with the change and a new confirmation in one question
         - an entry with no grant is offered as today, and one passed over is reported with its reason
@@ -694,7 +702,7 @@ edited after its approval starts with no grant and one question.
             - a base that moves after the approval: the merge goes ahead at the new head only where every condition
               holds there
             - each case of Task 3.4 again, with a merge given ahead
-            - a concern found on the way, which no ask showed, is in the merge command's result
+            - a concern found on the way, which no ask showed, is in the close's `notice`
             - a merge made this way records the word it relied on and the evidence for each condition, and the close
               entry names that record
 
@@ -742,7 +750,9 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           request included. A push that a setting holds is an ask, logged with `note` and then its answer.
         - On a granted run a concern found along the way is logged with its proposed route, and the run goes on. One
           that cannot wait breaks out, and so does a finding that the Errand itself needs a written design.
-        - The start at another Errand's close runs `arc errand check` before its open, as a start by name does today.
+        - `arc errand check` before the open is stated once, for every start the text names: the launch, the next Errand
+          at a close, and a blocking Errand after a leave.
+        - The report at a close shows the text that the closing command gives for the person.
 
     - `[ ]` **6.2.b `code-review`**
         - A grant is the exception to the rule that publication keeps its ask. An Errand's findings asks lead with what
@@ -752,13 +762,15 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
     - `[ ]` **6.2.c `drain-inbox`, `init-design-unit` and `session-recover`**
         - The offer to approve queued entries, what a promotion's ask carries, and that a recovery stop holds under
           every grant.
-        - Once a stopped recovery comes ready, or the person acknowledges the stop and names another way on, the session
-          that goes on logs that stop and the answer before its next act. That may be a fresh session.
+        - The session that stopped logs a recovery stop as it logs any other ask: the stop before the person sees it,
+          and the answer before anything goes on, there or in a fresh session. Where it cannot write the log, it tells
+          the person so, and that a merge given ahead still stands.
 
     - `[ ]` **6.2.d The tests that hold these workflows**
         - The contract tests that read `run-errand` and `code-review` follow the new text,
           `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds
-          `session-recover` to logging the stop, after a repaired audit and after an acknowledged stop.
+          `session-recover` to logging the stop before it is shown and the answer before any way on that it allows. One
+          checks that the overlap check comes before each start `run-errand` names.
 
 ### `[ ]` **6.3 Update the strategies and the reference text — D4.2**
 
