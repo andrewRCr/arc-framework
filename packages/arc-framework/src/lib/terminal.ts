@@ -68,7 +68,8 @@ export function cancel(...args: Parameters<typeof clack.cancel>): void {
 }
 
 function spinnerOutput(output: Writable): Writable {
-  if (!(output as Partial<WriteStream>).isTTY) return output;
+  const terminal = output as Partial<WriteStream>;
+  if (!terminal.isTTY) return output;
 
   let pendingRedraw = "";
   const frames = new Writable({
@@ -87,13 +88,21 @@ function spinnerOutput(output: Writable): Writable {
       done();
     },
   });
-  const writeFrame = frames.write.bind(frames);
-  // Readline needs live terminal dimensions and the original stream's resize events
-  return new Proxy(output, { get(stream, property): unknown {
-    if (property === "write") return writeFrame;
-    const value: unknown = Reflect.get(stream, property);
-    return typeof value === "function" ? value.bind(stream) : value;
-  } });
+  Object.defineProperties(frames, {
+    isTTY: { get: () => terminal.isTTY },
+    columns: { get: () => terminal.columns },
+    rows: { get: () => terminal.rows },
+  });
+
+  // Readline subscribes on start and removes its listener on close, which bounds the resize relay
+  const resize = () => { frames.emit("resize"); };
+  frames.on("newListener", (event) => {
+    if (event === "resize" && frames.listenerCount(event) === 0) output.on(event, resize);
+  });
+  frames.on("removeListener", (event) => {
+    if (event === "resize" && frames.listenerCount(event) === 0) output.off(event, resize);
+  });
+  return frames;
 }
 
 type SpinnerOptions = NonNullable<Parameters<typeof clack.spinner>[0]> & {

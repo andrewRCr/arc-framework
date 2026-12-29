@@ -93,22 +93,39 @@ describe("terminal presentation", () => {
     }
   });
 
-  it("reads live terminal dimensions on resize and releases the listener on clear", () => {
+  it("redraws and handles resize with an immutable output write method", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const readColumns = vi.fn(() => 42);
-    const output = new Writable({ write(_chunk, _encoding, done) { done(); } });
+    const writes: string[] = [];
+    const output = new Writable({ write(chunk, _encoding, done) {
+      writes.push(String(chunk));
+      done();
+    } });
     Object.defineProperties(output, {
       isTTY: { value: true },
       columns: { get: readColumns },
+      write: { value: output.write },
     });
-    const progress = p.spinner({ output, withGuide: false });
-    progress.start("Starting");
+    const progress = p.spinner({ output, delay: 10, withGuide: false });
 
+    let started = false;
     try {
+      progress.start("Starting");
+      started = true;
+      vi.advanceTimersByTime(10);
       readColumns.mockReturnValue(80).mockClear();
       expect(output.emit("resize")).toBe(true);
       expect(readColumns).toHaveBeenCalled();
+
+      writes.length = 0;
+      progress.message("Working");
+      vi.advanceTimersByTime(10);
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toContain("\u001b[1G\u001b[J");
+      expect(writes[0]).toContain("Working");
     } finally {
-      progress.clear();
+      try { if (started) progress.clear(); }
+      finally { vi.useRealTimers(); }
     }
     expect(output.listenerCount("resize")).toBe(0);
   });
