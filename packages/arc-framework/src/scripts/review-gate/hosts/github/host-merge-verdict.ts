@@ -4,14 +4,15 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { GitObjectIdSchema } from "../../core/gate-contract-v2-schema.js";
-import type {
-  HostMergeReading,
-  HostMergeTarget,
-  HostMergeVerdict,
-  HostMergeVerdictPort,
+import {
+  RECOMPUTATION_PAUSE_MS,
+  type HostMergeReading,
+  type HostMergeTarget,
+  type HostMergeVerdict,
+  type HostMergeVerdictPort,
 } from "../../host-merge-verdict.js";
 import { runGhRead, type HostedProcessRunner } from "../../hosted/gh-process.js";
-import { MAX_PULL_READS, RECOMPUTATION_PAUSE_MS } from "./merge-observation.js";
+import { MAX_PULL_READS } from "./merge-observation.js";
 
 const PullCoordinatesSchema = z.object({
   number: z.number().int().positive(),

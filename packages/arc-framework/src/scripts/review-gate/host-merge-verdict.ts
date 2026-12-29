@@ -5,6 +5,9 @@ import { z } from "zod";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import type { MergeMethod } from "./merge-method.js";
 
+/** pause in milliseconds between merge verdict reads */
+export const RECOMPUTATION_PAUSE_MS = 2_000;
+
 /** the host's verdict in ARC's words */
 export const HostMergeVerdictSchema = z.enum(["allowed", "held", "behind", "conflicted", "pending", "unrecognized"]);
 

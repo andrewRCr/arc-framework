@@ -253,6 +253,53 @@ function issueComment(value: unknown, path: string): HostedGitHubIssueComment {
   };
 }
 
+async function readHosted(
+  runner: HostedProcessRunner, args: string[], options?: { signal?: AbortSignal },
+): Promise<string> {
+  try {
+    const call = args[0] === "graphql" ? "GraphQL hosted-review query" : `GET ${args[0] ?? "unknown"}`;
+    return (await runGhRead(runner, call, ["api", ...args], options)).stdout;
+  } catch (error) {
+    return readFailure(error);
+  }
+}
+
+const threadCommentFields = "id fullDatabaseId body url path line originalLine commit{oid} "
+  + "pullRequestReview{id} replyTo{pullRequestReview{id}} "
+  + "author{... on User{databaseId} ... on Bot{databaseId}}";
+
+/** read the initial comment pages for every review thread in host order */
+export async function readGhReviewThreadPages(
+  runner: HostedProcessRunner, target: Pick<HostedTarget, "repository" | "pullRequest">, options?: { signal?: AbortSignal },
+): Promise<unknown[]> {
+  const query = `query($owner:String!,$repo:String!,$number:Int!,$threadCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100,after:$threadCursor){nodes{id isResolved comments(first:100){nodes{${threadCommentFields}} pageInfo{hasNextPage endCursor}}} pageInfo{hasNextPage endCursor}}}}}`;
+  const [owner, repo] = target.repository.split("/");
+  const threadNodes: unknown[] = [];
+  const seenThreadCursors = new Set<string>();
+  let threadCursor: string | null = null;
+  do {
+    const output = await readHosted(runner, [
+      "graphql",
+      "--raw-field", `query=${query}`,
+      "-F", `owner=${owner ?? ""}`,
+      "-F", `repo=${repo ?? ""}`,
+      "-F", `number=${target.pullRequest}`,
+      ...(threadCursor === null ? [] : ["-F", `threadCursor=${threadCursor}`]),
+    ], options);
+    const data = record(parse(output, "threads"), "threads");
+    const repository = record(record(data.data, "threads.data").repository, "threads.data.repository");
+    const pull = record(repository.pullRequest, "threads.data.repository.pullRequest");
+    const page = connectionPage(pull.reviewThreads, "threads.reviewThreads");
+    threadNodes.push(...page.nodes);
+    threadCursor = page.nextCursor;
+    if (threadCursor !== null && seenThreadCursors.has(threadCursor)) {
+      throw new HostedGitHubReadError("terminal-failure", "threads: repeated pagination cursor");
+    }
+    if (threadCursor !== null) seenThreadCursors.add(threadCursor);
+  } while (threadCursor !== null);
+  return threadNodes;
+}
+
 /** Developer-authenticated GitHub reads and mutations for hosted review. */
 export class GhHostedReviewPort implements HostedGitHubPort, HostedReviewDismissalPort {
   private readonly runner: HostedProcessRunner;
@@ -261,13 +308,8 @@ export class GhHostedReviewPort implements HostedGitHubPort, HostedReviewDismiss
     this.runner = runner;
   }
 
-  private async read(args: string[], options?: { signal?: AbortSignal }): Promise<string> {
-    try {
-      const call = args[0] === "graphql" ? "GraphQL hosted-review query" : `GET ${args[0] ?? "unknown"}`;
-      return (await runGhRead(this.runner, call, ["api", ...args], options)).stdout;
-    } catch (error) {
-      return readFailure(error);
-    }
+  private read(args: string[], options?: { signal?: AbortSignal }): Promise<string> {
+    return readHosted(this.runner, args, options);
   }
 
   async currentActorIdentity(): Promise<string> {
@@ -430,36 +472,8 @@ export class GhHostedReviewPort implements HostedGitHubPort, HostedReviewDismiss
   }
 
   async readThreads(target: HostedTarget, options?: { signal?: AbortSignal }): Promise<HostedGitHubThread[]> {
-    const commentFields = "id fullDatabaseId body url path line originalLine commit{oid} "
-      + "pullRequestReview{id} replyTo{pullRequestReview{id}} "
-      + "author{... on User{databaseId} ... on Bot{databaseId}}";
-    const query = `query($owner:String!,$repo:String!,$number:Int!,$threadCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100,after:$threadCursor){nodes{id isResolved comments(first:100){nodes{${commentFields}} pageInfo{hasNextPage endCursor}}} pageInfo{hasNextPage endCursor}}}}}`;
-    const commentQuery = `query($id:ID!,$commentCursor:String){node(id:$id){... on PullRequestReviewThread{id comments(first:100,after:$commentCursor){nodes{${commentFields}} pageInfo{hasNextPage endCursor}}}}}`;
-    const [owner, repo] = target.repository.split("/");
-    const threadNodes: unknown[] = [];
-    const seenThreadCursors = new Set<string>();
-    let threadCursor: string | null = null;
-    do {
-      const output = await this.read([
-        "graphql",
-        "--raw-field", `query=${query}`,
-        "-F", `owner=${owner ?? ""}`,
-        "-F", `repo=${repo ?? ""}`,
-        "-F", `number=${target.pullRequest}`,
-        ...(threadCursor === null ? [] : ["-F", `threadCursor=${threadCursor}`]),
-      ], options);
-      const data = record(parse(output, "threads"), "threads");
-      const repository = record(record(data.data, "threads.data").repository, "threads.data.repository");
-      const pull = record(repository.pullRequest, "threads.data.repository.pullRequest");
-      const page = connectionPage(pull.reviewThreads, "threads.reviewThreads");
-      threadNodes.push(...page.nodes);
-      threadCursor = page.nextCursor;
-      if (threadCursor !== null && seenThreadCursors.has(threadCursor)) {
-        throw new HostedGitHubReadError("terminal-failure", "threads: repeated pagination cursor");
-      }
-      if (threadCursor !== null) seenThreadCursors.add(threadCursor);
-    } while (threadCursor !== null);
-
+    const threadNodes = await readGhReviewThreadPages(this.runner, target, options);
+    const commentQuery = `query($id:ID!,$commentCursor:String){node(id:$id){... on PullRequestReviewThread{id comments(first:100,after:$commentCursor){nodes{${threadCommentFields}} pageInfo{hasNextPage endCursor}}}}}`;
     const result: HostedGitHubThread[] = [];
     for (const [index, node] of threadNodes.entries()) {
       const thread = record(node, `threads[${index}]`);
