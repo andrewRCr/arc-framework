@@ -88,3 +88,27 @@ states decisions and moves how the code carries them out under `## For the spec`
 were against passages that described mechanism. No second fix-check round ran, and pass 2 was not run. The pass is
 recorded, with this round, as pass 1 of 2 with the stop reason re-entered. Both looks' 40 findings stay here until a
 fresh loop's first pass has taken them as context.
+
+**Settled in shaping, after the loop ended.** ARC changes a direction document by itself in three cases and no others:
+it removes an entry when every unit it names has shipped, rewrites a name at a rename, and at a split adds every unit
+the work went to, new or existing. A landing never waits on the document: a removal that cannot be made leaves the
+landing standing and a flag. A rename or a split updates the document as part of the act and is refused with a remedy
+when it cannot, which replaces the round's answer to R1-F6 and R1-F9 that every change is a separate write afterwards:
+an update missed at an extraction could not be found later, since an extraction leaves no lineage record
+(`prepareDecomposeLineage` runs only for a retirement). A personal document changes only by its owner's own acts, and
+nothing about one of its entries is written anywhere shared. In doubt ARC changes nothing and flags it.
+
+Two limits were accepted in place of more machinery. Someone else's extraction is not seen in a personal document, so
+that entry leaves when the origin ships; this replaces the flag proposed for R1-F7, which could not be grounded, and a
+reader of split history for housekeeping was set aside. An outcome that a merge brings back returns as its heading
+alone, with the order marked unconfirmed (R1-F13). Also set aside: ARC changing nothing by itself, which gives up the
+third success signal, and a flag at a split in place of the added names, which leaves the extraction case open.
+
+R1-F1 after its deferral: the Errand `stale-save-base-search` bounds a stale save to how far the copy is behind, and is
+accepted as the prerequisite as it stands. What it leaves is a stated limit in the draft: Git still lists every version,
+and a base the store cannot find costs one full read with the edit kept. A cut-off was set aside, because it would stop
+saves that merge today when their copy is further behind than the limit.
+
+The re-entry read left the unit as it was: Heavy, and one unit. One correction to the record of pass 1: its note on
+R1-F9 names `prepareCurrentWrites`, and the function that refuses a whole batch on a version conflict is
+`prepareCapturedWrites`.
