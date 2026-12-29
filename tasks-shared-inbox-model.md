@@ -668,7 +668,7 @@ area and any wait.
         - Advise citing an entry by its ID rather than by its inbox, and running housekeeping before someone leaves a
           project.
 
-### `[ ]` **6.2 The decision record and its two pointers**
+### `[x]` **6.2 The decision record and its two pointers**
 
 - _Goal:_ A later reader finds in one record what each place means, how entries leave it, and why.
 
