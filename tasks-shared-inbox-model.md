@@ -520,17 +520,17 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 - _Outcome:_ `run-errand.md` had to stay within the size one read returns, so text in it that repeated or explained other
   rules went. The Errand a session has already agreed to run next is checked against the code too.
 
-### `[ ]` **5.6 Work counts, and the build before this one**
+### `[x]` **5.6 Work counts, and the build before this one**
 
 - _Goal:_ The new reads cost nothing that grows with finished work, and a checkout still on the older build keeps
   working beside this one.
 
-    - `[ ]` **5.6.a Count the work of the new reads**
+    - `[x]` **5.6.a Count the work of the new reads**
         - Each of the four does the same work at both sizes, and no recorded row changed. The small project has one
           finished unit, since a store with none reads one directory fewer.
         - The test also counts the objects read from Git, which `batch-read.ts` now reports to a listener.
 
-    - `[ ]` **5.6.b Run the build before this one against these lists**
+    - `[x]` **5.6.b Run the build before this one against these lists**
         - Run from the merge base, `c8cdf18f03`, against one store that both builds wrote. It listed, moved and started
           entries, and its Errands and ours opened each other's.
         - The five fields: kept as ordinary lines, and `Created` was reset on a move.
