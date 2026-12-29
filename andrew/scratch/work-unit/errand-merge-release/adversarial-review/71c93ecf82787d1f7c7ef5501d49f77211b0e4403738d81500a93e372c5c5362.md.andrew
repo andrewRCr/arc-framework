@@ -1,0 +1,96 @@
+findings:
+  - title: The close entry still cannot show which admission led to the landing
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:102–115"
+    evidence: >-
+      The draft makes the close entry cite the act entry, then leaves retries and outside merges to a future amendment.
+      D2.4 in review-inputs/spec-autonomy-levels.md allows multiple act entries for the same target, and D3.12 handles
+      outside merges through `arc errand close`. `runErrandMerge` can return an unknown outcome and later enter the
+      already-landed path at packages/arc-framework/src/scripts/integration/errand-merge.ts:569–573,815–878.
+      `closeMergedGeneration` passes the target and landing SHA at lines 296–315. In review-probes/fold-source.mjs,
+      an admitted attempt and an outside merge gave that function identical landing facts.
+    rationale: >-
+      A close could credit the latest admission, credit the first one, or record the landing without attributing it
+      to either. Those choices change what the log proves about the person's approval and the checks that preceded
+      the landing. The shared record type leaves that decision open.
+    fails: Closure of F4 and propagation into the shared close contract.
+
+  - title: The request rule leaves different meanings of ambiguity on the merge path
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:65–69,135–139"
+    evidence: >-
+      `checkActTarget` requires branch resolution before `errandMergeContinuation` can supply a PR number
+      (packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:38–51,128–135,192–219).
+      `classifyCandidates` counts same-base candidates in all states. In
+      packages/arc-framework/src/scripts/integration/merge-composition.ts:242–261,409–447, `refreshTarget` finds the
+      pinned open number, while `readMerged` uses the branch resolver and returns false on ambiguity.
+      The probe in review-probes/fold-source.mjs accepted a pinned open PR alongside a closed PR at refresh, but
+      reported ambiguity at branch resolution. With the pinned PR merged, the closed sibling prevented re-entry
+      from recognizing the landing.
+    rationale: >-
+      The draft places the preserve-and-halt rule in the merge command. Initial ambiguity can prevent that command
+      from being composed, the same ambiguity lets a pinned open target through refresh, and it can prevent close
+      after a confirmed landing. The draft needs to say which observations preserve the word and which govern
+      recognition of an already-landed request.
+    fails: Closure of F3, behavioral grounding, and propagation through re-entry.
+
+  - title: The queue approval still describes an older set of merge conditions
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:112–115,127–136,156–161"
+    evidence: >-
+      The draft shares the required-check minimum and comparison with the host policy shown at confirmation.
+      Its amendment list updates the autonomy spec's Prerequisites and D3.11 for the three asks. The prerequisite
+      at review-inputs/spec-autonomy-levels.md:75–81 still enumerates `required checks green`, and D2.8 and D3.11
+      use that conditions contract. `readRequiredChecks` can use `projectPublishedHeadRuns` with an empty
+      configured set (packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:352–361).
+      The probe returned green for a successful optional workflow under an empty required-check policy.
+    rationale: >-
+      A queue confirmation built from the upstream list could offer a merge in a repository the draft makes
+      ineligible, and could omit the host-policy baseline the merge must later compare. Both steps need a single
+      governing rule for what is shown and checked.
+    fails: Propagation and completeness of F2 and F5.
+
+  - title: The size rule leaves unchanged-source copies open to two counts
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:129–131"
+    evidence: >-
+      review-inputs/draft-as-checked.md:283–284 named `resolveChangeStats`. The revised condition specifies the
+      merge base and says to detect copies. `resolveChangeStats` explicitly uses `--find-copies-harder`
+      (packages/arc-framework/src/lib/change-stats.ts:148–168). In review-probes/fold-size.py, Git counted a
+      451-line copy of an unchanged file as 451 additions with `-M -C` and zero with `--find-copies-harder`.
+    rationale: >-
+      Both implementations use Git copy detection and can apply their convention consistently at the offer,
+      merge and replay. They disagree on eligibility at the 400-line limit. The choice of whether unchanged
+      files are eligible copy sources belongs in the condition.
+    fails: Closure of F7 and the draft decision boundary.
+
+  - title: Ownership of the shared merge record moved under For the spec
+    severity: minor
+    locus: ".arc/active/current/draft-errand-merge-release.md:102–115,287–289"
+    evidence: >-
+      review-inputs/draft-as-checked.md:101–110 assigned the admission entry to this unit. The revised body
+      adopts the shared act and close entries, and only the note at lines 287–289 assigns their build to whichever
+      unit lands first. review-inputs/cohort-approval-flow-refinement.md:20–37 allows either landing order.
+      .arc/system/workflows/arc/draft-design.md:108–117 explicitly treats unit ownership as a draft decision.
+    rationale: >-
+      Landing order changes which unit must ship the shared writes. The ownership rule belongs beside the
+      shared record decision so each unit can plan its delivery against it.
+    fails: New failure from F4 at the draft decision boundary.
+
+withstood:
+  - >-
+    The revised findings-ask rule accepts the stored evidence for fixes, local same-head responses, and hosted
+    no-fix responses. The archive probe found hosted approvals with complete receipts and no performance entry.
+    The replay now seeds words at the heads left by the answers. Its historical verdicts could not be rerun
+    because the raw replay records were unavailable.
+  - >-
+    The first-step rule distinguishes zero required checks from a configured check that has yet to report.
+    The second-step exceptions explicitly exclude the first step's no-grant condition.
+  - >-
+    The cost rule now names `archivedFolders` at the function level. The command-wide activation bound reaches
+    publication and lifecycle callers as well as divergent archive merges.
+  - >-
+    The withdrawal limit matches the separation between ARC state publication and the host merge. The revised
+    text drops the claim that shared-store admission would close that window.
+
+verdict: "Andrew, the changes do not all hold at fold scope. Runner independent. No session files loaded."
