@@ -141,19 +141,16 @@ that then lands under that approval or says what holds it.
 - _Goal:_ One command waits exactly as long as an unfinished check is all that holds a merge, and hands back anything
   else at once.
 
-    - `arc review checks await` gains `--for-merge`, with its help text. With it, the wait polls `readHostMerge` inside
-      `boundedWait`, under today's limits. `ChecksAwaitResultSchema` gains `settled / complete`, which carries the
-      verdict and the findings, and its `failed` result can carry them too, with the command. The command
-      `continueChecksAwait` prints keeps the option, and so does the one that `handlers/review.ts` builds when the wait
-      itself fails.
-    - It is given no branch, so it reads the rules for the branch the verdict names.
-    - Build `test-first` (one behavior at a time):
-        - it goes on while an unfinished check is alone, or while the host is computing or cannot be read
-        - it ends as `settled` on every other verdict and finding
-        - a failed check that holds the merge gives `failed / stop` with its logs, the verdict, every other finding and
-          the command to wait again; a changed head gives today's result
-        - at the limit it gives `pending / await` or `unavailable / retry`, as D4's table says
-        - without the option, its requests and results are today's
+    - `arc review checks await --for-merge` polls `readHostMerge` through `scripts/review-gate/host-merge-await.ts`,
+      under the wait's own limits. It goes on while an unfinished check is all that holds the merge, or while the host is
+      computing or cannot be read, and ends at once on anything else.
+    - `settled / complete` carries the verdict and the findings, and leaves the decision to the next command. A failed
+      check that holds the merge gives `failed / stop` with its logs, the verdict, the other findings and the command to
+      wait again.
+    - It is given no branch, so it reads the rules of the branch the host reports, and a retarget during the wait only
+      makes it read again. Every command it prints keeps the option and the call's own limits.
+    - `RequiredCheckSchema` and `HostHoldFindingSchema` moved to modules of their own, which the wait's result needs.
+    - Without the option, the wait's requests, results and printed commands are what they were.
 
 ### `[ ]` **2.3 The checkpoint asks the host last — D2, D4, D6**
 
