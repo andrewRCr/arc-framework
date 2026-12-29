@@ -19,7 +19,7 @@
 
 - **Next Action:** Wait for `errand-merge-release`'s draft to be approved, then fit D3.11 and Task 5.5 to it
 
-- **State at Handoff:** `07c9479e8cdb2d24a99c999ceadabee519d7c4c4`
+- **State at Handoff:** `1002d7bf0164d6179a979856ce7fac4dd9342577`
 - **Commit at Handoff:** `35d17768d74533e383ace1f0b49f7ec2ad1c8269`
 
 - **PR URL:** [none]
