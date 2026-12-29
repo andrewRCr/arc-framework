@@ -1,0 +1,156 @@
+You are performing one fresh adversarial-review pass over a finished specification that was amended after its last review.
+Read the whole specification, not only what the amendment changed.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none.
+
+You are at the root of a disposable clone, detached at commit c347b88f4aedde7de208ab03df52494847773985 of the branch
+`feat/review-orchestration-right-sizing`, which holds `main`. All paths are relative to it. That branch has not landed yet;
+the specification is written against its code. The planning files listed under Artifacts are copied in and belong to no
+commit, and so is `review-inputs/`.
+
+Goal:
+Attack the specification. Answer the gate question: is it ready to be approved as the design its task list will be
+built from and validated against?
+
+Rubric (read each method file before forming any finding):
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`
+- `.arc/system/methods/spec-review.md`, at the `detailed` form, whole: its common reader checks, coherence, grounding
+  through `.arc/system/methods/source-grounding.md` at `artifact` scope, ADR dispositions, and the `Novel` overlay.
+- Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model, mapped by each method's
+  own interpretation.
+
+Artifacts (read them directly before forming any finding):
+- The specification under audit: `.arc/active/current/spec-autonomy-levels.md`
+- Its upstream draft is retired, and the specification has to stand without it.
+- What the amendment changed, old text and new: `review-inputs/amendment-changes.md`. The log rows A1 to A5 are in the
+  specification's last section.
+- Coverage fact: no independent reader has read the text of A1 to A5, or six short additions made as the specification was
+  finalized, in D1.6, D2.7, D3.3, D3.9 (two) and D4.4.
+- Contracts the spec expects from work that has not shipped. They describe planned behavior and are not evidence of what
+  the code at this commit does:
+  - `.arc/active/in-flight/design-units/review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`, whose
+    code is in this checkout: where the two differ, the code is the evidence
+  - `.arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md`, not built
+  - `.arc/backlog/planned/approval-flow-refinement/errand-merge-release/draft-errand-merge-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/errand-review-release/draft-errand-review-release.md`
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- Governing project text: `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`,
+  `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `.arc/system/workflows/arc/supplemental/run-errand.md`, and ADR-001, ADR-016, ADR-018, ADR-030, ADR-047, ADR-049 and ADR-051
+  under `.arc/reference/adr/`.
+- Source: `packages/arc-framework/src/`, with `lib/store/`, `lib/errand/`, `lib/inbox/`, `lib/config/`,
+  `lib/release/`, `lib/recover/`, `commands/agenda/`, `scripts/review-gate/` and `scripts/integration/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior findings.
+
+Prior findings and fixes:
+Recorded history, supplied as context and never as the search frontier. These are the findings of this specification's last
+complete pass and of the checks of its fixes, as their reviewers reported them, without the answers they received. The
+fixes are in the text you are reading. Section and line numbers refer to the text as it then stood. A finding listed here
+may be settled, may still stand, or may have been judged not worth settling: judge the current text on its own.
+
+Last complete pass (22 findings):
+- [critical] A withdrawn queue grant can be recreated by replaying its original confirmation — spec-autonomy-levels.md D2.2 lines 381–390, D2.6, D2.8 lines 590–592, D3.4 and SC7
+- [critical] The start batch can consume an entry grant that became conflicted after preparation — spec-autonomy-levels.md D2.3 lines 449–452, D3.5 lines 741–747 and Testing
+- [critical] An ordinary end from another clone can still be lost through a discardable log conflict — spec-autonomy-levels.md D2.1, D2.3 lines 429–452, D2.5 lines 484–486, Alternatives lines 1062–1073 and SC9
+- [critical] Ending a grant after its commit can leave publication with no approval — spec-autonomy-levels.md D2.4 lines 459–466, D2.7 lines 561–564, D3.7, D3.10 and D3.12
+- [critical] A reversal settles the recorded debt before the required correction has been made — spec-autonomy-levels.md D2.4, D2.5 lines 497–508, D3.8, D3.10 lines 877–880, D3.11 and SC13
+- [major] The ordinary leave-and-resume protocol does not establish a single running clone — spec-autonomy-levels.md D2.3 lines 429–452, D2.11, Alternatives lines 1068–1069 and SC9
+- [major] A clean handoff can lose the pending review even when the first clone has stopped — spec-autonomy-levels.md D2.3 lines 438–444, D2.11, D3.11 lines 895–897, D3.12 and SC9
+- [major] Distinct log IDs allow contradictory answers to settle the same decision — spec-autonomy-levels.md D2.4 lines 479–480, D2.5 lines 484–515, D2.6 and Refusals and recovery
+- [major] Automatic queue continuation checks which entry is offered without requiring its approval still to hold — spec-autonomy-levels.md D3.4, D3.5 lines 741–767, Testing lines 1155–1157 and SC11
+- [major] Publication does not establish which change request may become the grant's first request — spec-autonomy-levels.md Prerequisites lines 61–66, D2.2 lines 395–411, D2.3 and D3.7
+- [major] The conditions shown for an advance merge can change without a new approval — spec-autonomy-levels.md Prerequisites lines 67–72, D2.2, D2.3, D2.8 line 600 and D3.11
+- [major] The no-grant merge boundary contradicts the change-gate advance approval it must preserve — spec-autonomy-levels.md D2.4, D2.7 lines 561–564, D3.1, D3.11 lines 899–902 and SC6
+- [major] Suspended and unreadable grants have no consistent route through the promised ordinary stops — spec-autonomy-levels.md D2.1, D2.3, D2.4 lines 459–466, D2.6 lines 536–543 and Refusals and recovery lines 1121–1129
+- [major] A typed base reconcile creates a commit outside the specified commit admission and logging path — spec-autonomy-levels.md D1.5, D2.4, D2.5 line 493, D2.6, D3.2 and D3.6
+- [major] A push setting cannot reliably provide the advertised hold on publication — spec-autonomy-levels.md Terms lines 45–46, D2.2 lines 401–409, D3.6–D3.7 and Alternatives lines 1076–1077
+- [major] The planned always-on commit command and the autonomy verbs disagree about who accepts a held commit — spec-autonomy-levels.md Prerequisites lines 84–86, D2.4–D2.7, D3.6 and D4.5
+- [major] Promotion carries provisional work into a design unit with no continuing settlement mechanism — spec-autonomy-levels.md Non-Goals lines 105–106, D2.5 lines 497–508, D2.9, D3.12 lines 914–916 and SC13
+- [major] The recovery summary omits the approved plan and open-span history needed for the agent's own decisions — spec-autonomy-levels.md D2.9, D3.3, D3.8–D3.9, Alternatives lines 1080–1081 and SC16
+- [major] The archive allowance violates the history-growth rule even when grant and log bodies are never read — spec-autonomy-levels.md Prerequisites lines 79–83, D2.10 lines 636–654, Performance and SC17
+- [major] The proposed work-item storage paths overlap the currently admitted companion namespace — spec-autonomy-levels.md D2.1 lines 347–366, D4.5 and Rollout and compatibility
+- [major] The model omits the approved-spec coordinate for design-delegated authority — spec-autonomy-levels.md Goals lines 98–99, D1.1–D1.3, D2.2–D2.3 and D4.4
+- [minor] The ADR inventory gives an unsupported blanket disposition to remaining model decisions — spec-autonomy-levels.md D4.4 lines 995–1007
+Fix check 1 (11 findings):
+- [critical] Ending a grant before the first review leaves no approval route for that review — spec-after.md D2.4, D2.6–D2.7, D3.7 and criterion 10
+- [critical] Discarding a conflict can restore a grant without a resume decision — spec-after.md D2.3 lines 425–458 and Refusals and recovery
+- [major] Ending a grant after a protection downgrade does not restore the ordinary Errand path — spec-after.md D2.3 lines 421–428, D3.12 and Refusals and recovery lines 1160–1172
+- [major] The always-on commit call is required both to consume and to refuse an unanswered stop — spec-after.md D2.4 lines 465–480, D2.6 lines 550–552, D3.6 lines 814–816 and criterion 10
+- [critical] A racing reversal can cross promotion as archived history — spec-after.md D2.5 lines 509–516, D3.12 lines 951–955 and criterion 13
+- [major] The reversal rule does not cover an uncommitted choice or a correction removed from the branch — spec-after.md D2.5 lines 509–511, D3.8 lines 845–849 and criterion 13
+- [major] A same-named fork branch can satisfy the stated publication check — spec-after.md D2.2 lines 395–396 and D3.7 lines 830–831
+- [major] A branch push released by a grant has no specified admission check of its own — spec-after.md D2.3–D2.4, D3.2, D3.6–D3.7 and Authority and trust
+- [major] Merge-policy drift before opening an Errand has two specified outcomes — spec-after.md D2.2 lines 385–399, D3.5 lines 765–793 and D3.11 lines 923–928
+- [major] The archive exception omits the format metadata that projection reads — spec-after.md D2.10 lines 666–673 and criterion 17
+- [major] Design delegation needs a binding point for the first approved design — spec-after.md D1.1–D1.4, D2.2 lines 385–399, D2.3 and D2.8
+Fix check 2 (6 findings):
+- [critical] Grant withdrawal can strand the first hosted review after publication — review-inputs/spec-after.md D2.4, D2.7, D3.7, Testing, and criterion 10
+- [critical] A reversal answer can settle a correction that has disappeared — review-inputs/spec-after.md D2.5–D2.6, D3.10, and criterion 13
+- [major] Dropping the only uncommitted change can close the Errand with a reversal still owed — review-inputs/spec-after.md D2.5, D3.8, D3.12 Nothing changed, and Testing
+- [major] Promotion can accept a correction without recording it as design-unit work — review-inputs/spec-after.md D3.12 Promoted to a design unit, D4.2, and criterion 13
+- [major] The always-on push can replay against a different head under the same grant — review-inputs/spec-after.md D2.2, D2.4, and D3.6
+- [major] The commit-first rollout leaves grant-released pushes between two rules — review-inputs/spec-after.md Prerequisites, D2.4, and D3.6
+Fix check 3 (4 findings):
+- [major] Criterion 10 still requires another approval for a fix read the Owner already authorized — review-inputs/spec-after.md D2.7, Testing, and criterion 10
+- [critical] A renewed advance merge can pass before the reversal it depends on — review-inputs/spec-after.md D2.5, D3.10–D3.11, and Testing
+- [major] A reversal first given in the promotion reply can leave with the Errand — review-inputs/spec-after.md D2.5, D3.12 Promoted to a design unit, D4.2, and criterion 13
+- [major] The interim still ties branch-push permission to the commit settings — review-inputs/spec-after.md D2.4, D3.6 The interim, and D3.7
+Fix check 4 (2 findings):
+- [critical] A held correction commit can rearm an advance merge for the uncorrected head — review-inputs/spec-after.md D2.5, D3.6, D3.11, and Testing
+- [major] Promotion admission can lose an unperformed reversal on re-entry — review-inputs/spec-after.md D2.5, D3.12, D4.2, Refusals, and criterion 13
+Fix check 5 (2 findings):
+- [major] The post-reversal fallback can ask to merge the uncorrected head — review-inputs/spec-after.md D2.4, D2.5, D3.10–D3.11, Refusals, and Testing
+- [major] The shared advance-approval contract still allows renewal after reversal — review-inputs/spec-after.md D2.5, D3.11, D4.2, and D4.4
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Change no file under review and no source. Run focused, non-mutating
+probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
