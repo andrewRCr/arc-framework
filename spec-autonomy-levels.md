@@ -901,14 +901,15 @@ Each goes by the setting as it stands when it is made, and nothing about it is r
 push is asked for only where there is something to send. What `arc sync` sends goes by that command's own reading of the
 push setting, as today (`decideWorktree`).
 
-**The interim.** Today the wrapper refuses under `manual` whatever set it, the default included (`checkInterlock`), and
-each command that prints a push asks for approval under any value but `on-workflow`. So until the commit command is
-always on, a grant releases a commit only where a person chose a commit setting that releases task commits. It releases
-a push only where they chose `arc.pushInterlock: on-workflow`, whatever the commit setting is. The wrapper opt-in
-(`arc.releaseOptedIn`) decides which command runs and never whether one may (`resolveReleaseRouting`; A18). Without it
-the command is plain Git, and the harness may still prompt. At settings nobody chose, a granted Errand still stops at
-its first commit. The confirmation says so before the person answers. Each later commit stops as well, and the rest of
-the run goes on under the same grant to its merge ask.
+**The interim.** Today the wrapper refuses under `manual` whatever set it, the default included (`checkInterlock`). The
+push before a change request opens and the one after a resolved conflict are each marked as needing approval under any
+value but `on-workflow` (`workflowPush`, `planConflictPush`). So until the commit command is always on, a grant releases
+a commit only where a person chose a commit setting that releases task commits. It releases a push only where they chose
+`arc.pushInterlock: on-workflow`, whatever the commit setting is. The wrapper opt-in (`arc.releaseOptedIn`) decides
+which command runs and never whether one may (`resolveReleaseRouting`; A18). Without it the command is plain Git, and
+the harness may still prompt. At settings nobody chose, a granted Errand still stops at its first commit. The
+confirmation says so before the person answers. Each later commit stops as well, and the rest of the run goes on under
+the same grant to its merge ask.
 
 Each half of the interim ends with its own command (A7): commits once the commit command is always on, and pushes once
 the push command is. Whichever lands second, that command's change or this one, applies the rule in place of that half.
