@@ -442,7 +442,14 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
 - **Fix check, round 2 since pass 2:** 1 major and 5 minor, all fixed, and all in text that round 1 added. The major one
   was a sentence that let a failed check both end a merge given ahead and leave it standing. The rule for commits and
   pushes had drawn a finding for the fourth time, so the condition behind every exception went (A18).
-- **Next:** round 3 of that fix check, and then the decision on pass 3.
+- **Fix check, round 3 since pass 2:** 5 minor. Three are fixed: D3.11 now lists everything that ends a merge given
+  ahead, in place of what does not, since that rule had drawn a finding in four looks; D3.6 leaves what `arc sync` sends
+  to that command; and a claim about today's settings is cut to what the code shows. Two are left, since each takes a
+  setting changed in the middle of a run: F2, a findings report that names a commit and push the new setting then holds,
+  and F3, a push printed before that change.
+- **Paused here.** The fix checks are done. Pass 3, a complete one and the last under the limit, is agreed and runs
+  before activation, once the spec's prerequisites have landed and `errand-merge-release`'s design has settled D3.11 and
+  Task 5.5. It then reads the text that will be built.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -457,4 +464,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `92cd234a97e3533f1cb14e2a9b00182ada3e9e463e2af7aba5335f380599e092.md` and report
   `357d58127eb2558631d5c13cc5a71ef34ca412b926643ff92874a73d00c68752.md`; round 2's prompt
   `82cd7b4953304b82e16394bc670b07ba4b1b7a8353d14374e4f575d8b0190b6d.md` and report
-  `120e48eec8b8c92d70a88458f105fac785e3713c143849357236a2dc342d77ab.md`.
+  `120e48eec8b8c92d70a88458f105fac785e3713c143849357236a2dc342d77ab.md`; round 3's prompt
+  `0db8ac22dfbac9deff31428b99f9146aafdd6cebc16c4241a805db37e696fce1.md` and report
+  `81ea2b9fcdb12176a9d382a92f48d86ef82ea7eac16382cbce665fda330ceaa4.md`.
