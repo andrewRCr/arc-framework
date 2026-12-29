@@ -890,3 +890,34 @@
     - F62: a GitHub failure while an Errand's request is opened prints a retry without its input.
 - _Approach:_ one test that feeds each printed step back to its command, then fix each case at the shared builder.
 - _Captured during:_ `review-orchestration-right-sizing`'s verification.
+
+### `[ ]` **Correct the review commands' remaining wrong or missing next steps after #1664**
+
+- _Shapes:_ `§ Reachable Request Contracts`
+- _Created:_ `2026-12-29`
+- _Id:_ `4b121363`
+
+- _Observation:_ earlier findings about review commands were checked again at `c8cdf18f03`. These are still true. Each
+  leaves an agent with no usable next step, or with the wrong one. None lets unreviewed code merge.
+    - **A hosted finding that was only deferred or rejected can't be settled once the head moves.** `arc review hosted
+      settle` answers `stale-target / stop` with no remedy. Posting the reply and resolving the thread by hand, then
+      running settle again, works. Reproduced.
+    - **A hosted request interrupted before its handle is stored** makes the request, the wait and a new local review
+      refuse, without naming what ends it: a checkpoint after the head moves, or an accepted stop at the same head.
+      Reproduced.
+    - **One change can record a whole set of approved fixes as made.** The next review does read every finding in the
+      set. Reproduced with two minor findings and one fix.
+    - **A result that stopped midway can't hand over the findings it has** (`local-review-result.ts`).
+    - **`expired / rerun-review`** asks for a new review where preparing again at the same head restores the root and the
+      result can still be recorded.
+    - **After a CLI update changes the delivered guidance,** recording a result fails with no remedy. Cancel and prepare
+      a new read.
+    - **A ceiling grant given early** is stored before it is judged, so later resolves answer `invalid-override / stop`
+      until the count moves. No command lists or withdraws an ordinary grant.
+    - **Findings without approved answers, on the direct policy route,** still exit as `unexpected-failure`.
+    - **A store refusal whose remedy is text only** is replaced by "run status again".
+    - **No workflow says how to change to a local review** when a hosted reviewer never answers.
+
+- _Approach:_ take them together with `7a3ba662`, which holds the printed steps that ARC then refuses.
+
+- _Captured during:_ a recheck of earlier review findings after #1664.
