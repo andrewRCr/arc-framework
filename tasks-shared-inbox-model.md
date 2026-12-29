@@ -201,6 +201,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 
 - _Goal:_ Every removal by command, from any of the three kinds of list, has a reason that the entry's ID finds later.
 
+- _Amended in:_ 2.R (A1)
+
     - `[x]` **2.5.a Remove with a kind and a reason**
         - `remove.ts` removes entries from one list on the runner. A request whose kind, reason or `--kept` is malformed
           refuses whole. An entry already gone is `entry-gone`, with exit code 1.
@@ -221,6 +223,18 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
           `removeInboxEntry`. The removal by title, for state kept in checkout files, stays.
         - Two texts beyond the list named it: `drain-inbox.md`, which now also takes a queued capture off the queue first,
           and the 0.1.0 notes in `changelog/versions.json`. `draft-design.md` names no removal command.
+
+### `[ ]` **2.R A shared entry is not removed in favor of a personal one — D1.7**
+
+- _Goal:_ Someone who reads a shared list can always see the entry that covers a removed one (A1).
+
+    - A removal from any list but a personal inbox leaves an entry whose `--kept` names a personal one (`kept-private`),
+      and goes on with the others in its request.
+    - Build `test-first` (one behavior at a time):
+        - a removal from the project inbox and one from a design unit's list each keep a personal entry: both are left,
+          and neither list changes
+        - the remedy is followed: the personal entry moves to the project inbox and is named there, and the removal lands
+        - a personal entry is removed because a shared one covers it: it lands as before
 
 ## **Phase 3:** The queue and Errand starts
 
@@ -765,3 +779,5 @@ area and any wait.
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
 - `[ ]` Ready for integration
+
+- `[ ]` No removal from a list that others read names a personal entry as the one that stays.
