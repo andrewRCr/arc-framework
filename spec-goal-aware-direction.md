@@ -323,13 +323,21 @@ wrong base can also mark an order that needed no question, which costs one look 
 
 #### D2.4 — Conflicts
 
-An item in conflict keeps both versions, as an entry in another list does. The block prints it as conflicted with no
-state worked out, and session start passes over it. An entry without an ID, or two items with one ID, makes the whole
-document conflict (`wholeRecordRequired`), as in other lists. While a document has any unsettled conflict, ARC makes
-none of its own changes to it (§ D6.1), a landing's removal included. **Neither list ever takes a line-by-line result.**
-Today a save whose entry merge finds a conflict is merged again by lines (`mergeCheckoutBase`), as when an editor that
-was never reloaded saves a second time. That can hide the conflict and pass over the rules above. For these two lists
-the conflict is shown in the file instead, and the person settles it.
+Conflicts are kept, shown in the file and settled as the project inbox's are, with one difference: **nothing ARC stores
+for these two documents comes from a line-by-line merge.** Today a save whose entry merge finds a conflict is merged
+again by lines (`mergeCheckoutBase`), as when an editor that was never reloaded saves a second time. That can hide the
+conflict and pass over the rules above. For these two documents the conflict is shown in the file instead, and the
+person settles it. A file that already shows a conflict is still brought up to date by lines
+(`prepareConflictedRefresh`), because its markers hold one item twice.
+
+- **An item in conflict keeps both versions.** The block prints it as conflicted with no state worked out, and session
+  start passes over it.
+- **Two stored items with one ID, or a stored entry without one,** make the whole document conflict
+  (`wholeRecordRequired`). A save first gives an ID to an item that has none, and a new ID to the later of two copies in
+  its file, so the copy that stands first keeps the old one (`restoreWriteBackIds`).
+- **While ARC has stored an unsettled conflict in a document,** it makes none of its own changes to it (§ D6.1), a
+  landing's removal included. A conflict shown only in one checkout's file, after a save that clashed, is an edit still
+  waiting to be saved, and is treated as any such edit is.
 
 ### Part 3 — Storage
 
@@ -391,8 +399,9 @@ a refresh by another checkout must leave the direction files out, and the checko
 - **A refresh by another checkout neither lays a direction document nor writes this file.** The checkout's own next
   command does both.
 - **When the index holds no entry for a document the file names,** ARC lays that document again. That covers an index an
-  older build has rebuilt. The check reads nothing more, because every command start already loads the parts of the
-  index that hold `.arc/backlog` and the person's own folder (`loadProjectionGroups`).
+  older build has rebuilt, once the old direction file is gone (§ D3.5). The check reads nothing more, because every
+  command start already loads the parts of the index that hold `.arc/backlog` and the person's own folder
+  (`loadProjectionGroups`).
 - **An older build ignores the file.** Its cleanup of that folder removes only `index-<hash>` files
   (`collectPartitions`).
 
@@ -413,7 +422,7 @@ a refresh by another checkout must leave the direction files out, and the checko
 An older build shows no direction, leaves both documents as they are, and publishes neither. Its sync fetches a copy of
 the project document's ref and makes no local ref from it, and does not fetch the personal one. Going back to an older
 build needs nothing stored to be removed, since such a build reads neither ref. A checkout that goes back deletes its
-projection index, as the first limit below says, and that is the way back ADR-047 asks for.
+projection index and its direction files, as the first limit below says, and that is the way back ADR-047 asks for.
 
 Probes of older builds on disposable copies of this repository showed what follows, except for the third row, which is
 traced in the code (`visitTarget`). Tests keep every row (§ Testing):
@@ -429,9 +438,11 @@ traced in the code (`visitTarget`). Tests keep every row (§ Testing):
 **Three limits follow, and all are accepted:**
 
 - **A checkout that goes back to an older build** meets the last row. The error names nothing, and putting the file back
-  does not clear it. Removing the checkout's projection index does: the next command rebuilds it, and the direction file
-  stays on disk, owned by no record. Returning to the newer build is the other way back. A later fix to have a build
-  refuse such an entry, and not fail, is captured and is not needed first.
+  does not clear it. Deleting the checkout's projection index and its direction files does, once any edit not yet stored
+  is copied out: the next command rebuilds the index without them. If a direction file was left, the older build lists
+  it as one it cannot place. Back on the newer build, ARC reports it and asks for it to be deleted
+  (`withheldProjectionMark`), and then lays the document again. Returning to the newer build is the other way back. A
+  later fix to have a build refuse such an entry, and not fail, is captured and is not needed first.
 - **A checkout with a direction entry marked as waiting.** An index entry is marked so while the checkout holds an edit
   ARC could not store, or after a refresh that could not read the record or write the file (`prepareIndexedFile`). Until
   that clears, a save by an older build leaves the checkout's other files as they were. The checkout's own next command
@@ -496,7 +507,8 @@ nobody paused reads Now.
   prints its place in the whole order, its title and label, a line for each name, and its reason.
 - **An outcome prints its first ten entries** and how many follow. The line that says so names `arc direction`, which
   prints them all.
-- **It closes with what no entry names:** each unit running in no entry, and how many of the ready units are in none.
+- **It closes with what no entry names:** each unit running in no entry, with its flag (§ D4.6), and how many of the
+  ready units are in none.
 - **With `--json`,** the result gains `direction`: whether the document is absent, readable or unreadable; its version
   and confirmation; every outcome and entry with its ID, version, place, fields, label and flags; each name with its
   state; and what no entry names. It is never cut to ten.
@@ -547,6 +559,7 @@ A flag stands beside the item it is about and names the command or the edit that
 | `By` or `Done when` on an entry                            | Put it on the outcome                            |
 | An outcome's `By` date has passed                          | `arc entry edit` with a new date                 |
 | An outcome has no entry beneath it                         | Whether it is done, with `arc entry remove`      |
+| A unit is running in no entry of the project document      | `arc route --to project-direction`, to add one   |
 | The order is `unconfirmed`                                 | `arc direction confirm`, after reading the order |
 | A conflict                                                 | The conflict's own command                       |
 
@@ -570,14 +583,16 @@ commands have no counterpart for.
 
 Every command has a `--json` result with a registered schema. `arc inbox` refuses both list names and points to
 `arc direction`. `arc entry split`, and `arc route` with either document as a move's source or destination, are refused
-as unsupported for these lists.
+as unsupported for these lists. **Any message about one of these documents names a next step that works on that
+document.** To read an entry again that is `arc direction`, with `--personal` for the person's own, where the entry
+commands name `arc inbox` today (`changedEntry`).
 
 #### D5.1 — Adding
 
 - Standard input holds one entry or one outcome, with its heading and the fields of § D1.3. `--template` prints the
   shape.
-- **An entry's place** is `--before <entry>`, `--after <entry>` or `--under <outcome>`, which puts it last there. With
-  none of these it goes at the end of the last list.
+- **An entry's place** is `--before <entry>`, `--after <entry>` or `--under <outcome>`, which puts it last there.
+  `--under none`, or no place at all, puts it at the end of the last list.
 - **An outcome's place** is `--before <outcome>` or `--after <outcome>`. With neither it goes after the last outcome.
 - Placing an entry beside an outcome, or an outcome beside an entry, is refused as `invalid-input`.
 - **An add that names a place decides from the document as it stands at the write,** as a move does (§ D5.2). The
@@ -592,7 +607,8 @@ as unsupported for these lists.
 - `--work`, `--why`, `--by` and `--done-when` set a field, `--clear <field>` removes one, and `--text` replaces the text
   below the fields. The options other lists take, such as `--kind` or `--waits-on`, are refused here, and these are
   refused there (`keepsEntryOptions`).
-- **`--before`, `--after` and `--under` move an item.** Moving an outcome takes its entries along.
+- **`--before`, `--after` and `--under` move an item.** Moving an outcome takes its entries along. `--under none` moves
+  an entry to the end of the last list, also when that list is empty.
 - **A place is worked out in the document as it stands at the write.** The item is checked at the version given, and the
   neighbor is looked up again on each attempt. So a move beside a neighbor that has itself moved lands beside it. When
   the neighbor is gone the item is left where it was, as `place-gone`, with the reason.
@@ -815,9 +831,9 @@ decisions together, since each rests on the others:
 - an entry as an ordered piece of work under an outcome or in the last list, its `Work` naming design units as typed
   with no UID behind them (§ D1.2, § D1.4);
 - **the order kept by position through a merge, with no stored rank,** and marked unconfirmed when both copies changed
-  it (§ D2). This departs from `strategy-storage-evolution.md`, Principle 7, which gives ordered queues fractional
-  ranks. It records why: the queue is never written out as a file, while this order is changed by moving text in one, so
-  ranks would have to be recomputed from positions at every save;
+  it, unless they ended with the same one (§ D2). This departs from `strategy-storage-evolution.md`, Principle 7, which
+  gives ordered queues fractional ranks. It records why: the queue is never written out as a file, while this order is
+  changed by moving text in one, so ranks would have to be recomputed from positions at every save;
 - state, waits and the labels read from the records and never typed (§ D4);
 - the three changes ARC makes by itself, that no act waits on a document, and that in doubt ARC changes nothing (§ D6);
 - an entry leaving when delivered or dropped, with no log in the document (§ D6.2, § D5.3);
@@ -918,19 +934,21 @@ would leave the first half with delivered entries that nobody removes, although 
 By the project's rule, a change must not add work that grows with a project's history to session start, `arc status`,
 `arc inbox`, `arc save`, `arc sync` or a projection refresh.
 
-| Where                             | What is added                                                                                        | What it grows with                         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Each command start, write or sync | Comparing two ref tips already read                                                                  | Nothing                                    |
-| A checkout after a change         | One record read and one file for each document that changed                                          | The document's size                        |
-| `arc status --project`            | One record read, one for each open conflict, and one task-list read for each unit building and named | Entries, open conflicts, units being built |
-| Session start on a design unit    | One record read, or two with a personal document, and one for each open conflict                     | Entries, open conflicts                    |
-| Session start between units       | The same, over the full listing the checkout sweep already reads                                     | Entries, open conflicts; units, in memory  |
-| A landing, a rename or a split    | One read and at most one write per document, and a second publish after a removal                    | Entries                                    |
-| `check`, `history` and `removals` | Their own lookups, on request only                                                                   | Lineage, the document's history            |
+| Where                             | What is added                                                                     | What it grows with              |
+| --------------------------------- | --------------------------------------------------------------------------------- | ------------------------------- |
+| Each command start, write or sync | Comparing two ref tips already read                                               | Nothing                         |
+| A checkout after a change         | One record read and one file for each document that changed                       | The document's size             |
+| `arc status --project`            | One record read, and one task-list read for each unit building and named          | Entries, and units being built  |
+| Session start on a design unit    | One record read, or two with a personal document                                  | Entries                         |
+| Session start between units       | The same, over the full listing the checkout sweep already reads                  | Entries, and units in memory    |
+| A landing, a rename or a split    | One read and at most one write per document, and a second publish after a removal | Entries                         |
+| `check`, `history` and `removals` | Their own lookups, on request only                                                | Lineage, the document's history |
 
 - **What bounds the entries.** Delivered entries leave. Outcomes, entries that name no unit and work that never starts
   leave by a person's act, so their number follows what people write. `PROJECTED_RECORD_MAX_BYTES`, 1 MiB, is the hard
   limit.
+- **An open conflict costs one more read** wherever its document is read or its file is written (`readRecordConflicts`,
+  `readConflicts`), in every row above.
 - **Unit states cost nothing extra.** `arc status --project` already reads the listing they come from, shipped units
   included (`readLifecycleView`). A name that listing lacks is flagged with no lookup.
 - **There is no one-time step.**
@@ -1003,6 +1021,8 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
   throughout; in each the act succeeds and says what was not updated. Two units on one entry land from two sessions and
   from two clones, an archive is repeated, and a remote refuses the document's ref alone. A rename and a split run with
   another open unit holding the old name.
+- **Moving an entry out of its outcome:** `--under none` puts it in the last list, empty or not, with its ID and version
+  unchanged.
 - **Going on after a refusal:** a tidy that wrote one document of two finishes the other when it is run again, and an
   add or a move whose neighbor was gone succeeds with one that is there.
 - **Cost:** a landing, a session start and `arc status --project` each make the same number of this design's own reads
