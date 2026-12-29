@@ -20,6 +20,7 @@ import { readProjectionIndex } from "../../../../src/lib/store/projection/index-
 import { TAKEN_IN_FOLDER } from "../../../../src/lib/store/projection/taken-in.js";
 import { createHistoryRefusingStore } from "../../../helpers/store/projection/history-refusing-store.js";
 import { selectWriteBackBase } from "../../../../src/lib/store/projection/base-selection.js";
+import { selectStamplessBase } from "../../../../src/lib/store/projection/stampless-base.js";
 
 type Fixture = Awaited<ReturnType<typeof createWriteBackFixture>>;
 let fixture: Fixture | undefined;
@@ -129,7 +130,24 @@ describe("stampless base agreement", () => {
     expect(await prepareWriteBack(context, request)).toMatchObject({ kind: "ready", write: {
       expected: mode === "indexed" ? refreshed.base.version : fixture.entry.base.version,
     } });
-    expect(counted.count({ operation: "history", input: { reference: entry.reference } })).toBe(mode === "indexed" ? 0 : 1);
+    expect(counted.observations().filter(call => call.operation === "history").map(call => call.input))
+      .toEqual(mode === "indexed" ? [] : [{ reference: entry.reference, through: { blob } }]);
+  });
+
+  it("looks for an attached file's base by the content the file holds", async () => {
+    fixture = await createWriteBackFixture({ path: ".arc/personal-document.txt" });
+    const original = "opening\nbase\nclosing\n";
+    const other = await fixture.store.write({ action: "put", reference: fixture.entry.reference, expected: fixture.entry.base.version,
+      content: `${original}added\n`, provenance: { verb: "edit", lifecycleAction: "edit" } });
+    if (other.status !== "ok" || other.result.version === undefined) throw new Error("other writer refused");
+    const entry = { ...fixture.entry, adoption: { kind: "write-back" as const },
+      base: { blob: gitBlobId(`${original}added\n`, "sha1"), version: other.result.version } };
+    const counted = createCountingStore(fixture.store);
+    const context = { ...fixture.context, store: counted.store, memo: createHistoryMemo(counted.store) };
+    expect(await selectStamplessBase(context, { ...fixture.request, entry, base: { kind: "blob", blob: entry.base.blob } }, original))
+      .toMatchObject({ status: "ok", result: { kind: "selected", base: { kind: "stored", version: fixture.entry.base.version } } });
+    expect(counted.observations()).toEqual([{ operation: "history",
+      input: { reference: entry.reference, through: { blob: gitBlobId(original, "sha1") } } }]);
   });
 
   it.each([false, true])("compares both bases after a stopped replacement and permits only agreement (%s)", async disagree => {

@@ -1,6 +1,7 @@
 /** Stored conflict placement requires stable entry identity or exact side and neighboring lines. */
 import { afterEach, describe, expect, it } from "vitest";
 import { createStoredConflictFixture } from "../../../helpers/store/projection/stored-conflict-fixture.js";
+import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { ENTRY_CONFIGS } from "../../../../src/lib/store/kinds/entry-configs.js";
 import { createRefusingStore } from "../../../helpers/store/projection/refusing-store.js";
 import { createHistoryMemo } from "../../../../src/lib/store/projection/base-recovery.js";
@@ -18,9 +19,12 @@ describe("stored conflict placement", () => {
       current: "opening\nstored\nclosing\n", incoming: "opening\nincoming\nclosing\n" });
     fixtures.push(fixture);
     const conflict = fixture.conflicts[0];
-    if (conflict === undefined) throw new Error("Conflict missing");
-    const placed = await placeStoredConflict({ content: fixture.record.content, conflict: conflict.data, memo: fixture.context.memo });
+    if (conflict === undefined || !("currentLines" in conflict.data)) throw new Error("Line conflict missing");
+    const counting = createCountingStore(fixture.store);
+    const placed = await placeStoredConflict({ content: fixture.record.content, conflict: conflict.data, memo: createHistoryMemo(counting.store) });
     expect(placed).toEqual({ start: 8, end: 15, current: ["stored"], incoming: ["incoming"] });
+    expect(counting.observations()).toEqual([{ operation: "history",
+      input: { reference: conflict.data.record, through: { version: conflict.data.baseVersion } } }]);
   });
   it("places an entry by identity and leaves its separator outside", async () => {
     const base = "# Inbox\n\n## Errand\n\n### [ ] **First**\n\n- _Id:_ `11111111`\n\nbase text\n\n"

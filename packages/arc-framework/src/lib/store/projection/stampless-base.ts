@@ -54,7 +54,7 @@ async function selectAttachedBase(context: BaseContext, entry: RecordEntry, cont
     result: { kind: "selected", base: { kind: "stored", version }, stamp } });
   if (!context.recoveringBase && stamp === entry.base.blob) return selected(entry.base.version);
   if (entry.refused?.reason === "bases-disagree") return { status: "ok", result: ambiguousBase() };
-  const history = await context.memo.read(entry.reference);
+  const history = await context.memo.read(entry.reference, { blob: stamp });
   if (history.status === "refused") return history;
   const match = history.result.find(each => each.content === content)?.version ?? null;
   return match === null ? { status: "ok", result: ambiguousBase() } : selected(match);
@@ -84,7 +84,7 @@ async function resolveCarriedBase(
   if (!context.recoveringBase && blob === request.entry.base.blob) return selected({ kind: "stored", version: request.entry.base.version });
   const replaced = request.entry.inProgress?.replaces;
   if (!context.recoveringBase && replaced?.blob === blob) return selected({ kind: "stored", version: replaced.version });
-  const history = await context.memo.read(request.entry.reference);
+  const history = await context.memo.read(request.entry.reference, context.recoveringBase ? undefined : { blob });
   if (history.status === "refused") return history;
   const found = history.result.find(each => each.content !== null && gitBlobId(each.content, context.format) === blob);
   if (!context.recoveringBase && found?.version !== undefined && found.version !== null) return selected({ kind: "stored", version: found.version });

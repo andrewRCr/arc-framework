@@ -141,10 +141,11 @@ Otherwise the base is the candidate with the fewest lines changed in a line diff
 non-blank line with: the content the last persisted write-back took in, the index's version, and the five newest
 versions, a tie going to that content and then the newer version. Content sharing no non-blank line with any candidate
 takes an empty base. A stored version goes to the store as the expected version; a kept copy and the empty base merge in
-the checkout. `history` is read through a memo the command holds, one whole answer per record until a landed write
-drops it. Where `history` refuses `state-unresolvable`, recovery pulls nothing and chooses between the index's version
-and the content taken in alone: a kept copy where it shares a non-blank line with the file, a version the write landed,
-being the older base, and otherwise the index's version.
+the checkout. `history` is read through a memo the command holds. A search for one version, or for the content a stamp
+names, may read only the newest versions down to it; the memo keeps each answer, whole or partial, for the searches it
+can serve until a landed write drops them. Where `history` refuses `state-unresolvable`, recovery pulls nothing and
+chooses between the index's version and the content taken in alone: a kept copy where it shares a non-blank line with
+the file, a version the write landed, being the older base, and otherwise the index's version.
 
 `guardProjectionIgnores` also requires a regular `.arc/user/.npmignore` containing only blank/comment lines and at
 least one literal `*` line. Managed ignore setup creates it exclusively when absent, retains accepted contents and

@@ -29,7 +29,7 @@ export interface ConflictedRefreshContext extends RecordRenderContext {
 
 /** Merge newer stored changes into a marked file, preserving open markers and refusing overlaps. */
 export async function prepareConflictedRefresh(context: ConflictedRefreshContext, input: ConflictedRefreshInput): Promise<ConflictedRefresh> {
-  const history = await context.memo.read(input.entry.reference);
+  const history = await context.memo.read(input.entry.reference, { version: input.entry.base.version });
   if (history.status === "refused") return pending({ reason: history.refusal.condition, remedy: history.refusal.remedy });
   const base = history.result.find(entry => entry.version === input.entry.base.version)?.content;
   if (base === undefined || base === null) return pending({ reason: "The conflicted file's stored base is unreadable.",
