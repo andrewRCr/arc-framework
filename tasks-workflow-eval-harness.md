@@ -561,22 +561,22 @@ and each of the five measures has its file.
     - `[x]` **4.3.b Write each key by the rule**
         - Forty-one and twenty-eight faults, with sixteen and eight accepted choices.
 
-### `[ ]` **4.4 Write the plan review and code review files — D1.2, D1.3, D1.5**
+### `[x]` **4.4 Write the plan review and code review files — D1.2, D1.3, D1.5**
 
 - _Goal:_ The two review rows give a share of known faults for each case, and claim nothing about a pass over repaired
   text.
 
-    - `[ ]` **4.4.a Write each scenario's settings and its one-line request**
+    - `[x]` **4.4.a Write each scenario's settings and its one-line request**
         - `plan-review` and `code-review`, with three cases and two versions each. The one-line requests are the first
           batch's, but for file names and a plural.
 
-    - `[ ]` **4.4.b Write their scorer**
+    - `[x]` **4.4.b Write their scorer**
         - One scorer for both, in `evals/reviews/scorer.py`. The judge can now also return findings that no item names.
           What it is sent for every other job is unchanged.
         - `read` prints scores, shares and the comparison of every trial with every other. `review-findings` writes the
           blind list and reads it back.
 
-    - `[ ]` **4.4.c Write their marks and rules**
+    - `[x]` **4.4.c Write their marks and rules**
         - The held rule keeps its first words. It is read on the two new plans, and stands or falls only when every
           trial on both agrees.
 
