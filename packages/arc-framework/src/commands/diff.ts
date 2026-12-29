@@ -14,6 +14,7 @@ import { writeFile as fsWriteFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 import { hashContent } from "../lib/manifest/index.js";
+import { findRecordedText, previousTextKey } from "../lib/manifest/recorded-text.js";
 import { manifestMissingError } from "../lib/errors.js";
 import { INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME, PRISTINE_FILENAME } from "../lib/constants.js";
 import type { Manifest, ReadIO } from "../lib/types.js";
@@ -136,7 +137,9 @@ export async function runDiff(options: DiffOptions): Promise<DiffResult> {
     }
 
     // Check pristine store for baseline
-    const pristineContent = pristineStore[relativePath];
+    const pristineContent = findRecordedText(
+      [pristineStore[relativePath], pristineStore[previousTextKey(relativePath)]], entry.pristine_hash,
+    );
     if (pristineContent === undefined) {
       result.errors.push({
         path: relativePath,

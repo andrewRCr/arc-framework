@@ -590,7 +590,7 @@ describe("update integration — merge scenarios", () => {
   it.each([
     "Configurable",
     "Framework",
-  ] as const)("conflicting changes retain the recorded %s class and pristine content", async (recordedClass) => {
+  ] as const)("conflicting changes to a file recorded as %s move its class and base to the new version", async (recordedClass) => {
     await setupInitialState(tempDir, {
       [CONFIGURABLE_FILE]: { content: V1_CONTENT, classification: recordedClass },
     });
@@ -622,8 +622,9 @@ describe("update integration — merge scenarios", () => {
     });
 
     expect(result.conflicts).toEqual([CONFIGURABLE_FILE]);
-    expect(result.reclassified).toEqual([]);
-    expect(buildUpdateSummary(result)).not.toContain("File classification changed:");
+    expect(result.reclassified).toEqual(
+      recordedClass === "Configurable" ? [] : [`${CONFIGURABLE_FILE}: ${recordedClass} → Configurable`],
+    );
 
     const content = await readFile(
       join(tempDir, ".arc", CONFIGURABLE_FILE),
@@ -634,12 +635,12 @@ describe("update integration — merge scenarios", () => {
     expect(content).toContain(">>>>>>>");
 
     const store = await readPristineStore(tempDir);
-    expect(store[CONFIGURABLE_FILE]).toBe(V1_CONTENT);
+    expect(store[CONFIGURABLE_FILE]).toBe(v2Content);
 
     const manifest = await readManifestFile(tempDir);
     expect(manifest.files[CONFIGURABLE_FILE]).toEqual({
-      classification: recordedClass,
-      pristine_hash: sha256(V1_CONTENT),
+      classification: "Configurable",
+      pristine_hash: sha256(v2Content),
     });
   });
 

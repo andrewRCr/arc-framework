@@ -6,6 +6,7 @@
  * I/O dependencies.
  */
 
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { runDiff, buildDiffOutput } from "../../src/commands/diff.js";
@@ -108,6 +109,35 @@ describe("runDiff", () => {
     expect(result.diffs[0]!.path).toBe("system/arc-config.yml");
     expect(result.diffs[0]!.diff).toContain("-hello world");
     expect(result.totalChanged).toBe(1);
+  });
+
+  it.each([
+    { name: "diffs against the text before it", store: { "previous:system/arc-config.yml": FILE_CONTENT }, bases: [FILE_CONTENT] },
+    { name: "reports no baseline", store: {}, bases: [] },
+  ])("when the stored text is not the one the manifest records, $name", async ({ store, bases }) => {
+    const manifest = buildManifest({
+      files: { "system/arc-config.yml": { classification: "Configurable", pristine_hash: FILE_HASH } },
+    });
+    const compared: string[] = [];
+    const io: DiffIOContext = {
+      ...buildIO({
+        manifest,
+        files: {
+          [join(CWD, ".arc/system/arc-config.yml")]: MODIFIED_CONTENT,
+          [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify({
+            "system/arc-config.yml": "text of another version\n", ...store,
+          }),
+        },
+      }),
+      gitDiff: async (pristinePath) => { compared.push(await readFile(pristinePath, "utf8")); return "a diff"; },
+    };
+
+    const result = await runDiff({ cwd: CWD, io });
+
+    expect(compared).toEqual(bases);
+    expect(result.errors.map((error) => error.message)).toEqual(
+      bases.length > 0 ? [] : [expect.stringContaining("No pristine baseline found")],
+    );
   });
 
   it("reports a non-fatal file error when the current file vanishes before diffing", async () => {
