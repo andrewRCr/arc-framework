@@ -423,7 +423,9 @@ waits for the answer.
 > `workflow-interlock`: Stop before publication. Show the design unit and its head; from `landingReads`, each
 > criterion's mark, evidence and deviation, whether every criterion is owed a new mark, and each read's result, its state
 > where it has none, its reason for being skipped, or that the code read is still owed on the pull request; the composed
-> notes; and the `Active → Integrating` transition. Say that approval closes the verification task. Close with
+> notes; and the `Active → Integrating` transition. Use `code.earlierDesign` to say when the standing code review was
+> given an earlier design and report what is known about the pull-request copy. Say that approval closes the
+> verification task. Close with
 > `Approve publication?` and await approval.
 
 The Owner may choose another complete pass instead. Enter Step 5's command again with the lane file's

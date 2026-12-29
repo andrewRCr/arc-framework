@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { readWorkUnitTaskList } from "../../src/lib/store/lifecycle-write.js";
 import { listAdversarialPasses } from "../../src/scripts/review-gate/runtime/adversarial-record-command.js";
@@ -16,7 +17,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { attestRead, installReviewScenarioHost, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
-import { seedProjectIdentity } from "../helpers/store/seed-store.js";
+import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 import { withResultJson } from "../helpers/review-result-reading.js";
@@ -324,14 +325,44 @@ const actArgv = ["publish", slug, "--json", "--criteria-result", "-"];
 const ownerApproval = { approvedBy: "test-user", approvedAt: "2026-12-23T16:00:00Z" };
 
 /** return a clean criteria read's result to the publication ask and read the ask */
-async function returnToAsk(f: Fixture, launchId: string) {
+async function returnToAsk(f: Fixture, launchId: string, number = cleanCriteria.pass.number) {
   const { rubric, pass, stopReason, report } = cleanCriteria;
   const file = join(f.cwd, ".git", "criteria-result.json");
-  await writeFile(file, JSON.stringify({ schemaVersion: 1, launchId, rubric, pass, stopReason, report }));
+  await writeFile(file, JSON.stringify({ schemaVersion: 1, launchId, rubric, pass: { ...pass, number }, stopReason, report }));
   const printed = await f.cli(["review", "pre-publication", slug, "--self-review", "settled", "--change-set", f.changeSet,
     "--lanes", f.lanes, "--criteria-result", file, "--json"]);
   return { printed, ask: readResult(printed, 0) as { continuation: { argv: string[]; stdin: object } } };
 }
+
+it("shows the standing code review's earlier design when the amended read returns", async () => {
+  const f = await singleton();
+  const read = await launchBothReads(f);
+  const record = (launchId: string) => f.review(["adversarial", "record"], { ...cleanCriteria, workUnit: slug, launchId });
+  expect(readResult(await record(read.launchId), 0)).toMatchObject({ state: "recorded" });
+  const identity = SlugSchema.parse("test-user");
+  const [spec, taskList] = await Promise.all([
+    readStoreRecord(f.cwd, identity, recordReferences["work-item/spec"](f.owner)),
+    readStoreRecord(f.cwd, identity, recordReferences["work-item/task-list"](f.owner)),
+  ]);
+  await seedStore(f.cwd, identity, [
+    { reference: spec.reference, expected: spec.version, content: spec.content + "\nRetain the receipt.\n" },
+    { reference: taskList.reference, expected: taskList.version,
+      content: taskList.content.replace("- [x] Land the content.", "- [x] Land the content.\n- [x] Retain the receipt.") },
+  ]);
+  const amended = readResult(await f.review(["launch"], { schemaVersion: 1, ...await sizeLaunch(f), purpose: "criteria-walk",
+    marks: [{ ...marks[0]!, locus: "Success Criteria > 2" }] }), 0);
+  const { id } = amended.payload.launch as { id: string };
+  const { ask } = await returnToAsk(f, id, 2);
+  const earlierDesign = { kind: "local", launchId: read.launchId, attemptId: read.producerId,
+    design: [{ part: "spec", version: spec.version }] };
+  expect(readResult(await record(id), 0)).toMatchObject({ payload: { earlierCodePasses: [earlierDesign] } });
+  expect(ask).toMatchObject({ state: "act-ready", landingReads: {
+    criteria: { state: "returned", launchId: id }, code: { state: "clean", headSha: read.headSha, earlierDesign },
+  } });
+  expect(readResult(await readiness(f), 0)).toMatchObject({ landingReads: {
+    criteria: { state: "recorded", launchId: id }, code: { earlierDesign },
+  } });
+}, testTimeout);
 
 it("writes a clean criteria read's record at the publication ask it returns to", async () => {
   const f = await singleton({ verification: " " });

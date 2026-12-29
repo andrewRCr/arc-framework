@@ -308,7 +308,7 @@ async function readyResult(boundary: SingletonPublicationBoundary, closure: Revi
   { branch, repositoryId }: Pick<SingletonPrePublicationObservation, "branch" | "repositoryId">) {
   const [verificationTask, landingReads] = await Promise.all([
     projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner)),
-    readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure,
+    readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure, checkout: input,
       headSha: boundary.headSha, returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
   ]);
   const returned = landingReads?.criteria?.state === "returned" ? input.returnedCriteria : undefined;
