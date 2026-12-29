@@ -598,25 +598,27 @@ and each of the five measures has its file.
 
 - _Goal:_ What each count takes in, and what it counts, is fixed before anyone has seen its number.
 
-- _Approach:_ One file each in `evals/measures/`. It names the population, the counting unit, what is left out, how an
-  item is read, and the columns of its table. No row names a session or quotes anyone. Each closes on the person's
-  review and is then committed.
-
     - `[ ]` **4.6.a What each stop's reply was**
-        - It says how a stop for the person's understanding is measured, if it is at all. A run of bare approvals is a
-          lead and never a verdict.
+        - Stops for understanding are marked by what the turn shows and never judged by the reply. For the one after a
+          task, the size and form of what was shown are recorded.
 
     - `[ ]` **4.6.b What an independent read of the success criteria adds**
-        - It says whose walk the read follows.
+        - The walk is the verifying session's own, read from that session, and is classed by whether the session had
+          built the work.
 
-    - `[ ]` 4.6.c What review findings were worth
+    - `[ ]` **4.6.c What review findings were worth**
+        - Sorted by what a finding would have led to. At most 100 of a kind are read, picked by a hash of their keys.
 
     - `[ ]` **4.6.d Whether a fresh reader can answer why something was done**
-        - This one may need model calls. The file says how many and at what price, and they run only on the person's yes
-          in 5.5.
+        - Twenty questions about four units, with four readings and four judge calls: about 3.5 million tokens, under a
+          cap of 4 million.
 
     - `[ ]` **4.6.e What a planning fix check found, and whether the repair had caused it**
-        - One pass with three rounds and one finding gives three different rates, so the unit is chosen here.
+        - One round is one item. A finding counts when it was critical or major after checking, whatever was decided
+          about it.
+
+- _Outcome:_ An independent reader tried the five on stored examples before they were settled. Their shared rules are in
+  `evals/measures/README.md`.
 
 ### `[ ]` **4.7 Review the harness before a trial counts**
 
