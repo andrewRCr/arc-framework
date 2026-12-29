@@ -55,6 +55,25 @@ it.each(["re-mark-required", "re-mark-after-read"] as const)(
     expect(await readLandingReads(atHead)).toMatchObject({ criteriaMarksOwed: true });
   });
 
+it("shows marks owed beside a returned criteria result from a previous head", async () => {
+  const { launch, ...input } = await fixture();
+  const earlier = await launch(headSha, { criteriaRead: { baseTipSha: headSha, diffBaseSha: headSha } });
+  await launch(moved, { criteriaMarking: "re-mark-after-read" });
+  expect(await readLandingReads({ ...input, headSha: moved, returnedCriteriaLaunch: earlier.value.id }))
+    .toMatchObject({ criteria: { state: "returned", launchId: earlier.value.id }, criteriaMarksOwed: true });
+});
+
+it("defers the marks while publication records its returned bounded fix read", async () => {
+  const { launch, ...input } = await fixture();
+  const bounded = await launch(headSha, { criteriaMarking: "re-mark-after-read",
+    criteriaRead: { baseTipSha: headSha, diffBaseSha: headSha, fixesOf: 1 } });
+  const reads = await readLandingReads({ ...input, headSha, returnedCriteriaLaunch: bounded.value.id });
+  expect(reads).toMatchObject({ criteria: { state: "returned", launchId: bounded.value.id } });
+  expect(reads).not.toHaveProperty("criteriaMarksOwed");
+  expect(await readLandingReads({ ...input, headSha: moved, returnedCriteriaLaunch: bounded.value.id }))
+    .toHaveProperty("criteriaMarksOwed", true);
+});
+
 async function localLook(outcome: "clean" | "terminal-failure") {
   const { launch, uid, ...input } = await fixture();
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",

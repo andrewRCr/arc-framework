@@ -105,12 +105,18 @@ interface LandingReadInput {
 }
 
 /** whether every criterion is owed a new mark at this head */
-export function owesCriteriaMarks(launch: SingletonLaunch, headSha?: string,
-  closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): boolean {
+export async function owesCriteriaMarks(launch: SingletonLaunch, { store, owner, headSha }: Pick<LandingReadInput, "store" | "owner" | "headSha">,
+  closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): Promise<boolean> {
   const stop = closure?.acceptedStop;
   if (launch.criteria.length === 0 || (stop?.kind === "holds" && stop.risk?.criteriaMarks === "accepted-unconfirmed")) return false;
   if (launch.criteriaMarking === "re-mark-required" || launch.criteriaMarking === "re-mark-after-read") return true;
-  return headSha !== undefined && headSha !== launch.binding.singleton.headSha && closure?.comparison?.kind !== "carries";
+  const markedHead = launch.binding.singleton.headSha;
+  if (headSha === undefined || headSha === markedHead) return false;
+  if (closure?.comparison?.kind !== "carries") return true;
+  if (stop?.kind !== "holds") return false;
+  const decision = await createReviewDecisionPort(store, owner).read(stop.decisionKey);
+  const choice = decision?.value.choice;
+  return choice?.kind !== "accepted-stop" || choice.pair.headSha !== markedHead;
 }
 
 /** read the marks and both reads' results a landing ask shows, or null where no launch reached the unit */
@@ -122,8 +128,10 @@ export async function readLandingReads(input: LandingReadInput): Promise<Landing
   const last = launches.at(-1);
   if (last === undefined) return null;
   const [criteria, code] = await Promise.all([criteriaResult(input, launches), codeResult(input, launches)]);
+  const defersMarks = criteria?.state === "returned" && criteria.launchId === last.id
+    && last.criteriaRead?.fixesOf !== undefined && (input.headSha === undefined || input.headSha === last.binding.singleton.headSha);
   return LandingReadsSchema.parse({ launchId: last.id, headSha: last.binding.singleton.headSha,
     marks: last.criteria.map(({ locus, state, evidence, deviation }) => ({ locus, state, evidence, deviation })),
-    ...(criteria?.state !== "returned" && owesCriteriaMarks(last, input.headSha, input.closure) ? { criteriaMarksOwed: true } : {}),
+    ...(!defersMarks && await owesCriteriaMarks(last, input, input.closure) ? { criteriaMarksOwed: true } : {}),
     ...(criteria === undefined ? {} : { criteria }), ...(code === undefined ? {} : { code }) });
 }

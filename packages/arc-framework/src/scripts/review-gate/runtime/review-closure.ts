@@ -416,7 +416,7 @@ async function criteriaMarksBlockers(input: ClosureInput, singleton: boolean, la
     return [{ kind: "criteria-launch-required", launchId: last.id, headSha,
       remedy: "The design or its criteria changed since the last marking. Record the current marks with arc review launch -, then retry." }];
   }
-  return input.act !== "merge" || !owesCriteriaMarks(last, headSha, closure) ? [] : [{
+  return input.act !== "merge" || !await owesCriteriaMarks(last, { ...input, headSha }, closure) ? [] : [{
     kind: "criteria-marks-owed", launchId: last.id, headSha,
     remedy: "Every criterion is owed a new mark at this head. Run arc review launch - as a marks-only launch, then retry.",
   }];

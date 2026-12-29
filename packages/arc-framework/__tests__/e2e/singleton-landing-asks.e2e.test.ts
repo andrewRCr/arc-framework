@@ -95,13 +95,16 @@ const { artifacts: _artifacts, codeHead: _codeHead, ...criteriaPass } = adversar
 void _artifacts; void _codeHead;
 const cleanCriteria = { ...criteriaPass, dispositions: [], report: "Every criterion is met at the launched head." };
 
-/** launch both reads at the head and return the clean code read's attestation */
-async function launchBothReads(f: Fixture, runId = "clean-code-read") {
-  const sizing = readResult(await f.review(["changeset", "resolve"], {
+async function sizeLaunch(f: Fixture) {
+  return launchSizing(readResult(await f.review(["changeset", "resolve"], {
     schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main",
       diffBaseSha: await f.git("merge-base", "HEAD", "origin/main"), headSha: await f.git("rev-parse", "HEAD") },
-  }), 0);
-  const launch = { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks };
+  }), 0));
+}
+
+/** launch both reads at the head and return the clean code read's attestation */
+async function launchBothReads(f: Fixture, runId = "clean-code-read") {
+  const launch = { schemaVersion: 1, ...await sizeLaunch(f), purpose: "criteria-walk", marks };
   const prepared = await prepareRead(f.review, { ...localPrepareRequest(), routingFacts: f.routing, launch }, "complete");
   // a reviewer that found an earlier report by itself is recorded with a disclosure line and does not stop
   const attested = await attestRead(f.review, prepared, runId, [],
@@ -151,6 +154,41 @@ it("brings the criteria result and the code pass still owed on the pull request 
 }, testTimeout);
 
 const checkpoint = (f: Fixture) => f.cli(["integrate", "checkpoint", slug, "--json"]);
+
+it("requires new marks after accepting a stop at a head the author did not mark", async () => {
+  const f = await singleton({ sources: "codex-pr" });
+  const launched = readResult(await f.review(["launch"], {
+    schemaVersion: 1, ...await sizeLaunch(f), purpose: "criteria-walk", marks,
+  }), 0);
+  const { id: launchId } = launched.payload.launch as { id: string };
+  expect(readResult(await f.review(["adversarial", "record"], { ...cleanCriteria, workUnit: slug, launchId }), 0))
+    .toMatchObject({ state: "recorded" });
+  await writeFile(join(f.cwd, changedPath), "export const landed = false;\n");
+  await f.git("commit", "-am", "Correct the landed content");
+  const offered = readResult(await f.review(["stop"], { schemaVersion: 1, action: "offer" }), 0);
+  expect(readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept",
+    offerReference: offered.payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The code pass.", reason: "Proceed without the hosted review." } }), 0))
+    .toMatchObject({ state: "owner-accepted" });
+  expect(readResult(await readiness(f), 0)).toMatchObject({ state: "act-ready",
+    landingReads: { criteriaMarksOwed: true, criteria: { state: "recorded", launchId } } });
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  const blocked = readResult(await checkpoint(f), 0);
+  expect(blocked).toMatchObject({ reason: "review-closure-open", payload: { closure: {
+    blockers: [{ kind: "criteria-marks-owed" }], acceptedStop: { kind: "holds" },
+  } } });
+  expect(blocked.detail).toContain("Run arc review launch - as a marks-only launch");
+  const fresh = [{ ...marks[0]!, evidence: changedPath + ":1" }];
+  const witness = readResult(await f.review(["launch"], {
+    schemaVersion: 1, purpose: "marks-only", ...await sizeLaunch(f), marks: fresh,
+  }), 0);
+  expect(witness).toMatchObject({ state: "recorded", payload: { criteriaMarks: "re-marked", launch: { criteria: fresh } } });
+  expect(witness.payload.launch).not.toHaveProperty("criteriaRead");
+  expect(witness.payload.launch).not.toHaveProperty("codeRead");
+  expect(readResult(await checkpoint(f), 0)).toMatchObject({ state: "ready",
+    payload: { landingReads: { marks: fresh, criteria: { state: "recorded", launchId } } } });
+}, testTimeout);
 
 /** publish a clean landing whose criteria pass was recorded before the ask, and open its pull request */
 async function publishClean(f: Fixture) {
