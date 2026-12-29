@@ -40,15 +40,17 @@ export async function homeLeftFor(receipts: readonly RoutingReceipt[], entryId: 
  * @param rows - current entries, including edits that survived an observed removal
  * @param list - inbox being listed
  * @param context - complete store reader
+ * @param readHome - optional bounded reader of admissible destinations
  * @returns derived rows or a receipt/home observation refusal
  */
-export async function markSurvivors(rows: InboxRow[], list: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<InboxRow[]>> {
+export async function markSurvivors<Row extends Pick<InboxRow, "id" | "survivor">>(rows: Row[], list: ResolvedEntryList,
+  context: InboxContext, readHome: HomeReader = anyHome(context)): Promise<InboxOutcome<(Row & Pick<InboxRow, "survivor">)[]>> {
   if (list.inbox === null || rows.length === 0) return { status: "ok", result: rows };
   const receipts = await readRoutingReceipts(context);
   if (receipts.status === "refused") return receipts;
-  const marked: InboxRow[] = [];
+  const marked: (Row & Pick<InboxRow, "survivor">)[] = [];
   for (const row of rows) {
-    const left = await homeLeftFor(receipts.result, row.id, list, anyHome(context));
+    const left = await homeLeftFor(receipts.result, row.id, list, readHome);
     if (left.status === "refused") return left;
     marked.push(left.result === null ? row : { ...row, survivor: { home: left.result.coordinate } });
   }

@@ -1529,6 +1529,7 @@ program
   .argument("[seed]", "Optional entry seed")
   .option("--plan [stub]", "Enter planning for a backlog stub")
   .option("--errand [concern]", "Enter an isolated errand")
+  .option("--expected-version <version>", "Carry the version shown for a named inbox entry with --errand")
   .option("--next", "Proceed to the next action when the session permits")
   .option("--isolate", "Give an errand its own checkout")
   .option("--start <slug>", "Assess a named design unit for launch")

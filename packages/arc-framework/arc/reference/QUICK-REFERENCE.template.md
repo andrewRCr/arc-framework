@@ -341,6 +341,9 @@ arc entry removals <id>... [--json]
 arc entry removals --since <YYYY-MM-DD> [--json]
 
 # Errand lifecycle — no meta; `open` exactly resumes an existing eligible identity
+# Compile the launch for an inbox entry at the version shown in its picker
+arc agenda session-init --errand personal:<id> --expected-version <version> --json
+
 arc errand next [--json]
 # A start by name uses the entry's current version. Use --expected-version to require a version you saw.
 # For a versioned queue offer, pass its key and version from errand next along with --from-offer.

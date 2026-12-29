@@ -29,7 +29,12 @@ export async function compileSessionInitAgenda(input: AgendaCompileInput): Promi
     case "context": return { ok: true, agenda: await compileContextSignal(input) };
     case "housekeep": return { ok: true, agenda: await compileHousekeepSignal(input) };
     case "plan": return { ok: true, agenda: await compilePlanSignal(input) };
-    case "errand": return { ok: true, agenda: await compileErrandSignal(input) };
+    case "errand":
+      if (input.signals.expectedVersion !== undefined && input.entry.store?.capabilities.stateOffBranch !== true) {
+        return { ok: false, refusal: { code: "invalid-input", flags: ["--expected-version"], row, remedy:
+          "Entry versions are available in a store-backed inbox. Use --errand with the capture title for an inbox kept in the checkout." } };
+      }
+      return { ok: true, agenda: await compileErrandSignal(input) };
     case "cold-start": return { ok: true, agenda: await compileColdStart(input) };
     case "orient": return { ok: true, agenda: await compileOrient(input) };
     case "current-husk": return { ok: true, agenda: await compileCurrentHusk(input) };
