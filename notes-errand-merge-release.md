@@ -120,8 +120,7 @@ Approved dispositions:
 - **Result:** 8 findings, all verified at source, none refuted: 7 major and 1 minor, at the reviewer's grades. Each
   major is a gap in one of the pass's repairs or a place a repaired rule did not reach.
 - **Status:** the dispositions are approved, every one a fix: seven local corrections, and F4's as new design, with the
-  merge's record settled here as the act entry `autonomy-levels` defines and no return to shaping. The fixes are folded,
-  and round 2 of the fix check is approved and not yet back.
+  merge's record settled here as the act entry `autonomy-levels` defines and no return to shaping. The fixes are folded.
 
 Approved dispositions:
 
@@ -138,3 +137,33 @@ Approved dispositions:
 
 The replay's 37 stands with a word written at the head an answer left: the five merges an ask sends back are pull
 requests 1451, 1472, 1516, 1528 and 1560.
+
+### Fix check, round 2 since loop 2's pass 1 (2026-12-29)
+
+- **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, given the draft as round 1
+  checked it, the draft as its repairs left it, and the account of the change, with no session files loaded.
+- **Kept files,** in the same folder: the prompt, `97e3bdf41747566b51b8a1ac1e097126b1c25b54386ada681d0d238228f63f22.md`,
+  and the report, `71c93ecf82787d1f7c7ef5501d49f77211b0e4403738d81500a93e372c5c5362.md`.
+- **Checked versions,** kept until the loop ends: the draft,
+  `dcf902cfe1be60af61fcd499fa43560f23db89871076a6f40855631fdee2a9fa`, and these notes,
+  `fded4fbd28fa0c0b4133cb687f44789daf7f6e8ea6aefebd1d06e7bc052d3c56`.
+- **Result:** 5 findings, all verified at source, none refuted: 4 major and 1 minor, at the reviewer's grades. Three
+  causes have each drawn a material finding in three looks running (the size measure, which request merges, and the
+  list of what the upstream spec must change), and the merge's record has needed design three times. The repairs to
+  the findings-ask rule, the checks condition, the cost rule and the withdrawal limit held.
+- **Status:** the rounds are stopped for a decision. Dispositions are proposed and not yet approved, and nothing is
+  folded.
+
+Proposed dispositions:
+
+| Finding | Grade | Of round 1 finding | What it found                                                                             | Proposed fix                                                                                     |
+| ------- | ----- | ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| F1      | major | F4                 | the draft cannot say what its record proves after a retry or a merge on the host          | a stated limit: the close names the landing and every act entry for it, and attributes none      |
+| F2      | major | F3                 | the request is identified in three places that disagree beside a closed request           | state the outcome: the word changes nothing there, and where it fails nothing merges on the word |
+| F3      | major | F2, F5             | the upstream spec's own list of conditions is older than the draft's                      | name the rule; the items go in the inbound entry                                                 |
+| F4      | major | F7                 | the described count leaves two readings of a copy, and cannot run at an uncommitted offer | the measure is what `resolveChangeStats` returns against the merge base                          |
+| F5      | minor | F4                 | which unit builds the shared entries sits under For the spec                              | move it into the body                                                                            |
+
+Also proposed, outside any finding: the merge command halts on a log entry its build cannot read, which closes a gap
+the session of `autonomy-levels` found between the two units' landings. And a capture for the project inbox: today's
+merge path does not recognize a landing when a closed request sits beside the merged one.
