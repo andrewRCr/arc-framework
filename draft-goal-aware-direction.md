@@ -7,16 +7,16 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **formalization-ready**, with a fresh review ahead (§ Continuity).
+- **State:** Draft. Readiness: **maturing**, with a second review's findings being settled (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** formalization-ready. The direction is settled with the Owner, this unit's inbound entries are settled
-  (§ Inbound dispositions), and the recommender has left for `next-work-recommender`. A first review ended with a return
-  to shaping on one question, which is settled (§ When ARC changes a document by itself), and this text is rewritten
-  around its decisions. That review's findings are in the unit's notes, for the next review to take as context.
+- **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
+  dispositions), and the recommender has left for `next-work-recommender`. A first review ended with a return to shaping
+  on one question, which is settled (§ When ARC changes a document by itself). A second review of the rewritten text
+  found more, listed in the unit's notes, and this text does not yet carry its answers.
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
@@ -42,8 +42,9 @@
     - each document is stored where a build without this unit neither stops nor warns (§ Where the documents are
       stored);
     - two small costs that grow with history are accepted, each with its bound named (§ What ARC shows, Cost).
-- **Open:** nothing that would change a decision here. What the spec settles is under § For the spec.
-- **Next:** a fresh review of this draft, then `create-spec`.
+- **Open:** the second review's findings, above all where the personal document is stored and what a rename or a split
+  does when it cannot update a document. What the spec settles is under § For the spec.
+- **Next:** settle those findings in this text, check the fixes, then `create-spec`.
 
 ---
 
