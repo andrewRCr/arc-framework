@@ -137,3 +137,18 @@
   increment"; ADRs and archived records keep it as history. Decide in this unit's spec whether the offer stays and in
   what form.
 - _Captured during:_ `autonomy-levels` create-spec, at finalization
+
+### `[ ]` **Label a design unit's publication and merge asks as the person's decisions**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § The levels for a design unit ``
+- _Created:_ `2026-12-28`
+- _Id:_ `ad80aa88`
+
+- _Observation:_ Review commands mark a wait for the person with `awaits: "owner-decision"`, but a design unit's
+  publication ask and merge ask carry no such label, so a driver has to infer from the next action that a person must
+  answer. A level that releases some stops has to tell the person's decision from a step the agent takes. For an Errand
+  the boundary's result already names the kind of stop (`spec-autonomy-levels.md`, D1.2 and D2.7).
+- _Approach:_ When a design unit's boundaries are built, give every result that waits for the person its kind of stop,
+  publication and merge included, in the same words as an Errand's.
+- _Captured during:_ `autonomy-levels`' spec amendment. Split from `3b08a78b`, which came from
+  `review-orchestration-right-sizing`.
