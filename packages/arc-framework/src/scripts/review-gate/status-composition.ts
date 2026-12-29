@@ -100,7 +100,7 @@ import {
   bindDeliveryReviewTerminusOffer,
   composeDeliveryReviewObligation,
   isDeliveryReviewMemberDischargedByOwnerTerminus,
-  resolveReviewStatus,
+  resolveReviewStatus, observeLocalReviewStatus,
   type DeliveryReviewOwnerTerminusAdvance,
   type ReviewStatusObservation,
   type ReviewStatusPort,
@@ -867,10 +867,12 @@ export function createReviewStatusPort(
           memberLookup,
         });
         if (detail !== undefined) throw new Error(detail);
+        const judgment = optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable });
         if (advance !== undefined && (advance.ancestorSha !== null
           || await getCurrentBranch((command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd })) === target.headRef)) {
-          return await readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec,
-            localCodeReaderUnavailable, repository: target.repository });
+          return await observeLocalReviewStatus(input, subject, advance, judgment, () =>
+            readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec,
+              localCodeReaderUnavailable, repository: target.repository }));
         }
         if (
           resolution.state !== "open"
@@ -903,7 +905,7 @@ export function createReviewStatusPort(
               resolution.candidate.number,
               memberLookup,
               base.currentBaseOid ?? undefined,
-              optionalReviewStatusJudgment({ ceilingOverride, additionalPassAuthorization, coverage, sourceId, localCodeReaderUnavailable }),
+              judgment,
               undefined,
               {
                 ...input,

@@ -8,8 +8,14 @@ import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from 
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import { projectHostedIncrementalRefusal, projectReviewDriverRefusal, ReviewDriverRefusalReasonSchema, ReviewDriverRefusalSchema } from "./status-driver-refusal.js";
-import { routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
+import { reviewStatusRouteArgv, routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
 import { z } from "zod";
+import { createLiveReviewDecisionPort } from "../../lib/store/kinds/review/decision/access.js";
+import { reviewFactListingError } from "../../lib/store/kinds/review/fact-access.js";
+import { additionalPassBasis, sameAdditionalPassBasis } from "./policy/review-additional-pass.js";
+import type { ReviewInvocationContext } from "./runtime/invocation.js";
+import type { ReviewSubjectResolution } from "./core/review-subject.js";
+import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
 import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import { refineObligationLevel, ReviewStatusObligationLevelSchema, stateObligationLevel, type BoundObligationLevel }
@@ -32,7 +38,7 @@ import {
 } from "../../lib/delivery/review-vehicle.js";
 import type { DeliveryTerminalCoordinateAdvanceProof } from
   "../../lib/delivery/public-review-continuation.js";
-import { ChangeRequestTargetRefSchema } from "./change-request.js";
+import { ChangeRequestTargetRefSchema, type LocalHeadAdvance } from "./change-request.js";
 import {
   SpineRemedySchema,
   checkpointResumeArgv,
@@ -301,7 +307,7 @@ const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
 export const RoutedReviewObligationSchema = z.union([
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
     detail: z.string().min(1), closureBlocker: ReviewClosureSchema.shape.blockers.element }),
-  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
+  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton").optional(),
     detail: z.string().min(1), publicationRemedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("errand"),
     detail: z.string().min(1), openLook: OpenCodeLookSchema }),
@@ -1379,6 +1385,56 @@ export interface ReviewStatusPort {
     additionalPassAuthorization?: ReviewAdditionalPassAuthorization,
     localCodeReaderUnavailable?: true,
   ): Promise<ReviewStatusObservation>;
+}
+
+/** check for the supplied choice under the exact owner before letting local status proceed */
+async function hasSavedAdditionalPass(input: ReviewInvocationContext,
+  owner: ReviewInvocationContext["workItem"], pass: ReviewAdditionalPassAuthorization): Promise<boolean> {
+  if (owner === undefined || !input.store.capabilities.stateOffBranch) return false;
+  const listing = await createLiveReviewDecisionPort(input.store, owner).list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  const basis = additionalPassBasis(pass);
+  const repositoryId = await input.projectId();
+  return listing.records.some(({ reference, value }) => {
+    if (value.lane !== pass.lane || (pass.decisionKey !== undefined && reference.key !== pass.decisionKey)) return false;
+    const { choice } = value;
+    // a held choice follows its producer or stop across heads and later pass counts
+    if (choice.kind === "held-additional-pass") return choice.repositoryId === repositoryId
+      && sameAdditionalPassBasis(choice.basis, basis);
+    if (choice.kind !== "extra-pass" || choice.precondition.kind !== "additional" || value.subject.headSha !== pass.target.headSha) return false;
+    const { precedingProducerId, targetBinding } = choice.precondition;
+    return choice.passCount === pass.completedPasses && basis?.kind === "producer" && basis.producerId === precedingProducerId
+      && (targetBinding.kind === "call-target" || (targetBinding.repository.toLowerCase() === pass.target.repository.toLowerCase()
+        && targetBinding.pullRequest === pass.target.pullRequest));
+  });
+}
+
+function unsavedAdditionalPass(advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment,
+  workUnitId: string | undefined): ReviewStatusObservation {
+  const { target, candidate } = advance;
+  const argv = reviewStatusRouteArgv({ kind: "target", target });
+  const detail = "The additional review choice was not saved.";
+  const correction = candidate === null ? "Give the choice at the publication question"
+    : "Run the same command again once the pull request shows this head";
+  const retry = candidate === null
+    ? workUnitId === undefined ? argv : ["arc", "review", "pre-publication", workUnitId]
+    : [...argv, "--additional-pass", JSON.stringify(judgment.additionalPassAuthorization),
+      ...(judgment.ceilingOverride === undefined ? [] : ["--ceiling-override", JSON.stringify(judgment.ceilingOverride)]),
+      ...(judgment.coverage === undefined ? [] : ["--coverage", judgment.coverage]),
+      ...(judgment.sourceId === undefined ? [] : ["--source", judgment.sourceId]),
+      ...(judgment.localCodeReaderUnavailable === undefined ? [] : ["--local-code-reader-unavailable"])];
+  return { actualHeadSha: target.headSha, requiredChecks: "unavailable", currentBaseOid: null, baseContained: false,
+    routedObligation: { state: "blocked", detail, publicationRemedy: spineRemedy(detail, correction, retry) } };
+}
+
+/** refuse an unsaved choice when only local status can be read */
+export async function observeLocalReviewStatus(input: ReviewInvocationContext, subject: ReviewSubjectResolution,
+  advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment | undefined,
+  readLocal: () => Promise<ReviewStatusObservation>): Promise<ReviewStatusObservation> {
+  if (judgment?.additionalPassAuthorization === undefined) return readLocal();
+  const owner = subject.status === "resolved" ? subject.workItem ?? input.workItem : input.workItem;
+  if (await hasSavedAdditionalPass(input, owner, judgment.additionalPassAuthorization)) return readLocal();
+  return unsavedAdditionalPass(advance, judgment, subject.status === "resolved" && subject.member === null ? subject.workUnitId : undefined);
 }
 
 function projectReviewBaseMovement(observation: ReviewStatusObservation): {
