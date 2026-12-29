@@ -224,7 +224,7 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - Two texts beyond the list named it: `drain-inbox.md`, which now also takes a queued capture off the queue first,
           and the 0.1.0 notes in `changelog/versions.json`. `draft-design.md` names no removal command.
 
-### `[ ]` **2.R A shared entry is not removed in favor of a personal one — D1.7**
+### `[x]` **2.R A shared entry is not removed in favor of a personal one — D1.7**
 
 - _Goal:_ Someone who reads a shared list can always see the entry that covers a removed one (A1).
 
