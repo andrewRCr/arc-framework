@@ -162,6 +162,8 @@ it("shows the ninth high start in status, prints nothing after the command, and 
   let report = "";
   createProjectionReporter(store, message => { report += message; })();
   expect(report).toBe("");
+  expect(await readProjectionStatus({ store, checkout: h.checkout, location: h.location })).toMatchObject({
+    tripwires: [{ key: "start", medianMs: 10_000 }] });
   await withProjectionLock(h.location, async session => commitProjectionIndex({ location: h.location, checkout: h.checkout,
     index: { ...await h.disk(), tripwires: { start: [...Array(5).fill(10_000), ...Array(4).fill(0)] } }, checkpoint: session.step }));
   expect(await readProjectionStatus({ store, checkout: h.checkout, location: h.location })).toHaveProperty("tripwires");
