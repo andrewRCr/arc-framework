@@ -188,6 +188,14 @@ readiness review is the first to read the repairs. The most serious comes first.
   shows is built here.
 - No read of a pull request's conversations is built.
 
+## Inbound dispositions
+
+| Entry                                            | Outcome | Fold location                                                                                                                      |
+| ------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `b3c7b3a7`, what the overlap read must establish | fold    | § The merge given ahead, the overlap read; the shortfalls it lists, § For the spec                                                 |
+| `aa5a554c`, an older build's ask                 | fold    | § The merge given ahead, a limit: an older build                                                                                   |
+| `c7e99aaa`, an ask waiting for its reply         | fold    | § The merge given ahead: what the word covers, what ends it, how the merge command knows; the ask no record holds, its first limit |
+
 ## For the spec
 
 - the verb that writes the word, and where the Errand's record holds it, with its row in the state-storage register
