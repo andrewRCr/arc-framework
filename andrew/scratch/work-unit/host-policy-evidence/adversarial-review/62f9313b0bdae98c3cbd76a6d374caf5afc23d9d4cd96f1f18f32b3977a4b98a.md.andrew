@@ -1,0 +1,94 @@
+findings:
+  - title: F1. The approved Errand merge can still prescribe a clean base merge with review open
+    severity: major
+    locus: Tasks 4.2.a, 5.1.a and 5.2
+    evidence: `packages/arc-framework/src/scripts/integration/errand-merge.ts:760–765` returns `reconcileResult` before `readClosure`. The currentness-refusal path does the same at lines 1047–1054. `errand-base-reconcile.ts:126–146` checks identity and target before performing the merge, without checking closure. `__tests__/unit/scripts/integration/errand-merge.test.ts:305–320` explicitly expects `reconcile-base` despite an outstanding `code-read-owed` blocker.
+    rationale: Task 4.2.a applies `waitsForBase` to the merge act. Task 5.1.a moves check observation behind the plan and closure but leaves the early reconcile return unaddressed. An approved request can therefore bypass the new review-first rule when the base subsequently moves. Extend the rule to clean reconciles returned by the merge command, including refusal and reobservation paths, and change the existing contrary test. Preserve the conflict exception.
+    fails: Source-grounding propagation, scope ambiguity and test strategy. D4, D8, A1 and success criterion 14 require review before a clean Errand base merge.
+    trigger: Seen in the existing unit fixture. In use, overlapping base movement after approval coincides with an outstanding review obligation.
+
+  - title: F2. Final-plan status alone cannot distinguish a failed read from a change that ends approval
+    severity: major
+    locus: Tasks 3.2.a, 4.1.a and 5.1.b
+    evidence: `packages/arc-framework/src/scripts/integration/merge-composition.ts:463–485` and `errand-merge-composition.ts:242–261` return `unavailable` with an observed target when the refreshed host head differs from the drift head. Conversely, `lib/git/merge-feasibility.ts:47–54` returns unavailable feasibility on a failed merge-tree read. `merge-composition.ts:146–159` and `errand-merge-composition.ts:82–94` can wrap that observation in an `available` plan. `checkpoint.ts:203–206` reduces it to `unsafe-reconcile`. `merge.ts:1017–1022` currently invalidates that result and `errand-merge.ts:744–758` reports a conflict.
+    rationale: Implementing the retry rule on the outer `unavailable` arm would retain approval despite a proven new host head and could still end it after a transient Git failure. Specify precedence for observed binding changes and classify unreadable inner evidence separately from genuine conflicts. Exercise both directions through the production plan compositions, including refusal reclassification.
+    fails: Unexposed assumptions, interface contracts and test strategy. D7 and success criteria 8, 15 and 16 distinguish changed bindings from failed observations.
+    trigger: Unusual. A push lands between target observations, or Git cannot read the merge tree while the drift and target reads succeed.
+
+  - title: F3. The workflow's blanket retry rule conflicts with an existing retry that requires fresh approval
+    severity: major
+    locus: Task 3.3 line 322 and Task 5.2 lines 435–446
+    evidence: `packages/arc-framework/src/scripts/integration/merge.ts:1276–1292` emits `blocked / retry` with reason `base-reconcile-required`. Its remedy can run `arc base merge`. `merge-approval-measure.ts:119–145` counts this reason as a changed head. `arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md:438–443` explicitly returns a merged head through checkpoint and approval. The Errand workflow at `arc/system/workflows/arc/supplemental/run-errand.md:429–445` similarly requires fresh approval after an approved request leads to a base merge.
+    rationale: Task 3.3 says a merge result that retries keeps approval. Task 5.2 directs removal of the base merge's second ask without distinguishing a base merge required after approval. Preserve the existing changed-head branches explicitly. The new same-approval retry instruction needs to apply only while the approved binding survives.
+    fails: Source-grounding propagation and scope ambiguity. D7, A2, success criterion 15 and the explicit exclusion of approval carry across a new head govern these paths.
+    trigger: Normal use when the base advances after approval and the resulting plan requires reconciliation.
+
+  - title: F4. The shared reading does not specify which check evidence explains a hold after release or refusal
+    severity: major
+    locus: Tasks 1.4, 1.5.a, 3.1.b–c and 5.1.a
+    evidence: Task 1.5.a makes the caller supply the check reading. Task 3.1.a obtains it before releasing the lock. Tasks 3.1.b–c and 5.1.a then prescribe another verdict read. `packages/arc-framework/src/scripts/integration/errand-merge.ts:553–566` derives `hostRuns` from the check observation. `scripts/review-gate/hosts/github/published-head-runs.ts:73–90,134–139` derives the current state and attempt witness from the runs observed at that time.
+    rationale: A builder can reuse the earlier green reading or acquire a fresh reading when explaining the later hold. If readiness restarts CI, the former can produce an unexplained stop instead of an unfinished-check wait with the draft-lock remedy. It can also miss a newly failed attempt. Define freshness at those two boundaries and test a transition from green to pending or failed, including the attempt evidence where available.
+    fails: Interface contracts and test strategy. D3 explicitly covers checks restarted by lifting the lock. D5 and D7 require the resulting decision and current refusal explanation.
+    trigger: Normal use on a project whose required workflow runs again when a draft becomes ready. The same issue arises when a check changes during a refused send.
+
+  - title: F5. Errand readiness can precede branch method validation, and a held verdict can hide the merge-queue remedy
+    severity: major
+    locus: Tasks 1.6, 4.1.a and 5.2
+    evidence: `packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:127–137,217–219` returns `act-ready` with the validated method left for the caller. `arc/system/workflows/arc/supplemental/run-errand.md:341–344` runs the resolver after receiving that result. `scripts/integration/errand-merge.ts:665–678` validates the method independently. Task 1.6 names the checkpoint and merge commands as branch-aware callers. Task 4.1.a obtains the configured strategy, while Task 1.5.a skips the extra rules read for green checks.
+    rationale: The existing workflow can still prevent an actual ask after a resolver refusal. However, the task's stronger `act-ready` contract can be satisfied by the three named reads while the configured method is forbidden. A held merge can also prevent the workflow from ever reaching the resolver that supplies the queue instructions. Specify where Errand method policy is resolved relative to the act, how its refusal reaches Step 5, and test both forbidden-method and queue cases through that path.
+    fails: Masked design decision, interface contracts and missing acceptance criteria. D6 and success criterion 7 require branch-policy refusal and actionable queue guidance before the ask.
+    trigger: Normal use on a queue-protected branch or a branch that disallows the configured merge method. Classic linear history with a bypass-capable account is an explicit design case.
+
+  - title: F6. The Errand last-read tests omit the still-draft case and the approval consequences of a moved target
+    severity: major
+    locus: Task 5.1.a lines 410–418
+    evidence: `packages/arc-framework/src/scripts/review-gate/merge-lock.ts:244–250,343–370` distinguishes an actual transition from `no-lock` and confirms a transition by matching the head SHA. It does not require the reread to show the requested draft state. `scripts/integration/errand-merge.ts:798–817` currently proceeds from a successful release to `mergePinned`. Task 3.1.b specifies the additional last-read cases for design units. Task 5.1.a tests only `held` before and after release.
+    rationale: An `allowed` verdict with the draft flag still set is a distinct case because D2 permits a draft before release under the draft lock. A builder can apply the ordinary decision twice and pass the listed Errand tests. Add the explicit still-draft test, restoration and same-request retry assertions, a changed-head or branch case that ends approval, and a `no-lock` case that makes no extra read.
+    fails: Test strategy and missing acceptance criteria. D5 and the specification's Testing section at lines 425–429 explicitly require both merge commands to reject a last read still showing a draft.
+    trigger: Unusual. The release succeeds but the subsequent host read still shows a draft, or the target moves during release.
+
+  - title: F7. Two command-level recovery paths can silently discard the new options
+    severity: major
+    locus: Tasks 1.6 and 2.2
+    evidence: `packages/arc-framework/src/handlers/review.ts:799–815` constructs its own policy-read failure remedy with `mergeMethodResolveArgv(stackPosition)`. Lines 1361–1383 construct a separate checks-await remedy with a literal argument vector. Neither path passes through the respective helper named by the task. `scripts/review-gate/change-request-continuations.ts:25–33` handles only ordinary pending and unavailable results.
+    rationale: Updating `mergeMethodRemedy` and `continueChecksAwait` leaves these recovery commands free to revert to the configured base or the ordinary checks wait. Require the handler-generated commands to retain the options too, and run the printed remedies after inducing each failure.
+    fails: Source-grounding propagation and test strategy. D4 lines 211–213 cover every supplied command, and the specification requires executing commands as printed.
+    trigger: Unusual. A valid invocation with an explicit option encounters a configuration failure or an exception during wait composition or diagnostic retrieval.
+
+  - title: F8. The scripted-host updates come after their first consumers and conflict with existing approval assertions
+    severity: major
+    locus: Tasks 1.6, 2.3.d, 3.2.a and 5.1.b
+    evidence: `packages/arc-framework/__tests__/helpers/review-closure-e2e.ts:84–112` handles GraphQL only for the stack fixture and rejects unexpected invocations. Task 1.6 already changes the production checkpoint and both merge commands to read branch policy. Task 2.3.d defers scripted-host changes and says no existing assertion is dropped. `__tests__/e2e/singleton-review-closure.e2e.test.ts:278–291` asserts failed-check invalidation and obtains a replacement handle. `errand-review-closure.e2e.test.ts:79–92` requires fresh approval after failure. `integrate-base-movement.e2e.test.ts:483–484` also asserts invalidation. `.arc/system/rules/DEV-RULES.PROJECT.md:69–71` requires running affected E2E tests at increment boundaries.
+    rationale: The first branch-policy increment introduces host calls ahead of the fixture work. Later, preserving the cited assertions contradicts D7. Move each fixture change alongside its first consumer and specify which obsolete expectations become same-handle or same-request recovery tests. Preserve the existing no-send and genuine target-movement assertions. Include the separate postapproval Errand wait failure from success criterion 8.
+    fails: Ordering and dependency risks, test strategy and scope ambiguity. D7 and success criterion 8 require successful reuse after the cause clears.
+    trigger: Seen in the existing test sources. The conflict occurs during ordinary implementation and increment verification.
+
+  - title: F9. Updating the checkpoint check signal alone will not show the verdict on an ordinary green ask
+    severity: minor
+    locus: Task 2.3.c
+    evidence: `packages/arc-framework/src/scripts/integration/checkpoint.ts:1964–1968` marks green and not-required check signals clean. `interlock-surface.ts:85–109` removes clean signals from the detail text and renders only a count when all signals are clean. `arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md:372` requires rendering that text verbatim.
+    rationale: Changing the signal's evidence string can leave the host verdict invisible on the common successful path. Include an acceptance check against the final `machineEvidence.text` for a green singleton and for a disagreement, while preserving delivery rendering.
+    fails: Missing acceptance criteria and source-grounding propagation. D2 requires the ready checkpoint to show the verdict.
+    trigger: Normal use when the host allows the merge and ARC's own checks are green.
+
+  - title: F10. Correction — the delivery status cases do not each return a policy fingerprint
+    severity: minor
+    locus: Task 1.1 lines 27–29
+    evidence: `packages/arc-framework/src/scripts/review-gate/status.ts:1046–1068` defines the status result without `policyFingerprint`. `status-composition.ts:782–804` reads checks and host review. The fingerprint appears in the checkpoint method schema at `scripts/integration/checkpoint.ts:337` and the intermediate policy binding at `handlers/delivery-execution.ts:2165–2185`.
+    rationale: Qualify the fingerprint assertion as applying where the existing path produces or consumes a fingerprint. The status cases can pin their existing requests and results unchanged.
+    fails: Source-grounding correction. The intended delivery compatibility work remains the same.
+    trigger: Seen in the current schemas when constructing the Task 1.1 fixtures.
+
+withstood:
+  - The independent verdict port and unchanged admission observation are compatible with the existing separation between `observeChangeRequestMergeAdmission`, `composeCheckpointMovementPlan` and the delivery callers. I found no need to change the movement planner to implement D1.
+  - The proposed reuse of `waitsForBase` is grounded in `checkpoint-reconcile.ts:68–93`. Its existing predicate distinguishes obligations that need the base merge from other open review work.
+  - The A2 preapproval marker has a viable propagation path through `ErrandBaseReconcileInputSchema`, `ConflictResumeSchema` and the checkout conflict record. An optional member preserves the existing unmarked request form.
+  - The A3 distinction between record movement and head movement is supported by the combined comparison in `merge.ts:808–827`. The existing approval measure also supports the task's claim that lifecycle and settlement invalidations currently lack their own counted members.
+  - The host's permissive state mapping agrees with the [GitHub CLI merge implementation](https://raw.githubusercontent.com/cli/cli/trunk/pkg/cmd/pr/merge/merge.go). The proposed branch-rule and merge-queue query fields exist in the [GitHub GraphQL schema](https://raw.githubusercontent.com/octokit/graphql-schema/main/schema.graphql).
+
+unchecked:
+  - I could not independently reproduce the live GitHub probes for bypass behavior, classic protection visibility, omitted strict-currentness settings, draft transitions, test-merge timing, or queue detection under both protection mechanisms. The schema and CLI source establish only part of those claims.
+  - I could not establish that this repository will have both required live pull-request examples when Tasks 1.5.b, 3.4 and 5.5 run.
+  - I traced the clone at `ccbbeab67c` statically. No test suites ran, dependencies were absent, and the proposed implementation does not yet exist.
+
+verdict: Andrew, the whole task list at full depth, excluding Phase 6 as instructed, is not ready to build from because review ordering, approval retention, recovery commands and verification coverage remain materially underspecified. Source-grounding scope `artifact`, runner `independent`, no session files loaded.
