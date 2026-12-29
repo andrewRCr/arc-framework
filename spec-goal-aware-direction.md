@@ -61,9 +61,9 @@ relies on it:
    and find past removals. Each write reads the changed list back before it lands. A removal is recorded on its commit
    (`RemovalRecordSchema`).
 3. **A review step in housekeeping** that asks about project inbox entries nobody has answered about in 90 days.
-4. **A bounded search for a stale file's base.** On `main` since #1663: `readRefHistoryDetails` reads the newest eight
-   versions, then doubles that until it holds the version a stale save came from. The search a projection refresh makes
-   does the same (`readHistoricalBaseContent`).
+4. **A bounded search for a stale file's base.** On `main` since #1663: `readRefHistoryDetails` goes back in growing
+   steps until it holds the version a stale save came from. The search a projection refresh makes does the same
+   (`readHistoricalBaseContent`).
 
 This design is built on the branch that carries the first two, and merges after `shared-inbox-model` does. The third is
 not built yet. Only § D7.1 needs it, and that part is built last. A fifth change, to how personal records are first
@@ -245,10 +245,10 @@ through `mergeEntryText`. For these two lists the merge treats an item's text an
 - **A removal wins over a move alone.** When one copy removed an entry and the other only moved it, it goes.
 - **An edit survives a removal,** as in every entry list. An entry one copy removed and the other edited stays, with the
   edit, and the order becomes `unconfirmed`.
-- **An outcome that one copy removed comes back** when the other copy edited it, even with no entry under it, or put an
-  entry under it. It comes back whole, with its ID, reason, date and test, where the other lists restore a section's
-  heading alone (`retainEntrySections`). Entries the removal moved elsewhere stay there, unless the other copy moved
-  them too (§ D2.2). The order becomes `unconfirmed`.
+- **An outcome that one copy removed comes back** when the other copy edited it, even with no entry under it, or when an
+  entry ends up under it once each entry's outcome is decided (§ D2.2). It comes back whole, with its ID, reason, date
+  and test, where the other lists restore a section's heading alone (`retainEntrySections`). Entries the removal moved
+  elsewhere stay there, unless the other copy moved them too. The order becomes `unconfirmed`.
 
 #### D2.2 — Place
 
@@ -265,8 +265,9 @@ it works out what each copy moved instead:
    nearest fixed item that stands before it in the copy that moved, added or kept it. Items from one copy that share
    such a gap keep that copy's order. An item that both copies moved or added in different gaps takes the earlier gap.
 4. **When both copies put items in one gap,** the two groups stand one after the other, the one holding the smallest ID
-   first. An item that both copies put there divides the gap: what each copy has before it stays before it. Where the
-   copies order two such items differently, the smaller ID goes first.
+   first. An item that both copies put there divides the gap: what each copy has before it stays before it. The gap is
+   filled from the front. When the copies differ on which of these shared items comes next, the one with the smaller ID
+   is taken, and the rest are compared again.
 
 **Equally long runs** are settled in two steps, so that every build picks the same one. The run that leaves out the
 fewest of the items the other copy moved is taken. That is what keeps a swap of two neighbors in one copy beside a move
@@ -285,7 +286,8 @@ the smaller ID is taken.
 The result does not depend on which copy is called current, and when only one copy moved anything, its order is kept
 exactly. **Two moves, one in each copy, both hold whenever an item that neither moved stands between them:** between the
 stretches of the list that each entry crossed. When the stretches touch or overlap, both entries are kept, a move can be
-disturbed, and § D2.3 marks the order. A prototype of these rules bears this out:
+disturbed, and § D2.3 marks the order unless both copies ended with the same one. A prototype of these rules bears this
+out:
 
 - Over 1.7 million random merges of whole documents, no item was lost or doubled, either side gave the same result, and
   when only one copy moved anything its order was kept.
@@ -599,7 +601,9 @@ as unsupported for these lists.
   read that list could not see it.
 - **A removal from an inbox or any other list cannot name a direction entry** that way. The removal is recorded on that
   other list's commit, and the name of a direction list there would keep an older build from reading any removal the
-  commit holds (`parseCommitRemovals`). The refusal says to name the entry in the reason instead.
+  commit holds (`parseCommitRemovals`). The refusal says to remove the entry as `folded` instead, with the direction
+  entry named in the reason. A `duplicate` cannot be removed that way, because it must name the entry that stays
+  (`EntryRemovalSchema`).
 
 #### D5.4 — Reading a whole document
 
@@ -632,7 +636,10 @@ has left.
 
 A retired unit's destinations come from the split's own map, which stays in its history after the split removes it. Its
 lineage record is not enough, because it lists only the units the split made (`destinationReferences`). When the map
-cannot be read, the answer lists what lineage records, says that others may be missing, and offers no repair.
+cannot be read, the answer lists what lineage records, says that others may be missing, and offers no repair. The map
+holds an existing unit by its name alone. So the repair is offered only when every name in the map still fits one unit,
+and otherwise the answer lists them and offers none. A name that has since passed to other work is not caught, as in
+§ D1.4.
 
 When the records are incomplete, such as an archive this clone does not hold, the answer says so and offers no repair. A
 repair comes back as the exact edit to make. The command changes nothing.
@@ -675,8 +682,10 @@ Whichever is stored second finds both shipped and removes the entry.
 - The removal is recorded as `done`, with the reason `Shipped:` and the names. When they do not fit in the 300
   characters a reason takes, it lists those that do and says how many more there are.
 - **When an entry left, ARC publishes once more,** after the archive's own push, so its change cannot hold the archive
-  back. A failure there is a warning on the archive. A person's edit that was already waiting to publish goes out with
-  the archive, as any unpublished record does (`publishArchive`).
+  back. A failure there is a warning on the archive. A change to the document that is still waiting to publish, a
+  person's or ARC's own from an earlier landing, goes out with the archive in one push, as any unpublished record does
+  (`publishArchive`). **So a remote that refused the document alone would refuse that archive's push too,** as it would
+  for the project inbox today. The landing stays stored, and its publish finishes once the remote takes the document.
 - **Between two clones** the later to publish sees both landings, because publishing fetches first. When both publish at
   the same moment, neither sees the other's. The entry then stays, reads as all shipped once both have synced, and is
   flagged.
@@ -753,9 +762,11 @@ what changed: added, removed, moved, its text or a field, with the text before a
 
 - **A change is reported once, under the version that made it.** That version is known by its commit, because the same
   text can come back later. A version made from one other is compared with it.
-- **A version made from two copies** is compared with what § D2 gives for those two and the version they parted from,
-  and only a difference from that is reported. So a sync that only brings two copies together reports nothing of its
-  own, and one that settled something reports only that.
+- **A version a sync made from two copies** is compared with what § D2 gives for those two and the version they parted
+  from, and only a difference from that is reported. So a sync that only brings two copies together reports nothing of
+  its own, and one that settled something reports only that. A save from a stale file is not one of these: the store
+  records only the version it was written over (`prepareRefCommits`), so it is compared with that, and what it brought
+  is reported under it.
 - **What moved** is decided by the rule of § D2.2. Two neighbors that swapped show as two entries that changed place,
   because the store does not record which of them a person moved.
 - **A removal** made with a kind and a reason shows both.
@@ -916,16 +927,17 @@ By the project's rule, a change must not add work that grows with a project's hi
 The first is the listing of refs at a write. Every store write lists every stored ref, and finished units leave refs
 behind (`readRefTips`, with their history included). A write to either document does so too, whether a person or ARC
 makes it. In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other stored file
-costs the same.
+costs the same. The second publish after a landing removed an entry lists them again, as every publish does
+(`readPushListing`).
 
 The second is history. Each document is a stored record that gains a version at every change. Whatever in the store
 reads or carries a record's history does so for these two as well. This design adds no such reading of its own to the
 commands the rule names. Known today:
 
-- **A save or a refresh from a stale file** searches the versions for the file's base. The search reads the newest eight
-  and doubles until it has the base, so it grows with how far the file is behind. Git still lists every version, and a
-  base the store cannot find costs one read of them all. The project inbox gathered 318 versions in four weeks, and
-  reading every one took 0.07 seconds.
+- **A save or a refresh from a stale file** searches the versions for the file's base. The search goes back in growing
+  steps until it has the base, so it grows with how far the file is behind. Git still lists every version, and a base
+  the store cannot find costs one read of them all. The project inbox gathered 318 versions in four weeks, and reading
+  every one took 0.07 seconds.
 - **A sync of two changed copies** reads each side's versions since they parted (`readSyncRecordLabel`).
 - **A sync that withdraws an ended unit** walks the full history of every state ref in the clone
   (`describeWithdrawJournal`). Each document adds one such walk, which took 5 ms over the project inbox's 324 commits. A
@@ -960,12 +972,13 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 - **Named merge cases** cover an outcome moved with its entries, a move across outcomes, an outcome removed while the
   other copy adds under it or edits it, with and without entries, a swap of neighbors beside a move, neighbors swapped
   in both copies, an entry removed in one copy and edited in the other while both reorder, an entry moved in one copy
-  and left with no outcome by the other, an add beside a confirmation, and each rule of § D2.3.
+  and left with no outcome by the other, an add beside a confirmation, three items both copies put in one gap in
+  different orders, an outcome removed while both copies move one entry to different places, and each rule of § D2.3.
 - **Every other entry list** keeps its merge byte for byte. The existing merge tests hold unchanged.
 - **Older builds** are stood in for by the same code with both families taken out of its registry. The tests keep the
   five rows of § D3.5, and add what the probes did not cover: a newer build saving beside an older checkout, a checkout
   that returns to the newer build, a build that has the entry commands but not this design, and an inbox removal that
-  tries to name a direction entry.
+  tries to name a direction entry, is refused, and goes through as `folded` with a record the older build reads.
 - **The state token** is the same value with and without direction refs, and a sibling refresh leaves a direction
   document owed until the checkout's own next command, a crash between the two writes included.
 - **A checkout's own refresh:** a document's first item, a change by command and a sync that brings only a direction
@@ -1022,7 +1035,7 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 16. **An item's history** reports each change once, with its date and author, and a sync that only joins two copies
     reports none.
 17. **The reads this design adds do not grow with finished work** in any command of the cost table's first six rows,
-    apart from the listing of refs at a write to a document (§ Cost).
+    apart from the listing of refs at a write to a document and at the second publish after a landing (§ Cost).
 
 ## Open Questions
 
