@@ -112,10 +112,21 @@ show no disclosure line, because attestation already refuses a run given the aut
 keeps what its report shows (A2). Some results leave their next step to the workflow text, since the session
 supplies a judgment there, the result already hands over the whole request, or the step is the caller's own (A14).
 
-Five criteria are met with a deviation. A stack member's behavior is unchanged, but some of its tests changed with the
+Six criteria are met with a deviation. A stack member's behavior is unchanged, but some of its tests changed with the
 shared commands they call: the `--json` flag, renamed count fields, an added field naming the next command, and text
-that moved between workflows. The other four fall short only after a crash or an unusual sequence, and the notes list
-each under Accepted limits: a stop overtaken by a late review, a failed retry behind a second cancelled pass, files
-left by an interrupted request or an abandoned unit, and a recurring cause counted one look late.
+that moved between workflows. Eight printed next steps are still refused, repeat or leave something out, all but one
+after an unusual sequence, and are deferred. The one is a merge whose base removed reviewed content after approval,
+where the workflow says what to do. The other four fall short only after a crash or an unusual sequence, and the notes
+list each under Accepted limits: a stop overtaken by a late review, a failed retry behind a second cancelled pass,
+files left by an interrupted request or an abandoned unit, and a recurring cause counted one look late.
+
+**Deferred.** The second complete review left 20 findings to other work, each with an owner the notes name. Ten need
+the base to take in some of a change's own content, which building on an unmerged branch makes ordinary.
+`history-policy` takes those as an addition to its scope. One of them can let an Errand's hand-resolved conflict merge
+with a file left out of its review.
+
+**Review.** Two complete reviews and a fix check read the change locally, in chunks. The Owner then ended review with
+an accepted stop. The last 20 fixes were tested and checked by a second model but not formally reviewed, and the
+criteria marks are unconfirmed for them.
 
 ---
