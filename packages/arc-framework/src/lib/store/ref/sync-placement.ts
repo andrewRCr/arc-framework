@@ -2,7 +2,7 @@
 
 import type { RefBackendContext } from "./context.js";
 import type { SyncTreeSide } from "./sync-tree.js";
-import { archivedFolders, archiveOwnerTrees } from "./archive-read.js";
+import { archivedFolders, archiveMetadataObjects, archiveOwnerTrees } from "./archive-read.js";
 import { readBatchObjects, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
 import { readHistoricalGraph } from "./history-graph.js";
 import { RefSyncLabelError } from "./sync-label.js";
@@ -29,10 +29,11 @@ export async function completeSyncPlacements(context: RefBackendContext, ref: st
   if (unreadable) throw new RefSyncLabelError(ref, refObjectFault(unreadable.ref, "missing", {
     condition: `The tip or a tree of ${unreadable.ref} is unavailable locally.`,
   }).refusal);
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid)))]);
   const family = ref.includes("/cohort/") ? "cohort" : "work-item";
   const live = ref.replace("refs/arc/history/", "refs/arc/");
-  const folders = captured.flatMap(({ label, ref: quarter }) => archivedFolders(family, quarter, trees.get(label) ?? [], objects).folders);
+  const owned = ownFolderTrees(trees, family, live);
+  const objects = await readBatchObjects(context, archiveMetadataObjects(owned.values()));
+  const folders = captured.flatMap(({ label, ref: quarter }) => archivedFolders(family, quarter, owned.get(label) ?? [], objects).folders);
   for (const side of completed) {
     const placement = side.metadata.primary?.placement ?? side.metadata.placement;
     const folder = folders.find((candidate) => candidate.liveRef === live && candidate.metadata.endBatch === side.metadata.endBatch
@@ -40,7 +41,7 @@ export async function completeSyncPlacements(context: RefBackendContext, ref: st
       && candidate.placement.kind === "completed" && placement?.kind === "completed" && candidate.placement.quarter === placement.quarter);
     side.placement = folder?.placement ?? await historicalPlacement(context, live, side, captured);
     if (!side.placement) {
-      requireReadableOwnedFolders(live, side, captured, trees, objects);
+      requireReadableOwnedFolders(live, side, captured, owned, objects);
       return false;
     }
   }
@@ -48,12 +49,12 @@ export async function completeSyncPlacements(context: RefBackendContext, ref: st
 }
 
 function requireReadableOwnedFolders(live: string, side: SyncTreeSide, captured: readonly { label: string; ref: string }[],
-  trees: ReadonlyMap<string, readonly RefTreeEntry[]>, objects: ReadonlyMap<string, BatchObject | null>): void {
+  owned: ReadonlyMap<string, readonly RefTreeEntry[]>, objects: ReadonlyMap<string, BatchObject | null>): void {
   const placement = side.metadata.primary?.placement ?? side.metadata.placement;
   if (placement?.kind !== "completed") return;
   for (const { label, ref: quarter } of captured) {
     if (quarter !== `refs/arc/archive/${placement.quarter}`) continue;
-    const fault = ownedPlacementFault(live, quarter, trees.get(label) ?? [], objects);
+    const fault = ownedPlacementFault(live, quarter, owned.get(label) ?? [], objects);
     if (fault) throw new RefSyncLabelError(live, refDiagnosticRefusal(quarter, fault));
   }
 }
@@ -72,10 +73,11 @@ async function historicalPlacement(context: RefBackendContext, live: string, sid
   const commits = walked.result.split(/\r?\n/u).filter(Boolean);
   if (!commits.length) return undefined;
   const trees = await readRefTrees(context, new Map(commits.map((commit) => [commit, commit])));
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid)))]);
   const family = live.includes("/cohort/") ? "cohort" : "work-item";
+  const owned = ownFolderTrees(trees, family, live);
+  const objects = await readBatchObjects(context, archiveMetadataObjects(owned.values()));
   let fault: CapturedRefDiagnostic | undefined;
-  for (const [commit, entries] of trees) {
+  for (const [commit, entries] of owned) {
     const folder = archivedFolders(family, quarter, entries, objects).folders
       .find((folder) => folder.liveRef === live && folder.metadata.endBatch === side.metadata.endBatch
         && folder.metadata.primary?.role === side.metadata.primary?.role);
@@ -90,10 +92,13 @@ async function historicalPlacement(context: RefBackendContext, live: string, sid
   return undefined;
 }
 
-function ownedPlacementFault(live: string, quarter: string, entries: readonly RefTreeEntry[],
+/** the live ref's own folders, with any folder that names no valid owner, since it could be one of them */
+function ownFolderTrees(trees: ReadonlyMap<string, readonly RefTreeEntry[]>, family: "cohort" | "work-item", live: string): Map<string, RefTreeEntry[]> {
+  return archiveOwnerTrees(trees, [OwnerIdentitySchema.parse({ type: family, name: "unresolved", uid: live.split("/").at(-1) })]);
+}
+
+function ownedPlacementFault(live: string, quarter: string, owned: readonly RefTreeEntry[],
   objects: ReadonlyMap<string, BatchObject | null>, saved = false): CapturedRefDiagnostic | undefined {
   const family = live.includes("/cohort/") ? "cohort" : "work-item";
-  const owner = OwnerIdentitySchema.parse({ type: family, name: "unresolved", uid: live.split("/").at(-1) });
-  const owned = archiveOwnerTrees(new Map([[quarter, entries]]), [owner]).get(quarter) ?? [];
   return archivedFolders(family, quarter, owned, objects, saved).diagnostics.find(diagnostic => diagnostic.fault);
 }
