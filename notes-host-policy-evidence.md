@@ -450,6 +450,24 @@ the order to the workflow, and no criterion covered it.
 - **For the build:** a method that is now forbidden reads as unknown in the count today, since `methodChanges` compares
   only a validated method.
 
+### A3: what ends an approval, and a lock left off
+
+An inbound entry from a read of the merge path found three gaps. Each was checked again in the source at `c347b88f4a`.
+
+- **An ended approval can come back.** A checkpoint is written once and never marked
+  (`IntegrationCheckpointCompositionRecord`), and each merge compares it again. A record's version comes from its
+  content (`refRecordVersion`), so taking an edit back restores the version too. The design now says so and keeps it.
+  When everything the approval covers matches, what lands is what was approved. Marking the approval as ended was set
+  aside: an Errand's request has no stored record to mark, so it would need new storage.
+- **The lock can stay off without a word.** `restoreIntegrationMergeLock` calls `refreshTarget` before it builds the lock
+  request, so a failure there gives `operation-failed`. No test makes that read fail. `withReheldTarget` makes no such
+  read on an Errand. The entry also said that the tests for putting the lock back start with it on. That holds for some:
+  three start with it off, and those that reach the merge call lift it first.
+- **A changed meta reads as a moved head,** and counts no approval asked again, because `headMismatchChanges` compares
+  only the head and the target. `lifecycle-moved` and `settlement-invalidated` count none either.
+- **The workflow's branches.** Right-sizing's `integrate-design-unit.md` already says what to do on `blocked / stop`. It
+  has none for the retries that D7 adds.
+
 ### For the task list
 
 - `ErrandBaseReconcileInputSchema` is strict in all three of its forms, so the fact that no approval was given yet needs
