@@ -37,8 +37,12 @@ answers for each state D2.3 names.
           once before it measures. Each such case also checks that its write and the refresh happened.
         - Measure one log write as well, with two other checkouts and with four. Like any store write it starts a
           refresh of each one (`withFanOut`), so its cost grows with the live checkouts and never with finished Errands.
+          Each of them first runs a command of its own, since a refresh passes over a checkout that has no saved state
+          yet (`leftToOwnCommand`), and the test checks that each was refreshed.
         - Count the Git processes ARC starts, which `measureStoreCli` reports without the ones Git starts itself, and
-          the objects and bytes read, which no channel in `lib/store/diagnostics.ts` reports today.
+          the objects and bytes read, which no channel in `lib/store/diagnostics.ts` reports today. The new channel
+          names each object, so the test also shows that none is a finished Errand's grant or log, apart from what the
+          two saved-state reads load.
 
     - `[ ]` **1.1.b Remove whatever grows with finished Errands**
         - Each growth past two names and two format entries for one Errand is removed in this task, except in the two
@@ -117,16 +121,18 @@ answers for each state D2.3 names.
       in either case.
     - The ceiling stays out of `TOLERANT_POLICY_KEYS`. `openFromCheckout` refuses on any warning, so an invalid ceiling
       would otherwise stop an Errand with no grant from publishing.
-    - `resolveGitConfigOverride` gives an invalid value the default and the source `default`, as it does an absent one,
-      and throws where Git cannot read the setting (`gitConfigGet`). Its callers keep both. The grant's readers also get
-      whether the setting is present and whether it could be read, for `arc.commitInterlock`, `arc.pushInterlock` and
-      `arc.releaseOptedIn`, which are Git configuration alone. An invalid value and a failed read each withhold.
+    - `resolveGitConfigOverride` gives an invalid or empty value the default and the source `default`, as it does an
+      absent one, and throws where Git cannot read the setting (`gitConfigGet`). Its callers keep both. The grant's
+      readers also get whether the setting is present and whether it could be read, for `arc.commitInterlock`,
+      `arc.pushInterlock` and `arc.releaseOptedIn`, which are Git configuration alone. An invalid value, an empty one
+      and a failed read each withhold.
     - `arc.diffCommand` is read from Git configuration alone, and never from a tracked file.
     - Build `test-first` (one behavior at a time):
         - the ceiling's two values, its absence, an invalid value and an unreadable file, of which the last two allow no
           grant
         - an Errand with no grant publishes as today under an invalid ceiling
-        - each of the three settings absent, chosen, invalid and failing to read, of which the last two are named
+        - each of the three settings absent, chosen, invalid, empty and failing to read, of which the last three are
+          named
         - an `arc.diffCommand` in a tracked file has no effect
 
 ### `[ ]` **1.6 Answer in one read whether a grant is in force — D2.3**
@@ -240,7 +246,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
           the move
         - a move there returns its confirmation, and the answer gives the run to that clone, with the first clone's
           pushed commits on its branch
-        - a resume that fails and is rolled back ends nothing, and the next resume, in either clone, goes on
+        - a resume that fails and is rolled back ends nothing and leaves the grant naming that clone, and the next
+          resume, in either clone, writes its own and goes on
 
 ### `[ ]` **2.4 Log what happened, take answers and show the record — D2.5, D2.6, D2.11, D3.8**
 
@@ -303,10 +310,12 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
     - `[ ]` **2.5.d Compose the stop report and the span's range**
         - The report follows D2.7's order. It gives the span's first and last commits and a command that shows the span,
           from `arc.diffCommand` where that is set.
-        - Where the grant names no starting commit, its first span starts where the Errand's branch does.
+        - Where the grant names no starting commit, its first span is the branch's commits that neither the local base
+          nor the fetched one holds. Nothing is stored for it.
         - Build `test-first` (one behavior at a time):
             - a span with uncommitted work shows it apart, with the names of new files
-            - a run whose base was updated during its start shows none of the base's commits
+            - a run whose base was updated during its start shows none of the base's commits, also in a second clone
+              whose local base is behind
             - a span with a base merge inside lists its commits in place of one diff
             - a span with both
             - clean checks are one line and routine completions a count, and every report names the level
@@ -352,6 +361,8 @@ rests on a session's word.
           owed provisional decision refuses the merge
         - where the commit command is always on, a call with no answer, with another stop's, with the right one, and
           with the right one again
+        - with a held commit's stop and another one open, each takes its answer through `arc autonomy answer`, and the
+          commit then goes ahead on the logged one
         - the same command goes through after each condition is repaired
         - an act found already admitted writes a second entry with the same target
         - a lost race on the log re-reads and refuses, and never admits twice
@@ -360,6 +371,9 @@ rests on a session's word.
 
 - _Goal:_ A granted run gets every look the review policy owes with no ask, spends no complete pass the person did not
   approve, and makes the pass they chose.
+
+- _Context:_ Review stores a complete pass the person chose inside the ceiling too before this task starts (the spec's §
+  Prerequisites). A run then follows the step review prints, and nothing here repeats that rule.
 
     - The check comes first in `prepareLocalReview` and in the hosted request, before either can replay a look.
       `prepareReviewLaunch` is too late for it: a pending look found again, a launch that carries only a code read and a
@@ -371,12 +385,11 @@ rests on a session's word.
       each gains one optional field of the same name, `autonomyGeneration`, which is absent where no grant stands. It
       sits on a command's input and result alone, and never in the policy request that review stores and compares on a
       replay (`canonicalReplayPolicyRequest`).
-    - While the log holds a complete pass the person chose and review has not counted it yet, a launch that asks for
-      less is refused, and the refusal prints the request for that pass. This holds whether or not review stored the
-      choice.
-    - The cap is the lower of the grant's and the current setting. It is compared with the complete passes review itself
-      has counted, and never with act entries, since an interrupted launch is logged again. A read of a fix or of a
-      moved base is outside it, unless only a hosted source can make that read.
+    - The cap is the lower of the grant's and the current setting. It stands in for `review.standard_max_passes`
+      wherever review reads that for this Errand: in `resolveConfiguredLanePolicy`, and in the read of its own that
+      `hosted-reservation-discharge.ts` makes. There is no second check, so review tells a retry from a new pass as it
+      does today (`resolveSettlementPolicyAdmission`). Act entries are never counted, since an interrupted launch is
+      logged again. A read of a fix or of a moved base is outside it, unless only a hosted source can make that read.
     - Build `test-first` (one behavior at a time):
         - the first review of a run, after a released commit and after a held one
         - a pass past the cap, and one the policy does not owe, each break out
@@ -462,7 +475,8 @@ stops and goes on again after a review with findings, a suspension and a compact
     - Review's answer for the exact head comes from `readActReviewClosure`, and never from the session's statement, an
       outcome alone or `readErrandRoutedObligation`.
     - The request itself is the completed one that `arc review resolve` and the merge-method result supply.
-    - The stop this ask logs names the exact head and merge method, which Task 4.2 compares.
+    - The stop this ask logs holds the whole merge request it asked about: the change request, its base branch, the head
+      and the merge method. Task 4.2 compares with all of it.
     - Build `test-first` (one behavior at a time):
         - a settled review, an accepted stop, and review switched off with no look and with a look review still credits
           (`creditedLook`), each with something riding and without
@@ -479,15 +493,15 @@ stops and goes on again after a review with findings, a suspension and a compact
 
     - `arc errand merge` calls Task 3.1's step before it takes the host's merge. One reply may carry every answer.
     - Once the log shows that the Errand has had a grant, the merge goes ahead only on the logged answer to the merge
-      ask for that exact head and merge method. Task 5.5 adds the merge given ahead.
+      ask for that exact merge request. Task 5.5 adds the merge given ahead.
     - Build `test-first` (one behavior at a time):
         - a merge refused while a riding decision is owed, then made after its answer
         - a reversal gives no merge, and the ask that follows the correction leads with it, where the choice was
           committed and where it was dropped before a commit
         - a merge command run again after the landing only closes the Errand, with no generation and no answer
         - an Errand with an ended grant and something owed is refused the same way
-        - the merge command run with no merge ask, or on an answer given for another head or another method, refuses and
-          names the `merge` boundary
+        - the merge command run with no merge ask, or on an answer given for another change request, base branch, head
+          or method, refuses and names the `merge` boundary
         - a base that moves after the answer makes a new head, whose merge is asked for again
         - each acting command against each state D2.4 names: nothing happens, and the same command goes through once the
           condition is repaired
@@ -500,9 +514,11 @@ stops and goes on again after a review with findings, a suspension and a compact
       (`closeMergedGeneration`), a close, an abandon and a start that rolls back. A full close passes no other record to
       that batch today (`closeFullProtectionErrand`), and an abandon already does.
     - The close entry names the merge's record, or the proof that nothing changed (`closeOrdinaryErrand`).
+    - The result of every command that closes the Errand gives the proposed route of each concern no ask has shown, the
+      merge command's own result included.
     - Build `test-first` (one behavior at a time):
         - a merge by the command, a merge made outside the run and then closed, and a close that changed nothing, whose
-          report says so and gives the proposed route of each concern no ask has shown
+          report says so, each with a concern no ask has shown
         - an abandon, after which the entry is back in the inbox with no grant and nothing is owed
         - an Errand left as `paused` and as `awaiting-merge` keeps its grant, its log and what is owed
         - a batch that is refused retires nothing and ends nothing
@@ -602,9 +618,9 @@ edited after its approval starts with no grant and one question.
           that keeps its claim keeps its grant.
 
     - `[ ]` **5.2.d Raise an overlap found at the launch before anything is built**
-        - For every start, `arc errand check` runs before the open, on the paths the session means to touch, as today.
-          Where the Errand opens with a grant, the session raises an overlap it found with
-          `arc autonomy note --break-out` before it builds, so the stop has a log. With no grant it stays advice.
+        - For every start, `arc errand check` runs before the open, on the paths the session means to touch. Where the
+          Errand opens with a grant, the session raises an overlap it found with `arc autonomy note --break-out` before
+          it builds, so the stop has a log. With no grant it stays advice.
 
 ### `[ ]` **5.3 Offer or start the next approved entry at a close — D3.4, D3.5**
 
@@ -617,8 +633,11 @@ edited after its approval starts with no grant and one question.
       the one offered.
     - The continuation marks that open as the answer to the offer, so the open can tell it from a start the person
       named, which goes ahead as today. The session supplies the Errand's slug and asks nothing for it.
+    - An open that already started its entry resumes that Errand before the offer is checked (`readAdoptedCapture`),
+      since the start took the entry off the queue.
     - Build `test-first` (one behavior at a time):
         - an approved next entry after a close and after a merge
+        - the same automatic start run again resumes the Errand it started
         - a queue reordered, or the entry edited, between the offer and the start changes nothing and returns the new
           offer, while an entry the person names then starts as today
         - a slug that is already taken is refused, and the start goes ahead under another with no ask
@@ -646,8 +665,8 @@ edited after its approval starts with no grant and one question.
 
 - _Note:_ This task is built only once `errand-merge-release` has landed its conditions, its decision record and the
   merge command's check of them. If it has not, D3.11 and this task move to that unit, and with them criteria 3 and 29
-  and what criterion 35 says of a merge given ahead. Logging every ask stays here, and so does the rule that an Errand
-  which has had a grant is offered no merge at a change gate. Whichever unit lands second builds what the two share.
+  and the second of the two lines for criterion 35. Logging every ask stays here. The rule about change gates is built
+  by whichever unit lands second.
 
     - `[ ]` **5.5.a Add the merge to a grant, and take it back**
         - `acts` admits `merge`, with `--entries` only. The confirmation shows its conditions, the merge method, the
@@ -675,6 +694,7 @@ edited after its approval starts with no grant and one question.
             - a base that moves after the approval: the merge goes ahead at the new head only where every condition
               holds there
             - each case of Task 3.4 again, with a merge given ahead
+            - a concern found on the way, which no ask showed, is in the merge command's result
             - a merge made this way records the word it relied on and the evidence for each condition, and the close
               entry names that record
 
@@ -722,6 +742,7 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           request included. A push that a setting holds is an ask, logged with `note` and then its answer.
         - On a granted run a concern found along the way is logged with its proposed route, and the run goes on. One
           that cannot wait breaks out, and so does a finding that the Errand itself needs a written design.
+        - The start at another Errand's close runs `arc errand check` before its open, as a start by name does today.
 
     - `[ ]` **6.2.b `code-review`**
         - A grant is the exception to the rule that publication keeps its ask. An Errand's findings asks lead with what
@@ -731,12 +752,13 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
     - `[ ]` **6.2.c `drain-inbox`, `init-design-unit` and `session-recover`**
         - The offer to approve queued entries, what a promotion's ask carries, and that a recovery stop holds under
           every grant.
-        - Once a stopped recovery comes ready, the session logs that stop and the person's answer before its next act.
+        - Once a stopped recovery comes ready, or the person acknowledges the stop and names another way on, the session
+          that goes on logs that stop and the answer before its next act. That may be a fresh session.
 
     - `[ ]` **6.2.d The tests that hold these workflows**
         - The contract tests that read `run-errand` and `code-review` follow the new text,
           `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds
-          `session-recover` to logging the stop, from a failed audit to a ready one.
+          `session-recover` to logging the stop, after a repaired audit and after an acknowledged stop.
 
 ### `[ ]` **6.3 Update the strategies and the reference text — D4.2**
 
@@ -877,8 +899,10 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 - `[ ]` The base merge a merge result names adds no stop, any other stops before its commit, a lost host or an ended
   wait halts with its command kept, and a hosted launch review will not resume is not launched again (criterion 34)
 
-- `[ ]` Every ask of a run is a stop with its own answer, and a merge given ahead goes through only on a log with no
-  stop, no reversal and nothing taken back, and a review record with no findings (criterion 35)
+- `[ ]` Every ask of a run is a stop with its own answer, one that review composes included (criterion 35)
+
+- `[ ]` A merge given ahead goes through only on a log with no stop, no reversal and nothing taken back, and a review
+  record with no findings, and an Errand that has had a grant is offered no merge at a change gate (criterion 35)
 
 - `[ ]` Another complete pass chosen at a findings ask is the next look, in any session (criterion 36)
 
