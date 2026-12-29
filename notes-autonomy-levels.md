@@ -420,7 +420,12 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   the second lookup again; F5, a late note that no ask shows after a move without leaving; F9, a mistyped ceiling that
   also stops the overlap check, as any mistyped setting does; F11, a log of about 500 full-length entries; F12, an entry
   dropped in one clone and approved again in another, which takes a second approval.
-- **Next:** one fix check of pass 2's edits, and then the decision on pass 3.
+- **Fix check, round 1 since pass 2:** 1 major and 8 minor. 8 are fixed. The major one was A17's cut, which two tasks
+  and a line of D3.5 still contradicted. Two rules had kept drawing findings, so each was cut back to one statement. A
+  later span starts at the head that the last answered stop recorded, and an approved commit shows once more. D3.6
+  states one rule for every commit and push of a run, in place of a rule for each text that makes one. F3 is left: a
+  reversal written by another session inside the seconds a promotion takes.
+- **Next:** round 2 of that fix check, and then the decision on pass 3.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -431,4 +436,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `6429460fe19b8393a68ca814b772dba85d08ce4c01d8a15e6881eb7823295505.md` and report
   `99a1ba9a062e522365ddd9c7b2925eb1838698acbedf30ff996abb829676b244.md`; pass 2's prompt
   `0abc590e75701921e16a723c08ac0bed9a561deeeb52152a99a559fdf11ecb12.md` and report
-  `3311d3eec41ce5f468da38396ceb69690f85a710b749a3bf68f59bbdd612a89c.md`.
+  `3311d3eec41ce5f468da38396ceb69690f85a710b749a3bf68f59bbdd612a89c.md`; its round 1's prompt
+  `92cd234a97e3533f1cb14e2a9b00182ada3e9e463e2af7aba5335f380599e092.md` and report
+  `357d58127eb2558631d5c13cc5a71ef34ca412b926643ff92874a73d00c68752.md`.
