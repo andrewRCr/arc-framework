@@ -446,7 +446,7 @@
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
-      "pristine_hash": "52b74124988540917cd995c6db0abb9d9312c5367b56416740198f916fc0244f"
+      "pristine_hash": "0c47ff27d8ec291319120055cdeea98bde7c46c861010e91afa52e526c21d775"
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
