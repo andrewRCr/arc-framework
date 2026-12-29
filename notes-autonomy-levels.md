@@ -110,7 +110,6 @@ interim."
 alone. The merge method joins the terms because a merge approval covers it, and the queue's text named none. It replaced
 "the paths and the size limit the project sets are the ones the confirmation showed."
 
-
 ## The review of the amended spec, in progress
 
 Loop 3, pass 1 of 3, against `c347b88f4a`: 16 findings, graded after verification 1 critical, 4 major and 11 minor. Ten
