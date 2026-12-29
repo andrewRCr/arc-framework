@@ -2164,6 +2164,37 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
   `gate-qualification.test.ts` needs a rung from 8,000 to 9,999 ms under its fixed 10,000 ms controller deadline; a
   ratio of 2 gives 6,400 then 12,800.
 
+### 5.R5's list, at `add563b3c9`
+
+Found by 5.R3's method over the 149 test files the merge added and the 282 it changed, with the source index for sites
+and bindings.
+
+- **One ordered pair:** the competing-admission case in `integration/review-pass-allocation.test.ts` (30 s) over its
+  300 ms observation window, on every platform. With admission serialized, the second admission waits until the window
+  ends and the test releases the first. Both sides take names, and the pair is recorded at the commit that names them,
+  so its sides resolve at its recorded revision (§ 8.6).
+- **Left out by rule:**
+    - A fixed deadline the test expects to fire, inside a classed limit that waits through it, holds by the fit. That
+      limit's samples include the wait, and no class or move changes a fixed value. Examples: the 1 s and 1.5 s request
+      deadlines in `e2e/review-accepted-stop.e2e.test.ts`, `unit/handlers/review-hosted-store.test.ts` and
+      `integration/review-status-errand-base-movement.test.ts`, as in `review-fan-out-lifecycle.test.ts` and
+      `review-status-errand-correction.test.ts` before the merge.
+    - A helper's deadline inside the case that calls it, such as any `runCli` timeout, is ordinary nesting and no pair.
+    - The held-pass case in `e2e/errand-review-fix-closure.e2e.test.ts`, whose 25 s CLI watchdog in
+      `helpers/errand-review-closure-e2e.ts` must outlast a fixed 10 s advisory-lock wait in product code. No table
+      entry can name that wait. The watchdog is a helper limit, which only an evidenced move changes, and leads by
+      15 s today.
+- **The landing matrix** (D1): `helpers/landing-review-matrix.ts`'s `beforeAll` takes `setupTimeout` at
+  `caseTimeout`'s values, 1,200 s on Windows and 360 s elsewhere, so the case sites carry case uses alone.
+- **Helper and hook limits:** the derivation writes each at its own call site (`scanClassCalls`) and needs a name only
+  where a table entry names it. None does, so none takes one. The merge's 8 unnamed helper sites are the
+  platform-chosen CLI limits in four review E2E files, and `helpers/hosted-admission-e2e.ts`'s `cliTimeout` still
+  resolves to two sites. 14 explicit hook limits have no binding, one from the merge
+  (`e2e/store-cli-counts.e2e.test.ts:157`).
+- **Default polls, bare deadlines and bindings that reach another's class call:** none new. The timers the scan found
+  are delays, fixture inputs or matched command text, and the 29 s and 10 s values two tests check stay as § 1.9 keeps
+  them.
+
 ## Store-suite profile
 
 **The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
