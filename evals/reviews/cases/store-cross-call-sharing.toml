@@ -1,0 +1,16 @@
+commit = "1c286616576ca250cb8ad5a01fc83d6880263359"
+
+[spec]
+uid = "d6f666ce-8cc1-4f93-8f43-e4c2a5779573"
+name = "store-cross-call-sharing"
+sha256 = "5140d933c2399aa59a68e4d48c2a39516acdf16fa619ea94415d304c7ba592a5"
+
+[draft]
+uid = "d6f666ce-8cc1-4f93-8f43-e4c2a5779573"
+name = "store-cross-call-sharing"
+sha256 = "f50de6293aa1b6de9fa2eef228a8b38f73d553eb4daf781640ac8a2bc4aaad81"
+
+[pointers]
+"packages/arc-framework/src/lib/store/ref/batch-read.ts" = "Batch reads"
+"packages/arc-framework/src/lib/store/ref/git-lock.ts" = "Git store locking"
+"packages/arc-framework/src/lib/store/ref/pull.ts" = "Store pull"

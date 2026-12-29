@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from . import arcbuild, codingtool, hidden, judge, prepare, runner, sandbox, scenario, scoring, slipcheck, toolset
 from . import trial, validity, workfolder
-from . import passages, reading
+from . import passages, reading, reviewcase
 from .refusal import Refusal
 
 _COMMAND = "python3 -m evals.harness"
@@ -251,6 +251,7 @@ class _Batch:
         self.plans = _plans(root, data)
         self.specs = {}
         self.prepared = {}
+        self.openings = {}
         self.text = {}
         self.lock = RLock()
         self.live = {}
@@ -326,11 +327,20 @@ class _Batch:
         for key, spec in selected.items():
             run = self.data["runs"][key]
             spec = spec.for_case(run["case"])
+            case = reviewcase.load(spec.reviews[run["case"]]) if spec.reviews else None
+            reviewed = reviewcase.prepared(case) if case else None
             build = arcbuild.build(run["terms"]["commit"])
             self.specs[key] = (spec, build)
             for name, version in spec.versions.items():
                 state = version.state.replace("{case}", run["case"] or "")
-                path = prepare.prepared(build, spec.prepare, state, spec.own_files, text=version.text)
+                path = reviewed or prepare.prepared(build, spec.prepare, state, spec.own_files, text=version.text)
+                if case and version.brief:
+                    script = runpy.run_path(str(version.brief))
+                    self.openings[key, name] = script["compose"](case, build, sandbox.HOME / path.name)
+                    if inputs := script.get("sources"):
+                        run["source"] = sorted(set(run["source"]) | set(inputs(case, build)))
+                elif case:
+                    self.openings[key, name] = version.opening.replace("{target}", case.target)
                 if version.text:
                     text = _read(path.parent / "text.json")
                     self.text[key, name] = text["windows"]
@@ -441,8 +451,10 @@ class _Batch:
         version = spec.versions[plan.follow[0] if plan.writer else plan.version]
         limits = replace(spec.limits, seconds=min(spec.limits.seconds, self.data["time_limit"]))
         case = self.data["runs"][plan.run]["case"] or ""
-        opening = (version.opening.replace("{case}", case).replace("{request}", spec.requests.get(case, "{request}"))
-                   if isinstance(version.opening, str) else [line.replace("{case}", case) for line in version.opening])
+        opening = self.openings.get((plan.run, plan.version), version.opening)
+        if not version.brief:
+            opening = (opening.replace("{case}", case).replace("{request}", spec.requests.get(case, "{request}"))
+                       if isinstance(opening, str) else [line.replace("{case}", case) for line in opening])
         prepared = self.input(plan)
         if plan.writer:
             facts = (fact.text for fact in spec.facts.values())
@@ -451,7 +463,8 @@ class _Batch:
         self.actions.attempt(
             path, **self.identity(plan), prepared=prepared, opening=opening,
             person=None if version.solo else spec.person, limits=limits, build=build if version.arc else None,
-            endpoint=self.endpoint, stop=lambda: self.poll(path))
+            endpoint=self.endpoint, stop=lambda: self.poll(path),
+            **({"settings": (), "review_commit": build.commit} if spec.reviews else {}))
         with self.lock:
             self.watch()
             self.live.pop(path)
@@ -574,7 +587,8 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
                 label, spec, cases = _select(selector)
                 terms = _terms(spec, commit, rehearsal=rehearsal, time_limit=time_limit)
                 terms["locked versions"] = _versions()
-                versions = sorted(spec.versions, key=lambda item: not spec.versions[item].arc)
+                versions = sorted(spec.versions, key=lambda item: not (spec.versions[item].arc
+                                                                        or spec.versions[item].brief))
                 rule = spec.documents["rule"] or spec.folder / "rule.md"
                 if spec.kind == "comparison":
                     _, gate = _named_gate(spec.gate, name)

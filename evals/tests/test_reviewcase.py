@@ -1,0 +1,251 @@
+import hashlib
+import json
+import os
+import runpy
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+import support
+from evals.harness import arcbuild, batch, codingtool, refusal, reviewcase, scenario, toolset, workfolder
+
+ROOT = workfolder.REPOSITORY
+BRIEF = ROOT / "evals/reviews/brief.py"
+HOME = workfolder.root()
+MISSING = "a" * 40
+COMPOSE = runpy.run_path(str(BRIEF))["compose"]
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.enterContext(patch.dict(os.environ, ARC_EVALS_HOME=str(self.root / "work")))
+        self.enterContext(patch.object(workfolder, "REPOSITORY", self.repo))
+        self.git("init", "-qb", "main", "--template=")
+        self.base = self.commit("base")
+        self.head = self.commit("head")
+
+    def git(self, *args, repo=None):
+        return subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", *args],
+            cwd=repo or self.repo, check=True, text=True, capture_output=True, timeout=15).stdout.strip()
+
+    def commit(self, name):
+        (self.repo / f"{name}.txt").write_text(name)
+        self.git("add", ".")
+        self.git("commit", "-qm", name)
+        return self.git("rev-parse", "HEAD")
+
+    def case(self, body=None):
+        path = self.root / "case.toml"
+        path.write_text(body or f'base = "{self.base}"\nhead = "{self.head}"\n')
+        return reviewcase.load(path)
+
+    def test_objects(self):
+        later = self.commit("later")
+        self.git("tag", "-am", "fixture", "solution")
+        tag = self.git("rev-parse", "solution")
+        self.git("switch", "-qc", "other", self.base)
+        other = self.commit("other")
+        stored = self.commit("stored")
+        self.git("update-ref", "refs/arc/work/unit", stored)
+        self.git("reset", "--hard", other)
+        project = reviewcase.prepared(self.case())
+        def git(*args):
+            return self.git(*args, repo=project)
+        self.assertEqual(set(git("for-each-ref", "--format=%(refname)").splitlines()),
+                         {"refs/heads/main", "refs/heads/review"})
+        self.assertEqual(git("rev-parse", "main", "HEAD").splitlines(), [self.base, self.head])
+        objects = set(git("cat-file", "--batch-all-objects", "--batch-check=%(objectname)").splitlines())
+        self.assertFalse({later, tag, other, stored} & objects)
+        self.assertEqual(objects, set(self.git("rev-list", "--objects", "--no-object-names", self.head).splitlines()))
+        self.assertEqual((git("remote"), git("reflog", "--all")), ("", ""))
+
+    def test_missing_commit(self):
+        for base, head in ((MISSING, self.head), (self.base, MISSING)):
+            with self.subTest(base=base, head=head), self.assertRaisesRegex(refusal.Refusal, MISSING):
+                reviewcase.prepared(self.case(f'base = "{base}"\nhead = "{head}"\n'))
+
+    def plan(self, spec):
+        return f'commit = "{self.head}"\n[spec]\n{spec}\n[draft]\ncommit = "{self.base}"\npath = "base.txt"\n'
+
+    def saved(self, ref):
+        self.git("switch", "-qc", "notes")
+        path = self.repo / "spec-unit.md"
+        path.write_text("reviewed")
+        self.commit("saved")
+        path.write_text("settled")
+        tip = self.commit("settled")
+        self.git("update-ref", ref, tip)
+        self.git("switch", "-q", "main")
+        return 'uid = "unit"\nname = "unit"\nsha256 = "{}"\n'.format(hashlib.sha256(b"reviewed").hexdigest())
+
+    def test_record_versions(self):
+        settings = self.saved("refs/arc/work/unit")
+        for ref in ("refs/arc/work/unit", "refs/arc/history/work/unit"):
+            with self.subTest(ref=ref):
+                project = reviewcase.prepared(self.case(self.plan(settings)))
+                self.assertEqual((project / "plan/spec.md").read_text(), "reviewed")
+                self.assertEqual(self.git("ls-files", "plan", repo=project), "")
+            if ref == "refs/arc/work/unit":
+                self.git("update-ref", "refs/arc/history/work/unit", ref)
+                self.git("update-ref", "-d", ref)
+
+    def test_history_document(self):
+        project = reviewcase.prepared(self.case(self.plan(f'commit = "{self.head}"\npath = "head.txt"')))
+        self.assertEqual((project / "plan/spec.md").read_text(), "head")
+        self.assertEqual((project / "plan/draft.md").read_text(), "base")
+
+    def test_missing_version(self):
+        settings = self.saved("refs/arc/work/unit")
+        for doc in (settings.replace('name = "unit"', 'name = "unknown"'),
+                    settings.replace(hashlib.sha256(b"reviewed").hexdigest(), "b" * 64),
+                    settings.replace('uid = "unit"', 'uid = "absent"')):
+            with self.assertRaisesRegex(refusal.Refusal, r"spec-(unit|unknown)\.md[\s\S]*git fetch.*refs/arc/"):
+                reviewcase.prepared(self.case(self.plan(doc)))
+
+    def test_briefs(self):
+        with patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)):
+            build = support.head_build()
+            project = Path("/home/user/project")
+            code = COMPOSE(self.case(), build, project)
+            self.assertIn(str(project), code)
+            for text in (self.base, self.head, "Fails:", "disclosure", "Every ARC command"):
+                self.assertIn(text, code)
+            for text in ("AGENT-BRIEF", "Incremental correction pass", "Previously reported and fixed"):
+                self.assertNotIn(text, code)
+            case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
+            plan = COMPOSE(case, build, project)
+            for text in ("plan/spec.md", "plan/draft.md", "None. This is pass one.", "withstood:",
+                         "detailed", *case.pointers):
+                self.assertIn(text, plan)
+            shipped = build.source / "packages/arc-framework/arc"
+            names = ("assess-design-proportionality", "design-audit", "spec-review", "source-grounding",
+                     "assess-draft-readiness")
+            for name in names:
+                self.assertIn((shipped / f"system/methods/{name}.md").read_text().strip(), plan)
+            rubrics, _, others = plan.partition("Rubric:")[2].partition("Gate question")[0].partition("send you to")
+            self.assertEqual([name in rubrics for name in names], [True, True, True, False, False])
+            self.assertEqual([name in others for name in names], [False, False, False, True, True])
+            arc = (shipped / "reference/agent-briefs/AGENT-BRIEF.ARC.md").read_text().strip()
+            self.assertIn(arc, plan)
+
+    def test_project_origin(self):
+        path = self.repo / ".arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md"
+        path.parent.mkdir(parents=True)
+        path.write_text("The case has its own orientation.")
+        self.head = self.commit("orientation")
+        case = self.case(self.plan(f'commit = "{self.head}"\npath = "orientation.txt"'))
+        with patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)):
+            build = support.head_build()
+        prompt = COMPOSE(case, build, Path("/home/user/project"))
+        self.assertIn(path.read_text(), prompt)
+        self.assertNotIn((build.source / path.relative_to(self.repo)).read_text().strip(), prompt)
+
+    def test_missing_brief_input(self):
+        with self.assertRaisesRegex(refusal.Refusal, "planning-review.md"):
+            COMPOSE(self.case(self.plan(f'commit = "{self.head}"\npath = "head.txt"')),
+                         arcbuild.Build(self.head, self.repo, self.root), Path("/home/user/project"))
+
+    def test_unplaced_rubric_reference(self):
+        read, added = reviewcase.blob, b"\nWeigh it by [house rules][house].\n\n[house]: house-rules.md\n"
+
+        def altered(repo, commit, path):
+            return read(repo, commit, path) + (added if path.endswith("/spec-review.md") else b"")
+
+        case = reviewcase.load(ROOT / "evals/reviews/cases/store-cross-call-sharing.toml")
+        with patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)), \
+             patch.object(reviewcase, "blob", altered), \
+             self.assertRaisesRegex(refusal.Refusal, "spec-review.md mentions house rules"):
+            COMPOSE(case, support.head_build(), Path("/home/user/project"))
+
+    def review_scenario(self, script):
+        folder = self.repo / "evals/scenarios/fixture"
+        folder.mkdir(parents=True)
+        (folder / "scenario.toml").write_text("""
+source = []
+own_files = []
+cases = ["unit"]
+review = "evals/cases/{case}.toml"
+key = "key-{case}.toml"
+trials = 1
+seconds = 30
+turn_seconds = 15
+steps = 6
+allowed_stops = ["single_message"]
+[versions.arc]
+brief = "evals/brief.py"
+[versions.plain]
+opening = "Review {target}."
+""")
+        (folder / "key-unit.toml").write_text('name = "unit"')
+        (folder / "scorer.py").write_text(
+            "from evals.harness import scoring\ndef score(trial): return scoring.Score({}, {})\n")
+        (folder.parent.parent / "brief.py").write_text(script)
+        cases = self.repo / "evals/cases"
+        cases.mkdir()
+        (cases / "unit.toml").write_bytes(self.case().file.read_bytes())
+        lock = self.repo / "evals/requirements.lock"
+        lock.write_bytes(toolset.LOCK.read_bytes())
+        token = self.root / "fictional"
+        token.write_text("fictional-review-token")
+        token.chmod(0o600)
+        self.enterContext(patch.dict(os.environ, ARC_EVALS_TOKEN_FILE=str(token)))
+        self.enterContext(patch.object(toolset, "LOCK", lock))
+        self.enterContext(patch.object(batch, "_memory_limited", return_value=True))
+        self.enterContext(patch.object(arcbuild, "build", return_value=arcbuild.Build(self.head, self.repo, self.root)))
+        return folder
+
+    def test_review_trials(self):
+        with patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)):
+            tools = support.installed_toolset()
+        self.enterContext(patch.object(toolset, "check", return_value=tools))
+        rules = self.repo / ".arc/system/rules"
+        rules.mkdir(parents=True)
+        (rules / "DEV-RULES.ARC.md").write_text("UNRELATED_PROJECT_RULE\n")
+        (self.repo / "CLAUDE.md").write_text("@.arc/system/rules/DEV-RULES.ARC.md\n")
+        self.head = self.commit("with-rules")
+        folder = self.review_scenario('def compose(case, build, root): return f"Special brief for {case.target}."')
+        spec = scenario.load(folder)
+        self.assertEqual(spec.for_case("unit").key, folder / "key-unit.toml")
+        command = "if command -v arc; then exit 1; fi; git rev-parse HEAD > seen"
+        probe = support.ToolCall("Bash", {"command": command, "description": "Check the reviewed revision"})
+        with support.serve({"default": [probe, "Findings.", probe, "Findings."]}) as server:
+            endpoint = codingtool.Endpoint(server.url, (urlsplit(server.url).netloc,))
+            batch.run(["fixture"], commit=self.head, cap=100000, time_limit=30,
+                      rehearsal=True, endpoint=endpoint, name="fixture")
+        attempts = list((workfolder.root() / "batches/fixture").rglob("attempt.json"))
+        self.assertEqual(len(attempts), 2)
+        for entry in attempts:
+            row = json.loads(entry.read_bytes())
+            task = json.loads((entry.parent / "attempt.task.yaml").read_bytes())
+            self.assertEqual((row["verdict"], row["arc_commit"]), ("valid", self.head))
+            self.assertEqual(task["agent"]["setting_sources"], [])
+            self.assertEqual((entry.parent / "project/project/seen").read_text().strip(), self.head)
+            prefix = "Review" if row["version"] == "plain" else "Special brief for"
+            self.assertEqual(task["initial_prompt"], f"{prefix} {self.case().target}.")
+        self.assertNotIn("UNRELATED_PROJECT_RULE", str([request.body for request in server.requests]))
+
+    def test_committed_cases(self):
+        source = Path(os.environ.get("ARC_EVALS_REVIEW_SOURCE", ROOT))
+        cases = sorted((BRIEF.parent / "cases").glob("*.toml"))
+        self.assertEqual(len(cases), 6)
+        refs = self.git("for-each-ref", "--format=%(refname)", "refs/arc", repo=source).splitlines()
+        with patch.object(workfolder, "REPOSITORY", source):
+            for file in cases:
+                case = reviewcase.load(file)
+                if case.documents and source == ROOT and not any(
+                        ref.endswith("/" + case.documents["spec"]["uid"]) for ref in refs):
+                    with self.assertRaisesRegex(refusal.Refusal, "Saved version"):
+                        reviewcase.prepared(case)
+                else:
+                    project = reviewcase.prepared(case)
+                    self.assertEqual(self.git("rev-parse", "HEAD", repo=project), case.commit)
+                    for kind, doc in case.documents.items():
+                        digest = hashlib.sha256((project / f"plan/{kind}.md").read_bytes()).hexdigest()
+                        self.assertEqual(digest, doc["sha256"], file.name)

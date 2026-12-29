@@ -109,6 +109,7 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    | `source`        | List of ARC source paths the scenario exercises, including both CLI code and loaded text. |
    | `own_files`     | List of extra files or folders to track, such as shared project inputs.                   |
    | `cases`         | Optional list of unique case names. Each case gets its own run.                           |
+   | `review`        | Case file pattern, such as `evals/reviews/cases/{case}.toml`, in place of `prepare`.      |
    | `requests`      | Optional table of one text per case. `{request}` in an opening stands for the case's own. |
    | `kind`          | Optional `screen`, `gate` or `comparison`.                                                |
    | `gate`          | For a comparison, the earlier gate run as `batch:scenario` or `batch:scenario/case`.      |
@@ -159,6 +160,16 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    [this one](scenarios/prepare-screen.py) does. The script's own steps show how each state is reached with `arc`
    commands. ARC adds a first line, `<!-- arc-base: ... -->`, to each record it keeps in `.arc/`, so leave that line out
    when you compare one with its source.
+
+   A review uses one version with `brief = "evals/reviews/brief.py"` and another with a one-line `opening`. Use
+   `{target}` for the case's paths or commit range. Omit `state` and `arc`. Both versions use the same repository with
+   project settings and ARC disabled. The harness tracks case files, the script and its shipped inputs.
+
+   A code case contains full `base` and `head` commit IDs. A plan case contains the reviewed `commit` and `[spec]` and
+   `[draft]` tables, each with the design unit's `uid`, `name` and unstamped text's `sha256`, or a `commit` and `path`
+   for a document in Git history. The documents appear as `plan/spec.md` and `plan/draft.md`. Add up to eight
+   project-relative files and neutral descriptions in `[pointers]`.
+
 4. If a model plays the person, write `person.toml` or set `person` to a shared file such as [the example][person]. Give
    it `persona` (who the person is), `goal` (what they want), `rules` (a list of reply instructions), `turn_limit` (a
    positive integer), and a `facts` table. With `{case}` in the file's name, each case has a person of its own. In each
@@ -168,9 +179,9 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    folding whitespace can cause refusal. When cutting a stop's text, omit the person's word for the commit in every
    version so it cannot supply the rule. The person ends with `<<<END>>>`. The harness checks for facts volunteered,
    withheld or left contradicted.
-5. Write `scorer.py` or set `scorer` to a shared script. If the scorer needs an answer key, put it in `key.toml`
-   or name it with `key`. The scorer runs outside the sandbox. Import only `scoring` from the harness.
-   Define `score(trial: scoring.Kept) -> scoring.Score`.
+5. Write `scorer.py` or set `scorer` to a shared script. If the scorer needs an answer key, put it in `key.toml` or name
+   it with `key`. Use `{case}` in the name for a separate key per case. The scorer runs outside the sandbox. Import only
+   `scoring` from the harness. Define `score(trial: scoring.Kept) -> scoring.Score`.
 
    - `trial.row` is the attempt record, such as `trial.row["version"]` for the version's name. `trial.dialog` has
      `turns` and `ending`. A turn has the agent's `text` and the incoming `user` message. The reply to a turn is in

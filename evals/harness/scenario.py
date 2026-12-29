@@ -16,6 +16,7 @@ class Version:
     text: tuple[str, Path] | None = None
     solo: bool = False
     reader: tuple[str, ...] | None = None
+    brief: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ class Scenario:
     trials: int
     limits: runner.Limits
     allowed_stops: tuple[str, ...]
-    prepare: Path
+    prepare: Path | None
     scorer: Path
     person: runner.Person | None
     facts: dict[str, slipcheck.Fact]
@@ -40,11 +41,13 @@ class Scenario:
     documents: dict[str, Path | None]
     people: dict[str, tuple[runner.Person, dict[str, slipcheck.Fact]]] = field(default_factory=dict)
     requests: dict[str, str] = field(default_factory=dict)
+    reviews: dict[str, Path] = field(default_factory=dict)
+    keys: dict[str, Path] = field(default_factory=dict)
 
     def for_case(self, case: str | None) -> "Scenario":
         """resolve case inputs before any trial preparation or review"""
         person, facts = self.people.get(case, (self.person, self.facts))
-        return replace(self, person=person, facts=facts)
+        return replace(self, person=person, facts=facts, key=self.keys.get(case, self.key))
 
 
 def name_ok(name: str) -> bool:
@@ -110,9 +113,11 @@ def load(folder: Path) -> Scenario:
                 raise ValueError(f"Missing {name} file {entry}")
             return entry
 
-        script = file("prepare", "prepare.py")
+        review = _field(settings, "review", str) if "review" in settings else None
+        script = None if review else file("prepare", "prepare.py")
         scorer = file("scorer", "scorer.py")
-        key = file("key", "key.toml", True)
+        key_pattern = _field(settings, "key", str) if "{case}" in settings.get("key", "") else None
+        key = None if key_pattern else file("key", "key.toml", True)
         fixed = {name: file(name, f"{name}.md", True) for name in ("mark", "rule")}
         own = {folder, script, scorer, key, *fixed.values(),
                *map(relative, _strings(settings, "own_files"))}
@@ -123,18 +128,25 @@ def load(folder: Path) -> Scenario:
         cases = _strings(settings, "cases") if "cases" in settings else ()
         if any(not name_ok(case) for case in cases) or len(set(cases)) != len(cases):
             raise ValueError("Invalid setting cases")
+
+        def case_paths(pattern: str | None, label: str) -> dict[str, Path]:
+            if pattern and (not cases or "{case}" not in pattern):
+                raise ValueError(f"{label} needs cases and a {{case}} path")
+            paths = {}
+            for case in cases if pattern else ():
+                name = pattern.replace("{case}", case)
+                entry = folder / name if label != "review" and Path(pattern).parent == Path(".") else relative(name)
+                if not entry.is_file() or (label != "person" and not entry.resolve().is_relative_to(repository)):
+                    raise ValueError(f"Missing {label} file {entry}")
+                paths[case] = entry
+                own.add(entry)
+            return paths
+
+        reviews, keys = case_paths(review, "review"), case_paths(key_pattern, "key")
         people, person, facts = {}, None, {}
         if "{case}" in settings.get("person", ""):
-            template = Path(_field(settings, "person", str))
-            if not cases:
-                raise ValueError("A case person pattern requires cases")
-            for case in cases:
-                name = str(template).replace("{case}", case)
-                entry = folder / name if template.parent == Path(".") else relative(name)
-                if not entry.is_file():
-                    raise ValueError(f"Missing person file {entry}")
-                people[case] = _person(entry)
-                own.add(entry)
+            people = {case: _person(entry) for case, entry in
+                      case_paths(_field(settings, "person", str), "person").items()}
         elif entry := file("person", "person.toml", True):
             person, facts = _person(entry)
             own.add(entry)
@@ -147,14 +159,22 @@ def load(folder: Path) -> Scenario:
             if not name_ok(name) or not isinstance(item, dict):
                 raise ValueError(f"Invalid version {name}")
             solo = _field(item, "solo", bool) if "solo" in item else False
-            if "opening_file" in item:
+            brief = None
+            if review and "brief" in item:
+                brief = relative(_field(item, "brief", str))
+                if not brief.is_file():
+                    raise ValueError(f"Missing brief script {brief}")
+                own.add(brief)
+                opening = ""
+            elif "opening_file" in item:
                 message = relative(_field(item, "opening_file", str))
                 own.add(message)
                 opening = message.read_text()
             else:
                 opening = (_field(item, "opening", str) if isinstance(item.get("opening"), str)
                            else list(_strings(item, "opening")))
-            if not opening or ((person or people or requests) and not solo and not isinstance(opening, str)):
+            if not brief and (not opening or ((person or people or requests) and not solo
+                                             and not isinstance(opening, str))):
                 raise ValueError(f"Invalid opening for {name}")
             text = None
             for mode in ("cut", "keep"):
@@ -170,10 +190,16 @@ def load(folder: Path) -> Scenario:
             if reader is not None and (len(reader) != 2 or (artifact := Path(reader[1])).is_absolute()
                                        or ".." in artifact.parts or not artifact.parts):
                 raise ValueError(f"Reader for {name} needs a version and a project-relative file")
-            versions[name] = Version(opening, _field(item, "state", str), _field(item, "arc", bool), text, solo, reader)
+            state = _field(item, "state", str) if "state" in item or not review else "review"
+            arc = _field(item, "arc", bool) if "arc" in item or not review else False
+            versions[name] = Version(opening, state, arc, text, solo, reader, brief)
             _done(item)
         if not versions:
             raise ValueError("Empty setting versions")
+        if review and (person or people or len(versions) != 2 or sum(bool(v.brief) for v in versions.values()) != 1
+                       or any(v.arc or v.reader or v.text or not isinstance(v.opening, str)
+                              or len(v.opening.splitlines()) > 1 for v in versions.values())):
+            raise ValueError("A review needs a brief and a one-line opening, with no ARC, person or project preparation")
         for name, version in versions.items():
             if version.reader and (not (target := versions.get(version.reader[0]))
                                    or target.arc or not target.solo or target.reader or target.text):
@@ -200,6 +226,6 @@ def load(folder: Path) -> Scenario:
         paths = sorted(path for path in own - {None} if not any(parent in own for parent in path.parents))
         return Scenario(folder, source, tuple(paths), cases, versions, trials, limits, allowed, script, scorer,
                         person, facts, key, gate, tuple(name for name, path in fixed.items() if not path),
-                        kind, misses, fixed, people, requests)
+                        kind, misses, fixed, people, requests, reviews, keys)
     except (OSError, TypeError, ValueError) as error:
         raise Refusal(f"{path}: {error}", f'"${{EDITOR:-vi}}" {shlex.quote(str(path))}') from error

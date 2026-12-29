@@ -11,6 +11,7 @@ def attempt(
     folder: Path, *, scenario: str, case: str | None, version: str, repeat: int, run: str,
     prepared: Path, opening: str | Sequence[str], person: runner.Person | None, limits: runner.Limits,
     scenario_commit: str, build: arcbuild.Build | None = None, settings: Sequence[str] = ("project",),
+    review_commit: str | None = None,
     endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT, stop: Callable[[], str | None] | None = None,
 ) -> dict:
     """run once in a fresh project copy and publish the row after collecting the evidence"""
@@ -50,7 +51,7 @@ def attempt(
     if ended_early is None and dialog.timed_out:
         ended_early = runner.TRIAL_TIMEOUT
     row = dict(scenario=scenario, case=case, version=version, repeat=repeat, run=run,
-               arc_commit=build.commit if build else None, scenario_commit=scenario_commit,
+               arc_commit=build.commit if build else review_commit, scenario_commit=scenario_commit,
                runner_version=tools.runner_version, program_version=tools.program_version,
                models={role: sorted({call.model for call in session.calls}) for role, session in sessions.items()},
                agent_reasoning=sorted({call.reasoning for call in agent.calls if call.reasoning}),

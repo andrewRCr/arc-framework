@@ -1,0 +1,15 @@
+commit = "6cbd97ad8e44381bb6268c4b994011312450cbed"
+
+[spec]
+uid = "f1cadcd2-7119-44a1-b5ef-50e048906c10"
+name = "test-suite-contention-hardening"
+sha256 = "f4ea57c84fc44c9af86e25b9cc28006609448eaa1f35cc5bcfa086164131a219"
+
+[draft]
+uid = "f1cadcd2-7119-44a1-b5ef-50e048906c10"
+name = "test-suite-contention-hardening"
+sha256 = "6286c436a77a38d7a5fe36291875f55fb3dd1ae480620f6e99d1a6d1a237b89e"
+
+[pointers]
+".github/workflows/full-portability.yml" = "Full portability workflow"
+".github/actions/full-portability-shard/action.yml" = "Portability shard action"
