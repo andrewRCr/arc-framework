@@ -1109,6 +1109,19 @@
   and copy them per case. Keep fresh mutable repositories, real Git and every assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
+### `[ ]` **Prepare the `remote` store suites' arranged states once per file**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `6e01dc4d`
+
+- _Observation:_ The store-suite profile (hosted run `52410693944`) puts 39% of `remote`'s Windows time in setup, 132
+  Git process starts a case. Most of it is arranged in the case body before the move under test, and `remote-copy`'s
+  `copyFixture` builds its own destination. `remote` takes 52.2 nightly Windows minutes.
+- _Approach:_ Where a template's expanded cases share their leading arrangement, prepare that state once per file with
+  `preparedRefSync` and keep each case's own steps in the case. Keep fresh mutable repositories, real Git and every
+  assertion.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
