@@ -399,11 +399,17 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   was settled by a rule already there: a run's first span starts where review starts the change, a recovery stop is
   logged like any other ask, and a concern no ask showed goes in the text a close already relays. Going back to design
   for them was offered and declined.
-- **Next:** a third fix check of those edits, then pass 2.
+- **Fix check, round 3:** 7 minor. Three are fixed: a claim about review's record, a sentence on the merge given ahead
+  after a recovery stop, and the close in `session-handoff`. One is held in project inbox `eaf24b5e`. Three are left,
+  since each takes several unlikely conditions at once: a first span in a clone with no usable base, an automatic start
+  that meets a start by name of the same entry under the same slug, and a closing text whose folder path fills it.
+- **Next:** pass 2.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
   `cee78c3adad8303b6ff8c6c7d474a5e9592cff496bf52384aa30925be92dbbba.md` and report
   `60ce409caf41882b4a593a04231e31e6479bbac06d64ceb4099c42716bad364c.md`; round 2's prompt
   `da428863b526ea08bec406f8640ce27a8933598860d785772f044153f4176fee.md` and report
-  `f196ae7c28dbde5b7963a1425bde88b8cf2310df1053f9de6c852ada2684928c.md`.
+  `f196ae7c28dbde5b7963a1425bde88b8cf2310df1053f9de6c852ada2684928c.md`; round 3's prompt
+  `6429460fe19b8393a68ca814b772dba85d08ce4c01d8a15e6881eb7823295505.md` and report
+  `99a1ba9a062e522365ddd9c7b2925eb1838698acbedf30ff996abb829676b244.md`.
