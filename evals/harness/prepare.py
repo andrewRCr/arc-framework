@@ -48,12 +48,12 @@ def _key(commit: str, script: Path, state: str, files: list[Path]) -> str:
     return digest.hexdigest()
 
 
-def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path],
+def prepared(build: Build | None, script: Path, state: str, own_files: Iterable[Path],
              *, text: tuple[str, Path] | None = None) -> Path:
     """cache a scenario's repository by build, state and inputs
 
     the script starts as <python> <script> <state> <folder> with folder as its cwd.
-    folder is empty at the trial's path, and HOME starts fresh. ARC is on PATH.
+    folder is empty at the trial's path, and HOME starts fresh. ARC is on PATH if a build is supplied.
     own_files are read-only and keep their relative layout with the script.
     ARC_EVAL_PROJECT points to the read-only shared project and its preparing script.
     """
@@ -64,16 +64,18 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path],
         inputs.update((helper, text[1].resolve()))
     files = sorted(inputs)
     repair = f'"${{EDITOR:-vi}}" {shlex.quote(str(script))}'
-    cli = build.install / "node_modules/.bin/arc"
-    if not cli.is_file() or not os.access(cli, os.X_OK):
-        raise Refusal(f"Build {build.commit} has no executable ARC at {cli}",
-                      f"python3 -m evals.harness build {shlex.quote(build.commit)}")
+    if build:
+        cli = build.install / "node_modules/.bin/arc"
+        if not cli.is_file() or not os.access(cli, os.X_OK):
+            raise Refusal(f"Build {build.commit} has no executable ARC at {cli}",
+                          f"python3 -m evals.harness build {shlex.quote(build.commit)}")
+    commit = build.commit if build else ""
     base = Path(os.path.commonpath([script.parent, *files]))
     script_path = _INPUTS / script.relative_to(base)
     cache = workfolder.sub("prepared")
     try:
         key_state = repr((state, text)) if text else state
-        key = _key(build.commit, script, key_state, files)
+        key = _key(commit, script, key_state, files)
         entry = cache / key
         repository = entry / _TRIAL.name
         complete = entry / ".complete"
@@ -84,7 +86,9 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path],
             if entry.exists():
                 shutil.rmtree(entry)
             repository.mkdir(parents=True)
-            binds = [(build.install, _ARC, False), (PROJECT, _SHARED, False), (repository, _TRIAL, True)]
+            binds = [(PROJECT, _SHARED, False), (repository, _TRIAL, True)]
+            if build:
+                binds.append((build.install, _ARC, False))
             binds += [(path, _INPUTS / path.relative_to(base), False) for path in {script, *files}]
             env = {"ARC_EVAL_PROJECT": str(_SHARED), "PYTHONDONTWRITEBYTECODE": "1"}
             if text:
@@ -101,13 +105,14 @@ def prepared(build: Build, script: Path, state: str, own_files: Iterable[Path],
                 out, err = process.communicate(timeout=125)
                 if process.returncode:
                     output = (out + err).decode(errors="replace").rstrip()
-                    raise Refusal(f"{script.name} failed for {state!r} with build {build.commit} "
+                    with_build = f" with build {commit}" if build else ""
+                    raise Refusal(f"{script.name} failed for {state!r}{with_build} "
                                   f"(exit {process.returncode}).\n{output}", repair)
             if not (repository / ".git/HEAD").is_file():
                 raise Refusal(f"{script.name} did not leave a Git repository for {state!r}", repair)
             if text and not record.stat().st_size:
                 raise ValueError("The preparation script did not apply the passage list")
-            if _key(build.commit, script, key_state, files) != key:
+            if _key(commit, script, key_state, files) != key:
                 raise Refusal(f"Preparation inputs changed while {script.name} ran", repair)
             complete.touch()
             return repository

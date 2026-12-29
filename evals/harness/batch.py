@@ -327,7 +327,7 @@ class _Batch:
         for key, spec in selected.items():
             run = self.data["runs"][key]
             spec = spec.for_case(run["case"])
-            case = reviewcase.load(spec.reviews[run["case"]]) if spec.reviews else None
+            case = reviewcase.load(spec.reviews[run["case"]], own_files=spec.own_files) if spec.reviews else None
             reviewed = reviewcase.prepared(case) if case else None
             build = arcbuild.build(run["terms"]["commit"])
             self.specs[key] = (spec, build)

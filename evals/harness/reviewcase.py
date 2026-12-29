@@ -5,10 +5,11 @@ import shlex
 import subprocess
 import tempfile
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import workfolder
+from . import prepare, workfolder
 from .refusal import Refusal
 
 _ENV = dict(PATH=os.environ.get("PATH", os.defpath), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
@@ -22,6 +23,7 @@ class Case:
     base: str | None
     documents: dict
     pointers: dict[str, str]
+    project: Path | None = None
 
     @property
     def target(self) -> str:
@@ -41,10 +43,17 @@ def _path(value: str) -> bool:
                 and ".." not in value.split("/") and value != ".")
 
 
-def load(path: Path) -> Case:
+def load(path: Path, *, own_files: Iterable[Path] = ()) -> Case:
     """load immutable review coordinates from a case file"""
     try:
         data = tomllib.loads(path.read_text())
+        if data.keys() == {"prepare"}:
+            name = data["prepare"]
+            if not re.fullmatch(r"[\w-]+\.py", name) or not (script := path.with_name(name)).is_file():
+                raise ValueError("Expected a Python preparation script beside the case")
+            project = prepare.prepared(None, script, path.stem, (*own_files, path.parent))
+            base, head = _git(project, "rev-parse", "main", "HEAD").decode().splitlines()
+            return Case(path, head, base, {}, {}, project)
         if data.keys() == {"base", "head"}:
             return Case(path, _hex(data["head"], (40, 64)), _hex(data["base"], (40, 64)), {}, {})
         commit = _hex(data.pop("commit"), (40, 64))
@@ -62,7 +71,7 @@ def load(path: Path) -> Case:
             else:
                 raise ValueError("Expected a saved document or a commit and path")
         return Case(path, commit, None, data, pointers)
-    except (OSError, KeyError, AttributeError, TypeError, ValueError) as error:
+    except (OSError, KeyError, AttributeError, TypeError, ValueError, subprocess.SubprocessError) as error:
         raise Refusal(f"Invalid review case {path}: {error}", f'${{EDITOR:-vi}} {shlex.quote(str(path))}') from error
 
 
@@ -114,6 +123,8 @@ def _document(repo: Path, kind: str, doc: dict) -> bytes:
 
 def prepared(case: Case) -> Path:
     """cache a repository with only the selected history and documents"""
+    if case.project is not None:
+        return case.project
     source = workfolder.REPOSITORY
     roots = [case.commit, *([case.base] if case.base else [])]
     for oid in roots:

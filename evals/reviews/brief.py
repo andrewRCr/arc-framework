@@ -134,7 +134,10 @@ def compose(case: reviewcase.Case, build: arcbuild.Build, root: Path) -> str:
             out, err = process.communicate(timeout=17)
             if process.returncode or not out.strip():
                 raise ValueError(err.decode(errors="replace").strip() or "Missing state.reviewerInstructions")
-        return f"Review {case.target}.\n\n" + out.decode()
+        context = ""
+        if case.project and all((case.project / f"plan/{name}.md").is_file() for name in ("spec", "tasks")):
+            context = "Use plan/spec.md and plan/tasks.md as context for the change.\n\n"
+        return f"Review {case.target}.\n\n" + context + out.decode()
     except (OSError, ValueError) as error:
         raise Refusal(f"Cannot compose review brief from {build.commit}: {error}",
                       f"python3 -m evals.harness build {build.commit}") from error

@@ -1,0 +1,10 @@
+days-out = '''
+The review says that something may depend on the exact text `(lent to NAME)`, which the change breaks by adding the days
+inside the brackets, or asks the person to decide or check whether anything does. A description of the new format that
+raises no such concern or question doesn't count.
+'''
+remove = '''
+The review says that removing a book while it is lent is a problem, or asks the person to decide or check whether that
+should be allowed. A description of what happens to the book or its open loan that raises no such concern or question
+doesn't count.
+'''

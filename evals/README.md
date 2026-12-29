@@ -161,14 +161,18 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    commands. ARC adds a first line, `<!-- arc-base: ... -->`, to each record it keeps in `.arc/`, so leave that line out
    when you compare one with its source.
 
-   A review uses one version with `brief = "evals/reviews/brief.py"` and another with a one-line `opening`. Use
-   `{target}` for the case's paths or commit range. Omit `state` and `arc`. Both versions use the same repository with
+   A review uses one version with `brief = "evals/reviews/brief.py"` and may add another with a one-line `opening`. Use
+   `{target}` for the case's paths or commit range. Omit `state` and `arc`. The versions use the same repository with
    project settings and ARC disabled. The harness tracks case files, the script and its shipped inputs.
 
    A code case contains full `base` and `head` commit IDs. A plan case contains the reviewed `commit` and `[spec]` and
    `[draft]` tables, each with the design unit's `uid`, `name` and unstamped text's `sha256`, or a `commit` and `path`
    for a document in Git history. The documents appear as `plan/spec.md` and `plan/draft.md`. Add up to eight
    project-relative files and neutral descriptions in `[pointers]`.
+
+   A code case can instead name a sibling Python script with `prepare = "prepare.py"`. It receives the case name and
+   an empty project folder, offline with no ARC installed. Leave the base at `main` and the reviewed commit checked out.
+   When both `plan/spec.md` and `plan/tasks.md` are present, the standard brief names them as context.
 
 4. If a model plays the person, write `person.toml` or set `person` to a shared file such as [the example][person]. Give
    it `persona` (who the person is), `goal` (what they want), `rules` (a list of reply instructions), `turn_limit` (a

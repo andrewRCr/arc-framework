@@ -196,10 +196,10 @@ def load(folder: Path) -> Scenario:
             _done(item)
         if not versions:
             raise ValueError("Empty setting versions")
-        if review and (person or people or len(versions) != 2 or sum(bool(v.brief) for v in versions.values()) != 1
+        if review and (person or people or len(versions) > 2 or sum(bool(v.brief) for v in versions.values()) != 1
                        or any(v.arc or v.reader or v.text or not isinstance(v.opening, str)
                               or len(v.opening.splitlines()) > 1 for v in versions.values())):
-            raise ValueError("A review needs a brief and a one-line opening, with no ARC, person or project preparation")
+            raise ValueError("A review needs a brief, optionally a one-line opening, and no ARC or person")
         for name, version in versions.items():
             if version.reader and (not (target := versions.get(version.reader[0]))
                                    or target.arc or not target.solo or target.reader or target.text):
