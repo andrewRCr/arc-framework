@@ -658,9 +658,8 @@ area and any wait.
 
 - _Goal:_ Later storage work can see each stored shape this change added.
 
-    - In `cohort-state-storage.md`, add the design's rows: the five entry fields, with `Hold` still read; the removals
-      trailer; and receipts that are no longer written for an added entry or kept past their use.
-    - Close the open row about moving an entry from an inbox to a design unit's list. Save with `arc save`.
+- _Outcome:_ The register gains three rows, for the entry fields, the removals trailer and the receipts, and its open row
+  on moving an entry from an inbox to a design unit's list is closed. All four say that they hold from this unit's merge.
 
 ### `[ ]` **6.4 This repository's areas and entries — D2.3, D3.6**
 
