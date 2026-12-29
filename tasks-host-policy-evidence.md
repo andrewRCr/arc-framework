@@ -25,7 +25,8 @@ GitHub shows for them.
 
     - A runner that records every `gh` request covers a member's review status, a delivery's own review status, its
       checkpoint, `mergeIntegration` at stack position `top`, and the `resolveMergeMethod` call in
-      `handlers/delivery-execution.ts`. Each case holds the requests in order, the result and the `policyFingerprint`.
+      `handlers/delivery-execution.ts`. Each case holds the requests in order and the result, with its
+      `policyFingerprint` where it has one.
     - `checkpoint-delivery-composition.test.ts` and `delivery-member-checks.test.ts` have fixtures to start from.
 
 ### `[ ]` **1.2 The host's verdict and what it decides — D1, D2**
@@ -106,7 +107,8 @@ GitHub shows for them.
     - `[ ]` **1.5.a `readHostMerge`**
         - `scripts/review-gate/host-merge-reading.ts` reads the verdict, decides, explains a hold, and settles when
           ARC's own check reading counts. It returns proceed, wait, stop, retry or reconcile, with the verdict, the
-          findings and any note. The caller supplies the check reading, since a checkpoint already has one.
+          findings and any note. The caller supplies the check reading, since a checkpoint already has one, and that
+          reading counts only on `allowed`. The explanation of a hold reads the checks itself, when it runs.
         - It asks the branch's rules only where that reading would hold the step, so a green one costs no extra read.
         - `HEAD_CHECKS_UNREPORTED_NOTE` stops saying that ARC reads no other merge rule.
         - Build `test-first` (one behavior at a time):
@@ -130,7 +132,12 @@ GitHub shows for them.
     - `MergeMethodPolicyPort.readPolicy` and `resolveMergeMethod` take the target branch. The checkpoint and both merge
       commands pass it outside a delivery. A delivery passes none, and reads and digests what it does today.
     - `arc review merge-method resolve` gains `--base <branch>`, with its help text. It defaults to `branch.base`, and
-      to no branch with a delivery's `--stack-position`. The command that `mergeMethodRemedy` prints keeps it.
+      to no branch with a delivery's `--stack-position`. The command that `mergeMethodRemedy` prints keeps it, and so
+      does the one that `handlers/review.ts` builds when the method cannot be read.
+    - The helpers that script GitHub's answers for whole landings (`review-closure-e2e.ts`, `hosted-checkpoint-e2e.ts`)
+      and the end-to-end tests that script their own answer the new reads from here on: the branch's rules, and the
+      merge state that later tasks read. Their default is a host that allows the merge. No existing assertion changes in
+      this task.
     - The `merge-queue` stop says to add the pull request to the queue on GitHub, marked ready first where it is a
       draft, and what ARC closes afterwards.
     - Build `test-first` (one behavior at a time):
@@ -171,7 +178,8 @@ that then lands under that approval or says what holds it.
 
     - `arc review checks await` gains `--for-merge`, with its help text. With it, the wait polls `readHostMerge` inside
       `boundedWait`, under today's limits. `ChecksAwaitResultSchema` gains `settled / complete`, which carries the
-      verdict and the findings. The command `continueChecksAwait` prints keeps the option.
+      verdict and the findings. The command `continueChecksAwait` prints keeps the option, and so does the one that
+      `handlers/review.ts` builds when the wait itself fails.
     - It is given no branch, so it reads the rules for the branch the verdict names.
     - Build `test-first` (one behavior at a time):
         - it goes on while an unfinished check is alone, or while the host is computing or cannot be read
@@ -211,12 +219,8 @@ that then lands under that approval or says what holds it.
 
     - `[ ]` **2.3.c The ready evidence**
         - The check line in `renderReadyCheckpoint` shows the host's verdict, with ARC's reading as a note where it
-          differs or is `unreported`.
-
-    - `[ ]` **2.3.d The scripted hosts**
-        - The helpers that script GitHub's answers for whole landings (`review-closure-e2e.ts`,
-          `hosted-checkpoint-e2e.ts`) and the end-to-end tests that script their own answer the new reads. Their default
-          is a host that allows the merge. No existing assertion is dropped.
+          differs or is `unreported`. A line with no note stays in the count of clean checks, as every other clean line
+          does.
 
 ## **Phase 3:** A design unit's merge and its approval
 
@@ -250,6 +254,8 @@ one blocked pull request on this repository and for one that can merge.
             - anything but `allowed` puts the lock back and gives D4's result, and a pull request still shown as a draft
               gives a retry
             - another head or target branch puts the lock back and ends the approval
+            - a check that was green before the lock was lifted, and that lifting it restarted, is named as unfinished
+              with the way out
 
     - `[ ]` **3.1.c After a refusal**
         - Build `test-first` (one behavior at a time):
@@ -266,12 +272,17 @@ one blocked pull request on this repository and for one that can merge.
     - `[ ]` **3.2.a The rows that keep it**
         - Each row of D7's table that a design unit can meet gives `blocked / retry` or `awaiting-checks / retry` and
           prints the same handle. A failed check is `host-rules-unmet` where it is required and `checks-failed`
-          otherwise. A final plan that cannot be read no longer reports `drift-reconcile`.
+          otherwise. A final plan that cannot be read no longer reports `drift-reconcile`. That covers one that is
+          `unavailable` and one that is blocked as `unsafe-reconcile`, which `composeCheckpointMovementPlan` gives only
+          where a read failed or two reads disagree.
         - `IntegrationMergeResultSchema` ties each `blocked` reason to one next action. The reasons that now retry still
           stop on a delivery, so that rule has to allow both.
         - A lock that cannot be lifted ends the approval only where the refusal shows a change that does.
         - Build `test-first` (one behavior at a time):
             - one case for each row, which then clears its cause and merges on the same handle without a second approval
+            - the end-to-end cases that expect a failed check to end the approval, in
+              `singleton-review-closure.e2e.test.ts` and `integrate-base-movement.e2e.test.ts`, now expect the retry,
+              and the first one merges on the same handle
 
     - `[ ]` **3.2.b The merge method**
         - Outside a delivery the `policyFingerprint` comparison goes. The repository, target branch, stack position and
@@ -316,9 +327,11 @@ one blocked pull request on this repository and for one that can merge.
       step that waits for checks before the checkpoint.
     - Remove the instruction not to merge until the checks shown at the ask are green, and the interlock's sentence that
       repeats it.
-    - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is missing,
-      so only what clears a review that holds the merge is left to say, at the stop that names it.
-    - Say that a merge result that retries keeps the approval, and runs the command it prints.
+    - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is
+      missing, so only what clears a review that holds the merge is left to say, at the stop that names it.
+    - Say that a merge result that retries keeps the approval, and runs the command it prints. The exception is
+      `base-reconcile-required`: its command merges the base, and the new head is asked for again, as the file says
+      today.
 
 ### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
 
@@ -350,7 +363,8 @@ that then lands under that approval or says what holds it.
         - Build `test-first` (one behavior at a time):
             - each decision gives the result in D4's row, and `act-ready` needs all three reads to pass
             - `act-ready` carries the verdict and any note, for the ask to show
-            - a final plan that cannot be read gives a retry, and one that stops gives the merge command's explanation
+            - a final plan that cannot be read, in either form Task 3.2.a names, gives a retry, and one that stops gives
+              the merge command's explanation
             - on a branch that names no required check, a run in progress waits and a failed one stops
             - an unresolved thread stops the act where the branch requires threads to be resolved, and not elsewhere
 
@@ -414,14 +428,20 @@ repository and for one that can merge.
         - Build `test-first` (one behavior at a time):
             - each decision gives the result in D4's row for `mergeErrand`
             - on `held`, a `mergePinned` that would succeed is never called, before or after the lock is lifted
+            - the last read gives what Task 3.1.b lists: for no lock lifted, a pull request still shown as a draft,
+              another head or target branch, and a check that restarted
             - after a refusal with nothing moved, the verdict is read once and `mergePinned` is not called again
 
     - `[ ]` **5.1.b The approval**
-        - Records or claims that cannot be read no longer count as a changed Errand. The `policyFingerprint` comparison
+        - Records or claims that cannot be read no longer count as a changed Errand. A final plan blocked as
+          `unsafe-reconcile` counts as one that could not be read, as in Task 3.2.a. The `policyFingerprint` comparison
           goes. A method now forbidden ends the approval, and rules that cannot be read give a retry.
         - Build `test-first` (one behavior at a time):
             - one case for each row of D7's table that an Errand can meet, which then clears its cause and merges on the
               same request without a second approval
+            - the end-to-end cases that expect a failed check to end the approval, in
+              `errand-review-closure.e2e.test.ts` and `errand-review-comparison.e2e.test.ts`, now expect the retry; in
+              the first, the `--for-merge` wait fails after the approval too, and the same request then merges
             - a lock that cannot be put back gives a retry with the command that locks the pull request
             - an approval refused because something it covers changed goes through once that change is undone
             - no row counts an approval asked again, and a method now forbidden counts one
@@ -433,16 +453,18 @@ repository and for one that can merge.
 
 - _Note:_ Both copies, and the tests that quote the file. It has under 200 bytes left of its 39,000-byte read budget,
   and the budget takes no new exception. So the text this replaces comes out first: the status read and `hostReview`
-  guidance that the merge act now covers, the wait's separate results after the approval, and the base merge's second
-  ask.
+  guidance that the merge act now covers, and the wait's separate results after the approval.
 
-    - Step 5 follows each `merge-not-ready` action: the base merge and its result, the `--for-merge` wait, the stop with
-      its release-only route, and the retry. It asks only on `act-ready`.
+    - Step 5 resolves the merge method first, since the base merge's request and the merge request both carry it. Its
+      stop, a merge queue's instructions included, comes before the merge act.
+    - Step 5 then follows each `merge-not-ready` action: the base merge and its result, the `--for-merge` wait, the stop
+      with its release-only route, and the retry. It asks only on `act-ready`.
     - A clean base merge before the ask needs no approval of its own. Its overlap is named in the ask. One resolved by
       hand stays with the approver before its commit.
     - Step 6 waits with `--for-merge`. `settled` leads to the merge, and any other result keeps the approved request
       unless it shows a change that ends the approval.
-    - Each merge result that retries runs the printed command under the same approval.
+    - Each merge result that retries runs the printed command under the same approval. A base merge that the merge
+      command calls for after the approval still returns to Step 5 for a new one.
     - Dismissing a review that requested changes, and settling a thread that is not ARC's own, still need direction
       first.
 
