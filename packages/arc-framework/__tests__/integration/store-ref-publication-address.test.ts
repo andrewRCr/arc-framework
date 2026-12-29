@@ -28,6 +28,7 @@ it.each(["origin", "backing", "secondary", "worktree"] as const)("requires one p
   const stopped = await runStateLeg(input);
   expect(stopped).toMatchObject({ failed: true, state: { push: { result: "failed", remote: name } } });
   expect(stderr.join("\n")).toContain(`State push to ${name} failed: Remote ${name} has multiple push addresses: ${origin}, ${mirror}.`);
+  expect(stderr.join("\n").match(/get-url --push --all/gu)).toHaveLength(1);
   const command = stderr.join("\n").match(/confirm it with git (.+?)\. Then/u)?.[1];
   expect(command).toBe(`${publisher.gitDir && kind === "backing" ? `'--git-dir=${publisher.gitDir}' ` : ""}remote get-url --push --all ${name}`);
   const words = [...(command ?? "").matchAll(/'([^']*)'|([^ ]+)/gu)].map(match => match[1] ?? match[2] ?? "");
@@ -157,6 +158,15 @@ it("shows the publisher and distinct tracked pointer in sync and remote inspecti
     process.chdir(cwd);
     process.exitCode = exitCode;
   }
+}, timeout);
+
+it("sends state when the tracked backing setting can't be read", async () => {
+  const { publisher, name, origin } = await refPublicationFixture("origin");
+  const store = createRefStore({ ...publisher.ports, backingRepository: async () => { throw new Error("The backing pointer is not a repository location."); } });
+  success(await store.write(record));
+  const pushed = success(await store.push());
+  expect(pushed.publishes).toEqual(expect.arrayContaining([expect.objectContaining({ status: "pushed", families: ["personal"] })]));
+  expect(pushed.destination).toEqual({ remote: name, address: origin });
 }, timeout);
 
 it("counts real push addresses and displays them without HTTP user information", async () => {

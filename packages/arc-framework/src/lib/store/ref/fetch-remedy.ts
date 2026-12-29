@@ -4,6 +4,7 @@ import { quoteShellArgument } from "../../release/commit-message-retry.js";
 import { HistoryRefSchema, type Remedy } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefDesignation, RefRemoteDesignation } from "./designation.js";
+import { EffectiveTransportError, multiplePushAddresses, readNamedTransport, resolveTransport } from "./effective-transport.js";
 import { refFetchArgs, refFetchNegotiation, refFetchTarget, refPushTarget } from "./fetch-target.js";
 import { readSyncRefs } from "./sync-graph.js";
 
@@ -30,7 +31,23 @@ export async function refFetchRewriteRemedy(context: RefBackendContext, remote: 
     const restore = `Take theirs (restore the missing local ref):\n${fetch}\n${take}`;
     return { text: history.success && held.has(history.data) ? restore + merge : restore };
   }
-  const keep = command(["push", `--force-with-lease=${ref}:${observed}`, "--", await refPushTarget(context, remote, designation), `${local}:${ref}`]);
+  const keep = await severalPushAddresses(context, remote)
+    ?? command(["push", `--force-with-lease=${ref}:${observed}`, "--", await refPushTarget(context, remote, designation), `${local}:${ref}`]);
   return { text: `Keep ours (discard the remote rewrite):\n${keep}\nTake theirs (discard this ref's local changes):\n${fetch}\n${take}`
     + merge };
+}
+
+/** why no push command is offered while a remote has several push addresses, since Git would send to each of them */
+async function severalPushAddresses(context: RefBackendContext, remote: RefRemoteDesignation): Promise<string | null> {
+  const owner = remote.repository === "backing" ? context : context.repository?.source ?? context;
+  try {
+    const addresses = [...new Set(await resolveTransport(remote.name, "push", () => readNamedTransport(owner, remote.name, "push")))];
+    if (addresses.length < 2) return null;
+    const { condition } = multiplePushAddresses(remote.name, addresses, owner.repository?.gitDir);
+    return `${condition} Leave one push address for it, then pull state again for the command.`;
+  } catch (error) {
+    // an address Git can't resolve is reported where it is used
+    if (error instanceof EffectiveTransportError) return null;
+    throw error;
+  }
 }

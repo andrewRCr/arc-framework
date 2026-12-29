@@ -93,8 +93,8 @@ export function renderPullNotice(notice: PullNotice): string {
 
 /** Render a condition and its remedy, adding the remedy's command when its text does not already name it. */
 export function renderExplained(parts: readonly string[], remedy: Remedy): string {
-  const rendered = [...parts, remedy.text];
-  if (remedy.argv && !remedy.text.includes(remedy.argv.join(" "))) rendered.push(remedy.argv.join(" "));
+  const rendered = [...parts, remedy.text], unquoted = (text: string): string => text.replaceAll(/['"]/gu, "");
+  if (remedy.argv && !unquoted(remedy.text).includes(unquoted(remedy.argv.join(" ")))) rendered.push(remedy.argv.join(" "));
   return rendered.join(" ");
 }
 

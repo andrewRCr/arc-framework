@@ -227,7 +227,8 @@ async function publishCheckedListing(context: RefBackendContext, remote: RefRemo
   if (!address) throw new EffectiveTransportError(remote.name, "push", "has no effective URL");
   const target = await designatedTarget();
   if (target === null) return "retry";
-  const pointer = await context.backingRepository();
+  // the pointer only adds a clause to the report, so a setting that can't be read doesn't hold back state
+  const pointer = await context.backingRepository().catch(() => null);
   const destination = { remote: remote.name, address: displayRemoteAddress(address),
     ...pointer && pointer !== remote.url ? { backingPointer: displayRemoteAddress(pointer) } : {} };
   return publishListing(context, remote, target, listing, loop,
