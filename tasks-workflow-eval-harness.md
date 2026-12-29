@@ -646,8 +646,9 @@ and each of the five measures has its file.
 - _Goal:_ Nothing the spec names is missing its files, and each scenario is known to run before a token is spent on it.
 
 - _Outcome:_ All 16 scenarios were prepared from `a8ba0b10ca`, and each of their 38 versions by case ran one trial
-  against the stand-in. The folders and files match the spec's lists. Five keys have a single commit, made after their
-  audit. The sixth has a second one, which 4.7 explains.
+  against the stand-in. The two whose text changed after that ran again from `b2e2e9a4b8`. The folders and files match
+  the spec's lists. Five keys have a single commit, made after their audit. The sixth has a second one, which 4.7
+  explains.
 
 ## **Phase 5:** Runs, first published results and the durable records
 
