@@ -47,13 +47,65 @@ One correction to the record of pass 1, which takes no additions: its note on th
 ## Planning review, in progress
 
 **Second loop, pass 1 of 2.** Rubric: draft readiness (divergence), design proportionality, design audit and source
-grounding, with `## For the spec` as context only. Reviewed versions: `draft-goal-aware-direction.md`, sha256
-`06eac9ade6aa8c5dbf29ef58cd4794e994c7d6866eca37304d0435c774c2eadd`; these notes as they stood at launch,
-`20616405e9c2628de0cddc0dd3470bcf94203ce7982de290628aacbff018a363`. The runner is headless, on a disposable clone, and
-was given the first loop's two reports as returned, as that loop's findings and as context only, with none of its
-answers. Prompt kept as `ccfde82f51ed5cf4c3b9b31f20823ef9515f5cde9a06b88dd6368df637e62e73.md`. Result: 25 findings, by
-the reviewer 6 critical, 16 major and 3 minor; verified at source as 8 major and 17 minor, none refuted. Report kept as
-`4f73b51df641e2fafb855a20db2ef12fe7503fff23809db0f559d565ded41d53.md`. Dispositions are proposed and not yet decided.
+grounding, with `## For the spec` as context only. Reviewed version of `draft-goal-aware-direction.md`: sha256
+`06eac9ade6aa8c5dbf29ef58cd4794e994c7d6866eca37304d0435c774c2eadd`. The runner was headless, on a disposable clone, and
+was given the first loop's two reports as returned, as that loop's findings and as context only. Prompt kept as
+`ccfde82f51ed5cf4c3b9b31f20823ef9515f5cde9a06b88dd6368df637e62e73.md`, report as
+`4f73b51df641e2fafb855a20db2ef12fe7503fff23809db0f559d565ded41d53.md`. Result: 25 findings, by the reviewer 6 critical,
+16 major and 3 minor; verified at source as 8 major and 17 minor, none refuted.
+
+| Finding                                                                                                 | Reported | Verified | Action | Account                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------- | -------- | -------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1: A stale save still lists every stored version after the Errand                                      | critical | minor    | fix    | The figures are now the Errand record's; the cost is part of the accepted exception                                                         |
+| F2: The capture named for the sync walk is not a bound until it is built                                | critical | minor    | fix    | The walk is stated as accepted with nothing bounding it until `cbbf243b` is built                                                           |
+| F3: An entry can leave while work split from its unit is still open, in the project document too        | critical | major    | fix    | Before a delivered entry is removed, ARC checks each named unit's record of finished splits                                                 |
+| F4: An open conflict on the personal document stops older builds reading any personal record            | critical | major    | fix    | The personal document moves to a ref of its own                                                                                             |
+| F5: A newer build can write a reference an older build cannot read into that build's checkout           | critical | major    | fix    | No older build is handed a reference; each checkout projects the documents with its own build                                               |
+| F6: A name reused between two reads of one landing can clear an entry wrongly                           | critical | minor    | reject | Won't fix: a name reused inside one command's run                                                                                           |
+| F7: A sync of two changed copies reads the document's versions since they parted                        | major    | minor    | fix    | Named as the third store path that reads a record's versions                                                                                |
+| F8: A build with the shared inbox and without this unit reports removals it cannot read                 | major    | major    | fix    | Closed with F4                                                                                                                              |
+| F9: A personal note already stored under the new document's name would be read as direction             | major    | minor    | fix    | Closed with F4                                                                                                                              |
+| F10: A shared removal can name a personal entry as the one that stays                                   | major    | minor    | fix    | The promise is scoped to ARC's own changes; the session building `shared-inbox-model` was told, since it holds for the personal inbox there |
+| F11: An entry removed at a landing stays removed when sync later withdraws that landing                 | major    | minor    | fix    | Stated as a limit                                                                                                                           |
+| F12: The rule for refusing a rename or split does not say what happens when the document cannot be read | major    | major    | fix    | The refusal is removed: no act waits on a document                                                                                          |
+| F13: The draft lets an outcome heading carry `Work` without saying what that means                      | major    | major    | fix    | An outcome is a heading and names no units                                                                                                  |
+| F14: A confirmation of the order can cover changes nobody saw, or bring a removed entry back            | major    | major    | fix    | A confirmation answers for the order as shown and is stored once for the document                                                           |
+| F15: The history reader does not say who a change belongs to after a sync                               | major    | minor    | fix    | A change is reported once, under the version that made it                                                                                   |
+| F16: The session-start list can differ from project status when a shipped unit's name is reused         | major    | minor    | reject | Won't fix: needs a shipped unit's name reused by an Errand while another unit still depends on it                                           |
+| F17: "Between units" is tied to the primary checkout, which can hold a unit                             | major    | minor    | fix    | The two session-start forms are told apart by the session's subject                                                                         |
+| F18: The list of three does not say whether three counts entries or units                               | major    | minor    | fix    | The short list names units                                                                                                                  |
+| F19: The list of reasons a name matches nothing leaves cases out                                        | major    | minor    | fix    | The reasons are cut from the flag's text and listed under For the spec                                                                      |
+| F20: Housekeeping is said both to remove shipped entries itself and to ask a person about them          | major    | minor    | fix    | Housekeeping removes what has all shipped first, then asks                                                                                  |
+| F21: Removals from a personal document add reading to inbox triage                                      | major    | minor    | fix    | Closed with F4                                                                                                                              |
+| F22: The history reader has no ADR line, and where the documents are stored is called tactical          | major    | major    | fix    | ADR-059's list gains storage, the stored ranks and the store's history                                                                      |
+| F23: The reason given for adding names at a split gets two facts wrong                                  | minor    | minor    | fix    | The paragraph is replaced by the reason for a check                                                                                         |
+| F24: The 30 days has no setting, against the rule that prefers a default with an override               | minor    | minor    | reject | Left as decided earlier: the 30 days stays fixed                                                                                            |
+| F25: The entry commands do not yet take every entry list                                                | minor    | minor    | fix    | Reworded                                                                                                                                    |
+
+**Decided with the set.** Three causes were settled in place of their sites. The personal document moves from inside the
+personal ref to a ref of its own: an older build reads the personal ref, so a conflict, a removal record or a path it
+does not know there reaches it. No act waits on a document, and before ARC removes a delivered entry it checks each
+named unit's own record of finished splits; this replaces the refusal of a rename or split, which rested on a claim that
+a missed split leaves no evidence, and the origin's cut-map history holds it. The store paths that read a record's
+versions are accepted as a stated exception to the cost rule. A split of the personal document into a later unit was
+weighed first and dropped: it is in the unit's purpose, and a ref of its own settles what the split would have moved.
+
+**Probes for the set.** Today's build at `49137131f9`, on a disposable clone with both new refs present, each holding a
+document, a conflict record of an unknown kind and a removal it cannot decode, and a different version of each on a
+scratch remote: every command and two syncs ran as at baseline, neither ref moved on either side, the project ref's
+tracking copy was fetched and the personal one was not. The reviewer's merge probe, rerun here: an entry added on one
+side and a name added on the other merge to both with no conflict, and an entry one side removed and the other edited is
+kept. This unit's own record holds the cut map of its extraction with its destination, in the version before the map's
+removal.
+
+**A grounding correction.** The author check before this pass confirmed that each cited name exists and did not test
+every claim about it: two facts in the split rationale were wrong, and two figures were credited to a record that does
+not hold them. The check now traces each claim.
+
+**Fix check, round 1.** Reviewed versions of the draft: before,
+`06eac9ade6aa8c5dbf29ef58cd4794e994c7d6866eca37304d0435c774c2eadd`; settled,
+`b6df130406db680c6b976bc5377644eae46204633498952def7f1dcdf61e33be`. Prompt kept as
+`b112f45c84adb04573fbe569246d78bbfa7ae776941fb33abeab77e5782a3038.md`. Result: pending.
 
 **Kept files from the first loop,** under the unit's `adversarial-review/` scratch folder, each named by the sha256 of
 its content: the pass's prompt as sent, `17b3b67840b5178d51d449d97133211a0291fc42bd61f9d828dff7511299d0f8.md`, and its
