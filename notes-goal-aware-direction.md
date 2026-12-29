@@ -111,21 +111,21 @@ file. Result: 13 findings, by the reviewer 1 critical, 10 major and 2 minor; ver
 none refuted. Withstood: the two refs of their own, the stale-save figures, the limit on a withdrawn landing, the short
 list's one limit of three, and the ADR list. Dispositions are proposed and not yet decided.
 
-| Finding | Reported | Verified |
-| --- | --- | --- |
-| F1: The cost exception leaves out a stale copy at a projection refresh and a clone's first fetch | major | major |
-| F2: A unit can show as shipped while its split history is not in the clone | major | major |
-| F3: The split check misses work split a second time | critical | major |
-| F4: A checkout that goes back to an older build holds a direction entry in its index | major | major |
-| F5: The duplicate example assumes a kept entry the inbox unit refuses | major | major |
-| F6: A sync can leave an order confirmed that nobody confirmed | major | major |
-| F7: Housekeeping sends checkable repairs to the person | major | major |
-| F8: No rule for a split that sync withdraws | major | minor |
-| F9: Moving the state remote on an older build leaves the documents behind | major | minor |
-| F10: A restored outcome's fields have no history to read | major | minor |
-| F11: The split check's cost bound leaves out archive and metadata reads | major | major |
-| F12: A session with no unit can open in a linked checkout | minor | minor |
-| F13: The short list's count of entries passed over is undefined | minor | minor |
+| Finding                                                                                          | Reported | Verified |
+| ------------------------------------------------------------------------------------------------ | -------- | -------- |
+| F1: The cost exception leaves out a stale copy at a projection refresh and a clone's first fetch | major    | major    |
+| F2: A unit can show as shipped while its split history is not in the clone                       | major    | major    |
+| F3: The split check misses work split a second time                                              | critical | major    |
+| F4: A checkout that goes back to an older build holds a direction entry in its index             | major    | major    |
+| F5: The duplicate example assumes a kept entry the inbox unit refuses                            | major    | major    |
+| F6: A sync can leave an order confirmed that nobody confirmed                                    | major    | major    |
+| F7: Housekeeping sends checkable repairs to the person                                           | major    | major    |
+| F8: No rule for a split that sync withdraws                                                      | major    | minor    |
+| F9: Moving the state remote on an older build leaves the documents behind                        | major    | minor    |
+| F10: A restored outcome's fields have no history to read                                         | major    | minor    |
+| F11: The split check's cost bound leaves out archive and metadata reads                          | major    | major    |
+| F12: A session with no unit can open in a linked checkout                                        | minor    | minor    |
+| F13: The short list's count of entries passed over is undefined                                  | minor    | minor    |
 
 **Probes for this round,** each of the build at `49137131f9` on a disposable clone of this repository.
 
