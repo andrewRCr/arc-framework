@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
-- **Depends On:** [none]
+- **Depends On:** `shared-inbox-model`
 
 - **Origin:** [internal]
 - **Design:** `draft-goal-aware-direction.md`
