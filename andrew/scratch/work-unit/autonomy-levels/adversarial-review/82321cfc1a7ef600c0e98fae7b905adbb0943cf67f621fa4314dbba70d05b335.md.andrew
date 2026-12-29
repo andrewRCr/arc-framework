@@ -1,0 +1,126 @@
+findings:
+  - id: F1
+    title: A renewed merge approval has no durable record of which withdrawals it had seen
+    severity: major
+    locus: review-inputs/spec-after.md D2.2, D2.5, D3.11, and Testing
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-two.mjs. The shipped `orderEntries` in
+      packages/arc-framework/src/lib/store/concurrency/entry-order.ts:20–58 produced the same entry
+      order and IDs when a withdrawal was observed before renewal and when it arrived concurrently.
+      Traced D2.5:511–521, which rules out using timestamps for decisions and records the grant, verb,
+      and reason for a merge change. D2.2:391–393 keeps the last grant-change ID. Neither passage
+      requires retaining the log state that the renewed approval saw.
+    rationale: >-
+      D3.11 requires different decisions for those histories. The renewal survives a withdrawal
+      already seen and is blocked by a newly observed one. A reader using the merged list and
+      surviving grant can mistake one history for the other. The approval record needs a durable
+      way to establish what its approving command observed, and the two test cases need opposite
+      expected outcomes.
+    fails: Closure and propagation of round-one F1.
+
+  - id: F2
+    title: A printed base-merge remedy can mean ambiguous ancestry without an observed conflict
+    severity: major
+    locus: review-inputs/spec-after.md D2.7:602–612 and Testing:1297–1299
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-two.mjs with Git observations supplied
+      through a fake port. The conflict and two-merge-base cases both put a `git merge` instruction
+      on the first `code-fix-read-owed` blocker. Only the conflict reports `reconcile-first`.
+      `verifyMergeBase` in packages/arc-framework/src/lib/git/review-comparison.ts:122–153 returns
+      `could-not-run` for two best merge bases before attempting composition.
+      `codeFixReadRemedy` in packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:318–331
+      passes both instructions through.
+    rationale: >-
+      The repair says that a base-merge remedy proves a conflict. An ambiguous history can merge
+      cleanly, and the printed `git merge` has no `--no-commit`. Following it can create the commit
+      before the hand-merge approval the spec requires. The stop rule needs to distinguish an
+      observed conflict from a merge suggested to repair ancestry.
+    fails: Behavioral grounding and new failure in the round-one F4 repair.
+
+  - id: F3
+    title: The publication command can return the same reconcile blocker outside the repaired dispatch rule
+    severity: major
+    locus: review-inputs/spec-after.md D2.7:597–616, D3.7, and Testing:1297–1299
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-two.mjs. With closure open on an unread
+      approved fix whose head conflicts with base, `readErrandClosure` and `openAfterClosure`
+      return `closure-open` with the manual merge instruction and the opening command as its retry.
+      Traced packages/arc-framework/src/handlers/review-change-request-open.ts:144–152,225–230
+      and packages/arc-framework/src/scripts/review-gate/change-request-open.ts:220–250. The opening
+      command makes this fresh read after the earlier resolver returned `act-ready`.
+    rationale: >-
+      If base moves after the publication boundary, the opening command itself can discover the
+      conflict. D2.7 applies its remedy and stop rules to the resolver and merge command. A workflow
+      following that list has no specified route from the opening refusal to the same pre-commit
+      break-out and back to publication.
+    fails: Propagation and completeness of round-one F4.
+
+  - id: F4
+    title: The confirmation leaves publication timing open when the local reader cannot run
+    severity: major
+    locus: review-inputs/spec-after.md D2.2:395–408, D2.8:657–671, and D3.7
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-two.mjs. With `delegated-agent` first and
+      `codex-pr` second, `sourcesAfterPublication` gives a local-first route normally and a
+      publish-first route when the request marks the local reader unavailable. Traced
+      packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:140–156,195–203
+      and .arc/system/workflows/arc/supplemental/run-errand.md:164–169,260–272. The change gate
+      says which route applies to the finished change. An entry grant can be given before that
+      route is known, and reader availability is absent from D2.2's suspension coordinates.
+    rationale: >-
+      A confirmation can name both sources and say the review comes before publication. If the
+      local reader later becomes unavailable, the same grant can then publish before its first
+      review. The repair needs to say whether the confirmation discloses that conditional route
+      up front or the changed route requires a new answer.
+    fails: Closure and propagation of round-one F6.
+
+  - id: F5
+    title: A later stop can renew advance merge approval without showing which method it renews
+    severity: major
+    locus: review-inputs/spec-after.md D2.7:633–635, D3.11:997–1018, Testing:1300–1303, and criterion 29
+    evidence: >-
+      Traced. The revised prerequisite covers the method for both initial approval paths. The
+      planned draft-errand-merge-release.md:44–55 ties that condition to the ask at which the
+      word was given. D3.11 also lets a person repeat the approval in a later stop answer, but
+      the stop and test text do not specify which method that answer carries. The current
+      `mergeErrand` compares the live method with the request it receives, at
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:665–685. Probed in
+      review-probes/autonomy-fix-check-round-two.mjs that `resolveMergeMethod` can select a
+      different method while the allowed-method set stays the same.
+    rationale: >-
+      If the setting changes from squash to merge before a findings stop, a renewed answer can
+      be interpreted as repeating the previously shown squash approval or as approving the
+      current merge method. The live request comparison cannot settle that choice. The same
+      method-binding rule needs to cover the later ask and its recorded answer, with a test
+      that changes the method before renewal.
+    fails: Propagation and completeness of round-one F7.
+
+  - id: F6
+    title: The log contract still gives conflicting directions for never-granted commits
+    severity: minor
+    locus: review-inputs/spec-after.md D2.5:509–513,553–555 and D2.7:623–624
+    evidence: >-
+      Traced. D2.7 now checks for grant history independently of log presence. D2.5 still says
+      a never-granted Errand writes no log and then permits the always-on commit command to
+      write its acceptances in that same list. The planned draft-interlock-release-refinement.md:58–63
+      and cohort-approval-flow-refinement.md:83–85 require recording the acceptance and leave
+      its storage location open. The current `runReleaseCommit` uses the wrapper audit writer
+      in packages/arc-framework/src/handlers/release/commit.ts:216–220.
+    rationale: >-
+      The boundary repair works. The remaining wording lets one implementer treat the shared
+      log as unavailable to the future commit command and another treat it as an expressly
+      permitted home for acceptance-only entries.
+    fails: Partial closure of round-one F8 at the log writer.
+
+withstood:
+  - >-
+    Probed the `creditedClosureLook` projection and traced its caller in
+    packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:467–494,553–556.
+    Criterion 26 now replaces criterion 21 and allows the merge ask to name the earlier look
+    that closure still credits with review off. It retains the separate exemption and
+    advance-merge requirements.
+  - >-
+    Traced both kept versions. The rejected D2.1 change and deferred D2.11 change stayed out of
+    the diff. The current spec copy matches the reviewed after-version byte for byte.
+
+verdict: "Andrew, the repairs do not stand as written. Approval binding and remedy handling still have material gaps. Scope fold, runner independent, no session files loaded."
