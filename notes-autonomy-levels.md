@@ -14,7 +14,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A15
+## The amendments, A1 to A16
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -184,6 +184,14 @@ code the tasks rest on. The check against the landed code moves to just before t
 >
 > What the person decided in that ask stays in its own record.
 
+### A16. Review alone keeps a chosen complete pass
+
+The spec had a run follow the log's answer whether or not review stored the choice, so that the build need not wait for
+the change that stores it (`05e567de`). The task list then needed a rule for when that choice is used up, and counting
+passes gives the wrong answer: review counts a hosted pass it refused as spent (`reviewOutcomeSpentCompletePass`). Where
+review stores a choice it already keeps it open until a complete read of that exact request ends (`readHeldPassState`).
+So the build waits for that change and adds no rule of its own.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 33 things were in it, or followed from it, and are not
@@ -320,8 +328,7 @@ Work the spec's prerequisites wait for, held outside this unit:
 - today's overlap read: project inbox `eaf24b5e`;
 - the archive reads: project inbox `baaa3168`, `14bc02d5`, `6b9c5287`, `725e88ea` (a listing by kind) and `f9354e0e` (a
   saved-state listing and a full rebuild). The last waits for `shared-inbox-model`, which changes the same file;
-- a chosen complete pass stored inside the ceiling: capture `05e567de`, for after `review-orchestration-right-sizing`
-  lands;
+- a chosen complete pass stored inside the ceiling: capture `05e567de`, which Task 3.2 waits for (A16);
 - a sync that pushes a reopened unit's branch ahead of its read: capture `f25f79ad`, for after
   `review-orchestration-right-sizing` lands.
 
@@ -385,8 +392,12 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   since the first search would have to miss a fork's request that the second then finds.
 - **Two causes behind most of them:** rules the spec states that the list left out (F1, F15 to F18, F21 to F25, F27),
   and claims about the code that were wrong or thin (F2, F3, F7, F8, F10, F11, F13, F19, F20).
-- **Also fixed:** what D2.1 says of a build that has the new record kinds, and what an older build does.
-- **Next:** one fix check of these edits, then pass 2.
-- **Kept files,** in this unit's scratch folder under `adversarial-review/`: prompt
-  `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md`, report
-  `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`.
+- **Fix check, round 1:** 9 major and 5 minor, all fixed. Most came from repairs that restated what ARC already decides,
+  or that fixed one place and missed another. F7 became A16. F4 put D2.1's sentence back: a build without the new kinds
+  gives an Errand's grant and log no file.
+- **Next:** a second fix check of those edits, then pass 2.
+- **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
+  `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
+  `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
+  `cee78c3adad8303b6ff8c6c7d474a5e9592cff496bf52384aa30925be92dbbba.md` and report
+  `60ce409caf41882b4a593a04231e31e6479bbac06d64ceb4099c42716bad364c.md`.
