@@ -1,20 +1,22 @@
 # Project Inbox
 
 > _Errand-shaped work worth doing: ready to pick up, or waiting on something it names. Each entry carries a `_Kind:_`
-> (Fix, Improve, Find out or Decide) and an `_Area:_`, and a `_Waits on:_` line only while it waits. The areas in use
-> are Tests and CI, Review, Storage and sync, Errands and inbox, Design-unit lifecycle, Session start and status, Checks
-> and hooks, Guidance and skills, and Setup and config._
+> (`Fix`, `Improve`, `Find out` or `Decide`), an `_Area:_` from `inbox.areas` in `.arc/system/arc-config.yml`, and a
+> `_Waits on:_` line only while it waits. The first paragraph after those lines is one sentence, which says what goes
+> wrong and for whom. `arc inbox project` shows the whole list._
 
 ## Inbox
 
 ### `[ ]` **Adopt TypeScript 7 and remove the TS6 deprecation bridge when the ecosystem is ready**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-09-07`
 - _Id:_ `eddaafd0`
-- _Kind:_ Improve
-- _Area:_ Checks and hooks
+- _Kind:_ `Improve`
+- _Area:_ `Checks and hooks`
 - _Waits on:_ TypeScript 7 support in the lint and build tools
-- _In the personal inbox since:_ `2026-09-07`
+
+Developers can use the faster TypeScript 7 for type checks, but the required lint and declaration build still depend on
+TypeScript 6.
 
 - _Awaiting:_ all of: a stable TypeScript 7.1-era programmatic API; typescript-eslint TypeScript 7 support or an
   explicit lint-stack replacement; tsup declaration emit against TypeScript 7; and the decision to adopt.
@@ -38,12 +40,14 @@
 
 ### `[ ]` **Move ARC's remaining GitHub merges onto the async merge API**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-10-01`
 - _Id:_ `74d22f81`
-- _Kind:_ Improve
-- _Area:_ Design-unit lifecycle
-- _Waits on:_ delivery work resuming (`delivery-rebuild-continuity`)
-- _In the personal inbox since:_ `2026-10-01`
+- _Kind:_ `Improve`
+- _Area:_ `Design-unit lifecycle`
+- _Waits on:_ delivery work resuming (delivery-rebuild-continuity)
+
+People running direct merges may get an ambiguous result when ARC tries to infer the outcome by rereading the pull
+request.
 
 - _Why it waits:_ not a pull-forward candidate — no synchronous merge has been observed to time out, and it taxes no
   program landing. Revisit when the delivery machinery resumes after the cutover; the storage seam half is met
@@ -73,12 +77,14 @@
 
 ### `[ ]` **Let an Owner's additional-pass authorization reopen a converged delivery member**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-10-03`
 - _Id:_ `c5e5f26a`
-- _Kind:_ Fix
-- _Area:_ Review
-- _Waits on:_ delivery work resuming (`delivery-rebuild-continuity`)
-- _In the personal inbox since:_ `2026-10-03`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Waits on:_ delivery work resuming (delivery-rebuild-continuity)
+
+When another delivery member still needs review, the Owner cannot reopen a settled member for an extra pass even after
+authorizing it.
 
 - _Why it waits:_ Delivery remains paused; adopt this with the delivery rebuild rather than pull a delivery-only repair
   ahead of the seam.
@@ -112,11 +118,13 @@
 
 ### `[ ]` **Check which Git content reads lose trailing whitespace to the executor's default trim**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-10-24`
 - _Id:_ `fb2305a8`
-- _Kind:_ Find out
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-10-24`
+- _Kind:_ `Find out`
+- _Area:_ `Storage and sync`
+
+Developers can’t yet tell which remaining Git reads strip trailing whitespace from files that ARC writes back or
+compares byte for byte.
 
 - _Earlier hold:_ waits for `cutover-flip` and its deletion passes. Every reader named below is removed or rewritten
   there (notes retirement, the ROADMAP and lifecycle-hook register rows, the archive index), so re-scope to the reads
@@ -136,11 +144,13 @@
 
 ### `[ ]` **Profile verified-fix response CPU time on large Candidates**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-10-28`
 - _Id:_ `7a115f64`
-- _Kind:_ Find out
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-10-28`
+- _Kind:_ `Find out`
+- _Area:_ `Review`
+
+Sessions recording verified fixes on large review records have waited minutes to resume review, and which operation
+accounts for the delay is still unknown.
 
 - _Earlier hold:_ until `cutover-flip` lands. Its reader migration retires the Git-history part of this cost and leaves
   the generic prefix revalidation, so profiling before it would measure code about to change.
@@ -188,8 +198,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `f9abee2a`
-- _Kind:_ Improve
-- _Area:_ Tests and CI
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+People running the unit tests through the runner pool wait much longer when the fast runner is busy because the whole
+suite goes to a slower runner.
 
 - _Earlier hold:_ held until a second runner that can take a shard of about 8 GB joins `test:unit`'s route (today
   m4-mini and intel-mbp only), such as the Linux host planned for about 11-24 (Owner, 2026-11-10). The runner registry
@@ -220,12 +233,14 @@
 
 ### `[ ]` **Run CI on stacked member pull requests in this repository when delivery resumes**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-10`
 - _Id:_ `cb29dc56`
-- _Kind:_ Improve
-- _Area:_ Tests and CI
-- _Waits on:_ delivery work resuming (`delivery-rebuild-continuity`)
-- _In the personal inbox since:_ `2026-11-10`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+- _Waits on:_ delivery work resuming (delivery-rebuild-continuity)
+
+Reviewers of stacked pull requests have no automatic CI run to show whether a member based on another member’s branch
+passed its required checks.
 
 - _Why it waits:_ delivery is paused until the cutover, so no stacked member pull request exists to check. Release it
   when `delivery-rebuild-continuity` resumes. That design makes per-member checks the project's CI policy rather than
@@ -245,11 +260,13 @@
 
 ### `[ ]` **Say when `arc check increment`'s staged checks miss unstaged edits**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-16`
 - _Id:_ `14b4df78`
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
-- _In the personal inbox since:_ `2026-11-16`
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
+
+When a session runs `arc check increment` with unstaged Markdown edits, it can report passing checks without having
+checked those edits.
 
 - _Earlier hold:_ waits for `cutover-flip` to land; after it, selection checks read projected drafts, so re-scope this
   to unstaged tracked Markdown under `arc check increment` (2026-11-16 drain).
@@ -293,11 +310,13 @@
 
 ### `[ ]` **Pull and retry once on `state-unresolvable` in `arc reopen` and the other lifecycle verbs after the flip**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-16`
 - _Id:_ `0abec068`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-11-16`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+People trying to reopen a work unit get a refusal when its stored history can’t be resolved, leaving them to pull the
+records and retry.
 
 - _Earlier hold:_ waits for `cutover-flip` to land, as its approach says (2026-11-16 drain).
 
@@ -314,11 +333,13 @@
 
 ### `[ ]` **Say how a later adversarial pass's account states the applied fixes, so its grounding stays independent**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-16`
 - _Id:_ `318413b9`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-11-16`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+From the second adversarial pass on, sessions get no guidance on how to describe fixes, and wording that claims a fix is
+complete can cost the reviewer’s independent status.
 
 - _Earlier hold:_ waits for `cutover-flip` to land: its diff edits `adversarial-review.md` (2026-11-16 drain).
 
@@ -337,11 +358,13 @@
 
 ### `[ ]` **Make code-review's ceiling-override re-entry match the lane judgment it is checked against**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-16`
 - _Id:_ `97c47cb1`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-11-16`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+After the Owner approves an extra review pass, the session’s retry is rejected if it resubmits the details exactly as
+the instructions say.
 
 - _Earlier hold:_ waits for `cutover-flip` to land: its diff edits `code-review.md` (2026-11-16 drain).
 
@@ -360,11 +383,13 @@
 
 ### `[ ]` **Find why one check runs several times on identical content, and stop the needless reruns**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-16`
 - _Id:_ `e4c04669`
-- _Kind:_ Improve
-- _Area:_ Checks and hooks
-- _In the personal inbox since:_ `2026-11-16`
+- _Kind:_ `Improve`
+- _Area:_ `Checks and hooks`
+
+Sessions following the work-unit instructions rerun the full merge checks after a fix that requires full checks, even
+when the same checks just passed on identical files.
 
 - _Earlier hold:_ waits for `cutover-flip` to land; what remains is the `prepare-work-unit.md` reconciliation
   `WORKING-MEMORY` names (2026-11-16 drain).
@@ -464,11 +489,13 @@
 
 ### `[ ]` **Make the worktree-mutator unit fixtures portable on Windows**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `ac80d838`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+People running the worktree tests on Windows see failures from Unix-style path expectations and a simulated refusal that
+never fires.
 
 - _Observation:_ `__tests__/unit/work-unit/mutators/reconcile-work-unit-worktree.test.ts` fails nine cases on
   unchanged `main` at `e19c713be1` on `desktop-windows`: seven rename-path expectations use POSIX spelling,
@@ -490,11 +517,13 @@
 
 ### `[ ]` **Make the store's reference model refuse a write naming a UID no owner holds**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `c4a72f38`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+Developers can get passing store tests for a write that names an unknown owner even though the real store rejects that
+write unless the same batch creates the owner.
 
 - _Observation:_ `canonicalReference` (`__tests__/helpers/store/model.ts`) returns any reference that names a UID
   unchanged, so `LifecycleReferenceBackend` and `createReferenceFixture` admit a write naming a UID no owner holds. The
@@ -514,11 +543,13 @@
 
 ### `[ ]` **Settle the hosted macOS absolute start budget inherited from the worktree projection**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `bf8ed2e5`
-- _Kind:_ Decide
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Decide`
+- _Area:_ `Tests and CI`
+
+When the projection starts on hosted macOS, Git startup can push it over the 45 ms limit, leaving CI maintainers without
+an agreed threshold for those runners.
 
 - _Observation:_ `projection-team-scale`'s review fix check 7 measured the projection start on hosted macOS at
   62.591 ms with 800 files and 45.132 ms with 60,320 files against the 45 ms limit `projection-worktrees` set (its
@@ -542,11 +573,14 @@
 
 ### `[ ]` **Decide whether a store rename refuses a branch held by another work unit's checkout**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `a9f069e6`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+If someone switches a work unit’s checkout to another unit’s branch, renaming that other unit also renames the
+checked-out branch and leaves the checkout’s marker as it was.
+
 - _Decided:_ refuse, as ARC did before the store: another checkout holds that branch.
 
 - _Observation:_ on the ref store, `arc rename old-name new-name`, run from a checkout whose ARC marker binds a different
@@ -564,11 +598,13 @@
 
 ### `[ ]` **Name the expected evaluator identity when local attest refuses a mismatch**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `c64ed2ed`
-- _Kind:_ Improve
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+
+When a reviewer submits a local result with the wrong evaluator identity, the refusal leaves them guessing which
+identity the review expects.
 
 - _Observation:_ `arc review local attest -` refuses `local review result evaluator identity mismatch` with no remedy
   and without naming the identity the operation was prepared with, and the reviewer payload `arc review local prepare`
@@ -583,11 +619,13 @@
 
 ### `[ ]` **Trial a TypeScript compiler cache (`.tsbuildinfo`) on the standard hosted runners**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-20`
 - _Id:_ `98338f9e`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-11-20`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People waiting on hosted type checks can’t yet tell whether the compiler cache that sped up local checks would save time
+after transfer on hosted runners.
 
 - _Observation:_ a local cross-checkout replay that copied six TypeScript 7 `.tsbuildinfo` files from the previous
   `main` tree cut the source and test-shard type checks from 32.57 s to 4.44 s, with a 9.39 MB cache, before any
@@ -604,11 +642,13 @@
 
 ### `[ ]` **Trial one build per OS shared across the Windows and macOS portability shards**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-20`
 - _Id:_ `4caf6832`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-11-20`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People waiting for Windows and macOS CI sit through repeated builds across the test jobs, and it’s still unclear how
+much time sharing a build would save.
 
 - _Observation:_ the seven portability shards each repeat the build: 209–241 s of build work per shard on Windows and
   393–465 s on macOS, and macOS's five-job limit left later shards waiting 7 to 15 minutes for a slot.
@@ -623,11 +663,13 @@
 
 ### `[ ]` **Refuse store review verbs in a repository with no commits rather than fail on a raw Git error**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `7c831ccd`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+Someone running `arc review resolve` before a repository’s first commit gets a raw Git error that gives them no recovery
+step.
 
 - _Observation:_ on the ref store, `arc review resolve` in a repository with no commits fails `unexpected-failure` with
   Git's "ambiguous argument 'HEAD'" error. `resolveReviewPolicyInvocation`
@@ -646,11 +688,13 @@
 
 ### `[ ]` **Drop the delivery position suite's stale end-to-end case name**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `e9c9659c`
-- _Kind:_ Improve
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+A developer reading the delivery suite’s end-to-end coverage list sees four named cases even though only three exist and
+run in that tier.
 
 - _Observation:_ `E2E_CASES` in `__tests__/helpers/delivery-position-suite.ts` lists "returns settled review to the
   highest landed teardown after terminal rebind", but no case has that name, so the set selects three cases while
@@ -664,11 +708,13 @@
 
 ### `[ ]` **Name a runnable route in the unreadable retained base's remedy**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `46c719c0`
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
+
+When a person can’t restore an unreadable retained base copy, the recovery message tells them to use stored content
+without saying how.
 
 - _Observation:_ `RetainedBaseUnavailable`'s remedy (`lib/store/projection/taken-in.ts`, shipped in `cacf929690`) reads
   "Restore the retained base copy or recover a projection from readable stored content, then retry." The first clause
@@ -683,11 +729,13 @@
 
 ### `[ ]` **Share one source capture across the routed checks of one gate request**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `1e5b406d`
-- _Kind:_ Improve
-- _Area:_ Checks and hooks
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Improve`
+- _Area:_ `Checks and hooks`
+
+When a session sends several checks to the runner pool in one request, the pool captures and packs the same source
+separately for each check.
 
 - _Observation:_ A gate that routes several checks captures the same source once for each. Over 2,000 arc-offload
   records (11-19, 6:45 pm to 11-21, 6:46 am), the two type checks and `test:arc-contracts` captured an identical
@@ -701,12 +749,14 @@
 
 ### `[ ]` **Decide with arc-offload whether compatible routed checks on one runner can share a preparation**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `28f5bc16`
-- _Kind:_ Decide
-- _Area:_ Checks and hooks
-- _Waits on:_ `1e5b406d`, then a joint decision with `arc-offload`
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Decide`
+- _Area:_ `Checks and hooks`
+- _Waits on:_ `1e5b406d`, then a joint decision with arc-offload
+
+When checks use the same source and runner, the pool repeats setup, and ARC and arc-offload maintainers haven’t agreed
+what can be shared while keeping each result distinct.
 
 - _Observation:_ arc-offload prepares each routed plan in its own private copy. In its pool-lever survey (2026-11-21),
   353 preparations duplicated another of the same source on the same runner, 317 of them on linux-box, at about
@@ -722,12 +772,13 @@
 
 ### `[ ]` **Retire `strategy-storage-evolution.md` once its last users have landed**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-24`
 - _Id:_ `3e3dced1`
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
 - _Waits on:_ `history-policy`, `ghost-mode` and `framework-core-from-package`
-- _In the personal inbox since:_ `2026-11-24`
+
+Readers still need the storage evolution guide while three pending work units rely on it for decisions.
 
 - _Awaiting:_ all of: `history-policy`, `ghost-mode`, and `framework-core-from-package` each landed or dropped.
 - _Why it waits:_ those three still make choices the check-doc guards, and no cohort's close waits for them, since all
@@ -745,11 +796,13 @@
 
 ### `[ ]` **Bind the archive re-lock's close to the file it checked**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-25`
 - _Id:_ `4077bf2f`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-11-25`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+When someone saves an archived non-Markdown file during re-lock, ARC can close it over a replacement it never checked,
+leaving the next sync to report the change.
 
 - _Earlier wait:_ `projection-team-scale` landed on `main`.
 - _Earlier hold:_ the code is on that unit's branch until it lands; the Owner deferred these findings from its review
@@ -784,11 +837,13 @@
 
 ### `[ ]` **Reproduce, then fix, a held file's resolution token outliving the drawing that showed the other side**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `3c32925a`
-- _Kind:_ Find out
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Find out`
+- _Area:_ `Storage and sync`
+
+If an editor saves over a displayed file conflict, the person resolving it can still use the old token, but whether that
+can overwrite an unseen change is unconfirmed.
 
 - _Observation:_ a non-Markdown file held as a `bases-disagree` clash is drawn with both sides and given a resolution
   token. When an editor holding the file open saves through that drawing, the swap puts its text back at the path and
@@ -814,11 +869,13 @@
 
 ### `[ ]` **Record the storage-seam members' contract changes in the storage cohort's § Shared contracts**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-11-25`
 - _Id:_ `1b1affd1`
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-11-25`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
+
+Readers checking the storage cohort’s shared rules have to look through individual specs to find changes missing from
+the shared record.
 
 - _Earlier hold:_ a stored planning record; write it once, through the store, after `cutover-flip` lands (Owner,
   2026-11-25 2:35 pm CT).
@@ -838,11 +895,13 @@
 
 ### `[ ]` **Give the handover confirmation a stored-Owner read that an unrelated conflict cannot refuse**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `83ff2a89`
-- _Kind:_ Fix
-- _Area:_ Session start and status
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+
+People confirming a published handover still see it as pending when an unrelated review conflict prevents status from
+showing the recorded owner.
 
 - _Observation:_ `arc status <slug> --json --skip-projection` reads the submission boundary before it emits `owner`,
   so a retained review-boundary conflict keeps a published handover reported as pending until that conflict is
@@ -855,11 +914,13 @@
 
 ### `[ ]` **Keep verification's close from recording an upstream commit as verification work**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `a6b3687e`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+When a fetch fails and the base reference is stale, a session closing verification can record an upstream commit as
+though it were verification work.
 
 - _Observation:_ the plain close is right when an author-review fix was committed during verification, but with a
   failed fetch and lagging base refs it captures a newer base commit already on the branch. `--state-only` there loses
@@ -872,11 +933,13 @@
 
 ### `[ ]` **Give `candidate-lineage-settlement.e2e.test.ts` headroom under its 60 s per-case limit on hosted Linux**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `89628c1a`
-- _Kind:_ Improve
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+People relying on hosted Linux CI can see `candidate-lineage-settlement.e2e.test.ts` fail when cases hit their time
+limits on a slow runner.
 
 - _Observation:_ two cases timed out in CI run 45852145391 (attempt 1) on a runner about 40% slow by two control
   files. Across the flip branch's twelve runs before it, the file took 125 to 250 s for six cases, and 275 s in that
@@ -894,11 +957,13 @@
 
 ### `[ ]` **Admit a renamed unit's checkpoint at merge after a store-only rename**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `70357f26`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+After a store-only rename, a session trying to merge must repeat the checkpoint under the new name even though the
+branch, commit and pull request haven’t changed.
 
 - _Observation:_ the checkpoint is found by UID and its ownership passes, then `mergeIntegration` returns
   `invalidated / head-mismatch` because the meta's version moved, with the head, branch and pull request unchanged
@@ -912,11 +977,13 @@
 
 ### `[ ]` **Find why two `refresh-path-reuse.test.ts` cases time out at 30 s on hosted Windows**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `ca6e8276`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People checking hosted Windows CI can see two cases in `refresh-path-reuse.test.ts` fail at the 30-second limit, and the
+cause of the slowdown is unknown.
 
 - _Observation:_ CI run 46029530780, attempt 1, portability shard 7: "keeps a new generation retryable when it arrives
   at a renamed cohort's former path" (with an `EBUSY` cleanup) and "checks a journaled installed arrival without
@@ -934,11 +1001,13 @@
 
 ### `[ ]` **Record the cutover window's outcomes against `cutover-flip`'s five deferred success criteria**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `262eeab2`
-- _Kind:_ Improve
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Improve`
+- _Area:_ `Design-unit lifecycle`
+
+Readers of the cutover’s archived verification record can’t tell that all five deferred criteria passed because the
+results are recorded elsewhere.
 
 - _Observation:_ `cutover-flip`'s archived verification record (Task 7.1) lists five success criteria as superseded,
   "deferred to the window", each naming the window step that proves it. The window ran on 2026-11-30 and every step
@@ -959,11 +1028,12 @@
 
 ### `[ ]` **Audit a store sync's blocked branch leg as refused**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `244bbca9`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+Someone auditing a store sync sees it recorded as having proceeded even when the branch part was blocked.
 
 - _Observation:_ `storeCellName` (`handlers/sync.ts`) names a blocked branch leg `state+blocked-<reason>`, but
   `writeSyncAuditEntry` (`handlers/sync-audit.ts`) matches only the unprefixed names in `REFUSED_SYNC_CELLS`, so the
@@ -976,11 +1046,12 @@
 
 ### `[ ]` **Keep duplicate marker claims from stopping the entering checkout's own role**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `e0cafe2a`
-- _Kind:_ Fix
-- _Area:_ Session start and status
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+
+A session entering or recovering its checkout can be blocked if the same work unit is claimed by another checkout.
 
 - _Observation:_ `acquireDerivedLocusEvidence` (`lib/locus/derived-evidence.ts`) passes an incomplete work-unit
   inventory into the per-checkout read, and `guardDuplicateMarkerClaims` (`lib/locus/derived-reader.ts`) makes both
@@ -996,11 +1067,13 @@
 
 ### `[ ]` **Reconcile source-grounding's independence rule with ADR-036**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `029e4e5a`
-- _Kind:_ Fix
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Guidance and skills`
+
+A reviewer who accidentally sees the author’s session files gets conflicting guidance on whether the review still counts
+as independent.
 
 - _Earlier hold:_ deferred at the 2026-12-02 drain, as an Errand siding with ADR-036's stricter rule, so it stays a
   text correction (Owner, 2026-12-02).
@@ -1015,11 +1088,13 @@
 
 ### `[ ]` **Re-point two workflow references to session-operations sections that do not exist**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `8d379a6a`
-- _Kind:_ Fix
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Guidance and skills`
+
+Readers following the handoff or session-loop guidance land on missing sections when they look up push toggles or
+focused sessions.
 
 - _Observation:_ `session-handoff` (package `session-handoff.template.md`, near line 443) cites
   `strategy-session-operations.md` § Push Toggles, and `session-loop.md` (near line 75) cites its § Focused Sessions.
@@ -1032,11 +1107,13 @@
 
 ### `[ ]` **Let an adversarial pass record take the fix-check rounds that follow it**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `713661b3`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+Once a session records an adversarial review pass, it can’t attach later fix checks or the stop reason to that pass, and
+submitting it again creates a new pass.
 
 - _Observation:_ `arc review adversarial record` writes each pass once, under the next number for its activity
   (`recordApprovedAdversarialPass` and `nextPassNumber` in `scripts/review-gate/runtime/adversarial-record-command.ts`),
@@ -1057,11 +1134,14 @@
 
 ### `[ ]` **Decide whether a performed record-only review response is replaceable on the ref store**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `c66eb008`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+When a session tries to replace a review response that already recorded its outcome, the store reports an unexpected
+failure.
+
 - _Decided:_ keep refusing, but as a typed refusal with a remedy rather than a thrown error. Land it before
   `cutover-in-repo-removal`, which removes the arm its test selects.
 - _Question it settles:_ whether a performed record-only response should be replaceable; if not, a typed refusal with a
@@ -1082,11 +1162,13 @@
 
 ### `[ ]` **Bring the review suites' run time and limits back down on the ref store, and tighten their weak cases**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `64ed229e`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People waiting on hosted Linux integration checks spend about six extra minutes on two review suites with the ref store,
+and it’s unclear whether test setup or review causes the delay.
 
 - _Earlier hold:_ deferred at the 2026-12-02 drain: it measures first, and is promoted to a work unit if the cause
   needs a plan.
@@ -1114,11 +1196,14 @@
 
 ### `[ ]` **Let `arc sync` publish state when the code remote fails, with the state leg's five minors**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-02`
 - _Id:_ `37ea7dae`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-02`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+When a code fetch fails, people running `arc sync` can’t publish state even to a healthy state remote, and whether sync
+should allow that is still open.
+
 - _Question it settles:_ keep sync's fetch-before-state order, or let the state leg publish past a failed code fetch.
 
 - _Earlier hold:_ deferred at the 2026-12-02 drain: record state publication's ordering in its pull request; split the
@@ -1150,11 +1235,13 @@
 
 ### `[ ]` **Give the whole-project `lint:ts` run enough heap to prune suppressions**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `95a8bf0a`
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
+
+A developer pruning lint suppressions can hit an out-of-memory crash and has to restore the file’s final newline by hand
+if the prune succeeds.
 
 - _Observation:_ pruning the size-gate baseline needs a whole-project `lint:ts` run (`DEV-RULES.PROJECT` § Size and
   complexity baseline), and on this host `npm run -s lint:ts -- --prune-suppressions` aborted with SIGABRT at a 2372
@@ -1171,11 +1258,13 @@
 
 ### `[ ]` **Find why `store-marker-creation`'s after-batch case read a missing worktree marker on hosted Windows**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `0b9479bd`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People checking hosted Windows CI saw a test fail because its checkout marker was missing, and it’s unclear why the
+marker was absent when the test read it.
 
 - _Observation:_ In CI run 47126008294's Windows rerun (a targeted 16-file portability dispatch at `7a0d99fc9d`),
   "refuses acting readers, warns in reports, and recovers after-batch unbound creation" failed with `ENOENT` opening
@@ -1189,11 +1278,13 @@
 
 ### `[ ]` **Keep a finalize pass started from integration cleanup from starting a second pass**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `5086141d`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+When integration cleanup starts a second finalization pass inside the first, the session can be told a work unit is
+blocked even though the inner pass already finalized it.
 
 - _Observation:_ `integrate-work-unit.md` Step 11 ends by running the same-session finalize pass. For a merged
   work-unit candidate, that pass follows the merged-PR tail and continues to teardown, which is Step 11 again, so its
@@ -1209,11 +1300,13 @@
 
 ### `[ ]` **Qualify the batch drain's worktree fallback by protection mode**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `79ef7d13`
-- _Kind:_ Fix
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Guidance and skills`
+
+When the primary checkout is occupied under partial protection, a session following the batch instructions is told to
+use a temporary checkout but cannot start the batch there.
 
 - _Observation:_ `strategy-work-organization.md` § Batch execution has the session use an ephemeral worktree when the
   main worktree is occupied, but § The cut→occupy invariant says partial-protection Errand entry occupies only the
@@ -1227,11 +1320,13 @@
 
 ### `[ ]` **Bring the inbox drain's split-entry and running-Errand handling to the owner's-pass entry checks**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `b56df0f3`
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+
+During planning checks, routing one part of a split inbox entry can leave the rest without a source, and a session can
+also move or remove an entry another session is executing.
 
 - _Observation:_ The owner's-pass entry checks in `create-spec.md`, `generate-tasks.md`, `activate-work-unit.md` and
   `verify-work-unit.md` route each listed entry through the routing method's binding, but two cases `drain-inbox.md`
@@ -1248,12 +1343,14 @@
 
 ### `[ ]` **Have `arc review status` name `arc review resolve` for an Errand's first pass at an open pull request**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `e40d7d24`
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 - _Waits on:_ `review-orchestration-right-sizing`, which changes the same files
-- _In the personal inbox since:_ `2026-12-15`
+
+When an Errand has an open pull request and no recorded standard review, `arc review status` tells the session review is
+required without saying how to start it.
 
 - _Observation:_ at an open pull request, `arc review status --target` on an Errand with no recorded standard pass
   returns `review-required / run-review` with no action (`readErrandRoutedObligation` returns the actionless
@@ -1270,12 +1367,14 @@
 
 ### `[ ]` **Name a delivery member's head-advance route in review status's terminal-failure stop**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `5d14f833`
-- _Kind:_ Fix
-- _Area:_ Review
-- _Waits on:_ delivery work resuming (`delivery-rebuild-continuity`)
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Waits on:_ delivery work resuming (delivery-rebuild-continuity)
+
+After a hosted review fails for an open delivery member, following the advice to push a fix leaves the session blocked
+because delivery still records the old commit.
 
 - _Observation:_ when a hosted attempt ends in `terminal-failure` at an open, nonterminal delivery member's head,
   `arc review status` stops with `source-attempt-terminal` and tells the operator to push a fix commit or base merge
@@ -1292,11 +1391,13 @@
 
 ### `[ ]` **Clear or rewrite the five archived review candidates the store can no longer decode**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `ffd94f46`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+Anyone listing all review records gets an incomplete result because the store can’t read five archived records.
+
 - _Decided:_ delete the five records once a check confirms nothing reads them. The store's history keeps the bytes.
 
 - _Observation:_ Listing the `review` family reports five `review/candidate` records under
@@ -1313,12 +1414,14 @@
 
 ### `[ ]` **Point `validate-links.sh`'s template-fallback comment at the current rename helper**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `61b1cc44`
-- _Kind:_ Fix
-- _Area:_ Guidance and skills
+- _Kind:_ `Fix`
+- _Area:_ `Guidance and skills`
 - _Waits on:_ `ci-cross-platform-hardening`, which changes the same file
-- _In the personal inbox since:_ `2026-12-15`
+
+People reading `validate-links.sh` to understand the fallback for template links are sent to a function that no longer
+exists.
 
 - _Observation:_ the comment above the `<file>.md` → `<file>.template.md` fallback in
   `arc/system/.internal/scripts/validate-links.sh` (both copies) cites `src/lib/classification.ts` `toOutputPath()`.
@@ -1332,11 +1435,13 @@
 
 ### `[ ]` **Name the ceiling override's counts in the terms the coverage offer uses**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `b8285110`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+When complete review passes run out, a session using the numbers shown to request an override is refused and has to
+guess the counts that include fix checks.
 
 - _Observation:_ at a standard lane whose complete passes are spent, `arc review local prepare -` with
   `coverageAdmission: complete` refuses for want of an override, and an override of
@@ -1353,11 +1458,13 @@
 
 ### `[ ]` **Read the Candidate once per pre-publication call and act on that snapshot**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `62d1ca52`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+If a verified response changes the review record during pre-publication without a new commit, the caller’s old approval
+can apply to material they haven’t seen.
 
 - _Observation:_ `arc review pre-publication` (`handlers/review.ts`, `handleReviewPrePublication`) checks retained
   replays and the missing-judgment refusal against its own Candidate read, and composition
@@ -1379,11 +1486,13 @@
 
 ### `[ ]` **Keep attestation's Owner-terminus recovery off an interrupted Active publication claim**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `d9774391`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+After an interrupted publish, a session can attest edited material under the Owner’s earlier decision without a fresh
+pre-publication call for those edits.
 
 - _Observation:_ `arc attest` (`handlers/lifecycle-delivery-review.ts`, about 430) tries
   `recoverAttestedOwnerTerminusBoundary` (`scripts/review-gate/policy/integration-boundary-locus.ts`) before the
@@ -1402,11 +1511,13 @@
 
 ### `[ ]` **Attribute the 1.6 s Node-side stretch in the Windows join before the store opens**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `50a0ab56`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People investigating join performance don’t yet know why the Windows test spent about 1.6 seconds before opening the
+store where Linux took about 0.2 seconds.
 
 - _Observation:_ `adopter-install-authority`'s Windows trace of the join case in `store-ref-init-designation.test.ts`
   (2026-12-04, desktop Windows runner through arc-offload, against hosted run `47239291548`) found a 1.6 s stretch with
@@ -1421,11 +1532,13 @@
 
 ### `[ ]` **Align the in-flight scope check's workflow, method and output with what the store oracle establishes**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `bde99ec1`
-- _Kind:_ Fix
-- _Area:_ Session start and status
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+
+When a session checks for overlapping work, the guidance overstates what was checked remotely, and the result can omit
+another owner’s work or hide warnings when the list is empty.
 
 - _Observation:_ four claims predate the store-backed oracle and no longer match it, in both copies of the scope-check
   workflow and method:
@@ -1451,12 +1564,15 @@
 
 ### `[ ]` **Reconcile the findings round's commit template with the commit body's line cap**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `0362753b`
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
 - _Waits on:_ `review-orchestration-right-sizing`, which changes the same files
-- _In the personal inbox since:_ `2026-12-15`
+
+A session committing fixes for a large batch of review findings can exceed the commit message limit by following the
+required format for listing each finding.
+
 - _Decided:_ let the commit group findings that share a cause and point to the recorded disposition set for the rest.
   The line cap stays.
 
@@ -1474,11 +1590,13 @@
 
 ### `[ ]` **Let a verb re-export the spec review copy from the stored spec**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `d4111194`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+When integration resumes in another checkout, the stored spec changes after attestation, or the review copy is new,
+reviewers can miss the current spec on the first push.
 
 - _Observation:_ the spec review copy (`.arc/specs/{name}/spec-{name}.md`) exists only as what an attestation wrote
   and staged in the attesting checkout's index. A session that resumes integration from another checkout has no
@@ -1503,11 +1621,13 @@
 
 ### `[ ]` **Publish the local head before integration reopens a closed PR**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `476261ea`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+When integration reopens a closed pull request, reviewers can be sent back to the old commit while newer fixes and spec
+updates are still local.
 
 - _Observation:_ after `arc reopen` closes a work unit's PR (its default), the next integration entry resolves the
   change request with `arc review change-request resolve`, which maps a `CLOSED` request to `closed-unmerged` with no
@@ -1528,11 +1648,13 @@
 
 ### `[ ]` **Keep attestation's unchanged write-back from overwriting a newer boundary**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `ca5d073e`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+If a session changes a Candidate's integration boundary while an unchanged attestation is finishing, the attestation can
+leave the new Candidate paired with the old boundary.
 
 - _Observation:_ after an `unchanged` attestation, `attestCandidate` (`handlers/lifecycle-delivery-review.ts`, the
   block after the result is built) rereads the integration boundary and, when it differs from the result, writes the
@@ -1548,11 +1670,13 @@
 
 ### `[ ]` **Carry an archived checkout's generation through review and integration commands when a live unit reuses its slug**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `4ec9e4a5`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+When a live unit reuses an archived unit's name, a session in the archived checkout can hit refusals because review and
+integration commands look up the live unit.
 
 - _Observation:_ `arc integrate checkpoint <slug>` and `arc review pre-publication <slug>` bind their work unit through
   `resolveNamedReviewWorkUnitInvocation` (`scripts/review-gate/runtime/review-work-unit.ts`), which reads the slug alone
@@ -1576,11 +1700,13 @@
 
 ### `[ ]` **Bind integration readiness to the committed head, not an index that recreates the Candidate's older subject**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `4628d99d`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+After merging a base that changed the same file, a session that stages the old contents can be told the committed
+version is ready even though its publication is stale.
 
 - _Observation:_ the effective-target projection (`lib/work-unit/git-candidate-effective-target.ts`, the staged fast
   path) accepts a staged subject that is current with the Candidate record before it compares the committed head. With
@@ -1597,11 +1723,13 @@
 
 ### `[ ]` **Require evidence that a Shipped work unit was published before `arc publish` resumes it**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `4636ef33`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+When someone publishes a private unit archived at readiness, ARC can treat it as a resumed publication and skip the
+reconciliation required the first time.
 
 - _Observation:_ `arc publish` resumes a Shipped unit's publication from a stored `candidate-publish-ready` boundary
   (`lib/work-unit/verbs/publish-store.ts`, `inspectPublication`) without checking that the generation ever crossed
@@ -1618,11 +1746,13 @@
 
 ### `[ ]` **Skip a fan-out sibling's tracked-state check while its HEAD has not moved**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `66d98e09`
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
+
+People saving changes wait for a repeated Git check in every current sibling checkout, and with enough checkouts the
+refresh exceeds its time limit.
 
 - _Observation:_ every fan-out visit to a current sibling runs a tracked-state `git` check in that checkout before its
   refresh, 7–13 ms of the 18–33 ms each sibling costs, on every write. The cost grows linearly with current checkouts:
@@ -1642,12 +1772,15 @@
 
 ### `[ ]` **Rename the review-gate module for the architecture that remains**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `e7486ae8`
-- _Kind:_ Improve
-- _Area:_ Review
+- _Kind:_ `Improve`
+- _Area:_ `Review`
 - _Waits on:_ the `review-protocol-alignment` cohort
-- _In the personal inbox since:_ `2026-12-15`
+
+Developers working on review code still encounter the old review-gate directory name, which refers to a retired gate and
+clashes with ARC's current use of the word.
+
 - _Decided:_ rename the directory only. A vocabulary-wide rename would conflict with every open review branch.
 
 - _Concern:_ `src/scripts/review-gate/` now contains review architecture after the required-status gate was retired;
@@ -1657,11 +1790,13 @@
 
 ### `[ ]` **Let projection view selection answer per owner, so one malformed unit doesn't hold another's departure**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `4aac73d0`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+People can still see files for a unit that left their view if a different unit has a conflict or an unreadable record
+when both are refreshed together.
 
 - _Observation:_ When a write fan-out re-plans several owners together and one of them has a conflicted or malformed
   primary, `selectProjectionView` returns `unavailable` for the whole selection. `placementKnown` in `desired-paths.ts`
@@ -1684,11 +1819,13 @@
 
 ### `[ ]` **Hold a renamed cohort's former path while its listing is incomplete**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `ad337d50`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+After a cohort is renamed, someone browsing the backlog can find the renamed document under its old path until a later
+refresh if the listing omits the document.
 
 - _Observation:_ When a cohort is renamed (for example `group` to `root`) and its owner listing comes back without the
   cohort document, the write fan-out keeps the write queued at the document's former path
@@ -1710,11 +1847,13 @@
 
 ### `[ ]` **Key the documented-command check's dormant list by file and command, not line**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `0325d0f2`
-- _Kind:_ Improve
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+When an edit only shifts the line of a dormant command, contributors can pass `test:changed` and then fail the
+documented-command check in the integration suite.
 
 - _Observation:_ `integration/command-surface-documentation.test.ts` pins each dormant emitted command as
   `<file>:<line>: <command>` (`DORMANT_EMITTED_COMMANDS`). An edit that only shifts a line in one of those files fails
@@ -1729,11 +1868,13 @@
 
 ### `[ ]` **Run the harness vendor's prompt audit over the shipped rules and skills as a cross-check**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `d921c77a`
-- _Kind:_ Find out
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Find out`
+- _Area:_ `Guidance and skills`
+
+The guidance team has yet to learn which lines in the shipped rules and skills the vendor's prompt audit would classify
+differently from ARC's own audit.
 
 - _Observation:_ Anthropic's post "Unhobbling agent harnesses" (2026-12-08) names an audit command for instruction
   files, `/doctor prompt-audit` in Claude Code; the guide it follows is present in the installed `claude-api` skill
@@ -1754,11 +1895,13 @@
 
 ### `[ ]` **Write the store suites' backing pointers through the production writer**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `6953616a`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+People running the store tests on Windows see assertions fail and simulated pushes miss their destination because test
+fixtures leave doubled backslashes in repository paths.
 
 - _Observation:_ 18 store test files and helpers write `storage.backing_repository: ${JSON.stringify(path)}` into
   `arc-config.yml`. ARC's reader strips one pair of quotes and unescapes nothing (`writeBackingRepository`,
@@ -1782,11 +1925,13 @@
 
 ### `[ ]` **Say in `arc decompose` that `direct-member` placement means no cohort**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `2f41eed5`
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
+
+When authors split work from a unit in a cohort, the placement choices can lead them to create the new unit outside that
+cohort and need another approval to move it.
 
 - _Observation:_ a cut map's `placement: { kind: "direct-member" }` places the one new member outside any cohort
   (`planDecomposeTopology` returns `memberCohort: null`), also when the origin is itself a member of a cohort. The
@@ -1808,11 +1953,13 @@
 
 ### `[ ]` **Find why stage verbs print a repair line for other worktrees while succeeding**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `a8d97873`
-- _Kind:_ Find out
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Find out`
+- _Area:_ `Storage and sync`
+
+Sessions changing a unit's stage or other settings see repeated repair messages for other checkouts even when the
+commands succeed, and the reason remains unknown.
 
 - _Observation:_ friction, factual. On 2026-12-08 `arc set-class`, `arc repoint-design` and `arc set-stage` each
   printed "Other worktrees refresh at their next command; repair the reported destination and retry" several times
@@ -1826,11 +1973,13 @@
 
 ### `[ ]` **Leave the unit's notes out of a fix-check round's supplied artifacts**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `34a93ee9`
-- _Kind:_ Improve
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+
+When a fix-check runner receives notes containing the review's prior conclusions, it can mark its report as lacking
+independence and leave the Owner to decide whether it counts.
 
 - _Observation:_ Fold verification supplies a fix-check round with every changed planning artifact, and a work unit's
   notes record the review loop's own approvals, verified figures and conclusions. A headless fix-check runner then
@@ -1846,11 +1995,13 @@
 
 ### `[ ]` **Probe the range a hosted provider says it reviewed**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `a0b86a2b`
-- _Kind:_ Find out
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Find out`
+- _Area:_ `Review`
+
+When a pull request's base changes and then returns, ARC can credit a hosted review while the team still has no way to
+tell whether the provider saw the credited diff.
 
 - _Observation:_ `review-orchestration-right-sizing` keeps a stated limit on crediting a hosted read (its draft, § Design,
   After the head moves, The fourth limit): where the three observed conditions pass, ARC still cannot see which base the
@@ -1871,11 +2022,13 @@
 
 ### `[ ]` **Session start omits the inbox probes where its schema requires them, when the checkout-identity probe fails**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `ea5e814b`
-- _Kind:_ Fix
-- _Area:_ Session start and status
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+
+When startup knows the session's identity but cannot identify its checkout, the session can get a status response
+missing the inbox and Errand checks its format requires.
 
 - _Observation:_ At `9b622b2c03`, `runSessionInitStatus` (`commands/status/run.ts`) publishes the checkout identity as
   `primary` when the `worktreeIdentity` probe fails. It gates `errandSweep` and `inboxState` on `primaryIdentity`,
@@ -1897,11 +2050,13 @@
 
 ### `[ ]` **Have `arc wu reconcile --apply` observe the transition records its plan relied on**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `85ae5d05`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+A person applying a work-unit reconciliation can commit edits based on a transition record that changes or disappears
+while the command runs.
 
 - _Observation:_ `arc wu reconcile --apply` guards only the unit's own records (`acquireLifecycleRecords`); it reads
   transition records apart from them (`storeLineageEnumeration`) and guards none. A transition record its plan read
@@ -1928,11 +2083,14 @@
 
 ### `[ ]` **Decide how `arc-config.yml` reads a double-quoted Windows path**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `574bc228`
-- _Kind:_ Find out
-- _Area:_ Setup and config
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Find out`
+- _Area:_ `Setup and config`
+
+Windows users who double-quote a repository path in `arc-config.yml` get doubled backslashes back, and whether Git and
+the store reach the intended repository is unresolved.
+
 - _Decided:_ check on Windows what the doubled path reaches first; the choice depends on it.
 
 - _Observation:_ `parseArcConfig` (`src/lib/config/index.ts`) strips a value's surrounding quotes the way the shell's
@@ -1950,12 +2108,14 @@
 
 ### `[ ]` **Give arc-framework its own chunk guard for chunked reviews**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `f11f9f52`
-- _Kind:_ Improve
-- _Area:_ Review
+- _Kind:_ `Improve`
+- _Area:_ `Review`
 - _Waits on:_ `chunk-scope-binding`
-- _In the personal inbox since:_ `2026-12-15`
+
+When a review is split into chunks here, a changed declaration and the changed code that uses it can land in separate
+chunks without any reviewer seeing both.
 
 - _Observation:_ `chunk-scope-binding`'s success signal accepts a chunked partition only after the project's guard has
   checked it, but this repository declares no guard: `.arc/system/arc-config.yml` has no `review.chunk_guard`, and
@@ -1975,12 +2135,15 @@
 
 ### `[ ]` **Make the package-sync output carry the two-copy model, then cut § Package-Project Sync's description**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `8dd73ce4`
-- _Kind:_ Improve
-- _Area:_ Checks and hooks
+- _Kind:_ `Improve`
+- _Area:_ `Checks and hooks`
 - _Waits on:_ `55108b6a`
-- _In the personal inbox since:_ `2026-12-15`
+
+Contributors who copy a project file back into the package get no warning from the package-sync check, whose output also
+omits the manifest it uses.
+
 - _Decided:_ check the reverse copy too, since that is the mistake the rule warns about.
 
 - _Observation:_ `check-package-sync`'s failure for a byte-identical configurable copy explains the two copies and
@@ -1999,11 +2162,14 @@
 
 ### `[ ]` **Keep machine-local paths out of the review prompts ARC keeps in the personal store**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `293f4526`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+When a kept review brief names paths on the author's machine, saving and syncing the brief publishes those paths to the
+personal store, where edits leave them in history.
+
 - _Decided:_ prompts cite only paths inside the reviewer's copy, with evidence copied in. What is already published
   stays in history.
 
@@ -2022,11 +2188,13 @@
 
 ### `[ ]` **Share one snapshot-view load between view selection's two listings**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `2c9b393d`
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
+
+When someone refreshes the cohort view or refreshes after an incomplete plan, listing work units and Errands loads the
+same store snapshot twice.
 
 - _Observation:_ In the cohort view, or after an incomplete re-plan, `readViewInventory`
   (`lib/store/projection/view-selection.ts`) takes a version and lists active work units and active Errands at it. Each
@@ -2043,11 +2211,13 @@
 
 ### `[ ]` **Say how to go on when a CLI version change refuses a finished local review**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `c1d31655`
-- _Kind:_ Improve
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+
+If the ARC version changes before a finished local review is submitted, the session gets a refusal with no recovery
+instructions and can end up repeating the review.
 
 - _Observation:_ `arc review local prepare` binds the review to `arc-cli/<version>` (`local-prepare-composition.ts`). If
   the CLI's version changes before the finished result is submitted, `arc review local attest` refuses with "local
@@ -2065,11 +2235,13 @@
 
 ### `[ ]` **Have the portability verdict check a new test file's failures against main's known failure text**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `cfe47a83`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+When a new test file hits a known platform failure, the portability verdict can blame the branch and leave CI readers to
+compare logs by hand.
 
 - _Observation:_ `npm run -s portability:verdict` calls every failing case in a test file the branch added the
   branch's, from the added-files set alone (`portability-verdict.ts`, `addedFiles`), even when the case fails with a
@@ -2087,12 +2259,14 @@
 
 ### `[ ]` **Move the passing tests' own fakes to the shared fake writer, so each fake runs on Windows**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-11`
 - _Id:_ `bd0ccfc3`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
 - _Waits on:_ `ci-cross-platform-hardening`
-- _In the personal inbox since:_ `2026-12-11`
+
+People running some passing tests on Windows get results from real programs because Windows cannot launch the stand-ins
+those tests were meant to use.
 
 - _Why it waits:_ waits on `ci-cross-platform-hardening`, which adds the shared fake writer in `__tests__/helpers/`; it
   runs once that unit lands (Owner, 2026-12-11, 8:22 am CT).
@@ -2110,11 +2284,13 @@
 
 ### `[ ]` **Reconcile an overlapping base before an Errand's merge ask, so one approval covers the head that lands**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `28555792`
-- _Kind:_ Improve
-- _Area:_ Errands and inbox
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Errands and inbox`
+
+When an Errand and its base change the same file, the merge can refuse after approval, leaving the Owner to approve
+again and the session to wait for fresh CI.
 
 - _Observation:_ `run-errand` Step 5 composes the merge request from any `clean` or `reconcile` drift verdict,
   whatever its overlap. When base changed a path the Errand also changed, `arc errand merge` then refuses with
@@ -2134,11 +2310,13 @@
 
 ### `[ ]` **Have a bare `arc base merge` name where its two object IDs come from**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `024c8c08`
-- _Kind:_ Improve
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Design-unit lifecycle`
+
+When someone runs `arc base merge` without options, neither the refusal nor the help tells them where to get the
+required base and head IDs outside integration.
 
 - _Observation:_ `arc base merge` run without options, as handoff notes write it, stops on the argument parser's
   "required option '--expected-base <oid>' not specified" with no remedy. The help text says only "approved by the
@@ -2154,11 +2332,13 @@
 
 ### `[ ]` **Let an unrelated configuration warning stop only the operation that reads that setting**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `15d887c7`
-- _Kind:_ Fix
-- _Area:_ Setup and config
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Setup and config`
+
+Someone resolving the base branch or merge method can be blocked by an invalid session-pull preference that the
+operation does not use.
 
 - _Observation:_ checked on `main` at `2e79aaaa37` (2026-12-14, host-strictness audit): `handlers/review.ts`
   (`readBaseRef`, and the merge-strategy read) and `delivery-execution.ts` throw on any configuration warning, so an
@@ -2168,12 +2348,14 @@
 
 ### `[ ]` **Refuse a machine path in a new verified-fix evidence reference**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `16930ed1`
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 - _Waits on:_ `review-orchestration-right-sizing`, which changes the same files
-- _In the personal inbox since:_ `2026-12-15`
+
+When someone records a verified fix, ARC accepts evidence references that point to paths on that person's machine,
+leaving reviewers elsewhere with a local path as the reference.
 
 - _Observation:_ the shipped text now says an evidence reference names a commit, a CI run ID, or a check and its result
   at a named head, never a local path, but `arc review respond -` still accepts a path in
@@ -2189,11 +2371,13 @@
 
 ### `[ ]` **Remove or check the unused local attest helper**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `fabadbad`
-- _Kind:_ Improve
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+
+Developers testing the unused local review helper can see tests pass disclosures to it even though it saves a receipt
+without keeping or checking them.
 
 - _Observation:_ `attestLocalReviewResult` in `packages/arc-framework/src/scripts/review-gate/runtime/local-attestation.ts`
   has no caller under `src`, yet it appends a local review receipt without the disclosure checks the attest command
@@ -2206,11 +2390,13 @@
 
 ### `[ ]` **Let an Errand's owner add its inbound list from another checkout**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `1ae5f140`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+An Errand owner who saves a new inbound list beside the Errand's description in another checkout gets a refusal saying
+no record owns the file.
 
 - _Observation:_ A new `inbound-<slug>.md` saved beside the owner's projected Errand description in another checkout
   is refused with "No record owns": adoption sends only the description to the Errand lookup, and needs a design
@@ -2224,11 +2410,13 @@
 
 ### `[ ]` **Check a review loop's added mechanism against the project's standing rules, not only against each finding**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `09a6faad`
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
+
+When reviewers check each fix in isolation, a series of fixes can build up a mechanism that conflicts with standing
+project rules and draws more findings later.
 
 - _Observation:_ In `naming-conventions`, each adversarial pass folded a fix for the finding in hand, and
   `assess-design-proportionality` was rerun fix by fix ("re-run over the layout identity; proportionate"). No rerun
@@ -2249,11 +2437,13 @@
 
 ### `[ ]` **Sweep workflow and rule text for instructions that contradict how the store behaves**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `dd5fadbb`
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
+
+An agent following the draft-design workflow can report that a draft is still unsaved while waiting for approval, even
+though a required check already saved it.
 
 - _Observation:_ `draft-design.md` says to "await approval before persisting `Class` and saving any draft", but the
   `arc check increment` it requires before that interlock saved the pending draft edit to the local store: the file's
@@ -2276,11 +2466,13 @@
 
 ### `[ ]` **A change that edits its own review rubric can steer its own local review**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `50d529f5`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+When a change edits the rubric used for its own local review, it can steer the reviewer toward its own conclusion
+without the Owner being told the rubric changed.
 
 - _Observation:_ Local review reads the selected rubric method from the preparing checkout
   (`createLocalReviewRubricBindingPort`), and `renderStandardReviewReviewerInstructions` prints a project dimension's
@@ -2301,11 +2493,13 @@
 
 ### `[ ]` **Keep an integration approval through store writes that leave its settlement plan unchanged**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-15`
 - _Id:_ `b19b3507`
-- _Kind:_ Improve
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-15`
+- _Kind:_ `Improve`
+- _Area:_ `Design-unit lifecycle`
+
+An unrelated store write between checkpoint approval and merge can make the merge refuse and send the Owner back for
+another approval of the same settlement plan.
 
 - _Observation:_ `arc integrate merge` refused an approved checkpoint as `settlement-invalidated` (settlement `stale`,
   no action run). Between that checkpoint and the merge, only the store's state version and the required checks
@@ -2320,11 +2514,13 @@
 
 ### `[ ]` **Print a request schema for `arc merge lock resolve -` and `arc candidate applicability resolve -`**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `3bfcfee5`
-- _Kind:_ Improve
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Improve`
+- _Area:_ `Design-unit lifecycle`
+
+Sessions preparing merge lock and Candidate applicability requests get no input format from either command and can end
+up reading source code to build the requests.
 
 - _Observation:_ `--schema` prints no request schema for either verb, though every integration runs both, so
   `review-evaluator-isolation`'s integration (#1534, 2026-12-15) read source to build their input. The shapes it
@@ -2339,11 +2535,13 @@
 
 ### `[ ]` **Stop the CodeRabbit adapter failing every later request on a pull request after one overlap**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `b0f3ef64`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+If a second CodeRabbit request goes out before the first gets a reply, every later request on that pull request can
+fail, blocking teams that rely on CodeRabbit alone.
 
 - _Observation:_ `earlierRequestGenerationsSettled` (`hosted/coderabbit.ts`) checks every earlier request command on
   the pull request for a settling reply created before the next command, with no head filter, and the observe path
@@ -2361,11 +2559,13 @@
 
 ### `[ ]` **Keep a cancelled fetch's cause in the store pull's result**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `9bac052a`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+When a caller cancels a fetch, the store reports an unreachable remote with a generic error, so the person reading the
+pull result cannot see what stopped it.
 
 - _Observation:_ `parseFetchPorcelain` (`src/lib/git/fetch.ts`) turns every incomplete `GitProcessError` into
   `{ status: "unreachable", cause: input.timedOut ? "timeout" : "error" }`. A fetch cancelled by its caller's signal
@@ -2383,11 +2583,13 @@
 
 ### `[ ]` **Make the pre-publication correction test's fix commit detect a same-size rewrite**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `27c71e92`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+A contributor's integration checks can fail intermittently when the pre-publication correction test rewrites a file and
+Git reports that there is nothing to commit.
 
 - _Observation:_ the integration case "offers correction coverage after 'no selection'" in
   `pre-publication-correction-proof.test.ts` failed once in a full integration run (`9cde4be9`, 2026-12-16): after the
@@ -2407,11 +2609,13 @@
 
 ### `[ ]` **Check a review source's own registry entry before reading its capability**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `ff0cbfed`
-- _Kind:_ Fix
-- _Area:_ Review
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+Someone who names an unregistered review source such as constructor can get an unexpected error instead of being told
+the source is unknown.
 
 - _Observation:_ The capability lookup in `review-source-eligibility.ts` reads `REVIEW_SOURCE_CAPABILITIES[sourceId]`
   without an own-property check. Both source-ID patterns admit `constructor`, which returns the inherited function, so
@@ -2422,11 +2626,13 @@
 
 ### `[ ]` **Keep the host-race evidence probes from passing on a cancelled Git call**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `a4a47d03`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+On a slow host, someone running the receiver race tests can get a pass when Git times out before the test reaches the
+rejection it is meant to check.
 
 - _Observation:_ In `ref-host-race-evidence.test.ts`, each negative receiver-race probe expects status `failed`.
   `probeReceiverLeaseRaces` (`__tests__/benchmarks/ref-host-lease-races.ts`) catches any error from `receiverRace` as
@@ -2444,11 +2650,13 @@
 
 ### `[ ]` **Find why candidate-lineage, errand.e2e and the supersession E2E fail on hosted Windows once past the path limit**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `615ef867`
-- _Kind:_ Find out
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+
+People reading hosted Windows CI still see timeouts and changing failures after the path limit is cleared, and the cause
+of the remaining end-to-end failures is unresolved.
 
 - _Observation:_ with `core.longpaths` set before ARC's worktree changes (Errand `windows-path-limit`), "Filename too
   long" is gone on hosted Windows, but a targeted dispatch of seven files at `531ac1085a` (run 49907081141, two
@@ -2499,11 +2707,13 @@
 
 ### `[ ]` **Carry Git's reason through the commands that summarize a caught worktree failure**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `e1235bd6`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+Windows users can lose Git's long-path hint when ARC summarizes a checkout operation failure, and the cleanup command
+suggested by base sync can hit the same limit.
 
 - _Observation:_ on Windows, ARC sets `core.longpaths` before a worktree change, and where a repository sets it
   false, a long-path failure carries a hint naming the key (Errand `windows-path-limit`). Commands that catch a
@@ -2524,11 +2734,13 @@
 
 ### `[ ]` **Let `arc check segment` take a pinned starting point**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `75e1654b`
-- _Kind:_ Improve
-- _Area:_ Checks and hooks
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Improve`
+- _Area:_ `Checks and hooks`
+
+Someone closing a segment after pushing each phase gets checks only for commits since the last push and needs a separate
+check to cover the whole segment.
 
 - _Observation:_ `arc check segment` runs commit and push checks over the unpublished segment only, with no range or
   `--from` option (`arc check run` has `--range [base]`). A segment spanning several phases that is pushed at each
@@ -2541,11 +2753,13 @@
 
 ### `[ ]` **Read the process listing in the sync-deadline test without Node's output cap**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `f04dbc1d`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+People running the sync deadline tests can see them fail when a busy host's process listing exceeds the test's output
+buffer.
 
 - _Observation:_ `store-ref-sync-deadline.test.ts` lists processes with `ps -A -o pid=,args=` through `execFile`, whose
   default `maxBuffer` is 1 MiB. In a forced merge gate at `907047c3c7` its five process-listing cases failed with
@@ -2557,11 +2771,13 @@
 
 ### `[ ]` **Match failure texts that differ only in a random temp-directory name in `portability:verdict`**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `f68abfaf`
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+When a failure message includes a random temporary folder name, the portability verdict can leave CI readers to compare
+runs by hand even when the failure is the same.
 
 - _Observation:_ `portability:verdict` compares a failing case's failure texts with `main`'s nightly by exact string
   (`candidate` in `src/lib/portability-verdict/verdicts.ts`), after `messageBeforeStack` normalizes only the runner's
@@ -2578,11 +2794,13 @@
 
 ### `[ ]` **Let a zero-change or moved-head Errand close resume after its branch is gone**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `9e7d4271`
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+
+If a close stops after deleting the branch of an Errand with no changes or a moved head, the session cannot finish
+closing it by retrying and has to repair it by hand.
 
 - _Observation:_ A close of an Errand with no change takes the unchanged-base route, which never records its close target in the identity (the merged route moves it to `awaiting-merge` with the change request before deleting anything). So when anything stops a zero-change close after it deletes the Errand branch and before it retires the identity, a re-run refuses with "The Errand branch is absent locally, so its merged head cannot be proven." and the Errand stays open. An `awaiting-merge` Errand whose head moved after it was recorded has the same gap: `retainCloseTarget` keeps no target for it either, and with the branch gone `resolveMovedRecordedHead` finds no head, so the re-run falls back to the recorded head, which no longer matches the merged change request (traced at source, 12-18). Ways in: an inbox or store error at that step, or a crash; `close-head-lock`'s second fix check (12-18, run `929677e3-4808-4cad-8f02-9d4437702964`) reproduced two, a one-time store conflict at retirement and a remote outage in the identity write, for both an unchanged-base and a moved awaiting-merge Errand, and that review deferred the finding here (Owner 2:08 pm 12-18). A checkout switching onto the branch within the delete no longer stops the close: since `close-head-lock`'s review, the close finishes and reports that checkout. First seen in `close-head-lock`'s end-to-end test of that switch race with a zero-change Errand (12-18); the remaining ways in are read from `resolveCloseChangeRequest` in `close-runtime.ts`. Trigger class: unusual. Loss: none to work, but the Errand needs a by-hand repair: recreate the branch at the head it carried and re-run the close, or abandon it.
 
@@ -2594,11 +2812,13 @@
 
 ### `[ ]` **Run the hosted Windows tests under PowerShell, so read denials hold for them**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Id:_ `2f230409`
-- _Kind:_ Improve
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+People relying on hosted Windows CI miss coverage of unreadable records when tests run under Bash, because Node can read
+the denied paths and the tests skip.
 
 - _Observation:_ The whole-suite shards (`.github/actions/full-portability-shard`, "Run full test shard") and the
   named-file step of `ci.yml` start the tests under `shell: bash`. On the hosted runner Node started that way has the
@@ -2616,9 +2836,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `d50ce45a`
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
 
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
+If a second session tries to open an Errand in an occupied checkout, following the refusal's advice can take the
+checkout away from the session still working there.
 
 - _Observation:_ opening an Errand, with or without `--isolate`, from a checkout that already holds one refuses with
   `role-conflict`, and the only remedy it names is to checkpoint the first Errand and run `arc errand leave` on it
@@ -2635,10 +2857,12 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `5e42bc5b`
-
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 - _Waits on:_ `review-orchestration-right-sizing`, which rewrites the verification step this check goes in
+
+When review adds a success criterion to the spec alone, the person verifying the work can miss it because verification
+checks only the criteria on the task list.
 
 - _Observation:_ verification walks the task list's Success Criteria section only (`verify-design-unit.md` Step 2), so a
   criterion that a review fix adds to the spec is never checked unless someone also adds its line to the task list. In
@@ -2653,9 +2877,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `ef51efc2`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
 
-- _Kind:_ Fix
-- _Area:_ Session start and status
+After compaction, a session launched in an empty checkout can be told it is ready to resume without being shown the
+design unit it was working on in another checkout.
 
 - _Observation:_ when the folder a session was launched in holds no work, `arc recover audit` returns `ready` and lists
   the Errands open in other checkouts, but not the design units (`noWorkLines` in `lib/recover/page.ts` keeps only
@@ -2672,8 +2898,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `706437a4`
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+
+When an inbox list repeats an entry ID, people opening the inbox get a refusal while the checkout keeps the list and
+session startup counts both entries.
 
 - _Observation:_ a list whose entries all parse but repeat an identity reads three ways. `arc inbox` refuses it, since
   the listing checks identities itself; the store's listing read admits it, so the projection keeps the file; and
@@ -2691,8 +2920,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `ed9be05e`
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+
+After moving an entry into a work item's inbox, readers can see a hard-to-read source ID and stray text left behind from
+the entry's old routing note.
 
 - _Observation:_ on a move into a work item's inbound list (`arc route <id> --from <list> --to <work item>`),
   `entryForDestination` drops the entry's existing `_Routed from:_` line and writes the source coordinate, which names
@@ -2711,8 +2943,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `6948e252`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+One malformed entry can block people from adding, moving or removing otherwise valid entries in the same list until
+someone repairs it.
 
 - _Observation:_ after Errand `malformed-entry-isolation`, a list holding one entry its grammar refuses stays
   readable: listing, the projection, capture gates and session start keep every other entry and name that one. Every
@@ -2735,8 +2970,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `1fe44ee2`
-- _Kind:_ Improve
-- _Area:_ Errands and inbox
+- _Kind:_ `Improve`
+- _Area:_ `Errands and inbox`
+
+When a list has malformed entries, checkout warnings omit them and a session blocked while capturing an entry sees only
+one blocker, without the other matches.
 
 - _Observation:_ after Errand `malformed-entry-isolation`, a list holding one entry its grammar refuses stays
   readable, and `arc inbox` and session start name that entry. Two readers still leave it unnamed. The store's
@@ -2757,9 +2995,12 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `0f715b31`
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 - _Waits on:_ `review-orchestration-right-sizing`, which is changing the same file
+
+Someone checking whether a named hosted source reviewed a stack can be told review is settled based on local reviews,
+even after the head moves.
 
 - _Observation:_ `arc review status --source <id>` on a stacked delivery reads each pull request's review state without
   the named source (`status-composition.ts`, the `deliveryTargets.map` call to `readDischarge`), and applies the name
@@ -2780,8 +3021,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `ef31148a`
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+When Git is configured to ignore submodules, reviewers can miss a changed submodule and integrators can miss that the
+base changed the same submodule.
 
 - _Observation:_ `git diff --name-only` between two commits leaves out a changed submodule when `diff.ignoreSubmodules`
   is `all`, or when `.gitmodules` sets `ignore = all` for it. #1580 made one reader list submodules always
@@ -2802,9 +3046,12 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `2c8605f8`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _Waits on:_ `delivery-rebuild-continuity`, whose move of a stack to the head-bound model (its § D11) changes the code under this fix.
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+- _Waits on:_ `delivery-rebuild-continuity`, whose move of a stack to the head-bound model (its § D11) changes the code under this fix
+
+A session landing a stack in sequence can be blocked by its own preparation, then remain blocked after clearing the
+reservation even though the work-unit review is still settled.
 
 - _Observation:_ With Member 2 review discharged and PR #619 checks green, sequential `delivery land prepare`
   reserved operation `0a7928e6-a935-4782-93f4-06cb48338c2f`, but `delivery land apply` refused at
@@ -2834,12 +3081,14 @@
 
 ### `[ ]` **Audit workflow stops against the authoring convention and the one-answer rule**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-06-02`
 - _Id:_ `f8d88b26`
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
-- _Waits on:_ `review-orchestration-right-sizing`, whose Phase 7 rewrites several of these workflows.
-- _First captured:_ `2026-06-02`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
+- _Waits on:_ `review-orchestration-right-sizing`, whose Phase 7 rewrites several of these workflows
+
+Agents following workflows can stop to ask for decisions with only one defensible answer or receive a refusal that gives
+them no command to continue.
 
 - _Observation:_ `strategy-workflow-authoring.md` § Interlock markers sets how a workflow's stop is written: the advance
   signal's form, embedded placement, no standalone stop step, and the gate kept apart from the fire. No check enforces
@@ -2863,9 +3112,12 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `1d2bfa91`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _Waits on:_ `review-orchestration-right-sizing`, whose branch changes `handleStoreAbandon`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+- _Waits on:_ `review-orchestration-right-sizing`, whose branch changes handleStoreAbandon
+
+When someone abandons a unit, the preview omits any waiting inbox entries that will disappear and any planned units that
+depend on it.
 
 - _Observation:_ `arc abandon <slug>` removes a design unit's records, its inbound list among them, but the impact plan
   `handleStoreAbandon` prints names only the primary, the checkout and the refs, plus any integrating unit that depends
@@ -2885,9 +3137,11 @@
 
 - _Created:_ `2026-12-22`
 - _Id:_ `a365b681`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Improve
-- _Area:_ Storage and sync
+Callers who follow the store README and check only the top-level push or pull result can miss a failed outcome inside a
+reported success.
 
 - _Observation:_ two descriptions promise more than the code does, with no wrong result found from either.
     - `lib/store/README.md` says every operation returns an `ok` result or a typed refusal. `push` and `pull` can return
@@ -2905,9 +3159,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `ef28968a`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+When someone activates a unit from the wrong checkout, ARC can create its branch there or rename an unrelated branch.
+
 - _Observation:_ `arc activate <unit>` acts on the checkout it runs in, and nothing compares that checkout's marker with
   the named unit. From another unit's detached planning checkout, or from the base, it cuts the named unit's work branch
   there; on a branch no work item links, it renames that branch. A branch another item links is refused. Only the
@@ -2923,10 +3179,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `7116936d`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes src/handlers/lifecycle.ts and what a reopen does
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `src/handlers/lifecycle.ts` and what a reopen does
+After publishing a unit and before opening its pull request, a person can neither reopen nor abandon the unit.
+
 - _Observation:_ `arc publish` comes before the pull request is opened. In between, `arc reopen` says the merge state
   can't be confirmed, and `arc abandon` sends the person to `arc reopen`. `resolvePrMerged` reads every failure of
   `gh pr view` as unknown, "no pull requests found" included. The only way out is to open the pull request first. Read
@@ -2939,10 +3197,13 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `7e2ef4c1`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+- _Waits on:_ `72a08fd6`, whose landing check this should use
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _Waits on:_ `72a08fd6`, whose landing check this should use.
+If a unit's branch merges before publication, someone can still abandon the unit or send it back to planning even though
+its changes have landed.
+
 - _Observation:_ ADR-026's amendment on merged units says a guard keeps `abandon` away from one, since merging is the
   final commitment. Nothing implements it for a unit still `Active`: `resolvePrMerged` (`src/handlers/lifecycle.ts`) is
   called only for `reopen`, and neither `handlers/abandon-store.ts` nor the deactivate path reads whether the branch has
@@ -2956,9 +3217,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `0e85a05f`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+When someone abandons or splits an item, its open edit conflicts can disappear without warning, leaving the other
+version only in history.
+
 - _Observation:_ retiring an item clears every entry of its live ref, open conflict records included
   (`sweepRefRetirements`, `lib/store/ref/write-retirement.ts`), and no check was found that stops on or names a conflict
   in its draft or notes. The other side's text survives only in earlier commits of the item's history ref, where nobody
@@ -2972,10 +3236,13 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `1d2c1994`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes verbs/publish-store.ts
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `verbs/publish-store.ts`.
+People get no notice when task close skips commits already on the base, a refused publish keeps dependency edits or a
+pull stopped by a Git lock keeps earlier merges.
+
 - _Observation:_ three results leave out something the person needs. `arc task close` leaves out commits that are already
   on the base when others remain, and refuses only when all of them are (`lib/work-unit/verbs/task-close.ts`).
   `arc publish` keeps its dependency edits when it is then refused, and the refusal doesn't say so
@@ -2988,10 +3255,13 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `abb0a1da`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
+- _Waits on:_ `test-suite-contention-hardening`, which edits TECHNICAL-OVERVIEW.md
 
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
-- _Waits on:_ `test-suite-contention-hardening`, which edits `TECHNICAL-OVERVIEW.md`.
+Developers reading the technical overview and decision records get outdated accounts of code structure, decision status,
+which records are shared and how long an example can be.
+
 - _Observation:_ four statements no longer hold. `TECHNICAL-OVERVIEW.md` § 2 describes three layers and a library that
   never reaches up, but omits `src/handlers/`, and 18 library files import `src/commands/`. ADR-020 is still Proposed,
   though accepted ADR-023 rests on it. ADR-035 item 3 says all delivery and review records move to the store, and its
@@ -3005,10 +3275,13 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `b20de83e`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes the review engine
 
-- _Kind:_ Improve
-- _Area:_ Review
-- _Waits on:_ `review-orchestration-right-sizing`, which changes the review engine.
+Maintainers reviewing the code have to determine whether routines the CLI and scripts never call, including a cleanup
+and a guard, are obsolete or were meant to run.
+
 - _Observation:_ an import scan found 29 files, about 1,400 lines, that neither the CLI nor the repository's scripts
   reach, and eight more in `review-gate/core/`, about 1,650 lines, that only tests run. Among them:
   `pruneRemoteTrackingRefs` (whose docstring says session start runs it), `cutErrandBranch`, `resolveHostedFallback`,
@@ -3023,9 +3296,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `525a6960`
+- _Kind:_ `Fix`
+- _Area:_ `Setup and config`
 
-- _Kind:_ Fix
-- _Area:_ Setup and config
+If someone mistypes the setting meant to stop automatic sync, a handoff can sync anyway without showing a warning about
+the setting.
+
 - _Observation:_ an unknown `arc.syncInterlock` value falls back to `on-handoff`, which lets a handoff sync, while a
   person who mistypes `manual` meant to stop it. Unknown commit and push values fall back to `manual`, the stricter way.
   `resolveSettings` (`lib/config/resolved-settings.ts`) collects a warning for each, but no command was found that shows
@@ -3038,10 +3314,13 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `f9c598c4`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes commands/agenda/context.ts
 
-- _Kind:_ Fix
-- _Area:_ Session start and status
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `commands/agenda/context.ts`.
+A session resuming from the default store gets no warning when commits have been added since handoff or the handoff
+commit is missing from the branch.
+
 - _Observation:_ session start compares a design unit's `Commit at Handoff` with the checkout only on the in-repo
   store (`compileHandoffFreshness`, `commands/agenda/context.ts`). On the ref store, the default, `readHandoffFields`
   calls `compileStateFreshness` instead, which lists changes to stored records and never looks at commits. So a branch
@@ -3058,10 +3337,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `ad8939dd`
-
-- _Kind:_ Improve
-- _Area:_ Errands and inbox
+- _Kind:_ `Improve`
+- _Area:_ `Errands and inbox`
 - _Waits on:_ `review-orchestration-right-sizing`, which changes how a moved base is judged
+
+Someone merging an Errand repeats checks and CI when both branches change the same generated file, even if Git combines
+the edits cleanly.
 
 - _Observation:_ when an Errand's branch and the base have both changed a file, the base no longer reads as disjoint, so
   the Errand merges the base again and repeats its checks and CI, even where Git combines the two edits cleanly.
@@ -3080,9 +3361,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `eaf24b5e`
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
 
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
+Someone about to start an Errand can be told that nothing overlaps when it does, for example with another owner's work
+or the unit they are working from.
 
 - _Observation:_ the overlap check run before an Errand opens can answer "no overlap" when there is one, in four ways.
     - **Other owners in team mode.** `handleErrandCheck`'s store path passes `team.mode` to `runStoreErrandOverlap`, and
@@ -3106,9 +3389,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `de1305cb`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
 
-- _Kind:_ Fix
-- _Area:_ Tests and CI
+Maintainers relying on the merge tests would get no failure if the command stopped specifying the approved commit or
+merge method.
 
 - _Observation:_ `mergePinned` (`scripts/integration/merge-composition.ts`) sends GitHub `sha=` and `merge_method=`,
   so GitHub refuses a pull request whose head has moved. No test would fail if either were dropped:
@@ -3126,9 +3411,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `d49eaf09`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
 
-- _Kind:_ Fix
-- _Area:_ Session start and status
+When startup cannot read the checkout roster, the session loses its list of in-flight units and cleanup information
+without being told the read failed.
 
 - _Observation:_ when the `roster` read fails at session start, worktree cleanup and the units in flight vanish from
   the report with no line, because `RESUME_SLOTS` (`commands/agenda/orientation.ts`) leaves that read out.
@@ -3146,9 +3433,10 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `04b2b401`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+Someone following the publication remedy is sent to a command option that no longer exists.
 
 - _Observation:_ `LAST_COMPLETED_REMEDY` (`lib/work-unit/verbs/publish.ts`) tells the reader to use
   `--last-completed`, which is gone. These are out of date too: the docstring in `publish.ts`; the "sessionHandoff
@@ -3166,9 +3454,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `b96cb483`
+- _Kind:_ `Decide`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Decide
-- _Area:_ Storage and sync
+Editors who save without reloading can silently erase someone else's lines, and it is undecided whether ARC should warn
+them or record a conflict.
 
 - _Observation, a silent drop:_ two editors have the same projected file open in one worktree. The first saves and a
   command takes that in. The second then saves without having reloaded. ARC merges against what the first save landed,
@@ -3196,9 +3486,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `0949e410`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+If someone saves a file containing invalid UTF-8, ARC can silently replace unreadable bytes in both the stored copy and
+the file.
 
 - _Observation:_ write-back decodes a file with `toString("utf8")` (`captureWriteBackFile` in
   `lib/store/projection/write-back.ts`), so each byte it can't read becomes a replacement character, first in the
@@ -3214,9 +3506,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `7580892e`
+- _Kind:_ `Decide`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Decide
-- _Area:_ Storage and sync
+When work arrives after a unit or Errand ends on another machine, it is unsettled who should be told and how they can
+find the late work.
 
 - _Observation:_ work written on one machine after another has ended the unit goes into history with little or no
   word. For an archived unit nobody is told, even of a clash. For an abandoned or decomposed one, a new record can be
@@ -3239,9 +3533,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `e7c64e6a`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+A single damaged or conflicted unit record, even an archived one, can block people from closing tasks or changing the
+state of unrelated work.
 
 - _Observation:_ one unit record that doesn't parse, or has an open conflict, an unknown State, a malformed Pause or a
   bad Cohort path, stops every task close and most lifecycle moves on every unit (`requireCompleteInventory`),
@@ -3267,9 +3563,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `e4fdafc3`
+- _Kind:_ `Fix`
+- _Area:_ `Setup and config`
 
-- _Kind:_ Fix
-- _Area:_ Setup and config
+After an interrupted first install, a person can get stuck with setup saying ARC is already installed and update sending
+them back to setup.
 
 - _Observation:_ after a first install stops part-way, `arc init` says ARC is already installed and `arc update` says
   to run `arc init`. The manifest is written last, and `arc-config.yml` is 78th of 157 files. Deleting
@@ -3288,9 +3586,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `8ad673d8`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+After an extraction removes a unit's entire design file, a session can still be pointed to the missing file and blocked
+from activating or integrating the unit.
 
 - _Observation:_ an extraction that keeps none of a design file leaves the meta's `Design` naming a file that's gone
   (`prepareDecomposeExtraction` never writes it). The next `--preflight` refuses `planning-profile`, `arc view design`
@@ -3307,10 +3607,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `37ce58e7`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes teardown-store.ts and the abandon commands
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `teardown-store.ts` and the abandon commands
+People retiring a checkout can lose ignored files or unpushed commits without warning, and returning a checkout to its
+base can overwrite an ignored file.
 
 - _Ignored files:_ files Git ignores that aren't ARC's go with a unit's worktree at teardown, unannounced, a changed
   local `.env` included. Returning a checkout ARC didn't make to its base can replace an ignored file that the base
@@ -3336,9 +3638,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `8197a5c5`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+If someone saves a stale copy of a file other than Markdown, another writer's edits can vanish silently, and emptying
+the file clears the stored copy everywhere.
 
 - _Observation:_ a stale save of a projected file that isn't Markdown can drop another writer's change without a word
   (`stampless.ts`) when this worktree has recorded no earlier take-in of it. Emptying such a file empties the stored
@@ -3360,9 +3664,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `3a77823f`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Improve
-- _Area:_ Storage and sync
+People get no command message when a hand edit creates a conflict, and a command that crashes also drops any pending
+messages about those files.
 
 - _Observation:_ nothing is printed when a hand edit clashes and a conflict is filed; the file is redrawn with both
   sides between markers. A command that throws doesn't print the projection messages raised after it started, because
@@ -3384,10 +3690,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `9c7b566b`
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+- _Waits on:_ `shared-inbox-model` and `review-orchestration-right-sizing`, which both change handlers/errand.ts
 
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
-- _Waits on:_ `shared-inbox-model` and `review-orchestration-right-sizing`, which both change `handlers/errand.ts`
+Someone opening an Errand can lose their place in the queue without warning or get an error that leaves them unsure
+whether the Errand opened.
 
 - _Queue place:_ a full-protection open refused after its claim loses the entry's place in the queue without saying
   so; `errand-open-rollback-cli.test.ts` asserts the emptied queue.
@@ -3411,9 +3719,11 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `c738df4a`
+- _Kind:_ `Decide`
+- _Area:_ `Design-unit lifecycle`
 
-- _Kind:_ Decide
-- _Area:_ Design-unit lifecycle
+Project members lack an agreed rule for who may archive or abandon someone else's design unit, which anyone with write
+access can currently do without warning.
 
 - _Observation:_ anyone with write access can archive or abandon another person's design unit with no warning, while
   an Errand refuses. No ADR or spec was found that decides it.
@@ -3429,10 +3739,12 @@
 
 - _Created:_ `2026-12-23`
 - _Id:_ `b798f36b`
-
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
 - _Waits on:_ `review-orchestration-right-sizing` and `shared-inbox-model`, which change several of these files
+
+Someone switching machines during delivery or review can lose access to work in progress that ARC's documentation says
+is shared.
 
 - _Errands:_ the `handleErrandPromote` docstring; module docstrings in `handlers/errand.ts`, `lib/errand/index.ts` and
   `record.ts`; the `arc errand abandon` help; ADR-012's amendment naming `appendImportPersonal`; `renderArgument` in
@@ -3464,10 +3776,12 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `e93cfc93`
+- _Kind:_ `Fix`
+- _Area:_ `Session start and status`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes lib/recover/page.ts
 
-- _Kind:_ Fix
-- _Area:_ Session start and status
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `lib/recover/page.ts`
+After a compaction, a contributor's recovery instructions omit their own brief and tell them to read only the listed
+files.
 
 - _Observation:_ `compileManifestReads` (`commands/agenda/reads.ts`) adds `AGENT-BRIEF.CONTRIBUTOR.md` to the reads at
   session start when the role is contributor. The recovery page builds its list without it, calls that list the
@@ -3483,9 +3797,10 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `b5318b13`
+- _Kind:_ `Improve`
+- _Area:_ `Checks and hooks`
 
-- _Kind:_ Improve
-- _Area:_ Checks and hooks
+When writing a commit footer, contributors get different lists of accepted forms from the guidance and the check.
 
 - _Observation:_ the forms a `Context:` footer may take are written in several places that differ.
   `lib/commit-check/policy.ts` suggests `standalone (planning)`, which `commit-footer.md` doesn't list, and it accepts
@@ -3504,10 +3819,12 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `3009fb6c`
-
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
 - _Waits on:_ `review-orchestration-right-sizing` and `shared-inbox-model`, which rewrite some of these workflows
+
+Workflow authors can pass the audit with missing or unused method declarations, and misspelled method names in project
+files may also pass.
 
 - _Observation, mismatches the audit passes:_ `session-handoff.template.md` uses `commit-footer` and doesn't declare it.
   `prepare-design-unit.md` and `verify-design-unit.md` declare it and never use it, and `verify-design-unit.md` uses
@@ -3530,9 +3847,11 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `9dae3945`
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
 
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
+Readers of the shipped guidance are sent to folders that do not exist and get a trigger table that lists fewer than half
+the methods.
 
 - _Observation:_
     - `arc/system/README.md` ships and names `agent/`, `commands/` and `githooks/`, which aren't there.
@@ -3551,10 +3870,12 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `66409901`
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes handlers/check/run.ts and run-output.ts
 
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `handlers/check/run.ts` and `run-output.ts`
+If a session saves a planning file before running `arc check increment`, the command skips its file checks and exits
+successfully without explaining why.
 
 - _Observation:_ the checks on stored files (`lint:md:selection`, `lint:md:underwrap:selection` and
   `lint:arc:links:selection`) cover only files changed since the last `arc save`. A session that saved its spec first
@@ -3580,9 +3901,11 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `ee02e3a1`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+When someone archives a unit that another clone handed off since the last sync, the resulting conflict blocks every
+clone from starting or listing design units.
 
 - _Observation:_ `arc archive` writes the archived record first and meets the remote only when it publishes. If another
   clone has handed the unit off since this one last synced, the two versions of the meta clash. The archive reports
@@ -3600,9 +3923,11 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `aa3f0075`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+Someone trying to close an Errand can be blocked by a conflict in another unit's notes, even if the Errand never touched
+the file.
 
 - _Observation:_ every checkout shows the files of every open design unit, and `arc errand close` refuses with
   `preservation-unproven` while any file it shows holds an unresolved conflict. So a clash in one unit's notes stops
@@ -3618,9 +3943,11 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `36972ace`
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
 
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
+When simultaneous checks fill the temporary folder, people whose checks fail to start get a Git error that leaves them
+to find the disk-space problem themselves.
 
 - _Observation:_ on 2026-12-24 several checks starting at once filled the temporary folder, and those that lost failed
   with "Required local Git code objects or independent Git administration could not be established". The message names
@@ -3638,9 +3965,11 @@
 
 - _Created:_ `2026-12-24`
 - _Id:_ `eb46a532`
+- _Kind:_ `Decide`
+- _Area:_ `Checks and hooks`
 
-- _Kind:_ Decide
-- _Area:_ Checks and hooks
+When an interrupted upload leaves a check plan unsettled, its source copy can sit on disk indefinitely, and runners lack
+a decision on when it should be shown or removed.
 
 - _Observation:_ since #1629 a later check removes a copy once the adapter reports its plan settled. A plan whose
   upload to another machine was cut off can stay "unknown" for good, so its copy, about 190 MB here, is never removed
@@ -3657,8 +3986,11 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `97a02abf`
-- _Kind:_ Find out
-- _Area:_ Review
+- _Kind:_ `Find out`
+- _Area:_ `Review`
+
+Reviewers on Windows wait 16 to 22 seconds per command, and it remains unclear how much of that delay comes from
+starting Git.
 
 - _Observation:_ On native Windows, `arc review local prepare` took 21.9 s, `local attest` 16.0 s and `respond` 21.8 and
   22.1 s; on Linux the same calls took 0.8 to 1.3 s. A whole clean local review took 92 and 98 s at `f8579a057f` and 72
@@ -3681,10 +4013,12 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `77fc688f`
-
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 - _Waits on:_ `review-orchestration-right-sizing`, which rewrites the same source-selection code
+
+After a commit follows a clean review or someone makes a substantial fix, a person who explicitly asks for a hosted
+review is refused.
 
 - _Observation:_ after a clean review, one more commit leaves a "delta check" of the new change, and after a material
   fix, a check of that fix. Both run on `delegated-agent`, which is a sound default: a hosted source reads only the whole
@@ -3718,10 +4052,11 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `2f614b55`
-
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
 - _Waits on:_ `review-orchestration-right-sizing`, which changes 18 of the 33 shipped files and adds about 60 such lines
+
+In shipped guidance, readers keep seeing “errand” capitalized mid-sentence, which makes it read like a proper noun.
 
 - _Observation:_ shipped prose under `packages/arc-framework/arc/` writes "Errand" with a capital mid-sentence 237 times
   out of 300, up from 129 out of 233 in October. "Design unit" is lowercase there, so the capital reads as a proper
@@ -3747,10 +4082,11 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `36bbab5c`
-
-- _Kind:_ Improve
-- _Area:_ Guidance and skills
+- _Kind:_ `Improve`
+- _Area:_ `Guidance and skills`
 - _Waits on:_ `2f614b55`, which states the rule and lands first
+
+People reading CLI help, results or refusal messages repeatedly see “errand” capitalized mid-sentence.
 
 - _Observation:_ help text, results and refusals in `packages/arc-framework/src/` write "Errand" mid-sentence, on up to
   394 lines in 100 files. About 114 test lines in 64 files check that wording.
@@ -3769,10 +4105,11 @@
 
 - _Created:_ `2026-12-26`
 - _Id:_ `fbd64af9`
-
-- _Kind:_ Fix
-- _Area:_ Checks and hooks
+- _Kind:_ `Fix`
+- _Area:_ `Checks and hooks`
 - _Waits on:_ delivery work resuming
+
+After a delivery review fix, someone can push to a fully protected base if Git is configured to send the branch there.
 
 - _Observation:_ under `branch.protection: full`, `arc release push` refuses by where the push would land. The push that
   delivery makes after a review fix (`runRecordPush` in `handlers/delivery-review-fix-release-effects.ts`) runs the same
@@ -3788,10 +4125,12 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `3f294f7d`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes source-sweep.ts
 
-- _Kind:_ Improve
-- _Area:_ Review
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `source-sweep.ts`
+Maintainers fixing how nested checkouts are found have to update two searches, because checkout removal and review
+cleanup compare paths separately.
 
 - _Observation:_ two places work out which registered worktrees lie inside a folder, deepest first: `findCheckoutsInside`
   in `lib/git/checkout-work.ts`, which guards a checkout's removal, and the private `worktreesBelow` in
@@ -3806,8 +4145,11 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `34e50607`
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+
+When two machines create units with the same name before syncing, someone asking about the other unit from their own
+checkout can be shown their own file path.
 
 - _Observation:_ in a design unit's checkout, the paths ARC works out for a second live design unit with the same slug
   are the checkout's own, so a command can name this unit's metadata file while answering about the other one. The
@@ -3827,10 +4169,12 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `c3c763f9`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes adversarial-review.md
 
-- _Kind:_ Fix
-- _Area:_ Review
-- _Waits on:_ `review-orchestration-right-sizing`, which changes `adversarial-review.md`
+When a planning session uses the printed disposition report for a fix check, the reviewer sees the author's grades and
+reasons, compromising the independent review.
 
 - _Observation:_ `adversarial-review` § Fold verification says a fix check's `prior-findings` takes the checked
   findings as reported and their approved actions, without the author's reasoning. The only text a command prints for
@@ -3855,9 +4199,11 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `725e88ea`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Improve
-- _Area:_ Storage and sync
+When someone lists work by kind, even for active items only, ARC loads every finished item's files, so the listing does
+more work as the archive grows.
 
 - _Observation:_ listing work items or cohorts by kind loads every file of every finished item, even when the filter
   asks for active items alone. `listCapturedRecords` (`lib/store/ref/read.ts`) loads every object of every archive
@@ -3877,10 +4223,12 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `3f4ee1e2`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
+- _Waits on:_ `baaa3168` (the archive-read-bounds Errand edits the same file)
 
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-- _Waits on:_ `baaa3168` (the `archive-read-bounds` Errand edits the same file)
+People syncing a busy project face longer archive scans late in a quarter because ARC rereads the quarter's whole file
+list for every folder.
 
 - _Observation:_ `archivedFolders` (`lib/store/ref/archive-read.ts`) lists a quarter's folders, and
   `decodeArchiveFolder` then filters the quarter's whole entry list once for each. The time grows with the square of
@@ -3897,10 +4245,12 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `f9354e0e`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
+- _Waits on:_ `shared-inbox-model`, which is changing view-state.ts
 
-- _Kind:_ Improve
-- _Area:_ Storage and sync
-- _Waits on:_ `shared-inbox-model`, which is changing `view-state.ts`
+A session rebuilding checkout files or refreshing a cohort view after a close can load every finished item's files, even
+when those files are irrelevant.
 
 - _Observation:_ two reads load every file of every finished item. Both go through `captureRefViewState`
   (`lib/store/ref/view-state.ts`), which loads every object of the refs it is given before anything is filtered.
@@ -3921,9 +4271,11 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `cbbf243b`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+When sync replaces an unpublished end with a published one, it takes longer for the person syncing as the number and
+history of unrelated state refs grow.
 
 - _Observation:_ when a published end supersedes an unpublished one, sync's withdrawal (`commitWithdrawEnd`, then
   `describeWithdrawJournal`) runs `git log --first-parent` over the whole history of every state ref the clone holds,
@@ -3941,10 +4293,12 @@
 
 - _Created:_ `2026-12-28`
 - _Id:_ `a2459ef6`
-
-- _Kind:_ Fix
-- _Area:_ Errands and inbox
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
 - _Waits on:_ `review-orchestration-right-sizing`, which writes this text
+
+Someone approving an Errand's review terms is promised a fresh read of every approved fix, even when review is off or
+the fix touches nothing review covers.
 
 - _Observation:_ `run-errand`'s change gate promises "a fresh read of each approved fix". No read is owed where the fix
   changes nothing review covers (`codeFixReadRemedy` returns none when coverage carries) or where review is switched off
@@ -3958,11 +4312,12 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `12d6b01d`
+- _Kind:_ `Improve`
+- _Area:_ `Review`
+- _Waits on:_ `review-orchestration-right-sizing`, which changes the code that prints the report. Build it with 4ddd7500, in one Errand: both change the same report
 
-- _Kind:_ Improve
-- _Area:_ Review
-- _Waits on:_ `review-orchestration-right-sizing`, which changes the code that prints the report. Build it with
-  `4ddd7500`, in one Errand: both change the same report.
+When a review repeats findings that were already declined, sessions can spend time reproducing them again and approvers
+get the same lengthy write-ups.
 
 - _Observation:_ a complete reviewer isn't told what was declined earlier, so its search stays independent, and the
   session matches returning findings afterward (`review-triage`, from the lane read). In one large change's last
@@ -3992,9 +4347,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `ec80aa05`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+After someone returns to an older ARC build, changing a file of a record kind left by the newer build can make status,
+save, sync and inbox commands crash.
 
 - _Observation:_ when a checkout's projection index names a record of a kind the running build lacks, the build works
   until that entry's file changes. Then `arc status`, `arc save`, `arc sync` and `arc inbox` each fail with an uncaught
@@ -4013,9 +4370,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `ef4f0bdd`
+- _Kind:_ `Fix`
+- _Area:_ `Setup and config`
 
-- _Kind:_ Fix
-- _Area:_ Setup and config
+People setting up, switching tools or updating ARC can lose edits to their local skill copies or ignored ARC files
+without warning.
 
 - _Skill copies:_ edited ones are overwritten without a warning by init, join and both reconfigures, and Git ignores
   them, so nothing restores them. The warning that does exist fires on untouched copies.
@@ -4042,8 +4401,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `2f77d392`
-- _Kind:_ Fix
-- _Area:_ Design-unit lifecycle
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
+
+After publication, the next check that selects the unit's metadata can fail for the person running it because ARC wrote
+a line over the Markdown limit.
 
 - _Observation:_ `arc publish` stores a design unit's Next Action as one unwrapped line. With the text in
   `publish-store.ts` (line 255) the meta's line is 128 characters, over the 120 limit, so the next `arc check increment`
@@ -4058,8 +4420,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `28a8851d`
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+When a session closes a verified amendment after the review records its criteria marks, publication is blocked until
+someone marks every criterion again.
 
 - _Observation:_ `amend-design` § Closure closes an amendment row by changing its `_Revalidated:_` from
   `pending → <task>` once the named check passes. On a design unit landed as one pull request, that check passes after
@@ -4078,9 +4443,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `2d35b576`
+- _Kind:_ `Improve`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Improve
-- _Area:_ Storage and sync
+Everyone who opens a checkout waits while ARC copies every unit's kept review files into it, and the wait grows with
+each planning review.
 
 - _Observation:_ planning reviews keep every prompt and report under the unit's personal scratch folder, and each
   checkout gets a copy of all of them, finished units' included. On 2026-12-29 that was 984 files and 12 MB in every
@@ -4101,9 +4468,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `b81af85d`
+- _Kind:_ `Fix`
+- _Area:_ `Setup and config`
 
-- _Kind:_ Fix
-- _Area:_ Setup and config
+On Windows, someone updating ARC can get conflict markers in files nobody edited, because the merge treats every line as
+changed.
 
 - _Observation:_ with `core.autocrlf=true`, a checkout holds `CRLF` copies of ARC's files while `pristine.json` and the
   package hold `LF`. When ARC's text of a customizable file has changed, `arc update` merges the two as if every line
@@ -4127,9 +4496,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `055f248c`
+- _Kind:_ `Improve`
+- _Area:_ `Setup and config`
 
-- _Kind:_ Improve
-- _Area:_ Setup and config
+When an update conflicts, the person resolving it can't tell which side is their own text, because the markers show
+temporary file paths.
 
 - _Observation:_ when `arc update` conflicts in a customizable file, the markers name the temporary files that were
   merged, by their paths in the system's temporary folder, so the reader can't tell which side is the project's.
@@ -4143,9 +4514,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `1ee08595`
-- _Kind:_ Fix
-- _Area:_ Review
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 - _Waits on:_ the open Errand `findings-report-tables`, which changes the same response files
+
+Someone settling a review whose findings were all declined is given a next command that ARC then refuses.
 
 - _Observation:_ When a local read's findings are all declined, `arc review respond -` returns `settled / reduce` and prints
   the `arc review reduce -` request to run next. That request holds only `operationId`. In a repository that keeps its
@@ -4162,10 +4535,11 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `3a2e7ea0`
-
-- _Kind:_ Fix
-- _Area:_ Setup and config
+- _Kind:_ `Fix`
+- _Area:_ `Setup and config`
 - _Waits on:_ `update-merge-base`, which adds the helper this uses
+
+On Windows, `arc health` can report nearly every ARC file as modified when nobody has edited one.
 
 - _Observation:_ `arc health` compares each file with the manifest byte for byte. Where Git gives files Windows line
   endings, as Git for Windows often does with `core.autocrlf=true`, it lists nearly every ARC file as modified when
